@@ -1,0 +1,177 @@
+{
+  "config": {
+    "step": {
+      "settings": {
+        "title": "Ajustes",
+        "description": "Los ajustes de Sprink-O-Matic en un solo objeto: lugar, tarifa, zonas, presupuesto, tanque, esperas, ventana. Vienen de /config/sprink_o_matic/defaults.json si existe. {error}",
+        "data": {
+          "settings": "Ajustes"
+        }
+      },
+      "inputs": {
+        "title": "Entradas",
+        "description": "Las entidades que lee. Nunca cambia ni escribe ninguna.",
+        "data": {
+          "temperature": "Temperatura",
+          "humidity": "Humedad",
+          "wind": "Velocidad del viento",
+          "gust": "Ráfaga",
+          "solar": "Radiación solar",
+          "pressure": "Presión",
+          "rain_daily": "Lluvia de hoy (total diario)",
+          "rain_rate": "Intensidad de lluvia",
+          "raining": "Lloviendo ahora",
+          "forecast": "Pronóstico",
+          "device_online": "Controlador en línea",
+          "valve_stuck": "Válvula sin cerrar",
+          "daily_cap": "Límites diarios alcanzados",
+          "device_limit": "Límite por riego del controlador (minutos)",
+          "pause_while_on": "Pausar mientras alguna esté prendida",
+          "wait_while_on": "Esperar mientras alguna esté prendida"
+        }
+      },
+      "zone": {
+        "title": "Zona: {zone}",
+        "description": "Las entidades de {zone}.",
+        "data": {
+          "valve": "Válvula",
+          "last_run_minutes": "Último riego (minutos)",
+          "soil": "Humedad del suelo"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba."
+    },
+    "abort": {
+      "single_instance_allowed": "Sprink-O-Matic ya está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "settings": {
+        "title": "Ajustes",
+        "description": "Los ajustes de Sprink-O-Matic en un solo objeto: lugar, tarifa, zonas, presupuesto, tanque, esperas, ventana. Vienen de /config/sprink_o_matic/defaults.json si existe. {error}",
+        "data": {
+          "settings": "Ajustes"
+        }
+      },
+      "inputs": {
+        "title": "Entradas",
+        "description": "Las entidades que lee. Nunca cambia ni escribe ninguna.",
+        "data": {
+          "temperature": "Temperatura",
+          "humidity": "Humedad",
+          "wind": "Velocidad del viento",
+          "gust": "Ráfaga",
+          "solar": "Radiación solar",
+          "pressure": "Presión",
+          "rain_daily": "Lluvia de hoy (total diario)",
+          "rain_rate": "Intensidad de lluvia",
+          "raining": "Lloviendo ahora",
+          "forecast": "Pronóstico",
+          "device_online": "Controlador en línea",
+          "valve_stuck": "Válvula sin cerrar",
+          "daily_cap": "Límites diarios alcanzados",
+          "device_limit": "Límite por riego del controlador (minutos)",
+          "pause_while_on": "Pausar mientras alguna esté prendida",
+          "wait_while_on": "Esperar mientras alguna esté prendida"
+        }
+      },
+      "zone": {
+        "title": "Zona: {zone}",
+        "description": "Las entidades de {zone}.",
+        "data": {
+          "valve": "Válvula",
+          "last_run_minutes": "Último riego (minutos)",
+          "soil": "Humedad del suelo"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba."
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Modo",
+        "state": {
+          "off": "Apagado",
+          "dry_run": "Simulacro",
+          "live": "Real"
+        }
+      },
+      "budget_care": {
+        "name": "Cuidado del presupuesto",
+        "state": {
+          "strict": "Estricto",
+          "normal": "Normal",
+          "relaxed": "Suave",
+          "no_brakes": "Sin freno",
+          "yolo": "YOLO"
+        }
+      }
+    },
+    "switch": {
+      "zone_paused": {
+        "name": "{zone} en pausa"
+      },
+      "zone_skip_tonight": {
+        "name": "Saltar {zone} esta noche"
+      }
+    },
+    "button": {
+      "cut": {
+        "name": "Cortar"
+      },
+      "tank_full": {
+        "name": "Tanque lleno"
+      }
+    },
+    "sensor": {
+      "phase": {
+        "name": "Fase",
+        "state": {
+          "idle": "Inactivo",
+          "waiting": "Esperando",
+          "watering": "Regando",
+          "refilling": "Recargando",
+          "done": "Terminado"
+        }
+      },
+      "summary": {
+        "name": "Esta noche"
+      },
+      "zone_deficit": {
+        "name": "Déficit {zone}"
+      },
+      "month_cost": {
+        "name": "Gasto del mes"
+      },
+      "year_cost": {
+        "name": "Gasto 12 meses"
+      },
+      "budget_left": {
+        "name": "Cupo restante"
+      },
+      "zone_water": {
+        "name": "Agua {zone}"
+      },
+      "tank": {
+        "name": "Tanque estimado"
+      },
+      "last_night": {
+        "name": "Anoche"
+      }
+    },
+    "binary_sensor": {
+      "alert": {
+        "name": "Aviso"
+      },
+      "yolo": {
+        "name": "YOLO activado"
+      }
+    }
+  }
+}

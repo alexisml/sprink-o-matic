@@ -1,0 +1,18 @@
+{
+  "domain": "sprink_o_matic",
+  "name": "Sprink-O-Matic",
+  "codeowners": [
+    "@alexisml"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/alexisml/sprink-o-matic",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/alexisml/sprink-o-matic/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "2026.12.0"
+}

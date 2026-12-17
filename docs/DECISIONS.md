@@ -1,0 +1,248 @@
+# How Sprink-O-Matic decides: the decision tree
+
+A plain yes/no walk through one night, as the code does it at **0.6.0**.
+
+- Each box is one question. Its tag `‹check · F-nnn›` gives the name the debug trace uses for that step and the feature in [FEATURES.md](FEATURES.md).
+- "Trace" means the `trace` attribute on `sensor.sprink_o_matic_summary` and `sensor.sprink_o_matic_last_night`.
+- Settings are named in [FEATURES.md](FEATURES.md) with their defaults; this page gives only the questions.
+
+> **Hand-written for now.** These trees were drawn by reading `core/planner.py` (`_zone`) and `core/night.py` (`step`, `_wait`, `_next_watering`). They can drift from the code. [Keeping this page in step with the code](#keeping-this-page-in-step-with-the-code) proposes generating them from the code's own check tables.
+
+## 1. The whole night, top level
+
+```mermaid
+flowchart TD
+  A([Window start, default 00:05]) --> M{Is the mode Off?<br/>‹window · F-080›}
+  M -- yes --> OFF[Decide each zone and show it.<br/>Nothing is owed, nothing runs.]
+  M -- no, Dry run --> Z[For each zone: water tonight?<br/>see tree 2]
+  Z --> O{Does any zone owe water?}
+  O -- no --> DONE([Night done: nothing owed ‹end›])
+  O -- yes --> L[Every minute until done:<br/>see tree 3]
+  L --> END([Night ends: done, stopped, or window closed ‹end›])
+  OFF --> X([Next night])
+  DONE --> X
+  END --> R[Last-night sensor and logbook ‹F-091, F-093›]
+```
+
+Live is not offered in 0.6.0 (F-082). When it is, it follows the same tree; only what "open a pass" does changes (tree 5).
+
+Before tree 2, the trace records four facts for the whole night:
+- `objectives`: the due marks, dose bands and money limits;
+- `distribution`: how the month's money is split between zones;
+- `split`: what each zone may use tonight;
+- `weather`: rain known, forecast, extreme.
+
+## 2. One zone: does it water tonight, and how much?
+
+Every question is asked, even after one says no. The first "stop" decides, and the later ones show in the trace as "would …" (F-092).
+
+```mermaid
+flowchart TD
+  S([Zone]) --> P{Is the zone paused?<br/>‹paused · F-009›}
+  P -- yes --> V1[Not tonight: paused]
+  P -- no --> K{Is 'skip tonight' on?<br/>‹skip_tonight · F-009›}
+  K -- yes --> V2[Not tonight: skipped]
+  K -- no --> D{Is its dryness known?<br/>‹deficit · F-002›}
+  D -- no --> V3[Not tonight: no deficit yet]
+  D -- yes --> RK{Are the rain totals known?<br/>or: extreme dry spell and this is the watched zone<br/>‹rain_known · F-008, F-066›}
+  RK -- no --> V4[Not tonight: no rain data]
+  RK -- yes --> PA[Does the money pay the waterings the month asks?<br/>If not, raise tonight's due mark, up to the floor<br/>‹pace · F-064›]
+  PA --> DU{Is it as dry as its due mark?<br/>‹due · F-004›}
+  DU -- no --> V5[Not tonight: not needed yet]
+  DU -- yes --> LN{Was it watered last night?<br/>‹last_night · F-005›}
+  LN -- yes --> V6[Not tonight: watered last night]
+  LN -- no --> SO{Is the soil sensor at or over its wet mark?<br/>‹soil · F-006›}
+  SO -- yes --> V7[Not tonight: soil still wet]
+  SO -- no --> RF{Is enough rain forecast, and not held too many nights already?<br/>‹rain_forecast · F-007›}
+  RF -- yes --> V8[Not tonight: rain expected]
+  RF -- no --> DO[Dose = dryness, kept between min and max dose<br/>‹dose · F-020›]
+  DO --> MO{Does its money pay at least a minimum dose?<br/>‹money · F-063› ‹skipped in YOLO · F-065›}
+  MO -- no --> V9[Not tonight: the budget doesn't reach]
+  MO -- yes --> SP{Is it as dry as the raised due mark?<br/>‹spacing · F-064›}
+  SP -- no --> V10[Not tonight: spaced out]
+  SP -- yes --> SZ[Litres = dose, cut to the money left<br/>‹size · F-063›]
+  SZ --> FL{Is its flow known?<br/>‹flow · F-021›}
+  FL -- no --> V11[Not tonight: no flow known]
+  FL -- yes --> W([Water: owes these litres tonight<br/>‹if_watered shows its passes · F-030›])
+```
+
+Two things the tree doesn't show:
+- **Money order:** the zones are decided in their listed order, and each watering zone takes from the same monthly allowance before the next one is asked (F-062).
+- **YOLO:** the `money` and `spacing` questions always answer "yes".
+
+## 3. Every minute of the night
+
+```mermaid
+flowchart TD
+  T([Minute tick]) --> MC{Did the mode change, or turn Off?}
+  MC -- yes --> C1([Stop: the mode changed ‹end · F-054›])
+  MC -- no --> F{Is the controller offline 5 min, a valve stuck,<br/>or its daily limit reached?<br/>‹end · F-050›}
+  F -- yes --> C2([Stop with that reason, close our valve])
+  F -- no --> RUN{Is one of our passes running?}
+  RUN -- yes --> TE[Look after it: see tree 5]
+  TE --> T
+  RUN -- no --> LO[Does any zone have less left than one minimum pass?<br/>If so, that zone is done ‹remainder · F-032›]
+  LO --> WE{Is the window over, or is nothing owed?}
+  WE -- nothing owed --> C3([Done ‹end›])
+  WE -- window over --> C4([Stop: the window closed with water still owed ‹end · F-001›])
+  WE -- neither --> WT{Any reason to wait?<br/>see tree 4}
+  WT -- yes --> WAIT[Wait this minute, count it under the first reason]
+  WAIT --> T
+  WT -- no --> NX[Next pass: see tree 5]
+  NX --> T
+```
+
+## 4. Is there a reason to wait?
+
+The first "yes" is the reason counted. The trace also lists the other reasons that were true at the same time (F-041).
+
+```mermaid
+flowchart TD
+  Q([Before a pass]) --> W1{Still inside the pause after the last pass?<br/>‹soak · F-033›}
+  W1 -- yes --> R1[Wait: soaking in]
+  W1 -- no --> W2{Is a valve open that this night didn't open?<br/>‹busy · F-039›}
+  W2 -- yes --> R2[Wait: someone else is watering]
+  W2 -- no --> W3{Is a 'pause while on' entity on,<br/>or was it on in the last few minutes?<br/>‹pause · F-037›}
+  W3 -- yes --> R3[Wait: paused while in use]
+  W3 -- no --> W4{Is a 'wait while on' entity on?<br/>‹hold · F-038›}
+  W4 -- yes --> R4[Wait: in use]
+  W4 -- no --> W5{Is it raining now?<br/>‹rain · F-036›}
+  W5 -- yes --> R5[Wait: raining]
+  W5 -- no --> W6{Is the wind or gust over its limit, or unknown?<br/>‹wind · F-035›}
+  W6 -- yes --> R6[Wait: wind]
+  W6 -- no --> W7{Is the controller's per-run limit unknown?<br/>‹no_limit · F-040›}
+  W7 -- yes --> R7[Wait: controller limit unknown]
+  W7 -- no --> GO([No reason: go to the next pass])
+```
+
+The tank is checked as part of the pass itself (tree 5), so it comes last.
+
+## 5. The next pass: which zone, how many minutes, then what wait
+
+```mermaid
+flowchart TD
+  N([Next pass]) --> Z1[Zone = the first zone in the list that still owes water ‹F-031›]
+  Z1 --> FL{Is its flow known?}
+  FL -- no --> DR[That zone is done for tonight ‹no_flow · F-021›]
+  FL -- yes --> FP[A full pass = what it owes,<br/>at most the controller's per-run limit minus 1 minute ‹F-030›]
+  FP --> TK{Does the tank above its reserve hold a full pass?<br/>‹tank · F-034›}
+  TK -- yes --> MN
+  TK -- no --> TF{Is it refilling, or is there less than a minimum pass?}
+  TF -- yes --> TW[Wait: tank ‹tank›]
+  TF -- no --> TA[Take what the tank has] --> MN
+  MN[Minutes = whole minutes of that, at most the time left in the window ‹pass›]
+  MN --> TM{At least a minimum pass?}
+  TM -- no --> NT([Stop: no time left before sunrise ‹end · F-001›])
+  TM -- yes --> OP[Open the pass: Dry run logs 'would open',<br/>Live asks the actuator ‹pass · F-081, F-082›]
+  OP --> EN{Pass ended?<br/>Dry run: by the clock. Live: the valve reports closed.<br/>A 'pause while on' entity ends it early ‹pause · F-037›}
+  EN --> PZ[Pause after it = the longer of the minimum<br/>and factor × its minutes ‹soak · F-033›]
+  PZ --> BK[Book it, it counts toward what is owed ‹F-024›]
+```
+
+The trace's `pass` step names what limited each pass: what was owed, the controller's limit, the tank, or the window.
+
+In Live only (F-051, F-052):
+- if the valve hasn't reported open within 2 minutes, the night stops;
+- if it is still open 2 minutes past its end, it is asked to close, and asked again while it stays open.
+
+---
+
+## Proposed variant: design E (NOT decided)
+
+Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. It is **proposed only**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-proposed) and open questions Q-1 to Q-8.
+
+### E-2. Which zones join, and how much each gets
+
+```mermaid
+flowchart TD
+  S([Window start]) --> Z[Tree 2 for every zone, unchanged]
+  Z --> OP{Does at least one zone pass every question?}
+  OP -- no --> NO([No watering tonight])
+  OP -- yes --> J{For each other zone: does it pass every question except 'due',<br/>and is it at least its minimum dose dry?<br/>‹join · F-203›}
+  J -- yes --> IN[It joins]
+  J -- no --> OUT[It stays out]
+  IN --> NEED
+  OUT --> NEED
+  NEED[Each zone's need = its dose in minutes,<br/>at most the controller's per-zone daily limit]
+  NEED --> AV[Available = the smallest of: the night cap, the money,<br/>the controller's daily total, the window, the tank ‹F-200›]
+  AV --> EN{Does the total need fit in what is available?}
+  EN -- yes --> ALL([Every zone gets its need])
+  EN -- no --> WT[Split what is available by priority weight,<br/>a zone needing less than its part takes only its need,<br/>and the rest is split again ‹allot · F-201›]
+  WT --> MP{Is a zone's part smaller than one minimum watering?}
+  MP -- yes --> DROP[It drops out, its part goes to the others.<br/>If it is the only zone left, it takes what there is ‹F-206›]
+  MP -- no --> GIVE([Each zone gets its part])
+  DROP --> GIVE
+```
+
+### E-5. Passes under design E
+
+```mermaid
+flowchart TD
+  N([Next pass]) --> Z[Zone = the highest priority that still owes, ties in list order]
+  Z --> L[Pass length = at most the maximum pass,<br/>and at most the controller's limit minus 1 ‹F-204›]
+  L --> SH{Pass shape?}
+  SH -- greedy --> G[Full passes, then the rest: 24 = 20 + 4 ‹F-205›]
+  SH -- even --> E[Equal passes: 24 = 12 + 12 ‹F-205›]
+  G --> REST[Then as tree 5: tank, window, open, pause]
+  E --> REST
+```
+
+Example with two zones, both very dry, a 40-minute cap and a 20-minute maximum pass:
+
+| Priorities | Split |
+|---|---|
+| 3 : 2 | 24 and 16 minutes: zone A 20, pause, A 4, pause, B 16 |
+| Equal | 20 and 20 |
+
+---
+
+## Keeping this page in step with the code
+
+### Can the trees be generated from the code today?
+
+**Partly, with no code change.**
+
+**Planner (tree 2).** A small tool under `tools/` could run `planner.decide` on a made-up night where nothing stops a zone. The trace then lists every check in order, with its name and its `rule` text. That gives the boxes and their order, straight from the code.
+
+What it can't get is the "no" outcome of each check (which verdict it leads to). That appears in the trace only for the check that decides. One run per check, each built to make that check stop, would fill it in, but building those inputs by hand is test-like work that can itself drift.
+
+**Night (trees 3–5).** `night._wait` builds its list of waits inside the function, with the live values filled in. It returns only the first one that applies, so a tool can't list them all without a code change. The stops and the pass sizing are plain `if`s, with no table to read.
+
+**Verdict:** a reliable generator needs a small code change. **Not made** (this task is documentation only).
+
+### The change (proposal, not done)
+
+1. **`core/planner.py`:** lift each check's fixed parts into one table at the top of the module:
+   ```python
+   CHECKS = (Check("paused", Why.PAUSED, "the zone is not paused", "F-009"), ...)
+   ```
+   `_zone` keeps the conditions and texts, and refers to the table by name. About 40 lines change. Decisions stay identical, checked as before by comparing old and new `_zone` outputs on random cases.
+2. **`core/night.py`:** the same for the waits:
+   ```python
+   WAITS = ((Wait.SOAK, "after each pass: …", "F-033"), ...)
+   ```
+   About 15 lines. Same check.
+3. **`tools/decision_tree.py`** (new, about 100 lines): renders trees 2 and 4 as Mermaid from `CHECKS` and `WAITS` and writes them between `<!-- generated:start -->` / `<!-- generated:end -->` markers in this file. Trees 1, 3 and 5 stay hand-written: they are control flow, not tables, and change rarely.
+4. **Trace:** carry the feature id in the trace's `rules` dict (`{"due": {"rule": "...", "feature": "F-004"}}`), so the dashboard can link a step to its feature. About 10 lines in `trace.py`.
+
+**Size:** about 165 lines including tests, 2 to 3 new tests. No behaviour change.
+
+### A sync test (proposal, not written)
+
+In the style of `tests/test_source_rules.py`:
+
+```python
+def test_feature_ids_and_checks_stay_in_sync():
+    features = set(re.findall(r"^### (F-\d{3})", (DOCS / "FEATURES.md").read_text(), re.M))
+    # 1. every check and wait in the code names a feature that exists
+    for c in planner.CHECKS + night.WAITS:
+        assert c.feature in features, c
+    # 2. every trace check name mentioned in FEATURES.md exists in the code
+    named = set(re.findall(r"trace `(\w+)`", (DOCS / "FEATURES.md").read_text()))
+    assert named <= {c.name for c in planner.CHECKS} | {str(w) for w, *_ in night.WAITS} | NIGHT_LEVEL
+    # 3. the generated trees in DECISIONS.md match the tool's output
+    assert decision_tree.render() == generated_section(DOCS / "DECISIONS.md")
+    # 4. every tests/... name cited in FEATURES.md exists
+```
+
+Until the tables exist, part 4 can run on its own today: collect each `file.py::test_name` cited in FEATURES.md and check that the test exists. It needs no code change.

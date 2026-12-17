@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/alexisml/sprink-o-matic/security/advisories/new
+    about: Report a security vulnerability privately using GitHub's vulnerability reporting.
+  - name: Documentation
+    url: https://github.com/alexisml/sprink-o-matic/blob/main/docs/README.md
+    about: Read the docs before opening an issue.

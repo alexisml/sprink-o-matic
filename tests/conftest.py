@@ -1,0 +1,35 @@
+"""Shared fixtures: one made-up site, used by every test."""
+import dataclasses
+
+import pytest
+from sprink_o_matic.core.model import Settings
+
+GENERIC = {
+    "site": {"latitude": -30.0, "longitude": -60.0, "elevation_m": 10},
+    "tariff": {"fixed": 100, "flat": [[5, 50], [10, 100]],
+               "blocks": [[15, 10], [20, 30], [25, 40], [30, 50], [50, 60], ["inf", 70]],
+               "whole_block_from": 15},
+    "zones": [
+        {"key": "lawn", "name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25,
+         "share": 0.6, "share_extreme": 0.75, "watch_extreme": True, "due_mm": 9},
+        {"key": "verge", "name": "Verge", "valve": 2, "area_m2": 200, "estimate_lpm": 25,
+         "share": 0.4, "share_extreme": 0.25, "due_mm": 7},
+    ],
+    "budget": {"summer": 3000, "winter": 1500, "year": 15000,
+               "et0_normal": [4.5, 3.8, 2.8, 1.8, 1.1, 0.8, 0.9, 1.2, 1.9, 2.6, 3.4, 4.2]},
+    "tank": {"capacity_l": 2000, "reserve_l": 1000, "house_lph": 20},
+    "waits": {"soak_min": 0},          # the soak has its own tests; the rest test one thing at a time
+}
+
+
+@pytest.fixture
+def settings() -> Settings:
+    """Made-up settings for a made-up site."""
+    return Settings.from_dict(GENERIC)
+
+
+def with_supply_meter(s: Settings, meter: str = "mains") -> Settings:
+    """The same settings with a supply meter: estimates go, since it covers every zone."""
+    return dataclasses.replace(s, supply_meter=meter,
+                               zones=tuple(dataclasses.replace(z, estimate_lpm=None) for z in s.zones))
+

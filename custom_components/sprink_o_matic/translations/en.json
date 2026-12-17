@@ -1,0 +1,177 @@
+{
+  "config": {
+    "step": {
+      "settings": {
+        "title": "Settings",
+        "description": "Sprink-O-Matic's settings as one object: site, tariff, zones, budget, tank, waits, window. Prefilled from /config/sprink_o_matic/defaults.json when present. {error}",
+        "data": {
+          "settings": "Settings"
+        }
+      },
+      "inputs": {
+        "title": "Inputs",
+        "description": "The entities it reads. Nothing here is ever switched or written.",
+        "data": {
+          "temperature": "Temperature",
+          "humidity": "Humidity",
+          "wind": "Wind speed",
+          "gust": "Wind gust",
+          "solar": "Solar radiation",
+          "pressure": "Pressure",
+          "rain_daily": "Rain today (daily total)",
+          "rain_rate": "Rain rate",
+          "raining": "Raining now",
+          "forecast": "Weather forecast",
+          "device_online": "Controller online",
+          "valve_stuck": "A valve didn't close",
+          "daily_cap": "Daily limits reached",
+          "device_limit": "Controller's run limit (minutes)",
+          "pause_while_on": "Pause while any is on",
+          "wait_while_on": "Wait while any is on"
+        }
+      },
+      "zone": {
+        "title": "Zone: {zone}",
+        "description": "The entities for {zone}.",
+        "data": {
+          "valve": "Valve",
+          "last_run_minutes": "Last run (minutes)",
+          "soil": "Soil moisture"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "The settings are not valid: see the message above."
+    },
+    "abort": {
+      "single_instance_allowed": "Sprink-O-Matic is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "settings": {
+        "title": "Settings",
+        "description": "Sprink-O-Matic's settings as one object: site, tariff, zones, budget, tank, waits, window. Prefilled from /config/sprink_o_matic/defaults.json when present. {error}",
+        "data": {
+          "settings": "Settings"
+        }
+      },
+      "inputs": {
+        "title": "Inputs",
+        "description": "The entities it reads. Nothing here is ever switched or written.",
+        "data": {
+          "temperature": "Temperature",
+          "humidity": "Humidity",
+          "wind": "Wind speed",
+          "gust": "Wind gust",
+          "solar": "Solar radiation",
+          "pressure": "Pressure",
+          "rain_daily": "Rain today (daily total)",
+          "rain_rate": "Rain rate",
+          "raining": "Raining now",
+          "forecast": "Weather forecast",
+          "device_online": "Controller online",
+          "valve_stuck": "A valve didn't close",
+          "daily_cap": "Daily limits reached",
+          "device_limit": "Controller's run limit (minutes)",
+          "pause_while_on": "Pause while any is on",
+          "wait_while_on": "Wait while any is on"
+        }
+      },
+      "zone": {
+        "title": "Zone: {zone}",
+        "description": "The entities for {zone}.",
+        "data": {
+          "valve": "Valve",
+          "last_run_minutes": "Last run (minutes)",
+          "soil": "Soil moisture"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "The settings are not valid: see the message above."
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "off": "Off",
+          "dry_run": "Dry run",
+          "live": "Live"
+        }
+      },
+      "budget_care": {
+        "name": "Budget care",
+        "state": {
+          "strict": "Strict",
+          "normal": "Normal",
+          "relaxed": "Relaxed",
+          "no_brakes": "No brakes",
+          "yolo": "YOLO"
+        }
+      }
+    },
+    "switch": {
+      "zone_paused": {
+        "name": "{zone} paused"
+      },
+      "zone_skip_tonight": {
+        "name": "Skip {zone} tonight"
+      }
+    },
+    "button": {
+      "cut": {
+        "name": "Cut"
+      },
+      "tank_full": {
+        "name": "Tank full"
+      }
+    },
+    "sensor": {
+      "phase": {
+        "name": "Phase",
+        "state": {
+          "idle": "Idle",
+          "waiting": "Waiting",
+          "watering": "Watering",
+          "refilling": "Refilling",
+          "done": "Done"
+        }
+      },
+      "summary": {
+        "name": "Tonight"
+      },
+      "zone_deficit": {
+        "name": "{zone} deficit"
+      },
+      "month_cost": {
+        "name": "Month cost"
+      },
+      "year_cost": {
+        "name": "12-month cost"
+      },
+      "budget_left": {
+        "name": "Budget left"
+      },
+      "zone_water": {
+        "name": "{zone} water"
+      },
+      "tank": {
+        "name": "Tank estimate"
+      },
+      "last_night": {
+        "name": "Last night"
+      }
+    },
+    "binary_sensor": {
+      "alert": {
+        "name": "Alert"
+      },
+      "yolo": {
+        "name": "YOLO on"
+      }
+    }
+  }
+}

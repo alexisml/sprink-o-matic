@@ -1,0 +1,294 @@
+"""Everything the integration keeps between restarts, and the pure steps that
+change it. The HA layer only reads inputs, calls these, saves the result and
+shows it; every rule lives here and is tested without HA.
+
+    hours(state, settings, [Hour, ...], tz)       the hourly balance (live and catch-up)
+    book(state, settings, zone, end, minutes, source)   a valve run, from any source
+    tank_minute / tank_full                       the reckoned tank
+    new_day(state, settings, today)               extreme state, closing billing months
+    preview(state, settings, night, inputs)       tonight's verdicts (Off shows them only)
+"""
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+from dataclasses import dataclass, field
+
+from . import balance, budget, et0, planner, tariff, water
+from . import night as night_mod
+from . import tank as tank_mod
+from .budget import ClosedMonth, ExtremeState, Run
+from .model import Care, Mode, Settings
+from .night import NightState, Summary
+from .planner import ZoneMemory
+from .trace import NightTrace
+
+RAIN_GAP_HOURS = 2          # more unknown-rain hours than this in the last 24: rain unknown
+LEDGER_DAYS = 400           # runs kept: 13 months
+NIGHTS_KEPT = 30
+SPIN_UP_DAYS = 30           # a new install runs the balance over this many days of history
+
+
+@dataclass(frozen=True)
+class Hour:
+    """One station hour, from the recorder's hourly statistics."""
+
+    start: dt.datetime                  # aware
+    t_c: float | None = None
+    rh_pct: float | None = None
+    wind_kmh: float | None = None
+    solar_wm2: float | None = None
+    p_kpa: float | None = None
+    rain_mm: float | None = None        # None = unknown
+
+
+@dataclass(frozen=True)
+class State:
+    installed: dt.date
+    mode: Mode = Mode.OFF
+    care: Care = Care.NORMAL
+    paused: frozenset[str] = frozenset()
+    skip: frozenset[str] = frozenset()
+    deficits: dict[str, float] = field(default_factory=dict)
+    last_hour: dt.datetime | None = None          # start of the last hour applied
+    filled_hours: tuple[dt.datetime, ...] = ()     # last 24 h: ET0 from the normal table
+    rain_gaps: tuple[dt.datetime, ...] = ()        # last 24 h: rain unknown
+    water_l: dict[str, float] = field(default_factory=dict)   # all-time litres per zone
+    runs: tuple[Run, ...] = ()
+    closed: tuple[ClosedMonth, ...] = ()
+    month_start: dt.date | None = None
+    tank: tank_mod.Tank = field(default_factory=tank_mod.Tank)
+    learned: dict[str, tuple[float, ...]] = field(default_factory=dict)
+    extreme: ExtremeState = field(default_factory=ExtremeState)
+    memory: dict[str, ZoneMemory] = field(default_factory=dict)
+    night: NightState = field(default_factory=NightState)
+    nights: tuple[Summary, ...] = ()
+    dry_tank: tank_mod.Tank | None = None       # a dry-run night's own tank: what it would have drawn
+    plan: Plan | None = None                    # the next night as it looks now (until it begins)
+
+    @property
+    def rain_known(self) -> bool:
+        return len(self.rain_gaps) <= RAIN_GAP_HOURS
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The next night as decided and simulated now: nothing is saved by it."""
+
+    at: dt.datetime
+    summary: Summary
+    cost: float                 # what the plan would add to this month's bill
+
+
+def new(settings: Settings, now: dt.datetime) -> State:
+    """A fresh install. The balance starts full SPIN_UP_DAYS ago and catches
+    up on history; the money starts at zero today (12 months from install).
+    With the float's refill assumed, the tank starts full too: the float
+    keeps it so between waterings. With a supply meter it waits to be seen full."""
+    start = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=SPIN_UP_DAYS, hours=1)
+    t = settings.tank
+    tank = tank_mod.full(tank_mod.Tank(), now, t) if t.fill_lpm and not settings.supply_meter else tank_mod.Tank()
+    return State(installed=now.date(), deficits={z.key: 0.0 for z in settings.zones}, last_hour=start, tank=tank)
+
+
+def rain_ahead(hours: list[tuple[dt.datetime, float | None, float | None]], start: dt.datetime,
+               span_h: int = 48) -> float | None:
+    """Forecast rain over the next `span_h` hours from (time, mm, probability %)
+    rows, each weighted by its probability (none given = certain). None when
+    the forecast doesn't reach that far."""
+    end = start + dt.timedelta(hours=span_h)
+    rows = [(t, mm or 0.0, 100.0 if p is None else p) for t, mm, p in hours if start <= t < end]
+    if not rows or max(t for t, _, _ in rows) < end - dt.timedelta(hours=span_h // 2):
+        return None
+    return sum(mm * p / 100 for _, mm, p in rows)
+
+
+# ---- the hourly balance -----------------------------------------------------------------------
+
+def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> State:
+    """Apply station hours after `last_hour`, in order. Missing ET0 inputs fill
+    the hour from the month's normal; missing rain counts as no rain and marks
+    the hour as a gap."""
+    deficits, last = dict(state.deficits), state.last_hour
+    filled, gaps = list(state.filled_hours), list(state.rain_gaps)
+    for h in sorted(rows, key=lambda r: r.start):
+        if last is not None and h.start <= last:
+            continue
+        e = _et0(settings, h, tz)
+        if e is None:
+            e = et0.normal_hour(settings.budget.et0_normal, h.start.astimezone(tz).month)
+            filled.append(h.start)
+        if h.rain_mm is None:
+            gaps.append(h.start)
+        for z in settings.zones:
+            deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e, rain_mm=h.rain_mm or 0.0)
+        last = h.start
+    if last is None:
+        return state
+    since = last - dt.timedelta(hours=23)
+    return dataclasses.replace(state, deficits=deficits, last_hour=last,
+                               filled_hours=tuple(x for x in filled if x >= since),
+                               rain_gaps=tuple(x for x in gaps if x >= since))
+
+
+def _et0(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
+    if None in (h.t_c, h.rh_pct, h.wind_kmh):
+        return None
+    return et0.et0_hour(site=settings.site, when_mid=(h.start + dt.timedelta(minutes=30)).astimezone(tz),
+                        t_c=h.t_c, rh_pct=h.rh_pct, wind_ms=h.wind_kmh / 3.6,
+                        solar_wm2=h.solar_wm2 or 0.0, p_kpa=h.p_kpa)
+
+
+# ---- valve runs --------------------------------------------------------------------------------
+
+def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes: float, source: str) -> State:
+    """A valve run that just ended, whoever opened it. Litres come from the
+    zone's water source (None when it has none)."""
+    f = water.flow(settings, settings.zone(zone), state.learned)
+    litres = water.litres(minutes, f)
+    run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, litres, source, f.estimated if f else False)
+    keep = end - dt.timedelta(days=LEDGER_DAYS)
+    state = dataclasses.replace(state, runs=tuple(r for r in state.runs if r.when >= keep) + (run,))
+    if not run.real:
+        if state.dry_tank is None:
+            return state
+        return dataclasses.replace(state, dry_tank=tank_mod.book(state.dry_tank, zone, minutes, litres))
+    state = dataclasses.replace(state, tank=tank_mod.book(state.tank, zone, minutes, litres))
+    # it counts as a watering once that day's runs add up to a minimum dose (a test run doesn't)
+    z, day = settings.zone(zone), run.when.date()
+    if sum(r.litres or 0 for r in state.runs if r.zone == zone and r.real and r.when.date() == day) \
+            >= z.dose_min_mm * z.area_m2:
+        state = dataclasses.replace(state, memory=planner.remember_watered(state.memory, zone, day))
+    if not litres:
+        return state                       # minutes counted; litres unknown (the tank is then unsure)
+    return dataclasses.replace(state, deficits=balance.credit(state.deficits, settings, zone, litres),
+                               water_l={**state.water_l, zone: state.water_l.get(zone, 0.0) + litres})
+
+
+# ---- the tank ----------------------------------------------------------------------------------
+
+def tank_minute(state: State, settings: Settings, now: dt.datetime) -> State:
+    if settings.supply_meter:
+        return state                       # measured refills come with the meter (B5)
+    t = tank_mod.assume_fill(state.tank, now, 1, settings.tank)
+    d = state.dry_tank and tank_mod.assume_fill(state.dry_tank, now, 1, settings.tank)
+    return state if (t, d) == (state.tank, state.dry_tank) else dataclasses.replace(state, tank=t, dry_tank=d)
+
+
+def night_tank(state: State) -> tank_mod.Tank:
+    """The tank tonight's night draws from: its own in a dry run, else the real one."""
+    return state.dry_tank if state.night.dry_run and state.dry_tank else state.tank
+
+
+def tank_full(state: State, settings: Settings, now: dt.datetime) -> State:
+    return dataclasses.replace(state, tank=tank_mod.full(state.tank, now, settings.tank))
+
+
+# ---- days and months ---------------------------------------------------------------------------
+
+def new_day(state: State, settings: Settings, today: dt.date) -> State:
+    """Once a day after midnight: the extreme counter, and the billing month
+    closes when a new one starts."""
+    watch = next((z.key for z in settings.zones if z.watch_extreme), settings.zones[0].key)
+    ex = budget.extreme_day(state.extreme, state.deficits.get(watch, 0.0), settings.extreme)
+    start, _ = budget.billing_month(today, settings.budget.reading_day)
+    closed = state.closed
+    if state.month_start and start != state.month_start:
+        closed = (closed + (_close(state, settings, state.month_start, start),))[-13:]
+    return dataclasses.replace(state, extreme=ex, closed=closed, month_start=start)
+
+
+def _close(state: State, settings: Settings, start: dt.date, end: dt.date) -> ClosedMonth:
+    use = budget.month_use(list(state.runs), start, end)
+    irr = sum(use.irrigation_l.values()) / 1000
+    house = settings.budget.expected_house_m3
+    return ClosedMonth(start, house + irr, irr, tariff.extra(house + irr, irr, settings.tariff),
+                       estimated=True)
+
+
+def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
+    start, nxt = budget.billing_month(today, settings.budget.reading_day)
+    use = budget.month_use(list(state.runs), start, nxt)
+    return budget.money(settings, today, use, list(state.closed), care=state.care,
+                        extreme_on=state.extreme.on, paused=state.paused)
+
+
+# ---- tonight -----------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Outlook:
+    """What the window's start reads besides the state."""
+
+    forecast_rain_mm: float | None = None
+    soil: dict[str, float | None] = field(default_factory=dict)
+
+
+def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
+            limit_min: float | None = None) -> planner.Tonight:
+    return planner.Tonight(night, dict(state.deficits), money(state, settings, night), care=state.care,
+                           rain_known=state.rain_known, forecast_rain_mm=outlook.forecast_rain_mm,
+                           soil=outlook.soil, skip=state.skip, paused=state.paused,
+                           flows=water.flows(settings, state.learned), extreme=state.extreme.on,
+                           limit_min=limit_min)
+
+
+def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt.datetime,
+                outlook: Outlook, limit_min: float | None = None) -> tuple[State, planner.Advice | None]:
+    """The window opens: decide, and start the night in the current mode. The
+    switch 'skip tonight' is spent once it has been read."""
+    t = tonight(state, settings, night, outlook, limit_min)
+    verdicts, memory, advice = planner.decide(settings, t, state.memory)
+    if state.mode is Mode.OFF:
+        memory = state.memory            # a preview teaches the planner nothing
+    ns = night_mod.begin(night, window_end, verdicts, state.mode, planner.inputs(settings, t, verdicts))
+    dry = state.tank if state.mode is Mode.DRY_RUN else None
+    return dataclasses.replace(state, night=ns, memory=memory, skip=frozenset(), dry_tank=dry, plan=None), advice
+
+
+def next_night(now: dt.datetime, settings: Settings) -> dt.date:
+    """The night (the date its window starts) that comes next from `now`."""
+    return now.date() if now.time() < settings.window.start else now.date() + dt.timedelta(days=1)
+
+
+def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start: dt.datetime,
+             end: dt.datetime, tank: tank_mod.Tank, flows: dict, limit_min: float = 15,
+             wind=lambda _t: 0.0, inputs: tuple = ()) -> tuple[Summary, dt.datetime]:
+    """A dry-run night minute by minute on the reckoned tank (the float's
+    assumed refill and the house's draw), calm unless `wind` gives a mean
+    km/h by minute. Returns its summary and the minute it ended."""
+    ns, now, summary = night_mod.begin(start.date(), end, verdicts, Mode.DRY_RUN, inputs), start, None
+    while ns.phase is not night_mod.Phase.DONE:
+        tank = tank_mod.assume_fill(tank, now, 1, settings.tank)
+        snap = night_mod.Snapshot(now=now, tank_available_l=tank_mod.available_l(tank, now, settings.tank),
+                                  limit_min=limit_min, tank_filling=tank.filling, wind_mean_kmh=wind(now),
+                                  gust_kmh=0.0)
+        ns, acts = night_mod.step(ns, snap, settings, Mode.DRY_RUN, flows)
+        for a in acts:
+            if isinstance(a, night_mod.Book):
+                tank = tank_mod.book(tank, a.zone, a.minutes, a.litres)
+            elif isinstance(a, night_mod.Finished):
+                summary = a.summary
+        now += dt.timedelta(minutes=1)
+    return summary, now - dt.timedelta(minutes=1)
+
+
+def plan(state: State, settings: Settings, now: dt.datetime, window: tuple[dt.datetime, dt.datetime],
+         outlook: Outlook, limit_min: float | None = None) -> Plan:
+    """What the next night would do if it began now: the planner's verdicts
+    (its memory untouched) run through `simulate` on today's tank, calm."""
+    start, end = window
+    t = tonight(state, settings, start.date(), outlook, limit_min or 15)
+    verdicts, _, _ = planner.decide(settings, t, state.memory)
+    summary, _ = simulate(settings, verdicts, start=start, end=end, tank=state.tank,
+                          flows=water.flows(settings, state.learned), limit_min=limit_min or 15,
+                          inputs=planner.inputs(settings, t, verdicts))
+    m = money(state, settings, start.date())
+    litres = sum(summary.delivered_l.values()) / 1000
+    cost = tariff.extra(m.house_m3 + m.irrigation_m3 + litres, m.irrigation_m3 + litres, settings.tariff) - m.spent
+    return Plan(now, summary, cost)
+
+
+def remember_night(state: State, summary: Summary) -> State:
+    """Keep the last NIGHTS_KEPT nights; only the newest keeps its trace (the store stays small)."""
+    older = tuple(dataclasses.replace(n, trace=NightTrace()) for n in state.nights)
+    return dataclasses.replace(state, nights=(older + (summary,))[-NIGHTS_KEPT:])
