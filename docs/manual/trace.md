@@ -1,6 +1,6 @@
 # The debug trace
 
-Every decision leaves a **trace**: each check in the order it ran, what it looked at, and what it found, in words ([F-092](../FEATURES.md#f-092-debug-trace)). The trace is written by the same code that makes the decision, so it can't disagree with it.
+Every decision leaves a **trace**: each check in the order it ran, what it looked at, and what it found, in words ([F-092](../features/modes-and-reporting.md#f-092-debug-trace)). The trace is written by the same code that makes the decision, so it can't disagree with it.
 
 ## Where to find it
 
@@ -57,7 +57,7 @@ Each step has these keys (empty ones are left out):
 | Check | Says |
 |---|---|
 | `objectives` | What the night aims for: each zone's due mark and dose range, the month's money, what is spent and what is left. |
-| `distribution` | How the month's water is split between zones by share ([F-062](../FEATURES.md#f-062-money-shares-between-zones)). |
+| `distribution` | How the month's water is split between zones by share ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). |
 | `split` | What each zone takes tonight, and what stays for later nights. |
 | `weather` | Whether rain totals are known, the forecast rain, and whether it is a long dry spell. |
 | `window` | Until when the night may water, and in which mode. |
@@ -68,21 +68,21 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 
 | Check | Asks | Feature |
 |---|---|---|
-| `paused` | Is the zone paused? | [F-009](../FEATURES.md#f-009-pause-a-zone-skip-it-tonight) |
-| `skip_tonight` | Is "skip tonight" on? | [F-009](../FEATURES.md#f-009-pause-a-zone-skip-it-tonight) |
-| `deficit` | Is the zone's deficit known? | [F-002](../FEATURES.md#f-002-soil-water-balance-the-deficit) |
-| `rain_known` | Are rain totals known? | [F-008](../FEATURES.md#f-008-rain-totals-unknown) |
-| `pace` | Does the money pay the waterings the month asks for? If not, the due mark is raised. | [F-064](../FEATURES.md#f-064-spacing-out-when-money-is-tight-care) |
-| `due` | Has the deficit reached the due mark? Says how far, and about how many days. | [F-004](../FEATURES.md#f-004-due-mark) |
-| `last_night` | Was it watered yesterday? | [F-005](../FEATURES.md#f-005-not-two-nights-running) |
-| `soil` | Is the soil still wet? | [F-006](../FEATURES.md#f-006-soil-still-wet) |
-| `rain_forecast` | Is enough rain coming? | [F-007](../FEATURES.md#f-007-rain-forecast-hold) |
-| `dose` | How much: the deficit kept between the minimum and maximum dose. | [F-020](../FEATURES.md#f-020-dose) |
-| `money` | Does the zone's money pay a minimum dose? | [F-063](../FEATURES.md#f-063-money-pays-a-minimum-dose) |
-| `spacing` | Has the deficit reached the raised due mark? | [F-064](../FEATURES.md#f-064-spacing-out-when-money-is-tight-care) |
-| `size` | The litres, at most what the money pays. | [F-020](../FEATURES.md#f-020-dose) |
-| `flow` | Is a flow known? | [F-021](../FEATURES.md#f-021-flow-sources) |
-| `if_watered` | If it waters: its passes, how much of the night they take with the pauses, and the cost. Assumes calm weather and enough tank. | [F-030](../FEATURES.md#f-030-passes) |
+| `paused` | Is the zone paused? | [F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight) |
+| `skip_tonight` | Is "skip tonight" on? | [F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight) |
+| `deficit` | Is the zone's deficit known? | [F-002](../features/watering.md#f-002-soil-water-balance-the-deficit) |
+| `rain_known` | Are rain totals known? | [F-008](../features/watering.md#f-008-rain-totals-unknown) |
+| `pace` | Does the money pay the waterings the month asks for? If not, the due mark is raised. | [F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) |
+| `due` | Has the deficit reached the due mark? Says how far, and about how many days. | [F-004](../features/watering.md#f-004-due-mark) |
+| `last_night` | Was it watered yesterday? | [F-005](../features/watering.md#f-005-not-two-nights-running) |
+| `soil` | Is the soil still wet? | [F-006](../features/watering.md#f-006-soil-still-wet) |
+| `rain_forecast` | Is enough rain coming? | [F-007](../features/watering.md#f-007-rain-forecast-hold) |
+| `dose` | How much: the deficit kept between the minimum and maximum dose. | [F-020](../features/watering.md#f-020-dose) |
+| `money` | Does the zone's money pay a minimum dose? | [F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose) |
+| `spacing` | Has the deficit reached the raised due mark? | [F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) |
+| `size` | The litres, at most what the money pays. | [F-020](../features/watering.md#f-020-dose) |
+| `flow` | Is a flow known? | [F-021](../features/watering.md#f-021-flow-sources) |
+| `if_watered` | If it waters: its passes, how much of the night they take with the pauses, and the cost. Assumes calm weather and enough tank. | [F-030](../features/passes-and-safety.md#f-030-passes) |
 
 ### `run`: what the night did
 

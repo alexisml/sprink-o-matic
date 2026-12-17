@@ -3,7 +3,7 @@
 | Doc | What it is | Read it when |
 |---|---|---|
 | [manual/](manual/index.md) | The user manual: install, setup with every setting, modes, entities, messages, the trace, the controller's limits, dashboards, troubleshooting, FAQ, glossary. For people who run Home Assistant, not programmers. | You want to install, set up or use it. |
-| [FEATURES.md](FEATURES.md) | Every feature with a stable id (`F-nnn`): the want, the rules ("when …, then …"), status, settings, where it shows, and its tests. Proposed and parked items are kept apart from shipped ones. | You want to know what it does, or you are about to change something. |
+| [FEATURES.md](FEATURES.md) and [features/](features/watering.md) | Every feature with a stable id (`F-nnn`). FEATURES.md is the entry point: the index with each feature's status and link, the counts and the roadmap. The bodies are in one file per area under `features/`: the want, the rules ("when …, then …"), status, settings, where it shows, and its tests. Proposed and parked items are kept apart from shipped ones. | You want to know what it does, or you are about to change something. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components and boundaries, data flow, state and storage, what runs when, entities, errors and restarts, the dry-run/live seam. | You are about to change code. |
 | [DESIGN.md](DESIGN.md) | Decisions (`D-nn`) with the options weighed and rejected, open questions (`Q-nn`), code-vs-doc disagreements (`X-nn`), and a dated changelog. | You wonder why something is the way it is, or want to propose a change. |
 | [DECISIONS.md](DECISIONS.md) | The night as yes/no trees, each box tagged with its trace check and feature id. Design E is shown apart, as a proposal. | You want to follow one night by hand, or read a trace. |
@@ -16,10 +16,10 @@ When something changes, update the docs in the same change:
 
 | When you … | Update |
 |---|---|
-| add a feature | A new `F-nnn` in FEATURES.md: the next free number in its area, never a reused one. Add it to the index, with status, settings, where it shows and its tests. |
+| add a feature | A new `F-nnn` in its area's file under `features/`: the next free number in its area, never a reused one. Add it to the index in FEATURES.md, with its link, with status, settings, where it shows and its tests. |
 | ship a version | Each touched feature's status ("Shipped x.y.z"); the index counts; the changelog in DESIGN.md; the release named on the manual's first page. |
 | change behaviour | The feature's rules; the matching tree in DECISIONS.md; the D-entry in DESIGN.md if the reason changed (add to it, don't rewrite the history). |
-| add, rename or reorder a trace check or a wait | FEATURES.md "Shows in", and DECISIONS.md trees 2 or 4. Once the generator exists, run it instead. |
+| add, rename or reorder a trace check or a wait | The feature's "Shows in" (under `features/`), and DECISIONS.md trees 2 or 4. Once the generator exists, run it instead. |
 | add a test for a feature | Its "Tests" line. |
 | decide an open question | Move it from DESIGN.md "Open questions" into a D-entry; update the feature's status. |
 | drop a feature | Mark it **Dropped** with the date and the reason. Keep the id. |

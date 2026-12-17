@@ -6,7 +6,7 @@ Sprink-O-Matic speaks in four places:
 |---|---|---|
 | The **Tonight** sensor | The plan for the next night, or tonight's verdicts. | Your Home Assistant language. |
 | The **Last night** sensor | What the last night did. | Your Home Assistant language. |
-| The **logbook** | Each night as it goes, under the name *Sprink-O-Matic*. | Your Home Assistant language ([F-093](../FEATURES.md#f-093-logbook-in-my-language)). |
+| The **logbook** | Each night as it goes, under the name *Sprink-O-Matic*. | Your Home Assistant language ([F-093](../features/modes-and-reporting.md#f-093-logbook-in-my-language)). |
 | The **Alert** sensor | One alert at a time, in its `text` attribute. | Your Home Assistant language. |
 
 The sentences exist in English and Spanish. Any other language shows English. Home Assistant's own log (Settings → System → Logs) gets the same night sentences in English, at the *info* level.
@@ -25,7 +25,7 @@ Plan for tonight (as of 21:12): Lawn 70 min in 5 passes, 00:05-02:12, 1750 L (es
 - **~$**: what the watering would add to this month's bill. Left out under half a unit.
 - In Off it begins "Off. If it were on: …".
 
-The plan assumes a calm night and the tank as it is now ([F-090](../FEATURES.md#f-090-plan-before-the-night)). The numbers per zone are in the sensor's `zones` attribute, and the reasoning in its `trace` ([F-092](../FEATURES.md#f-092-debug-trace)).
+The plan assumes a calm night and the tank as it is now ([F-090](../features/modes-and-reporting.md#f-090-plan-before-the-night)). The numbers per zone are in the sensor's `zones` attribute, and the reasoning in its `trace` ([F-092](../features/modes-and-reporting.md#f-092-debug-trace)).
 
 ## Tonight's verdicts: the Tonight sensor during a night
 
@@ -46,10 +46,10 @@ Dry run. Lawn 2400 L (estimated); Verge: not needed (6.2 of 7 mm). Waits: soakin
 - **Dry run.** at the start if it ran on paper.
 - For each zone that watered: the litres, and **(N L short)** if it got less than it was owed.
 - For each zone that didn't: its reason, or **didn't water** if it was due but the night gave it nothing.
-- **Waits:** the minutes spent on each wait ([F-041](../FEATURES.md#f-041-waits-counted-once)): each minute counts once, under the first reason that held it.
+- **Waits:** the minutes spent on each wait ([F-041](../features/passes-and-safety.md#f-041-waits-counted-once)): each minute counts once, under the first reason that held it.
 - **Stopped:** the reason, if the night stopped early.
 
-The same sentence goes to the logbook when the night ends ([F-091](../FEATURES.md#f-091-last-night)).
+The same sentence goes to the logbook when the night ends ([F-091](../features/modes-and-reporting.md#f-091-last-night)).
 
 ## The logbook during a night
 
@@ -58,7 +58,7 @@ The same sentence goes to the logbook when the night ends ([F-091](../FEATURES.m
 | *Zone*: *verdict* | At the window's start, once per zone, in every mode. |
 | would open *Zone* (zone *N*) *M* min, about *L* L | A dry-run pass starts. |
 | *Zone*: no flow known, not watered | The zone was due but has no flow: it is dropped for tonight. |
-| *Zone*: *L* L left, less than a minimum run | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../FEATURES.md#f-032-no-tiny-leftovers)). |
+| *Zone*: *L* L left, less than a minimum run | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). |
 | night stopped: *reason* | The night stopped early (below). |
 | *the last-night sentence* | The night ended. |
 
@@ -73,32 +73,32 @@ These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), 
 | paused | Its "paused" switch is on. | Turn the switch off when you want it back. |
 | skipped tonight | Its "skip tonight" switch was on. | Nothing: the switch turned itself off. |
 | no deficit calculated yet | The zone has no balance yet. | A newly added zone gets one at the next hourly update. |
-| no rain data | More than 2 of the last 24 hours had no rain figure ([F-008](../FEATURES.md#f-008-rain-totals-unknown)). | Check the rain sensor and its statistics; see [Troubleshooting](troubleshooting.md#no-rain-data). |
-| not needed (*D* of *due* mm) | The deficit hasn't reached the due mark ([F-004](../FEATURES.md#f-004-due-mark)). | Nothing. The trace says roughly how many days are left. |
-| watered last night | It got at least a minimum dose yesterday from real runs ([F-005](../FEATURES.md#f-005-not-two-nights-running)). | Nothing. |
-| the soil is still wet | Its soil sensor reads at or above `wet_mark` ([F-006](../FEATURES.md#f-006-soil-still-wet)). | Nothing; check `wet_mark` if it happens too often. |
-| rain expected | Enough rain is forecast in the next 48 hours ([F-007](../FEATURES.md#f-007-rain-forecast-hold)). | Nothing. It waits at most `forecast_max_holds` nights in a row. |
-| the budget doesn't reach (*left* of *needed* L) | The zone's money left can't pay a minimum dose ([F-063](../FEATURES.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the ceilings or the zone's share, or choose YOLO for a while. |
-| spaced out (*D* of *mark* mm) | Money is tight, so the due mark was raised for now ([F-064](../FEATURES.md#f-064-spacing-out-when-money-is-tight-care)). | Nothing, or a different Budget care. |
-| no flow known: set up a meter or an estimate (would need *L* L) | The zone has no flow figure ([F-021](../FEATURES.md#f-021-flow-sources)). | Set the zone's `estimate_lpm`. |
+| no rain data | More than 2 of the last 24 hours had no rain figure ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | Check the rain sensor and its statistics; see [Troubleshooting](troubleshooting.md#no-rain-data). |
+| not needed (*D* of *due* mm) | The deficit hasn't reached the due mark ([F-004](../features/watering.md#f-004-due-mark)). | Nothing. The trace says roughly how many days are left. |
+| watered last night | It got at least a minimum dose yesterday from real runs ([F-005](../features/watering.md#f-005-not-two-nights-running)). | Nothing. |
+| the soil is still wet | Its soil sensor reads at or above `wet_mark` ([F-006](../features/watering.md#f-006-soil-still-wet)). | Nothing; check `wet_mark` if it happens too often. |
+| rain expected | Enough rain is forecast in the next 48 hours ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | Nothing. It waits at most `forecast_max_holds` nights in a row. |
+| the budget doesn't reach (*left* of *needed* L) | The zone's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the ceilings or the zone's share, or choose YOLO for a while. |
+| spaced out (*D* of *mark* mm) | Money is tight, so the due mark was raised for now ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | Nothing, or a different Budget care. |
+| no flow known: set up a meter or an estimate (would need *L* L) | The zone has no flow figure ([F-021](../features/watering.md#f-021-flow-sources)). | Set the zone's `estimate_lpm`. |
 | water *L* L (*mm* mm) | It waters tonight. | Nothing. |
 
-**(estimated)** after a number means it rests on an estimated flow ([F-022](../FEATURES.md#f-022-estimated-flag)). In this release every flow is an estimate, so it is always there.
+**(estimated)** after a number means it rests on an estimated flow ([F-022](../features/watering.md#f-022-estimated-flag)). In this release every flow is an estimate, so it is always there.
 
 ## Why a night waited
 
-Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-night sentence. When several apply, the first in this list is the one counted ([F-041](../FEATURES.md#f-041-waits-counted-once)).
+Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-night sentence. When several apply, the first in this list is the one counted ([F-041](../features/passes-and-safety.md#f-041-waits-counted-once)).
 
 | Wait | Message | Meaning | Feature |
 |---|---|---|---|
-| `soak` | soaking in after a pass | The pause after every pass. | [F-033](../FEATURES.md#f-033-soak-after-every-pass) |
-| `busy` | another watering running | A zone valve is on that this night didn't open. | [F-039](../FEATURES.md#f-039-someone-else-is-watering) |
-| `pause` | paused while in use | A "pause while on" entity is on, or was in the last `pause_hold_min`. | [F-037](../FEATURES.md#f-037-pause-while-in-use) |
-| `hold` | waiting while in use | A "wait while on" entity is on. | [F-038](../FEATURES.md#f-038-wait-while-in-use) |
-| `rain` | raining | The "raining now" sensor is on. | [F-036](../FEATURES.md#f-036-raining-now) |
-| `wind` | wind | Wind or gust over its limit, or unknown. | [F-035](../FEATURES.md#f-035-wind) |
-| `no_limit` | controller limit unknown | The controller's run limit has no value. | [F-040](../FEATURES.md#f-040-controller-limit-unknown) |
-| `tank` | tank refilling | The tank above its reserve doesn't hold the next pass. | [F-034](../FEATURES.md#f-034-tank-reserve) |
+| `soak` | soaking in after a pass | The pause after every pass. | [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass) |
+| `busy` | another watering running | A zone valve is on that this night didn't open. | [F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering) |
+| `pause` | paused while in use | A "pause while on" entity is on, or was in the last `pause_hold_min`. | [F-037](../features/passes-and-safety.md#f-037-pause-while-in-use) |
+| `hold` | waiting while in use | A "wait while on" entity is on. | [F-038](../features/passes-and-safety.md#f-038-wait-while-in-use) |
+| `rain` | raining | The "raining now" sensor is on. | [F-036](../features/passes-and-safety.md#f-036-raining-now) |
+| `wind` | wind | Wind or gust over its limit, or unknown. | [F-035](../features/passes-and-safety.md#f-035-wind) |
+| `no_limit` | controller limit unknown | The controller's run limit has no value. | [F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown) |
+| `tank` | tank refilling | The tank above its reserve doesn't hold the next pass. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
 
 ## Why a night stopped
 
@@ -108,11 +108,11 @@ After "night stopped:" in the logbook, after "Stopped:" in the last-night senten
 |---|---|---|
 | `window_closed` | the window closed with water still owed | Often wind or the tank held it back all night: look at the waits. The zone is still dry and the next night tries again. |
 | `no_time` | no time left before sunrise | Not even a minimum pass fits before the window ends, whether the end was set by sunrise or by `latest_end`. Usually long waits earlier in the night. |
-| `device_offline` | the controller is offline | The "controller online" sensor was off for 5 minutes. Check the controller ([F-050](../FEATURES.md#f-050-controller-trouble-stops-the-night)). |
+| `device_offline` | the controller is offline | The "controller online" sensor was off for 5 minutes. Check the controller ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). |
 | `valve_stuck` | a valve didn't close | The "valve stuck" sensor turned on. Check the valve. |
 | `daily_cap` | the controller's daily limit was reached | One of the "daily limits reached" sensors turned on. See [Your controller's limits](controller.md). |
-| `cut` | cut by hand | Someone pressed **Cut** ([F-053](../FEATURES.md#f-053-cut-tonight)). |
-| `mode_changed` | the mode changed | The mode changed during the night ([F-054](../FEATURES.md#f-054-mode-change-ends-the-night)). |
+| `cut` | cut by hand | Someone pressed **Cut** ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). |
+| `mode_changed` | the mode changed | The mode changed during the night ([F-054](../features/passes-and-safety.md#f-054-mode-change-ends-the-night)). |
 | `valve_did_not_open` | the valve didn't open | Only in Live, which this release doesn't offer. |
 
 ## Alerts
@@ -121,8 +121,8 @@ The Alert sensor shows the first that applies:
 
 | Alert | Meaning | What to do |
 |---|---|---|
-| No rain data for more than 2 of the last 24 hours: no automatic watering tonight. | Rain totals are unknown ([F-008](../FEATURES.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
-| The weather station is missing data: *N* of the last 24 hours use the month's normal. | More than 6 of the last 24 hours had no temperature, humidity or wind statistic ([F-003](../FEATURES.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
+| No rain data for more than 2 of the last 24 hours: no automatic watering tonight. | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
+| The weather station is missing data: *N* of the last 24 hours use the month's normal. | More than 6 of the last 24 hours had no temperature, humidity or wind statistic ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
 
 ## In Home Assistant's log
 
@@ -137,4 +137,4 @@ These appear in **Settings → System → Logs**, in English:
 
 ## Messages you won't see in this release
 
-They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live, the monthly budget summary, and the advice to pause a zone when money runs short ([F-067](../FEATURES.md#f-067-advice-to-pause-a-zone)). See [Not yet](not-yet.md).
+They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live, the monthly budget summary, and the advice to pause a zone when money runs short ([F-067](../features/money-and-tank.md#f-067-advice-to-pause-a-zone)). See [Not yet](not-yet.md).

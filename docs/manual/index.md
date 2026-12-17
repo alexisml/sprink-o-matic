@@ -2,7 +2,7 @@
 
 This manual is for people who run Home Assistant and want to try Sprink-O-Matic. You don't need to be a programmer, but you'll need to edit one block of settings written in YAML (the format Home Assistant uses for its own configuration).
 
-It describes release **2026.12.0**. Every statement comes from that release's code. Where a rule is already described in [FEATURES.md](../FEATURES.md), the manual links to it by its id (for example [F-001](../FEATURES.md#f-001-night-window)) instead of repeating it.
+It describes release **2026.12.0**. Every statement comes from that release's code. Where a rule is already described in [FEATURES.md](../FEATURES.md), the manual links to it by its id (for example [F-001](../features/watering.md#f-001-night-window)) instead of repeating it.
 
 > **Warning: in development.** Sprink-O-Matic is experimental and is being built and tested on a single installation. Its behaviour, settings, entities and stored data may change or break without notice, and an update may need manual steps. **This release never opens a valve:** it offers only the modes Off and Dry run. Do not rely on it to water a garden unattended. It does not replace your controller's own limits, or someone looking at the garden.
 
@@ -10,9 +10,9 @@ It describes release **2026.12.0**. Every statement comes from that release's co
 
 Sprink-O-Matic is a Home Assistant integration. It decides, every night, whether each part of your garden (each **zone**) needs water and how much. It works this out from:
 
-- **Your weather station.** Every hour it works out how much water the soil lost to the sun, wind and warmth. Rain puts water back. The running result per zone is the **deficit**: how many millimetres short of "full" the soil is. See [F-002](../FEATURES.md#f-002-soil-water-balance-the-deficit).
-- **Your water bill.** You describe your tariff and how much you are willing to spend each month and each year. Watering stays inside that budget. When money runs short, waterings are spaced out rather than stopped. See [F-060](../FEATURES.md#f-060-monthly-and-yearly-budget).
-- **Your irrigation controller and tank.** Watering happens in short passes the controller allows, with a pause after each one, so the water soaks in and a tank can refill. See [F-030](../FEATURES.md#f-030-passes) and [F-033](../FEATURES.md#f-033-soak-after-every-pass).
+- **Your weather station.** Every hour it works out how much water the soil lost to the sun, wind and warmth. Rain puts water back. The running result per zone is the **deficit**: how many millimetres short of "full" the soil is. See [F-002](../features/watering.md#f-002-soil-water-balance-the-deficit).
+- **Your water bill.** You describe your tariff and how much you are willing to spend each month and each year. Watering stays inside that budget. When money runs short, waterings are spaced out rather than stopped. See [F-060](../features/money-and-tank.md#f-060-monthly-and-yearly-budget).
+- **Your irrigation controller and tank.** Watering happens in short passes the controller allows, with a pause after each one, so the water soaks in and a tank can refill. See [F-030](../features/passes-and-safety.md#f-030-passes) and [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass).
 - **Things that should make it wait:** wind, rain, a rain forecast, a tank that is refilling, and any entity you choose (a light, a pump, a "guests are here" switch).
 
 Before each night it shows a **plan** of what it will do. After each night it shows **what it did**, and a **trace** that explains every decision.

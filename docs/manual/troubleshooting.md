@@ -35,11 +35,11 @@ Fix the value in **Configure**; saving reloads the integration.
 
 ### The deficit never moves, or the station alert is on
 
-The balance reads the recorder's **hourly statistics**. Open **Developer tools → Statistics** and check that your temperature, humidity, wind, solar and rain sensors are listed. A sensor without a *state class* has no statistics (see [Install](install.md#what-you-need)). When temperature, humidity or wind are missing for an hour, that hour uses `budget.et0_normal` and counts towards the alert ([F-003](../FEATURES.md#f-003-missing-station-hours)).
+The balance reads the recorder's **hourly statistics**. Open **Developer tools → Statistics** and check that your temperature, humidity, wind, solar and rain sensors are listed. A sensor without a *state class* has no statistics (see [Install](install.md#what-you-need)). When temperature, humidity or wind are missing for an hour, that hour uses `budget.et0_normal` and counts towards the alert ([F-003](../features/watering.md#f-003-missing-station-hours)).
 
 ### No rain data
 
-"No rain data", in the alert or as a verdict, means more than 2 of the last 24 hours had no rain figure, so nothing waters automatically ([F-008](../FEATURES.md#f-008-rain-totals-unknown)). Check that:
+"No rain data", in the alert or as a verdict, means more than 2 of the last 24 hours had no rain figure, so nothing waters automatically ([F-008](../features/watering.md#f-008-rain-totals-unknown)). Check that:
 
 - a **Rain today** or **Rain rate** sensor is set in the Inputs step;
 - it has statistics (a daily total needs state class `total_increasing` or `total`, a rate needs `measurement`);
