@@ -1,0 +1,171 @@
+"""What it is doing, the water need, the money, the water used, the tank."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import UnitOfLength, UnitOfVolume
+from homeassistant.util import dt as dt_util
+
+from .core import report
+from .core import state as S
+from .core import tank as tank_mod
+from .core.messages import Join, Message
+from .core.model import Mode
+from .core.night import Phase
+from .entity import SprinkEntity
+from .runtime import Runtime
+
+MAX_STATE = 255
+
+
+@dataclass(frozen=True)
+class Spec:
+    value: Callable[[Runtime, str | None], Any]
+    attrs: Callable[[Runtime, str | None], dict] = lambda rt, z: {}
+    unit: str | None = None
+    device_class: SensorDeviceClass | None = None
+    state_class: SensorStateClass | None = None
+    options: list[str] | None = None
+    per_zone: bool = False
+    precision: int | None = None
+
+
+def _plan(rt: Runtime) -> S.Plan | None:
+    """The plan, while it is for a night that hasn't begun."""
+    p, n = rt.state.plan, rt.state.night
+    return p if p and (n.night is None or p.summary.night > n.night) else None
+
+
+def _tonight(rt: Runtime, _z) -> str | None:
+    if p := _plan(rt):
+        return rt.text(report.plan(rt.settings, p, off=rt.state.mode is Mode.OFF))[:MAX_STATE]
+    n = rt.state.night
+    if not n.reasons:
+        return None
+    zones = tuple(Message("verdict", {"zone": z.name, "why": n.reasons[z.key]})
+                  for z in rt.settings.zones if z.key in n.reasons)
+    return rt.text(Join(zones, "joiner"))[:MAX_STATE]
+
+
+def _last_night(rt: Runtime, _z) -> str | None:
+    return rt.text(report.last_night(rt.settings, rt.state.nights[-1]))[:MAX_STATE] if rt.state.nights else None
+
+
+def _summary_attrs(rt: Runtime, _z) -> dict:
+    """While it shows a plan: as of when, its cost, and the same per-zone rows as last night.
+    Either way `trace`: how the plan (or tonight's decision, as the night goes) was reached."""
+    w = rt.settings.waits
+    pause = {"soak_min": w.soak_min, "soak_factor": w.soak_factor}      # the pause after each pass
+    if not (p := _plan(rt)):
+        n = rt.state.night
+        last = {"night": n.night.isoformat(), "trace": n.trace.compact()} if n.night else {}
+        return {"plan": False, **pause} | last
+    return {"plan": True, **pause, "as_of": p.at.isoformat(timespec="minutes"), "night": p.summary.night.isoformat(),
+            "cost": round(p.cost, 2), "assumes": "calm, the tank as reckoned now",
+            "zones": report.zone_rows(rt.settings, p.summary), "trace": p.summary.trace.compact()}
+
+
+def _last_night_attrs(rt: Runtime, _z) -> dict:
+    """The last night in numbers, per zone (minutes, litres, mm, passes, start,
+    end, why, what limited it). Its history is the recorder's."""
+    if not rt.state.nights:
+        return {}
+    s = rt.state.nights[-1]
+    return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": s.estimated, "stopped": s.stopped,
+            "waits_min": dict(s.waits_min), "zones": report.zone_rows(rt.settings, s), "trace": s.trace.compact()}
+
+
+def _money_attrs(rt: Runtime, _z) -> dict:
+    m = rt.money()
+    return {"month_start": m.start.isoformat(), "ceiling": m.ceiling, "cap": round(m.cap, 2),
+            "limited_by": m.limited_by, "irrigation_m3": round(m.irrigation_m3, 3),
+            "house_m3": m.house_m3, "estimated": m.estimated}
+
+
+def _left(rt: Runtime, _z) -> float:
+    m = rt.money()
+    return round(max(m.cap - m.spent, 0.0), 2) if not m.yolo else None
+
+
+def _left_attrs(rt: Runtime, _z) -> dict:
+    m = rt.money()
+    return {"litres": None if m.yolo else round(m.allowance_l),
+            "zone_litres": {k: None if m.yolo else round(v) for k, v in m.zone_left_l.items()},
+            "shares": {k: round(v, 2) for k, v in m.shares.items()}, "yolo": m.yolo, "estimated": m.estimated}
+
+
+def _tank(rt: Runtime, _z) -> float:
+    return round(tank_mod.level_l(rt.state.tank, dt_util.now(rt.tz), rt.settings.tank))
+
+
+def _tank_attrs(rt: Runtime, _z) -> dict:
+    t, now, s = rt.state.tank, dt_util.now(rt.tz), rt.settings.tank
+    return {"available": round(tank_mod.available_l(t, now, s)), "reserve": s.reserve_l,
+            "full_at": t.full_at.isoformat() if t.full_at else None, "filling": t.filling,
+            "assumed_refill": rt.settings.supply_meter is None and s.fill_lpm is not None}
+
+
+def _deficit_attrs(rt: Runtime, z) -> dict:
+    zone = rt.settings.zone(z)
+    return {"due_mm": zone.due_mm, "rain_known": rt.state.rain_known,
+            "filled_hours": len(rt.state.filled_hours), "extreme": rt.state.extreme.on,
+            "last_hour": rt.state.last_hour.isoformat() if rt.state.last_hour else None}
+
+
+def _water_attrs(rt: Runtime, z) -> dict:
+    return {"estimated": any(r.estimated for r in rt.state.runs if r.zone == z and r.real)}
+
+
+SPECS: dict[str, Spec] = {
+    "phase": Spec(lambda rt, z: rt.state.night.phase.value, lambda rt, z: {"reason": rt.state.night.reason},
+                  device_class=SensorDeviceClass.ENUM, options=[p.value for p in Phase]),
+    "summary": Spec(_tonight, _summary_attrs),
+    "zone_deficit": Spec(lambda rt, z: round(rt.state.deficits.get(z, 0.0), 2), _deficit_attrs,
+                         unit=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.MEASUREMENT, per_zone=True,
+                         precision=1),
+    "month_cost": Spec(lambda rt, z: round(rt.money().spent, 2), _money_attrs,
+                       device_class=SensorDeviceClass.MONETARY, precision=0),
+    "year_cost": Spec(lambda rt, z: round(rt.money().spent_12, 2), device_class=SensorDeviceClass.MONETARY,
+                      precision=0),
+    "budget_left": Spec(_left, _left_attrs, device_class=SensorDeviceClass.MONETARY, precision=0),
+    "zone_water": Spec(lambda rt, z: round(rt.state.water_l.get(z, 0.0), 1), _water_attrs,
+                       unit=UnitOfVolume.LITERS, device_class=SensorDeviceClass.WATER,
+                       state_class=SensorStateClass.TOTAL_INCREASING, per_zone=True, precision=0),
+    "tank": Spec(_tank, _tank_attrs, unit=UnitOfVolume.LITERS, device_class=SensorDeviceClass.VOLUME_STORAGE,
+                 state_class=SensorStateClass.MEASUREMENT, precision=0),
+    "last_night": Spec(_last_night, _last_night_attrs),
+}
+
+
+async def async_setup_entry(hass, entry, async_add_entities) -> None:
+    rt = entry.runtime_data
+    async_add_entities([SprinkSensor(rt, entry.entry_id, key, z.key if spec.per_zone else None)
+                        for key, spec in SPECS.items()
+                        for z in (rt.settings.zones if spec.per_zone else (None,))])
+
+
+class SprinkSensor(SprinkEntity, SensorEntity):
+    platform_domain = "sensor"
+    _unrecorded_attributes = frozenset({"trace"})        # large and only for the debug card
+
+    def __init__(self, runtime: Runtime, entry_id: str, key: str, zone: str | None) -> None:
+        super().__init__(runtime, entry_id, key, zone)
+        self.spec = SPECS[key]
+        self._attr_native_unit_of_measurement = self.spec.unit
+        self._attr_device_class = self.spec.device_class
+        self._attr_state_class = self.spec.state_class
+        self._attr_options = self.spec.options
+        self._attr_suggested_display_precision = self.spec.precision
+        if self.spec.device_class is SensorDeviceClass.MONETARY:
+            self._attr_native_unit_of_measurement = runtime.hass.config.currency
+
+    @property
+    def native_value(self):
+        return self.spec.value(self.runtime, self.zone)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return self.spec.attrs(self.runtime, self.zone)

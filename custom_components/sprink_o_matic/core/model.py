@@ -1,0 +1,202 @@
+"""Settings and shared value types of the core.
+
+Everything here is plain data. Defaults are generic (agronomy, timings);
+anything tied to one house (place, tariff, zone sizes, money, tank) has no
+default and must come from configuration: in Home Assistant from the config
+entry, offline from a defaults file of the same shape.
+
+`Settings.from_dict` builds the whole tree from nested dicts, so a JSON file,
+HA options and tests all use the same shape.
+"""
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import enum
+from dataclasses import dataclass, field
+
+from . import codec
+
+
+class Mode(enum.StrEnum):
+    """The integration's one master select. It survives restarts as it was."""
+
+    OFF = "off"              # books and balance only; the night never runs
+    DRY_RUN = "dry_run"      # the night runs on paper
+    LIVE = "live"            # valves open
+
+
+class Care(enum.StrEnum):
+    """Budget care: how early the money backs off."""
+
+    STRICT = "strict"
+    NORMAL = "normal"
+    RELAXED = "relaxed"
+    NO_BRAKES = "no_brakes"
+    YOLO = "yolo"
+
+
+@dataclass(frozen=True)
+class Site:
+    latitude: float
+    longitude: float          # degrees east (west is negative)
+    elevation_m: float = 0.0
+
+
+@dataclass(frozen=True)
+class Tariff:
+    """A water tariff: a fixed charge, flat steps, then per-m3 blocks.
+
+    flat:   ((upper_m3, charge), ...)  the whole charge applies once x <= upper
+    blocks: ((upper_m3, price_per_m3), ...) above the last flat step; the
+            last upper may be math.inf
+    whole_block_from: None = every m3 at its own block's price. A number N =
+            once the total passes N, every m3 above N is billed at the price
+            of the block the total reached (a 'whole block' reading some
+            tariffs use). Below N it goes block by block.
+    """
+
+    fixed: float
+    flat: tuple[tuple[float, float], ...]
+    blocks: tuple[tuple[float, float], ...]
+    whole_block_from: float | None = None
+
+
+@dataclass(frozen=True)
+class Zone:
+    key: str                    # stable id
+    name: str                   # shown, as the user typed it
+    valve: int                  # the device's zone number
+    area_m2: float
+    kc: float = 0.7             # crop coefficient ('how thirsty')
+    due_mm: float = 8.0         # due when the deficit reaches this
+    dose_min_mm: float = 5.0
+    dose_max_mm: float = 10.0
+    cap_mm: float = 25.0        # the balance never goes drier than this
+    surplus_mm: float = 3.0     # wetter than full drains away
+    meter: bool = False             # a water meter on this zone alone
+    estimate_lpm: float | None = None   # estimated flow; only when no meter covers the zone
+    wet_mark: float | None = None   # soil % at or above which it is 'still wet'
+    share: float = 0.5              # of the month's money, as a ceiling
+    share_extreme: float | None = None
+    watch_extreme: bool = False     # this zone's dryness decides 'extreme'
+    overspray_to: str | None = None # zone key this one also wets
+    overspray_pct: float = 0.0
+
+
+@dataclass(frozen=True)
+class Budget:
+    summer: float                # money a month, in the bill's currency
+    winter: float
+    year: float                  # 12 months, counted from install
+    et0_normal: tuple[float, ...]    # 12 numbers, mm/day, Jan..Dec
+    rain_normal: tuple[float, ...] | None = None  # 12 numbers, mm/month; RELAXED needs it
+    margin: float = 0.15         # plan to (1 - margin) of every ceiling
+    summer_months: frozenset[int] = frozenset({11, 12, 1, 2, 3})
+    reading_day: int = 1         # first day of the billing month
+    floor_mm: float = 18.0       # backing off never leaves a zone drier than this
+    expected_house_m3: float = 10.0  # the house's own month when no bill or meter says
+
+
+@dataclass(frozen=True)
+class Extreme:
+    mm: float = 15.0
+    days_in: int = 5
+    days_out: int = 3
+
+
+@dataclass(frozen=True)
+class TankSettings:
+    capacity_l: float
+    reserve_l: float = 0.0
+    house_on_tank: bool = True
+    house_lph: float = 0.0           # assumed unseen house draw since last full
+    refill_lpm: float = 12.0         # inflow at or above this is a refill
+    refill_min_minutes: int = 5
+    pump_max_lpm: float = 80.0
+    flow_samples: int = 7            # learned flow = median of the last N
+    # Without a supply meter the refill is assumed: once `float_band_l` is gone
+    # the float opens and the tank fills at `fill_lpm` until full. None = no
+    # assumption: the tank only refills by the 'Tank full' button.
+    float_band_l: float | None = None
+    fill_lpm: float | None = None
+
+
+@dataclass(frozen=True)
+class Waits:
+    """Night delays and skips. Wind is on the station's own scale (km/h).
+    All are options, never constants."""
+
+    wind_mean_kmh: float = 12.0
+    gust_kmh: float = 25.0
+    pause_hold_min: float = 10.0     # after the last 'pause while on' entity goes off
+    forecast_skip_mm: float = 2.0
+    forecast_max_holds: int = 2
+    run_min: float = 3.0             # minutes; shorter runs only start the pump
+    # The pause after every pass, any zone: max(soak_min, soak_factor x that pass's minutes).
+    # A factor near zone flow / tank refill (40 / 16 = 2.5) waits about as long as a refill of
+    # what the pass drew would take; the tank wait still checks the tank itself.
+    soak_min: float = 30.0           # minutes (0 = no minimum)
+    soak_factor: float = 0.0         # x the pass's minutes (0 = off)
+
+    def __post_init__(self):
+        if not 0 <= self.soak_min <= 120:
+            raise ValueError(f"waits.soak_min: {self.soak_min} is not between 0 and 120 minutes")
+        if not 0 <= self.soak_factor <= 10:
+            raise ValueError(f"waits.soak_factor: {self.soak_factor} is not between 0 and 10")
+
+    def pause_after(self, minutes: float) -> tuple[float, str]:
+        """The pause after a pass of `minutes`, and what set it."""
+        prop = self.soak_factor * minutes
+        if prop > self.soak_min:
+            return prop, f"{self.soak_factor:g} x the {minutes:g}-min pass"
+        return self.soak_min, f"the {self.soak_min:g}-min minimum"
+
+
+@dataclass(frozen=True)
+class Window:
+    start: dt.time = dt.time(0, 5)
+    latest_end: dt.time = dt.time(7, 0)
+    before_sunrise_min: float = 15.0
+
+
+@dataclass(frozen=True)
+class Settings:
+    site: Site
+    tariff: Tariff
+    zones: tuple[Zone, ...]
+    budget: Budget
+    tank: TankSettings
+    extreme: Extreme = field(default_factory=Extreme)
+    waits: Waits = field(default_factory=Waits)
+    window: Window = field(default_factory=Window)
+    supply_meter: str | None = None  # one meter for every zone: see water.py
+    # "mains": before the tank (house + irrigation); learns from refill cycles
+    # "pump":  after the tank's pump (house + irrigation); learns from one-zone runs
+
+    def __post_init__(self):
+        if self.supply_meter not in (None, "mains", "pump"):
+            raise ValueError(f"supply_meter: {self.supply_meter!r} is not mains, pump or null")
+        for z in self.zones:
+            if z.estimate_lpm is not None and (z.meter or self.supply_meter):
+                raise ValueError(f"{z.key}: a flow estimate is only for a zone no meter covers")
+
+    @property
+    def mains_meter(self) -> bool:
+        """The house's monthly m3 can be read (any supply meter sees it)."""
+        return self.supply_meter is not None
+
+    def zone(self, key: str) -> Zone:
+        for z in self.zones:
+            if z.key == key:
+                return z
+        raise KeyError(key)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Settings":
+        return codec.load(cls, data)
+
+    def with_zone(self, key: str, **changes) -> "Settings":
+        """A copy with one zone changed (tests, options)."""
+        zones = tuple(dataclasses.replace(z, **changes) if z.key == key else z for z in self.zones)
+        return dataclasses.replace(self, zones=zones)

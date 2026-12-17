@@ -1,0 +1,148 @@
+import dataclasses
+import datetime as dt
+import json
+
+import pytest
+from sprink_o_matic.core import codec, report
+from sprink_o_matic.core import state as S
+from sprink_o_matic.core.messages import render
+from sprink_o_matic.core.model import Care, Mode
+
+TZ = dt.timezone(dt.timedelta(hours=-3))
+NOW = dt.datetime(2026, 12, 16, 14, 7, tzinfo=TZ)
+H = dt.timedelta(hours=1)
+
+
+def hour(start, rain=0.0, **kw):
+    base = dict(t_c=28.0, rh_pct=45.0, wind_kmh=10.0, solar_wm2=800.0, rain_mm=rain)
+    return S.Hour(start, **(base | kw))
+
+
+def test_new_install_spins_up_from_history(settings):
+    s = S.new(settings, NOW)
+    assert s.installed == NOW.date() and s.mode is Mode.OFF and s.deficits == {"lawn": 0.0, "verge": 0.0}
+    assert s.last_hour == dt.datetime(2026, 11, 16, 13, tzinfo=TZ)
+
+
+def test_hours_apply_once_in_order(settings):
+    s = S.new(settings, NOW)
+    t0 = s.last_hour + H
+    rows = [hour(t0 + i * H) for i in range(3)]
+    s1 = S.hours(s, settings, list(reversed(rows)), TZ)
+    assert s1.last_hour == t0 + 2 * H and s1.deficits["lawn"] > 0
+    assert S.hours(s1, settings, rows, TZ) == s1                 # already applied: nothing changes
+
+
+def test_gaps_fill_and_flag(settings):
+    s = S.new(settings, NOW)
+    t0 = s.last_hour + H
+    s = S.hours(s, settings, [hour(t0 + i * H, rain=None, t_c=None) for i in range(3)], TZ)
+    assert len(s.filled_hours) == 3 and len(s.rain_gaps) == 3 and not s.rain_known
+    s = S.hours(s, settings, [hour(t0 + (3 + i) * H) for i in range(24)], TZ)
+    assert s.filled_hours == () and s.rain_known                # only the last 24 h count
+
+
+def test_a_run_books_estimated_water(settings):
+    s = S.tank_full(S.new(settings, NOW), settings, NOW - 3 * H)
+    s = dataclasses.replace(s, deficits={"lawn": 10.0, "verge": 0.0})
+    s = S.book(s, settings, "lawn", NOW, 14, "manual")
+    run = s.runs[-1]
+    assert (run.litres, run.estimated, run.source) == (350, True, "manual")
+    assert s.water_l == {"lawn": 350} and s.deficits["lawn"] == pytest.approx(10 - 350 / 300)
+    assert s.tank.estimate_l == 2000 - 350
+    assert "lawn" not in s.memory                              # 350 L is under a minimum dose
+
+
+def test_a_watering_counts_once_the_day_adds_up_to_a_minimum_dose(settings):
+    z = settings.zone("lawn")
+    s = S.book(S.new(settings, NOW), settings, "lawn", NOW - H, 2, "manual")     # a test run
+    assert "lawn" not in s.memory
+    minutes = z.dose_min_mm * z.area_m2 / 25                                    # the rest, same day
+    s = S.book(s, settings, "lawn", NOW, minutes, "auto")
+    assert s.memory["lawn"].last_watered == NOW.date()
+
+
+def test_a_zone_without_a_source_counts_minutes_only(settings):
+    st = settings.with_zone("lawn", estimate_lpm=None)
+    s = S.book(S.new(st, NOW), st, "lawn", NOW, 10, "manual")
+    assert s.runs[-1].litres is None and s.water_l == {} and s.deficits["lawn"] == 0
+    assert s.tank.cycle_minutes == {"lawn": 10}
+
+
+def test_dry_run_runs_are_ledger_only(settings):
+    s0 = S.new(settings, NOW)
+    s = S.book(s0, settings, "lawn", NOW, 14, "dry_run")
+    assert len(s.runs) == 1 and s.water_l == {} and s.tank == s0.tank
+
+
+def test_new_day_closes_the_billing_month(settings):
+    s = S.new_day(S.new(settings, NOW), settings, dt.date(2026, 12, 20))
+    s = S.book(s, settings, "lawn", dt.datetime(2026, 12, 21, 1, tzinfo=TZ), 40, "manual")
+    s = S.new_day(s, settings, dt.date(2027, 1, 1))
+    (m,) = s.closed
+    assert m.start == dt.date(2026, 12, 1) and m.irrigation_m3 == 1.0 and m.estimated
+    assert s.month_start == dt.date(2027, 1, 1)
+
+
+def test_off_previews_tonight_without_learning(settings):
+    s = dataclasses.replace(S.new(settings, NOW), deficits={"lawn": 9.0, "verge": 3.0},
+                            skip=frozenset({"verge"}))
+    s2, _ = S.begin_night(s, settings, NOW.date(), NOW + 15 * H, S.Outlook())
+    assert s2.night.verdicts == {"lawn": "water", "verge": "skipped"} and s2.night.owed_l == {}
+    assert s2.memory == s.memory and s2.skip == frozenset()
+
+
+def test_the_whole_state_round_trips_through_json(settings):
+    s = S.tank_full(S.new(settings, NOW), settings, NOW - 3 * H)
+    s = S.hours(s, settings, [hour(s.last_hour + H, rain=None)], TZ)
+    s = S.book(s, settings, "lawn", NOW, 14, "manual")
+    s = dataclasses.replace(s, care=Care.YOLO, paused=frozenset({"verge"}), learned={"lawn": (20.0, 22.0)})
+    s, _ = S.begin_night(s, settings, NOW.date(), NOW + 15 * H, S.Outlook(forecast_rain_mm=1.0))
+    from sprink_o_matic.core import night as N
+    from sprink_o_matic.core.messages import Message
+    s = S.remember_night(s, N.Summary(NOW.date(), {"lawn": "water"}, {"verge": Message("why.paused")},
+                                      {"lawn": 350.0}, {}, {"wind": 3}, "cut", True, True))
+    data = json.loads(json.dumps(codec.dump(s)))
+    assert codec.load(S.State, data, strict=False) == s
+
+
+def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
+    s = S.tank_full(S.new(settings, NOW), settings, NOW)
+    s = dataclasses.replace(s, deficits={"lawn": 9.0, "verge": 6.0})
+    night = S.next_night(NOW, settings)
+    start = dt.datetime.combine(night, settings.window.start, NOW.tzinfo)
+    p = S.plan(s, settings, NOW, (start, start + dt.timedelta(hours=5)), S.Outlook())
+    assert p.summary.night == night and p.summary.verdicts == {"lawn": "water", "verge": "not_due"}
+    got = sum(x.litres for x in p.summary.passes)                  # no refill in these settings: the tank ends it
+    assert 0 < got < 9 * 300 and p.summary.short_l["lawn"] == pytest.approx(9 * 300 - got) and p.cost > 0
+    assert s.memory == {} and S.begin_night(s, settings, night, start, S.Outlook())[0].plan is None
+    with_plan = dataclasses.replace(s, plan=p)
+    assert codec.load(S.State, json.loads(json.dumps(codec.dump(with_plan)))) == with_plan     # it is stored
+    text = render(report.plan(settings, p, off=True))
+    assert text.startswith("Off. If it were on: Plan for tonight (as of ") and "Verge: not needed (6 of 7 mm)" in text
+
+
+def test_only_the_newest_night_keeps_its_trace(settings):
+    from sprink_o_matic.core.night import Summary
+    from sprink_o_matic.core.trace import NightTrace, step
+    traced = NightTrace(inputs=(step("budget", "info"),))
+    s = S.new(settings, NOW)
+    for day in (1, 2, 3):
+        night = Summary(dt.date(2026, 12, day), {}, {}, {}, {}, {}, None, True, False, trace=traced)
+        s = S.remember_night(s, night)
+    assert [n.trace == traced for n in s.nights] == [False, False, True]
+    assert codec.load(S.State, json.loads(json.dumps(codec.dump(s)))) == s
+
+
+def test_if_watered_says_what_the_night_then_does(settings):
+    """The trace's 'if it watered' and the simulated night agree: passes, litres, the dropped remainder, the end."""
+    big = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, capacity_l=99_000, reserve_l=0),
+                              waits=dataclasses.replace(settings.waits, soak_min=30, soak_factor=2.5))
+    s = dataclasses.replace(S.tank_full(S.new(big, NOW), big, NOW), deficits={"lawn": 9.4, "verge": 0.0})
+    start = dt.datetime.combine(S.next_night(NOW, big), big.window.start, NOW.tzinfo)
+    p = S.plan(s, big, NOW, (start, start + dt.timedelta(hours=6)), S.Outlook(), limit_min=15)
+    would = next(x for x in p.summary.trace.zones["lawn"] if x.check == "if_watered").inputs
+    ran = [x for x in p.summary.passes if x.zone == "lawn"]
+    assert would["pass_min"] == [x.minutes for x in ran]
+    assert would["litres_l"] == pytest.approx(sum(x.litres for x in ran), abs=0.5)
+    assert would["night_min"] == (ran[-1].end - ran[0].start).total_seconds() / 60

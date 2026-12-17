@@ -1,0 +1,115 @@
+"""What the dashboard, the logbook and the notifications say, as Messages.
+
+Words come from messages.py's tables; numbers are formatted there too.
+"""
+from __future__ import annotations
+
+import math
+
+from .budget import Money
+from .messages import Join, Message, mm, money, suffix_estimated
+from .model import Care, Mode, Settings
+from .night import Summary
+from .planner import Advice, Verdict, Why
+from .state import Plan
+
+
+def verdict(settings: Settings, v: Verdict) -> Message:
+    return Message("verdict", {"zone": settings.zone(v.zone).name, "why": v.text})
+
+
+def verdicts(settings: Settings, vs: dict[str, Verdict]) -> Join:
+    return Join(tuple(verdict(settings, vs[z.key]) for z in settings.zones if z.key in vs), "joiner")
+
+
+def last_night(settings: Settings, s: Summary) -> Message:
+    parts = []
+    for z in settings.zones:
+        got = s.delivered_l.get(z.key, 0.0)
+        if got > 0:
+            short = s.short_l.get(z.key)
+            parts.append(Message("last_night.zone", {
+                "zone": z.name, "litres": f"{got:.0f}", "estimated": suffix_estimated(s.estimated),
+                "short": Message("last_night.short", {"litres": f"{short:.0f}"}) if short else ""}))
+        else:
+            reason = s.reasons.get(z.key)
+            if reason is None or s.verdicts.get(z.key) == Why.WATER:
+                reason = Message("last_night.didnt_water")
+            parts.append(Message("verdict", {"zone": z.name, "why": reason}))
+    waits = Join(tuple(Message("last_night.wait", {"wait": Message(f"wait.{k}"), "minutes": v})
+                       for k, v in sorted(s.waits_min.items())), "comma")
+    return Message("last_night.text", {
+        "dry_run": Message("last_night.dry_run") if s.dry_run else "",
+        "zones": Join(tuple(parts), "list"),
+        "waits": Message("last_night.waits", {"waits": waits}) if s.waits_min else "",
+        "stopped": Message("last_night.stopped", {"reason": Message(f"stop.{s.stopped}")}) if s.stopped else ""})
+
+
+def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
+    """Per zone, the night in numbers: what ran, why, and what held it back.
+    A watering left short is held back by the night (its stop, else its
+    longest wait); otherwise by what the planner said."""
+    held = s.stopped or (max(s.waits_min, key=s.waits_min.get) if s.waits_min else None)
+    rows = {}
+    for z in settings.zones:
+        ps = [p for p in s.passes if p.zone == z.key]
+        litres = sum(p.litres for p in ps)
+        rows[z.key] = {
+            "why": s.verdicts.get(z.key), "limited_by": held if s.short_l.get(z.key) else s.limits.get(z.key),
+            "passes": len(ps), "minutes": round(sum(p.minutes for p in ps)), "litres": round(litres),
+            "mm": round(litres / z.area_m2, 1), "start": ps[0].start.isoformat(timespec="minutes") if ps else None,
+            "end": ps[-1].end.isoformat(timespec="minutes") if ps else None,
+            "short_l": round(s.short_l.get(z.key, 0))}
+    return rows
+
+
+def plan(settings: Settings, p: Plan, *, off: bool) -> Message:
+    """'Plan for tonight (as of 21:12): Lawn 70 min in 5 passes, 00:05-02:12,
+    2800 L, ~$ 103 · Verge: not needed (9.9 of 10 mm)'. In Off it says so."""
+    s, parts = p.summary, []
+    for z in settings.zones:
+        ps = [x for x in s.passes if x.zone == z.key]
+        if ps:
+            parts.append(Message("plan.zone", {
+                "zone": z.name, "minutes": f"{sum(x.minutes for x in ps):.0f}", "passes": len(ps),
+                "start": f"{ps[0].start:%H:%M}", "end": f"{ps[-1].end:%H:%M}",
+                "litres": f"{sum(x.litres for x in ps):.0f}", "estimated": suffix_estimated(s.estimated)}))
+        elif z.key in s.reasons:
+            parts.append(Message("verdict", {"zone": z.name, "why": s.reasons[z.key]}))
+    return Message("plan.text", {"off": Message("plan.off") if off else "", "at": f"{p.at:%H:%M}",
+                                 "zones": Join(tuple(parts), "joiner"),
+                                 "cost": Message("plan.cost", {"cost": money(p.cost)}) if p.cost > 0.5 else ""})
+
+
+def budget(settings: Settings, m: Money, vs: dict[str, Verdict], care: Care) -> list[Message]:
+    """The budget block, one sentence a line."""
+    lines = [Message("budget.head", {"month": Message(f"month.{m.start.month}"), "spent": money(m.spent),
+                                     "ceiling": money(m.ceiling), "estimated": suffix_estimated(m.estimated)})]
+    for z in settings.zones:
+        v = vs.get(z.key)
+        if not v or not v.pace:
+            continue
+        p = v.pace
+        if math.isinf(p.affordable):
+            lines.append(Message("budget.yolo", {"zone": z.name}))
+            continue
+        change = (Message("budget.spaced", {"threshold": mm(p.threshold), "due": mm(z.due_mm)}) if p.stretched
+                  else Message("budget.unchanged"))
+        lines.append(Message("budget.zone", {"zone": z.name, "affordable": f"{p.affordable:.0f}",
+                                             "asked": p.asked, "change": change}))
+    lines.append(Message("budget.tail", {"care": Message(f"care.{care}"), "spent_12": money(m.spent_12),
+                                         "year": money(settings.budget.year)}))
+    return lines
+
+
+def advice(settings: Settings, a: Advice, m: Money) -> Message:
+    return Message("advice.pause", {
+        "split": " / ".join(f"{m.shares[z.key] * 100:.0f}" for z in settings.zones),
+        "zone": settings.zone(a.zone).name,
+        "pause": Join(tuple(settings.zone(k).name for k in a.pause), "and"),
+        "litres": f"{a.freed_l:.0f}"})
+
+
+def after_restart(mode: Mode) -> Message | None:
+    """The mode survives a restart as it was; coming back in Live says so, once."""
+    return Message("restart.live") if mode is Mode.LIVE else None

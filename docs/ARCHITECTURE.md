@@ -1,0 +1,217 @@
+# Sprink-O-Matic architecture
+
+As built at **0.6.0** (phases B0–B3). Feature ids (`F-nnn`) refer to [FEATURES.md](FEATURES.md); the reasons behind each choice are in [DESIGN.md](DESIGN.md).
+
+## In one paragraph
+
+A Home Assistant custom integration that decides, once a night, whether and how much to water each zone. It then runs that night minute by minute: in Dry run on paper, in Live (not yet offered) through the valves.
+
+All rules live in a **pure core** (`core/`, plain Python, no Home Assistant, no I/O) that is tested on its own. A **thin HA layer** reads entities and the recorder, calls the core, stores its state and shows it as entities. Two files are the only ways out to the world: `actuator.py` (valves) and `notifier.py` (messages). Both are shut unless the mode is Live and the build offers Live.
+
+## Components
+
+```mermaid
+flowchart LR
+  subgraph HA["Home Assistant"]
+    REC[(Recorder<br/>hourly statistics)]
+    ENT[Entities read:<br/>station, forecast,<br/>valves, controller,<br/>pause/hold, soil]
+    STORE[(.storage/<br/>sprink_o_matic.&lt,entry&gt,)]
+    UI[Entities shown:<br/>sensors, selects,<br/>switches, buttons]
+    LOG[Logbook / log]
+  end
+  subgraph LAYER["HA layer (custom_components/sprink_o_matic)"]
+    RT[runtime.py<br/>timers, state, saves]
+    IN[inputs.py<br/>snapshot + forecast]
+    PLAT[sensor / select / switch /<br/>button / binary_sensor .py]
+    CF[config_flow.py]
+    ACT[actuator.py<br/>valves: shut unless Live]
+    NOT[notifier.py<br/>messages: shut unless Live]
+  end
+  subgraph CORE["core/ (pure)"]
+    ST[state.py]
+    PL[planner.py]
+    NI[night.py]
+    BU[budget.py / tariff.py]
+    BA[balance.py / et0.py]
+    TA[tank.py / water.py]
+    RE[report.py / messages.py]
+    TR[trace.py]
+    CO[codec.py / model.py]
+  end
+  REC --> RT
+  ENT --> IN --> RT
+  RT <--> ST
+  ST --> PL & NI & BU & BA & TA
+  PL & NI --> TR
+  RT --> RE --> LOG
+  RT --> PLAT --> UI
+  RT <--> STORE
+  RT --> ACT
+  RT -.-> NOT
+  CF --> RT
+```
+
+### Core modules: one job each
+
+| Module | Its one job |
+|---|---|
+| `model.py` | The settings tree (`Settings`, `Zone`, `Budget`, `TankSettings`, `Waits`, `Window`, …) and the enums `Mode`, `Care`. Plain data with generic defaults; anything house-specific has no default. |
+| `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
+| `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
+| `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering (with overspray). |
+| `water.py` | Where a zone's flow comes from (zone meter, supply meter, estimate) and learning it. |
+| `tank.py` | The reckoned tank: bookings, the house's draw, the reserve, the assumed float refill, refill cycles. |
+| `tariff.py` | The water bill: what irrigation adds, and how much it can still afford. |
+| `budget.py` | The ledger of runs, the billing month, ceilings, shares, pacing (care) and the "extreme" counter. |
+| `planner.py` | Tonight's verdict per zone: every check evaluated in order, the first stop decides. Also the night-level trace inputs. |
+| `night.py` | The night as a state machine: one `step` per minute returns a new state and actions (`Open`, `Close`, `Book`, `Log`, `Finished`). |
+| `state.py` | Everything kept between restarts (`State`) and the pure steps that change it: hours, book, tank minute, new day, begin night, plan, simulate. |
+| `trace.py` | The decision trace: steps written by the code that decides, compacted for the sensors. |
+| `report.py` / `messages.py` | Words: messages as keys + parameters, rendered from an English table or a language file. |
+
+### HA-layer files
+
+| File | Its job |
+|---|---|
+| `__init__.py` | Set up and unload the entry; create the `Runtime`. |
+| `runtime.py` | Owns the `State`. Runs the timers, calls the core, saves the state, fires the update signal and writes the logbook. Holds no rules of its own. |
+| `inputs.py` | Reads entities into the night's `Snapshot` (including a 10-minute wind mean and a 5-minute offline debounce) and calls `weather.get_forecasts`. That is its only service call. |
+| `actuator.py` | The only code that may move a valve. Refuses unless Live is the mode **and** is offered. In 0.6.0 it raises `NotImplementedError` past the gate. |
+| `notifier.py` | The only code that may send. Same gate; not implemented past it. |
+| `config_flow.py` | Setup and options: the settings as one object (prefilled from an optional defaults file if present), then the entity map. |
+| `sensor.py`, `select.py`, `switch.py`, `button.py`, `binary_sensor.py`, `entity.py` | The entities: one spec table each, English ids, translated names. |
+| `diagnostics.py` | Options + state dump. |
+| `const.py` | Domain, version, offered modes, the entity-map schema. |
+
+## Data flow
+
+```mermaid
+flowchart TD
+  S1[Station hours<br/>from the recorder] -->|hourly :12| H[state.hours<br/>ET0, rain → deficits]
+  V[Valve closes<br/>any source] -->|+5 s| B[state.book<br/>ledger, tank, money,<br/>deficit, last watered]
+  H --> D[(State)]
+  B --> D
+  D -->|hourly and on any choice| P[state.plan<br/>decide + simulate, calm]
+  P --> SUM[summary sensor:<br/>Plan for tonight]
+  D -->|window start| BN[state.begin_night<br/>planner.decide → night.begin]
+  F[Forecast 48 h,<br/>soil, controller limit] --> BN & P
+  BN --> N[(NightState)]
+  N -->|every minute| STEP[night.step<br/>Snapshot → state + actions]
+  SNAP[inputs.snapshot<br/>wind, gust, rain, tank,<br/>pause/hold, valves, faults] --> STEP
+  STEP -->|Open/Close, Live only| ACT[actuator]
+  STEP -->|Book, Dry run| B
+  STEP -->|Log| LB[logbook]
+  STEP -->|Finished| LN[last_night sensor,<br/>nights kept 30]
+```
+
+**Inputs → decision → actuator → report:**
+
+1. **Inputs.** Station statistics (hourly mean or change from the recorder); the forecast (hourly, 48 h, probability-weighted); per-minute entity states (wind, gust, raining, valves, controller online / stuck / daily limit / per-run limit, pause and hold entities); soil readings.
+2. **Decision** (00:05 by default). `planner.decide` gives one verdict per zone (water N litres, or why not), with its trace. `night.begin` turns the verdicts into litres owed.
+3. **Night.** Every minute, `night.step` first checks the stops (faults, mode), then tends the running pass, drops leftovers under a minimum pass and checks the window. It then either waits (first reason wins) or opens the next pass.
+4. **Actuator.** Dry run: an `Open` is only a log line, and the pass "ends" by the clock and is booked as `dry_run`. Live (B4): the actuator opens the valve, and the run is booked when it reports closed, by the same path as any outside run.
+5. **Report.** The logbook gets each verdict, pass and stop. When the night ends, a `Summary` becomes the last-night sensor (text, per-zone rows, waits, trace).
+
+## State and storage
+
+One `State` dataclass, saved as JSON through HA's `Store`. It is saved right away after a booking or a user choice, otherwise with a 10-second delay, and on unload. It holds:
+
+| Part | Kept for |
+|---|---|
+| `mode`, `care`, `paused`, `skip` | The user's choices. |
+| `deficits`, `last_hour`, `filled_hours`, `rain_gaps` | The balance and the last 24 h of data quality. |
+| `runs` | The ledger: 400 days of runs (any source). |
+| `closed`, `month_start` | The last 13 closed billing months. |
+| `tank`, `dry_tank` | The reckoned tank, and the dry-run night's copy. |
+| `learned` | Flow samples per zone (unused until meters, B5). |
+| `extreme`, `memory` | The dry-spell counter; per zone the last night watered and the forecast holds. |
+| `night` | Tonight's `NightState`, including its trace. |
+| `nights` | The last 30 `Summary`s; only the newest keeps its trace. |
+| `plan` | The next night as simulated now (until it begins). |
+
+Settings and the entity map live in the config entry's options, not in the state. A setting added in a new version is filled with its default when an old entry loads (`codec` with defaults; the options flow shows it).
+
+## What runs when
+
+```mermaid
+gantt
+  title A day and a night (default times)
+  dateFormat HH:mm
+  axisFormat %H:%M
+  section Every hour
+  Balance from the recorder at minute 12, then the plan :h1, 00:12, 1m
+  section Every minute
+  Tank refill step and night step while a night runs :m1, 00:00, 24h
+  section Once a day
+  New day - extreme counter and billing month :d1, 00:00, 1m
+  Window start - decide and begin the night :d2, 00:05, 1m
+  Night runs until done, stopped or window end :d3, 00:05, 330m
+```
+
+- **On any choice** (mode, care, a pause or skip switch): the state is saved and the plan is redone.
+- **On a valve closing** (any source): booked 5 seconds later, so the controller's "last run minutes" has updated.
+- **While a night runs**, the plan is not refreshed. The night's own state is what shows.
+
+## Entities
+
+| Entity | What |
+|---|---|
+| `select.sprink_o_matic_mode` | Off / Dry run (Live from B4) |
+| `select.sprink_o_matic_budget_care` | Strict / Normal / Relaxed / No brakes / YOLO |
+| `switch.sprink_o_matic_zone_paused_<zone>` | Pause a zone |
+| `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip a zone tonight |
+| `button.sprink_o_matic_cut` | End tonight |
+| `button.sprink_o_matic_tank_full` | The tank is full now |
+| `sensor.sprink_o_matic_phase` | idle / waiting / watering / refilling / done, with `reason` |
+| `sensor.sprink_o_matic_summary` | The plan (before the night) or tonight's verdicts; `soak_min`, `soak_factor`, `trace` |
+| `sensor.sprink_o_matic_last_night` | Last night's text; per-zone rows, waits, `trace` |
+| `sensor.sprink_o_matic_zone_deficit_<zone>` | mm short |
+| `sensor.sprink_o_matic_zone_water_<zone>` | All-time litres |
+| `sensor.sprink_o_matic_month_cost`, `_year_cost`, `_budget_left` | Money |
+| `sensor.sprink_o_matic_tank` | Reckoned litres |
+| `binary_sensor.sprink_o_matic_alert` | One alert with `text` |
+| `binary_sensor.sprink_o_matic_yolo` | Care is YOLO |
+
+The `trace` attribute is excluded from the recorder (`_unrecorded_attributes`) and kept under HA's 16 KB attribute limit.
+
+## Errors and restarts
+
+| Situation | Behaviour |
+|---|---|
+| The hourly balance fails | Logged. The next hour catches up (at most 30 days back; older hours use the month's normal). |
+| The plan fails | Logged ("tried again next hour"). Everything else keeps running. |
+| No forecast (service error or none set) | Counts as "no forecast"; the forecast check passes. |
+| Restart, including mid-night | State reloads. The night continues from its stored `NightState` on the next minute. The mode stays as it was, unless this build doesn't offer it (then Off). |
+| Controller offline 5 min, valve stuck, daily limit reached | The night stops with that reason; our valve is asked to close. |
+| A valve doesn't report open within 2 min (Live) | The night stops; the valve is asked to close in case it opens late. |
+| Our valve 2 min past its end (Live) | Asked to close, and asked again while it stays open. |
+| Mode changed mid-night | The night ends "the mode changed". |
+
+## The dry-run / live seam
+
+```mermaid
+flowchart LR
+  NS[night.step] -->|Open/Close dry_run=True| L[log line only]
+  NS -->|Book| BK[state.book source=dry_run<br/>ledger + dry tank only]
+  NS -->|Open/Close dry_run=False| G{actuator gate:<br/>mode Live AND<br/>Live offered?}
+  G -->|no| R[refused, logged]
+  G -->|yes, B4| V[controller service]
+  V -.->|valve closes| BOOK[state.book source=auto<br/>same path as manual runs]
+```
+
+The engine is the same in both modes; only these differ:
+- what an `Open` does;
+- how a pass ends: by the clock in Dry run, by the valve reporting closed in Live;
+- where the litres are booked: the ledger and the dry tank in Dry run, everything in Live.
+
+## Deliberately not there
+
+- **No HA imports or I/O in `core/`.** A source test enforces it.
+- **No service calls** except the forecast read (and, from B4, the actuator and notifier). A source test enforces it.
+- **No house values in code.** Tariff, places, zone sizes, entity ids and money come from options or an optional defaults file.
+- **No level sensor and no meter (yet).** The tank is reckoned; flows are estimates until B5.
+- **No valve control in this build**, and no notifications.
+- **No automatic pausing of zones.** Advice only (and not shown yet, F-067).
+- **No forced Off after a restart.** The mode stays; the controller's own limits are the safety net.
+- **No cloud, no external API** besides HA's own weather entity.
+- **No YAML configuration.** Everything goes through the config entry.

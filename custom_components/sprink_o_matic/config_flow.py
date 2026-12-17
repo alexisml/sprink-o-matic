@@ -1,0 +1,142 @@
+"""Config and options flows: the settings (one object, edited as YAML) and
+the entity map (selectors). Both prefill from an optional defaults file when
+one is present, so nothing site-specific lives in the code."""
+from __future__ import annotations
+
+import json
+
+import voluptuous as vol
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import selector
+
+from .const import DEFAULTS_FILE, DOMAIN, GLOBAL_INPUTS, NAME, ZONE_INPUTS
+from .core import codec
+from .core.model import Settings
+
+
+def _strip(d):
+    """Drop '_about' and other '_' notes."""
+    if isinstance(d, dict):
+        return {k: _strip(v) for k, v in d.items() if not k.startswith("_")}
+    if isinstance(d, list):
+        return [_strip(v) for v in d]
+    return d
+
+
+async def async_read_defaults(hass: HomeAssistant) -> dict:
+    """{'settings': ..., 'entities': ...} from /config/<DEFAULTS_FILE>, or {}."""
+    path = hass.config.path(DEFAULTS_FILE)
+
+    def read() -> dict:
+        try:
+            with open(path, encoding="utf-8") as f:
+                return _strip(json.load(f))
+        except FileNotFoundError:
+            return {}
+
+    return await hass.async_add_executor_job(read)
+
+
+def _entity_selector(spec: dict) -> selector.EntitySelector:
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=spec["domain"],
+                                                                 multiple=spec.get("multiple", False)))
+
+
+def _schema(specs: dict[str, dict], current: dict) -> vol.Schema:
+    fields = {}
+    for key, spec in specs.items():
+        default = current.get(key)
+        mark = vol.Required if spec.get("required") else vol.Optional
+        fields[mark(key, **({"default": default} if default else {}))] = _entity_selector(spec)
+    return vol.Schema(fields)
+
+
+class _Steps:
+    """The three steps both flows share: settings, then global inputs, then
+    one step per zone."""
+
+    settings: dict
+    entities: dict
+    zone_keys: list[str]
+    zone_index: int = 0
+
+    async def async_step_settings(self, user_input: dict | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        placeholders = {"error": ""}
+        if user_input is not None:
+            try:
+                parsed = Settings.from_dict(user_input["settings"])
+            except (ValueError, TypeError, KeyError) as err:
+                errors["settings"] = "invalid_settings"
+                placeholders["error"] = str(err)
+            else:
+                self.settings = user_input["settings"]
+                self.zone_keys = [z.key for z in parsed.zones]
+                return await self.async_step_inputs()
+        schema = vol.Schema({vol.Required("settings", default=self.settings or {}): selector.ObjectSelector()})
+        return self.async_show_form(step_id="settings", data_schema=schema, errors=errors,
+                                    description_placeholders=placeholders)
+
+    async def async_step_inputs(self, user_input: dict | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self.entities = {**user_input, "zones": self.entities.get("zones", {})}
+            self.zone_index = 0
+            return await self.async_step_zone()
+        return self.async_show_form(step_id="inputs", data_schema=_schema(GLOBAL_INPUTS, self.entities))
+
+    async def async_step_zone(self, user_input: dict | None = None) -> ConfigFlowResult:
+        zones = self.entities["zones"]
+        if user_input is not None:
+            zones[self.zone_keys[self.zone_index]] = user_input
+            self.zone_index += 1
+        if self.zone_index == len(self.zone_keys):
+            self.entities["zones"] = {k: zones[k] for k in self.zone_keys}     # zones removed from settings go
+            return self._finish()
+        key = self.zone_keys[self.zone_index]
+        name = next(z["name"] for z in self.settings["zones"] if z["key"] == key)
+        return self.async_show_form(step_id="zone", data_schema=_schema(ZONE_INPUTS, zones.get(key, {})),
+                                    description_placeholders={"zone": name})
+
+    def _finish(self) -> ConfigFlowResult:
+        raise NotImplementedError
+
+
+class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
+    """Created in Off: there is no way to create it in another mode."""
+
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self.settings, self.entities, self.zone_keys = {}, {}, []
+
+    async def async_step_user(self, user_input: dict | None = None) -> ConfigFlowResult:
+        defaults = await async_read_defaults(self.hass)
+        self.settings = defaults.get("settings", {})
+        self.entities = defaults.get("entities", {})
+        return await self.async_step_settings()
+
+    def _finish(self) -> ConfigFlowResult:
+        return self.async_create_entry(title=NAME, data={},
+                                       options={"settings": self.settings, "entities": self.entities})
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(entry: ConfigEntry) -> "SprinkOMaticOptionsFlow":
+        return SprinkOMaticOptionsFlow()
+
+
+class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
+    """Same steps, prefilled with the entry's current options. Saving reloads
+    the entry (a second; no restart)."""
+
+    async def async_step_init(self, user_input: dict | None = None) -> ConfigFlowResult:
+        # every setting, those the entry predates included (with their defaults), so each can be seen and set
+        self.settings = codec.dump(Settings.from_dict(self.config_entry.options.get("settings", {})))
+        self.entities = json.loads(json.dumps(self.config_entry.options.get("entities", {})))
+        self.zone_keys = []
+        return await self.async_step_settings()
+
+    def _finish(self) -> ConfigFlowResult:
+        return self.async_create_entry(data={"settings": self.settings, "entities": self.entities})
+

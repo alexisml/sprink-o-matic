@@ -1,0 +1,442 @@
+"""The night as a pure state machine.
+
+    begin(...)  at the window's start, from the planner's verdicts
+    step(state, snapshot, settings, mode, flows) -> (state, actions)
+
+`step` runs every minute (and on any change). Nothing waits inside it: all
+it needs is in `NightState`, which the integration stores, so a restart
+mid-night resumes from the same state. The controller times every run
+(`Open` carries the minutes) and enforces its own limits; the night only
+decides what to open next and keeps count. A night waters in several short
+runs ('waterings'), each one valve for a few minutes.
+
+Modes: OFF never runs a night (verdicts are only shown). DRY_RUN runs it on
+paper: an `Open` is marked dry, its watering 'ends' by the clock and is
+booked as a dry-run run. LIVE waits for the valve to report open, then
+closed. A mode change mid-night ends the night.
+"""
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import enum
+import math
+from dataclasses import dataclass, field
+
+from .messages import Message, suffix_estimated
+from .model import Mode, Settings, Waits, Window
+from .planner import Verdict
+from .trace import NightTrace, Step, num
+from .trace import step as tstep
+from .water import Flow
+
+OPEN_TIMEOUT = dt.timedelta(minutes=2)   # a valve that hasn't reported open by then didn't open
+CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is closed by us
+WINDOW_MARGIN_MIN = 2                    # a watering must end this long before the window does
+
+
+class Phase(enum.StrEnum):
+    IDLE = "idle"
+    WAITING = "waiting"
+    WATERING = "watering"
+    REFILLING = "refilling"
+    DONE = "done"
+
+
+class Wait(enum.StrEnum):
+    SOAK = "soak"            # the set wait after every pass, so the water soaks in
+    BUSY = "busy"            # a valve is open that this night didn't open (someone else is watering)
+    PAUSE = "pause"          # a 'pause while on' entity (also cuts a running watering)
+    HOLD = "hold"            # a 'wait while on' entity
+    RAIN = "rain"
+    WIND = "wind"
+    TANK = "tank"
+    NO_LIMIT = "no_limit"
+
+
+class Stop(enum.StrEnum):
+    DEVICE_OFFLINE = "device_offline"
+    VALVE_STUCK = "valve_stuck"
+    DAILY_CAP = "daily_cap"
+    VALVE_DID_NOT_OPEN = "valve_did_not_open"
+    NO_TIME = "no_time"
+    WINDOW_CLOSED = "window_closed"          # still owed when the window ended (e.g. windy all night)
+    CUT = "cut"
+    MODE_CHANGED = "mode_changed"
+
+
+# ---- actions ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Open:
+    zone: str
+    valve: int
+    minutes: int
+    dry_run: bool
+
+
+@dataclass(frozen=True)
+class Close:
+    zone: str
+    valve: int
+
+
+@dataclass(frozen=True)
+class Book:
+    """A dry-run watering, for the ledger. Live runs are booked when the valve
+    reports closed, by the same path as manual runs."""
+
+    zone: str
+    when: dt.datetime
+    minutes: float
+    litres: float
+    estimated: bool
+
+
+@dataclass(frozen=True)
+class Log:
+    message: Message
+
+
+@dataclass(frozen=True)
+class Finished:
+    summary: "Summary"
+
+
+Action = Open | Close | Book | Log | Finished
+
+
+# ---- state --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Watering:
+    zone: str
+    valve: int
+    start: dt.datetime
+    minutes: int
+    flow_lpm: float
+    estimated: bool = False
+    seen_open: bool = False
+    closing: bool = False
+    pause: Waits = Waits(soak_min=0.0)     # the pause rule after it (settings when it opened)
+
+    @property
+    def ends(self) -> dt.datetime:
+        return self.start + dt.timedelta(minutes=self.minutes)
+
+
+@dataclass(frozen=True)
+class Pass:
+    """One watering as it ran (or would have, in a dry run)."""
+
+    zone: str
+    start: dt.datetime
+    minutes: float
+    litres: float
+
+    @property
+    def end(self) -> dt.datetime:
+        return self.start + dt.timedelta(minutes=self.minutes)
+
+
+@dataclass(frozen=True)
+class Summary:
+    night: dt.date
+    verdicts: dict[str, str]                 # zone -> planner.Why
+    reasons: dict[str, Message]              # zone -> why, in words
+    delivered_l: dict[str, float]
+    short_l: dict[str, float]                # owed but not delivered
+    waits_min: dict[str, int]
+    stopped: str | None
+    dry_run: bool
+    estimated: bool                          # some litres came from an estimated flow
+    passes: tuple[Pass, ...] = ()
+    limits: dict[str, str] = field(default_factory=dict)    # zone -> Verdict.limit
+    trace: NightTrace = NightTrace()
+
+
+@dataclass(frozen=True)
+class NightState:
+    night: dt.date | None = None
+    window_end: dt.datetime | None = None
+    dry_run: bool = False
+    verdicts: dict[str, str] = field(default_factory=dict)
+    reasons: dict[str, Message] = field(default_factory=dict)
+    owed_l: dict[str, float] = field(default_factory=dict)
+    delivered_l: dict[str, float] = field(default_factory=dict)
+    watering: Watering | None = None
+    phase: Phase = Phase.IDLE
+    reason: str = ""
+    waits_min: dict[str, int] = field(default_factory=dict)
+    pause_last_on: dt.datetime | None = None
+    stopped: str | None = None
+    estimated: bool = False
+    passes: tuple[Pass, ...] = ()
+    limits: dict[str, str] = field(default_factory=dict)
+    trace: NightTrace = NightTrace()
+    soak_until: dt.datetime | None = None    # the last pass's end + its pause (Waits.pause_after)
+    soak_by: str = ""                        # what set that pause, in words
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """What the night looks at, read fresh every tick."""
+
+    now: dt.datetime
+    tank_available_l: float
+    limit_min: float | None                  # the controller's per-run limit
+    tank_filling: bool = False               # a refill is under way: wait for a whole pass
+    open_valves: frozenset[int] = frozenset()
+    wind_mean_kmh: float | None = None       # 10-min mean; None = unknown = windy
+    gust_kmh: float | None = None
+    raining: bool | None = None              # unknown is not a wait: rain totals and forecast still hold
+    pause_on: bool = False                   # any 'pause while on' entity is on
+    hold_on: bool = False                    # any 'wait while on' entity is on
+    device_ok: bool = True                   # already debounced (offline 5 min = False)
+    valve_stuck: bool = False
+    daily_cap: bool = False
+
+
+# ---- the window -----------------------------------------------------------------------------
+
+def window(night: dt.date, w: Window, tz: dt.tzinfo, sunrise: dt.datetime | None) -> tuple[dt.datetime, dt.datetime]:
+    """(start, end): end = min(latest end, sunrise - margin). Sunrise is that morning's."""
+    start = dt.datetime.combine(night, w.start, tz)
+    end = dt.datetime.combine(night, w.latest_end, tz)
+    if sunrise is not None:
+        end = min(end, sunrise - dt.timedelta(minutes=w.before_sunrise_min))
+    return start, end
+
+
+# ---- the machine ---------------------------------------------------------------------------
+
+def begin(night: dt.date, window_end: dt.datetime, verdicts: dict[str, Verdict], mode: Mode,
+          inputs: tuple[Step, ...] = ()) -> NightState:
+    """The window opens. In OFF the verdicts are kept for show and nothing is owed."""
+    runs = mode is not Mode.OFF
+    window = tstep("window", "info", f"a watering ends {WINDOW_MARGIN_MIN} min before the window does",
+                   text=f"the night may water until {window_end:%H:%M} ({mode})",
+                   end=window_end, mode=mode)
+    trace = NightTrace(inputs + (window,), {k: v.trace for k, v in verdicts.items()})
+    owed = {k: v.litres for k, v in verdicts.items() if v.owes and runs}
+    return NightState(night=night, window_end=window_end, dry_run=mode is Mode.DRY_RUN,
+                      verdicts={k: str(v.why) for k, v in verdicts.items()},
+                      reasons={k: v.text for k, v in verdicts.items()}, owed_l=owed,
+                      limits={k: v.limit for k, v in verdicts.items()}, trace=trace,
+                      phase=Phase.WAITING if runs else Phase.IDLE)
+
+
+def cut(state: NightState, now: dt.datetime, why: Stop = Stop.CUT) -> tuple[NightState, list[Action]]:
+    """'Cut': our watering closed, nothing more owed tonight."""
+    if state.night is None or state.phase is Phase.DONE:
+        return state, []
+    acts: list[Action] = []
+    if state.watering:
+        if not state.dry_run:
+            acts.append(Close(state.watering.zone, state.watering.valve))
+        state, booked = _end_watering(state, now, book=state.dry_run)
+        acts += booked
+    state, more = _finish(state, why, now)
+    return state, acts + more
+
+
+def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
+         flows: dict[str, Flow | None]) -> tuple[NightState, list[Action]]:
+    if state.night is None or state.phase is Phase.DONE:
+        return state, []
+    now = snap.now
+    if mode is Mode.OFF and state.phase is Phase.IDLE:
+        return state, []                         # a night begun in OFF only shows its verdicts
+    if mode is Mode.OFF or (mode is Mode.DRY_RUN) != state.dry_run:
+        return cut(state, now, Stop.MODE_CHANGED)
+    if snap.pause_on:
+        state = dataclasses.replace(state, pause_last_on=now)
+    fault = (Stop.DEVICE_OFFLINE if not snap.device_ok else Stop.VALVE_STUCK if snap.valve_stuck
+             else Stop.DAILY_CAP if snap.daily_cap else None)
+    if fault:
+        w = state.watering
+        close = [Close(w.zone, w.valve)] if w and not state.dry_run else []
+        state, more = _finish(state, fault, now, "the controller is online, no valve stuck, under its daily cap",
+                              device_ok=snap.device_ok, valve_stuck=snap.valve_stuck, daily_cap=snap.daily_cap)
+        return state, close + more
+    acts: list[Action] = []
+    if state.watering:
+        state, acts = _tend(state, snap)
+        if state.watering or state.phase is Phase.DONE:
+            return state, acts
+    for zone in settings.zones:                  # less than one pass left: that zone is done
+        flow, left = flows.get(zone.key), state.owed_l.get(zone.key, 0)
+        if flow and 0 < left < settings.waits.run_min * flow.lpm:
+            state, more = _drop(state, zone.key, Message("night.drop_remainder",
+                                                         {"zone": zone.name, "litres": f"{left:.0f}"}),
+                                tstep("remainder", "stop", "what is left must fill a minimum pass",
+                                      f"{zone.key} done", now, text=f"{zone.name}: {left:.0f} L left is under a "
+                                      f"{settings.waits.run_min:g}-min pass; that zone is done",
+                                      owed_l=left, min_pass_l=settings.waits.run_min * flow.lpm))
+            acts += more
+    owed = any(v > 0 for v in state.owed_l.values())
+    if now >= state.window_end or not owed:
+        state, more = _finish(state, Stop.WINDOW_CLOSED if owed else None, now,
+                              "still owed at the window's end" if owed else "nothing owed",
+                              owed_l={k: v for k, v in state.owed_l.items() if v > 0})
+        return state, acts + more
+    wait = _wait(state, snap, settings)
+    if wait is None:
+        state, more = _next_watering(state, snap, settings, flows)
+        return state, acts + more
+    return _waiting(state, *wait), acts
+
+
+def _waiting(state: NightState, wait: Wait, why: Step) -> NightState:
+    """One more minute of `wait`; the trace keeps when each wait began."""
+    waits = {**state.waits_min, wait: state.waits_min.get(wait, 0) + 1}
+    phase = Phase.REFILLING if wait is Wait.TANK else Phase.WAITING
+    trace = state.trace if state.reason == wait else state.trace.add(why)
+    return dataclasses.replace(state, phase=phase, reason=str(wait), waits_min=waits, trace=trace)
+
+
+def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] | None:
+    """The first reason to wait, in order, with what it read."""
+    w, now, last = s.waits, snap.now, state.pause_last_on
+    windy = (snap.wind_mean_kmh is None or snap.gust_kmh is None
+             or snap.wind_mean_kmh > w.wind_mean_kmh or snap.gust_kmh > w.gust_kmh)
+    hm = lambda t: t.strftime("%H:%M") if t else "-"                    # noqa: E731
+    checks = (
+        (Wait.SOAK, bool(state.soak_until and now < state.soak_until),
+         "after each pass: max(soak_min, soak_factor x the pass's minutes)",
+         f"soaking in until {hm(state.soak_until)} (set by {state.soak_by})",
+         {"until": state.soak_until, "soak_min": w.soak_min, "soak_factor": w.soak_factor}),
+        (Wait.BUSY, bool(snap.open_valves), "no valve open that this night didn't open",
+         f"valve {', '.join(map(str, sorted(snap.open_valves)))} open (someone else watering)",
+         {"open_valves": snap.open_valves}),
+        (Wait.PAUSE, snap.pause_on or bool(last and now - last < dt.timedelta(minutes=w.pause_hold_min)),
+         f"no pause entity on in the last {w.pause_hold_min:g} min",
+         "a pause entity is on" if snap.pause_on else f"a pause entity was on until {hm(last)}",
+         {"pause_on": snap.pause_on, "last_on": last}),
+        (Wait.HOLD, snap.hold_on, "no 'wait while on' entity on", "a 'wait while on' entity is on",
+         {"hold_on": snap.hold_on}),
+        (Wait.RAIN, bool(snap.raining), "not raining now", "raining", {"raining": snap.raining}),
+        (Wait.WIND, windy, "10-min mean and gust under their limits (unknown = windy)",
+         f"wind {num(snap.wind_mean_kmh)} km/h (limit {num(w.wind_mean_kmh)}), gust {num(snap.gust_kmh)} "
+         f"(limit {num(w.gust_kmh)})",
+         {"wind_kmh": snap.wind_mean_kmh, "wind_limit_kmh": w.wind_mean_kmh,
+          "gust_kmh": snap.gust_kmh, "gust_limit_kmh": w.gust_kmh}),
+        (Wait.NO_LIMIT, not snap.limit_min, "the controller's per-run limit is known",
+         "the controller's per-run limit is unknown", {"limit_min": snap.limit_min}),
+    )
+    on = [c for c in checks if c[1]]
+    if not on:
+        return None
+    wait, _, rule, text, inputs = on[0]
+    also = "; would also wait for: " + ", ".join(c[3] for c in on[1:]) if on[1:] else ""
+    return wait, tstep(str(wait), "wait", rule, at=now, text=f"waits: {text}{also}", **inputs)
+
+
+def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[str, Flow | None]
+                   ) -> tuple[NightState, list[Action]]:
+    zone = next(z for z in s.zones if state.owed_l.get(z.key, 0) > 0)
+    owed = state.owed_l[zone.key]
+    flow = flows.get(zone.key)
+    min_run = s.waits.run_min
+    if flow is None:
+        return _drop(state, zone.key, Message("night.drop_no_flow", {"zone": zone.name}),
+                     tstep("no_flow", "stop", "a flow is known", f"{zone.key} dropped", snap.now,
+                           text=f"{zone.name}: no flow known, dropped for tonight"))
+    by_limit = (snap.limit_min - 1) * flow.lpm
+    full_run = min(owed, by_limit)
+    tank = dict(tank_l=snap.tank_available_l, filling=snap.tank_filling)
+    if snap.tank_available_l < full_run:
+        # while it refills, wait for a whole pass; with no refill coming, take what is there
+        if snap.tank_filling or snap.tank_available_l < min_run * flow.lpm:
+            return _waiting(state, Wait.TANK, tstep(
+                "tank", "wait", "the tank above its reserve holds a whole pass (or, with no refill "
+                "coming, a minimum one)", at=snap.now, need_l=full_run, min_pass_l=min_run * flow.lpm,
+                text=f"waits: the tank has {snap.tank_available_l:.0f} L above its reserve, a pass needs "
+                     f"{full_run:.0f} L" + (" and it is refilling" if snap.tank_filling else ""), **tank)), []
+        full_run = snap.tank_available_l
+    room = (state.window_end - snap.now).total_seconds() / 60 - WINDOW_MARGIN_MIN
+    minutes = math.floor(min(full_run / flow.lpm, room) + 1e-9)
+    bound = ("window" if room * flow.lpm < full_run else "tank" if full_run < min(owed, by_limit)
+             else "owed" if owed <= by_limit else "device_limit")
+    if minutes < min_run:
+        return _finish(state, Stop.NO_TIME, snap.now, f"a pass of at least {min_run} min fits before the window ends",
+                       room_min=room)
+    w = Watering(zone.key, zone.valve, snap.now, minutes, flow.lpm, flow.estimated, pause=s.waits)
+    text = Message("night.open_dry_run" if state.dry_run else "night.open",
+                   {"zone": zone.name, "valve": zone.valve, "minutes": minutes,
+                    "litres": f"{minutes * flow.lpm:.0f}", "estimated": suffix_estimated(flow.estimated)})
+    run = tstep("pass", "run", "minutes = owed / flow, at most the device limit - 1, the tank (above reserve) "
+                "and the window", f"{zone.key} {minutes} min, {minutes * flow.lpm:.0f} L (set by {bound})", snap.now,
+                text=f"{zone.name}: {minutes} min, {minutes * flow.lpm:.0f} L at {num(flow.lpm)} L/min, set by "
+                     f"{bound} (owed {owed:.0f} L, device limit {num(snap.limit_min)} min, tank "
+                     f"{snap.tank_available_l:.0f} L, {room:.0f} min of window left)",
+                owed_l=owed, flow_lpm=flow.lpm, source="estimate" if flow.estimated else "meter",
+                limit_min=snap.limit_min, room_min=room, **tank)
+    state = dataclasses.replace(state, watering=w, phase=Phase.WATERING, reason=zone.key,
+                                estimated=state.estimated or flow.estimated, trace=state.trace.add(run))
+    return state, [Open(zone.key, zone.valve, minutes, state.dry_run), Log(text)]
+
+
+def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
+    w, now = state.watering, snap.now
+    if snap.pause_on and not w.closing:
+        state = dataclasses.replace(state, trace=state.trace.add(
+            tstep("pause", "stop", "a pause entity cuts a running pass", f"{w.zone} cut", now,
+                  text=f"a pause entity cut the {w.zone} pass started {w.start:%H:%M}")))
+    if state.dry_run:
+        if snap.pause_on or now >= w.ends:
+            return _end_watering(state, now, book=True)
+        return state, []
+    if w.valve not in snap.open_valves:
+        if w.seen_open or w.closing:
+            return _end_watering(state, now)
+        if now - w.start >= OPEN_TIMEOUT:
+            state, more = _finish(dataclasses.replace(state, watering=None), Stop.VALVE_DID_NOT_OPEN, now,
+                                  f"the valve reports open within {OPEN_TIMEOUT}", valve=w.valve)
+            return state, [Close(w.zone, w.valve)] + more     # in case it opens late
+        return state, []
+    if not w.seen_open:
+        w = dataclasses.replace(w, seen_open=True)
+        state = dataclasses.replace(state, watering=w)
+    if w.closing:
+        return state, [Close(w.zone, w.valve)]                 # still open: ask again
+    if snap.pause_on or now >= w.ends + CLOSE_GRACE:
+        key = "night.close_pause" if snap.pause_on else "night.close_overdue"
+        return (dataclasses.replace(state, watering=dataclasses.replace(w, closing=True)),
+                [Close(w.zone, w.valve), Log(Message(key, {"valve": w.valve}))])
+    return state, []
+
+
+def _end_watering(state: NightState, now: dt.datetime, book: bool = False) -> tuple[NightState, list[Action]]:
+    w = state.watering
+    ran = max(0.0, min((now - w.start).total_seconds() / 60, w.minutes))
+    litres = ran * w.flow_lpm
+    owed = {**state.owed_l, w.zone: max(state.owed_l.get(w.zone, 0.0) - litres, 0.0)}
+    done = {**state.delivered_l, w.zone: state.delivered_l.get(w.zone, 0.0) + litres}
+    passes = state.passes + ((Pass(w.zone, w.start, ran, litres),) if ran > 0 else ())
+    pause, by = w.pause.pause_after(ran) if ran > 0 else (0.0, "")
+    soak = (now + dt.timedelta(minutes=pause), by) if pause else (state.soak_until, state.soak_by)
+    state = dataclasses.replace(state, watering=None, owed_l=owed, delivered_l=done, passes=passes,
+                                phase=Phase.WAITING, reason="", soak_until=soak[0], soak_by=soak[1])
+    return state, ([Book(w.zone, w.start, ran, litres, w.estimated)] if book else [])
+
+
+def _drop(state: NightState, zone: str, message: Message, why: Step) -> tuple[NightState, list[Action]]:
+    return dataclasses.replace(state, owed_l={**state.owed_l, zone: 0.0}, trace=state.trace.add(why)), [Log(message)]
+
+
+def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str = "",
+            **inputs) -> tuple[NightState, list[Action]]:
+    text = f"stops ({stopped}): {rule}" if stopped else "done: nothing more owed"
+    trace = state.trace.add(tstep("end", "stop" if stopped else "pass", rule, str(stopped or "done"), now,
+                                  text=text, **inputs))
+    summary = Summary(state.night, dict(state.verdicts), dict(state.reasons), dict(state.delivered_l),
+                      {k: v for k, v in state.owed_l.items() if v > 0}, dict(state.waits_min),
+                      str(stopped) if stopped else None, state.dry_run, state.estimated, state.passes,
+                      dict(state.limits), trace)
+    done = dataclasses.replace(state, owed_l={}, watering=None, phase=Phase.DONE, trace=trace,
+                               reason=str(stopped or ""), stopped=str(stopped) if stopped else None)
+    acts: list[Action] = [Finished(summary)]
+    if stopped:
+        acts.insert(0, Log(Message("night.stopped", {"reason": Message(f"stop.{stopped}")})))
+    return done, acts

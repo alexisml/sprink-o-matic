@@ -1,0 +1,28 @@
+[project]
+name = "sprink-o-matic"
+version = "0"  # not used: custom_components/sprink_o_matic/manifest.json holds the version
+description = "Night irrigation inside a money budget, for Home Assistant"
+requires-python = ">=3.14.2"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-cov", "ruff", "codespell"]
+# HA-side tests: pinned to the newest release the test plugin supports (HA 2026.10.4)
+ha = ["pytest-homeassistant-custom-component==0.13.375"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["custom_components", "."]
+addopts = "-q"
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.codespell]
+skip = ".git,.venv,uv.lock,*/translations/*,*/messages/*,./tests/oracle/si_hourly_et.py"
+ignore-words-list = "hass,BU,TE,ETo,hace"

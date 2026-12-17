@@ -1,0 +1,369 @@
+"""Whole nights through night.step(), minute by minute, against a fake device.
+
+Plan tests covered here: T7 (decide, on paper), T9 (restart mid-watering),
+T10 (tank short), T11 (no water: the night ends short), T12 (delays),
+T13 (pause while on), T14 (doesn't fit).
+"""
+import copy
+import dataclasses
+import datetime as dt
+import json
+
+import pytest
+from sprink_o_matic.core import night, report
+from sprink_o_matic.core.messages import render
+from sprink_o_matic.core.model import Mode
+from sprink_o_matic.core.night import Book, Close, Finished, Log, Open, Phase, Snapshot, Stop
+from sprink_o_matic.core.planner import Verdict, Why
+from sprink_o_matic.core.trace import MAX_RUN
+from sprink_o_matic.core.water import Flow, Source
+
+TZ = dt.timezone(dt.timedelta(hours=-3))
+START = dt.datetime(2026, 12, 17, 0, 5, tzinfo=TZ)
+END = dt.datetime(2026, 12, 17, 5, 16, tzinfo=TZ)
+MIN = dt.timedelta(minutes=1)
+FLOWS = {"lawn": Flow(25.0, Source.ZONE_METER), "verge": Flow(25.0, Source.ZONE_METER)}
+
+
+class Device:
+    """The controller as the night sees it: opens for the minutes asked, closes on its own."""
+
+    def __init__(self, obeys=True):
+        self.until: dict[int, dt.datetime] = {}
+        self.obeys = obeys
+
+    def apply(self, actions, now):
+        for a in actions:
+            if isinstance(a, Open) and not a.dry_run and self.obeys:
+                self.until[a.valve] = now + a.minutes * MIN
+            elif isinstance(a, Close):
+                self.until.pop(a.valve, None)
+
+    def valves(self, now):
+        self.until = {v: t for v, t in self.until.items() if now < t}
+        return frozenset(self.until)
+
+
+def begin(owed, mode=Mode.DRY_RUN, end=END):
+    verdicts = {k: Verdict(k, Why.WATER, litres=v) for k, v in owed.items()}
+    verdicts.setdefault("verge", Verdict("verge", Why.NOT_DUE, deficit=6, due_mm=10))
+    return night.begin(START.date(), end, verdicts, mode)
+
+
+def run(settings, state, mode=Mode.DRY_RUN, minutes=330, at=START, device=None, flows=FLOWS, **world):
+    """Tick every minute. `world` values may be callables of the minute index."""
+    device = device or Device()
+    actions = []
+    for i in range(minutes):
+        now = at + i * MIN
+        kw = {k: (v(i) if callable(v) else v) for k, v in world.items()}
+        snap = Snapshot(now=now, tank_available_l=kw.pop("tank", 5000.0), limit_min=kw.pop("limit", 15),
+                        open_valves=device.valves(now), wind_mean_kmh=kw.pop("wind", 3.0),
+                        gust_kmh=kw.pop("gust", 8.0), **kw)
+        state, acts = night.step(state, snap, settings, mode, flows)
+        device.apply(acts, now)
+        actions += [(i, a) for a in acts]
+    return state, actions
+
+
+def of(actions, kind):
+    return [a for _, a in actions if isinstance(a, kind)]
+
+
+def summary(actions):
+    (f,) = of(actions, Finished)
+    return f.summary
+
+
+def test_dry_run_night_in_waterings(settings):
+    state, acts = run(settings, begin({"lawn": 1740}))
+    assert [a.minutes for a in of(acts, Open)] == [14, 14, 14, 14, 13]
+    assert all(a.dry_run for a in of(acts, Open))
+    assert [b.minutes for b in of(acts, Book)] == [14, 14, 14, 14, 13]
+    assert render(of(acts, Log)[0].message) == "would open Lawn (zone 1) 14 min, about 350 L"
+    assert render(of(acts, Log)[-1].message) == "Lawn: 15 L left, less than a minimum run"
+    s = summary(acts)
+    assert s.delivered_l == {"lawn": 1725} and s.short_l == {} and s.dry_run
+    assert state.phase is Phase.DONE
+
+
+def test_the_summary_keeps_each_pass_and_a_row_per_zone(settings):
+    _, acts = run(settings, begin({"lawn": 1740}))
+    s = summary(acts)
+    assert [(p.start.strftime("%H:%M"), p.minutes) for p in s.passes] == \
+        [("00:05", 14), ("00:19", 14), ("00:33", 14), ("00:47", 14), ("01:01", 13)]
+    rows = report.zone_rows(settings, s)
+    assert rows["lawn"] == {"why": "water", "limited_by": "deficit", "passes": 5, "minutes": 69, "litres": 1725,
+                            "mm": 5.8, "start": "2026-12-17T00:05-03:00", "end": "2026-12-17T01:14-03:00",
+                            "short_l": 0}
+    assert rows["verge"]["why"] == "not_due" and rows["verge"]["passes"] == 0 and rows["verge"]["start"] is None
+
+
+def test_real_night_waits_for_the_valve(settings):
+    state, acts = run(settings, begin({"lawn": 1740}, Mode.LIVE), Mode.LIVE)
+    opens = of(acts, Open)
+    assert [a.minutes for a in opens] == [14, 14, 14, 14, 13] and not any(a.dry_run for a in opens)
+    assert of(acts, Book) == []                     # real runs are booked by the valve's own path
+    assert summary(acts).delivered_l == {"lawn": pytest.approx(1725)}
+
+
+def test_valve_that_never_opens_stops_the_night(settings):
+    _, acts = run(settings, begin({"lawn": 1740}, Mode.LIVE), Mode.LIVE, device=Device(obeys=False))
+    assert summary(acts).stopped == Stop.VALVE_DID_NOT_OPEN
+    assert len(of(acts, Open)) == 1
+
+
+def test_zones_in_order(settings):
+    _, acts = run(settings, begin({"verge": 400, "lawn": 400}))
+    assert [a.zone for a in of(acts, Open)] == ["lawn", "verge"]
+
+
+def test_tank_short_waits_for_the_refill(settings):
+    state, acts = run(settings, begin({"lawn": 700}), tank=lambda i: 50 if i < 30 else 2000)
+    assert [i for i, a in acts if isinstance(a, Open)][0] == 30
+    assert summary(acts).waits_min == {"tank": 30}
+
+
+def test_no_water_ends_short(settings):
+    _, acts = run(settings, begin({"lawn": 700}), tank=0)
+    s = summary(acts)
+    assert s.delivered_l == {} and s.short_l == {"lawn": 700}
+    assert s.waits_min["tank"] > 300
+
+
+@pytest.mark.parametrize("world,wait", [
+    (dict(wind=None), "wind"),
+    (dict(wind=14.0), "wind"),
+    (dict(gust=30.0), "wind"),
+    (dict(hold_on=True), "hold"),
+    (dict(raining=True), "rain"),
+    (dict(limit=None), "no_limit"),
+])
+def test_delays(settings, world, wait):
+    clear = {"wind": 3.0, "gust": 8.0, "limit": 15, "hold_on": False, "raining": False}
+    world = {k: (lambda i, k=k, v=v: v if i < 20 else clear[k]) for k, v in world.items()}
+    state, acts = run(settings, begin({"lawn": 300}), **world)
+    assert summary(acts).waits_min == {wait: 20}
+    assert summary(acts).delivered_l == {"lawn": 300}
+
+
+def test_wind_limits_are_options(settings):
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, wind_mean_kmh=6, gust_kmh=15))
+    _, acts = run(s, begin({"lawn": 300}), wind=8.0, minutes=30)
+    assert of(acts, Open) == []
+
+
+def test_pause_cuts_a_running_watering_and_holds(settings):
+    def paused(i):
+        return 5 <= i < 8
+
+    _, acts = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE, pause_on=paused)
+    assert isinstance(next(a for i, a in acts if i == 5 and not isinstance(a, Log)), Close)
+    opens = [i for i, a in acts if isinstance(a, Open)]
+    assert opens[1] >= 7 + 10                       # 10 min after the pause entity went off
+    s = summary(acts)
+    assert s.waits_min["pause"] >= 10
+    assert s.delivered_l["lawn"] == pytest.approx(700)
+
+
+def test_pause_on_paper_too(settings):
+    _, acts = run(settings, begin({"lawn": 350}), pause_on=lambda i: i == 4)
+    assert of(acts, Book)[0].minutes == 4
+
+
+def test_doesnt_fit_before_sunrise(settings):
+    _, acts = run(settings, begin({"lawn": 700}), at=END - 4 * MIN, minutes=10)
+    assert summary(acts).stopped == Stop.NO_TIME
+
+
+def test_window_end_shortens_the_last_watering(settings):
+    _, acts = run(settings, begin({"lawn": 700}), at=END - 9 * MIN, minutes=20)
+    assert of(acts, Open)[0].minutes == 7
+
+
+def test_window_closes_with_water_still_owed(settings):
+    _, acts = run(settings, begin({"lawn": 1740}), at=END - 20 * MIN, minutes=30)
+    s = summary(acts)
+    assert s.short_l["lawn"] > 0 and s.stopped in (Stop.WINDOW_CLOSED, Stop.NO_TIME)
+
+
+@pytest.mark.parametrize("fault,stop", [
+    (dict(device_ok=False), Stop.DEVICE_OFFLINE), (dict(valve_stuck=True), Stop.VALVE_STUCK),
+    (dict(daily_cap=True), Stop.DAILY_CAP)])
+def test_faults_stop_the_night(settings, fault, stop):
+    _, acts = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE,
+                  **{k: (lambda i, v=v: v if i >= 3 else not v) for k, v in fault.items()})
+    assert summary(acts).stopped == stop
+
+
+def test_restart_mid_watering(settings):
+    device = Device()
+    state, acts = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, minutes=5, device=device)
+    assert state.watering and state.watering.seen_open
+    saved = copy.deepcopy(state)                    # what the store holds; HA is down 20 minutes
+    state, acts = run(settings, saved, Mode.LIVE, at=START + 25 * MIN, minutes=5, device=device)
+    s = summary(acts)
+    assert s.delivered_l == {"lawn": pytest.approx(350)}    # capped at the watering's 14 minutes
+
+
+def test_off_owes_nothing(settings):
+    state = begin({"lawn": 1740}, Mode.OFF)
+    assert state.owed_l == {} and state.verdicts["lawn"] == "water"
+    state, acts = run(settings, state, Mode.OFF)
+    assert acts == []
+
+
+def test_switching_off_mid_watering_closes_ours(settings):
+    device = Device()
+    state, _ = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE, minutes=3, device=device)
+    state, acts = run(settings, state, Mode.OFF, at=START + 3 * MIN, minutes=2, device=device)
+    assert of(acts, Close) == [Close("lawn", 1)]
+    assert state.phase is Phase.DONE
+
+
+def test_cut(settings):
+    state, _ = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE, minutes=3)
+    state, acts = night.cut(state, START + 3 * MIN)
+    assert of([(0, a) for a in acts], Close) == [Close("lawn", 1)]
+    assert summary([(0, a) for a in acts]).stopped == Stop.CUT
+
+
+def test_unknown_flow_is_dropped_not_guessed(settings):
+    _, acts = run(settings, begin({"lawn": 700}), flows={"lawn": None, "verge": None})
+    assert of(acts, Open) == []
+    assert render(of(acts, Log)[0].message) == "Lawn: no flow known, not watered"
+
+
+def test_mode_change_mid_night_ends_it(settings):
+    device = Device()
+    state, _ = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE, minutes=3, device=device)
+    state, acts = run(settings, state, Mode.DRY_RUN, at=START + 3 * MIN, minutes=3, device=device)
+    assert of(acts, Close) == [Close("lawn", 1)] and of(acts, Open) == []
+    assert summary(acts).stopped == Stop.MODE_CHANGED
+    state, acts = run(settings, begin({"lawn": 700}), Mode.LIVE, minutes=3)
+    assert of(acts, Open) == [] and summary(acts).stopped == Stop.MODE_CHANGED     # paper night never turns real
+
+
+def test_a_fault_closes_our_open_valve(settings):
+    _, acts = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE, daily_cap=lambda i: i >= 3)
+    assert of(acts, Close) == [Close("lawn", 1)]
+
+
+class Deaf(Device):
+    """Ignores the first Close."""
+
+    def __init__(self):
+        super().__init__()
+        self.ignored = False
+
+    def apply(self, actions, now):
+        if any(isinstance(a, Close) for a in actions) and not self.ignored:
+            self.ignored = True
+            actions = [a for a in actions if not isinstance(a, Close)]
+        super().apply(actions, now)
+
+
+def test_close_is_asked_again_while_the_valve_stays_open(settings):
+    _, acts = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, device=Deaf(), minutes=20,
+                  pause_on=lambda i: i == 5)
+    closes = [i for i, a in acts if isinstance(a, Close)]
+    assert closes[:2] == [5, 6]
+
+
+def test_an_estimated_flow_waters_and_says_so(settings):
+    flows = {"lawn": Flow(25.0, Source.ESTIMATE), "verge": None}
+    _, acts = run(settings, begin({"lawn": 350}), flows=flows)
+    assert render(of(acts, Log)[0].message) == "would open Lawn (zone 1) 14 min, about 350 L (estimated)"
+    assert of(acts, Book)[0].estimated and summary(acts).estimated
+
+
+def test_a_stop_is_logged_in_words(settings):
+    _, acts = run(settings, begin({"lawn": 700}), at=END - 4 * MIN, minutes=10)
+    assert render(of(acts, Log)[0].message) == "night stopped: no time left before sunrise"
+
+
+def test_windy_all_night_ends_with_the_reason(settings):
+    _, acts = run(settings, begin({"lawn": 700}), gust=30.0)
+    s = summary(acts)
+    assert of(acts, Open) == [] and s.short_l == {"lawn": 700}
+    assert s.stopped == Stop.WINDOW_CLOSED and s.waits_min == {"wind": 311}
+    assert render(of(acts, Log)[0].message) == "night stopped: the window closed with water still owed"
+    assert report.zone_rows(settings, s)["lawn"]["limited_by"] == "window_closed"
+
+
+def test_a_low_tank_still_gives_a_shorter_pass(settings):
+    _, acts = run(settings, begin({"lawn": 700}), tank=lambda i: 200 if i < 30 else 2000)
+    assert [(i, a.minutes) for i, a in acts if isinstance(a, Open)][0] == (0, 8)     # 200 L at 25 L/min
+
+
+def test_while_refilling_it_waits_for_a_whole_pass(settings):
+    _, acts = run(settings, begin({"lawn": 700}), tank=lambda i: 200 if i < 30 else 2000,
+                  tank_filling=lambda i: i < 30)
+    assert [(i, a.minutes) for i, a in acts if isinstance(a, Open)][0] == (30, 14)
+
+
+def test_the_trace_follows_the_night(settings):
+    _, acts = run(settings, begin({"lawn": 1000}), gust=lambda i: 30.0 if 10 <= i < 40 else 8.0,
+                  tank=lambda i: 200 if 40 <= i < 70 else 5000, tank_filling=lambda i: 40 <= i < 70)
+    run_ = summary(acts).trace.run
+    assert [(s.at.strftime("%H:%M"), s.check, s.outcome, s.effect) for s in run_] == [
+        ("00:05", "pass", "run", "lawn 14 min, 350 L (set by device_limit)"),
+        ("00:19", "wind", "wait", ""),                                   # one step per stretch, not per minute
+        ("00:45", "tank", "wait", ""),
+        ("01:15", "pass", "run", "lawn 14 min, 350 L (set by device_limit)"),
+        ("01:29", "pass", "run", "lawn 12 min, 300 L (set by owed)"),
+        ("01:41", "end", "pass", "done")]
+    assert run_[1].inputs == {"wind_kmh": 3.0, "wind_limit_kmh": 12.0, "gust_kmh": 30.0, "gust_limit_kmh": 25.0}
+    assert run_[2].inputs == {"need_l": 350.0, "min_pass_l": 75.0, "tank_l": 200, "filling": True}
+    assert run_[0].inputs["source"] == "meter" and run_[0].inputs["limit_min"] == 15
+
+
+def test_the_trace_keeps_a_bounded_run(settings):
+    flaky = lambda i: 30.0 if i % 2 else 8.0                                    # noqa: E731 - gusts on and off
+    _, acts = run(settings, begin({"lawn": 5000}), gust=flaky, tank=0.0)
+    t = summary(acts).trace
+    assert len(t.run) == MAX_RUN + 1 and t.run[-1].check == "end"          # the end is always kept
+    assert t.dropped > 0 and t.compact()["run_dropped"] == t.dropped
+    assert len(json.dumps(t.compact())) < 8_000          # with ~7 KB of objectives and zone checks, under 16 KB
+
+
+def soaking(settings, minutes=30):
+    return dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, soak_min=minutes))
+
+
+def test_every_pass_of_any_zone_is_followed_by_the_soak(settings):
+    _, acts = run(soaking(settings), begin({"lawn": 500, "verge": 300}))
+    s = summary(acts)
+    assert [(p.zone, p.start.strftime("%H:%M"), p.minutes) for p in s.passes] == [
+        ("lawn", "00:05", 14), ("lawn", "00:49", 6), ("verge", "01:25", 12)]
+    assert s.waits_min == {"soak": 60} and s.stopped is None          # none after the last pass
+    soak = next(x for x in s.trace.run if x.check == "soak")
+    assert soak.outcome == "wait" and soak.inputs == {"until": "2026-12-17T00:49-03:00", "soak_min": 30,
+                                                      "soak_factor": 0.0}
+    assert soak.text == "waits: soaking in until 00:49 (set by the 30-min minimum)"
+
+
+def test_the_pause_grows_with_the_pass_it_follows(settings):
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, soak_min=10, soak_factor=2.5))
+    _, acts = run(s, begin({"lawn": 500}))
+    sm = summary(acts)
+    assert [(p.start.strftime("%H:%M"), p.minutes) for p in sm.passes] == [("00:05", 14), ("00:54", 6)]
+    assert sm.waits_min == {"soak": 35}                                  # 2.5 x 14 beats the 10-min minimum
+    assert next(x for x in sm.trace.run if x.check == "soak").text.endswith("(set by 2.5 x the 14-min pass)")
+    assert s.waits.pause_after(3) == (10, "the 10-min minimum")
+
+
+def test_the_soak_and_the_tank_overlap_rather_than_add(settings):
+    _, acts = run(soaking(settings, 20), begin({"lawn": 700}), tank=lambda i: 5000 if i < 14 or i >= 44 else 0,
+                  tank_filling=lambda i: 14 <= i < 44)
+    s = summary(acts)
+    assert [p.start.strftime("%H:%M") for p in s.passes][:2] == ["00:05", "00:49"]   # tank back at 00:49
+    assert s.waits_min == {"soak": 20, "tank": 10}                    # soak to 00:39, the tank 10 min more
+
+
+def test_the_soak_is_an_option_from_0_to_120_minutes():
+    from sprink_o_matic.core.model import Waits
+    assert Waits().soak_min == 30 and Waits(soak_min=0).soak_min == 0     # an entry without it gets 30
+    for bad in (-1, 121):
+        with pytest.raises(ValueError, match="soak_min"):
+            Waits(soak_min=bad)

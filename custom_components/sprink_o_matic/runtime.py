@@ -1,0 +1,296 @@
+"""The runtime: reads inputs, calls the core, keeps the state, tells the
+entities. It holds no rules of its own (those are in core/). Valves move
+only through actuator.py and messages leave only through notifier.py; both
+stay closed in this build (B3: Off and Dry run), so nothing opens and
+nothing is sent. A dry-run night runs in real time and writes every
+decision to the logbook.
+"""
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import datetime as dt
+import json
+import logging
+import pathlib
+from collections.abc import Callable
+from typing import Any
+
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import statistics_during_period
+from homeassistant.const import STATE_ON
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.sun import get_astral_event_date
+from homeassistant.util import dt as dt_util
+
+from . import actuator, const
+from .core import budget, codec, messages, report, water
+from .core import night as night_mod
+from .core import state as S
+from .core.messages import Message
+from .core.model import Mode, Settings
+from .inputs import Inputs
+
+_LOGGER = logging.getLogger(__name__)
+
+STORE_VERSION = 1
+SAVE_DELAY_S = 10
+LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
+
+# statistic: (entity map key, statistic type, unit conversion)
+STATISTICS: dict[str, tuple[str, dict[str, str] | None]] = {
+    "temperature": ("mean", {"temperature": "°C"}),
+    "humidity": ("mean", None),
+    "wind": ("mean", {"speed": "km/h"}),
+    "solar": ("mean", None),
+    "pressure": ("mean", {"pressure": "kPa"}),
+    "rain_daily": ("change", {"distance": "mm"}),
+    "rain_rate": ("mean", {"speed": "mm/h"}),
+}
+
+
+class Runtime:
+    def __init__(self, hass: HomeAssistant, entry_id: str, options: dict, version: str | None = None) -> None:
+        self.hass = hass
+        self.version = version                 # manifest.json's, shown on the device
+        self.settings = Settings.from_dict(options["settings"])
+        self.entities: dict[str, Any] = options["entities"]
+        self.tz = dt_util.get_time_zone(hass.config.time_zone)
+        self.store: Store = Store(hass, STORE_VERSION, f"{const.DOMAIN}.{entry_id}")
+        self.state: S.State | None = None
+        self.table: dict[str, str] = messages.EN
+        self.signal = f"{const.SIGNAL_UPDATE}_{entry_id}"
+        self._unsub: list[Callable[[], None]] = []
+        self._lock = asyncio.Lock()
+        self.inputs = Inputs(hass, self.settings, self.entities)
+
+    # ---- life cycle ---------------------------------------------------------------------
+
+    async def async_start(self) -> None:
+        self.table = await self.hass.async_add_executor_job(_load_table, self.hass.config.language)
+        saved = await self.store.async_load()
+        now = dt_util.now(self.tz)
+        if saved:
+            self.state = codec.load(S.State, saved, strict=False)
+        else:
+            self.state = S.new_day(S.new(self.settings, now), self.settings, now.date())
+        if self.state.mode not in const.AVAILABLE_MODES:
+            _LOGGER.warning("mode %s is not in this build; back to off", self.state.mode)
+            self.state = dataclasses.replace(self.state, mode=Mode.OFF)
+        if self.state.mode is Mode.LIVE:
+            self.log(Message("restart.live"))          # B4 sends it through the notifier
+        await self.async_hourly()
+        await self.async_refresh_plan()
+        w = self.settings.window.start
+        self._unsub += [
+            async_track_time_change(self.hass, self._hourly, minute=const.HOURLY_AT_MINUTE, second=0),
+            async_track_time_change(self.hass, self._minute, second=30),
+            async_track_time_change(self.hass, self._new_day, hour=0, minute=0, second=10),
+            async_track_time_change(self.hass, self._window_start, hour=w.hour, minute=w.minute, second=0),
+        ]
+        valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
+        if valves:
+            self._unsub.append(async_track_state_change_event(self.hass, valves, self._valve_changed))
+
+    async def async_stop(self) -> None:
+        for unsub in self._unsub:
+            unsub()
+        self._unsub.clear()
+        async with self._lock:                               # let a running hour finish
+            await self.store.async_save(codec.dump(self.state))
+
+    # ---- changing the state -----------------------------------------------------------------
+
+    def update(self, new: S.State, *, now: bool = False) -> None:
+        """Keep a new state, save it (at once after a booking or a choice), tell the entities."""
+        if new == self.state:
+            return
+        self.state = new
+        if now:
+            self.hass.async_create_task(self.store.async_save(codec.dump(new)))
+        else:
+            self.store.async_delay_save(lambda: codec.dump(self.state), SAVE_DELAY_S)
+        async_dispatcher_send(self.hass, self.signal)
+
+    def set(self, **changes) -> None:
+        """A choice from an entity (mode, care, a pause or skip switch); the plan follows it."""
+        self.update(dataclasses.replace(self.state, **changes), now=True)
+        self.hass.async_create_task(self.async_refresh_plan())
+
+    def apply_night(self, night: night_mod.NightState, actions: list[night_mod.Action],
+                    state: S.State | None = None) -> None:
+        """A new night state and its actions. A dry run's Open is only its log
+        line; a real one goes to the actuator, which refuses unless in Live."""
+        new = dataclasses.replace(state or self.state, night=night)
+        for a in actions:
+            if isinstance(a, night_mod.Log):
+                self.log(a.message)
+            elif isinstance(a, night_mod.Book):
+                new = S.book(new, self.settings, a.zone, a.when + dt.timedelta(minutes=a.minutes), a.minutes,
+                             "dry_run")
+            elif isinstance(a, night_mod.Finished):
+                new = S.remember_night(new, a.summary)
+                self.log(report.last_night(self.settings, a.summary))
+            elif isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
+                self.hass.async_create_task(actuator.async_do(self, a))
+        self.update(new, now=True)
+
+    def log(self, msg: Any) -> None:
+        """The night's own words: HA's log in English, the logbook in HA's language."""
+        _LOGGER.info("%s", messages.render(msg, messages.EN))
+        self.hass.bus.async_fire("logbook_entry", {"name": const.NAME, "message": self.text(msg),
+                                                   "domain": const.DOMAIN})
+
+    # ---- timers -------------------------------------------------------------------------------
+
+    async def _hourly(self, _now: dt.datetime) -> None:
+        try:
+            await self.async_hourly()
+        except Exception:                                    # noqa: BLE001 - retried next hour
+            _LOGGER.exception("hourly balance failed; it catches up next hour")
+        await self.async_refresh_plan()
+
+    async def async_hourly(self) -> None:
+        """Every hour (and at start): apply the station's complete hours since the last one."""
+        async with self._lock:
+            await self._apply_hours()
+
+    async def _apply_hours(self) -> None:
+        hour = dt.timedelta(hours=1)
+        last_complete = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - hour
+        first = self.state.last_hour.astimezone(dt.UTC) + hour
+        if first > last_complete:
+            return
+        start = max(first, last_complete - dt.timedelta(days=const.CATCH_UP_DAYS_MAX))
+        older = [S.Hour(first + i * hour) for i in range(round((start - first) / hour))]   # no data: normal ET0
+        rows = await self._hours(start, last_complete)
+        self.update(S.hours(self.state, self.settings, older + rows, self.tz))
+
+    async def _hours(self, first: dt.datetime, last: dt.datetime) -> list[S.Hour]:
+        """One row per hour from first to last (inclusive); missing values are None."""
+        values: dict[str, dict[float, float]] = {}
+        end = last + dt.timedelta(hours=1)
+        for key, (kind, units) in STATISTICS.items():
+            entity = self.entities.get(key)
+            if not entity:
+                continue
+            got = await get_instance(self.hass).async_add_executor_job(
+                statistics_during_period, self.hass, first, end, {entity}, "hour", units, {kind})
+            values[key] = {r["start"]: r.get(kind) for r in got.get(entity, []) if r.get(kind) is not None}
+        rows, h = [], first
+        while h <= last:
+            ts = h.timestamp()
+
+            def v(key):
+                return values.get(key, {}).get(ts)
+
+            rain = v("rain_daily")
+            if rain is None and v("rain_rate") is not None:
+                rain = v("rain_rate")                # mm/h over one hour = mm
+            rows.append(S.Hour(h, t_c=v("temperature"), rh_pct=v("humidity"), wind_kmh=v("wind"),
+                               solar_wm2=v("solar"), p_kpa=v("pressure"),
+                               rain_mm=max(rain, 0.0) if rain is not None else None))
+            h += dt.timedelta(hours=1)
+        return rows
+
+    @callback
+    def _minute(self, now: dt.datetime) -> None:
+        """Every minute: the tank's assumed refill, and a step of tonight's night."""
+        state = S.tank_minute(self.state, self.settings, now)
+        n = state.night
+        if n.night is None or n.phase in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+            self.update(state)
+            return
+        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
+        night, actions = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
+        self.apply_night(night, actions, state)
+
+    @callback
+    def _new_day(self, now: dt.datetime) -> None:
+        self.update(S.new_day(self.state, self.settings, now.astimezone(self.tz).date()), now=True)
+
+    async def _window_start(self, now: dt.datetime) -> None:
+        """Tonight's verdicts, in the logbook. In Off they are shown and nothing is owed."""
+        now = now.astimezone(self.tz)
+        new, _advice = S.begin_night(self.state, self.settings, now.date(), self.window(now.date())[1],
+                                     await self.async_outlook(now),
+                                     self.inputs.number(self.entities.get("device_limit")))
+        for z in self.settings.zones:
+            if z.key in new.night.reasons:
+                self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
+        self.update(new, now=True)
+
+    def window(self, night: dt.date) -> tuple[dt.datetime, dt.datetime]:
+        sunrise = get_astral_event_date(self.hass, "sunrise", night)
+        return night_mod.window(night, self.settings.window, self.tz, sunrise)
+
+    async def async_refresh_plan(self) -> None:
+        """The next night as it looks now, on the summary until it begins. Not
+        while a night is under way: that night's own state is what shows."""
+        if self.state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+            return
+        try:
+            now = dt_util.now(self.tz)
+            window = self.window(S.next_night(now, self.settings))
+            outlook = await self.async_outlook(window[0])
+            plan = S.plan(self.state, self.settings, now, window, outlook,
+                          self.inputs.number(self.entities.get("device_limit")))
+        except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
+            _LOGGER.exception("tonight's plan failed; it is tried again next hour")
+            return
+        self.update(dataclasses.replace(self.state, plan=plan))
+
+    async def async_outlook(self, now: dt.datetime) -> S.Outlook:
+        """The forecast's next 48 h and the soil now."""
+        soil = {z.key: self.inputs.number(self.inputs.zone(z.key, "soil")) for z in self.settings.zones}
+        return S.Outlook(forecast_rain_mm=await self.inputs.rain_ahead(now), soil=soil)
+
+    # ---- valve runs -----------------------------------------------------------------------------
+
+    @callback
+    def _valve_changed(self, event: Event[EventStateChangedData]) -> None:
+        old, new = event.data["old_state"], event.data["new_state"]
+        if old is None or new is None or old.state != STATE_ON or new.state == STATE_ON:
+            return
+        zone = next(k for k, z in self.entities["zones"].items() if z.get("valve") == event.data["entity_id"])
+        elapsed = (new.last_changed - old.last_changed).total_seconds() / 60
+        end = new.last_changed.astimezone(self.tz)
+
+        @callback
+        def book(_now=None) -> None:
+            minutes = self.inputs.number(self.inputs.zone(zone, "last_run_minutes"))
+            if minutes is None or abs(minutes - elapsed) > 2:      # stale or absent: our own count
+                minutes = elapsed
+            if minutes > 0:
+                self.update(S.book(self.state, self.settings, zone, end, minutes, "manual"), now=True)
+
+        async_call_later(self.hass, LAST_RUN_WAIT_S, book)
+
+    # ---- what the entities show -------------------------------------------------------------------
+
+    def money(self) -> budget.Money:
+        return S.money(self.state, self.settings, dt_util.now(self.tz).date())
+
+    def text(self, msg: Any) -> str:
+        return messages.render(msg, self.table)
+
+    def alert(self) -> str | None:
+        """The one alert, by priority, or None."""
+        if not self.state.rain_known:
+            return self.text(Message("alert.rain_unknown"))
+        if len(self.state.filled_hours) > 6:
+            return self.text(Message("alert.station_gaps", {"hours": len(self.state.filled_hours)}))
+        return None
+
+
+def _load_table(language: str) -> dict[str, str]:
+    """The sentence table for HA's language: es-419 -> es-419.json, else es.json; English otherwise."""
+    folder = pathlib.Path(__file__).parent / "messages"
+    for name in (language, language.split("-")[0]):
+        path = folder / f"{name}.json"
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+    return messages.EN
