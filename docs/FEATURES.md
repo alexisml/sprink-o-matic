@@ -119,6 +119,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | F-218 | Other dose policies | Parked |
 | F-219 | The dry run and the plan respect the controller's daily limits | Proposed |
 | F-220 | The irrigation window of my choice | Proposed |
+| F-221 | Dryness from an external sensor | Proposed |
 
 **Counts:**
 
@@ -128,7 +129,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 4 | F-051, F-052, F-067, F-073 |
 | Decided | 6 | F-082, F-210–F-214 |
-| Proposed | 11 | F-200–F-207, F-215, F-219, F-220 |
+| Proposed | 12 | F-200–F-207, F-215, F-219–F-221 |
 | Parked | 2 | F-208, F-218 |
 | Dropped | 1 | F-216 |
 | Placeholder | 1 | F-217 |
@@ -1157,3 +1158,101 @@ A second window doesn't earn its place yet:
   - the migration giving today's window on a year of dates;
   - the options flow refusing bad windows.
 - **Decisions:** DESIGN.md D-25 (decided), Q-17–Q-20 and Q-22–Q-25 (open).
+
+### F-221 Dryness from an external sensor (proposed)
+- **Want:** I want to choose, per zone, where its dryness comes from: the integration's own hourly balance, another integration's water-balance sensor, or soil moisture probes in the ground (for example an Ecowitt WH51).
+- **Status:** Proposed. That the source becomes a per-zone choice, with the own balance as the default, is decided (DESIGN.md D-26); the design below is not.
+
+#### What exists today (2026.12.0)
+- **One soil sensor per zone, as a gate only (F-006).** The zone step has an optional `soil` entity (`const.ZONE_INPUTS`, one entity, not several). Per zone, `wet_mark` (%, default none) is the reading at or above which the zone is "still wet".
+- The reading is taken at the window's start and for each plan (`runtime.async_outlook`), as a plain number: no unit check, no age check. Unavailable or non-numeric reads as "no reading", and the check passes.
+- The planner's `soil` check stops the zone with `soil_wet` (`planner._zone`). The reading never changes the deficit, the dose or anything else. The `weather` trace step lists the readings.
+- **Tests:** only `core/test_planner.py::test_skips` (a reading of 55 over a mark of 50). No HA-side test reads a soil entity.
+- **The deficit comes only from the own balance** (`state.hours`, `balance.hour`, `balance.credit`), kept in `State.deficits`, positive = mm short, clamped to [−`surplus_mm`, `cap_mm`]. Everything downstream reads it: the planner's `deficit`, `pace`, `due`, `rain_forecast`, `dose`, `spacing` and `size` checks, the dry-spell count (`state.new_day`), and the deficit sensors.
+- Smart Irrigation is used only as a test oracle (D-02), not read at run time.
+
+#### Sources, and what each gives the planner
+
+The planner needs one number per zone: the deficit in mm, positive = short of full. Each source must be turned into that.
+
+| Source | Reads | To a deficit in mm | Needs |
+|---|---|---|---|
+| `balance` (default) | the station, hourly | as today | nothing new |
+| `deficit_entity` | one sensor per zone that already holds a water balance in mm | `deficit = sign × value × scale`. Integrations differ: some use a "bucket" where negative means dry, others a deficit where positive means dry; zero is "full" in both. Then clamped to [−`surplus_mm`, `cap_mm`] like our own. | `sign`: `dry_positive` or `dry_negative`; `scale` (default 1, for inches or a different unit) |
+| `soil_moisture` | one or more soil moisture sensors per zone, in % | `deficit = (full_pct − reading) / 100 × root_depth_mm`, never below 0 | `full_pct` (the reading at field capacity, about a day after a deep watering), `root_depth_mm`; optionally `refill_pct` to set the due mark from it: `due_mm = (full_pct − refill_pct) / 100 × root_depth_mm` |
+
+A soil probe's percentage is not a water depth. Consumer probes such as the WH51 read a capacitive value on their own scale, which depends on the soil and on how the probe sits. So `full_pct` (and `refill_pct`) must be read off the probe in place, not taken from a table.
+
+#### Options weighed
+- **(a) The external value replaces our balance** for that zone. Simple, and right for an external water balance: it is the same kind of number, computed elsewhere. For probes it makes the dose depend on two calibration values per zone, and on a probe that sees one spot.
+- **(b) Our balance stays, and the probe corrects it.** When the probes say the zone is full (at or above `full_pct`, at an hourly update), the balance is set to full (deficit 0) if it said drier. A probe that says "dry" while the balance says "full" changes nothing. Corrects the balance's slow drift and missed rain, without trusting the probe for the dose.
+- **(c) The probe only gates (today's F-006)**, plus calibration aids: several probes, an age limit, and the readings shown next to the balance so `wet_mark` and `full_pct` can be read off real nights.
+
+**Recommendation:**
+- `deficit_entity` → (a).
+- `soil_moisture` → (b) + (c) by default: gate and reset-to-full.
+- (a) for probes only as an explicit per-zone choice, once `full_pct` and `root_depth_mm` are set.
+
+The own balance keeps running for every zone whatever its source, so a fallback is always at hand and the two can be compared.
+
+#### Several probes in one zone
+- Readings older than the age limit, unavailable, or flagged low-battery (when the probe's integration exposes it) are left out.
+- Fresh readings combine by the **median**; with two probes it is their mean.
+- A zone needs at least `min_probes` fresh probes (default 1), or the probe source counts as unavailable.
+- The trace lists every probe: its reading, its age, and whether it was used.
+
+#### Age and fallback
+- A reading is fresh while younger than `max_age_min` (default 180), measured from the entity's last report.
+- When a zone's source is unavailable or stale, that zone falls back to its own balance for the decision, and the trace says so ("source soil_moisture stale (5 h), used the balance").
+- After 24 h of fallback, the alert sensor says so, naming the zone.
+- No smoothing between sources: each decision uses one source, and says which.
+
+#### Effects elsewhere
+- **Dose, due mark, money, tank:** unchanged. They read "the deficit" and don't care where it came from. With `refill_pct` set, the due mark comes from it.
+- **"Rain totals unknown" (F-008):** only gates a zone whose source is the own balance. An external source already includes rain.
+- **The forecast hold, "watered last night", pause and skip:** unchanged.
+- **The dry-spell count (F-066):** uses the watched zone's deficit from its source.
+- **The plan:** uses the source's current value. The value can change by the window's start; the plan's trace shows the value and its age.
+- **The trace:** a new `dryness` step per zone, before `deficit`. It gives the source, the raw value or values, the conversion, the age, and the fallback if one was taken. The `deficit` check then reads that value.
+- **Entities:** `sensor.sprink_o_matic_zone_deficit_<zone>` shows the deficit in use, with new attributes `source`, `balance_mm` (the own balance) and `external_mm`. So a dashboard can show both, and the probes can be calibrated against the balance.
+- **Dry run:** an external source is real. Dry-run waterings don't wet the real soil, so a probe-sourced zone stays dry on paper night after night, as an own-balance zone already does (Q-9). With (b), a real rain or a real watering still resets the balance through the probe.
+- **The simulator (F-217):** an external source can't be recomputed. It can be replayed only from its recorded history: the source entity needs a state class so the recorder keeps hourly statistics, and the replay uses those. Without them, the simulator uses the own balance and says so.
+
+#### Settings (proposed)
+
+Per zone:
+
+```yaml
+dryness:
+  source: soil_moisture        # balance (default) | deficit_entity | soil_moisture
+  use: gate_and_reset          # soil_moisture only: gate | gate_and_reset (default) | replace
+  full_pct: 42                 # soil_moisture: the probe's reading at field capacity
+  refill_pct: 30               # optional: sets the due mark
+  root_depth_mm: 150           # needed for replace and refill_pct
+  sign: dry_positive           # deficit_entity only
+  scale: 1                     # deficit_entity only
+  max_age_min: 180
+  min_probes: 1
+```
+
+The zone step's `soil` field becomes several sensors. A new optional `deficit` field holds the external balance entity. `wet_mark` (F-006) stays as it is.
+
+#### Size (estimate)
+- Code about 200 lines:
+  - the settings and their checks (~40);
+  - a pure `core/dryness.py`: conversion, combining probes, age, fallback (~70);
+  - the planner and trace wiring (~25);
+  - reading the entities and their ages in `inputs.py` (~30);
+  - the deficit sensor's attributes (~15);
+  - the zone step's fields (~15);
+  - two messages (the fallback alert, the reset-to-full log line) in three tables.
+- About 20 tests (~300 lines):
+  - both sign conventions and scaling;
+  - percent to mm;
+  - median of fresh probes, with stale and missing ones left out;
+  - fallback with its trace and alert;
+  - reset-to-full, and no change on "dry";
+  - "rain unknown" skipped for an external source;
+  - the plan and the dry run with an external source;
+  - an HA-side test reading two probes and an external deficit.
+- **Decisions:** DESIGN.md D-26 (decided), Q-27–Q-35 (open).
