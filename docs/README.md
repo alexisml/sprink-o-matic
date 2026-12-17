@@ -7,7 +7,7 @@
 | [DESIGN.md](DESIGN.md) | Decisions (`D-nn`) with the options weighed and rejected, open questions (`Q-nn`), code-vs-doc disagreements (`X-nn`), and a dated changelog. | You wonder why something is the way it is, or want to propose a change. |
 | [DECISIONS.md](DECISIONS.md) | The night as yes/no trees, each box tagged with its trace check and feature id. Design E is shown apart, as a proposal. | You want to follow one night by hand, or read a trace. |
 
-These docs describe **0.6.0**, the last build before the public CalVer releases. Install and configuration are in the [main README](../README.md).
+These docs describe **2026.12.0**, the first public release (the same code as 0.6.0, the last build before it). Install and configuration are in the [main README](../README.md).
 
 ## Keeping them current
 

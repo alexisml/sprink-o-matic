@@ -257,4 +257,4 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | 2026-12-17 | 0.6.0: D-16 pause = max(minimum, factor × pass); `if_watered` sized like the night. |
 | 2026-12-17 | D-17 no overlap setting for picking splits. D-23 designs A–E; E proposed, not decided. |
 | 2026-12-17 | This doc set (FEATURES, ARCHITECTURE, DESIGN, DECISIONS). |
-| 2026-12-17 | 0.6.0 was the last pre-public build. Public releases use CalVer (`YYYY.M.N`) from the first one. |
+| 2026-12-17 | 0.6.0 was the last pre-public build. Public releases use CalVer (`YYYY.M.N`), from `2026.12.0`. |
