@@ -8,7 +8,7 @@ Add the integration from **Settings → Devices & services → Add integration �
 
 It is always created in **Off**: it keeps its books but never runs a night until you choose Dry run ([Modes](modes.md)).
 
-To change anything later: **Settings → Devices & services → Sprink-O-Matic → Configure**. The same three steps open, filled in with every setting, including the ones you left at their defaults. Saving reloads the integration in a second; no restart is needed.
+To change anything later: **Settings → Devices & services → Sprink-O-Matic → Configure**. The same three steps open, filled in with every setting, including the ones you left at their defaults. Saving reloads the integration in a second; no restart is needed. Two things can't be done there today: an optional input, once set, can't be removed (clearing the field puts it back), and changing a zone's `key` makes a new zone that starts from zero ([F-225](../FEATURES.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed)).
 
 ## Step 1: Settings
 
@@ -227,8 +227,8 @@ The entities it reads. **Nothing here is ever switched or written.**
 | Raining now | binary_sensor | No | The night waits while it is on ([F-036](../FEATURES.md#f-036-raining-now)). |
 | Weather forecast | weather | No | Rain in the next 48 hours, from the hourly forecast, each hour weighted by its chance of rain. |
 | Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../FEATURES.md#f-050-controller-trouble-stops-the-night)). Unknown or unavailable counts as online. |
-| A valve didn't close | binary_sensor | No | On stops the night. |
-| Daily limits reached | binary_sensor, several | No | Any one on stops the night. |
+| A valve didn't close | binary_sensor | No | On stops the night. Unknown or unavailable counts as off. |
+| Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown or unavailable counts as off. |
 | Controller's run limit (minutes) | number | Yes, to run a night | The longest single run the controller allows. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../FEATURES.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../FEATURES.md#f-038-wait-while-in-use)). |

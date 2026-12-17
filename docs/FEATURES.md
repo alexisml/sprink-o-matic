@@ -120,6 +120,11 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | F-219 | The dry run and the plan respect the controller's daily limits | Proposed |
 | F-220 | The irrigation window of my choice | Proposed |
 | F-221 | Dryness from an external sensor | Proposed |
+| F-222 | The site defaults to Home Assistant's home location | Proposed |
+| F-223 | Every input says whether it is needed, and what happens without it | Proposed |
+| F-224 | Clear, safe fallbacks when an input is missing, unavailable or stale | Proposed |
+| F-225 | Every setting can be changed after adding the integration | Proposed |
+| F-226 | Every setting has a form field | Proposed |
 
 **Counts:**
 
@@ -129,12 +134,29 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 4 | F-051, F-052, F-067, F-073 |
 | Decided | 6 | F-082, F-210–F-214 |
-| Proposed | 12 | F-200–F-207, F-215, F-219–F-221 |
+| Proposed | 17 | F-200–F-207, F-215, F-219–F-226 |
 | Parked | 2 | F-208, F-218 |
 | Dropped | 1 | F-216 |
 | Placeholder | 1 | F-217 |
 
 F-021 counts once, as shipped. Its meter part is built, not wired.
+
+### Roadmap: what is not built yet
+
+A suggested build order, **not a decision**: the statuses are those of the index, and the owner sets the order.
+
+| # | What | Features | Status | Why here |
+|---|---|---|---|---|
+| 1 | Clear inputs and safe fallbacks | F-223, F-224 | Proposed | Some missing or unavailable inputs are silent or unsafe today (F-224); fix them before valves open. |
+| 2 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4) | The next phase. |
+| 3 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Proposed | Small first (F-222, F-225), then the forms (F-226). |
+| 4 | Meters, supply or per zone | F-214 (with F-051, F-052, F-067, F-073) | Decided (B5) | The learning code is built, not wired. |
+| 5 | The irrigation window of my choice | F-220 | Proposed | Requirements decided (D-25). |
+| 6 | Night cap and priority weights (design E); show the advice; daily limits in the dry run and plan | F-200–F-207, F-215, F-219 | Proposed | Design E is not decided (D-23). |
+| 7 | Soil moisture probes and external dryness | [F-221](#f-221-dryness-from-an-external-sensor-proposed) | Proposed | Its observe-only first phase (step 0) can start as soon as probes are installed. |
+| 8 | Simulator | F-217 | Placeholder | Needs a design. |
+
+Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies).
 
 ---
 
@@ -1381,3 +1403,114 @@ Each phase is usable alone:
   - The calibration store's migration.
   - An HA-side test with two probes and an external sensor.
 - **Decisions:** DESIGN.md D-26 (decided), Q-27–Q-39 (open).
+### F-222 The site defaults to Home Assistant's home location (proposed)
+- **Want:** I want the garden's location filled in from Home Assistant's own home location when I leave it empty.
+- **Today (2026.12.0):**
+  - `site.latitude` and `site.longitude` are required in the settings, with no default. `site.elevation_m` defaults to 0, not to Home Assistant's elevation.
+  - The time zone already comes from Home Assistant (`hass.config.time_zone`).
+  - Sunrise for the window already comes from Home Assistant's home location (`runtime.window`, `get_astral_event_date`), not from `site`.
+  - So one install can use two locations, the site's for evaporation and Home Assistant's for sunrise, and nothing warns when they differ.
+- **Rules:**
+  - When `site` (or any of its values) is left out, then it is taken from Home Assistant's home location: latitude, longitude and elevation.
+  - When `site` is given, then it is used for evaporation, as today.
+  - When a given `site` is more than about 10 km from Home Assistant's home location, then the settings step says so, without refusing (sunrise still comes from Home Assistant).
+  - When Home Assistant's elevation is unset (0) and there is no pressure sensor, then nothing changes: pressure from 0 m, as today.
+  - The options flow shows the values in use, and where they came from.
+  - The manual's example leaves `site` out.
+- **Settings:** `site` becomes optional; each of `latitude`, `longitude` and `elevation_m` defaults to Home Assistant's.
+- **Shows in:** the trace's `balance` step gives the site used and its source; the options form shows it.
+- **Size (estimate):** about 30 lines; 5 tests (empty site, partial site, given site, the distance warning, the dump showing the source).
+- **Owner's decision:** Q-40 (keep `site` as an override, or always use Home Assistant's location).
+
+### F-223 Every input says whether it is needed, and what happens without it (proposed)
+- **Want:** I want each input field to say whether it is required, and, if it is optional, what Sprink-O-Matic does without it.
+- **Today (2026.12.0):**
+  - The Inputs step marks five fields required (temperature, humidity, wind, gust, solar) and every zone's valve. Every other field is optional, with no help text: the form shows only the field names.
+  - Two optional fields are needed in practice:
+    - Without a rain sensor (daily total or rate), every hour is "rain unknown": the alert turns on and every zone is skipped "rain unknown", every night.
+    - Without the controller's run limit, a night waits "controller limit unknown" until the window closes, and never waters.
+  - Only the manual says this (setup step 2, troubleshooting).
+- **Rules:**
+  - When the form shows an input, then the field's help text says what it is for, and for an optional field what happens without it (the "If not provided" column of F-224's table).
+  - When neither rain field is set, then the Inputs step refuses with "set a daily rain total or a rain rate".
+  - When the run limit is not set, then the Inputs step refuses, unless a fixed run limit is set instead (Q-42).
+  - When an input is saved, then its entity must exist, and a sensor read through the recorder (temperature, humidity, wind, solar, pressure, rain) must have a state class, or the step warns "this sensor keeps no hourly statistics; the balance can't read it".
+- **Shows in:** the Inputs and Zone steps' help texts (`data_description` in `strings.json` and the translations).
+- **Size (estimate):** about 40 lines and three translated help-text tables; 8 tests (each refusal and warning, the help texts present in every language).
+- **Owner's decisions:** Q-41, Q-42.
+
+### F-224 Clear, safe fallbacks when an input is missing, unavailable or stale (proposed)
+- **Want:** I want each input to have one clear fallback for when it isn't set, is unavailable or has stopped reporting, and to be told when a fallback is in use.
+- **Today (2026.12.0),** read from `config_flow.py`, `const.py`, `inputs.py`, `runtime.py`, `core/state.py`, `core/night.py` and `core/planner.py`. Nothing checks an input's age except "Last run" (within 2 minutes of the own count). A cell in **bold** is silent or surprising.
+
+| Input | Required? | If not provided | If unavailable or unknown | Where you are told |
+|---|---|---|---|---|
+| Temperature, humidity, wind (hourly) | yes | (can't save) | The hour's ET0 comes from the month's normal (`budget.et0_normal`). | The alert after more than 6 such hours in 24 (`alert.station_gaps`); `filled_hours` on the summary sensor. |
+| Solar radiation (hourly) | yes | (can't save) | **The hour counts as dark (0 W/m²): evaporation too low, with no gap counted.** | **Nowhere.** |
+| Any hourly sensor without a state class | n/a | n/a | **No statistics, so every hour is missing (normal ET0, or rain unknown).** | The alerts above, which don't name the cause. |
+| Pressure | no | Worked out from `site.elevation_m` (default 0, **not Home Assistant's elevation**). | The same. | Nowhere (minor). |
+| Rain today / rain rate | no, but **needed** | **Every hour is a rain gap: no automatic watering at all.** | The hour is a rain gap; more than 2 in 24 h: no automatic watering. | `alert.rain_unknown`; trace `rain_known`; zone verdict "rain unknown". |
+| Wind (night wait) | yes | (can't save) | Counts as windy: the night waits. | Trace `wind` wait. **If it lasts, the night ends "window closed".** |
+| Gust | yes | (can't save) | Counts as windy: the night waits. | The same. |
+| Raining now | no | No rain wait. | Unknown is not a wait. | Trace `rain` wait. |
+| Weather forecast | no | No forecast hold. | **A failed forecast call is treated as "no forecast".** | Trace `rain_forecast`: "no forecast". |
+| Controller online | no | Always online. | **Unknown or unavailable counts as online.** | Nowhere. |
+| A valve didn't close | no | Never stuck. | **Unknown counts as not stuck.** | Nowhere. |
+| Daily limits reached | no | Never reached. | **Unknown counts as not reached.** | Nowhere. |
+| Controller's run limit | no, but **needed** | **The night waits "controller limit unknown" until the window closes.** | The same. | Trace `no_limit` wait; the night's stop "window closed". **No alert.** |
+| Pause / wait while on | no | No pause or wait. | Unknown counts as off. | Trace `pause` / `hold`. |
+| Zone valve | yes | (can't save) | Unknown counts as closed (not "someone else watering"); a run is booked only on a change from on. | Nowhere. |
+| Zone last run (minutes) | no | The own count of minutes. | The own count. | Nowhere (harmless). |
+| Zone soil moisture | no | The soil check passes. | The soil check passes. | Trace `soil`: "no soil reading". (F-221 proposes several probes per zone, with age limits and fallback.) |
+
+- **Rules (proposed):**
+  - Each input has one fallback, written in the table the form's help text uses (F-223). The cases in bold change as follows:
+    - A missing solar figure fills the hour from the month's normal, like a missing temperature, and counts in `filled_hours`.
+    - "Controller online" unavailable for 5 minutes counts as **offline**: the night stops (Q-43).
+    - "A valve didn't close" and "Daily limits reached" unavailable for 5 minutes stop the night, like "on" (Q-43).
+    - A zone valve unavailable during a night stops the night with a new reason "the valve can't be read".
+    - A forecast call that fails is "forecast unavailable" in the trace, not "no forecast".
+  - **Stale.** When an input's last report (`last_reported`) is older than its age limit, then it counts as unavailable. Proposed limits, to be validated: wind and gust 15 min; raining now 60 min; controller entities 15 min; soil 180 min, as in F-221 (Q-44). Hourly inputs are already covered by the recorder's statistics.
+  - **Told.** When a fallback is in use, then the trace says which input and which fallback. When it lasts longer than its alert time, then the alert sensor names it:
+    - rain or the run limit unknown at the window's start;
+    - the controller unreadable;
+    - more than 6 hours of station gaps, now naming the sensor.
+  - **Repairs.** When a configured entity no longer exists, or a statistics sensor has no state class, then a Home Assistant repair issue names it (Q-45).
+- **Shows in:** new trace inputs `fallback`; `alert.*` keys for each; repair issues `missing_entity` and `no_statistics`.
+- **Size (estimate):** about 120 lines; 18 tests (one per changed fallback, the age limits, each alert, the repairs).
+- **Owner's decisions:** Q-43, Q-44, Q-45.
+
+### F-225 Every setting can be changed after adding the integration (proposed)
+- **Want:** I want to change, add and remove any setting or input after the integration is set up, without deleting and re-adding it.
+- **Today (2026.12.0):**
+  - **Configure** (the options flow) opens the same three steps, prefilled with every setting, those left at their defaults included. Saving reloads the integration. So every setting can already be edited after creation.
+  - Only the prefill file (`/config/sprink_o_matic/defaults.json`) is read at creation alone.
+  - The mode and budget care are select entities, not settings.
+  - **An optional input, once set, can't be removed.** The options form prefills each input as the field's default. Home Assistant puts a cleared field's default back, so clearing it and saving keeps the old entity.
+  - **A zone's `key` can be changed in the settings, which makes a new zone.** The old key's deficit, water and memory stay stored under it, unused, and the new zone starts at 0, without a word.
+- **Rules:**
+  - When an optional input is cleared and saved, then it is removed (prefill as a suggested value, not a default).
+  - When the settings rename a zone key, then the step asks whether it is the same zone with a new key (keep its deficit, water and memory) or a new zone.
+  - When a zone is removed, then its stored state is dropped after saving, and its entities are removed (as today for the zone's inputs).
+- **Size (estimate):** about 50 lines; 6 tests (clear an optional input, rename a key both ways, remove a zone, add a zone).
+- **Owner's decision:** none; this fixes behaviour nobody chose.
+
+### F-226 Every setting has a form field (proposed)
+- **Want:** I want to set everything through normal form fields, not by writing YAML.
+- **Today (2026.12.0):** the settings are one YAML object (`ObjectSelector`); only the inputs are form fields. A typo is caught only as "unknown settings", and a time typed without quotes fails (X-13).
+- **Rules:**
+  - When Configure opens, then a menu shows the groups:
+    - site;
+    - tariff;
+    - zones (add, edit, remove, reorder);
+    - budget;
+    - tank;
+    - waits;
+    - window;
+    - inputs.
+  - Each group is a form of typed fields: numbers with units and ranges, times as time fields, months as a multi-select, the tariff steps as rows.
+  - When a field is saved, then it is checked at once and the reason shown under the field. The checks include those X-13 lists as missing today: `reading_day` 1–28, a tariff whose last block is `inf`, unique zone keys, the window resolving.
+  - When I want to paste or copy all settings, then an "Advanced: edit as YAML" step keeps today's editor, with the same checks.
+  - The prefill file stays, for first setup.
+- **Size (estimate):** the largest of these: about 350 lines (one schema per group, the zone list, the tariff rows, the checks) and translated labels and help texts for about 60 fields in three languages; 25 tests (each group's round trip, each check, YAML and forms agreeing).
+- **Owner's decision:** Q-46 (menu per group with YAML as an advanced step, or forms only).

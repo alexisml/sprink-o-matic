@@ -268,6 +268,13 @@ All are for the owner unless marked.
 | Q-37 | An external balance sensor replaces the model's deficit for its zone? | yes, with the model alongside for fallback | F-221 |
 | Q-38 | Require a state class on probe and external entities, so the simulator can replay them? | warn, don't require | F-221, F-217 |
 | Q-39 | Start with an observe-only phase (probes shown next to the model, nothing corrected) to validate the proposed thresholds? | yes, some weeks through rain and waterings | F-221 |
+| Q-40 | Site: keep `site` as an optional override of Home Assistant's home location, or always use Home Assistant's? | optional override, defaulting to Home Assistant's | F-222 |
+| Q-41 | Require a rain sensor (daily total or rate) in the Inputs step? | yes: without one nothing ever waters | F-223 |
+| Q-42 | The controller's run limit: required as an entity, or allow a fixed number of minutes instead? | either: an entity, or `controller.max_run_min` | F-223 |
+| Q-43 | Controller entities (online, valve stuck, daily limits) unavailable for 5 minutes: stop the night (today: they count as fine)? | yes | F-224, F-050 |
+| Q-44 | Age limits after which an input counts as unavailable | wind and gust 15 min, raining 60, controller 15, soil 180; to be checked on real sensors | F-224 |
+| Q-45 | Setup problems (an entity gone, no statistics) as Home Assistant repair issues, in addition to the alert sensor? | yes | F-224 |
+| Q-46 | Settings forms: a menu per group with YAML kept as an advanced step, or forms only? | menu per group, YAML as advanced | F-226 |
 
 ## Code vs docs disagreements
 
@@ -304,3 +311,4 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | 2026-12-17 | The user manual (`docs/manual/`). F-220 (the irrigation window of my choice) proposed, Q-14–Q-21; X-13. |
 | 2026-12-17 | D-25: the window may cross midnight and follow sunrise or sunset with offsets (owner). F-220 redesigned on it; Q-14–Q-16 settled, Q-21 superseded, Q-22–Q-26 added. |
 | 2026-12-17 | D-26: keep our own engine; the dryness source becomes a per-zone choice, and probes enhance the own calculation (owner). F-221 proposed, Q-27–Q-39. |
+| 2026-12-17 | Setup improvements from the owner's list: F-222–F-226 proposed, Q-40–Q-46. Roadmap view added to FEATURES.md. |
