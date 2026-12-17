@@ -207,6 +207,18 @@ Contents:
 - **Rejected:** waiting it out mid-pass and resuming.
 - **Features:** F-211.
 
+### D-25 The irrigation window may cross midnight and follow the sun (requirements)
+- **Decided 2026-12-17 by the owner:** "it should support going from one day to the other; also, start and end based on sunrise and sunset, and with offsets".
+  - A window may start on one day and end on the next.
+  - Start and end are each a clock time, or sunrise or sunset plus a signed offset in minutes.
+- **Settles** Q-14 (crossing midnight follows from the edges, no separate switch), Q-15 (each edge picks its own event, instead of one sun rule for the window) and Q-16 (a daytime window is any window whose edges say so; no extra guard). **Supersedes** Q-21: the old settings are migrated into the new shape (F-220).
+- **Rejected:**
+  - One sun rule for the whole window (before sunrise / after sunset / both / none): it can't say "2 h after sunset to 30 min before sunrise".
+  - An explicit "crosses midnight" switch: the end is the first end event after the start event, so the crossing follows.
+  - A second window a day (see F-220, "Why one window a day").
+- **The design is not decided:** F-220 is Proposed.
+- **Features:** F-220, F-001.
+
 ## Open questions
 
 All are for the owner unless marked.
@@ -226,14 +238,15 @@ All are for the owner unless marked.
 | Q-11 | Daily limits in the dry run and the plan (F-219): read them from the controller if it exposes them, else mirror them as options? | read if exposed | F-219 |
 | Q-12 | `Zone.share` defaults to 0.5 whatever the number of zones; for public use, "equal" should mean 1/N. Moot if Q-3 is yes. | 1/N | F-062 |
 | Q-13 | Show the advice (F-067), or drop it with shares? (follows Q-3) | drop with shares | F-067, F-215 |
-| Q-14 | Irrigation window: allow it to cross midnight by writing an `end` earlier than `start`, or with an explicit switch? | infer it from `end` < `start` | F-220 |
-| Q-15 | The sun rule: before sunrise, after sunset, both, or none? | before sunrise (today's rule) stays the default; all four offered | F-220 |
-| Q-16 | Allow daytime windows (sun rule "none")? | allow; the manual warns about wind and evaporation | F-220 |
 | Q-17 | More than one window a day? | no: one night a day keeps "watered last night", the daily limits and the plan simple | F-220 |
 | Q-18 | Should "watered last night" and the day's minimum dose count by watering day (from one window start to the next) instead of calendar date? | yes | F-220, F-005 |
-| Q-19 | When Home Assistant starts inside a window whose night never began, begin it then? | yes | F-220, F-056 |
+| Q-19 | When Home Assistant starts inside a window whose night never began, begin it then? (F-220's minute-driven start does it at no extra cost.) | yes | F-220, F-056 |
 | Q-20 | Rename what says "night" (entity names "Last night", "Tonight", "Skip … tonight"; "Plan for tonight")? | keep ids and names; reword only `stop.no_time` to "no time left in the window" | F-220 |
-| Q-21 | Rename `window.latest_end` to `window.end`? | yes, still reading the old name | F-220 |
+| Q-22 | Window edge limits: offer `earliest` on the start and `latest` on the end? | yes: the migration needs `latest`, and they keep sun-based edges sensible at high latitudes | F-220 |
+| Q-23 | No sunrise or sunset that day: use the edge's limit alone, and with no limit skip the night with "no sunrise or sunset today" and an alert? | yes | F-220 |
+| Q-24 | A "daily limit reached" sensor during a window across the controller's midnight: stop the night (today), or wait for the controller's reset? | stop, as today; revisit with F-219 | F-220, F-050, F-219 |
+| Q-25 | Options flow: refuse a window that is empty all year or runs into the next night, and only report days that are empty or too short? | yes | F-220 |
+| Q-26 | Add the two window timestamp sensors (start, end)? | yes | F-220 |
 
 ## Code vs docs disagreements
 
@@ -268,3 +281,4 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | 2026-12-17 | This doc set (FEATURES, ARCHITECTURE, DESIGN, DECISIONS). |
 | 2026-12-17 | 0.6.0 was the last pre-public build. Public releases use CalVer (`YYYY.M.N`), from `2026.12.0`. |
 | 2026-12-17 | The user manual (`docs/manual/`). F-220 (the irrigation window of my choice) proposed, Q-14–Q-21; X-13. |
+| 2026-12-17 | D-25: the window may cross midnight and follow sunrise or sunset with offsets (owner). F-220 redesigned on it; Q-14–Q-16 settled, Q-21 superseded, Q-22–Q-26 added. |
