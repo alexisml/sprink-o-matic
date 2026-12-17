@@ -219,6 +219,14 @@ Contents:
 - **The design is not decided:** F-220 is Proposed.
 - **Features:** F-220, F-001.
 
+### D-26 Keep our own engine; the dryness source becomes a per-zone choice
+- **Decided 2026-12-17 by the owner** ("yes, add it as proposed"): the engine stays our own. Each zone's dryness may come from our hourly balance (default), another integration's water-balance sensor, or soil moisture probes. Probes such as the Ecowitt WH51 are in scope, possibly several per zone.
+- **Weighed:** building on Smart Irrigation as the engine (D-02 (a), again). Rejected for the same reasons: the money, the tank, the night and the dose band would still be ours. Reading its per-zone balance as one possible source gives what it does well, without depending on it.
+- **Added the same day by the owner:** "we need to have the ability to support sensors like that to enhance our calculations". Probes enhance the own calculation: they reset, nudge and calibrate the balance, and tune its settings over time. They are neither only an on/off gate nor a wholesale replacement. The gate (F-006) and an external balance stay as simpler modes of the same concept.
+- **Rejected:** probes replacing the balance (they see one spot, on an uncalibrated scale); probes only as a gate (wastes what they measure).
+- **The design is not decided:** F-221 is Proposed.
+- **Features:** F-221, F-002, F-006.
+
 ## Open questions
 
 All are for the owner unless marked.
@@ -247,6 +255,26 @@ All are for the owner unless marked.
 | Q-24 | A "daily limit reached" sensor during a window across the controller's midnight: stop the night (today), or wait for the controller's reset? | stop, as today; revisit with F-219 | F-220, F-050, F-219 |
 | Q-25 | Options flow: refuse a window that is empty all year or runs into the next night, and only report days that are empty or too short? | yes | F-220 |
 | Q-26 | Add the two window timestamp sensors (start, end)? | yes | F-220 |
+| Q-27 | Zone modes `model` / `gate` / `enhance` / `external` as one setting, with `enhance` the lead for probes? | yes | F-221 |
+| Q-28 | Reset the model to full when the settled probe reading reaches `full_pct`? | yes, when the model says more than 2 mm dry | F-221 |
+| Q-29 | Nudges: gain and daily limit | gain 0.3, at most 2 mm a day | F-221 |
+| Q-30 | Learn `full_pct` and `mm_per_point` automatically once enough events support them? | yes: 2 soakings, 3 waterings | F-221 |
+| Q-31 | `kc` and `rain_factor`: suggest, or apply automatically? | suggest; apply only when `learn: apply` | F-221 |
+| Q-32 | Probe and model far apart for days: stop nudging and alert? | yes: over 8 mm for 3 days; resume under 4 mm | F-221 |
+| Q-33 | Several probes: median, and leave out a probe that stays far from the others? | yes: median; out when more than 5 mm off | F-221 |
+| Q-34 | Reference hour for corrections and learning | the hour before the window's start | F-221, F-220 |
+| Q-35 | Age limit and fallback alert | 180 min; alert after 24 h without usable probes | F-221 |
+| Q-36 | Add `rain_factor` to the balance (how much rain reaches the roots)? | yes, default 1, only from suggestions | F-221, F-002 |
+| Q-37 | An external balance sensor replaces the model's deficit for its zone? | yes, with the model alongside for fallback | F-221 |
+| Q-38 | Require a state class on probe and external entities, so the simulator can replay them? | warn, don't require | F-221, F-217 |
+| Q-39 | Start with an observe-only phase (probes shown next to the model, nothing corrected) to validate the proposed thresholds? | yes, some weeks through rain and waterings | F-221 |
+| Q-40 | Site: keep `site` as an optional override of Home Assistant's home location, or always use Home Assistant's? | optional override, defaulting to Home Assistant's | F-222 |
+| Q-41 | Require a rain sensor (daily total or rate) in the Inputs step? | yes: without one nothing ever waters | F-223 |
+| Q-42 | The controller's run limit: required as an entity, or allow a fixed number of minutes instead? | either: an entity, or `controller.max_run_min` | F-223 |
+| Q-43 | Controller entities (online, valve stuck, daily limits) unavailable for 5 minutes: stop the night (today: they count as fine)? | yes | F-224, F-050 |
+| Q-44 | Age limits after which an input counts as unavailable | wind and gust 15 min, raining 60, controller 15, soil 180; to be checked on real sensors | F-224 |
+| Q-45 | Setup problems (an entity gone, no statistics) as Home Assistant repair issues, in addition to the alert sensor? | yes | F-224 |
+| Q-46 | Settings forms: a menu per group with YAML kept as an advanced step, or forms only? | menu per group, YAML as advanced | F-226 |
 
 ## Code vs docs disagreements
 
@@ -282,3 +310,5 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | 2026-12-17 | 0.6.0 was the last pre-public build. Public releases use CalVer (`YYYY.M.N`), from `2026.12.0`. |
 | 2026-12-17 | The user manual (`docs/manual/`). F-220 (the irrigation window of my choice) proposed, Q-14–Q-21; X-13. |
 | 2026-12-17 | D-25: the window may cross midnight and follow sunrise or sunset with offsets (owner). F-220 redesigned on it; Q-14–Q-16 settled, Q-21 superseded, Q-22–Q-26 added. |
+| 2026-12-17 | D-26: keep our own engine; the dryness source becomes a per-zone choice, and probes enhance the own calculation (owner). F-221 proposed, Q-27–Q-39. |
+| 2026-12-17 | Setup improvements from the owner's list: F-222–F-226 proposed, Q-40–Q-46. Roadmap view added to FEATURES.md. |
