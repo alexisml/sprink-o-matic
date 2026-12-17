@@ -955,7 +955,7 @@ Design E is DESIGN.md's D-23. **Not decided: the owner has not said yes.** Its o
 - **Want:** I want to say which zone matters more, so that when there isn't enough, it gets more, without the other getting nothing.
 - **Rules:**
   - When there is enough for everyone, then priority does nothing.
-  - When there isn't, then each zone gets its priority's part of what there is (for example 3 : 2 gives 60/40).
+  - When there isn't, then each zone gets its priority's part of what there is (for example 7 : 3 gives 70/30).
   - A zone never gets more than its need. What it doesn't need goes to the others by priority.
   - Zones run highest priority first.
   - "What there is" is the smallest of the cap, the money, the controller's daily limits, the window and the tank.
@@ -1182,7 +1182,7 @@ A second window doesn't earn its place yet:
 - **Decisions:** DESIGN.md D-25 (decided), Q-17–Q-20 and Q-22–Q-25 (open).
 
 ### F-221 Dryness from an external sensor (proposed)
-- **Want:** I want soil moisture probes in the ground (for example an Ecowitt WH51) to make the integration's own calculation better: correct its balance, calibrate it, and tune its settings over time. I also want to be able to use a probe as a simple "still wet" check, or another integration's water-balance sensor in place of the own balance.
+- **Want:** I want soil moisture probes in the ground (any probe that reports soil moisture as a percentage) to make the integration's own calculation better: correct its balance, calibrate it, and tune its settings over time. I also want to be able to use a probe as a simple "still wet" check, or another integration's water-balance sensor in place of the own balance.
 - **Status:** Proposed. Decided by the owner (DESIGN.md D-26):
   - the own engine stays;
   - the dryness source is a per-zone choice;
@@ -1240,7 +1240,7 @@ A probe reports a percentage (θ). The deficit it implies is:
 - **`full_pct`** is the probe's reading at field capacity: the soil a day after a soaking, once free water has drained.
 - **`mm_per_point`** is how many mm of water in the root zone one point of the probe's reading stands for.
   - For a probe reading true volumetric moisture it is `root_depth_mm / 100`.
-  - Consumer probes such as the WH51 report on their own scale, which depends on the soil, the probe and how it sits. So it is better learned than computed (below).
+  - Consumer probes report on their own scale, which depends on the soil, the probe and how it sits. So it is better learned than computed (below).
   - Until learned, it starts at `root_depth_mm / 100` (`root_depth_mm` default 150, a lawn's working roots).
 - **`refill_pct`** (optional) is the reading at which the grass starts to suffer. It gives a check on `due_mm`: `(full_pct − refill_pct) × mm_per_point`. It doesn't replace `due_mm`; the trace shows both.
 - Each probe has its own `full_pct` and `mm_per_point`, because two probes in one lawn rarely read alike.

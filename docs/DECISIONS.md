@@ -187,11 +187,11 @@ flowchart TD
   E --> REST
 ```
 
-Example with two zones, both very dry, a 40-minute cap and a 20-minute maximum pass:
+Example with two zones, both very dry, a 40-minute cap and a 15-minute maximum pass:
 
 | Priorities | Split |
 |---|---|
-| 3 : 2 | 24 and 16 minutes: zone A 20, pause, A 4, pause, B 16 |
+| 7 : 3 | 28 and 12 minutes: zone A 15, pause, A 13, pause, B 12 |
 | Equal | 20 and 20 |
 
 ---

@@ -112,7 +112,7 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `estimate_lpm` | The zone's flow, measured or estimated. **In this release a zone needs this to water.** | L/min | null |
 | `meter` | `true` if a water meter measures this zone alone. **Leave `false`**: meters are not used yet, and a zone set to `true` never waters. | | false |
 | `wet_mark` | With a soil moisture sensor: at or above this reading, the zone is "still wet" and skipped ([F-006](../FEATURES.md#f-006-soil-still-wet)). | % | null (off) |
-| `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.6 and 0.4 give 60 % and 40 %, and so do 3 and 2 ([F-062](../FEATURES.md#f-062-money-shares-between-zones)). | | 0.5 |
+| `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.7 and 0.3 give 70 % and 30 %, and so do 7 and 3 ([F-062](../FEATURES.md#f-062-money-shares-between-zones)). | | 0.5 |
 | `share_extreme` | The zone's share during a long dry spell. Empty = the same as `share`. | | null |
 | `watch_extreme` | `true` on the one zone whose deficit decides whether it is a long dry spell ([F-066](../FEATURES.md#f-066-extreme-dry-spell)). If no zone has it, the first zone decides. | | false |
 | `overspray_to` | The `key` of another zone that this zone's sprinklers also wet. | | null |

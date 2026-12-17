@@ -181,7 +181,7 @@ Contents:
 
 ### D-23 Zone split, priority and night cap: design E (PROPOSED)
 - **Status:** proposed 2026-12-17. **Not decided.**
-- **The problem:** a dry-run night planned far more water for one zone than the owner wanted, while the other zone, a hair under its due mark, got nothing. The owner's own hand-set night had been a fixed total split about 60/40, in passes of 20 minutes at most with a wait after each.
+- **The problem:** a dry-run night planned far more water for one zone than the owner wanted, while the other zone, a hair under its due mark, got nothing. The owner's own hand-set night had been a fixed total split between the zones, in short passes with a wait after each.
 - **The conversation, in order:**
   1. **Design A:** per-zone caps through the existing `dose_max_mm`. Values only. Rejected as the long-term answer: no total cap, priority is just list order, and "not two nights running" halves a capped zone's rate.
   2. **Design B:** one night allowance split by a **share** per zone, with **priority** deciding shortages. First recommendation.
@@ -194,7 +194,7 @@ Contents:
      - A part too small for a minimum watering drops out.
      - A nearly-due zone joins a night another zone opened.
      - Shares are removed and the month's money becomes one pool.
-     - Example: priorities 3 : 2 on a 40-minute cap give 24 / 16 minutes; equal gives 20 / 20.
+     - Example: priorities 7 : 3 on a 40-minute cap give 28 / 12 minutes; equal gives 20 / 20.
   7. **Design C** (zones alternate pass by pass, so a cut-short night keeps the split) was parked (F-208).
 - **Bad cases recorded for E, and their answers:**
   - Very little available slices into pointless passes → minimum-part rule, with a `strict` option as fallback.
@@ -220,7 +220,7 @@ Contents:
 - **Features:** F-220, F-001.
 
 ### D-26 Keep our own engine; the dryness source becomes a per-zone choice
-- **Decided 2026-12-17 by the owner** ("yes, add it as proposed"): the engine stays our own. Each zone's dryness may come from our hourly balance (default), another integration's water-balance sensor, or soil moisture probes. Probes such as the Ecowitt WH51 are in scope, possibly several per zone.
+- **Decided 2026-12-17 by the owner** ("yes, add it as proposed"): the engine stays our own. Each zone's dryness may come from our hourly balance (default), another integration's water-balance sensor, or soil moisture probes. Ordinary soil moisture probes reporting a percentage are in scope, possibly several per zone.
 - **Weighed:** building on Smart Irrigation as the engine (D-02 (a), again). Rejected for the same reasons: the money, the tank, the night and the dose band would still be ours. Reading its per-zone balance as one possible source gives what it does well, without depending on it.
 - **Added the same day by the owner:** "we need to have the ability to support sensors like that to enhance our calculations". Probes enhance the own calculation: they reset, nudge and calibrate the balance, and tune its settings over time. They are neither only an on/off gate nor a wholesale replacement. The gate (F-006) and an external balance stay as simpler modes of the same concept.
 - **Rejected:** probes replacing the balance (they see one spot, on an uncalibrated scale); probes only as a gate (wastes what they measure).
@@ -240,7 +240,7 @@ All are for the owner unless marked.
 | Q-5 | Split a shortage by priority alone, or priority × need? | priority alone | F-201 |
 | Q-6 | Passes greedy (20 + 4) or even (12 + 12)? | even | F-205 |
 | Q-7 | After a night cut by the cap, may the zone water the next night? | yes | F-207 |
-| Q-8 | Raise the controller's per-run limit so 20-minute passes are possible? | not until the tank's behaviour is known | F-204 |
+| Q-8 | Raise the controller's per-run limit so longer passes are possible? | not until the tank's behaviour is known | F-204 |
 | Q-9 | Dry-run waterings never set "watered last night", so on paper a zone can water night after night where Live would skip. Make the dry run remember its own nights? | yes: dry-run memory, kept apart from the real one | F-005, F-081 |
 | Q-10 | Remove `overspray_to`/`overspray_pct` (D-17), or keep it default-off for others? | keep default-off | F-023 |
 | Q-11 | Daily limits in the dry run and the plan (F-219): read them from the controller if it exposes them, else mirror them as options? | read if exposed | F-219 |
