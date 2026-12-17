@@ -97,6 +97,7 @@ It lives outside `custom_components/`, so an update never overwrites it.
 
 | Doc | What it is |
 |---|---|
+| [docs/manual/](docs/manual/index.md) | **The user manual**: install, setup, every setting, entities, messages, troubleshooting. Start here. |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every feature with a stable id, its rules, status and tests. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, state, what runs when, entities. |
 | [docs/DESIGN.md](docs/DESIGN.md) | Decisions with the options weighed and rejected, open questions, changelog. |

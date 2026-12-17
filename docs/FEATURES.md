@@ -118,6 +118,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | F-217 | Simulator | Placeholder |
 | F-218 | Other dose policies | Parked |
 | F-219 | The dry run and the plan respect the controller's daily limits | Proposed |
+| F-220 | The irrigation window of my choice | Proposed |
 
 **Counts:**
 
@@ -127,7 +128,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 4 | F-051, F-052, F-067, F-073 |
 | Decided | 6 | F-082, F-210–F-214 |
-| Proposed | 10 | F-200–F-207, F-215, F-219 |
+| Proposed | 11 | F-200–F-207, F-215, F-219, F-220 |
 | Parked | 2 | F-208, F-218 |
 | Dropped | 1 | F-216 |
 | Placeholder | 1 | F-217 |
@@ -147,6 +148,7 @@ F-021 counts once, as shipped. Its meter part is built, not wired.
   - When a pass would run past the end, then it is shortened.
   - When not even a minimum pass fits, then the night stops ("no time").
   - When water is still owed at the end, then the night stops ("the window closed with water still owed").
+  - Start and end fall on the same date. A window across midnight, or starting after sunrise, never waters (proposed fix: F-220).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** `window.start` 00:05; `window.latest_end` 07:00; `window.before_sunrise_min` 15
 - **Shows in:** trace `window`, `end`; messages `stop.no_time`, `stop.window_closed`
@@ -892,7 +894,7 @@ F-021 counts once, as shipped. Its meter part is built, not wired.
 - **Rules:**
   - Setup has three steps: the settings as one object, then the global entities, then the entities per zone.
   - When `/config/sprink_o_matic/defaults.json` exists, then both flows start from it.
-  - Bad settings are refused with the reason.
+  - Bad settings are refused with the reason. Some are not checked: `budget.reading_day` (1–28), the order of `window.start` and `window.latest_end`, zone keys, and the tariff's last block (DESIGN.md X-13).
   - The options flow shows every setting, defaults included.
   - An entry saved before a new setting existed gets that setting's default.
   - Only one entry is allowed.
@@ -1034,3 +1036,52 @@ Design E is DESIGN.md's D-23. **Not decided: the owner has not said yes.** Its o
 - **Rules:**
   - When a zone's minutes tonight reach the controller's per-zone daily limit, or all zones reach the total, then that zone or the night stops, on paper as in Live.
 - **Why:** today only the controller's "limit reached" sensors stop a night (F-050). On paper they never trip, so a dry run can show more minutes than a live night could give.
+
+### F-220 The irrigation window of my choice (proposed)
+- **Want:** I want to choose when watering may happen: any start and end, across midnight, in the evening or by day, with or without the sun deciding.
+- **Today (2026.12.0, F-001):**
+  - Settable: `window.start` 00:05, `window.latest_end` 07:00, `window.before_sunrise_min` 15. Saving them reloads the entry, and the start timer follows.
+  - Fixed in code:
+    - The end is always min(`latest_end`, sunrise − `before_sunrise_min`); the sun can't be switched off.
+    - Sunrise comes from Home Assistant's home location, not from `site`.
+    - Start and end are put on the same date (`night.window`). A window that crosses midnight, or starts after that day's sunrise, ends before it starts: it never waters, and nothing says why at save.
+    - Nothing checks that `start` is before the end.
+    - A pass ends 2 minutes before the window (`WINDOW_MARGIN_MIN`).
+    - A start missed because Home Assistant was down that minute is not caught up.
+    - Other fixed times: new day at 00:00:10, the hourly balance and plan at minute 12, the night's step at second 30.
+- **Rules (proposed):**
+  - The window runs from `start` to `end`. When `end` is earlier than `start`, it ends the next day.
+  - A night keeps the name of the date its window starts.
+  - The sun rule is a choice: end before sunrise (today's rule, the default), start after sunset, both, or none (the clock alone).
+  - A window that can't hold one minimum pass, or with `start` equal to `end`, is refused when saved.
+  - When the sun leaves no room on a given night, the night stops "no time", as today.
+  - A run belongs to the **watering day** whose window started before it, not to its calendar date. "Watered last night" (F-005) and the day's minimum dose use the watering day.
+  - When Home Assistant starts inside a window whose night hasn't begun, the night begins then.
+  - One window a day.
+- **Also assumes "night" (to change or keep):**
+
+  | What | Today | With this feature |
+  |---|---|---|
+  | "Watered last night" (`planner._zone` `last_night`) and the day's dose sum (`state.book`) | calendar date of the run | the watering day |
+  | Next night (`state.next_night`), the plan | the date from the start time | unchanged |
+  | New day (`runtime._new_day`): the dry-spell count, the billing month | midnight | unchanged: both are calendar things |
+  | The hourly balance | every hour at minute 12 | unchanged; a daytime window sees the day's evaporation sooner |
+  | The controller's daily limits | reset at its own midnight (controller side) | a window across midnight spans two controller days; F-219 must count per controller day |
+  | The reckoned tank | every minute, any time | unchanged |
+  | ET0's day and night coefficients | by sunlight | unchanged |
+  | Entity ids `last_night`, `summary` ("Tonight"), `zone_skip_tonight` | | ids kept; names per DESIGN.md Q-20 |
+  | Messages `stop.no_time` ("no time left before sunrise"), `plan.text` ("Plan for tonight"), `why.watered_last_night` | | `stop.no_time` reworded; others per Q-20 |
+  | Trace check `window`; examples at 00:05 in tests and docs | | text follows the rule in force |
+- **Settings (proposed):** `window.start` 00:05; `window.end` 07:00 (today's `latest_end`, still read under its old name); `window.sun` `before_sunrise`; `window.before_sunrise_min` 15; `window.after_sunset_min` 0
+- **Size (estimate):**
+  - Code about 110 lines: the settings and their checks (~25), `night.window` (~20), the sunset event and the catch-up in `runtime` (~25), the watering day in `state.book` and the planner (~30), the old setting name (~10). One message reworded in three tables.
+  - About 12 tests (~180 lines):
+    - a window across midnight waters;
+    - each sun rule;
+    - bad windows refused;
+    - "watered last night" across midnight, and after a daytime manual run;
+    - the plan for a window across midnight;
+    - the catch-up after a restart;
+    - an HA-side test that the start timer follows a changed `start`.
+- **Decisions:** DESIGN.md Q-14–Q-21.
+- **Status:** Proposed (not decided)

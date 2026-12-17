@@ -1,0 +1,31 @@
+# Not yet
+
+> **None of this is in release 2026.12.0.** It is listed so you know what is coming or being discussed. Plans can change, and *proposed* items may never be built.
+
+## Decided, not built
+
+| What | Feature |
+|---|---|
+| **Live**: opening and closing the valves itself, through the controller, with Live offered in the Mode select. | [F-082](../FEATURES.md#f-082-live), [F-210](../FEATURES.md#f-210-actuator-decided-b4) |
+| In Live, stopping the night if another valve opens during one of its passes. | [F-211](../FEATURES.md#f-211-another-valve-opens-during-our-pass-decided-b4) |
+| In Live, stopping if a valve it opened never reports open, and making sure its valve closes. | [F-051](../FEATURES.md#f-051-valve-that-never-opens), [F-052](../FEATURES.md#f-052-our-valve-closes) |
+| **Notifications**: when it comes back in Live after a restart, when a night stops, and alerts. | [F-212](../FEATURES.md#f-212-notifications-decided-b4) |
+| A watering someone else does during the night lowers what is still owed. | [F-213](../FEATURES.md#f-213-outside-waterings-during-the-night-decided-b4) |
+| **Water meters**: measured flows and tank refills, replacing estimates. | [F-214](../FEATURES.md#f-214-meters-decided-b5), [F-073](../FEATURES.md#f-073-refills-and-flows-from-a-supply-meter) |
+
+## Proposed, not decided
+
+| What | Feature |
+|---|---|
+| A total cap on one night's watering, with per-zone priority weights that split only a shortage, replacing money shares ("design E"). | [F-200](../FEATURES.md#f-200-night-cap-proposed-design-e)–[F-207](../FEATURES.md#f-207-next-night-after-a-capped-night-proposed-design-e) |
+| The dry run and the plan stop where the controller's daily limits would stop a real night. | [F-219](../FEATURES.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) |
+| The irrigation window of your choice: crossing midnight, evening or daytime windows, a choice of sunrise and sunset rules. | [F-220](../FEATURES.md#f-220-the-irrigation-window-of-my-choice-proposed) |
+| Showing the advice to pause a zone when money runs short. | [F-215](../FEATURES.md#f-215-show-the-advice-proposed) |
+| The dry run remembering its own waterings for "watered last night". | DESIGN.md Q-9 |
+
+## Parked
+
+| What | Feature |
+|---|---|
+| Alternating zones pass by pass. | [F-208](../FEATURES.md#f-208-alternate-zones-pass-by-pass-parked) |
+| Other ways to size waterings (fixed minutes, a minimum gap of several nights). | [F-218](../FEATURES.md#f-218-other-dose-policies-parked) |

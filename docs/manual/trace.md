@@ -1,0 +1,113 @@
+# The debug trace
+
+Every decision leaves a **trace**: each check in the order it ran, what it looked at, and what it found, in words ([F-092](../FEATURES.md#f-092-debug-trace)). The trace is written by the same code that makes the decision, so it can't disagree with it.
+
+## Where to find it
+
+| Sensor | Attribute `trace` holds |
+|---|---|
+| **Tonight** (`sensor.sprink_o_matic_summary`) | Before a night: how the plan was reached. During a night: tonight's decision, and the night so far. |
+| **Last night** (`sensor.sprink_o_matic_last_night`) | The whole of the last night. |
+
+To read it: **Developer tools → States**, find the sensor, and look at its attributes. Or put it on a dashboard with a Markdown card (see [Dashboards](dashboards.md#the-trace-on-a-dashboard)).
+
+The trace is not stored in the recorder's history (it is too big), so you only see the current one. Only the newest night keeps its trace; older nights keep their numbers.
+
+## Its shape
+
+```yaml
+trace:
+  inputs:  [ ...steps... ]          # the night as a whole, before any zone
+  zones:
+    lawn:  [ ...steps... ]          # each zone's checks, in order
+    verge: [ ...steps... ]
+  run:     [ ...steps... ]          # what the night did, step by step
+  rules:   { check: rule, ... }     # each check's rule, written once
+  run_dropped: 12                   # only if the night had more steps than are kept
+```
+
+Each step has these keys (empty ones are left out):
+
+| Key | Meaning |
+|---|---|
+| `check` | The check's name (below). |
+| `out` | Its outcome (below). |
+| `says` | What it found, in words. Start here. |
+| `in` | The values it looked at. The unit is in the name: `_mm`, `_l` (litres), `_min`, `_lpm` (litres per minute), `_kmh`, `_m2`. |
+| `did` | What it changed, if anything (for example "due mark 8 -> 11.5 mm"). |
+| `at` | The time, for steps of the night. |
+| `rule` | The rule, only when it differs from the one in `rules`. |
+
+## Outcomes
+
+| `out` | Meaning |
+|---|---|
+| `pass` | The check let the zone through. |
+| `decided` | **This check settled it.** The zone's verdict comes from here. |
+| `adjust` | It changed a number (for example the due mark). |
+| `info` | It reports a figure without deciding anything. |
+| `unknown` | It could not be evaluated; `says` tells why. |
+| `would_pass`, `would_stop`, `would_adjust`, `would_info` | A check **after** the one that decided. Every check still runs, so you can see how far a "no" was from a "yes". |
+| `wait`, `run`, `stop` | In the night: it waited, started a pass, or ended. |
+
+## The checks
+
+### `inputs`: the night as a whole
+
+| Check | Says |
+|---|---|
+| `objectives` | What the night aims for: each zone's due mark and dose range, the month's money, what is spent and what is left. |
+| `distribution` | How the month's water is split between zones by share ([F-062](../FEATURES.md#f-062-money-shares-between-zones)). |
+| `split` | What each zone takes tonight, and what stays for later nights. |
+| `weather` | Whether rain totals are known, the forecast rain, and whether it is a long dry spell. |
+| `window` | Until when the night may water, and in which mode. |
+
+### `zones`: each zone's checks, in order
+
+The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.md), tree 2).
+
+| Check | Asks | Feature |
+|---|---|---|
+| `paused` | Is the zone paused? | [F-009](../FEATURES.md#f-009-pause-a-zone-skip-it-tonight) |
+| `skip_tonight` | Is "skip tonight" on? | [F-009](../FEATURES.md#f-009-pause-a-zone-skip-it-tonight) |
+| `deficit` | Is the zone's deficit known? | [F-002](../FEATURES.md#f-002-soil-water-balance-the-deficit) |
+| `rain_known` | Are rain totals known? | [F-008](../FEATURES.md#f-008-rain-totals-unknown) |
+| `pace` | Does the money pay the waterings the month asks for? If not, the due mark is raised. | [F-064](../FEATURES.md#f-064-spacing-out-when-money-is-tight-care) |
+| `due` | Has the deficit reached the due mark? Says how far, and about how many days. | [F-004](../FEATURES.md#f-004-due-mark) |
+| `last_night` | Was it watered yesterday? | [F-005](../FEATURES.md#f-005-not-two-nights-running) |
+| `soil` | Is the soil still wet? | [F-006](../FEATURES.md#f-006-soil-still-wet) |
+| `rain_forecast` | Is enough rain coming? | [F-007](../FEATURES.md#f-007-rain-forecast-hold) |
+| `dose` | How much: the deficit kept between the minimum and maximum dose. | [F-020](../FEATURES.md#f-020-dose) |
+| `money` | Does the zone's money pay a minimum dose? | [F-063](../FEATURES.md#f-063-money-pays-a-minimum-dose) |
+| `spacing` | Has the deficit reached the raised due mark? | [F-064](../FEATURES.md#f-064-spacing-out-when-money-is-tight-care) |
+| `size` | The litres, at most what the money pays. | [F-020](../FEATURES.md#f-020-dose) |
+| `flow` | Is a flow known? | [F-021](../FEATURES.md#f-021-flow-sources) |
+| `if_watered` | If it waters: its passes, how much of the night they take with the pauses, and the cost. Assumes calm weather and enough tank. | [F-030](../FEATURES.md#f-030-passes) |
+
+### `run`: what the night did
+
+| Check | `out` | Says |
+|---|---|---|
+| `pass` | `run` | A pass: zone, minutes, litres, and what set its length (`owed`, `device_limit`, `tank` or `window`). |
+| `soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `no_limit`, `tank` | `wait` | A wait began. One step per stretch of the same wait, not one per minute. `says` also lists any other wait that would have held it. |
+| `pause` | `stop` | A "pause while on" entity cut a running pass. |
+| `remainder` | `stop` | What a zone still owes is under a minimum pass: that zone is done. |
+| `no_flow` | `stop` | A zone with no flow is dropped for tonight. |
+| `end` | `pass` or `stop` | How the night ended: "done: nothing more owed", or the stop reason. |
+
+The night keeps its first 25 steps and always its end. Later steps are counted in `run_dropped`.
+
+## Reading one: an example
+
+A zone that didn't water:
+
+```yaml
+- check: due
+  out: decided
+  says: "decides: deficit 6.2 of 7 mm: 0.8 mm to go, under a day at 3.4 mm/day (the month's normal ET x kc)"
+- check: last_night
+  out: would_pass
+  says: "would pass: last watered 2026-12-14"
+```
+
+Read it as: the zone isn't due yet (6.2 of 7 mm). It would probably be due tomorrow night. Nothing else would have held it back.
