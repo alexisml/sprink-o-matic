@@ -28,7 +28,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want to know how dry each zone is, from my own weather station.
 - **Rules:**
   - Every hour, the evaporation of the past hour, scaled for the zone's plants, makes the zone drier.
-  - Rain makes it wetter, and so does watering (F-024).
+  - Rain makes it wetter, and so does watering (F-024). Rain comes from a rain sensor; a weather service's forecast in its place, when there is no gauge, is decided (D-42, F-223).
   - A zone never counts as drier than its cap, or wetter than a small surplus (the rest drains away).
   - Evaporation is computed with the standard reference method (FAO-56 Penman-Monteith, hourly, ASCE coefficients).
 - **Status:** Shipped ≤ 0.3.0
@@ -72,17 +72,27 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `::test_every_check_is_shown_and_the_deciding_one_marked`
 
 ### F-005 Not two nights running
-- **Want:** I want no zone watered two nights in a row.
-- **Rules:**
-  - When a zone got at least a minimum dose yesterday (real runs added up over the day), then it is skipped tonight.
+- **Want:** I want no zone watered two nights in a row, and to choose how many nights it rests.
+- **Today (2026.12.0):**
+  - The rule is **per zone**, not per night: when a zone got at least its minimum dose yesterday (real runs added up over the day), then that zone is skipped tonight. Other zones may still water tonight.
+  - There is no setting of its own: the threshold is the zone's `dose_min_mm`, and the one night of rest is fixed in the code.
   - A short test run doesn't count.
   - Dry-run waterings don't count, so on paper a zone may "water" night after night (see DESIGN.md, open question Q-9).
-- **Status:** Shipped ≤ 0.3.0
-- **Settings:** per zone `dose_min_mm` 5 (the threshold)
-- **Shows in:** trace `last_night`; message `why.watered_last_night`
+  - Pacing (F-064) has the same rule built in a second time: it never asks for more than one watering every other night.
+- **Decided (D-37): a setting.** "yes, setting, default as today".
+- **Rules (proposed):**
+  - **Rest nights:** after a night on which a zone got at least its minimum dose, that zone rests this many nights before it may water again.
+  - The default 1 is today's behaviour: water, skip one night, water. 2 would be water, skip two, water. 0 turns the rule off: a zone due every night may water every night.
+  - It stays per zone; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18).
+  - Pacing's "at most one every other night" and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
+  - F-207 still applies on top: a zone cut short by the nightly limit or a shortage may water the next night whatever the setting. With 0 it has nothing to do.
+- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37), not built.
+- **Settings:** per zone `dose_min_mm` 5 (the threshold); proposed `waits.rest_nights` 1 (0 = off; one for all zones, Q-82)
+- **Shows in:** trace `last_night` (proposed: with `rest_nights` and the last watered night); message `why.watered_last_night`
 - **Tests:**
   - `core/test_planner.py::test_never_two_nights_running`
   - `core/test_state.py::test_a_watering_counts_once_the_day_adds_up_to_a_minimum_dose`
+  - proposed: `core/test_planner.py::test_rest_nights_2_skips_two_nights`, `::test_rest_nights_0_lets_a_zone_water_every_night`, `::test_pacing_asks_at_most_one_watering_per_rest_cycle`
 
 ### F-006 Soil still wet
 - **Want:** I want a zone with a soil sensor skipped while the soil is still wet.
@@ -112,6 +122,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When more than 2 of the last 24 hours have no rain figure, then rain counts as unknown, no zone waters, and an alert shows.
   - When it is an extreme dry spell (F-066) and the zone is the one being watched, then it waters anyway.
+- **Decided (D-42), not built:** with the forecast as the rain source (F-223), an hour whose forecast couldn't be read is a gap, counted the same way. Hours before the forecast record began: Q-93.
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none (threshold 2 hours in code)
 - **Shows in:** trace `rain_known`; message `why.rain_unknown`; alert `alert.rain_unknown`

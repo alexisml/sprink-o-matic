@@ -41,6 +41,8 @@ Everything runs inside Home Assistant. The only outside data it uses is your wea
 | [Troubleshooting](troubleshooting.md) | Symptoms, causes and fixes. |
 | [FAQ](faq.md) | Short answers to common questions. |
 | [Glossary](glossary.md) | The words this manual uses. |
+| [Blocks of watering](blocks.md) | Not in this release: how a night's watering is laid out in blocks, with a short gap between zones and the long wait after each block. |
+| [How a short night is split](short-nights.md) | Not in this release: how a night with too little water is shared between zones, and what a zone's weight does. |
 | [Not yet](not-yet.md) | What is planned or proposed but not in this release. |
 
 ## Where else to look

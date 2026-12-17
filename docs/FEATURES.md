@@ -29,13 +29,13 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 |---|---|---|
 | **When to water** | | |
 | [F-001](features/watering.md#f-001-night-window) | Water only at night, finished before sunrise | Shipped ≤ 0.3.0 |
-| [F-002](features/watering.md#f-002-soil-water-balance-the-deficit) | Know how dry each zone is, hour by hour | Shipped ≤ 0.3.0 |
+| [F-002](features/watering.md#f-002-soil-water-balance-the-deficit) | Know how dry each zone is, hour by hour | Shipped ≤ 0.3.0; rain from the forecast without a gauge, decided (D-42) |
 | [F-003](features/watering.md#f-003-missing-station-hours) | Keep counting when the weather station misses hours | Shipped ≤ 0.3.0 |
 | [F-004](features/watering.md#f-004-due-mark) | Water a zone only once it is dry enough | Shipped ≤ 0.3.0 |
-| [F-005](features/watering.md#f-005-not-two-nights-running) | Never water the same zone two nights running | Shipped ≤ 0.3.0 |
+| [F-005](features/watering.md#f-005-not-two-nights-running) | Never water the same zone two nights running | Shipped ≤ 0.3.0; rest nights a setting, decided (D-37) |
 | [F-006](features/watering.md#f-006-soil-still-wet) | Skip a zone whose soil sensor says it is still wet | Shipped ≤ 0.3.0 |
 | [F-007](features/watering.md#f-007-rain-forecast-hold) | Hold off when enough rain is forecast | Shipped ≤ 0.3.0 |
-| [F-008](features/watering.md#f-008-rain-totals-unknown) | Don't water on guesswork when rain totals are unknown | Shipped ≤ 0.3.0 |
+| [F-008](features/watering.md#f-008-rain-totals-unknown) | Don't water on guesswork when rain totals are unknown | Shipped ≤ 0.3.0; forecast gaps, decided (D-42) |
 | [F-009](features/watering.md#f-009-pause-a-zone-skip-it-tonight) | Pause a zone, or skip it just tonight | Shipped ≤ 0.3.0 |
 | [F-010](features/watering.md#f-010-new-install-spin-up) | Start a new install with a sensible dryness | Shipped ≤ 0.3.0 |
 | **How much** | | |
@@ -45,20 +45,20 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0 |
 | [F-024](features/watering.md#f-024-every-real-run-counts) | Count every real valve run, whoever opened it | Shipped ≤ 0.3.0 |
 | **Passes and waits** | | |
-| [F-030](features/passes-and-safety.md#f-030-passes) | Water in short passes the controller allows | Shipped ≤ 0.3.0 |
+| [F-030](features/passes-and-safety.md#f-030-passes) | Water in short passes the controller allows | Shipped ≤ 0.3.0; bounded by the integration's own maximum, decided (D-42) |
 | [F-031](features/passes-and-safety.md#f-031-one-zone-at-a-time-in-order) | Water zones one at a time, in order | Shipped ≤ 0.3.0 |
 | [F-032](features/passes-and-safety.md#f-032-no-tiny-leftovers) | Don't start the pump for a tiny leftover | Shipped ≤ 0.3.0 |
 | [F-033](features/passes-and-safety.md#f-033-soak-after-every-pass) | Wait after every pass so the water soaks in | Shipped 0.5.0; factor 0.6.0 |
 | [F-034](features/passes-and-safety.md#f-034-tank-reserve) | Don't drain the tank below its reserve | Shipped ≤ 0.3.0 |
 | [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0 |
-| [F-036](features/passes-and-safety.md#f-036-raining-now) | Don't water while it is raining | Shipped ≤ 0.3.0 |
+| [F-036](features/passes-and-safety.md#f-036-raining-now) | Don't water while it is raining | Shipped ≤ 0.3.0; change decided (D-35) |
 | [F-037](features/passes-and-safety.md#f-037-pause-while-in-use) | Stop and hold while the house needs the water | Shipped ≤ 0.3.0 |
 | [F-038](features/passes-and-safety.md#f-038-wait-while-in-use) | Wait while something else is going on | Shipped ≤ 0.3.0 |
 | [F-039](features/passes-and-safety.md#f-039-someone-else-is-watering) | Never water over someone else's watering | Shipped ≤ 0.3.0 |
-| [F-040](features/passes-and-safety.md#f-040-controller-limit-unknown) | Wait until the controller's limit is known | Shipped ≤ 0.3.0 |
+| [F-040](features/passes-and-safety.md#f-040-controller-limit-unknown) | Wait until the controller's limit is known | Shipped ≤ 0.3.0; removal decided (D-42) |
 | [F-041](features/passes-and-safety.md#f-041-waits-counted-once) | Count each waiting minute once, under its first reason | Shipped ≤ 0.3.0 |
 | **Limits and safety** | | |
-| [F-050](features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) | Stop the night when the controller is in trouble | Shipped ≤ 0.3.0 |
+| [F-050](features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) | Stop the night when the controller is in trouble | Shipped ≤ 0.3.0; a 15-minute wait first, decided (D-42) |
 | [F-051](features/passes-and-safety.md#f-051-valve-that-never-opens) | Stop if a valve we opened never reports open | Built, not wired (Live) |
 | [F-052](features/passes-and-safety.md#f-052-our-valve-closes) | Make sure our valve closes | Built, not wired (Live) |
 | [F-053](features/passes-and-safety.md#f-053-cut-tonight) | End tonight by hand | Shipped ≤ 0.3.0 |
@@ -69,9 +69,9 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | **Money** | | |
 | [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0 |
 | [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0 |
-| [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0 |
+| [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removal decided (F-202) |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone its money can't pay for | Shipped ≤ 0.3.0 |
-| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0 |
+| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, decided (D-39) |
 | [F-065](features/money-and-tank.md#f-065-yolo) | Switch money limits off when I choose (YOLO) | Shipped ≤ 0.3.0 |
 | [F-066](features/money-and-tank.md#f-066-extreme-dry-spell) | Notice a long dry spell ("extreme") | Shipped ≤ 0.3.0 |
 | [F-067](features/money-and-tank.md#f-067-advice-to-pause-a-zone) | Suggest pausing a zone when money runs short | Built, not wired |
@@ -99,12 +99,12 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | **Code rules** | | |
 | [F-104](features/modes-and-reporting.md#f-104-clean-portable-code) | Keep the code clean and portable | Shipped (tests) |
 | **Proposed and parked** (not shipped; see the end of this file) | | |
-| [F-200](features/planned-budget.md#f-200-night-cap-proposed-design-e) | A total cap on one night's watering | Proposed (design E) |
-| [F-201](features/planned-budget.md#f-201-priority-as-a-weight-on-a-shortage-proposed-design-e) | Priority as a weight on a shortage | Proposed (design E) |
-| [F-202](features/planned-budget.md#f-202-remove-money-shares-proposed-design-e) | Remove per-zone money shares | Proposed (design E) |
-| [F-203](features/planned-budget.md#f-203-join-rule-proposed-design-e) | A nearly-due zone joins a night another zone opened | Proposed (design E) |
-| [F-204](features/planned-night.md#f-204-maximum-pass-length-proposed-design-e) | A maximum pass length of my own | Proposed (design E) |
-| [F-205](features/planned-night.md#f-205-even-or-greedy-passes-proposed-design-e) | Even or greedy passes | Proposed (design E) |
+| [F-200](features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28) | A nightly limit calculated from the budget | Decided in part (D-28) |
+| [F-201](features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30) | A weight per zone: weighted water-filling on a short night | Decided in part (D-27, D-29, D-30) |
+| [F-202](features/planned-budget.md#f-202-remove-money-shares-one-pool-decided-d-27) | Remove per-zone money shares: one pool | Decided (D-27) |
+| [F-203](features/planned-budget.md#f-203-join-rule-decided-d-33) | A nearly-due zone joins a night another zone waters | Decided (D-33) |
+| [F-204](features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42) | Blocks of continuous watering up to a maximum, a short gap between zones | Decided in part (D-31, D-32, D-42) |
+| [F-205](features/planned-night.md#f-205-full-blocks-first-decided-d-32) | Full blocks first | Decided (D-32) |
 | [F-206](features/planned-budget.md#f-206-minimum-part-proposed-design-e) | Never slice a shortage too thin | Proposed (design E) |
 | [F-207](features/planned-budget.md#f-207-next-night-after-a-capped-night-proposed-design-e) | Water again the next night after a capped night | Proposed (design E) |
 | [F-208](features/planned-night.md#f-208-alternate-zones-pass-by-pass-parked) | Alternate zones pass by pass | Parked |
@@ -118,13 +118,18 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-217](features/planned-budget.md#f-217-simulator-placeholder) | Simulator | Placeholder |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies-parked) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) | The dry run and the plan respect the controller's daily limits | Proposed |
-| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-proposed) | The irrigation window of my choice | Proposed |
-| [F-221](features/planned-inputs.md#f-221-dryness-from-an-external-sensor-proposed) | Dryness from an external sensor | Proposed |
-| [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location-proposed) | The site defaults to Home Assistant's home location | Proposed |
-| [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-proposed) | Every input says whether it is needed, and what happens without it | Proposed |
-| [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-proposed) | Clear, safe fallbacks when an input is missing, unavailable or stale | Proposed |
+| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40), not built |
+| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41) | Dryness from soil probes | Decided in part (D-26, D-41), not built |
+| [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location-decided-d-42) | The site defaults to Home Assistant's home location | Decided (D-42), not built |
+| [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-decided-in-part-d-42) | Every input says whether it is needed, and what happens without it | Decided in part (D-42), not built |
+| [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42) | Clear, safe fallbacks when an input is missing, unavailable or stale | Decided in part (D-42), not built |
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed) | Every setting can be changed after adding the integration | Proposed |
-| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field-proposed) | Every setting has a form field | Proposed |
+| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field-decided-d-42) | Every setting has a form field | Decided (D-42), not built |
+| [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-proposed) | Water supply: a tank (with optional level and fill sensors) or unlimited | Proposed |
+| [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-proposed) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Proposed |
+| [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone-parked-a-note) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
+| [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-proposed) | Notification when the month's budget is gone | Proposed |
+| [F-231](features/planned-budget.md#f-231-top-up-for-the-month-proposed) | Top-up for the month, with the counting mode chosen | Proposed |
 
 **Counts:**
 
@@ -133,30 +138,44 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (integration) | 56 | |
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 4 | F-051, F-052, F-067, F-073 |
-| Decided | 6 | F-082, F-210–F-214 |
-| Proposed | 17 | F-200–F-207, F-215, F-219–F-226 |
-| Parked | 2 | F-208, F-218 |
+| Decided | 18 | F-082, F-200–F-205, F-210–F-214, F-220–F-224, F-226 |
+| Proposed | 9 | F-206, F-207, F-215, F-219, F-225, F-227, F-228, F-230, F-231 |
+| Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 1 | F-216 |
 | Placeholder | 1 | F-217 |
 
-F-021 counts once, as shipped. Its meter part is built, not wired.
+F-021 counts once, as shipped. Its meter part is built, not wired. F-005 and F-036 count as shipped; F-005's setting (D-37) and F-036's change (D-35) are decided, not built. F-200, F-201, F-204, F-221, F-223 and F-224 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built. F-062 counts as shipped until F-202 removes it.
 
 ### Roadmap: what is not built yet
 
 A suggested build order, **not a decision**: the statuses are those of the index, and the owner sets the order.
 
+Many of the decided features lean on one another, so the order follows those links:
+
+- The **block maximum** (F-204) is what bounds every run once the controller's limit is no longer read (D-42), so its setting comes with the safe inputs, before blocks chain zones.
+- The **form fields** (F-226) carry every new setting that follows: rest nights, the raining-now minimum, the block maximum and gap, the window, `budget.spread`, weights, probe trust and the supply type.
+- **Blocks** (F-204, F-205) and the **window** (F-220) set the shape of a night; Live drives that shape, and the split (F-201) is cut into blocks.
+- The **nightly limit** with `budget.spread` (F-200, F-064) counts watering nights from the window, the rest nights (F-005) and the forecast; the budget-gone notice and the top-up (F-230, F-231) read its even night.
+- The **rain rule** (F-036) and the controller wait (F-050) are needed before valves open in Live.
+- The **supply type** (F-227) decides whether blocks wait for the tank, and shares refill code with the meters (F-214).
+- **Probe trust** (F-221) reads the dryness only: it can come at any point after the forms.
+
 | # | What | Features | Status | Why here |
 |---|---|---|---|---|
-| 1 | Clear inputs and safe fallbacks | F-223, F-224 | Proposed | Some missing or unavailable inputs are silent or unsafe today (F-224); fix them before valves open. |
-| 2 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4) | The next phase. |
-| 3 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Proposed | Small first (F-222, F-225), then the forms (F-226). |
-| 4 | Meters, supply or per zone | F-214 (with F-051, F-052, F-067, F-073) | Decided (B5) | The learning code is built, not wired. |
-| 5 | The irrigation window of my choice | F-220 | Proposed | Requirements decided (D-25). |
-| 6 | Night cap and priority weights (design E); show the advice; daily limits in the dry run and plan | F-200–F-207, F-215, F-219 | Proposed | Design E is not decided (D-23). |
-| 7 | Soil moisture probes and external dryness | [F-221](features/planned-inputs.md#f-221-dryness-from-an-external-sensor-proposed) | Proposed | Its observe-only first phase (step 0) can start as soon as probes are installed. |
-| 8 | Simulator | F-217 | Placeholder | Needs a design. |
+| 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42) | Some inputs are silent or unsafe today, and an install without the controller's limit never waters. Everything after builds on it. |
+| 2 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Decided: F-222, F-226 (D-42); F-225 Proposed | Every later row adds settings; with the forms first, each arrives with its field. |
+| 3 | Two changes to shipped rules: rest nights a setting, raining now only with measured rain | F-005, F-036 | Decided (D-37, D-35) | Small and independent; the rain rule is needed before Live. |
+| 4 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Decided in part (D-31, D-32, D-42); Decided (D-32) | Changes the night loop (a clock in seconds); before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
+| 5 | The irrigation window of my choice | F-220 | Decided (D-25, D-40) | Bounds the blocks; gives the watering nights the nightly limit counts. |
+| 6 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4) | Needs rows 1, 3 and 4: the controller wait, the rain rule, and the gap that waits for the close report. |
+| 7 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39); F-206, F-207 Proposed | Needs rows 3–5. The `expected` mode also needs the forecast's evaporation (Q-79). Open details: Q-48, Q-49, Q-51–Q-53, Q-87, Q-88. |
+| 8 | Budget gone: a notification, and a top-up for the month | F-230, F-231 | Proposed | Reads the even night of row 7. |
+| 9 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 Proposed | Share the refill code; an unlimited supply drops the tank rule from blocks. |
+| 10 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41) | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |
+| 11 | Budget versus need, and the simulator | F-228, F-217 | Proposed; Placeholder | Share one replay engine; best after row 7, so the replay uses the final rules. The coverage statement could come first, from normals alone. |
+| 12 | Daily limits in the dry run and the plan; the advice | F-219, F-215 | Proposed | Small; Q-13 suggests dropping the advice. |
 
-Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies).
+Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies), F-229 (rain detected per zone).
 
 ---
 
@@ -174,4 +193,6 @@ The index above links every feature. The bodies are in one file per area:
 
 ## Proposed, decided and parked (not shipped)
 
-Design E is DESIGN.md's D-23. **Not decided: the owner has not said yes.** Its open questions are in DESIGN.md.
+Design E is DESIGN.md's D-23. **Its core was decided by the owner on 2026-12-17** (D-27–D-33): one money pool, a nightly limit calculated from the budget, and a weight per zone in a weighted water-filling split. F-200–F-205 carry what was decided; everything under them marked *proposed* is not decided yet. F-206 and F-207 stay proposed. The open questions are in DESIGN.md.
+
+Examples in the not-shipped files use *Lawn*, 100 m² at 40 L/min (2.5 min per mm), and *Verge*, 40 m² at 20 L/min (2 min per mm), each with a dose band of 5–10 mm. All the numbers were checked with a short script of the rules as written.

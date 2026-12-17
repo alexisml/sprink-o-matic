@@ -147,52 +147,63 @@ In Live only (F-051, F-052):
 
 ---
 
-## Proposed variant: design E (NOT decided)
+## Variant: design E (core decided, not built)
 
-Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. It is **proposed only**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-proposed) and open questions Q-1 to Q-8.
+Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. **Its core was decided on 2026-12-17:** one money pool, a nightly limit calculated from the budget, and weighted water-filling to split a short night ([DESIGN.md D-27–D-29](DESIGN.md#d-27-design-e-accepted-one-money-pool-a-weight-per-zone)). The details drawn here (the minimum part, rounding, the order of zones) are **still proposed**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-core-decided) and the open questions Q-7, Q-48, Q-49, Q-51–Q-53 and Q-57–Q-68.
 
 ### E-2. Which zones join, and how much each gets
 
 ```mermaid
 flowchart TD
-  S([Window start]) --> Z[Tree 2 for every zone, unchanged]
+  S([Window start]) --> Z[Tree 2 for every zone, money from one pool ‹F-202›]
   Z --> OP{Does at least one zone pass every question?}
   OP -- no --> NO([No watering tonight])
-  OP -- yes --> J{For each other zone: does it pass every question except 'due',<br/>and is it at least its minimum dose dry?<br/>‹join · F-203›}
+  OP -- yes --> J{For each other zone: does it pass every question except 'due',<br/>and is it at least the join threshold (80%) of its due mark dry?<br/>‹join · F-203›}
   J -- yes --> IN[It joins]
   J -- no --> OUT[It stays out]
   IN --> NEED
   OUT --> NEED
-  NEED[Each zone's need = its dose in minutes,<br/>at most the controller's per-zone daily limit]
-  NEED --> AV[Available = the smallest of: the night cap, the money,<br/>the controller's daily total, the window, the tank ‹F-200›]
-  AV --> EN{Does the total need fit in what is available?}
+  NEED[Each zone's need = its dose in mm,<br/>at most the controller's per-zone daily limit]
+  NEED --> LIM[Tonight's limit = the smallest of: the calculated limit<br/>even night + the smaller of 20% and 20 min,<br/>the contingency ceiling if set, the controller's daily total ‹limit · F-200›]
+  LIM --> EN{Do all the needs fit the limit, the money,<br/>and the estimated window and tank?}
   EN -- yes --> ALL([Every zone gets its need])
-  EN -- no --> WT[Split what is available by priority weight,<br/>a zone needing less than its part takes only its need,<br/>and the rest is split again ‹allot · F-201›]
-  WT --> MP{Is a zone's part smaller than one minimum watering?}
-  MP -- yes --> DROP[It drops out, its part goes to the others.<br/>If it is the only zone left, it takes what there is ‹F-206›]
-  MP -- no --> GIVE([Each zone gets its part])
-  DROP --> GIVE
+  EN -- no --> WF[Weighted water-filling: find the lowest level L that fits.<br/>Each zone gets its dryness minus L ÷ its weight,<br/>between 0 and its need ‹allot · F-201›]
+  WF --> MP{Is a zone's part under its minimum dose?}
+  MP -- yes --> DROP[The smallest part drops out, find L again.<br/>The last zone left takes what there is, if at least a minimum pass ‹F-201›]
+  MP -- no --> RND[Round down to whole minutes; spare minutes go one by one<br/>to the zone with the highest weight × remaining dryness]
+  DROP --> MP
+  RND --> GIVE([Each zone gets its part])
 ```
 
-### E-5. Passes under design E
+### E-5. Blocks under design E
 
 ```mermaid
 flowchart TD
-  N([Next pass]) --> Z[Zone = the highest priority that still owes, ties in list order]
-  Z --> L[Pass length = at most the maximum pass,<br/>and at most the controller's limit minus 1 ‹F-204›]
-  L --> SH{Pass shape?}
-  SH -- greedy --> G[Full passes, then the rest: 24 = 20 + 4 ‹F-205›]
-  SH -- even --> E[Equal passes: 24 = 12 + 12 ‹F-205›]
-  G --> REST[Then as tree 5: tank, window, open, pause]
-  E --> REST
+  N([Next block]) --> O[Lay tonight's minutes end to end, one zone after another.<br/>The order is open, Q-52]
+  O --> B[Block = up to the block maximum of watering, full-first ‹F-204, F-205›]
+  B --> T{Does the whole block fit the tank above its reserve?<br/>‹tank · F-034›}
+  T -- no, refilling --> WT[Wait for the tank]
+  WT --> T
+  T -- yes --> R[Next zone's run: at most the controller's limit minus 1,<br/>and at most what is left of the block]
+  R --> SR{Is that run at least the shortest run?}
+  SR -- no --> END
+  SR -- yes --> RUN[Run it]
+  RUN --> MORE{Is block time left and another zone owed?}
+  MORE -- yes --> GAP[Close, short gap in seconds ‹gap · F-204›]
+  GAP --> W{Any reason to wait? tree 4}
+  W -- yes --> END
+  W -- no --> R
+  MORE -- no --> END[Block ends: the long wait, the soak or the tank, whichever is longer ‹F-033›]
 ```
 
-Example with two zones, both very dry, a 40-minute cap and a 15-minute maximum pass:
+Example with Lawn (100 m², 40 L/min) and Verge (40 m², 20 L/min), both 14 mm dry, a 36-minute limit, a 14-minute block maximum and a controller limit of at least 15:
 
-| Priorities | Split |
-|---|---|
-| 7 : 3 | 28 and 12 minutes: zone A 15, pause, A 13, pause, B 12 |
-| Equal | 20 and 20 |
+| Weights | Split | Blocks | Ends |
+|---|---|---|---|
+| 2 : 1 | Lawn 25, Verge 11 | 1: Lawn 14 · 2: Lawn 11, gap, Verge 3 · 3: Verge 8 | Lawn 4.0 mm, Verge 8.5 mm |
+| Equal | Lawn 20, Verge 16 | 1: Lawn 14 · 2: Lawn 6, gap, Verge 8 · 3: Verge 8 | Lawn 6.0 mm, Verge 6.0 mm |
+
+More examples, and the methods that were rejected, are in [FEATURES.md F-201](features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30).
 
 ---
 

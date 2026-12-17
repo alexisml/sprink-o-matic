@@ -11,6 +11,8 @@ Most controllers cap how long a single run may last. Give that limit to Sprink-O
 - **When the limit has no value** (no entity set, or it is unavailable), the night waits, "controller limit unknown" ([F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown)). With no limit for the whole night, the night ends "the window closed with water still owed".
 - **The plan assumes 15 minutes** when the limit is unknown, so it may show passes the night won't run (DESIGN.md X-6).
 
+Blocks of continuous watering are decided, not built ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42), [explained here](blocks.md)). For one zone to use a whole block, your controller's limit will need to be at least the block maximum plus one minute.
+
 Raising the controller's limit gives longer, fewer passes. Lowering it gives shorter, more frequent ones. Nothing needs changing on the Sprink-O-Matic side; it reads the new value at the next step.
 
 ## Daily limits
