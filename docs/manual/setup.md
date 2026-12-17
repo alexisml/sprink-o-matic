@@ -1,0 +1,275 @@
+# First setup
+
+Add the integration from **Settings → Devices & services → Add integration → Sprink-O-Matic**. Setup has three steps ([F-099](../FEATURES.md#f-099-setup-and-options-in-the-ui)):
+
+1. **Settings**: one block of text (YAML) that describes your site, tariff, zones, budget, tank, waits and window.
+2. **Inputs**: the entities it reads, chosen from lists.
+3. **Zones**: one page per zone, for that zone's valve and optional sensors.
+
+It is always created in **Off**: it keeps its books but never runs a night until you choose Dry run ([Modes](modes.md)).
+
+To change anything later: **Settings → Devices & services → Sprink-O-Matic → Configure**. The same three steps open, filled in with every setting, including the ones you left at their defaults. Saving reloads the integration in a second; no restart is needed.
+
+## Step 1: Settings
+
+The settings step shows one editor. Write the settings in YAML, as in the example below. If something is wrong, the form stays open and shows the reason above the editor, for example `Zone: unknown settings ['aera_m2']` (a misspelt name) or `missing 1 required positional argument: 'area_m2'` (a required value left out).
+
+### A complete example
+
+This example uses made-up numbers and two zones, *Lawn* and *Verge*. Settings not written here take their defaults.
+
+```yaml
+site:
+  latitude: -30.0
+  longitude: -60.0
+  elevation_m: 10
+tariff:
+  fixed: 100
+  flat: [[5, 50], [10, 100]]
+  blocks: [[15, 10], [20, 30], [25, 40], [30, 50], [50, 60], ["inf", 70]]
+  whole_block_from: 15
+zones:
+  - key: lawn
+    name: Lawn
+    valve: 1
+    area_m2: 300
+    estimate_lpm: 25
+    due_mm: 9
+    share: 0.6
+  - key: verge
+    name: Verge
+    valve: 2
+    area_m2: 200
+    estimate_lpm: 25
+    due_mm: 7
+    share: 0.4
+budget:
+  summer: 3000
+  winter: 1500
+  year: 15000
+  et0_normal: [4.5, 3.8, 2.8, 1.8, 1.1, 0.8, 0.9, 1.2, 1.9, 2.6, 3.4, 4.2]
+tank:
+  capacity_l: 2000
+  reserve_l: 1000
+  house_lph: 20
+  float_band_l: 600
+  fill_lpm: 16
+window:
+  start: "00:05"
+  latest_end: "07:00"
+```
+
+Two rules for writing it:
+
+- **Always put times in quotes** (`"00:05"`). Some YAML readers turn an unquoted `21:30` into a number, and the integration then fails to start.
+- **Write infinity as the text `"inf"`**, in quotes.
+
+The sections below explain every setting. *Required* means it has no default and must be given.
+
+### `site`: where the garden is
+
+| Setting | Meaning | Unit | Default |
+|---|---|---|---|
+| `latitude` | Your garden's latitude. South is negative. | degrees | required |
+| `longitude` | Your garden's longitude. West is negative. | degrees | required |
+| `elevation_m` | Height above sea level. Used for the air pressure when you have no pressure sensor. | m | 0 |
+
+The site is used to compute how much sunlight reaches the ground each hour ([F-002](../FEATURES.md#f-002-soil-water-balance-the-deficit)). **Sunrise for the night window is taken from Home Assistant's own home location** (Settings → System → General), not from these values, so keep the two consistent.
+
+### `tariff`: how your water is billed
+
+Sprink-O-Matic counts money as **what irrigation adds to your water bill**: the bill with irrigation minus the bill the house alone would have had ([F-061](../FEATURES.md#f-061-tariff)). It needs your tariff in this shape:
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `fixed` | A fixed charge every month, in your bill's currency. | required |
+| `flat` | Steps where the whole month costs one amount: a list of `[up to m³, charge]`. Up to the first number of m³, the month costs `fixed` plus the first charge, and so on. Use `[]` if your tariff has none. | required |
+| `blocks` | Prices per m³ above the last flat step: a list of `[up to m³, price per m³]`. The last one must be `["inf", price]`. | required |
+| `whole_block_from` | Leave empty (`null`) unless your utility bills this way: once the month's total passes this many m³, *every* m³ above it is billed at the price of the block the total reached. Below it, each m³ is billed at its own block's price. | null |
+
+Reading the example: up to 5 m³ the month costs 100 + 50; up to 10 m³, 100 + 100. Above 10 m³: 100 + 100, plus 10 per m³ from 10 to 15, 30 per m³ from 15 to 20, and so on. Because `whole_block_from` is 15, a month of 22 m³ bills the 7 m³ above 15 all at 40, the price of the 20–25 block.
+
+> The last block must end in `"inf"`. This is not checked when you save: a tariff that ends earlier works until a month's total passes its last block, and then the money sensors fail.
+
+The amounts on screen use your Home Assistant currency. The plan's cost in the "Tonight" text is always written with a `$` sign.
+
+### `zones`: the parts of the garden
+
+A list, one entry per zone. Zones water **one at a time, in the order you list them** ([F-031](../FEATURES.md#f-031-one-zone-at-a-time-in-order)), so put the one that matters most first.
+
+| Setting | Meaning | Unit | Default |
+|---|---|---|---|
+| `key` | A short, permanent id, used in entity ids. Use lowercase letters, digits and `_` only, and make each one unique: this is not checked. | | required |
+| `name` | The name shown on screen and in messages. Change it freely. | | required |
+| `valve` | The controller's number for this zone. Shown in messages ("zone 2"). | | required |
+| `area_m2` | The area the zone waters. Litres ÷ area = mm. | m² | required |
+| `kc` | How thirsty the planting is compared with a reference grass: the hour's evaporation is multiplied by it. Higher = thirstier. | | 0.7 |
+| `due_mm` | The **due mark**: the zone is watered once its deficit reaches this ([F-004](../FEATURES.md#f-004-due-mark)). | mm | 8 |
+| `dose_min_mm` | The smallest watering worth giving. Also the amount a day's runs must reach to count as "watered" ([F-005](../FEATURES.md#f-005-not-two-nights-running)). | mm | 5 |
+| `dose_max_mm` | The largest watering in one night ([F-020](../FEATURES.md#f-020-dose)). | mm | 10 |
+| `cap_mm` | The deficit never counts drier than this. | mm | 25 |
+| `surplus_mm` | The deficit never counts wetter than this much above full; the rest drains away. | mm | 3 |
+| `estimate_lpm` | The zone's flow, measured or estimated. **In this release a zone needs this to water.** | L/min | null |
+| `meter` | `true` if a water meter measures this zone alone. **Leave `false`**: meters are not used yet, and a zone set to `true` never waters. | | false |
+| `wet_mark` | With a soil moisture sensor: at or above this reading, the zone is "still wet" and skipped ([F-006](../FEATURES.md#f-006-soil-still-wet)). | % | null (off) |
+| `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.6 and 0.4 give 60 % and 40 %, and so do 3 and 2 ([F-062](../FEATURES.md#f-062-money-shares-between-zones)). | | 0.5 |
+| `share_extreme` | The zone's share during a long dry spell. Empty = the same as `share`. | | null |
+| `watch_extreme` | `true` on the one zone whose deficit decides whether it is a long dry spell ([F-066](../FEATURES.md#f-066-extreme-dry-spell)). If no zone has it, the first zone decides. | | false |
+| `overspray_to` | The `key` of another zone that this zone's sprinklers also wet. | | null |
+| `overspray_pct` | How much of this zone's watering, in percent, lands on that other zone ([F-023](../FEATURES.md#f-023-overspray-credit)). | % | 0 |
+
+**Choosing the values**
+
+- `estimate_lpm`: run the zone for a few minutes and read a water meter, or time how long a bucket takes to fill and scale it up. Every litre, millimetre and cost based on it is marked *(estimated)* ([F-022](../FEATURES.md#f-022-estimated-flag)).
+- `due_mm`, `dose_min_mm`, `dose_max_mm`: the dose follows the deficit, kept between the minimum and the maximum. With the defaults, a zone is watered once it is 8 mm short, with 8 mm. Larger, rarer waterings (a higher due mark and a higher maximum) push water deeper. Smaller, more frequent ones suit shallow roots and sandy soil.
+- `key`: **don't change a zone's key once it is in use.** A new key is a new zone to the integration: it starts again at "full", without its history.
+
+### `budget`: the money and the climate
+
+| Setting | Meaning | Unit | Default |
+|---|---|---|---|
+| `summer` | The most irrigation may add to one month's bill in summer. | currency | required |
+| `winter` | The same for the other months. | currency | required |
+| `year` | The most irrigation may add over 12 months, counted from the day you installed. | currency | required |
+| `et0_normal` | Your climate's normal daily evaporation for each month, January to December: 12 numbers. Used for an hour with no station data, and to estimate how many waterings the rest of the month needs. | mm/day | required |
+| `rain_normal` | Normal rain for each month, January to December: 12 numbers. Only the "Relaxed" budget care uses it. | mm/month | null |
+| `margin` | Plan to stay this far under every ceiling (0.15 = plan to 85 %). | fraction | 0.15 |
+| `summer_months` | The months that use the `summer` ceiling, as numbers (January = 1). **The default suits the southern hemisphere**; in the north, use for example `[5, 6, 7, 8, 9]`. | | `[11, 12, 1, 2, 3]` |
+| `reading_day` | The day of the month your water meter is read: the billing month starts that day. Must be 1–28. A value outside that range is not refused when you save, but setup then fails or the money sensors error. | day | 1 |
+| `floor_mm` | When money is tight, waterings are spaced out by raising the due mark, but never above this (or the zone's own due mark, if higher) ([F-064](../FEATURES.md#f-064-spacing-out-when-money-is-tight-care)). | mm | 18 |
+| `expected_house_m3` | The water the house uses in a month without irrigation. Irrigation's cost is counted on top of it. | m³ | 10 |
+
+**Choosing the values**
+
+- `summer`, `winter`, `year`: start with what you are happy to pay. Watering doesn't stop when money is short: it is spaced out first, then stops for the zone that can't pay a minimum dose ([F-063](../FEATURES.md#f-063-money-pays-a-minimum-dose)).
+- `et0_normal`: your national weather service or a climate database may publish monthly reference evapotranspiration (ET0). If you have run the integration for a while, the zone deficits give a feel for it too.
+- `expected_house_m3`: one ordinary month's bill, without watering.
+
+### `extreme`: a long dry spell
+
+A long dry spell ("extreme") switches each zone to its `share_extreme`, and lets the zone marked `watch_extreme: true` water even when rain totals are unknown ([F-066](../FEATURES.md#f-066-extreme-dry-spell)).
+
+| Setting | Meaning | Unit | Default |
+|---|---|---|---|
+| `mm` | The watched zone's deficit that counts as very dry. | mm | 15 |
+| `days_in` | Days in a row at or over `mm` before it is a dry spell. | days | 5 |
+| `days_out` | Days in a row under `mm` before the dry spell ends. | days | 3 |
+
+The count is updated once a day, just after midnight.
+
+### `tank`: the tank the water comes from
+
+Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you say so, minus every booked run, plus an assumed refill ([F-070](../FEATURES.md#f-070-reckoned-tank), [F-071](../FEATURES.md#f-071-assumed-float-refill)). A pass never takes the tank below its reserve ([F-034](../FEATURES.md#f-034-tank-reserve)).
+
+| Setting | Meaning | Unit | Default |
+|---|---|---|---|
+| `capacity_l` | How much the tank holds. | L | required |
+| `reserve_l` | Kept for the house: watering never uses it. Only applies when `house_on_tank` is true. | L | 0 |
+| `house_on_tank` | `true` if the house also draws from this tank. | | true |
+| `house_lph` | The house's assumed use per hour, counted since the tank was last full. | L/h | 0 |
+| `float_band_l` | How far the level must drop before the tank's float opens and refilling starts. | L | null |
+| `fill_lpm` | How fast the tank refills once the float opens. | L/min | null |
+| `refill_lpm`, `refill_min_minutes`, `pump_max_lpm`, `flow_samples` | For water meters. **They have no effect in this release.** | | 12, 5, 80, 7 |
+
+**Choosing the values**
+
+- **With a float valve:** set both `float_band_l` and `fill_lpm`. A new install then starts with the tank full, and the refill is assumed from then on.
+- **Without them,** the tank only becomes full when you press the **Tank full** button, and it never refills by itself. Until you press it, the tank counts as empty, and a night only waits ("tank refilling"). Press it after every refill.
+- **No tank at all** (watering straight from the mains): the integration has no "no tank" setting. A very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup.
+
+### `waits`: when the night waits
+
+| Setting | Meaning | Unit | Default |
+|---|---|---|---|
+| `wind_mean_kmh` | Wait while the 10-minute mean wind is above this ([F-035](../FEATURES.md#f-035-wind)). | km/h | 12 |
+| `gust_kmh` | Wait while the gust is above this. | km/h | 25 |
+| `pause_hold_min` | After the last "pause while on" entity turns off, wait this long more ([F-037](../FEATURES.md#f-037-pause-while-in-use)). | min | 10 |
+| `forecast_skip_mm` | A zone waits for forecast rain of at least this much in the next 48 hours (and at least half its deficit) ([F-007](../FEATURES.md#f-007-rain-forecast-hold)). | mm | 2 |
+| `forecast_max_holds` | …but waits at most this many nights in a row. | nights | 2 |
+| `run_min` | The shortest pass worth running. A remainder shorter than this is dropped, rather than starting the pump for it ([F-032](../FEATURES.md#f-032-no-tiny-leftovers)). | min | 3 |
+| `soak_min` | The pause after every pass, so the water soaks in. Between 0 and 120. | min | 30 |
+| `soak_factor` | Or a pause this many times the pass's length, if longer. Between 0 and 10; 0 = off ([F-033](../FEATURES.md#f-033-soak-after-every-pass)). | × | 0 |
+
+If the wind or gust reading is unknown (the entity is unavailable), the night counts it as windy and waits.
+
+The pause after a pass is the larger of `soak_min` and `soak_factor` × the pass's minutes. A factor close to "zone flow ÷ tank refill rate" (for example 40 ÷ 16 = 2.5) makes the pause about as long as the tank needs to refill what the pass drew.
+
+### `window`: when the night may water
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `start` | When the night begins: the zones are decided and the first pass may start ([F-001](../FEATURES.md#f-001-night-window)). | `"00:05"` |
+| `latest_end` | The night stops by this time at the latest. | `"07:00"` |
+| `before_sunrise_min` | …or this many minutes before sunrise, whichever is earlier. | 15 |
+
+A pass must end 2 minutes before the window does; a pass that would run later is shortened.
+
+> **The window must start and end on the same calendar day,** with `start` before `latest_end`. A window that crosses midnight (say 22:00 to 06:00) is not supported: it is accepted when you save, but it never waters, and each night ends at once with "the window closed with water still owed". Keep `start` after midnight.
+
+### `supply_meter`
+
+`null` (leave it empty). A meter for all zones (`"mains"` or `"pump"`) is not used yet in this release, and setting one leaves every zone with no flow ([F-021](../FEATURES.md#f-021-flow-sources)).
+
+## Step 2: Inputs
+
+The entities it reads. **Nothing here is ever switched or written.**
+
+| Field | Entity type | Needed | What it does |
+|---|---|---|---|
+| Temperature | sensor | Yes | Hourly balance. |
+| Humidity | sensor | Yes | Hourly balance. |
+| Wind speed | sensor | Yes | Hourly balance, and the wind wait (10-minute mean). |
+| Wind gust | sensor | Yes | The wind wait. |
+| Solar radiation | sensor | Yes | Hourly balance. An hour without a solar figure counts as dark. |
+| Pressure | sensor | No | Hourly balance. Without it, worked out from `site.elevation_m`. |
+| Rain today (daily total) | sensor | One of the two rain fields, in practice | The hour's rain is the hour's increase. |
+| Rain rate | sensor | | Used when there is no daily total: the hour's mean mm/h is the hour's rain. |
+| Raining now | binary_sensor | No | The night waits while it is on ([F-036](../FEATURES.md#f-036-raining-now)). |
+| Weather forecast | weather | No | Rain in the next 48 hours, from the hourly forecast, each hour weighted by its chance of rain. |
+| Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../FEATURES.md#f-050-controller-trouble-stops-the-night)). Unknown or unavailable counts as online. |
+| A valve didn't close | binary_sensor | No | On stops the night. |
+| Daily limits reached | binary_sensor, several | No | Any one on stops the night. |
+| Controller's run limit (minutes) | number | Yes, to run a night | The longest single run the controller allows. See [Your controller's limits](controller.md). |
+| Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../FEATURES.md#f-037-pause-while-in-use)). |
+| Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../FEATURES.md#f-038-wait-while-in-use)). |
+
+"Pause while any is on" suits things that need the water pressure or the tank, such as a house pump or a washing machine. "Wait while any is on" suits things that only make watering a bad idea for now, such as a garden light that means people are outside.
+
+## Step 3: Zones
+
+One page per zone, in the order of your settings.
+
+| Field | Entity type | Needed | What it does |
+|---|---|---|---|
+| Valve | switch | Yes | On while the zone's valve is open. Every run is booked when it turns off, whoever opened it ([F-024](../FEATURES.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../FEATURES.md#f-039-someone-else-is-watering)). |
+| Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
+| Soil moisture | sensor | No | Compared with the zone's `wet_mark`. |
+
+Removing a zone from the settings removes its entities from this list too.
+
+## Optional: a prefill file
+
+If the file `config/sprink_o_matic/defaults.json` exists, setup and the options flow start from it. It lives outside `custom_components/`, so updates never overwrite it. It is plain JSON, in the same shape as the steps:
+
+```json
+{
+  "_about": "Keys that start with _ are notes and are ignored.",
+  "settings": {
+    "site": {"latitude": -30.0, "longitude": -60.0},
+    "zones": [{"key": "lawn", "name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25}]
+  },
+  "entities": {
+    "temperature": "sensor.outdoor_temperature",
+    "zones": {"lawn": {"valve": "switch.zone_1"}}
+  }
+}
+```
+
+The `settings` part holds everything Step 1 holds, the `entities` part the field names of Steps 2 and 3, with zones under `zones` by their `key`. The example is shortened; a real `settings` part needs every required setting.
+
+## After setup
+
+1. Check the deficit sensors over a day or two: they should rise on dry, sunny days and fall with rain ([Entities](entities.md)).
+2. Press **Tank full** if you don't assume a float refill.
+3. Read the **Tonight** sensor: it shows the plan for the next night, or why nothing would water ([Plans, summaries and messages](messages.md)).
+4. When the plan looks sensible, switch **Mode** to **Dry run** before the window starts, and read the logbook and the **Last night** sensor in the morning.

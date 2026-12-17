@@ -2,6 +2,7 @@
 
 | Doc | What it is | Read it when |
 |---|---|---|
+| [manual/](manual/index.md) | The user manual: install, setup with every setting, modes, entities, messages, the trace, the controller's limits, dashboards, troubleshooting, FAQ, glossary. For people who run Home Assistant, not programmers. | You want to install, set up or use it. |
 | [FEATURES.md](FEATURES.md) | Every feature with a stable id (`F-nnn`): the want, the rules ("when …, then …"), status, settings, where it shows, and its tests. Proposed and parked items are kept apart from shipped ones. | You want to know what it does, or you are about to change something. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components and boundaries, data flow, state and storage, what runs when, entities, errors and restarts, the dry-run/live seam. | You are about to change code. |
 | [DESIGN.md](DESIGN.md) | Decisions (`D-nn`) with the options weighed and rejected, open questions (`Q-nn`), code-vs-doc disagreements (`X-nn`), and a dated changelog. | You wonder why something is the way it is, or want to propose a change. |
@@ -16,7 +17,7 @@ When something changes, update the docs in the same change:
 | When you … | Update |
 |---|---|
 | add a feature | A new `F-nnn` in FEATURES.md: the next free number in its area, never a reused one. Add it to the index, with status, settings, where it shows and its tests. |
-| ship a version | Each touched feature's status ("Shipped x.y.z"); the index counts; the changelog in DESIGN.md. |
+| ship a version | Each touched feature's status ("Shipped x.y.z"); the index counts; the changelog in DESIGN.md; the release named on the manual's first page. |
 | change behaviour | The feature's rules; the matching tree in DECISIONS.md; the D-entry in DESIGN.md if the reason changed (add to it, don't rewrite the history). |
 | add, rename or reorder a trace check or a wait | FEATURES.md "Shows in", and DECISIONS.md trees 2 or 4. Once the generator exists, run it instead. |
 | add a test for a feature | Its "Tests" line. |
@@ -24,5 +25,8 @@ When something changes, update the docs in the same change:
 | drop a feature | Mark it **Dropped** with the date and the reason. Keep the id. |
 | find a doc that disagrees with the code | Add an `X-nn` row in DESIGN.md, then fix the doc. |
 | add entities, state or a module | ARCHITECTURE.md. |
+| change anything a user sees or sets (a setting, its default or check, an entity or attribute, a message, a mode, a wait, a stop) | The manual page that describes it (`docs/manual/`). Facts there come from the code of the release it names; rules are linked to FEATURES.md by id, not repeated. Proposed work goes only on its "Not yet" page. |
+
+**The manual is also the future website** (MkDocs). Keep its pages plain Markdown, and link only to files inside `docs/` with relative links; anything outside `docs/` (the README, the license) by its full GitHub URL.
 
 **Keep house-specific values, names and places out.** Examples use neutral zone names (*Lawn*, *Verge*) and made-up numbers. Ids are never reused; missing numbers are retired.

@@ -1,0 +1,158 @@
+# Entities
+
+All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../FEATURES.md#f-097-entity-ids-and-names)).
+
+In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). With two zones there are 21 entities.
+
+## Controls
+
+| Entity | Name | What it does |
+|---|---|---|
+| `select.sprink_o_matic_mode` | Mode | Off or Dry run. See [Modes](modes.md). |
+| `select.sprink_o_matic_budget_care` | Budget care | Strict, Normal, Relaxed, No brakes or YOLO. See [Budget care](modes.md#budget-care). |
+| `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. Its money share goes to the other zones ([F-009](../FEATURES.md#f-009-pause-a-zone-skip-it-tonight)). |
+| `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
+| `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../FEATURES.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
+| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../FEATURES.md#f-070-reckoned-tank)). |
+
+## What it is doing
+
+### `sensor.sprink_o_matic_phase` (Phase)
+
+| State | Meaning |
+|---|---|
+| `idle` | No night is running: before the first window, between nights in Off, or a night begun in Off. |
+| `waiting` | A night is running and waiting: for the soak pause, the wind, rain, a pause entity, or someone else's watering. |
+| `watering` | A pass is running (on paper, in Dry run). |
+| `refilling` | A night is waiting for the tank. |
+| `done` | Tonight's night has ended. |
+
+Attribute `reason`: while waiting, the wait's name (`soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `no_limit`). While watering, the zone's key. Once done, the stop's name if it stopped early (see [the stop reasons](messages.md#why-a-night-stopped)).
+
+### `sensor.sprink_o_matic_summary` (Tonight)
+
+Before a night: the **plan** for the next night, as a sentence. Once the window starts: tonight's **verdict** per zone. Both are explained in [Plans, summaries and messages](messages.md). The state is cut at 255 characters, the most Home Assistant allows; the attributes hold everything.
+
+| Attribute | When | Meaning |
+|---|---|---|
+| `plan` | always | `true` while it shows a plan, `false` while it shows tonight. |
+| `soak_min`, `soak_factor` | always | The pause after each pass, from the settings. |
+| `as_of` | plan | When the plan was made. |
+| `night` | always | The date of the night shown (the date its window starts). |
+| `cost` | plan | What the planned watering would add to this month's bill. |
+| `assumes` | plan | Always "calm, the tank as reckoned now". |
+| `zones` | plan | One row per zone, as in [the zone rows](#the-zone-rows). |
+| `trace` | always | How the plan, or tonight's decision, was reached. See [The debug trace](trace.md). |
+
+### `sensor.sprink_o_matic_last_night` (Last night)
+
+The last night that ran, as a sentence. Empty until the first night has run (Off never runs one).
+
+| Attribute | Meaning |
+|---|---|
+| `night` | The night's date. |
+| `dry_run` | `true` if it ran on paper. |
+| `estimated` | `true` if some litres come from an estimated flow. |
+| `stopped` | Why it stopped early, or `null` if it ended normally. |
+| `waits_min` | Minutes spent on each kind of wait, for example `{"soak": 90, "wind": 12}`. |
+| `zones` | One row per zone. |
+| `trace` | The whole night's trace. |
+
+The last 30 nights are kept internally; the sensor shows the newest. Use the recorder's history to look further back.
+
+### The zone rows
+
+Both `zones` attributes hold one row per zone, by key:
+
+| Key | Meaning |
+|---|---|
+| `why` | The zone's verdict: `water`, `paused`, `skipped`, `no_deficit`, `rain_unknown`, `not_due`, `watered_last_night`, `soil_wet`, `rain_forecast`, `no_budget`, `spaced_out` or `no_flow`. |
+| `limited_by` | One word for what held the zone back. For a watering: `deficit` (it got what it needed), `dose_max` (its maximum dose), or `money`. For no watering: `deficit`, `money`, `rain`, `spacing`, `user` or `flow`. For a watering left short: the night's stop, or its longest wait. |
+| `passes` | Number of passes. |
+| `minutes` | Total minutes. |
+| `litres` | Total litres. |
+| `mm` | Litres ÷ area. |
+| `start`, `end` | Start of the first pass and end of the last. |
+| `short_l` | Litres owed but not given. |
+
+## Water need
+
+### `sensor.sprink_o_matic_zone_deficit_<zone>` (*Zone* deficit)
+
+How many millimetres of water the zone's soil is short of full ([F-002](../FEATURES.md#f-002-soil-water-balance-the-deficit)). It rises with evaporation and falls with rain and watering. 0 or below means full. It moves once an hour.
+
+| Attribute | Meaning |
+|---|---|
+| `due_mm` | The zone's due mark: it waters from here. |
+| `rain_known` | `false` when more than 2 of the last 24 hours had no rain figure. Then nothing waters automatically. |
+| `filled_hours` | How many of the last 24 hours had no station data and used the month's normal instead. |
+| `extreme` | `true` during a long dry spell. |
+| `last_hour` | The start of the last station hour applied. |
+
+### `sensor.sprink_o_matic_zone_water_<zone>` (*Zone* water)
+
+All the litres the zone has had from real runs, since install, in litres. It only grows, so a Statistic or Statistics graph card can show it per day or per month. Dry-run waterings are not counted. Attribute `estimated`: `true` if any of it came from an estimated flow.
+
+## Money
+
+All amounts are in your Home Assistant currency, and are irrigation's **extra** on the bill ([F-060](../FEATURES.md#f-060-monthly-and-yearly-budget)).
+
+### `sensor.sprink_o_matic_month_cost` (Month cost)
+
+What irrigation has added to this billing month so far.
+
+| Attribute | Meaning |
+|---|---|
+| `month_start` | The first day of this billing month. |
+| `ceiling` | This month's ceiling (summer or winter). |
+| `cap` | What irrigation may cost in all this month: the ceiling less the margin, or less if the 12-month cap is closer. |
+| `limited_by` | `month`, `12_months` or `yolo`: which limit set `cap`. |
+| `irrigation_m3` | Irrigation's water this month. |
+| `house_m3` | The house's water assumed for this month (`expected_house_m3`). |
+| `estimated` | `true` because the house's water is assumed, or some litres are estimated. |
+
+### `sensor.sprink_o_matic_year_cost` (12-month cost)
+
+This month plus the 11 closed months before it.
+
+### `sensor.sprink_o_matic_budget_left` (Budget left)
+
+What is left of `cap` this month. Unknown under YOLO.
+
+| Attribute | Meaning |
+|---|---|
+| `litres` | The water the money left still buys, all zones together. |
+| `zone_litres` | Per zone: its share of the month's water, less what it used. |
+| `shares` | Each zone's share now, adding up to 1 (a paused zone has 0). |
+| `yolo` | `true` under YOLO. |
+| `estimated` | As above. |
+
+## Tank
+
+### `sensor.sprink_o_matic_tank` (Tank estimate)
+
+The reckoned water in the tank, in litres, less the house's assumed use since it was last full ([F-070](../FEATURES.md#f-070-reckoned-tank)). It is a count, not a measurement.
+
+| Attribute | Meaning |
+|---|---|
+| `available` | What a watering may use now: the estimate less the reserve. |
+| `reserve` | `tank.reserve_l`. |
+| `full_at` | When it was last full (the button, or the assumed refill). `null` = never: the tank counts as empty. |
+| `filling` | `true` while an assumed refill is under way. |
+| `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). |
+
+During a dry run the night draws on its own copy of the tank, so this sensor doesn't drop with dry-run passes.
+
+## Alerts
+
+### `binary_sensor.sprink_o_matic_alert` (Alert)
+
+On when something needs your attention; it shows one alert at a time ([F-094](../FEATURES.md#f-094-alerts)). Attribute `text` holds the alert, or is empty. The alerts are listed in [Plans, summaries and messages](messages.md#alerts).
+
+### `binary_sensor.sprink_o_matic_yolo` (YOLO on)
+
+On while Budget care is YOLO, so a dashboard can warn that money limits are off.
+
+## Diagnostics
+
+From the device page, **⋮ → Download diagnostics** saves the settings, the entity map and everything the integration has stored ([F-098](../FEATURES.md#f-098-diagnostics)). **It contains your location, tariff and entity ids.** Remove them before sharing it.
