@@ -222,6 +222,8 @@ Contents:
 ### D-26 Keep our own engine; the dryness source becomes a per-zone choice
 - **Decided 2026-12-17 by the owner** ("yes, add it as proposed"): the engine stays our own. Each zone's dryness may come from our hourly balance (default), another integration's water-balance sensor, or soil moisture probes. Probes such as the Ecowitt WH51 are in scope, possibly several per zone.
 - **Weighed:** building on Smart Irrigation as the engine (D-02 (a), again). Rejected for the same reasons: the money, the tank, the night and the dose band would still be ours. Reading its per-zone balance as one possible source gives what it does well, without depending on it.
+- **Added the same day by the owner:** "we need to have the ability to support sensors like that to enhance our calculations". Probes enhance the own calculation: they reset, nudge and calibrate the balance, and tune its settings over time. They are neither only an on/off gate nor a wholesale replacement. The gate (F-006) and an external balance stay as simpler modes of the same concept.
+- **Rejected:** probes replacing the balance (they see one spot, on an uncalibrated scale); probes only as a gate (wastes what they measure).
 - **The design is not decided:** F-221 is Proposed.
 - **Features:** F-221, F-002, F-006.
 
@@ -253,15 +255,18 @@ All are for the owner unless marked.
 | Q-24 | A "daily limit reached" sensor during a window across the controller's midnight: stop the night (today), or wait for the controller's reset? | stop, as today; revisit with F-219 | F-220, F-050, F-219 |
 | Q-25 | Options flow: refuse a window that is empty all year or runs into the next night, and only report days that are empty or too short? | yes | F-220 |
 | Q-26 | Add the two window timestamp sensors (start, end)? | yes | F-220 |
-| Q-27 | Soil probes: gate only, gate and reset the balance to full, or replace the balance? | gate and reset by default; replace as a per-zone choice once calibrated | F-221 |
-| Q-28 | An external water-balance sensor replaces our balance for its zone? | yes | F-221 |
-| Q-29 | Several probes in a zone: median, driest or wettest? | median of the fresh ones (mean of two) | F-221 |
-| Q-30 | Age limit for a reading | 180 min, from the entity's last report | F-221 |
-| Q-31 | Stale or unavailable source: fall back to our balance, with an alert after 24 h? | yes | F-221 |
-| Q-32 | Skip the "rain totals unknown" check for a zone with an external source? | yes | F-221, F-008 |
-| Q-33 | The deficit sensor shows the value in use, with our balance as an attribute? | yes | F-221, F-096 |
-| Q-34 | Due mark from the probe (`refill_pct`), or keep `due_mm`? | keep `due_mm`; `refill_pct` optional | F-221, F-004 |
-| Q-35 | Require a state class on an external source, so the simulator can replay it? | warn, don't require | F-221, F-217 |
+| Q-27 | Zone modes `model` / `gate` / `enhance` / `external` as one setting, with `enhance` the lead for probes? | yes | F-221 |
+| Q-28 | Reset the model to full when the settled probe reading reaches `full_pct`? | yes, when the model says more than 2 mm dry | F-221 |
+| Q-29 | Nudges: gain and daily limit | gain 0.3, at most 2 mm a day | F-221 |
+| Q-30 | Learn `full_pct` and `mm_per_point` automatically once enough events support them? | yes: 2 soakings, 3 waterings | F-221 |
+| Q-31 | `kc` and `rain_factor`: suggest, or apply automatically? | suggest; apply only when `learn: apply` | F-221 |
+| Q-32 | Probe and model far apart for days: stop nudging and alert? | yes: over 8 mm for 3 days; resume under 4 mm | F-221 |
+| Q-33 | Several probes: median, and leave out a probe that stays far from the others? | yes: median; out when more than 5 mm off | F-221 |
+| Q-34 | Reference hour for corrections and learning | the hour before the window's start | F-221, F-220 |
+| Q-35 | Age limit and fallback alert | 180 min; alert after 24 h without usable probes | F-221 |
+| Q-36 | Add `rain_factor` to the balance (how much rain reaches the roots)? | yes, default 1, only from suggestions | F-221, F-002 |
+| Q-37 | An external balance sensor replaces the model's deficit for its zone? | yes, with the model alongside for fallback | F-221 |
+| Q-38 | Require a state class on probe and external entities, so the simulator can replay them? | warn, don't require | F-221, F-217 |
 
 ## Code vs docs disagreements
 
@@ -297,4 +302,4 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | 2026-12-17 | 0.6.0 was the last pre-public build. Public releases use CalVer (`YYYY.M.N`), from `2026.12.0`. |
 | 2026-12-17 | The user manual (`docs/manual/`). F-220 (the irrigation window of my choice) proposed, Q-14–Q-21; X-13. |
 | 2026-12-17 | D-25: the window may cross midnight and follow sunrise or sunset with offsets (owner). F-220 redesigned on it; Q-14–Q-16 settled, Q-21 superseded, Q-22–Q-26 added. |
-| 2026-12-17 | D-26: keep our own engine; the dryness source becomes a per-zone choice (owner). F-221 proposed, Q-27–Q-35. |
+| 2026-12-17 | D-26: keep our own engine; the dryness source becomes a per-zone choice, and probes enhance the own calculation (owner). F-221 proposed, Q-27–Q-38. |

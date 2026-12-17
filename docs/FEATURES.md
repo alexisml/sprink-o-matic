@@ -1160,99 +1160,217 @@ A second window doesn't earn its place yet:
 - **Decisions:** DESIGN.md D-25 (decided), Q-17–Q-20 and Q-22–Q-25 (open).
 
 ### F-221 Dryness from an external sensor (proposed)
-- **Want:** I want to choose, per zone, where its dryness comes from: the integration's own hourly balance, another integration's water-balance sensor, or soil moisture probes in the ground (for example an Ecowitt WH51).
-- **Status:** Proposed. That the source becomes a per-zone choice, with the own balance as the default, is decided (DESIGN.md D-26); the design below is not.
+- **Want:** I want soil moisture probes in the ground (for example an Ecowitt WH51) to make the integration's own calculation better: correct its balance, calibrate it, and tune its settings over time. I also want to be able to use a probe as a simple "still wet" check, or another integration's water-balance sensor in place of the own balance.
+- **Status:** Proposed. Decided by the owner (DESIGN.md D-26):
+  - the own engine stays;
+  - the dryness source is a per-zone choice;
+  - probes **enhance** the own calculation; they are neither only an on/off gate nor a wholesale replacement.
+
+  The design below is not decided.
 
 #### What exists today (2026.12.0)
-- **One soil sensor per zone, as a gate only (F-006).** The zone step has an optional `soil` entity (`const.ZONE_INPUTS`, one entity, not several). Per zone, `wet_mark` (%, default none) is the reading at or above which the zone is "still wet".
-- The reading is taken at the window's start and for each plan (`runtime.async_outlook`), as a plain number: no unit check, no age check. Unavailable or non-numeric reads as "no reading", and the check passes.
-- The planner's `soil` check stops the zone with `soil_wet` (`planner._zone`). The reading never changes the deficit, the dose or anything else. The `weather` trace step lists the readings.
+- **One soil sensor per zone, as a gate only (F-006).**
+  - The zone step has an optional `soil` entity (`const.ZONE_INPUTS`): one entity, not several.
+  - Per zone, `wet_mark` (%, default none) is the reading at or above which the zone is "still wet".
+  - The reading is taken at the window's start and for each plan (`runtime.async_outlook`), as a plain number, with no unit or age check. Unavailable or non-numeric reads as "no reading", and the check passes.
+  - The planner's `soil` check stops the zone with `soil_wet` (`planner._zone`). The reading never changes the deficit, the dose or anything else.
 - **Tests:** only `core/test_planner.py::test_skips` (a reading of 55 over a mark of 50). No HA-side test reads a soil entity.
-- **The deficit comes only from the own balance** (`state.hours`, `balance.hour`, `balance.credit`), kept in `State.deficits`, positive = mm short, clamped to [−`surplus_mm`, `cap_mm`]. Everything downstream reads it: the planner's `deficit`, `pace`, `due`, `rain_forecast`, `dose`, `spacing` and `size` checks, the dry-spell count (`state.new_day`), and the deficit sensors.
-- Smart Irrigation is used only as a test oracle (D-02), not read at run time.
+- **The deficit comes only from the own balance:**
+  - The balance is `deficit += ET0 × kc − rain − watering`, hourly (`balance.hour`, `balance.credit`, `state.hours`), kept in `State.deficits`.
+  - Positive means mm short of full. It is clamped to [−`surplus_mm`, `cap_mm`].
+  - Everything downstream reads it: the planner's checks, the dose, the dry-spell count and the deficit sensors.
+- **What the balance does not have:**
+  - It has no measure of how much rain or watering actually reached the roots. Every mm counts fully.
+  - Nothing tunes `kc`.
+- Smart Irrigation is used only as a test oracle (D-02).
 
-#### Sources, and what each gives the planner
+#### One concept: the model, plus evidence
+Every zone always runs the own balance: the **model**. A zone may also have **evidence**, which one place (`core/dryness.py`) turns into the **deficit in use**. Per zone, `dryness.mode` is one of:
 
-The planner needs one number per zone: the deficit in mm, positive = short of full. Each source must be turned into that.
-
-| Source | Reads | To a deficit in mm | Needs |
+| Mode | Evidence | What it does | Needs |
 |---|---|---|---|
-| `balance` (default) | the station, hourly | as today | nothing new |
-| `deficit_entity` | one sensor per zone that already holds a water balance in mm | `deficit = sign × value × scale`. Integrations differ: some use a "bucket" where negative means dry, others a deficit where positive means dry; zero is "full" in both. Then clamped to [−`surplus_mm`, `cap_mm`] like our own. | `sign`: `dry_positive` or `dry_negative`; `scale` (default 1, for inches or a different unit) |
-| `soil_moisture` | one or more soil moisture sensors per zone, in % | `deficit = (full_pct − reading) / 100 × root_depth_mm`, never below 0 | `full_pct` (the reading at field capacity, about a day after a deep watering), `root_depth_mm`; optionally `refill_pct` to set the due mark from it: `due_mm = (full_pct − refill_pct) / 100 × root_depth_mm` |
+| `model` (default) | none | today's balance | nothing |
+| `gate` | probes | F-006 as today: "still wet" skips the zone; the deficit is the model's | `wet_mark` |
+| `enhance` (lead) | probes | resets, nudges and calibrates the model; also gates | `full_pct` at least; the rest is learned or optional |
+| `external` | one water-balance sensor | its value is the deficit in use; the model runs alongside for comparison and fallback | `sign`, `scale` |
 
-A soil probe's percentage is not a water depth. Consumer probes such as the WH51 read a capacitive value on their own scale, which depends on the soil and on how the probe sits. So `full_pct` (and `refill_pct`) must be read off the probe in place, not taken from a table.
+The modes share one pipeline, with no duplicated logic:
+1. **Read:** each source gives evidence as mm of deficit, with an age and a confidence.
+   - Probes: per probe, converted with that probe's own calibration.
+   - External: sign and scale applied.
+2. **Check:** stale, stuck, noisy, low-battery and out-of-range evidence is dropped (below).
+3. **Combine:** several probes become one value per zone.
+4. **Apply:** the mode decides what the evidence may do.
+   - `gate` may only say "still wet".
+   - `enhance` may also reset and nudge.
+   - `external` replaces.
+   - No usable evidence → the model alone, and the trace says so.
 
-#### Options weighed
-- **(a) The external value replaces our balance** for that zone. Simple, and right for an external water balance: it is the same kind of number, computed elsewhere. For probes it makes the dose depend on two calibration values per zone, and on a probe that sees one spot.
-- **(b) Our balance stays, and the probe corrects it.** When the probes say the zone is full (at or above `full_pct`, at an hourly update), the balance is set to full (deficit 0) if it said drier. A probe that says "dry" while the balance says "full" changes nothing. Corrects the balance's slow drift and missed rain, without trusting the probe for the dose.
-- **(c) The probe only gates (today's F-006)**, plus calibration aids: several probes, an age limit, and the readings shown next to the balance so `wet_mark` and `full_pct` can be read off real nights.
+The planner keeps one `soil` check and one `deficit`. The `gate` mode is `enhance` with resets, nudges and learning turned off. `external` is `enhance` with full confidence and no limits.
 
-**Recommendation:**
-- `deficit_entity` → (a).
-- `soil_moisture` → (b) + (c) by default: gate and reset-to-full.
-- (a) for probes only as an explicit per-zone choice, once `full_pct` and `root_depth_mm` are set.
+#### From a probe reading to mm
+A probe reports a percentage (θ). The deficit it implies is:
 
-The own balance keeps running for every zone whatever its source, so a fallback is always at hand and the two can be compared.
+`probe_mm = (full_pct − θ) × mm_per_point`, never below 0 (wetter than full is drainage, not storage)
 
-#### Several probes in one zone
-- Readings older than the age limit, unavailable, or flagged low-battery (when the probe's integration exposes it) are left out.
-- Fresh readings combine by the **median**; with two probes it is their mean.
-- A zone needs at least `min_probes` fresh probes (default 1), or the probe source counts as unavailable.
-- The trace lists every probe: its reading, its age, and whether it was used.
+- **`full_pct`** is the probe's reading at field capacity: the soil a day after a soaking, once free water has drained.
+- **`mm_per_point`** is how many mm of water in the root zone one point of the probe's reading stands for.
+  - For a probe reading true volumetric moisture it is `root_depth_mm / 100`.
+  - Consumer probes such as the WH51 report on their own scale, which depends on the soil, the probe and how it sits. So it is better learned than computed (below).
+  - Until learned, it starts at `root_depth_mm / 100` (`root_depth_mm` default 150, a lawn's working roots).
+- **`refill_pct`** (optional) is the reading at which the grass starts to suffer. It gives a check on `due_mm`: `(full_pct − refill_pct) × mm_per_point`. It doesn't replace `due_mm`; the trace shows both.
+- Each probe has its own `full_pct` and `mm_per_point`, because two probes in one lawn rarely read alike.
 
-#### Age and fallback
-- A reading is fresh while younger than `max_age_min` (default 180), measured from the entity's last report.
-- When a zone's source is unavailable or stale, that zone falls back to its own balance for the decision, and the trace says so ("source soil_moisture stale (5 h), used the balance").
-- After 24 h of fallback, the alert sensor says so, naming the zone.
-- No smoothing between sources: each decision uses one source, and says which.
+#### Learning the calibration
+Learning uses **events**, and only real ones:
+- rain the station saw;
+- waterings with known litres (a meter, or the zone's flow estimate), own or outside (F-213).
+
+The probe's response to each event is measured once it has **settled**:
+- the first reading after the event at least `settle_h` (default 12 h) later;
+- with no rain or watering since;
+- read at the **reference hour** (default the hour before the window's start), because capacitive probes drift with soil temperature over the day.
+
+| Learned | From | How |
+|---|---|---|
+| `full_pct` | a soaking: an event of more than `cap_mm` + `surplus_mm`, or rain of more than 20 mm | The settled reading after it. A median of the last 5 soakings, so one odd night doesn't move it. Until there are 2, the set value (or the first soaking) is used. |
+| `mm_per_point` | a watering that doesn't fill the zone (the settled reading stays under `full_pct`) | `applied_mm / (θ_after − θ_before)`. A median of the last 10 waterings, within 0.2×–5× of the starting value. |
+| how much rain reaches the roots (`rain_factor`, new, default 1) | rain events that don't fill the zone | `(θ_after − θ_before) × mm_per_point / rain_mm`. Bounded 0.3–1.2. |
+| `kc` | dry spells: 3 or more days without rain or watering | `(Δprobe_mm per day) / (ET0 per day)` over the spell, with the reference-hour readings. |
+
+**What can't be told apart.** A raw consumer probe can't separate "how much of a watering reached the roots" from "how much water one point stands for": both come from the same rise in the reading. So:
+- `mm_per_point` is learned from waterings, assuming all the water reached the roots (what the model already assumes). It absorbs any loss, which is the right thing for the balance: it then credits the water the probe saw.
+- Rain is then measured against waterings (`rain_factor`), which is well defined.
+- `kc` is measured against the learned `mm_per_point`.
+
+A true loss from a watering (run-off, overspray) shows only as a `mm_per_point` lower than the starting value, and the trace says so when it is under half.
+
+**Learned values change the settings only when asked.** Each learned value is shown with how many events support it. `full_pct` and `mm_per_point` are calibration of the probe: they are used once supported by enough events (2 soakings, 3 waterings). `kc` and `rain_factor` change how the model itself behaves, so they are only **suggested**: an "Apply suggestions" button on the zone, or in the options flow, until the owner chooses automatic use (Q-31).
+
+#### How the probe corrects the model
+Corrections happen once a day, at the reference hour, and after each settled event. Two kinds:
+
+- **Reset to full.**
+  - When: the zone's settled reading is at or above `full_pct` − `wet_band` (default 1 point), and the model says drier than `reset_mm` (default 2 mm).
+  - What: the model's deficit is set to 0.
+  - This is the strongest evidence a probe gives and needs only `full_pct`. It fixes missed rain, a rain gauge under a tree, and the model's slow drift.
+- **Nudge.** Otherwise, when the zone's probes agree and are calibrated:
+  - `correction = clamp(confidence × gain × (probe_mm − model_mm), ±max_nudge_mm)`
+    - `gain` default 0.3, so a lasting difference closes over a few days instead of at once;
+    - `max_nudge_mm` default 2 mm a day.
+  - Applied to the model's deficit, within its clamps.
+
+**Confidence (0–1)** is the product of:
+- **calibration:** 0 until `full_pct` is known; then up to 1 as `mm_per_point` gathers events;
+- **agreement:** 1 when the zone's fresh probes are within 3 mm of each other, falling to 0 at 10 mm;
+- **freshness:** 1 up to half the age limit, falling to 0 at the limit.
+
+**When probe and model disagree for long.** If the difference stays over 8 mm for 3 reference hours in a row while nudging, something is off: a probe in a wet or dry spot, a bad setting, a leak, a sensor out of the ground. The nudges stop, an alert names the zone and both values, and the model alone decides until the readings come back within 4 mm, or the owner recalibrates. A probe is not followed blindly into a wrong answer.
+
+**A probe never waters a zone by itself.** Due marks, dose band, money, tank and caps all apply to the corrected deficit as to any other. A reading never forces a night.
+
+#### Several probes, placement, noise
+- **Each probe gets its own calibration**, then its own mm. The zone value is the **median** of the usable probes' mm (with two, their mean).
+- **Placement bias.** Each probe's long-run offset from the zone median is learned and shown. A probe that stays more than 5 mm from the others is flagged "in an unusual spot" and left out of the median while flagged, but still shown. With one probe nothing can be compared: the zone's confidence is capped at 0.7.
+- **Noise.** The value used at the reference hour is the median of the probe's readings over the hour before it. A jump of more than 10 points between two readings with no rain or watering is ignored.
+- **Stuck.** A reading unchanged for 24 h while the model moved more than 3 mm, or exactly 0 or 100, marks the probe stuck. It is left out until it changes.
+- **Battery and signal.** When the probe's integration exposes a low-battery or signal entity, set it on the probe and a low battery drops the probe. Without one, staleness catches a flat probe.
+- **Age.** A reading is fresh while younger than `max_age_min` (default 180), from the entity's last report.
+- **Too few probes** (fewer than `min_probes`, default 1): the zone has no usable evidence.
+
+#### Dropout and fallback
+- With no usable evidence, the zone runs on the model alone. Corrections already made stay: they are in the model's deficit.
+- Nothing jumps when the probes come back. The first reset or nudge happens at the next reference hour or settled event, within the usual limits.
+- After 24 h without usable evidence, the alert sensor names the zone.
+- An `external` zone without a fresh value falls back to the model the same way.
+
+#### Where it shows
+- **Deficit sensor** (`sensor.sprink_o_matic_zone_deficit_<zone>`): the state is the deficit in use. New attributes:
+  - `mode`;
+  - `model_mm`: the model before today's correction;
+  - `probe_mm`: the zone's evidence;
+  - `correction_mm` and `correction_why`: `reset`, `nudge`, `none`, or why not;
+  - `confidence`;
+  - `last_correction`.
+- **Probe calibration** (one diagnostic sensor per zone with probes): learned `full_pct`, `mm_per_point` and their event counts, the suggested `kc` and `rain_factor`, and each probe's offset, flags and age.
+- **Trace:** a new `dryness` step per zone, before `deficit`. It gives the mode, each probe (reading, age, mm, used or why not), the combined value, the model value, the confidence, and the correction made today and why. A `calibration` step logs each settled event and what it taught.
+- **Plan:** uses the deficit in use; the plan's trace shows the model and probe values side by side.
+- **Messages:**
+  - `alert.probes_lost`: no usable probes for 24 h;
+  - `alert.probe_disagrees`: model and probe apart for 3 days, nudges stopped;
+  - `log.probe_reset`: reset to full;
+  - `log.calibration_learned`: a learned value updated.
 
 #### Effects elsewhere
-- **Dose, due mark, money, tank:** unchanged. They read "the deficit" and don't care where it came from. With `refill_pct` set, the due mark comes from it.
-- **"Rain totals unknown" (F-008):** only gates a zone whose source is the own balance. An external source already includes rain.
-- **The forecast hold, "watered last night", pause and skip:** unchanged.
-- **The dry-spell count (F-066):** uses the watched zone's deficit from its source.
-- **The plan:** uses the source's current value. The value can change by the window's start; the plan's trace shows the value and its age.
-- **The trace:** a new `dryness` step per zone, before `deficit`. It gives the source, the raw value or values, the conversion, the age, and the fallback if one was taken. The `deficit` check then reads that value.
-- **Entities:** `sensor.sprink_o_matic_zone_deficit_<zone>` shows the deficit in use, with new attributes `source`, `balance_mm` (the own balance) and `external_mm`. So a dashboard can show both, and the probes can be calibrated against the balance.
-- **Dry run:** an external source is real. Dry-run waterings don't wet the real soil, so a probe-sourced zone stays dry on paper night after night, as an own-balance zone already does (Q-9). With (b), a real rain or a real watering still resets the balance through the probe.
-- **The simulator (F-217):** an external source can't be recomputed. It can be replayed only from its recorded history: the source entity needs a state class so the recorder keeps hourly statistics, and the replay uses those. Without them, the simulator uses the own balance and says so.
+- **Dose, due mark, money, tank:** unchanged; they read the deficit in use.
+- **"Rain totals unknown" (F-008):** still applies in `model`, `gate` and `enhance`, because the model needs rain. Skipped for `external`.
+- **The dry-spell count (F-066):** reads the deficit in use.
+- **Dry run:** real probes see real soil and real rain, so resets and nudges work as in a live night. Dry-run waterings are on paper: they are never calibration events, and the probe will show the zone still dry afterwards, which is the truth.
+- **Simulator (F-217):** probes can be replayed only from their recorded history: hourly statistics from the recorder, which need a state class on the probe entity. A replay starts from the calibration stored at the replay's start and uses hourly means instead of the hour's median. Without history, the simulator runs the model alone and says so.
 
 #### Settings (proposed)
 
-Per zone:
-
 ```yaml
-dryness:
-  source: soil_moisture        # balance (default) | deficit_entity | soil_moisture
-  use: gate_and_reset          # soil_moisture only: gate | gate_and_reset (default) | replace
-  full_pct: 42                 # soil_moisture: the probe's reading at field capacity
-  refill_pct: 30               # optional: sets the due mark
-  root_depth_mm: 150           # needed for replace and refill_pct
-  sign: dry_positive           # deficit_entity only
-  scale: 1                     # deficit_entity only
-  max_age_min: 180
-  min_probes: 1
+zones:
+  - key: lawn
+    dryness:
+      mode: enhance            # model (default) | gate | enhance | external
+      probes:                  # gate and enhance: one or more soil moisture sensors
+        - sensor: sensor.lawn_moisture_1
+          battery: binary_sensor.lawn_moisture_1_battery   # optional
+          full_pct: 42         # optional starting value; learned from soakings
+      root_depth_mm: 150       # starting mm_per_point = root_depth_mm / 100
+      refill_pct: 30           # optional, a check on due_mm
+      external: sensor.lawn_balance      # external only
+      sign: dry_positive       # external: dry_positive | dry_negative
+      scale: 1                 # external: unit factor
+      max_age_min: 180
+      min_probes: 1
+      learn: suggest           # suggest (default) | apply  (for kc and rain_factor)
 ```
 
-The zone step's `soil` field becomes several sensors. A new optional `deficit` field holds the external balance entity. `wet_mark` (F-006) stays as it is.
+Advanced values with defaults (not shown in the form): `settle_h` 12, the reference hour (the hour before the start), `wet_band` 1, `reset_mm` 2, `gain` 0.3, `max_nudge_mm` 2. `wet_mark` (F-006) stays, and is the gate's mark in `gate` mode. In `enhance` mode "still wet" is `full_pct` − `wet_band`, unless `wet_mark` is set.
+
+#### Phasing
+Each phase is usable alone:
+1. **Evidence and resets.**
+   - The pipeline, several probes, the checks, fallback, reset to full, `external`, the gate.
+   - The trace, the attributes, the alerts.
+2. **Calibration and nudges.**
+   - Settled events, learned `full_pct` and `mm_per_point`, per-probe offsets, confidence, nudges, the disagreement stop.
+3. **Model tuning.**
+   - Suggested `kc` and `rain_factor`, the "Apply suggestions" action, the calibration sensor's suggestions.
 
 #### Size (estimate)
-- Code about 200 lines:
-  - the settings and their checks (~40);
-  - a pure `core/dryness.py`: conversion, combining probes, age, fallback (~70);
-  - the planner and trace wiring (~25);
-  - reading the entities and their ages in `inputs.py` (~30);
-  - the deficit sensor's attributes (~15);
-  - the zone step's fields (~15);
-  - two messages (the fallback alert, the reset-to-full log line) in three tables.
-- About 20 tests (~300 lines):
-  - both sign conventions and scaling;
-  - percent to mm;
-  - median of fresh probes, with stale and missing ones left out;
-  - fallback with its trace and alert;
-  - reset-to-full, and no change on "dry";
-  - "rain unknown" skipped for an external source;
-  - the plan and the dry run with an external source;
-  - an HA-side test reading two probes and an external deficit.
-- **Decisions:** DESIGN.md D-26 (decided), Q-27–Q-35 (open).
+- **Code:** about 520 lines.
+  - Phase 1 (~220):
+    - settings and checks (~50);
+    - a pure `core/dryness.py`: reading, checking, combining, resets, fallback (~90);
+    - HA reads of probe states with their ages (~35);
+    - the planner, trace and sensor attributes (~45).
+  - Phase 2 (~190):
+    - a pure `core/calibrate.py`: events, settling, learning, offsets, confidence (~120);
+    - nudges and the disagreement stop (~30);
+    - storing calibration in `State`, with a store version bump (~40).
+  - Phase 3 (~110):
+    - `rain_factor` in `balance.hour` (~10);
+    - the `kc` and rain suggestions (~40);
+    - the calibration sensor (~30);
+    - the apply action (~30).
+- **Messages:** four new ones, in three tables.
+- **Tests:** about 45 (~700 lines).
+  - Conversion, both external sign conventions.
+  - Median and outliers, stuck, spikes, stale probes, battery.
+  - Fallback and recovery without a jump.
+  - Reset to full: yes and no.
+  - Nudge bounds and confidence.
+  - The disagreement stop and its release.
+  - Settled-event detection, including a second event before settling.
+  - Learning `full_pct` and `mm_per_point` from synthetic curves.
+  - `kc` from a dry-down; `rain_factor` from rain.
+  - Learned values only suggested by default.
+  - The dry run never learning from paper waterings.
+  - The plan and the trace with probes.
+  - The calibration store's migration.
+  - An HA-side test with two probes and an external sensor.
+- **Decisions:** DESIGN.md D-26 (decided), Q-27–Q-38 (open).

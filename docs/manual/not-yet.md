@@ -20,7 +20,7 @@
 | A total cap on one night's watering, with per-zone priority weights that split only a shortage, replacing money shares ("design E"). | [F-200](../FEATURES.md#f-200-night-cap-proposed-design-e)–[F-207](../FEATURES.md#f-207-next-night-after-a-capped-night-proposed-design-e) |
 | The dry run and the plan stop where the controller's daily limits would stop a real night. | [F-219](../FEATURES.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) |
 | The irrigation window of your choice: a start and an end each at a clock time or before or after sunrise or sunset, and a window that runs from one day into the next. | [F-220](../FEATURES.md#f-220-the-irrigation-window-of-my-choice-proposed) |
-| Each zone's dryness from another integration's water-balance sensor or from soil moisture probes, instead of, or as a check on, the built-in balance. | [F-221](../FEATURES.md#f-221-dryness-from-an-external-sensor-proposed) |
+| Soil moisture probes that correct and calibrate the built-in balance and suggest better settings over time; or another integration's water-balance sensor in its place. | [F-221](../FEATURES.md#f-221-dryness-from-an-external-sensor-proposed) |
 | Showing the advice to pause a zone when money runs short. | [F-215](../FEATURES.md#f-215-show-the-advice-proposed) |
 | The dry run remembering its own waterings for "watered last night". | DESIGN.md Q-9 |
 
