@@ -1,0 +1,90 @@
+# Contributing to Sprink-O-Matic
+
+Thank you for your interest in contributing! This document explains how to get started, what to expect, and how to make your contribution a success.
+
+Sprink-O-Matic is in development (see the notice in the [README](README.md)), so expect things to move.
+
+Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
+
+---
+
+## Ways to contribute
+
+- **Bug reports** — open an issue using the Bug Report template
+- **Feature requests** — open an issue using the Feature Request template
+- **Code contributions** — fork the repo, make your changes, and open a pull request
+- **Documentation improvements** — fix typos, clarify explanations, add examples
+- **Security disclosures** — see [SECURITY.md](SECURITY.md)
+
+---
+
+## Reporting bugs
+
+Use the **Bug Report** issue template. Include the Mode, the integration and Home Assistant versions, and the trace or diagnostics if you can. **Issues are public:** remove entity ids, your site's latitude and longitude, your tariff and anything else that identifies your home first.
+
+---
+
+## Development setup
+
+[uv](https://docs.astral.sh/uv/) installs Python and the pinned packages from `uv.lock`:
+
+```bash
+uv sync --group dev --group ha
+uv run pytest                       # everything
+```
+
+The `ha` group brings Home Assistant for the HA-side tests. Without it, those skip and the core tests still run.
+
+---
+
+## Making changes
+
+1. Fork the repository and create a branch from `main`.
+2. Make your changes with accompanying tests.
+3. Run the tests, lint and spell check (see below).
+4. Update the docs as [docs/README.md](docs/README.md) "Keeping them current" asks.
+5. Open a pull request against `main`.
+
+---
+
+## Code rules
+
+`tests/test_source_rules.py` enforces most of these:
+
+- `core/` is plain Python: no Home Assistant imports and no I/O, so every rule can be tested without HA.
+- Only `actuator.py` may move a valve and only `notifier.py` may send a message; `inputs.py` may read the forecast. Nothing else calls a service.
+- Code is English. Other languages are data: `translations/<lang>.json` for entities, `messages/<lang>.json` for sentences.
+- Every entity has a translation in every language.
+- No house-specific values in code: places, tariff, zone sizes, money, the tank and entity ids come from the options.
+- The version lives only in `manifest.json`, and `scripts/bump_version.py` writes it.
+- Test docstrings describe behaviour, not implementation. Remove dead code before opening a PR.
+
+---
+
+## Running CI checks locally
+
+All CI checks run automatically on every PR. You can run them locally before pushing:
+
+```bash
+uv run ruff check .                 # lint
+uv run codespell                    # spelling
+
+# Secret scanning (requires gitleaks installed separately)
+gitleaks detect --source . --config .gitleaks.toml
+```
+
+---
+
+## Pull request guidelines
+
+- Keep PRs focused: one logical change per PR.
+- Link any related issues in the PR description.
+- Fill in the pull request template fully.
+- All CI checks must pass before a PR can be merged.
+- PRs that introduce new behavior must include tests.
+
+---
+
+## Releases
+
+Versions are CalVer, `YYYY.M.N`, held only in `manifest.json`. The maintainer runs **Create Release PR**, which opens a "Bump version to X" pull request; merging it tags `vX` and publishes the release with the zip HACS installs. A pre-release on a branch is the next version plus `bK` (`2026.12.1b0`), so Home Assistant accepts it.

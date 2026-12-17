@@ -1,0 +1,14 @@
+# Gitleaks configuration
+# See https://github.com/gitleaks/gitleaks for documentation.
+#
+# To suppress a false positive on a specific line, add the following comment at
+# the end of the line:
+#   # gitleaks:allow
+#
+# To add a path-level allowlist entry, add an [allowlist] block with a 'paths' array of regexes.
+
+title = "sprink-o-matic gitleaks config"
+
+[extend]
+# Use the default ruleset shipped with Gitleaks.
+useDefault = true

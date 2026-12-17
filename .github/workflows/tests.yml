@@ -1,0 +1,43 @@
+name: Unit Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+
+      - name: Install dependencies
+        run: uv sync --frozen --group dev --group ha
+
+      - name: Run unit tests
+        run: |
+          mkdir -p results
+          uv run --frozen pytest -v --junitxml=results/junit.xml -o junit_family=legacy --cov=custom_components/sprink_o_matic --cov-report=xml:results/coverage.xml --cov-fail-under=90
+
+      - name: Publish test results
+        uses: EnricoMi/publish-unit-test-result-action@v2.26.0
+        if: always()
+        with:
+          files: results/junit.xml
+
+      - name: Upload results artifact
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: results/

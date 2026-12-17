@@ -1,0 +1,102 @@
+name: Bug Report
+description: Report a problem with the Sprink-O-Matic integration
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a bug. Please fill in the details below so we can reproduce and fix the issue.
+
+        > ⚠️ **GitHub issues are public.** Before you paste a diagnostics download, a trace or logs, remove your
+        > entity ids, your site's latitude and longitude, your tariff and anything else that identifies your home.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you submit
+      options:
+        - label: I have searched the existing issues and this is not a duplicate.
+          required: true
+
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version
+      description: Found in Settings → Devices & services → Sprink-O-Matic → the device.
+      placeholder: e.g. 2026.12.0
+    validations:
+      required: true
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: Found in Settings → System → About.
+      placeholder: e.g. 2026.12.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      description: The Sprink-O-Matic Mode select when it happened.
+      options:
+        - "Off"
+        - Dry run
+        - Live
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+      placeholder: Describe what happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: Describe what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+
+  - type: textarea
+    id: trace
+    attributes:
+      label: Trace
+      description: The `trace` attribute of the Tonight or Last night sensor (Developer tools → States), with private values removed.
+      render: json
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Settings → Devices & services → Sprink-O-Matic → ⋮ → Download diagnostics, with private values removed.
+      render: json
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Settings → System → Logs, filtered for `sprink_o_matic`.
+      render: text
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Any other information that may be relevant (controller, valves, weather station, tank).
