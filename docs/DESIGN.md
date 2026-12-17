@@ -267,6 +267,7 @@ All are for the owner unless marked.
 | Q-36 | Add `rain_factor` to the balance (how much rain reaches the roots)? | yes, default 1, only from suggestions | F-221, F-002 |
 | Q-37 | An external balance sensor replaces the model's deficit for its zone? | yes, with the model alongside for fallback | F-221 |
 | Q-38 | Require a state class on probe and external entities, so the simulator can replay them? | warn, don't require | F-221, F-217 |
+| Q-39 | Start with an observe-only phase (probes shown next to the model, nothing corrected) to validate the proposed thresholds? | yes, some weeks through rain and waterings | F-221 |
 
 ## Code vs docs disagreements
 
@@ -302,4 +303,4 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | 2026-12-17 | 0.6.0 was the last pre-public build. Public releases use CalVer (`YYYY.M.N`), from `2026.12.0`. |
 | 2026-12-17 | The user manual (`docs/manual/`). F-220 (the irrigation window of my choice) proposed, Q-14–Q-21; X-13. |
 | 2026-12-17 | D-25: the window may cross midnight and follow sunrise or sunset with offsets (owner). F-220 redesigned on it; Q-14–Q-16 settled, Q-21 superseded, Q-22–Q-26 added. |
-| 2026-12-17 | D-26: keep our own engine; the dryness source becomes a per-zone choice, and probes enhance the own calculation (owner). F-221 proposed, Q-27–Q-38. |
+| 2026-12-17 | D-26: keep our own engine; the dryness source becomes a per-zone choice, and probes enhance the own calculation (owner). F-221 proposed, Q-27–Q-39. |

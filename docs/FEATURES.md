@@ -1164,9 +1164,11 @@ A second window doesn't earn its place yet:
 - **Status:** Proposed. Decided by the owner (DESIGN.md D-26):
   - the own engine stays;
   - the dryness source is a per-zone choice;
-  - probes **enhance** the own calculation; they are neither only an on/off gate nor a wholesale replacement.
+  - probes **enhance** the own calculation ("we need to have the ability to support sensors like that to enhance our calculations"); they are neither only an on/off gate nor a wholesale replacement;
+  - the modes `model`, `gate`, `enhance` and `external` are one concept.
 
   The design below is not decided.
+- **The numbers are proposals, not evidence.** Every threshold and default in this entry is a proposed starting value, chosen by reasoning, not measured: the 12 h settling time, the reference hour, `wet_band` 1, `reset_mm` 2, `gain` 0.3, `max_nudge_mm` 2, the confidence bands (3 and 10 mm), the disagreement stop (8 mm for 3 days, resume under 4 mm), the placement flag (5 mm), the spike (10 points), the stuck test (24 h, 3 mm), the age limit (180 min), the event counts (2 soakings, 3 waterings), the soaking size (20 mm), and the learning bounds (0.2×–5×, 0.3–1.2). Each is to be checked against real probe data before it becomes a default (see "Phasing", step 0).
 
 #### What exists today (2026.12.0)
 - **One soil sensor per zone, as a gate only (F-006).**
@@ -1333,6 +1335,11 @@ Advanced values with defaults (not shown in the form): `settle_h` 12, the refere
 
 #### Phasing
 Each phase is usable alone:
+
+0. **Observe only.**
+   - Read the probes, convert them with the starting calibration, and show `probe_mm` next to `model_mm`, with the settled events logged.
+   - No corrections, no learning applied.
+   - Run for some weeks through rain and waterings. Use what it records to confirm or replace the proposed numbers above before phase 1 corrects anything.
 1. **Evidence and resets.**
    - The pipeline, several probes, the checks, fallback, reset to full, `external`, the gate.
    - The trace, the attributes, the alerts.
@@ -1373,4 +1380,4 @@ Each phase is usable alone:
   - The plan and the trace with probes.
   - The calibration store's migration.
   - An HA-side test with two probes and an external sensor.
-- **Decisions:** DESIGN.md D-26 (decided), Q-27–Q-38 (open).
+- **Decisions:** DESIGN.md D-26 (decided), Q-27–Q-39 (open).
