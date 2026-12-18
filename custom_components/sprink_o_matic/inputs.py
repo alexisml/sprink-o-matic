@@ -71,7 +71,7 @@ class Inputs:
         ts = self.settings.tank
         return night_mod.Snapshot(
             now=now, tank_available_l=tank_mod.available_l(t, now, ts), tank_filling=t.filling,
-            limit_min=self.number("device_limit"),
+            controller_limit_min=self.number("device_limit"),
             open_valves=frozenset(z.valve for z in self.settings.zones if self.on("valve", z.key)),
             wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number("gust", now=now),
             raining=self.on("raining"), pause_on=self.any_on("pause_while_on"),

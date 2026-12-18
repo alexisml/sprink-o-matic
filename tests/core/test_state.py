@@ -140,7 +140,7 @@ def test_if_watered_says_what_the_night_then_does(settings):
                               waits=dataclasses.replace(settings.waits, soak_min=30, soak_factor=2.5))
     s = dataclasses.replace(S.tank_full(S.new(big, NOW), big, NOW), deficits={"lawn": 9.4, "verge": 0.0})
     start = dt.datetime.combine(S.next_night(NOW, big), big.window.start, NOW.tzinfo)
-    p = S.plan(s, big, NOW, (start, start + dt.timedelta(hours=6)), S.Outlook(), limit_min=15)
+    p = S.plan(s, big, NOW, (start, start + dt.timedelta(hours=6)), S.Outlook())
     would = next(x for x in p.summary.trace.zones["lawn"] if x.check == "if_watered").inputs
     ran = [x for x in p.summary.passes if x.zone == "lawn"]
     assert would["pass_min"] == [x.minutes for x in ran]

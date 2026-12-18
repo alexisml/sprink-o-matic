@@ -61,7 +61,6 @@ Every hour (and after every choice you make) the next night is simulated: the sa
 Two things can make the plan differ from the night:
 
 - The plan assumes a calm night. Wind, rain and pause entities only show up in the real night.
-- When the controller's run limit is unknown, the plan assumes 15 minutes, while the night waits for the limit (DESIGN.md X-6).
 
 ### Restarts
 

@@ -223,20 +223,18 @@ class Outlook:
     soil: dict[str, float | None] = field(default_factory=dict)
 
 
-def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
-            limit_min: float | None = None) -> planner.Tonight:
+def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook) -> planner.Tonight:
     return planner.Tonight(night, dict(state.deficits), money(state, settings, night), care=state.care,
                            rain_known=state.rain_known, forecast_rain_mm=outlook.forecast_rain_mm,
                            soil=outlook.soil, skip=state.skip, paused=state.paused,
-                           flows=water.flows(settings, state.learned), extreme=state.extreme.on,
-                           limit_min=limit_min)
+                           flows=water.flows(settings, state.learned), extreme=state.extreme.on)
 
 
 def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt.datetime,
-                outlook: Outlook, limit_min: float | None = None) -> tuple[State, planner.Advice | None]:
+                outlook: Outlook) -> tuple[State, planner.Advice | None]:
     """The window opens: decide, and start the night in the current mode. The
     switch 'skip tonight' is spent once it has been read."""
-    t = tonight(state, settings, night, outlook, limit_min)
+    t = tonight(state, settings, night, outlook)
     verdicts, memory, advice = planner.decide(settings, t, state.memory)
     if state.mode is Mode.OFF:
         memory = state.memory            # a preview teaches the planner nothing
@@ -251,7 +249,7 @@ def next_night(now: dt.datetime, settings: Settings) -> dt.date:
 
 
 def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start: dt.datetime,
-             end: dt.datetime, tank: tank_mod.Tank, flows: dict, limit_min: float = 15,
+             end: dt.datetime, tank: tank_mod.Tank, flows: dict,
              wind=lambda _t: 0.0, inputs: tuple = ()) -> tuple[Summary, dt.datetime]:
     """A dry-run night minute by minute on the reckoned tank (the float's
     assumed refill and the house's draw), calm unless `wind` gives a mean
@@ -260,7 +258,7 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
     while ns.phase is not night_mod.Phase.DONE:
         tank = tank_mod.assume_fill(tank, now, 1, settings.tank)
         snap = night_mod.Snapshot(now=now, tank_available_l=tank_mod.available_l(tank, now, settings.tank),
-                                  limit_min=limit_min, tank_filling=tank.filling, wind_mean_kmh=wind(now),
+                                  tank_filling=tank.filling, wind_mean_kmh=wind(now),
                                   gust_kmh=0.0)
         ns, acts = night_mod.step(ns, snap, settings, Mode.DRY_RUN, flows)
         for a in acts:
@@ -273,14 +271,14 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
 
 
 def plan(state: State, settings: Settings, now: dt.datetime, window: tuple[dt.datetime, dt.datetime],
-         outlook: Outlook, limit_min: float | None = None) -> Plan:
+         outlook: Outlook) -> Plan:
     """What the next night would do if it began now: the planner's verdicts
     (its memory untouched) run through `simulate` on today's tank, calm."""
     start, end = window
-    t = tonight(state, settings, start.date(), outlook, limit_min or 15)
+    t = tonight(state, settings, start.date(), outlook)
     verdicts, _, _ = planner.decide(settings, t, state.memory)
     summary, _ = simulate(settings, verdicts, start=start, end=end, tank=state.tank,
-                          flows=water.flows(settings, state.learned), limit_min=limit_min or 15,
+                          flows=water.flows(settings, state.learned),
                           inputs=planner.inputs(settings, t, verdicts))
     m = money(state, settings, start.date())
     litres = sum(summary.delivered_l.values()) / 1000

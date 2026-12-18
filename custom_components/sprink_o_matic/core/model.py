@@ -122,6 +122,21 @@ class TankSettings:
     fill_lpm: float | None = None
 
 
+# Our own run maximum (D-42, F-204's block maximum). The default for a new install (Q-58) and the
+# value an install made before it gets on update (Q-95) are both proposed, not decided: they live
+# here and nowhere else.
+BLOCK_MAX_DEFAULT_MIN = 15.0
+BLOCK_MAX_MOST_MIN = 120.0
+
+
+def block_max_on_update(controller_limit_min: float | None, run_min: float) -> float:
+    """An install made before the run maximum keeps its runs: the controller's limit less a minute,
+    as each run was until now; the default when the limit can't be read."""
+    if controller_limit_min is None:
+        return BLOCK_MAX_DEFAULT_MIN
+    return min(max(controller_limit_min - 1, run_min), BLOCK_MAX_MOST_MIN)
+
+
 @dataclass(frozen=True)
 class Waits:
     """Night delays and skips. Wind is on the station's own scale (km/h).
@@ -138,12 +153,22 @@ class Waits:
     # what the pass drew would take; the tank wait still checks the tank itself.
     soak_min: float = 30.0           # minutes (0 = no minimum)
     soak_factor: float = 0.0         # x the pass's minutes (0 = off)
+    # The longest a valve stays open in one pass. The controller's own limit is information only;
+    # set this under it, or the controller may cut a pass short.
+    block_max_min: float = BLOCK_MAX_DEFAULT_MIN
 
     def __post_init__(self):
+        if not self.run_min <= self.block_max_min <= BLOCK_MAX_MOST_MIN:
+            raise ValueError(f"waits.block_max_min: {self.block_max_min} is not between waits.run_min "
+                             f"({self.run_min:g}) and {BLOCK_MAX_MOST_MIN:g} minutes")
         if not 0 <= self.soak_min <= 120:
             raise ValueError(f"waits.soak_min: {self.soak_min} is not between 0 and 120 minutes")
         if not 0 <= self.soak_factor <= 10:
             raise ValueError(f"waits.soak_factor: {self.soak_factor} is not between 0 and 10")
+
+    def cut_short_by(self, controller_limit_min: float | None) -> bool:
+        """The controller stops a run before one of our passes would end (a minute's margin)."""
+        return controller_limit_min is not None and self.block_max_min > controller_limit_min - 1
 
     def pause_after(self, minutes: float) -> tuple[float, str]:
         """The pause after a pass of `minutes`, and what set it."""

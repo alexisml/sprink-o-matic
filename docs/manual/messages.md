@@ -97,7 +97,7 @@ Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-n
 | `hold` | waiting while in use | A "wait while on" entity is on. | [F-038](../features/passes-and-safety.md#f-038-wait-while-in-use) |
 | `rain` | raining | The "raining now" sensor is on. | [F-036](../features/passes-and-safety.md#f-036-raining-now) |
 | `wind` | wind | Wind or gust over its limit, or unknown. | [F-035](../features/passes-and-safety.md#f-035-wind) |
-| `no_limit` | controller limit unknown | The controller's run limit has no value. | [F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown) |
+| `no_limit` | controller limit unknown | Only in a night kept from an earlier version: this wait no longer exists. | [F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown) |
 | `tank` | tank refilling | The tank above its reserve doesn't hold the next pass. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
 
 ## Why a night stopped

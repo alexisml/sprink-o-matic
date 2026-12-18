@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
-from .const import DEFAULTS_FILE, DOMAIN, NAME
+from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import codec, input_table
 from .core.model import Settings
 
@@ -103,6 +103,7 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
     """Created in Off: there is no way to create it in another mode."""
 
     VERSION = 1
+    MINOR_VERSION = ENTRY_MINOR_VERSION
 
     def __init__(self) -> None:
         self.settings, self.entities, self.zone_keys = {}, {}, []

@@ -218,3 +218,15 @@ async def test_a_raining_flag_on_and_quiet_still_holds_the_night(hass: HomeAssis
     await minutes(hass, freezer, 66 + 60)                              # an hour into the window
     n = entry.runtime_data.state.night
     assert n.phase is night_mod.Phase.WAITING and n.reason == "rain" and not n.passes
+
+
+async def test_the_plans_soil_reading_ages_from_now_not_from_the_night(hass: HomeAssistant, house, freezer):
+    """The plan is worked out during the day for a night hours away: a probe that reported a minute ago
+    is fresh, though the night starts more than 3 hours later."""
+    entry, _, _ = house
+    rt = entry.runtime_data
+    rt.entities["zones"]["lawn"]["soil"] = "sensor.soil_1"
+    hass.states.async_set("sensor.soil_1", "31")
+    now = dt_util.now()
+    outlook = await rt.async_outlook(now + dt.timedelta(hours=5), now)
+    assert outlook.soil["lawn"] == 31

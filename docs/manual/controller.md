@@ -4,16 +4,16 @@ Sprink-O-Matic never changes your irrigation controller. It reads it, and works 
 
 ## The per-run limit
 
-Most controllers cap how long a single run may last. Give that limit to Sprink-O-Matic as a **number entity, in minutes** (the "Controller's run limit" field of [the Inputs step](setup.md#step-2-inputs)).
+Most controllers cap how long a single run may last. Sprink-O-Matic doesn't need that limit: **each pass is at most its own run maximum**, the setting `waits.block_max_min` ([setup](setup.md#waits-when-the-night-waits), [F-030](../features/passes-and-safety.md#f-030-passes)). A new install starts at 15 minutes.
 
-- **Each pass is at most the limit minus one minute** ([F-030](../features/passes-and-safety.md#f-030-passes)). With a 15-minute limit, passes are at most 14 minutes.
+- **Keep the controller's limit at least a minute above the run maximum,** or the controller may close a valve before the pass ends. With a 14-minute run maximum, a 15-minute controller limit is enough.
+- **Give the limit as a number entity, if your controller has one** (the "Controller's run limit" field of [the Inputs step](setup.md#step-2-inputs)). It is information only: when it would cut a pass short, an alert says so. Unset or unavailable, it changes nothing.
 - A zone that needs more than one pass gets several, each followed by the soak pause ([F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass)).
-- **When the limit has no value** (no entity set, or it is unavailable), the night waits, "controller limit unknown" ([F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown)). With no limit for the whole night, the night ends "the window closed with water still owed".
-- **The plan assumes 15 minutes** when the limit is unknown, so it may show passes the night won't run (DESIGN.md X-6).
+- **Updating from an earlier version:** passes used to be the controller's limit less a minute. On update, the run maximum is set once to exactly that, so your passes keep their length; if the limit can't be read within 15 minutes of start-up, it is set to 15. You can change it in the settings afterwards.
 
-Blocks of continuous watering are decided, not built ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [explained here](blocks.md)). With them, a run is bounded by Sprink-O-Matic's own block maximum, and the controller's limit is no longer read or needed. If your controller has a limit of its own, keep it above the block maximum.
+Blocks of continuous watering are decided, not built ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [explained here](blocks.md)). With them, the same run maximum bounds a whole block.
 
-Raising the controller's limit gives longer, fewer passes. Lowering it gives shorter, more frequent ones. Nothing needs changing on the Sprink-O-Matic side; it reads the new value at the next step.
+A longer run maximum gives longer, fewer passes; a shorter one gives shorter, more frequent ones. Change `waits.block_max_min`, and the controller's limit with it if needed.
 
 ## Daily limits
 

@@ -52,7 +52,7 @@ EN: dict[str, str] = {
     "wait.wind": "wind",
     "wait.tank": "tank refilling",
     "wait.soak": "soaking in after a pass",
-    "wait.no_limit": "controller limit unknown",
+    "wait.no_limit": "controller limit unknown",     # nights kept from before 1b; no longer a wait
     # last night
     "last_night.text": "{dry_run}{zones}.{waits}{stopped}",
     "plan.text": "{off}Plan for tonight (as of {at}): {zones}{cost}",
@@ -76,6 +76,8 @@ EN: dict[str, str] = {
     "advice.pause": "At {split} the budget doesn't reach for {zone}. Pause {pause}? It frees about {litres} L.",
     # alerts
     "alert.rain_unknown": "No rain data for more than 2 of the last 24 hours: no automatic watering tonight.",
+    "alert.controller_limit": ("The controller stops a run after {limit} min, too soon for passes of up to "
+                               "{block_max} min: keep waits.block_max_min at least a minute under its limit."),
     "alert.station_gaps": "The weather station is missing data: {hours} of the last 24 hours use the month's normal.",
     # restart
     "restart.live": "Sprink-O-Matic restarted in Live mode: tonight's watering will run as planned.",

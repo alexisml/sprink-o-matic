@@ -88,8 +88,8 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 
 | Check | `out` | Says |
 |---|---|---|
-| `pass` | `run` | A pass: zone, minutes, litres, and what set its length (`owed`, `device_limit`, `tank` or `window`). |
-| `soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `no_limit`, `tank` | `wait` | A wait began. One step per stretch of the same wait, not one per minute. `says` also lists any other wait that would have held it. |
+| `pass` | `run` | A pass: zone, minutes, litres, and what set its length (`owed`, `block_max`, `tank` or `window`); its inputs give the run maximum and, if set, the controller's limit. |
+| `soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank` | `wait` | A wait began. One step per stretch of the same wait, not one per minute. `says` also lists any other wait that would have held it. |
 | `pause` | `stop` | A "pause while on" entity cut a running pass. |
 | `remainder` | `stop` | What a zone still owes is under a minimum pass: that zone is done. |
 | `no_flow` | `stop` | A zone with no flow is dropped for tonight. |

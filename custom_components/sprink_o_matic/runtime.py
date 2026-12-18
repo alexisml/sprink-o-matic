@@ -31,7 +31,7 @@ from .core import budget, codec, input_table, messages, report, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
-from .core.model import Mode, Settings
+from .core.model import Mode, Settings, block_max_on_update
 from .inputs import Inputs
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,12 +39,14 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 SAVE_DELAY_S = 10
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
+BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
 
 
 
 class Runtime:
     def __init__(self, hass: HomeAssistant, entry_id: str, options: dict, version: str | None = None) -> None:
         self.hass = hass
+        self.entry_id = entry_id
         self.version = version                 # manifest.json's, shown on the device
         self.settings = Settings.from_dict(options["settings"])
         self.entities: dict[str, Any] = options["entities"]
@@ -72,6 +74,7 @@ class Runtime:
             self.state = dataclasses.replace(self.state, mode=Mode.OFF)
         if self.state.mode is Mode.LIVE:
             self.log(Message("restart.live"))          # B4 sends it through the notifier
+        self._watch_block_max()
         await self.async_hourly()
         await self.async_refresh_plan()
         w = self.settings.window.start
@@ -206,8 +209,7 @@ class Runtime:
         """Tonight's verdicts, in the logbook. In Off they are shown and nothing is owed."""
         now = now.astimezone(self.tz)
         new, _advice = S.begin_night(self.state, self.settings, now.date(), self.window(now.date())[1],
-                                     await self.async_outlook(now),
-                                     self.inputs.number("device_limit"))
+                                     await self.async_outlook(now, now))
         for z in self.settings.zones:
             if z.key in new.night.reasons:
                 self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
@@ -225,18 +227,18 @@ class Runtime:
         try:
             now = dt_util.now(self.tz)
             window = self.window(S.next_night(now, self.settings))
-            outlook = await self.async_outlook(window[0])
-            plan = S.plan(self.state, self.settings, now, window, outlook,
-                          self.inputs.number("device_limit"))
+            outlook = await self.async_outlook(window[0], now)
+            plan = S.plan(self.state, self.settings, now, window, outlook)
         except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
             _LOGGER.exception("tonight's plan failed; it is tried again next hour")
             return
         self.update(dataclasses.replace(self.state, plan=plan))
 
-    async def async_outlook(self, now: dt.datetime) -> S.Outlook:
-        """The forecast's next 48 h and the soil now."""
-        soil = {z.key: self.inputs.number("soil", z.key) for z in self.settings.zones}
-        return S.Outlook(forecast_rain_mm=await self.inputs.rain_ahead(now), soil=soil)
+    async def async_outlook(self, start: dt.datetime, now: dt.datetime) -> S.Outlook:
+        """The forecast's 48 h from the night's `start`, and the soil as it is `now` (its age counts
+        from now, not from a night that hasn't begun)."""
+        soil = {z.key: self.inputs.number("soil", z.key, now=now) for z in self.settings.zones}
+        return S.Outlook(forecast_rain_mm=await self.inputs.rain_ahead(start), soil=soil)
 
     # ---- valve runs -----------------------------------------------------------------------------
 
@@ -273,7 +275,51 @@ class Runtime:
             return self.text(Message("alert.rain_unknown"))
         if len(self.state.filled_hours) > 6:
             return self.text(Message("alert.station_gaps", {"hours": len(self.state.filled_hours)}))
+        if self.settings.waits.cut_short_by(limit := self.inputs.number("device_limit")):
+            return self.text(Message("alert.controller_limit", {
+                "limit": f"{limit:g}", "block_max": f"{self.settings.waits.block_max_min:g}"}))
         return None
+
+    # ---- an install made before the run maximum (D-42, Q-95) ------------------------------------
+
+    def _watch_block_max(self) -> None:
+        """Give an install made before the run maximum its value once: the controller's limit less a
+        minute when it can be read. At start-up the controller's entities often aren't there yet, so
+        wait for its limit to report, up to BLOCK_MAX_WAIT_S; then the default."""
+        if self._settle_block_max(final=not self.entities.get("device_limit")):
+            return
+        self._unsub += [
+            async_track_state_change_event(self.hass, [self.entities["device_limit"]], self._block_max_reported),
+            async_call_later(self.hass, BLOCK_MAX_WAIT_S, self._block_max_waited),
+        ]
+
+    @callback
+    def _block_max_reported(self, _event: Event[EventStateChangedData]) -> None:
+        self._settle_block_max()
+
+    @callback
+    def _block_max_waited(self, _now: dt.datetime) -> None:
+        self._settle_block_max(final=True)
+
+    @callback
+    def _settle_block_max(self, final: bool = False) -> bool:
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry.minor_version >= const.ENTRY_MINOR_VERSION:
+            return True
+        settings = dict(entry.options["settings"])
+        waits = dict(settings.get("waits") or {})
+        if "block_max_min" not in waits:
+            limit = self.inputs.number("device_limit")
+            if limit is None and not final:
+                return False
+            waits["block_max_min"] = block_max_on_update(limit, self.settings.waits.run_min)
+            _LOGGER.info("run maximum set to %g min (controller limit %s)", waits["block_max_min"], limit)
+        settings["waits"] = waits
+        self.hass.config_entries.async_update_entry(entry, options={**entry.options, "settings": settings},
+                                                    minor_version=const.ENTRY_MINOR_VERSION)
+        self.settings = self.inputs.settings = Settings.from_dict(settings)
+        self.hass.async_create_task(self.async_refresh_plan())
+        return True
 
 
 def _load_table(language: str) -> dict[str, str]:

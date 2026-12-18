@@ -31,7 +31,7 @@ The hourly balance reads the recorder's **hourly statistics**, not the live stat
 **An irrigation controller in Home Assistant**, with:
 
 - **One switch per zone** that is on while that zone's valve is open. Sprink-O-Matic only *reads* these switches in this release.
-- **Its per-run limit as a number entity**, in minutes (the longest a single run may last). Without it the night waits all night ([F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown)). See [Your controller's limits](controller.md).
+- **Optionally, its per-run limit as a number entity**, in minutes (the longest a single run may last). Sprink-O-Matic doesn't need it; it is used only to warn you when it would cut a pass short. See [Your controller's limits](controller.md).
 - Optional: a "controller online" binary sensor, a "valve stuck" binary sensor, "daily limit reached" binary sensors, and a "last run minutes" sensor per zone.
 
 **A flow figure for each zone.** In this release a zone waters only with an *estimated* flow (`estimate_lpm`, litres per minute) in its settings. Water meters are read but not yet used, so a zone that relies on a meter never waters ([F-021](../features/watering.md#f-021-flow-sources)). A bucket and a stopwatch at the end of a hose, or the controller's own flow figure, is enough to start.

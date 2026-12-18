@@ -67,9 +67,11 @@ It clears by itself once 22 of the last 24 hours have a rain figure.
 - The entities report in **m/s or mph**: the wait compares their state with `waits.wind_mean_kmh` and `waits.gust_kmh` as plain numbers. Use entities in km/h, or set the limits in your entities' unit.
 - Or it was really windy: raise the limits if your sprinklers cope.
 
-### The night waits "controller limit unknown"
+### Alert: "The controller stops a run after … min"
 
-The **Controller's run limit** field is empty, or that entity is unavailable. See [Your controller's limits](controller.md).
+Your controller's own run limit isn't at least a minute above the run maximum, `waits.block_max_min`, so the controller may close a valve before a pass ends. Raise the controller's limit, or lower `waits.block_max_min` in the settings. See [Your controller's limits](controller.md).
+
+A night kept from an earlier version may still show a wait "controller limit unknown"; that wait no longer exists.
 
 ### The night waits "tank refilling" all night
 

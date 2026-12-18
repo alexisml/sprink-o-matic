@@ -57,6 +57,7 @@
   "budget.tail": "Cuidado: {care}. Últimos 12 meses: {spent_12} de {year}.",
   "advice.pause": "Con {split} no alcanza para {zone}. ¿Pausar {pause}? Libera unos {litres} L.",
   "alert.rain_unknown": "Sin datos de lluvia más de 2 de las últimas 24 horas: esta noche no riega solo.",
+  "alert.controller_limit": "El controlador corta un riego a los {limit} min, muy pronto para pasadas de hasta {block_max} min: dejá waits.block_max_min al menos un minuto por debajo de su límite.",
   "alert.station_gaps": "A la estación le faltan datos: {hours} de las últimas 24 horas usan el valor normal del mes.",
   "restart.live": "Sprink-O-Matic se reinició en modo Real: el riego de esta noche sigue como estaba previsto.",
   "month.1": "enero", "month.2": "febrero", "month.3": "marzo", "month.4": "abril",

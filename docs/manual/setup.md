@@ -186,6 +186,7 @@ Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you 
 | `pause_hold_min` | After the last "pause while on" entity turns off, wait this long more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). | min | 10 |
 | `forecast_skip_mm` | A zone waits for forecast rain of at least this much in the next 48 hours (and at least half its deficit) ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | mm | 2 |
 | `forecast_max_holds` | …but waits at most this many nights in a row. | nights | 2 |
+| `block_max_min` | The longest a valve stays open in one pass. Between `run_min` and 120. Keep your controller's own limit at least a minute above it ([F-030](../features/passes-and-safety.md#f-030-passes), [Your controller's limits](controller.md)). An install updated from an earlier version gets its controller's limit less a minute. | min | 15 |
 | `run_min` | The shortest pass worth running. A remainder shorter than this is dropped, rather than starting the pump for it ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). | min | 3 |
 | `soak_min` | The pause after every pass, so the water soaks in. Between 0 and 120. | min | 30 |
 | `soak_factor` | Or a pause this many times the pass's length, if longer. Between 0 and 10; 0 = off ([F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass)). | × | 0 |
@@ -233,7 +234,7 @@ Some measurements are read as they are now, every minute: wind, gust and soil mo
 | Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). Unknown or unavailable counts as online. |
 | A valve didn't close | binary_sensor | No | On stops the night. Unknown or unavailable counts as off. |
 | Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown or unavailable counts as off. |
-| Controller's run limit (minutes) | number | Yes, to run a night | The longest single run the controller allows. See [Your controller's limits](controller.md). |
+| Controller's run limit (minutes) | number | No | Information only: the longest single run the controller allows. When it isn't at least a minute above `waits.block_max_min`, an alert warns that the controller may cut a pass short. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
 

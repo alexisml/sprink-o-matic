@@ -161,7 +161,7 @@ ALL = ["paused", "skip_tonight", "deficit", "rain_known", "pace", "due", "last_n
 
 
 def test_every_check_is_shown_and_the_deciding_one_marked(settings):
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 3.0}, forecast_rain_mm=1.0, limit_min=15)
+    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 3.0}, forecast_rain_mm=1.0)
     for zone in ("lawn", "verge"):
         assert [c for c, _ in checks(v[zone])] == ALL                       # never short-circuited
     verge = dict(checks(v["verge"]))
@@ -171,7 +171,7 @@ def test_every_check_is_shown_and_the_deciding_one_marked(settings):
                         "(the month's normal ET x kc)")
     would = next(s for s in v["verge"].trace if s.check == "if_watered")
     assert would.text.startswith("would be: 1,000 L in 3 passes (14 + 14 + 12 min), about 40 min of night")
-    v2, _, _ = decide(settings, {"lawn": 12.0, "verge": 5.35}, forecast_rain_mm=1.0, limit_min=15)
+    v2, _, _ = decide(settings, {"lawn": 12.0, "verge": 5.35}, forecast_rain_mm=1.0)
     would = next(s for s in v2["verge"].trace if s.check == "if_watered")
     assert would.text.startswith("would be: 1,050 L in 3 passes (14 + 14 + 14 min), about 42 min of night")
     assert "the last 20 L is under a 3-min pass and is dropped" in would.text

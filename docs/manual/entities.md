@@ -27,7 +27,7 @@ In the ids below, `<zone>` is the zone's `key` from the settings (for example `l
 | `refilling` | A night is waiting for the tank. |
 | `done` | Tonight's night has ended. |
 
-Attribute `reason`: while waiting, the wait's name (`soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `no_limit`). While watering, the zone's key. Once done, the stop's name if it stopped early (see [the stop reasons](messages.md#why-a-night-stopped)).
+Attribute `reason`: while waiting, the wait's name (`soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`). While watering, the zone's key. Once done, the stop's name if it stopped early (see [the stop reasons](messages.md#why-a-night-stopped)).
 
 ### `sensor.sprink_o_matic_summary` (Tonight)
 

@@ -51,7 +51,6 @@ class Wait(enum.StrEnum):
     RAIN = "rain"
     WIND = "wind"
     TANK = "tank"
-    NO_LIMIT = "no_limit"
 
 
 class Stop(enum.StrEnum):
@@ -184,7 +183,7 @@ class Snapshot:
 
     now: dt.datetime
     tank_available_l: float
-    limit_min: float | None                  # the controller's per-run limit
+    controller_limit_min: float | None = None  # the controller's own per-run limit: information only
     tank_filling: bool = False               # a refill is under way: wait for a whole pass
     open_valves: frozenset[int] = frozenset()
     wind_mean_kmh: float | None = None       # 10-min mean; None = unknown = windy
@@ -321,8 +320,6 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
          f"(limit {num(w.gust_kmh)})",
          {"wind_kmh": snap.wind_mean_kmh, "wind_limit_kmh": w.wind_mean_kmh,
           "gust_kmh": snap.gust_kmh, "gust_limit_kmh": w.gust_kmh}),
-        (Wait.NO_LIMIT, not snap.limit_min, "the controller's per-run limit is known",
-         "the controller's per-run limit is unknown", {"limit_min": snap.limit_min}),
     )
     on = [c for c in checks if c[1]]
     if not on:
@@ -342,7 +339,7 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
         return _drop(state, zone.key, Message("night.drop_no_flow", {"zone": zone.name}),
                      tstep("no_flow", "stop", "a flow is known", f"{zone.key} dropped", snap.now,
                            text=f"{zone.name}: no flow known, dropped for tonight"))
-    by_limit = (snap.limit_min - 1) * flow.lpm
+    by_limit = s.waits.block_max_min * flow.lpm
     full_run = min(owed, by_limit)
     tank = dict(tank_l=snap.tank_available_l, filling=snap.tank_filling)
     if snap.tank_available_l < full_run:
@@ -357,7 +354,7 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
     room = (state.window_end - snap.now).total_seconds() / 60 - WINDOW_MARGIN_MIN
     minutes = math.floor(min(full_run / flow.lpm, room) + 1e-9)
     bound = ("window" if room * flow.lpm < full_run else "tank" if full_run < min(owed, by_limit)
-             else "owed" if owed <= by_limit else "device_limit")
+             else "owed" if owed <= by_limit else "block_max")
     if minutes < min_run:
         return _finish(state, Stop.NO_TIME, snap.now, f"a pass of at least {min_run} min fits before the window ends",
                        room_min=room)
@@ -365,13 +362,14 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
     text = Message("night.open_dry_run" if state.dry_run else "night.open",
                    {"zone": zone.name, "valve": zone.valve, "minutes": minutes,
                     "litres": f"{minutes * flow.lpm:.0f}", "estimated": suffix_estimated(flow.estimated)})
-    run = tstep("pass", "run", "minutes = owed / flow, at most the device limit - 1, the tank (above reserve) "
+    run = tstep("pass", "run", "minutes = owed / flow, at most the run maximum, the tank (above reserve) "
                 "and the window", f"{zone.key} {minutes} min, {minutes * flow.lpm:.0f} L (set by {bound})", snap.now,
                 text=f"{zone.name}: {minutes} min, {minutes * flow.lpm:.0f} L at {num(flow.lpm)} L/min, set by "
-                     f"{bound} (owed {owed:.0f} L, device limit {num(snap.limit_min)} min, tank "
+                     f"{bound} (owed {owed:.0f} L, run maximum {num(s.waits.block_max_min)} min, tank "
                      f"{snap.tank_available_l:.0f} L, {room:.0f} min of window left)",
                 owed_l=owed, flow_lpm=flow.lpm, source="estimate" if flow.estimated else "meter",
-                limit_min=snap.limit_min, room_min=room, **tank)
+                block_max_min=s.waits.block_max_min, controller_limit_min=snap.controller_limit_min,
+                room_min=room, **tank)
     state = dataclasses.replace(state, watering=w, phase=Phase.WATERING, reason=zone.key,
                                 estimated=state.estimated or flow.estimated, trace=state.trace.add(run))
     return state, [Open(zone.key, zone.valve, minutes, state.dry_run), Log(text)]

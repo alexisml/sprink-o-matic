@@ -43,7 +43,7 @@
           "device_online": "Opcional. Prendido mientras se puede llegar al controlador: 5 minutos fuera de línea detienen la noche. Sin él, o si no está disponible, el controlador cuenta como en línea.",
           "valve_stuck": "Opcional. Prendido cuando una válvula no cerró: la noche se detiene. Sin él, o si no está disponible, ninguna válvula cuenta como trabada.",
           "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene. Sin ellos, o si no están disponibles, ningún límite cuenta como alcanzado.",
-          "device_limit": "Necesario en esta versión: el límite propio del controlador para un riego, en minutos. Cada riego queda 1 minuto por debajo. Sin él, la noche espera y nunca riega.",
+          "device_limit": "Opcional, solo informativo: el límite propio del controlador para un riego, en minutos. Cada pasada dura como máximo el máximo por pasada (waits.block_max_min en la configuración). Poné el límite del controlador al menos 1 minuto por encima; si no, una alerta avisa que el controlador puede cortar una pasada.",
           "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
           "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene."
         }
@@ -114,7 +114,7 @@
           "device_online": "Opcional. Prendido mientras se puede llegar al controlador: 5 minutos fuera de línea detienen la noche. Sin él, o si no está disponible, el controlador cuenta como en línea.",
           "valve_stuck": "Opcional. Prendido cuando una válvula no cerró: la noche se detiene. Sin él, o si no está disponible, ninguna válvula cuenta como trabada.",
           "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene. Sin ellos, o si no están disponibles, ningún límite cuenta como alcanzado.",
-          "device_limit": "Necesario en esta versión: el límite propio del controlador para un riego, en minutos. Cada riego queda 1 minuto por debajo. Sin él, la noche espera y nunca riega.",
+          "device_limit": "Opcional, solo informativo: el límite propio del controlador para un riego, en minutos. Cada pasada dura como máximo el máximo por pasada (waits.block_max_min en la configuración). Poné el límite del controlador al menos 1 minuto por encima; si no, una alerta avisa que el controlador puede cortar una pasada.",
           "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
           "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene."
         }

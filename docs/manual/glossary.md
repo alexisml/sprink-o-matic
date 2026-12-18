@@ -46,7 +46,7 @@
 
 **Off.** The mode that keeps the books and shows verdicts, but never runs a night.
 
-**Pass.** One run of one zone, at most the controller's run limit less a minute.
+**Pass.** One run of one zone, at most the run maximum (`waits.block_max_min`).
 
 **Phase.** What the night is doing now: idle, waiting, watering, refilling or done.
 

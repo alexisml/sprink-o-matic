@@ -14,6 +14,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - The block maximum is what bounds a run; the controller's own limit is not read or required (D-42). The owner's words: "you set it. But on our integration side. We don't know about a limit in the controller. It's just aux logic on the integration side."
 - **Today (2026.12.0):** there are no blocks and no zones chained in one go.
   - A pass is one valve, at most the controller's per-run limit minus 1 minute (F-030); no setting of the integration limits it.
+  - **Built, not released:** the setting `waits.block_max_min` bounds each pass instead (F-030), with the default and the update rule below; the controller's limit is information only. Blocks themselves are not built: each pass is still a block of its own.
   - After **every** pass of any zone comes the soak, one clock for the whole night (`soak_until` in `core/night.py`), so every pass is a block of its own (F-033).
   - A zone runs until it has all it is owed, then the next zone in the settings' list (F-031); zones never alternate.
   - The night steps once a minute (at second 30), and passes are whole minutes, so a wait in seconds can't be timed today.
@@ -39,13 +40,13 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - **One zone at a time** (F-031) still holds: the next valve opens only once the previous one has closed (in Live, reported closed, F-052), and then the gap (Q-66).
   - **The controller's own delays:** many controllers have their own pause between zones or a pump or master-valve delay. The gap must be at least that long, or the controller may queue or refuse the next zone. The gap's help text says so (Q-67).
   - **The pump's run-on** (for the gap's help text): many pumps keep running for some seconds after a valve closes. A gap shorter than that keeps the pump running through the zone change; a longer one lets it stop and start again.
-  - **The controller's own limit (decided, D-42):** if the controller has one, it is the owner's to set at or above the block maximum. Nothing is refused, and runs are not shortened to it (Q-57, settled). **Proposed:** the help text says "at least 1 minute above", and when the optional `device_limit` input is set and lower than the block maximum plus 1 minute, saving the options shows a warning.
+  - **The controller's own limit (decided, D-42):** if the controller has one, it is the owner's to set at or above the block maximum. Nothing is refused, and runs are not shortened to it (Q-57, settled). **Proposed:** the help text says "at least 1 minute above", and when the optional `device_limit` input is set and lower than the block maximum plus 1 minute, saving the options shows a warning. **Built instead, not released:** the same rule turns on the integration's alert (`alert.controller_limit`) while it holds, since the controller's limit can change after saving; a warning when saving can come with the form fields (F-226).
 - **Settings (proposed names):** `waits.block_max_min` (minutes; proposed default 15, Q-58), `waits.zone_gap_s` (seconds; decided default 30). `waits.pass_max_min`, proposed earlier for a per-valve maximum, is replaced by `waits.block_max_min`.
 - **Why 15 minutes (proposed):**
   - The earlier proposal, "none: the controller's limit minus 1, as today", needs a controller limit, which is no longer read (D-42). With no number at all, nothing would bound a run.
   - 15 minutes is a usual cycle length in cycle-and-soak advice for lawns, short enough to limit runoff on heavier soils and a pump's long runs, and the length the examples here already use.
   - It is a starting value: each install should set its own (D-20).
-  - **Existing installs on update:** the block maximum is set to the controller's limit minus 1 minute when that limit can be read at the update, so runs keep their length; otherwise 15 (Q-95).
+  - **Existing installs on update:** the block maximum is set to the controller's limit minus 1 minute when that limit can be read at the update, so runs keep their length; otherwise 15 (Q-95). **Built, not released:** at start-up the controller's entities often aren't there yet, so it waits up to 15 minutes for the limit to report, then takes 15; once set, it is stored with the settings and never changed again.
 - **Shows in (proposed):**
   - the plan and the Last night sensor: a table of blocks, each with its runs (zone, minutes, litres) and gaps, and the long wait after it with what set it;
   - the trace: a `block` step (its length and what set it: block maximum / owed / tank / window), a `run` step per zone in it, a `gap` step, then `soak` as today;
@@ -60,8 +61,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - `test_a_tail_under_the_shortest_run_ends_the_block`
   - `test_a_controller_limit_does_not_cap_a_run`
   - `test_a_run_the_controller_ends_early_is_booked_and_the_block_goes_on`
-  - `test_the_block_maximum_defaults_to_15_minutes`
-  - `test_an_update_sets_the_block_maximum_from_the_controller_limit`
+  - built: `core/test_run_limit.py::test_a_new_install_gets_15_minutes`, `::test_an_updated_install_keeps_its_runs`; `ha/test_run_limit.py`
   - `test_a_block_waits_for_the_tank_to_hold_all_of_it`
   - `test_wind_at_a_zone_change_ends_the_block`
   - `test_the_gap_is_timed_in_seconds`

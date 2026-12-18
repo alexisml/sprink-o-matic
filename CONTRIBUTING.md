@@ -33,7 +33,7 @@ uv sync --group dev --group ha
 uv run pytest                       # everything
 ```
 
-The `ha` group brings Home Assistant for the HA-side tests. Without it, those skip and the core tests still run.
+The `ha` group brings Home Assistant for the HA-side tests. **The full run, the one CI does, needs it:** without it, `uv run pytest` passes but skips every HA-side test, so a change to the HA layer looks green when it isn't. Sync with `--group ha` before you trust a run, and check that no tests were skipped.
 
 ---
 

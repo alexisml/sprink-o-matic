@@ -10,7 +10,7 @@ To try it safely: set it up, watch the deficits and the plans, and run dry-run n
 No. It reads your Home Assistant entities and the recorder. The forecast comes from your weather entity, through Home Assistant.
 
 **Which controllers does it work with?**
-Any whose zones appear in Home Assistant as switches that are on while the valve is open, with the per-run limit as a number entity. See [Your controller's limits](controller.md).
+Any whose zones appear in Home Assistant as switches that are on while the valve is open, optionally with their per-run limit as a number entity. See [Your controller's limits](controller.md).
 
 **How many zones can I have?**
 The code sets no limit. Zones water one at a time, in the order you list them, so many zones need a long window.

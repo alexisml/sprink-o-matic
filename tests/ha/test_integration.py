@@ -58,6 +58,7 @@ async def test_config_flow_prefills_from_the_defaults_file(hass: HomeAssistant, 
         await hass.config_entries.async_unload(r["result"].entry_id)
     assert r["type"] is FlowResultType.CREATE_ENTRY
     assert r["options"] == {"settings": options["settings"], "entities": ENTITIES}
+    assert r["result"].minor_version == 2                  # a new install needs no update step
 
 
 async def test_entities_land_off_with_english_ids(hass: HomeAssistant, options):
