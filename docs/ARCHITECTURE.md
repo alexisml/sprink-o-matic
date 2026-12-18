@@ -63,7 +63,7 @@ flowchart LR
 | `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering (with overspray). |
 | `water.py` | Where a zone's flow comes from (zone meter, supply meter, estimate) and learning it. |
 | `tank.py` | The reckoned tank: bookings, the house's draw, the reserve, the assumed float refill, refill cycles. |
-| `tariff.py` | The water bill: what irrigation adds, and how much it can still afford. |
+| `tariff.py` | The water bill: what irrigation adds, what more water would add (`added`, for plans, verdicts and bookings alike), and how much it can still afford. |
 | `budget.py` | The ledger of runs, the billing month, ceilings, shares, pacing (care) and the "extreme" counter. |
 | `planner.py` | Tonight's verdict per zone: every check evaluated in order, the first stop decides. Also the night-level trace inputs. |
 | `night.py` | The night as a state machine: one `step` per minute returns a new state and actions (`Open`, `Close`, `Book`, `Log`, `Finished`). Also the per-minute readings' rules: which controller inputs say it can't be reached, the wind mean, a valve run's minutes. |

@@ -141,15 +141,11 @@ class Runtime:
                     state: S.State | None = None) -> None:
         """A new night state and its actions. A dry run's Open is only its log
         line; a real one goes to the actuator, which refuses unless in Live."""
-        new = dataclasses.replace(state or self.state, night=night)
+        new = S.apply_night(state or self.state, self.settings, night, actions, "dry_run")
         for a in actions:
             if isinstance(a, night_mod.Log):
                 self.log(a.message)
-            elif isinstance(a, night_mod.Book):
-                new = S.book(new, self.settings, a.zone, a.when + dt.timedelta(minutes=a.minutes), a.minutes,
-                             "dry_run")
             elif isinstance(a, night_mod.Finished):
-                new = S.remember_night(new, a.summary)
                 self.log(report.last_night(self.settings, a.summary))
             elif isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
                 self.hass.async_create_task(actuator.async_do(self, a))
@@ -214,17 +210,13 @@ class Runtime:
             await self._apply_hours()
 
     async def _apply_hours(self) -> None:
-        hour = dt.timedelta(hours=1)
-        this_hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        now = dt_util.utcnow()
         if rain.source(self.entities) is rain.Source.FORECAST:
-            await self._record_forecast(this_hour)
-        last_complete = this_hour - hour
-        first = self.state.last_hour.astimezone(dt.UTC) + hour
-        if first > last_complete:
+            await self._record_forecast(now.replace(minute=0, second=0, microsecond=0))
+        if (due := S.hours_due(self.state.last_hour, now)) is None:
             return
-        start = max(first, last_complete - dt.timedelta(days=const.CATCH_UP_DAYS_MAX))
-        older = [S.Hour(first + i * hour) for i in range(round((start - first) / hour))]   # no data: normal ET0
-        rows = await self._hours(start, last_complete)
+        older, (start, last) = due
+        rows = await self._hours(start, last)
         self.update(S.hours(self.state, self.settings, older + rows, self.tz))
 
     async def _record_forecast(self, this_hour: dt.datetime) -> None:

@@ -67,7 +67,7 @@ class Event(enum.IntEnum):
 class Minute:
     """The weather a night reads at a minute. None = unknown, as from an unavailable sensor."""
 
-    wind_mean_kmh: float | None = None
+    wind_kmh: float | None = None           # as read; the night waits on its 10-minute mean
     gust_kmh: float | None = None
     raining: bool | None = None
 
@@ -199,10 +199,11 @@ def start(settings: Settings, first: dt.date, tz: dt.tzinfo) -> S.State:
 
 
 def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt.tzinfo,
-        state: S.State | None = None, accounting: Accounting = Accounting.LIVE) -> Result:
+        state: S.State | None = None, accounting: Accounting = Accounting.LIVE, traces: bool = True) -> Result:
     """`days` days from `first`, each in Home Assistant's order. Without a `state` it starts as a new
     install does, catching up on the station's hours at once; a given state just continues (its next
-    hours come at :12). A night still running when the run ends counts what it has done so far."""
+    hours come at :12). A night still running when the run ends counts what it has done so far.
+    `traces=False` keeps each night's summary without its trace (a year of traces is several MB)."""
     if days < 0:
         raise ValueError("days must be 0 or more")
     by_hour = {_key(h.start): h for h in inputs.hours}
@@ -214,6 +215,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
     nights: dict[dt.date, night_mod.Summary] = {}
     ends: list[tuple[dt.date, S.State]] = []
     source = SIM if accounting is Accounting.LIVE else "dry_run"
+    wind: list[tuple[dt.datetime, float]] = []      # the night's readings, as the integration keeps them
     for i in range(days):
         day = first + dt.timedelta(days=i)
         a, b = dt.datetime.combine(day, dt.time(), tz), dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz)
@@ -235,10 +237,11 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                 if n.night is None or n.phase in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
                     continue
                 w = inputs.minute(now)
+                wind = night_mod.wind_window(wind + ([(now, w.wind_kmh)] if w.wind_kmh is not None else []), now)
                 tank = S.night_tank(st)
                 snap = night_mod.Snapshot(
                     now=now, tank_available_l=tank_mod.available_l(tank, now, settings.tank),
-                    tank_filling=tank.filling, wind_mean_kmh=w.wind_mean_kmh, gust_kmh=w.gust_kmh,
+                    tank_filling=tank.filling, wind_mean_kmh=night_mod.wind_mean(wind), gust_kmh=w.gust_kmh,
                     raining=w.raining)
                 night, actions = night_mod.step(n, snap, settings, st.mode, water.flows(settings, st.learned))
                 for x in actions:
@@ -249,23 +252,29 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                         litres[n.night][x.zone] = litres[n.night].get(x.zone, 0.0) + x.litres
                         cost[n.night] = cost.get(n.night, 0.0) + _cost(before, st, settings)
                     elif isinstance(x, night_mod.Finished):
-                        nights[n.night] = x.summary
+                        nights[n.night] = x.summary if traces else _untraced(x.summary)
                 st = S.apply_night(st, settings, night,
                                    [x for x in actions if not isinstance(x, night_mod.Book)], source)
+                if not traces and st.nights and st.nights[-1].trace != night_mod.NightTrace():
+                    st = dataclasses.replace(st, nights=st.nights[:-1] + (_untraced(st.nights[-1]),))
         ends.append((day, st))
     return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz) for d, s in ends), st)
 
 
 def _hourly(st: S.State, settings: Settings, by_hour: dict[int, S.Hour], now: dt.datetime,
             tz: dt.tzinfo) -> S.State:
-    """The station's complete hours since the last one applied; a missing hour comes as an empty one."""
-    last_complete = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0) - HOUR
-    first = st.last_hour.astimezone(dt.UTC) + HOUR
-    if first > last_complete:
+    """The station's complete hours since the last one applied, as the integration reads them
+    (state.hours_due); a missing hour comes as an empty one, as from the recorder."""
+    if (due := S.hours_due(st.last_hour, now)) is None:
         return st
+    older, (first, last) = due
     rows = [by_hour.get(_key(first + i * HOUR)) or S.Hour(first + i * HOUR)
-            for i in range(round((last_complete - first) / HOUR) + 1)]
-    return S.hours(st, settings, rows, tz)
+            for i in range(round((last - first) / HOUR) + 1)]
+    return S.hours(st, settings, older + rows, tz)
+
+
+def _untraced(s: night_mod.Summary) -> night_mod.Summary:
+    return dataclasses.replace(s, trace=night_mod.NightTrace())
 
 
 def _cost(before: S.State, after: S.State, settings: Settings) -> float:
@@ -273,11 +282,9 @@ def _cost(before: S.State, after: S.State, settings: Settings) -> float:
     run = after.runs[-1]
     if not run.real or not run.litres:
         return 0.0
-    house = settings.budget.expected_house_m3
     m_start, m_end = budget.billing_month(run.when.date(), settings.budget.reading_day)
     m3 = sum(budget.month_use(list(before.runs), m_start, m_end).irrigation_l.values()) / 1000
-    return (tariff.extra(house + m3 + run.litres / 1000, m3 + run.litres / 1000, settings.tariff)
-            - tariff.extra(house + m3, m3, settings.tariff))
+    return tariff.added(settings.budget.expected_house_m3, m3, run.litres, settings.tariff)
 
 
 def _day(day: dt.date, st: S.State, settings: Settings, litres, cost, nights, by_hour: dict[int, S.Hour],

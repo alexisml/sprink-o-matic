@@ -19,7 +19,6 @@ EXPLICIT_ENTITY_IDS = True
 DEFAULTS_FILE = "sprink_o_matic/defaults.json"       # under /config, outside custom_components
 
 HOURLY_AT_MINUTE = 12      # the recorder has compiled the last hour's statistics by then
-CATCH_UP_DAYS_MAX = 30     # hours missed longer ago than this fill from the monthly normal
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
 # 2: the run maximum (waits.block_max_min) is set. An entry made before it gets one once (runtime.py).

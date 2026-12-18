@@ -264,11 +264,9 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
     """What a watering tonight would be, calm and the tank allowing: its passes as the night sizes
     them, the night they take with the pause after each, what it delivers and costs."""
     m = t.money
-    used = m.house_m3 + m.irrigation_m3
 
     def cost(litres: float) -> float:
-        return (tariff.extra(used + litres / 1000, m.irrigation_m3 + litres / 1000, settings.tariff)
-                - tariff.extra(used, m.irrigation_m3, settings.tariff))
+        return tariff.added(m.house_m3, m.irrigation_m3, litres, settings.tariff)
 
     if flow is None:
         c.info("if_watered", f"{num(litres, ' L')}, ~${num(cost(litres))}; passes unknown without a flow",
