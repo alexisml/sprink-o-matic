@@ -502,6 +502,19 @@ All are for the owner unless marked.
 | Q-95 | Existing installs on update: set the block maximum to the controller's limit minus 1 minute when it can be read, else 15? | yes: runs keep their length | F-204 |
 | Q-96 | A run the controller ends early (its own limit below ours): book the minutes it was open, alert, and go on with the next zone after the gap? | yes | F-204, F-052 |
 | Q-97 | The controller drops out during a run: is that the night's one outage (back within 15 minutes: book and resume; not back: the night stops with an alert, the water booked when it is back)? | yes | F-050 |
+| Q-98 | A panel of its own (option E, reached through D), rather than no panel (forms and pasted cards), a shipped dashboard strategy, or shipped cards? | a panel: read-only first, the settings later | F-232 |
+| Q-99 | F-226's forms once the panel has the settings: generated from the same field list as the panel (Configure keeps working without the panel), or dropped, leaving Configure with setup and YAML only? | generated from the same field list | F-232, F-226 |
+| Q-100 | Where the settings live: in the config entry, as today, or in the integration's own store, as Alarmo and Smart Irrigation do? | the config entry: one source of truth, Configure and the panel see the same | F-232 |
+| Q-101 | Three views of one panel, as tabs, the simple view first? | yes | F-232 |
+| Q-102 | The simple view shows tonight, each zone, last night, the month, the tank and the alert, and offers mode, skip, pause, cut, tank full and top-up, nothing else? | yes | F-232 |
+| Q-103 | The advanced view shows tonight's plan with the new values before saving? | yes | F-232 |
+| Q-104 | Who sees the panel: every user the simple view, administrators settings and debug; or administrators only, as both named integrations do? | every user the simple view | F-232 |
+| Q-105 | The panel's built script: made by the release workflow into the release zip, or committed to the repository, as both named integrations do? | made by the release workflow; CI builds it on every change | F-232 |
+| Q-106 | The panel's words: Home Assistant's `config_panel` translations (one place with the rest, checked by hassfest, but undocumented), or its own files, as Alarmo does? | `config_panel`, with its own files as the fallback if it fails | F-232 |
+| Q-107 | Lit, TypeScript and Rollup, as both named integrations, with as few of Home Assistant's own components as possible? | yes | F-232 |
+| Q-108 | The order: the field list with F-226, then the read-only simple view and the debug view early, the settings view once the settings stop moving (roadmap rows 4 and 11)? | yes | F-232 |
+| Q-109 | The sidebar entry's name and icon? | "Irrigation" ("Riego" in Spanish), a sprinkler icon | F-232 |
+| Q-110 | Frontend tests: unit tests of each view on recorded data, in both languages and at phone and desktop widths, plus CI against the lowest and newest supported Home Assistant; no browser end-to-end tests for now? | yes | F-232 |
 | Q-111 | The pattern of D-44, a general value with an optional per-zone override, for other settings that act per zone: the join threshold (F-203, Q-68), probe trust (F-221), the soak pause (`waits.soak_min`, `soak_factor`, F-033), the wind limits (F-035, for a zone more exposed than the rest)? | not decided; listed for the owner, one by one | F-005, F-203, F-221, F-033, F-035 |
 
 ## Code vs docs disagreements
@@ -574,3 +587,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-17 | D-42: the setup questions (owner). Q-40, Q-44–Q-46 accepted; Q-41 changed (rain from a sensor or the forecast), Q-42 changed (the run limit is the integration's own; no controller limit needed), Q-43 changed (wait up to 15 minutes once, then stop). F-222–F-224 and F-226 decided, not built; D-31's requirement goes; Q-57 settled; Q-58, Q-61 reworded; Q-91–Q-97 added. |
 | 2026-12-17 | D-43: the block maximum counts watering time only; the gaps between zones don't count (owner). Q-59 settled. |
 | 2026-12-17 | D-44: rest nights are one general number (default 1, 0 = off) with an optional per-zone override (owner). Q-82 settled; Q-111 added. |
+| 2026-12-17 | F-232 proposed: a panel of its own with simple, advanced and debug views, after research into Alarmo's and Smart Irrigation's panels and Home Assistant's alternatives (owner's request). Q-98–Q-110 added. |

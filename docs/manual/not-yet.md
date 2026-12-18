@@ -31,6 +31,7 @@
 
 | What | Feature |
 |---|---|
+| **A panel of its own** in the sidebar: a simple view of tonight, the zones, the month and the tank with the everyday actions; an advanced view with every setting; a debug view with the trace and the inputs' ages. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-proposed) |
 | Removing an input once set, and keeping a zone's history when its key is renamed. | [F-225](../features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed) |
 | The rest of "design E": watering again the night after a night cut short. | [F-207](../features/planned-budget.md#f-207-next-night-after-a-capped-night-proposed-design-e) |
 | **Water supply: a tank or unlimited.** For a tank: its size, a fill rate fixed or from a flow sensor, and an optional tank level sensor in place of the reckoned count. | [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-proposed) |
