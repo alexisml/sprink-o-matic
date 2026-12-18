@@ -81,6 +81,38 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 
 - **Shows:** tonight in plain words (the plan, or the night as it runs: watering, waiting and why, done); each zone's dryness against its due mark, as a bar with the numbers beside it, never colour alone; last night; the month's money, coverage (F-228) and the days left; the tank (F-227: hidden with an unlimited supply); the alert, in words, with what it stops.
 - **Does:** the mode; skip a zone tonight; pause a zone; cut tonight; the tank is full; top up the month (F-231, amount and mode, `expected` preselected). Each is the existing entity's action, so Home Assistant's permissions, logbook and automations see it as usual. Nothing in the simple view changes a setting.
+- **Top up …** opens the top-up view (D-46, F-231), below. The budget-gone notification (F-230) opens the same view.
+
+**Top-up: where the money stands, then the suggestion.** A dialog over the simple view, for anyone who sees the simple view (D-45). The figures here are examples.
+
+```text
+┌──────────────────────────────────────┐
+│ Top up this month                 ✕  │
+├──────────────────────────────────────┤
+│ THIS MONTH          12 days left     │
+│ Spent  $410 of $600   ███████░░ 68%  │
+│ Left   $190                          │
+├──────────────────────────────────────┤
+│ LAST 12 MONTHS                       │
+│ Spent  $4,300 of $6,000  ██████░ 72% │
+│ Left   $1,700                        │
+├──────────────────────────────────────┤
+│ SUGGESTED  $90                       │
+│ 2 proper waterings of every zone:    │
+│ Lawn  2 × 20 min, 16 mm              │
+│ Verge 2 × 16 min, 16 mm              │
+│ 12 months' room after it: $1,610     │
+├──────────────────────────────────────┤
+│ Amount  [ $90      ]                 │
+│ Count the rest of the month as       │
+│ (•) expected  ( ) calendar           │
+│ ( ) pacing                           │
+│            [Cancel]  [Top up $90]    │
+└──────────────────────────────────────┘
+```
+
+- What the amount buys and the 12 months' room are worked out again as the amount is edited. Confirm calls F-231's action.
+
 - **Words, not codes:** every sentence comes from the message catalogue the sensors already use (`messages/`), so the panel, the sensors and the logbook say the same thing in the same language.
 
 **Advanced: every setting, by group, with what it does.** For administrators.
@@ -104,7 +136,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 └──────────────────────────────────────────────────────┘
 ```
 
-- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care, top-up default), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
+- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care, the number of waterings the top-up suggests), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
 - **Each field:** its unit and range, its default, its help text, and whether it is required. Inputs also show their entity's current value, its age, and the fallback in use when it is missing or stale (F-223, F-224).
 - **Before saving:** what tonight's plan would be with the new values beside the current one, from the same planner the sensors use, run on the candidate settings without saving them.
 - **Saving:** one group at a time; errors appear under the field, in the core's own words; the integration reloads as Configure does today.
@@ -155,7 +187,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 | `sprink_o_matic/settings/save` | admin | checks with the model, writes the options, reloads; or returns errors by field |
 | `sprink_o_matic/debug` | admin | inputs with ages, the last 48 hours of balance, the budget's arithmetic |
 
-- **Actions stay entity actions:** mode, skip, pause, cut, tank full and top-up are called as the existing select, switch and button entities (and F-231's action), not through new commands.
+- **Actions stay entity actions:** mode, skip, pause, cut and tank full are called as the existing select, switch and button entities, and the top-up as F-231's action, not through new commands. The top-up view's figures and suggestion come with `sprink_o_matic/state`.
 
 #### Permissions, phones, languages
 

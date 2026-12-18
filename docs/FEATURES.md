@@ -128,8 +128,8 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-proposed) | Water supply: a tank (with optional level and fill sensors) or unlimited | Proposed |
 | [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-decided-in-part-d-34) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Decided in part (D-34), not built |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone-parked-a-note) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
-| [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-in-part-d-38) | Notification when the month's budget is gone | Decided in part (D-38), not built |
-| [F-231](features/planned-budget.md#f-231-top-up-for-the-month-decided-in-part-d-38) | Top-up for the month, with the counting mode chosen | Decided in part (D-38), not built |
+| [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-in-part-d-38-d-46) | Notification when the month's budget is gone | Decided in part (D-38, D-46), not built |
+| [F-231](features/planned-budget.md#f-231-top-up-for-the-month-decided-in-part-d-38-d-46) | Top-up for the month, with the counting mode chosen | Decided in part (D-38, D-46), not built |
 | [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-d-45) | A panel of its own in the sidebar: simple, advanced and debug views | Decided (D-45), not built |
 
 **Counts:**
@@ -172,7 +172,7 @@ Many of the decided features lean on one another, so the order follows those lin
 | 6 | The irrigation window of my choice | F-220 | Decided (D-25, D-40) | Bounds the blocks; gives the watering nights the nightly limit counts. |
 | 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4) | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39); F-206, F-207 Proposed | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (Q-79). Open details: Q-48, Q-49, Q-51–Q-53, Q-87, Q-88. |
-| 9 | Budget gone: a notification, and a top-up for the month | F-230, F-231 | Decided in part (D-38) | Reads the even night of row 8. |
+| 9 | Budget gone: a notification, and a top-up for the month | F-230, F-231 | Decided in part (D-38, D-46) | Reads the even night of row 8; the top-up is given from the panel's top-up view (row 4). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 Proposed | Share the refill code; an unlimited supply drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41) | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |

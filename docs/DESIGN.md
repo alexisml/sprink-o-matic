@@ -465,6 +465,19 @@ Contents:
 - **Settles** Q-98 to Q-110.
 - **Features:** F-232, F-226.
 
+### D-46 The top-up: a suggestion of 2 proper waterings, given from a panel view that shows where the money stands
+- **Decided 2026-12-17 by the owner:** "2 proper watering as a suggestion. But show a panel view with current month, current yearly cost, max set, where we stand, and then the suggestion."
+- **Options he was given** for the amount: nothing preset (the earlier proposal); a fixed amount set once; a share of the month's ceiling; the cost of N proper waterings, computed and shown (chosen, N = 2, as a suggestion).
+- **Chosen:**
+  - the amount is a suggestion, not a one-tap default: the cost of 2 proper waterings of every zone at the current tariff step, computed and shown; the amount stays editable;
+  - a top-up is given from a top-up view in the panel (F-232), opened from the simple view and from the budget-gone notification; it shows this billing month's spending and ceiling, the last 12 months' spending and ceiling, how much of each is used and what is left, the days left, then the suggestion with what it buys and what it does to the 12 months' room, the amount, the counting mode (`expected` preselected) and Confirm or Cancel;
+  - the notification's button opens that view rather than topping up blind.
+- **Why "the last 12 months":** that is the rolling total the 12-month ceiling limits (F-060), so it is the room that matters.
+- **Rejected:** no amount preset; a fixed amount; a share of the month's ceiling; a blind top-up from the notification as the default.
+- **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities).
+- **Settles** Q-84 and Q-86. Q-83 (when the notification fires) and Q-85 (how a top-up counts against the ceilings) stay open.
+- **Features:** F-230, F-231, F-232.
+
 ## Open questions
 
 All are for the owner unless marked.
@@ -508,10 +521,8 @@ All are for the owner unless marked.
 | Q-79 | Evaporation ahead: estimate ET0 from the daily forecast's highest and lowest temperature (Hargreaves), scaled to the station, or also accept an ET0 forecast entity? | both: the entity when set, the estimate otherwise | F-200 |
 | Q-80 | How many forecast days to use before the normals take over: all the forecast gives, or a fixed number? | all it gives, at most 7 | F-200 |
 | Q-81 | Besides the notification and the top-up (D-38), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
-| Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month and once per top-up? | yes | F-230 |
-| Q-84 | How a top-up is given: an action with amount and mode, notification buttons with a default amount, and number + select + button entities on the dashboard? | all three, one action behind them | F-231 |
+| Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month and once per top-up? Its button opens the top-up view (D-46). | yes | F-230 |
 | Q-85 | A top-up and the other ceilings: no margin taken off it, the 12-month ceiling lifted by it this month, and what it pays counted as spent afterwards? | yes | F-231, F-060 |
-| Q-86 | The default top-up amount: none (no buttons in the notification), or a share of the month's ceiling such as 25%? | none until set | F-230, F-231 |
 | Q-87 | On update, should an existing install keep `pacing` (its behaviour today) or move to `expected` (the new default)? | keep `pacing`; the release notes and a repair notice point to `expected` | F-064, F-200 |
 | Q-88 | Care levels No brakes and YOLO with `budget.spread`: No brakes turns off whichever option is chosen (no limit, no pacing), YOLO also drops money; or should they become options of `budget.spread`? | they stay care levels and override the option | F-064, F-065 |
 | Q-90 | At 100% probe trust with usable probes, should "rain totals unknown" (F-008) still stop automatic watering? | no: the balance has no weight then; it still applies below 100% | F-221, F-008 |
@@ -523,6 +534,8 @@ All are for the owner unless marked.
 | Q-96 | A run the controller ends early (its own limit below ours): book the minutes it was open, alert, and go on with the next zone after the gap? | yes | F-204, F-052 |
 | Q-97 | The controller drops out during a run: is that the night's one outage (back within 15 minutes: book and resume; not back: the night stops with an alert, the water booked when it is back)? | yes | F-050 |
 | Q-111 | The pattern of D-44, a general value with an optional per-zone override, for other settings that act per zone: the join threshold (F-203, Q-68), probe trust (F-221), the soak pause (`waits.soak_min`, `soak_factor`, F-033), the wind limits (F-035, for a zone more exposed than the rest)? | not decided; listed for the owner, one by one | F-005, F-203, F-221, F-033, F-035 |
+| Q-112 | Should the budget-gone notification also keep a direct "Top up (suggested)" button that gives the suggestion without opening the view? | no: the view shows where the money stands first, which is the point of D-46; one tap opens it | F-230 |
+| Q-113 | Drop the top-up number, select and button entities (F-231), leaving the panel's top-up view and the action? | yes: the view replaces them; automations use the action | F-231 |
 
 ## Code vs docs disagreements
 
@@ -596,3 +609,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-17 | D-44: rest nights are one general number (default 1, 0 = off) with an optional per-zone override (owner). Q-82 settled; Q-111 added. |
 | 2026-12-17 | F-232 proposed: a panel of its own with simple, advanced and debug views, after research into Alarmo's and Smart Irrigation's panels and Home Assistant's alternatives (owner's request). Q-98–Q-110 added. |
 | 2026-12-17 | D-45: the panel decided as proposed, read-only first; Q-98–Q-110 settled (owner). |
+| 2026-12-17 | D-46: the top-up suggests 2 proper waterings and is given from a panel view that shows the month and the last 12 months first; the notification opens it (owner). Q-84 and Q-86 settled; Q-112 and Q-113 added. |
