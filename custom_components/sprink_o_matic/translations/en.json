@@ -190,16 +190,26 @@
       },
       "window": {
         "title": "Window",
-        "description": "When the night may water. {error}",
+        "description": "When the night may water: each edge is a clock time or a sunrise or sunset, plus an offset, with a clock limit. A night is named by the date its start falls on, and ends at the first end after its start. {window_year} {error}",
         "data": {
-          "window_start": "Start",
-          "window_latest_end": "Latest end",
-          "window_before_sunrise_min": "Before sunrise"
+          "window_start_at": "Start: clock time",
+          "window_start_sun": "Start: or the sun",
+          "window_start_offset_min": "Start: offset",
+          "window_start_earliest": "Start: not before",
+          "window_end_at": "End: clock time",
+          "window_end_sun": "End: or the sun",
+          "window_end_offset_min": "End: offset",
+          "window_end_latest": "End: not after"
         },
         "data_description": {
-          "window_start": "Optional; empty: the default. The night's earliest start, after midnight.",
-          "window_latest_end": "Optional; empty: the default. Watering ends by then, or earlier for sunrise.",
-          "window_before_sunrise_min": "Optional; empty: the default. Watering ends this long before sunrise."
+          "window_start_at": "Optional; empty: the default. A clock time; or leave it empty and pick the sun below.",
+          "window_start_sun": "Optional; empty: the default. Sunrise or sunset, instead of a clock time.",
+          "window_start_offset_min": "Optional; empty: the default. Minutes after the time or the sun event; negative: before. −720 to 720.",
+          "window_start_earliest": "Optional; empty: the default. A start earlier than this waits for it.",
+          "window_end_at": "Optional; empty: the default. A clock time; or leave it empty and pick the sun below.",
+          "window_end_sun": "Optional; empty: the default. Sunrise or sunset, instead of a clock time.",
+          "window_end_offset_min": "Optional; empty: the default. Minutes after the time or the sun event; negative: before. −720 to 720.",
+          "window_end_latest": "Optional; empty: the default. An end later than this ends here instead."
         }
       },
       "zone_settings": {
@@ -280,7 +290,9 @@
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
       "unknown_zone": "Not another zone's key.",
-      "window_order": "The start must come before the latest end, the same night after midnight.",
+      "window_edge": "Each edge: a clock time or a sunrise or sunset, exactly one of the two.",
+      "window_empty_all_year": "The window is empty every night of the year.",
+      "window_into_next_night": "The window runs into the next night's start on some nights of the year.",
       "site_far": "The site is far from Home Assistant's location: see the message above. Send again to keep it.",
       "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends."
     },
@@ -479,16 +491,26 @@
       },
       "window": {
         "title": "Window",
-        "description": "When the night may water. {error}",
+        "description": "When the night may water: each edge is a clock time or a sunrise or sunset, plus an offset, with a clock limit. A night is named by the date its start falls on, and ends at the first end after its start. {window_year} {error}",
         "data": {
-          "window_start": "Start",
-          "window_latest_end": "Latest end",
-          "window_before_sunrise_min": "Before sunrise"
+          "window_start_at": "Start: clock time",
+          "window_start_sun": "Start: or the sun",
+          "window_start_offset_min": "Start: offset",
+          "window_start_earliest": "Start: not before",
+          "window_end_at": "End: clock time",
+          "window_end_sun": "End: or the sun",
+          "window_end_offset_min": "End: offset",
+          "window_end_latest": "End: not after"
         },
         "data_description": {
-          "window_start": "Optional; empty: the default. The night's earliest start, after midnight.",
-          "window_latest_end": "Optional; empty: the default. Watering ends by then, or earlier for sunrise.",
-          "window_before_sunrise_min": "Optional; empty: the default. Watering ends this long before sunrise."
+          "window_start_at": "Optional; empty: the default. A clock time; or leave it empty and pick the sun below.",
+          "window_start_sun": "Optional; empty: the default. Sunrise or sunset, instead of a clock time.",
+          "window_start_offset_min": "Optional; empty: the default. Minutes after the time or the sun event; negative: before. −720 to 720.",
+          "window_start_earliest": "Optional; empty: the default. A start earlier than this waits for it.",
+          "window_end_at": "Optional; empty: the default. A clock time; or leave it empty and pick the sun below.",
+          "window_end_sun": "Optional; empty: the default. Sunrise or sunset, instead of a clock time.",
+          "window_end_offset_min": "Optional; empty: the default. Minutes after the time or the sun event; negative: before. −720 to 720.",
+          "window_end_latest": "Optional; empty: the default. An end later than this ends here instead."
         }
       },
       "zone_settings": {
@@ -581,7 +603,9 @@
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
       "unknown_zone": "Not another zone's key.",
-      "window_order": "The start must come before the latest end, the same night after midnight.",
+      "window_edge": "Each edge: a clock time or a sunrise or sunset, exactly one of the two.",
+      "window_empty_all_year": "The window is empty every night of the year.",
+      "window_into_next_night": "The window runs into the next night's start on some nights of the year.",
       "site_far": "The site is far from Home Assistant's location: see the message above. Send again to keep it.",
       "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends."
     }
@@ -660,6 +684,12 @@
       },
       "simulation": {
         "name": "Simulation"
+      },
+      "window_start": {
+        "name": "Window start"
+      },
+      "window_end": {
+        "name": "Window end"
       }
     },
     "binary_sensor": {
@@ -745,6 +775,20 @@
       "options": {
         "none": "None",
         "perfect": "Perfect"
+      }
+    },
+    "window_start_sun": {
+      "options": {
+        "none": "None (a clock time)",
+        "sunrise": "Sunrise",
+        "sunset": "Sunset"
+      }
+    },
+    "window_end_sun": {
+      "options": {
+        "none": "None (a clock time)",
+        "sunrise": "Sunrise",
+        "sunset": "Sunset"
       }
     }
   },

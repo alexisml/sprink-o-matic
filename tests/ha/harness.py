@@ -22,11 +22,10 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant, SupportsResponse
-from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.sprink_o_matic import const
+from custom_components.sprink_o_matic import const, sun
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import night as night_mod
 from custom_components.sprink_o_matic.core import sim
@@ -218,7 +217,7 @@ class World:
                     for i in range(48)]
             return S.rain_ahead(rows, now)
 
-        return sim.Inputs(tuple(hours), minute, forecast, lambda d: get_astral_event_date(self.hass, "sunrise", d),
+        return sim.Inputs(tuple(hours), minute, forecast, lambda d: sun.day(self.hass, d),
                           raining_set=bool(ent.get("raining")))
 
     # ---- the fake controller ---------------------------------------------------------------------------

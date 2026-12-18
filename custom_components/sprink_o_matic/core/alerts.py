@@ -45,6 +45,8 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
         if stopped == Stop.DEVICE_UNREACHABLE and state.night.down:
             return Message("alert.night_unreachable", {"inputs": called(state.night.down)})
         return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
+    if stopped == Stop.NO_SUN_TIMES:              # F-220, Q-23: until the next night begins
+        return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
     if not state.rain_known:
         return Message("alert.rain_unknown", {"input": names.get("rain") or Message("alert.no_rain_input")})
     if len(state.filled_hours) > STATION_GAP_HOURS:

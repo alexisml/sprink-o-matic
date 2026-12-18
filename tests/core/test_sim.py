@@ -6,7 +6,7 @@ import time
 import zoneinfo
 
 import pytest
-from sprink_o_matic.core import budget, clock, rain, sim, tariff
+from sprink_o_matic.core import budget, clock, model, rain, sim, tariff
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.model import Care, Mode
@@ -37,7 +37,8 @@ def weather(first: dt.date, days: int, tz=TZ, *, rain=lambda _h: 0.0, wind=10.0,
 
 def inputs(rows, tz=TZ, forecast=sim.no_forecast):
     return sim.Inputs(hours=tuple(rows), minute=sim.minutes_from_hours(rows), forecast=forecast,
-                      sunrise=lambda d: dt.datetime.combine(d, dt.time(6, 30), tz))
+                      sun=lambda d: night_mod.Sun(dt.datetime.combine(d, dt.time(6, 30), tz),
+                                                  dt.datetime.combine(d, dt.time(20, 0), tz)))
 
 
 def run(settings, first, days, rows=None, tz=TZ, **kw):
@@ -270,7 +271,8 @@ def test_the_wind_wait_reads_the_ten_minute_mean_as_the_integration_does(setting
 def test_a_night_that_runs_into_the_windows_end_stops_there(settings):
     """A window that closes at 01:00: the night stops with water still owed (no room for another pass, or
     the window closed), and no pass ends inside the window's last two minutes."""
-    s = dataclasses.replace(settings, window=dataclasses.replace(settings.window, latest_end=dt.time(1, 0)))
+    s = dataclasses.replace(settings, window=dataclasses.replace(
+        settings.window, end=dataclasses.replace(settings.window.end, latest=dt.time(1, 0))))
     r = run(s, FIRST, 1)
     night = r.days[0].night
     end = dt.datetime.combine(FIRST, dt.time(1, 0), TZ)
@@ -303,41 +305,53 @@ def test_a_run_checks_its_stop_once_a_day(settings):
 
 def test_the_day_runs_in_home_assistants_order():
     tz = TZ
+    opens = dt.datetime(2026, 1, 10, 0, 5, tzinfo=tz)
     ev = list(sim.events(dt.datetime(2026, 1, 10, tzinfo=tz), dt.datetime(2026, 1, 11, tzinfo=tz),
-                         dt.time(0, 5)))
+                         [opens, opens + dt.timedelta(days=1)]))           # the second is past the range
     kinds = [k for _, k in ev]
     assert kinds.count(sim.Event.MINUTE) == 1440 and kinds.count(sim.Event.HOURLY) == 24
-    assert kinds.count(sim.Event.NEW_DAY) == 1 and kinds.count(sim.Event.WINDOW) == 1
+    assert kinds.count(sim.Event.NEW_DAY) == 1 and [t for t, k in ev if k is sim.Event.WINDOW] == [opens]
+    at = [t.astimezone(tz).time() for t, _ in ev]
+    assert at[at.index(dt.time(0, 5)) + 1] == dt.time(0, 5, 30)          # the night begins, then its first step
     assert [t for t, _ in ev] == sorted(t for t, _ in ev)
     first = [(t.astimezone(tz).time(), k) for t, k in ev[:2]]
     assert first == [(dt.time(0, 0, 10), sim.Event.NEW_DAY), (dt.time(0, 0, 30), sim.Event.MINUTE)]
 
 
 def test_a_skipped_midnight_moves_the_window_forward_by_the_change(settings):
-    """Clocks jump from 00:00 to 01:00: 00:05 doesn't exist that day, so the window opens at 01:05 (and
-    the new day comes at 01:00:10), as the integration schedules them (core/clock.py, F-220)."""
+    """Clocks jump from 00:00 to 01:00: 00:05 doesn't exist that day, so the window opens at 01:05 and the
+    night begins at that minute's step (and the new day comes at 01:00:10), as the integration does
+    (core/clock.py, F-220)."""
     tz = zoneinfo.ZoneInfo("America/Santiago")
     first = dt.date(2026, 9, 4)                     # the jump is on 6 September 2026
     r = run(settings, first, 4, rows=weather(first, 4, tz), tz=tz, state=dataclasses.replace(
         sim.start(settings, first, tz), deficits={"lawn": 40.0, "verge": 40.0}))
     by = {d.date: d for d in r.days}
     assert all(by[dt.date(2026, 9, d)].night is not None for d in (5, 6, 7))
-    ev = list(sim.events(dt.datetime(2026, 9, 6, tzinfo=tz), dt.datetime(2026, 9, 7, tzinfo=tz), dt.time(0, 5)))
-    starts = [(t.astimezone(tz).time(), k) for t, k in ev if k in (sim.Event.WINDOW, sim.Event.NEW_DAY)]
-    assert starts == [(dt.time(1, 0, 10), sim.Event.NEW_DAY), (dt.time(1, 5), sim.Event.WINDOW)]
+    ev = list(sim.events(dt.datetime(2026, 9, 6, tzinfo=tz), dt.datetime(2026, 9, 7, tzinfo=tz)))
+    assert [t.astimezone(tz).time() for t, k in ev if k is sim.Event.NEW_DAY] == [dt.time(1, 0, 10)]
+    w = night_mod.window(dt.date(2026, 9, 6), settings.window, tz, inputs([], tz).sun)
+    assert w.start.astimezone(tz).replace(tzinfo=None) == dt.datetime(2026, 9, 6, 1, 5)
+    assert all(p.start >= w.start for p in by[dt.date(2026, 9, 6)].night.passes)
 
 
 def test_a_window_start_in_the_repeated_hour_opens_once(settings):
-    """Clocks go back at 24:00 on 4 April 2026: 23:30 comes twice; the window opens once, and the night
-    isn't begun again (it would owe its water again)."""
+    """Clocks go back at 24:00 on 4 April 2026: 23:30 comes twice; the window opens once, at the first, and
+    the night isn't begun again (it would owe its water again)."""
     tz = zoneinfo.ZoneInfo("America/Santiago")
-    ev = list(sim.events(dt.datetime(2026, 4, 4, tzinfo=tz), dt.datetime(2026, 4, 5, tzinfo=tz), dt.time(23, 30)))
-    assert [k for _, k in ev].count(sim.Event.WINDOW) == 1
+    s = dataclasses.replace(settings, window=dataclasses.replace(
+        settings.window, start=model.WindowStart(at=dt.time(23, 30))))
+    first = dt.date(2026, 4, 3)
+    w = night_mod.window(dt.date(2026, 4, 4), s.window, tz, inputs([], tz).sun)
+    assert w.start == clock.at(dt.date(2026, 4, 4), dt.time(23, 30), tz)          # the first 23:30
+    r = run(s, first, 3, rows=weather(first, 3, tz), tz=tz, state=dataclasses.replace(
+        sim.start(s, first, tz), deficits={"lawn": 40.0, "verge": 40.0}))
+    assert [n.night for n in r.state.nights].count(dt.date(2026, 4, 4)) == 1
 
 
 def test_a_repeated_hour_runs_twice_and_nothing_breaks(settings):
     tz = zoneinfo.ZoneInfo("America/Santiago")
-    ev = list(sim.events(dt.datetime(2026, 4, 4, tzinfo=tz), dt.datetime(2026, 4, 5, tzinfo=tz), dt.time(0, 5)))
+    ev = list(sim.events(dt.datetime(2026, 4, 4, tzinfo=tz), dt.datetime(2026, 4, 5, tzinfo=tz)))
     assert [k for _, k in ev].count(sim.Event.MINUTE) == 1500 and [k for _, k in ev].count(sim.Event.HOURLY) == 25
     first = dt.date(2026, 4, 3)
     r = run(settings, first, 3, rows=weather(first, 3, tz), tz=tz)
@@ -381,7 +395,8 @@ def test_properties_hold_on_random_weather(settings, seed):
     for d in r.days:
         if d.night is None:
             continue
-        start, end = night_mod.window(d.date, settings.window, TZ, dt.datetime.combine(d.date, dt.time(6, 30), TZ))
+        w = night_mod.window(d.date, settings.window, TZ, inputs([]).sun)
+        start, end = w.start, w.end
         for p in d.night.passes:
             assert p.minutes <= settings.waits.block_max_min
             assert start <= p.start and p.start + dt.timedelta(minutes=p.minutes) <= end
@@ -420,20 +435,22 @@ class _JumpAcrossMidnight(dt.tzinfo):
 
 
 def test_a_window_start_moved_forward_past_midnight_still_opens():
-    """23:45 on 9 October doesn't exist: it opens at 00:45 on the 10th (moved forward by the change),
-    then 23:45 on the 10th as usual."""
+    """23:45 on 9 October doesn't exist: night 9 opens at 00:45 on the 10th (moved forward by the change),
+    then night 10 at 23:45 on the 10th as usual."""
     tz = _JumpAcrossMidnight()
-    a = dt.datetime(2026, 10, 9, 12, 0, tzinfo=tz)
-    windows = [t.astimezone(tz).replace(tzinfo=None)
-               for t, kind in sim.events(a, a + dt.timedelta(days=2), dt.time(23, 45)) if kind is sim.Event.WINDOW]
-    assert windows == [dt.datetime(2026, 10, 10, 0, 45), dt.datetime(2026, 10, 10, 23, 45)]
+    w = model.Window(start=model.WindowStart(at=dt.time(23, 45)),
+                               end=model.WindowEnd(at=dt.time(6, 0)))
+    nights = [night_mod.window(dt.date(2026, 10, d), w, tz, lambda _d: night_mod.Sun()) for d in (9, 10)]
+    assert [n.start.astimezone(tz).replace(tzinfo=None) for n in nights] == [
+        dt.datetime(2026, 10, 10, 0, 45), dt.datetime(2026, 10, 10, 23, 45)]
+    assert nights[0].end.astimezone(tz).replace(tzinfo=None) == dt.datetime(2026, 10, 10, 6, 0)
 
 
 def test_the_simulator_keeps_the_runtimes_timers():
     """Over a day, the hourly step at clock.HOURLY_AT_MINUTE, every minute's step at its second, and the new
     day at clock.NEW_DAY_AT: the instants the runtime schedules (core/clock.py)."""
     start = dt.datetime(2027, 1, 10, 0, 0, tzinfo=TZ)
-    got = list(sim.events(start, start + dt.timedelta(days=1), dt.time(0, 5)))
+    got = list(sim.events(start, start + dt.timedelta(days=1)))
     hourly = [t for t, e in got if e is sim.Event.HOURLY]
     minutes = [t for t, e in got if e is sim.Event.MINUTE]
     new_day = [t for t, e in got if e is sim.Event.NEW_DAY]
@@ -453,3 +470,39 @@ def test_a_snapshot_reads_the_weather_of_its_own_instant(settings):
     assert (snap.now, snap.gust_kmh) == (hour, 80.0)
     assert sim.snapshot(dataclasses.replace(inputs(rows), minute=gust), settings, st,
                         hour - dt.timedelta(seconds=30), []).gust_kmh == 6.0
+
+
+def test_a_fresh_run_with_an_evening_window_has_no_night_before_its_first_day(settings):
+    """M3: from 00:00 on the first day, last night's window is still open; the run doesn't begin it (Home
+    Assistant ran it, or not, before the range). Nothing waters before the first night's start, and each
+    day's litres and cost are its runs' (by their start's date), as the money counts them."""
+    evening = model.Window(start=model.WindowStart(sun="sunset", offset_min=120),
+                           end=model.WindowEnd(sun="sunrise", offset_min=-30))
+    s = dataclasses.replace(settings, window=evening)
+    r = run(s, FIRST, 3)                                               # a fresh start
+    first_start = night_mod.window(FIRST, evening, TZ, inputs([]).sun).start
+    assert all(n.night >= FIRST for n in r.state.nights)
+    assert all(x.when >= first_start for x in r.state.runs)
+    by_date: dict = {}
+    for x in r.state.runs:
+        if x.litres:
+            d = x.when.astimezone(TZ).date()
+            by_date.setdefault(d, {})
+            by_date[d][x.zone] = by_date[d].get(x.zone, 0.0) + x.litres
+    for d in r.days:
+        assert d.litres == pytest.approx(by_date.get(d.date, {}))
+    assert any(x.when.astimezone(TZ).date() != x.night for x in r.state.runs if x.night)   # nights cross midnight
+
+
+def test_a_fresh_run_shows_its_first_night_when_it_began_the_evening_before(settings):
+    """Q-119: with {at: 01:00, offset -120} night D waters from 23:00 on D-1. A fresh run from D's midnight
+    finds night D under way: it is a night of the range, so it is caught up at once and shown in D's row,
+    not dropped. Night D-1 (ended at 05:00 on D-1) isn't run."""
+    w = model.Window(start=model.WindowStart(at=dt.time(1, 0), offset_min=-120),
+                     end=model.WindowEnd(at=dt.time(5, 0)))
+    s = dataclasses.replace(settings, window=w)
+    r = run(s, FIRST, 3)
+    assert [n.night for n in r.state.nights][:1] == [FIRST]
+    first = r.state.nights[0]
+    assert first.passes and first.passes[0].start.astimezone(TZ) < dt.datetime.combine(FIRST, dt.time(0, 5), TZ)
+    assert sum(r.days[0].litres.values()) > 0                     # in the first day's row

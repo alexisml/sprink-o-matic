@@ -95,7 +95,7 @@ Dry-run waterings don't change the deficit or the "watered last night" memory, s
 
 ### The night stopped "no time left before sunrise" in the middle of the night
 
-The window's end is the earlier of `latest_end` and sunrise less `before_sunrise_min`. The message says "sunrise" whichever set it. It means not even a minimum pass fit in what was left, usually after long waits.
+The window's end is the earlier of `latest_end` and sunrise less `before_sunrise_min`. The message says "sunrise" whichever set it. It means not even a minimum pass fit in what was left, usually after long waits. **Not in 2026.12.0 yet:** the message reads "no time left in the window", and the trace's window step says what set each edge.
 
 ## Other
 

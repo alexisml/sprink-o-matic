@@ -6,6 +6,7 @@ import json
 
 import pytest
 from sprink_o_matic.core import budget, codec, messages, sim, sim_report, tariff
+from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core.budget import Run
 from sprink_o_matic.core.model import Settings
 
@@ -108,7 +109,8 @@ def test_without_gaps_or_a_forecast_the_notes_say_so(settings):
 
 
 def test_a_stopped_night_counts_by_its_reason(settings):
-    s = dataclasses.replace(settings, window=dataclasses.replace(settings.window, latest_end=dt.time(1, 0)))
+    s = dataclasses.replace(settings, window=dataclasses.replace(
+        settings.window, end=dataclasses.replace(settings.window.end, latest=dt.time(1, 0))))
     rep = sim_report.build(run(s, FIRST, 2), request(days=2), settings=s, as_of=AS_OF)
     assert sum(rep.totals.stops.values()) >= 1 and set(rep.totals.stops) <= {"no_time", "window_closed"}
     assert rep.days[0].stopped in rep.totals.stops
@@ -272,11 +274,12 @@ def test_the_inputs_from_the_recorder():
     """The flag set or not (D-35), the gust recorded or estimated from the hour's mean (C-4), the forecast
     none or perfect (S-4): each from what the install has and the request asks."""
     rows = weather(FIRST, 1)
-    sunrise = {FIRST: dt.datetime.combine(FIRST, dt.time(6), TZ)}
-    plain, gust = sim_report.inputs(rows, {}, {}, entities={"rain_daily": "s"}, request=request(), sunrise=sunrise)
+    sun = {FIRST: night_mod.Sun(dt.datetime.combine(FIRST, dt.time(6), TZ), None)}
+    plain, gust = sim_report.inputs(rows, {}, {}, entities={"rain_daily": "s"}, request=request(), sun=sun)
     assert (plain.raining_set, gust, plain.forecast(rows[0].start)) == (False, "estimated", None)
-    assert plain.sunrise(FIRST) == sunrise[FIRST] and plain.hours == tuple(rows)
+    assert plain.sun(FIRST) == sun[FIRST] and plain.sun(FIRST + dt.timedelta(days=9)) == night_mod.Sun()
+    assert plain.hours == tuple(rows)
     full, gust = sim_report.inputs(rows, {rows[3].start: 31.0}, {}, entities={"rain_daily": "s", "raining": "b"},
-                                   request=request(forecast="perfect"), sunrise=sunrise)
+                                   request=request(forecast="perfect"), sun=sun)
     assert (full.raining_set, gust, full.minute(rows[3].start).gust_kmh) == (True, "recorded", 31.0)
     assert full.forecast(rows[0].start) == sim.perfect_forecast(rows)(rows[0].start)

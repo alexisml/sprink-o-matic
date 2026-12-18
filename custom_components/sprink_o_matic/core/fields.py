@@ -133,11 +133,24 @@ FIELDS: tuple[Field, ...] = (
     _n("waits.soak_factor", "waits", 0, 10),
     _n("waits.block_max_min", "waits", 1, model.BLOCK_MAX_MOST_MIN, "min", nullable=True),
     _n("waits.zone_gap_s", "waits", 0, model.ZONE_GAP_MOST_S, "s"),
-    # window
-    Field("window.start", "window", "time"),
-    Field("window.latest_end", "window", "time"),
-    _n("window.before_sunrise_min", "window", 0, 240, "min"),
+    # window (F-220): each edge a clock time or a sun event, an offset, and a clock limit
+    Field("window.start.at", "window", "time", nullable=True),
+    Field("window.start.sun", "window", "choice", nullable=True, choices=model.SUN_EVENTS),
+    _n("window.start.offset_min", "window", -model.EDGE_OFFSET_MOST_MIN, model.EDGE_OFFSET_MOST_MIN, "min"),
+    Field("window.start.earliest", "window", "time", nullable=True),
+    Field("window.end.at", "window", "time", nullable=True),
+    Field("window.end.sun", "window", "choice", nullable=True, choices=model.SUN_EVENTS),
+    _n("window.end.offset_min", "window", -model.EDGE_OFFSET_MOST_MIN, model.EDGE_OFFSET_MOST_MIN, "min"),
+    Field("window.end.latest", "window", "time", nullable=True),
 )
+
+# A window edge is whole (F-220): one given in the settings replaces the default edge, and what it leaves out
+# is empty. A form saves the edge it shows whole; a single dotted change starts from the edge in use.
+EDGES = ("window.start", "window.end")
+
+
+def edge_of(path: str) -> str | None:
+    return next((e for e in EDGES if path.startswith(e + ".")), None)
 
 
 
@@ -189,15 +202,28 @@ def model_paths() -> set[str]:
 
 
 def default(f: Field):
-    """The model's default, as plain data; None for a required setting or one that is None by default."""
+    """The model's default, as plain data; None for a required setting or one that is None by default.
+    Inside a part whose default is a value (a window edge), the field's value in that default."""
     cls: type = Settings
+    instance = None
     for part in f.path.split(".")[:-1]:
         if part == "*":
             continue
+        if instance is not None:
+            instance = getattr(instance, part)
+            cls = type(instance)
+            continue
+        spec = next(x for x in dataclasses.fields(cls) if x.name == part)
         hint = typing.get_type_hints(cls)[part]
         cls = typing.get_args(hint)[0] if part == "zones" else hint
+        if spec.default is not dataclasses.MISSING and dataclasses.is_dataclass(spec.default):
+            instance = spec.default
+        elif spec.default_factory is not dataclasses.MISSING and part != "zones":
+            instance = spec.default_factory()
     spec = next(x for x in dataclasses.fields(cls) if x.name == f.name)
-    if spec.default is not dataclasses.MISSING:
+    if instance is not None:
+        value = getattr(instance, f.name)
+    elif spec.default is not dataclasses.MISSING:
         value = spec.default
     elif spec.default_factory is not dataclasses.MISSING:
         value = spec.default_factory()
@@ -260,6 +286,8 @@ def _time(raw) -> dt.time:
     """H:MM or H:MM:SS (seconds dropped to whole)."""
     if isinstance(raw, dt.time):
         return raw.replace(microsecond=0)
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        raise ValueError('write times in quotes, as "21:30"')      # YAML reads 21:30 unquoted as a number
     parts = str(raw).strip().split(":")
     try:
         if not 2 <= len(parts) <= 3:
@@ -365,13 +393,86 @@ def _node(data: dict, path: str, zone: str | None, create: bool):
     if parts[0] == "zones":
         return next((z for z in data.get("zones") or [] if z.get("key") == zone), None)
     node = data
-    for p in parts[:-1]:
+    for i, p in enumerate(parts[:-1]):
         if p not in node:
             if not create:
                 return None
-            node[p] = {}
+            here = ".".join(parts[:i + 1])
+            node[p] = _default_edge(here) if here in EDGES else {}    # a dotted change starts from the default
+        if isinstance(node[p], (str, dt.time)):                          # "HH:MM": short for {at: "HH:MM"}
+            if not create:
+                return {"at": node[p]}
+            node[p] = {"at": node[p]}
         node = node[p]
     return node
+
+
+def _default_edge(path: str) -> dict:
+    """The default edge as stored data: its values that aren't empty."""
+    out = {}
+    for f in FIELDS:
+        if edge_of(f.path) == path and (v := default(f)) not in (None, 0, 0.0):
+            out[f.name] = v
+    return out
+
+
+def _old_shape(data: dict) -> None:
+    """Write the window as 2026.12.0 stores it wherever that shape holds it, so going back to that release
+    keeps loading (F-220): a clock start with no offset or limit as "HH:MM:SS"; a sunrise end with a
+    latest and an offset of 0 or less as `latest_end` and `before_sunrise_min` (each left out at its
+    default; 2026.12.0 ends at the earlier of the two). A start set by the sun, an offset or a limit, or
+    another end, stays in today's shape, which 2026.12.0 can't load (docs/manual/install.md)."""
+    window = data.get("window")
+    if not isinstance(window, dict):
+        return
+    start = window.get("start")
+    if isinstance(start, dict) and set(start) == {"at"}:
+        window["start"] = start["at"]
+    end = window.get("end")
+    if isinstance(end, dict) and end.get("sun") == "sunrise" and end.get("latest") is not None \
+            and set(end) <= {"sun", "offset_min", "latest"} and float(end.get("offset_min", 0)) <= 0:
+        del window["end"]
+        latest = parse(field("window.end.latest"), end["latest"])
+        before = -float(end.get("offset_min", 0)) + 0.0          # + 0.0: no -0.0
+        if latest != default(field("window.end.latest")):
+            window["latest_end"] = latest
+        if before != -model.Window().end.offset_min:
+            window["before_sunrise_min"] = int(before) if before.is_integer() else before
+
+
+def _prune(data: dict, path: str) -> None:
+    """Drop the empty dicts along `path` (an emptied edge or group: its defaults)."""
+    parts = path.split(".")[:-1]
+    for i in range(len(parts), 0, -1):
+        parent = _node(data, ".".join(parts[:i - 1] + ["x"]), None, create=False) if i > 1 else data
+        if parent is None or parts[i - 1] not in parent or parent[parts[i - 1]] != {}:
+            return
+        del parent[parts[i - 1]]
+
+
+def shown(data: dict, f: Field, zone: str | None = None):
+    """What a form shows for a setting: the stored value, else its default. Inside a window edge that is
+    stored (whole), what it leaves out is empty, not the default edge's value."""
+    value = get(data, f.path, zone)
+    if value is not None:
+        return value
+    if (edge := edge_of(f.path)) and _node(data, f.path, None, create=False) is not None \
+            and get_edge(data, edge) is not None:
+        return None
+    return default(f)
+
+
+def get_edge(data: dict, edge: str):
+    window = data.get("window") or {}
+    return window.get(edge.split(".")[1])
+
+
+def replace_edge(data: dict, edge: str) -> None:
+    """A form saves an edge whole: it starts empty, and the form's values fill it."""
+    data.setdefault("window", {})
+    if not isinstance(data["window"], dict):
+        data["window"] = {}
+    data["window"][edge.split(".")[1]] = {}
 
 
 def apply(data: dict, f: Field, raw, zone: str | None = None) -> Problem | None:
@@ -389,8 +490,8 @@ def apply(data: dict, f: Field, raw, zone: str | None = None) -> Problem | None:
         node = _node(data, f.path, zone, create=False)
         if node is not None:
             node.pop(f.name, None)
-            if not node and zone is None and "." in f.path:          # an emptied group: all defaults
-                data.pop(f.path.split(".")[0], None)
+            if not node and zone is None and "." in f.path:          # an emptied group or edge: its defaults
+                _prune(data, f.path)
         return None
     if problem := check_value(f, value, path):
         return problem
@@ -414,7 +515,7 @@ def override(data: dict, changes: dict[str, typing.Any], *, new_only: bool = Fal
     each checked against its row and the whole against `check` (`new_only`: only the problems the changes
     add, as a form save is checked, `new_problems`): `Refused` naming every refused path.
     A None value removes the setting (its default applies)."""
-    out = copy(data)
+    out = copy(model.upgrade(data))
     problems = []
     for path, raw in changes.items():
         try:
@@ -449,6 +550,7 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
     """What the form refuses: each value against its row, then across settings (X-13), then whatever the
     model itself refuses. Stored settings that fail these still load (a check added later mustn't break
     an install)."""
+    data = model.upgrade(data)
     out: list[Problem] = []
     for f in FIELDS:
         for zone in ([z.get("key") for z in data.get("zones") or []] if f.per_zone else [None]):
@@ -481,12 +583,14 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
     if not blocks or blocks[-1][0] not in ("inf", "Infinity", math.inf):
         out.append(Problem("tariff.blocks", "last_block_inf",
                            "the last block's upper limit must be inf (no tariff ends)"))
-    window = data.get("window") or {}
-    start = parse(field("window.start"), window.get("start", default(field("window.start"))))
-    end = parse(field("window.latest_end"), window.get("latest_end", default(field("window.latest_end"))))
-    if start >= end:
-        out.append(Problem("window.start", "window_order",
-                           "the start must come before the latest end, the same night (after midnight)"))
+    for edge in EDGES:
+        e = get_edge(data, edge)
+        if e is None:
+            continue                                    # the default edge
+        given = e if isinstance(e, dict) else {"at": e}
+        if (given.get("at") is None) == (given.get("sun") is None):
+            out.append(Problem(f"{edge}.at", "window_edge",
+                               "a clock time or a sunrise or sunset: exactly one of the two"))
     if out:
         return out
     try:
@@ -506,8 +610,27 @@ def new_problems(before: dict, after: dict, home: Site | None = None) -> list[Pr
 def minimal(data: dict) -> dict:
     """The settings to store: only what differs from its default, so a later default change reaches
     the install. Required settings and the site's values are kept as given."""
-    out = copy(data)
+    out = copy(model.upgrade(data))
+    for edge in EDGES:                       # an edge is kept whole, or dropped when it is the default one
+        stored = get_edge(out, edge)
+        if isinstance(stored, dict):
+            values = {k: v for k, v in stored.items() if v is not None and v != 0}
+            fields_ = {f.name: f for f in FIELDS if edge_of(f.path) == edge}
+            try:
+                same = {k: parse(fields_[k], v) for k, v in values.items()} == \
+                    {k: parse(fields_[k], v) for k, v in _default_edge(edge).items()}
+            except (KeyError, ValueError):
+                same = False
+            if same:
+                del out["window"][edge.split(".")[1]]
+                if not out["window"]:
+                    del out["window"]
+            else:
+                out["window"][edge.split(".")[1]] = values
+    _old_shape(out)
     for f in FIELDS:
+        if edge_of(f.path):
+            continue
         if f.required or f.group == "site" or (d := default(f)) is None and not f.nullable:
             continue
         for zone in ([z.get("key") for z in out.get("zones") or []] if f.per_zone else [None]):

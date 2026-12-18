@@ -120,7 +120,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 
 ### F-220 The irrigation window of my choice (decided, D-25, D-40)
 - **Want:** I want to choose when watering may happen: a start and an end, each at a clock time or a set number of minutes before or after sunrise or sunset, and a window that may run from one day into the next.
-- **Status:** Decided, not built. The requirements are decided (DESIGN.md D-25), and the design below with its open questions was accepted as proposed (D-40). Headings below still say "proposed" where they describe the design as it was put to the owner.
+- **Status:** Decided; built, not released. The requirements are decided (DESIGN.md D-25), and the design below with its open questions was accepted as proposed (D-40). Built as below except the migration (Q-116). Headings below still say "proposed" where they describe the design as it was put to the owner.
 - **Today (2026.12.0, F-001):**
   - Settable: `window.start` 00:05, `window.latest_end` 07:00, `window.before_sunrise_min` 15. Saving them reloads the entry, and the start timer follows.
   - Fixed in code:
@@ -157,10 +157,11 @@ A plain `"HH:MM"` is short for `{at: "HH:MM"}`. The defaults reproduce today's w
 - **A limit is placed nearest the time it limits:** the occurrence of that clock time within 12 hours of the edge's own time. "Not after 07:00" means that morning's 07:00, whatever the date.
 - **No crossing into the next night.** When the end is after the next night's start, it moves back to it. The options flow refuses settings where this happens on any day of the year.
 - **An empty night.** When the end is at or before the start (the offsets cross over, as on short summer nights far from the equator), the night records that it had no window, owes nothing, and stops at once with a new reason "the window is empty tonight". The zones still get their verdicts, for the summary.
+- **A night of a day's length.** Windows longer than 16 hours (a start equal to the end gives 24 hours) are counted by the form's year check and named in its description, as a hint that a shorter one was meant.
 - **A short night.** When the window holds less than one minimum pass (`waits.run_min` + 2 min), the night stops "no time", as today.
 - **No sun that day** (polar day or night: Home Assistant gives no sunrise or sunset): the edge uses its limit alone, the start's `earliest` on date *D* and the end's first `latest` after the start. An end with no limit, or a start with no `earliest`, leaves that night without a window: it stops at once with a new reason "no sunrise or sunset today". The alert sensor says so while it lasts.
 - **Daylight-saving days.** Clock edges are local times, sun events real instants. A clock time that doesn't exist that day moves forward by the change; the window's length is real minutes. **Built, not released, for today's fixed start and the new day** (`core/clock.py`; F-001), with a repeated time coming once.
-- **The night begins on the minute step**, not on a fixed timer: at the first step at or after the start, while the night hasn't begun and its end hasn't passed. A restart inside the window therefore begins a missed night late (DESIGN.md Q-19).
+- **The night begins at its window's start**, on a timer at that instant (as today's 00:05), and its first step comes at the next minute's step. A start missed (Home Assistant down, or the start moved by a settings change) is begun at the first minute's step inside the window, while the night hasn't begun and its end hasn't passed, so a restart inside the window begins a missed night late (DESIGN.md Q-19). The last night is looked at first, then tonight, then tomorrow's (a start moved to the evening before by a negative offset). A night not begun whose start is still to come holds the later ones back, so the nights begin once each and in order: a night with no time today never takes the place of last night's, still to come. A night with no time begins at its start, or on its date when it has none, and stops at once.
 - **One window a day** (DESIGN.md Q-17).
 
 #### Worked example
@@ -180,7 +181,7 @@ At 65° N the June night is empty because the sun is down for only two hours. Wi
 #### What belongs to which night
 - **"Watered last night" and the day's minimum dose (F-005)** count by **watering night**, not calendar date: a run belongs to the night whose start is the latest at or before it. A manual run at 18:00 before a 22:00 window belongs to the previous night, so tonight skips the zone, as one expects. With today's 00:05 window this gives the same result as the calendar date.
 - **The balance** stays hourly: the night reads the deficits at its start, whatever time that is.
-- **Money** stays by the run's own date: a night across the billing month's first day bills each run to its month.
+- **Money** stays by the date each run **started**: a night across the billing month's first day bills each run to its month, so that night shows in both. A pass that started before midnight on the month's last day and ends after the month has closed (00:00:10) is added to the closed month when it is booked (DESIGN.md Q-118). The simulator's day rows count litres and cost by the same date.
 - **The new day** (the dry-spell count, the billing month) stays at midnight: both are calendar things.
 - **The controller's daily limits** reset at the controller's own midnight, so a window across midnight spans two controller days. Today a "daily limit reached" sensor stops the night; that stays, and DESIGN.md Q-24 asks whether to wait for the reset instead. F-219, when built, must count per controller day.
 - **The tank** is reckoned every minute; nothing changes.
@@ -201,13 +202,13 @@ At 65° N the June night is empty because the sun is down for only two hours. Wi
 - `core/night.py` `window()` stays the single place a window is resolved. It becomes pure over a table of sun times (sunrise and sunset for *D* and *D* + 1, each possibly missing) that the HA layer passes in, so the core still imports nothing from Home Assistant.
 - `runtime.window()` keeps using `get_astral_event_date`, now for sunrise and sunset on *D* and *D* + 1.
 - `state.next_night()` becomes "the first night whose window hasn't ended and hasn't begun".
-- `runtime._window_start`'s timer goes; `_minute` begins the night instead.
+- `runtime._window_start`'s fixed timer goes: a timer at each night's resolved start begins it (armed by the minute's step when the start is within the minute), and `_minute` begins a missed one. The simulator has the matching `WINDOW` event at each resolved start.
 - `state.book()` and `planner` use the watering night for `last_watered` and the day's dose.
 
 #### Migration (the installed instance)
-- A config entry minor version 2 with `async_migrate_entry` turns the stored `start`, `latest_end` and `before_sunrise_min` into `start: {at: start}` and `end: {sun: sunrise, offset_min: −before_sunrise_min, latest: latest_end}`. An entry with none of them gets the new defaults, which are the same.
+- **Built instead (Q-116, proposed):** the settings are turned into today's shape when they are read (`model.upgrade`): the stored `start`, `latest_end` and `before_sunrise_min` become `start: {at: start}` and `end: {sun: sunrise, offset_min: −before_sunrise_min, latest: latest_end}`, and an edge written `"HH:MM"` is `{at: "HH:MM"}`. Settings with none of them get the new defaults, which are the same window. Config entry minor version 2 was already taken by the run maximum's update (D-42). The plan as written was: A config entry minor version 2 with `async_migrate_entry` turns the stored `start`, `latest_end` and `before_sunrise_min` into `start: {at: start}` and `end: {sun: sunrise, offset_min: −before_sunrise_min, latest: latest_end}`. An entry with none of them gets the new defaults, which are the same.
 - **No behaviour change:** for every night where sunrise minus the offset comes after the start (everywhere sunrise is after 00:20), the resolved window is identical to today's. On days with no sunrise, both end at `latest_end`. The night's name, the stored nights and `last_watered` dates keep their meaning.
-- The one difference: the night now begins on the minute step, so it may begin up to a minute later than today's timer (at second 30 instead of 0), and a missed start inside the window is caught up.
+- The night begins at the same instant as today (00:05:00 by default, its first pass at 00:05:30). The one difference: a missed start inside the window is caught up.
 
 #### Why one window a day
 A second window doesn't earn its place yet:

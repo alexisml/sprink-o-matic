@@ -36,7 +36,9 @@ def test_required_rows_are_those_without_a_default_but_the_site():
 def test_defaults_come_from_the_model():
     assert F.default(F.field("waits.gust_kmh")) == 25.0
     assert F.default(F.field("budget.summer_months")) == [1, 2, 3, 11, 12]
-    assert F.default(F.field("window.start")) == "00:05:00"
+    assert F.default(F.field("window.start.at")) == "00:05:00" and F.default(F.field("window.start.sun")) is None
+    assert [F.default(F.field(f"window.end.{k}")) for k in ("at", "sun", "offset_min", "latest")] == [
+        None, "sunrise", -15.0, "07:00:00"]                     # 2026.12.0's window (F-220)
     assert F.default(F.field("zones.lawn.kc")) == 0.7
     assert F.default(F.field("tariff.fixed")) is None
 
@@ -80,7 +82,10 @@ def test_the_stored_example_passes_every_row():
     ("tariff.blocks", "10 5 4", "bad_value"),
     ("tariff.flat", [[5, -1]], "bad_rows"),
     ("supply_meter", "tank", "bad_value"),
-    ("window.start", "25:00", "bad_value"),
+    ("window.start.at", "25:00", "bad_value"),
+    ("window.start.at", 1290, "bad_value"),             # 21:30 unquoted, as YAML reads it
+    ("window.end.sun", "noon", "bad_value"),
+    ("window.end.offset_min", -721, "out_of_range"),
     ("zones.lawn.meter", "yes", "bad_value"),
 ])
 def test_a_bad_value_is_refused_with_its_reason(path, raw, code):
@@ -111,8 +116,8 @@ def test_typed_rows_months_and_monthly_numbers():
     assert data["budget"]["summer_months"] == [1, 2, 12]
     assert F.apply(data, F.field("budget.et0_normal"), "1 2 3 4 5 6 7 8 9 10 11 12") is None
     assert F.format_value(F.field("budget.et0_normal"), data["budget"]["et0_normal"]).startswith("1, 2, 3")
-    assert F.apply(data, F.field("window.start"), "1:30") is None
-    assert data["window"]["start"] == "01:30:00"
+    assert F.apply(data, F.field("window.start.at"), "1:30") is None
+    assert data["window"]["start"] == {"at": "01:30:00"}           # a change to an edge starts from the default
     assert Settings.from_dict(data).tariff.blocks[-1][0] == math.inf
 
 
@@ -124,8 +129,8 @@ def test_typed_rows_months_and_monthly_numbers():
     (lambda d: d["zones"][0].update(overspray_to="pool"), "unknown_zone"),
     (lambda d: d["tariff"].update(blocks=[[15, 10], [50, 60]]), "last_block_inf"),
     (lambda d: d["tariff"].update(blocks=[]), "last_block_inf"),
-    (lambda d: d.update(window={"start": "07:30:00"}), "window_order"),
-    (lambda d: d.update(window={"start": "23:30:00", "latest_end": "07:00:00"}), "window_order"),
+    (lambda d: d.update(window={"start": {"at": "21:00", "sun": "sunset"}}), "window_edge"),
+    (lambda d: d.update(window={"end": {"offset_min": -30, "latest": "07:00"}}), "window_edge"),
     (lambda d: d["zones"][0].update(estimate_lpm=0), "out_of_range"),
     (lambda d: d.update(supply_meter="mains"), "invalid_settings"),   # the model's: estimates with a meter
     (lambda d: d["waits"].update(block_max_min=2, run_min=3), "invalid_settings"),
@@ -149,7 +154,7 @@ def test_overrides_by_dotted_path():
     ({"zones.pool.kc": 1}, "zones.pool.kc: no zone pool"),
     ({"budget.reading_day": 31, "waits.gust_kmh": -2},
      "budget.reading_day: at most 28; waits.gust_kmh: at least 0 km/h"),
-    ({"window.start": "08:00"}, "window.start: the start must come before the latest end"),
+    ({"window.start.sun": "sunset"}, "window.start.at: a clock time or a sunrise or sunset: exactly one"),
 ])
 def test_a_refused_override_names_each_path(changes, says):
     with pytest.raises(ValueError, match="^" + says.replace("*", r"\*")):
@@ -255,7 +260,7 @@ def test_check_holds_every_value_to_its_row():
 
 def test_problems_already_stored_are_not_new():
     old = copy.deepcopy(GENERIC)
-    old["window"] = {"start": "06:00:00", "latest_end": "05:00:00"}
+    old["window"] = {"start": {"at": "06:00:00", "sun": "sunset"}}
     new = copy.deepcopy(old)
     new["zones"][0] |= {"dose_min_mm": 12, "dose_max_mm": 10}
     assert [p.code for p in F.new_problems(old, old)] == []

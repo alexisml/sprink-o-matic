@@ -43,6 +43,11 @@ Before a night: the **plan** for the next night, as a sentence. Once the window 
 | `assumes` | plan | Always "calm, the tank as reckoned now". |
 | `zones` | plan | One row per zone, as in [the zone rows](#the-zone-rows). |
 | `trace` | always | How the plan, or tonight's decision, was reached. See [The debug trace](trace.md). |
+| `window` | always | **Not in 2026.12.0 yet:** the window of the night under way, else of the next night: `night`, `start`, `end` (local times), `set_by` (what set each edge: `event`, `earliest`, `latest`, `next_night` or `limit`) and `problem` (`window_empty`, `no_sun_times` or `null`). |
+
+### `sensor.sprink_o_matic_window_start` and `sensor.sprink_o_matic_window_end` (Window start, Window end)
+
+**Not in 2026.12.0 yet.** Timestamps: when the window of the night under way, else of the next night, opens and closes ([F-220](../features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40)). Unknown when that night has no window (empty, or no sunrise or sunset). Attributes: `night`, `set_by` and `problem`, as in the Tonight sensor's `window`.
 
 ### `sensor.sprink_o_matic_last_night` (Last night)
 

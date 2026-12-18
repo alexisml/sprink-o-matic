@@ -217,6 +217,30 @@ A pass must end 2 minutes before the window does; a pass that would run later is
 
 > **The window must start and end on the same calendar day,** with `start` before `latest_end`. A window that crosses midnight (say 22:00 to 06:00) is not supported: it is accepted when you save, but it never waters, and each night ends at once with "the window closed with water still owed". Keep `start` after midnight.
 
+**Not in 2026.12.0 yet:** the window of your choice ([F-220](../features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40)). Each edge is a clock time **or** a sunrise or sunset, plus an offset in minutes, with a clock limit:
+
+```yaml
+window:
+  start: {sun: sunset, offset_min: 120, earliest: "21:00"}   # or start: "22:00"
+  end: {sun: sunrise, offset_min: -30, latest: "07:00"}
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `start.at` / `start.sun` | A clock time, or `sunrise` / `sunset`: exactly one. `start: "22:00"` is short for `start: {at: "22:00"}`. | `at: "00:05"` |
+| `start.offset_min` | Minutes after the time or the event; negative is before. −720 to 720. | 0 |
+| `start.earliest` | A start earlier than this waits for it. | none |
+| `end.at` / `end.sun` | As for the start. | `sun: sunrise` |
+| `end.offset_min` | As for the start. | −15 |
+| `end.latest` | An end later than this ends here instead. | `"07:00"` |
+
+- A night is named by the date its start event falls on, and it ends at the first end event *after* the start event: `sunset + 120 → sunrise − 30` waters across midnight into the next morning. The defaults are the window of 2026.12.0.
+- The end never runs into the next night's start. A night whose end comes before its start is empty: it stops at once with "the window is empty tonight". With no sunrise or sunset that day (far north or south), an edge uses its limit alone; without one, the night stops with "no sunrise or sunset today" and the alert says so.
+- The night begins at its window's start, as 2026.12.0's 00:05 does. A start missed while Home Assistant was down is begun late, at the next minute, while the window is still open.
+- A run belongs to the date it **started** on: the money, its billing month and the simulator's rows count it there, so a pass from 23:55 to 00:09 on the month's last day is billed to that month. "Watered last night" and the day's dose count by **watering night** (the night whose start is the latest at or before the run).
+- The form also says on how many nights the window is longer than 16 hours (for example a start equal to the end, which gives a whole day).
+- The form checks the window over the coming year at your location: it refuses a window empty every night or one that runs into the next night, and otherwise says on how many nights it is empty or shorter than a pass. Settings of 2026.12.0 (`latest_end`, `before_sunrise_min`) are read as the same window.
+
 ### `supply_meter`
 
 `null` (leave it empty). A meter for all zones (`"mains"` or `"pump"`) is not used yet in this release, and setting one leaves every zone with no flow ([F-021](../features/watering.md#f-021-flow-sources)).

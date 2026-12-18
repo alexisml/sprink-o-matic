@@ -28,10 +28,16 @@ class Run:
     litres: float | None        # None: flow unknown when it ran
     source: str                 # 'auto' | 'manual' | 'program' | 'dry_run'
     estimated: bool = False     # litres from an estimated flow
+    night: dt.date | None = None    # the watering night it belongs to (F-220); None: booked before 2027
 
     @property
     def real(self) -> bool:
         return self.source != "dry_run"
+
+    @property
+    def watering_night(self) -> dt.date:
+        """The night it counts for: the one it was booked to, else (an older run) its start's date."""
+        return self.night if self.night is not None else self.when.date()
 
 
 @dataclass(frozen=True)

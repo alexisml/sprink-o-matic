@@ -7,6 +7,7 @@ import datetime as dt
 import pytest
 from homeassistant.core import HomeAssistant
 
+from custom_components.sprink_o_matic import sun
 from custom_components.sprink_o_matic.core import sim
 
 from .harness import World
@@ -173,3 +174,41 @@ async def test_nights_give_the_same_passes_in_both(hass: HomeAssistant, world: W
     assert r.state.deficits == world.rt.state.deficits and r.state.last_hour == world.rt.state.last_hour
     for f in ("closed", "water_l", "tank", "extreme"):                    # the month's turn, the tank, …
         assert to_second(getattr(r.state, f)) == to_second(getattr(world.rt.state, f)), f
+
+
+async def test_an_evening_window_across_midnight_gives_the_same_nights_in_both(hass: HomeAssistant, world: World,
+                                                                              options):
+    """F-220: a window from sunset + 120 to sunrise − 30, across midnight. Installed at 23:00, inside the
+    window: Home Assistant begins that night late. From midnight, with that night under way, the simulator
+    carries on: both finish it and the next night alike, minute for minute, and name each by its start's date."""
+    options["settings"]["window"] = {"start": {"sun": "sunset", "offset_min": 120},
+                                     "end": {"sun": "sunrise", "offset_min": -30}}
+    await world.install(options, at=AT)
+    await world.minutes(1)
+    assert world.rt.state.night.night == AT.date()                # begun late, inside the window
+    await world.until(dt.time(0, 0))                    # midnight: the night under way
+    start = world.rt.state
+    await world.until(dt.time(12, 0))
+    await world.until(dt.time(12, 0))                   # two mornings: both nights over
+    r = sim.run(world.rt.settings, await world.sim_inputs(), first=NIGHT, days=2, tz=world.tz, state=start,
+                accounting=sim.Accounting.DRY_RUN)
+    nights = [AT.date(), NIGHT]
+    ha = {n.night: n for n in world.rt.state.nights if n.night in nights}
+    got = {n.night: n for n in r.state.nights if n.night in nights}
+    assert sorted(ha) == sorted(got) == nights
+    for d in nights:
+        assert ha[d].passes and [to_second(p) for p in got[d].passes] == [to_second(p) for p in ha[d].passes]
+        assert (got[d].verdicts, got[d].delivered_l, got[d].short_l, got[d].waits_min, got[d].stopped) == \
+            (ha[d].verdicts, ha[d].delivered_l, ha[d].short_l, ha[d].waits_min, ha[d].stopped)
+    tz, first_night = world.tz, ha[AT.date()].passes
+    assert first_night[0].start.astimezone(tz).date() == AT.date()                    # begun before midnight
+    assert first_night[-1].start.astimezone(tz).date() == NIGHT                       # and carried on after it
+    opens = sun.day(hass, NIGHT).sunset + dt.timedelta(minutes=120)
+    assert opens <= ha[NIGHT].passes[0].start < opens + dt.timedelta(minutes=2)      # the next, from sunset + 120
+    fresh = sim.run(world.rt.settings, await world.sim_inputs(), first=NIGHT, days=2, tz=world.tz)   # no state
+    assert all(n.night >= NIGHT for n in fresh.state.nights)          # last night's isn't run (M3)
+    assert all(x.when >= opens for x in fresh.state.runs)             # nothing waters before NIGHT's start
+    assert next(n for n in fresh.state.nights if n.night == NIGHT).passes[0].start == \
+        to_second(ha[NIGHT].passes[0].start)                          # and NIGHT begins when HA's did
+    text = next(s.text for s in ha[NIGHT].trace.inputs if s.check == "window")
+    assert text.startswith("waters from ") and "(sunset " in text and "+ 120)" in text and "(sunrise " in text

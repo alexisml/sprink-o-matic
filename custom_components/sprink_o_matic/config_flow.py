@@ -14,12 +14,13 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import codec, input_table, rain
 from .core import fields as F
 from .core import night as night_mod
-from .core.model import Settings, Site, block_max_pending
+from .core.model import Settings, Site, block_max_pending, upgrade
 
 FORM_GROUPS = ("site", "tariff", "budget", "tank", "waits", "window")      # zones have steps of their own
 NONE = "none"                                                              # a select's "not set"
@@ -102,9 +103,7 @@ def form_schema(specs: tuple[F.Field, ...], data: dict, zone: str | None = None,
         if typed is not None:
             value = typed.get(f.key)
         else:
-            value = F.get(data, f.path, zone)
-            if value is None and f.group != "site":
-                value = F.default(f)
+            value = F.get(data, f.path, zone) if f.group == "site" else F.shown(data, f, zone)
             if f.kind in ("choice", "zone") and value is None:
                 value = NONE
             elif f.kind == "months" and value is not None:
@@ -113,6 +112,47 @@ def form_schema(specs: tuple[F.Field, ...], data: dict, zone: str | None = None,
         mark = vol.Required if f.required else vol.Optional
         out[mark(f.key, description={"suggested_value": value} if value is not None else None)] = _selector(f, zones)
     return vol.Schema(out)
+
+
+def window_year(hass: HomeAssistant, data: dict) -> night_mod.Year | None:
+    """The window over the coming year at Home Assistant's location (F-220); None if the settings don't load."""
+    from . import sun
+
+    try:
+        settings = Settings.from_dict(F.resolve(data, home_site(hass)))
+    except (KeyError, TypeError, ValueError):
+        return None
+    tz = dt_util.get_time_zone(hass.config.time_zone)
+    return night_mod.year(settings.window, tz, sun.table(hass), dt_util.now(tz).date(),
+                          settings.waits.run_min)
+
+
+def window_problems(hass: HomeAssistant, data: dict) -> list[F.Problem]:
+    """What the window form refuses over the year (F-220, Q-25): a window empty every night, or one that
+    runs into the next night on any night."""
+    y = window_year(hass, data)
+    if y is None:
+        return []
+    out = []
+    if y.empty == y.nights:
+        out.append(F.Problem("window.end.at", "window_empty_all_year", "the window is empty every night of the year"))
+    if y.into_next:
+        out.append(F.Problem("window.end.at", "window_into_next_night",
+                             f"the window runs into the next night's start on {y.into_next} nights of the year"))
+    return out
+
+
+def window_text(hass: HomeAssistant, data: dict) -> str:
+    """The window form's description: on how many nights of the coming year it is empty or too short."""
+    y = window_year(hass, data)
+    if y is None:
+        return ""
+    text = ("Over the coming year it has time to water every night." if not (y.empty or y.short) else
+            f"Over the coming year it is empty on {y.empty} nights and shorter than a minimum pass on "
+            f"{y.short} nights.")
+    if y.long:                                   # start = end gives a whole day (C4): say so
+        text += f" It is longer than 16 hours on {y.long} nights: check it isn't meant to be shorter."
+    return text
 
 
 def _typed(value):
@@ -153,12 +193,18 @@ class _Steps:
                     errors["key"] = "duplicate_key"
                 data.setdefault("zones", []).append({"key": key})
                 zone = key
+            for edge in F.EDGES:                     # a window edge is saved whole, as the form shows it
+                if any(F.edge_of(f.path) == edge for f in specs):
+                    F.replace_edge(data, edge)
             problems = [p for f in specs if (p := F.apply(data, f, _typed(user_input.get(f.key)), zone))]
             if not problems and not errors:
                 if self.creating:                                        # group by group; all at the inputs
                     problems = [p for p in F.check(data, home_site(self.hass)) if self._ours(p, group)]
                 else:                                                    # only what this save adds
                     problems = F.new_problems(self.settings, data, home_site(self.hass))
+                if not problems and group == "window":                # only what this save adds, too
+                    had = {q.code for q in window_problems(self.hass, self.settings)}
+                    problems = [q for q in window_problems(self.hass, data) if q.code not in had]
             for p in problems:
                 errors[self._key(p, specs)] = p.code
             error = _say(problems)
@@ -174,7 +220,9 @@ class _Steps:
                 zone = None
         return self.async_show_form(
             step_id=step, data_schema=form_schema(specs, self.settings, zone, self.hidden, user_input), errors=errors,
-            description_placeholders={"error": error, "zone": zone or "", **self._site_text()})
+            description_placeholders={"error": error, "zone": zone or "", **self._site_text(),
+                                      "window_year": window_text(self.hass, self.settings) if group == "window"
+                                      else ""})
 
     def _ours(self, p: F.Problem, group: str) -> bool:
         """A new entry is checked group by group: only this group's problems (all of them at the inputs)."""
@@ -281,11 +329,12 @@ class _Steps:
             if gone := sorted(self._tonight() - keys):
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = f"zones {', '.join(gone)}: tonight's night still needs them; remove after it"
-            elif problems := F.check(user_input["settings"], home_site(self.hass)):
+            elif problems := F.check(user_input["settings"], home_site(self.hass)) or \
+                    window_problems(self.hass, upgrade(user_input["settings"])):
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = _say(problems)
             else:
-                self.settings = user_input["settings"]
+                self.settings = upgrade(user_input["settings"])
                 self.zone_keys = [z["key"] for z in self.settings["zones"]]
                 self.forms = False                                  # today's route: inputs, every zone, saved
                 return await self.async_step_inputs()
@@ -355,7 +404,7 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict | None = None) -> ConfigFlowResult:
         defaults = await async_read_defaults(self.hass)
-        self.settings = defaults.get("settings", {})
+        self.settings = upgrade(defaults.get("settings", {}))          # a file from an older version too
         self.entities = defaults.get("entities", {})
         return self.async_show_menu(step_id="user", menu_options=["forms", "settings"])
 

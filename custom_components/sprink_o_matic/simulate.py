@@ -26,10 +26,9 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
-from . import history
+from . import history, sun
 from .config_flow import home_site
 from .const import DOMAIN
 from .core import codec, messages, rain, sim, sim_report
@@ -174,9 +173,8 @@ async def _inputs(hass: HomeAssistant, entities: dict, req: sim_report.Request,
         raise _invalid("sim_no_statistics", start=req.start)
     rows = history.hour_rows(got, first, last, source=rain.source(entities), forecast_mm=None)
     gusts, winds = await history.extremes(hass, entities, first, last)
-    nights = [req.start + dt.timedelta(days=i) for i in range(req.days)]
-    sunrise = {d: get_astral_event_date(hass, "sunrise", d) for d in nights}
-    return sim_report.inputs(rows, gusts, winds, entities=entities, request=req, sunrise=sunrise)
+    table = sun.days(hass, req.start - dt.timedelta(days=2), req.start + dt.timedelta(days=req.days + 2))
+    return sim_report.inputs(rows, gusts, winds, entities=entities, request=req, sun=table)
 
 
 def _run(settings: Settings, own: Settings, inputs: sim.Inputs, req: sim_report.Request, gust: str,

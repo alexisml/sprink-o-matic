@@ -7,10 +7,15 @@ from sprink_o_matic.core import codec, report
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Care, Mode
+from sprink_o_matic.core.night import Sun
 
 TZ = dt.timezone(dt.timedelta(hours=-3))
 NOW = dt.datetime(2026, 12, 16, 14, 7, tzinfo=TZ)
 H = dt.timedelta(hours=1)
+
+def NO_SUN(_d):
+    return Sun()
+
 
 
 def hour(start, rain=0.0, **kw):
@@ -132,8 +137,8 @@ def test_the_whole_state_round_trips_through_json(settings):
 def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
     s = S.tank_full(S.new(settings, NOW), settings, NOW)
     s = dataclasses.replace(s, deficits={"lawn": 9.0, "verge": 6.0})
-    night = S.next_night(NOW, settings)
-    start = dt.datetime.combine(night, settings.window.start, NOW.tzinfo)
+    night = S.next_night(NOW, settings, NOW.tzinfo, NO_SUN).night
+    start = dt.datetime.combine(night, settings.window.start.at, NOW.tzinfo)
     p = S.plan(s, settings, NOW, (start, start + dt.timedelta(hours=5)), S.Outlook())
     assert p.summary.night == night and p.summary.verdicts == {"lawn": "water", "verge": "not_due"}
     got = sum(x.litres for x in p.summary.passes)                  # no refill in these settings: the tank ends it
@@ -162,7 +167,7 @@ def test_if_watered_says_what_the_night_then_does(settings):
     big = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, capacity_l=99_000, reserve_l=0),
                               waits=dataclasses.replace(settings.waits, soak_min=30, soak_factor=2.5))
     s = dataclasses.replace(S.tank_full(S.new(big, NOW), big, NOW), deficits={"lawn": 9.4, "verge": 0.0})
-    start = dt.datetime.combine(S.next_night(NOW, big), big.window.start, NOW.tzinfo)
+    start = dt.datetime.combine(S.next_night(NOW, big, NOW.tzinfo, NO_SUN).night, big.window.start.at, NOW.tzinfo)
     p = S.plan(s, big, NOW, (start, start + dt.timedelta(hours=6)), S.Outlook())
     would = next(x for x in p.summary.trace.zones["lawn"] if x.check == "if_watered").inputs
     ran = [x for x in p.summary.passes if x.zone == "lawn"]

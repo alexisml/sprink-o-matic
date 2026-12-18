@@ -218,22 +218,27 @@ def _et0(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
 
 # ---- valve runs --------------------------------------------------------------------------------
 
-def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes: float, source: str) -> State:
+def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes: float, source: str,
+         night: dt.date | None = None) -> State:
     """A valve run that just ended, whoever opened it. Litres come from the
-    zone's water source (None when it has none)."""
+    zone's water source (None when it has none). `night` is the watering night it belongs to (F-220,
+    `watering_night`); without one, its start's date."""
     f = water.flow(settings, settings.zone(zone), state.learned)
     litres = water.litres(minutes, f)
-    run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, litres, source, f.estimated if f else False)
+    run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, litres, source, f.estimated if f else False,
+              night=night)
     keep = end - dt.timedelta(days=LEDGER_DAYS)
     state = dataclasses.replace(state, runs=tuple(r for r in state.runs if r.when >= keep) + (run,))
+    if run.real and run.litres and state.month_start and run.when.date() < state.month_start:
+        state = _reclose(state, settings, run.when.date())   # began before the month's turn: that month's
     if not run.real:
         if state.dry_tank is None:
             return state
         return dataclasses.replace(state, dry_tank=tank_mod.book(state.dry_tank, zone, minutes, litres))
     state = dataclasses.replace(state, tank=tank_mod.book(state.tank, zone, minutes, litres))
     # it counts as a watering once that day's runs add up to a minimum dose (a test run doesn't)
-    z, day = settings.zone(zone), run.when.date()
-    if sum(r.litres or 0 for r in state.runs if r.zone == zone and r.real and r.when.date() == day) \
+    z, day = settings.zone(zone), run.watering_night
+    if sum(r.litres or 0 for r in state.runs if r.zone == zone and r.real and r.watering_night == day) \
             >= z.dose_min_mm * z.area_m2:
         state = dataclasses.replace(state, memory=planner.remember_watered(state.memory, zone, day))
     if not litres:
@@ -304,6 +309,14 @@ def new_day(state: State, settings: Settings, today: dt.date) -> State:
     return dataclasses.replace(state, extreme=ex, closed=closed, month_start=start)
 
 
+def _reclose(state: State, settings: Settings, day: dt.date) -> State:
+    """A run that began before the billing month's turn and was booked after it (a pass across midnight,
+    F-220): a run belongs to its start's date, so its closed month is worked out again with it."""
+    start, end = budget.billing_month(day, settings.budget.reading_day)
+    closed = tuple(_close(state, settings, start, end) if m.start == start else m for m in state.closed)
+    return dataclasses.replace(state, closed=closed)
+
+
 def _close(state: State, settings: Settings, start: dt.date, end: dt.date) -> ClosedMonth:
     use = budget.month_use(list(state.runs), start, end)
     irr = sum(use.irrigation_l.values()) / 1000
@@ -359,36 +372,118 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook) 
                            flows=water.flows(settings, state.learned), extreme=state.extreme.on)
 
 
-def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt.datetime,
-                outlook: Outlook) -> tuple[State, planner.Advice | None]:
+def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt.datetime | None,
+                outlook: Outlook, *, window: night_mod.NightWindow | None = None,
+                tz: dt.tzinfo | None = None) -> tuple[State, planner.Advice | None]:
     """The window opens: decide, and start the night in the current mode. The
     switch 'skip tonight' is spent once it has been read. A night is its date: a second start for the
-    night already begun (the window's start in the hour that repeats as clocks go back) changes nothing."""
+    night already begun (the window's start in the hour that repeats as clocks go back) changes nothing.
+    With the resolved `window` (F-220) the trace says how its edges were set, and a night with no time at
+    all (an empty window, or no sun times) gets its verdicts and stops at its first step with that reason."""
     if state.night.night == night:
         return state, None
     t = tonight(state, settings, night, outlook)
     verdicts, memory, advice = planner.decide(settings, t, state.memory)
     if state.mode is Mode.OFF:
         memory = state.memory            # a preview teaches the planner nothing
-    ns = night_mod.begin(night, window_end, verdicts, state.mode, planner.inputs(settings, t, verdicts),
-                         flows=water.flows(settings, state.learned), waits=settings.waits)
+    end = window_end if window_end is not None else (window.end or window.start) if window else None
+    if end is not None and tz is not None:
+        end = end.astimezone(tz)                       # kept as local time, as before F-220
+    window = local_window(window, tz)                  # and so shown in the trace
+    ns = night_mod.begin(night, end, verdicts, state.mode, planner.inputs(settings, t, verdicts),
+                         flows=water.flows(settings, state.learned), waits=settings.waits,
+                         window=window, window_text=night_mod.window_text(window, settings.window, tz)
+                         if window is not None and tz is not None else None)
     dry = state.tank if state.mode is Mode.DRY_RUN else None
     return dataclasses.replace(state, night=ns, memory=memory, skip=frozenset(), dry_tank=dry, plan=None), advice
 
 
-def next_night(now: dt.datetime, settings: Settings) -> dt.date:
-    """The night (the date its window starts) that comes next from `now`."""
-    return now.date() if now.time() < settings.window.start else now.date() + dt.timedelta(days=1)
+def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night_mod.NightWindow | None:
+    """A resolved window's instants in local time (they resolve in UTC), as a night and a plan show them."""
+    if w is None or tz is None:
+        return w
+    return dataclasses.replace(w, start=w.start and w.start.astimezone(tz), end=w.end and w.end.astimezone(tz))
 
 
-def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start: dt.datetime,
-             end: dt.datetime, tank: tank_mod.Tank, flows: dict,
-             wind=lambda _t: 0.0, inputs: tuple = ()) -> tuple[Summary, dt.datetime]:
+def begun(state: State, night: dt.date) -> bool:
+    """Night `night` has begun (or a later one has): nights begin in date order."""
+    return state.night.night is not None and state.night.night >= night
+
+
+def night_due(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
+              sun: night_mod.SunTable) -> night_mod.NightWindow | None:
+    """The night to begin now (F-220): one not begun whose window is open, so a start missed while Home
+    Assistant was down is begun late, inside the window (Q-19). Last night's first (a window across
+    midnight still open), then tonight's, then tomorrow's (a start moved to the evening before by a
+    negative offset), passing over a night already begun. A night not begun whose start is still to come
+    holds the later ones back, so each night begins once and in order: a night with no time today never
+    takes the place of last night's, still to come. A night with no time at all begins at its start (an
+    empty window, or no sun to end it) or on its date (no start either), and stops at once. None while a
+    night is under way."""
+    if state.night.night is not None and state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+        return None
+    d = now.astimezone(tz).date()
+    for night in (d - dt.timedelta(days=1), d, d + dt.timedelta(days=1)):
+        if begun(state, night):
+            if night == state.night.night and not (w := night_mod.window(night, settings.window, tz, sun)).problem \
+                    and now < w.end:
+                return None                          # its window is still open (in Off, a night sits idle)
+            continue
+        w = night_mod.window(night, settings.window, tz, sun)
+        if w.start is not None and now < w.start:
+            return None                              # an earlier night still to come holds the later back
+        if w.problem is not None:                    # no time: it stops at once, at its start or on its date
+            if (night == d) if w.start is None else (now < w.start + dt.timedelta(days=1)):
+                return w
+        elif w.start <= now < w.end:
+            return w
+    return None
+
+
+def next_night(now: dt.datetime, settings: Settings, tz: dt.tzinfo, sun: night_mod.SunTable,
+               state: State | None = None) -> night_mod.NightWindow:
+    """The next night (F-220): the first whose window hasn't ended and that hasn't begun."""
+    d = now.astimezone(tz).date()
+    for i in range(-1, 3):
+        night = d + dt.timedelta(days=i)
+        if state is not None and begun(state, night):
+            continue
+        w = night_mod.window(night, settings.window, tz, sun)
+        if w.problem is night_mod.NoWindow.NO_SUN:
+            ends = dt.datetime.combine(night + dt.timedelta(days=1), dt.time(), tz)    # it begins on its date
+        else:
+            ends = max(w.start, w.end)                     # an empty window "ends" at its start
+        if ends > now:
+            return w
+    return night_mod.window(d + dt.timedelta(days=3), settings.window, tz, sun)
+
+
+def watering_night(when: dt.datetime, settings: Settings, tz: dt.tzinfo, sun: night_mod.SunTable) -> dt.date:
+    """The night a run at `when` belongs to (F-220, Q-18): the one whose window start is the latest at or
+    before it. With a window from 00:05 that is the calendar date (from 00:05); with one from 22:00, a run
+    at 18:00 belongs to the night before."""
+    d = when.astimezone(tz).date()
+    for i in (1, 0, -1, -2):
+        night = d + dt.timedelta(days=i)
+        start = night_mod.window(night, settings.window, tz, sun).start
+        if start is not None and start <= when:
+            return night
+    return d
+
+
+def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start: dt.datetime | None,
+             end: dt.datetime | None, tank: tank_mod.Tank, flows: dict,
+             wind=lambda _t: 0.0, inputs: tuple = (), window: night_mod.NightWindow | None = None,
+             tz: dt.tzinfo | None = None) -> tuple[Summary, dt.datetime]:
     """A dry-run night minute by minute on the reckoned tank (the float's
     assumed refill and the house's draw), calm unless `wind` gives a mean
-    km/h by minute. Returns its summary and the minute it ended."""
-    ns = night_mod.begin(start.date(), end, verdicts, Mode.DRY_RUN, inputs, flows=flows, waits=settings.waits)
-    now, summary = start, None
+    km/h by minute. Returns its summary and the minute it ended. A `window` with no time at all stops at
+    once with its reason (F-220)."""
+    night = window.night if window is not None else start.date()
+    text = night_mod.window_text(window, settings.window, tz) if window is not None and tz is not None else None
+    ns = night_mod.begin(night, end or start, verdicts, Mode.DRY_RUN, inputs, flows=flows, waits=settings.waits,
+                         window=window, window_text=text)
+    now, summary = start or dt.datetime.combine(night, dt.time(), tz or dt.UTC), None
 
     def apply(acts) -> None:
         nonlocal tank, summary
@@ -412,17 +507,21 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
     return summary, now - dt.timedelta(minutes=1)
 
 
-def plan(state: State, settings: Settings, now: dt.datetime, window: tuple[dt.datetime, dt.datetime],
-         outlook: Outlook) -> Plan:
+def plan(state: State, settings: Settings, now: dt.datetime,
+         window: tuple[dt.datetime, dt.datetime] | night_mod.NightWindow, outlook: Outlook,
+         tz: dt.tzinfo | None = None) -> Plan:
     """What the next night would do if it began now: the planner's verdicts
-    (its memory untouched) run through `simulate` on today's tank, calm."""
-    start, end = window
-    t = tonight(state, settings, start.date(), outlook)
+    (its memory untouched) run through `simulate` on today's tank, calm. A resolved window (F-220) with no
+    time at all gives a plan that says so, with the verdicts and no passes."""
+    w = window if isinstance(window, night_mod.NightWindow) else night_mod.NightWindow(
+        window[0].date(), window[0], window[1])
+    w = local_window(w, tz)
+    t = tonight(state, settings, w.night, outlook)
     verdicts, _, _ = planner.decide(settings, t, state.memory)
-    summary, _ = simulate(settings, verdicts, start=start, end=end, tank=state.tank,
+    summary, _ = simulate(settings, verdicts, start=w.start, end=w.end, tank=state.tank,
                           flows=water.flows(settings, state.learned),
-                          inputs=planner.inputs(settings, t, verdicts))
-    m = money(state, settings, start.date())
+                          inputs=planner.inputs(settings, t, verdicts), window=w, tz=tz)
+    m = money(state, settings, w.night)
     cost = tariff.added(m.house_m3, m.irrigation_m3, sum(summary.delivered_l.values()), settings.tariff)
     return Plan(now, summary, cost)
 
@@ -440,7 +539,8 @@ def apply_night(state: State, settings: Settings, night: NightState, actions: li
     new = dataclasses.replace(state, night=night)
     for a in actions:
         if isinstance(a, night_mod.Book):
-            new = book(new, settings, a.zone, a.when + dt.timedelta(minutes=a.minutes), a.minutes, source)
+            new = book(new, settings, a.zone, a.when + dt.timedelta(minutes=a.minutes), a.minutes, source,
+                       night=night.night)
         elif isinstance(a, night_mod.Finished):
             new = remember_night(new, a.summary)
     return new
