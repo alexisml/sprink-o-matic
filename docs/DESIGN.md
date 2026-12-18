@@ -447,14 +447,14 @@ Contents:
 
 ### D-45 A panel of its own, read-only first
 - **Decided 2026-12-17 by the owner:** "yes, build the panel, read-only first", then, on the twelve details listed in plain words with the proposed answers, "yes, accept all twelve".
-- **Chosen** (F-232 as proposed):
+- **Chosen** (these points of F-232; the rest of that page stays proposed):
   - a sidebar panel shipped by the integration, with simple, advanced and debug views as tabs, the simple view first (Q-98, Q-101);
   - Configure's forms (F-226) stay, generated from the same field list as the panel's (Q-99);
   - the settings stay in the config entry, one source of truth for the panel and Configure (Q-100);
   - the simple view shows tonight, each zone, last night, the month, the tank and the alert, and offers mode, skip, pause, cut, tank full and top-up (Q-102);
   - the advanced view shows tonight's plan with the new values before saving (Q-103);
   - every user sees the simple view with its buttons; settings and debug need an administrator (Q-104);
-  - the panel's script is built by the release workflow into the release zip, not committed; CI builds it on every change (Q-105);
+  - the panel's script is built when the release zip is made, not committed; CI builds it on every change (Q-105). Two workflows make the zip (`publish.yml`, `prerelease.yml`) and both need the step; the CI build is a new workflow;
   - the panel's words come from Home Assistant's `config_panel` translations, with its own files as the fallback (Q-106);
   - Lit, TypeScript and Rollup, with as few of Home Assistant's own components as possible (Q-107);
   - the order: the field list with F-226, then the read-only simple view and the debug view (roadmap row 4), the settings view once the settings stop moving (row 11) (Q-108);
@@ -470,11 +470,11 @@ Contents:
 - **Options he was given** for the amount: nothing preset (the earlier proposal); a fixed amount set once; a share of the month's ceiling; the cost of N proper waterings, computed and shown (chosen, N = 2, as a suggestion).
 - **Chosen:**
   - the amount is a suggestion, not a one-tap default: the cost of 2 proper waterings of every zone at the current tariff step, computed and shown; the amount stays editable;
-  - a top-up is given from a top-up view in the panel (F-232), opened from the simple view and from the budget-gone notification; it shows this billing month's spending and ceiling, the last 12 months' spending and ceiling, how much of each is used and what is left, the days left, then the suggestion with what it buys and what it does to the 12 months' room, the amount, the counting mode (`expected` preselected) and Confirm or Cancel;
+  - a top-up is given from a top-up view in the panel (F-232), opened from the simple view and from the budget-gone notification; it shows this billing month's spending and ceiling, the year's spending and ceiling (see below), how much of each is used and what is left, the days left, then the suggestion with what it buys and what it does to the 12 months' room (which depends on Q-85), the amount, the counting mode (`expected` preselected) and Confirm or Cancel;
   - the notification's button opens that view rather than topping up blind.
-- **Why "the last 12 months":** that is the rolling total the 12-month ceiling limits (F-060), so it is the room that matters.
+- **"Yearly":** the owner said "current yearly cost". It is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words; Q-115 asks him.
 - **Rejected:** no amount preset; a fixed amount; a share of the month's ceiling; a blind top-up from the notification as the default.
-- **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities).
+- **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities); Q-114 (who may top up); Q-115 (which year).
 - **Settles** Q-84 and Q-86. Q-83 (when the notification fires) and Q-85 (how a top-up counts against the ceilings) stay open.
 - **Features:** F-230, F-231, F-232.
 
@@ -536,6 +536,8 @@ All are for the owner unless marked.
 | Q-111 | The pattern of D-44, a general value with an optional per-zone override, for other settings that act per zone: the join threshold (F-203, Q-68), probe trust (F-221), the soak pause (`waits.soak_min`, `soak_factor`, F-033), the wind limits (F-035, for a zone more exposed than the rest)? | not decided; listed for the owner, one by one | F-005, F-203, F-221, F-033, F-035 |
 | Q-112 | Should the budget-gone notification also keep a direct "Top up (suggested)" button that gives the suggestion without opening the view? | no: the view shows where the money stands first, which is the point of D-46; one tap opens it | F-230 |
 | Q-113 | Drop the top-up number, select and button entities (F-231), leaving the panel's top-up view and the action? | yes: the view replaces them; automations use the action | F-231 |
+| Q-114 | Every user sees the simple view (D-45), and Home Assistant lets any of them call its actions, the top-up included. Should the integration itself check who may act: the top-up and the mode for administrators only, skip, pause, cut and tank full for everyone? | yes: money and Live are the owner's; the other four only save water or report a fact. The panel hides what a user can't do | F-232, F-231 |
+| Q-115 | "Current yearly cost" in the top-up view: the rolling last 12 months, which the 12-month ceiling limits, or the calendar year so far? | the rolling 12 months, as the ceiling counts; labelled "last 12 months" | F-231 |
 
 ## Code vs docs disagreements
 
@@ -610,3 +612,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-17 | F-232 proposed: a panel of its own with simple, advanced and debug views, after research into Alarmo's and Smart Irrigation's panels and Home Assistant's alternatives (owner's request). Q-98–Q-110 added. |
 | 2026-12-17 | D-45: the panel decided as proposed, read-only first; Q-98–Q-110 settled (owner). |
 | 2026-12-17 | D-46: the top-up suggests 2 proper waterings and is given from a panel view that shows the month and the last 12 months first; the notification opens it (owner). Q-84 and Q-86 settled; Q-112 and Q-113 added. |
+| 2026-12-17 | Review of D-45 and D-46: F-232 decided in part (the rest proposed); the top-up is an integration action any user can call (Q-114); "yearly" read as the last 12 months (Q-115); the 12 months' room depends on Q-85; research table corrected; mock-ups made consistent. |

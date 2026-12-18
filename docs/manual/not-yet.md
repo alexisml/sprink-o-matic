@@ -6,7 +6,7 @@
 
 | What | Feature |
 |---|---|
-| **A panel of its own** in the sidebar: a simple view of tonight, the zones, the month and the tank with the everyday actions; an advanced view with every setting; a debug view with the trace and the inputs' ages. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-d-45) |
+| **A panel of its own** in the sidebar: a simple view of tonight, the zones, the month and the tank with the everyday actions; an advanced view with every setting; a debug view with the trace and the inputs' ages. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45) |
 | **Live**: opening and closing the valves itself, through the controller, with Live offered in the Mode select. | [F-082](../features/modes-and-reporting.md#f-082-live), [F-210](../features/planned-night.md#f-210-actuator-decided-b4) |
 | In Live, stopping the night if another valve opens during one of its passes. | [F-211](../features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4) |
 | In Live, stopping if a valve it opened never reports open, and making sure its valve closes. | [F-051](../features/passes-and-safety.md#f-051-valve-that-never-opens), [F-052](../features/passes-and-safety.md#f-052-our-valve-closes) |

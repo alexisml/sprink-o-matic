@@ -312,7 +312,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - "This month's irrigation budget is used up: $spent of $ceiling, with N days left."
   - Each zone: its dryness against its due mark, and how dry it would be at the month's end without water, at normals.
   - The suggested top-up (F-231): its amount and what it would buy.
-  - **Decided (D-46):** its button, "Top up …", opens the panel's top-up view (F-232), which shows where the money stands before anything is given. There is no blind top-up from the notification; whether a direct "Top up (suggested)" button should also stay is Q-112.
+  - **Decided (D-46):** its button, "Top up …", opens the panel's top-up view (F-232), which shows where the money stands before anything is given. By default the notification's button opens the view; a direct "Top up (suggested)" button as well is Q-112.
 - **Settings (proposed):** `budget.notify_gone` on. No default amount: the suggestion is computed (F-231, D-46).
 - **Shows in (proposed):** the notification; the logbook; summary attribute `budget_gone_at` (when this month's money ran out); message `notify.budget_gone`.
 - **Tests (proposed):**
@@ -329,11 +329,11 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - More than one top-up in a month adds up; the mode of the latest one holds.
 - **How it is given (decided, D-46):** from a **top-up view** in the panel (F-232), opened by the simple view's "Top up …" and by the budget-gone notification (F-230). It first shows where the money stands, then the suggestion:
   - this billing month: spent so far, its ceiling, how much of it is used, what is left, and the days left;
-  - the last 12 months (the same rolling total the 12-month ceiling limits, F-060): spent, the ceiling, how much is used, what is left;
-  - **the suggestion:** the cost of **2 proper waterings** of every zone (each zone's normal dose, F-064) at the current tariff step, computed, not set; what it buys (waterings, minutes and mm per zone); and what it does to the 12 months' room;
+  - the year: spent, the ceiling, how much is used, what is left. The owner said "current yearly cost"; it is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words (Q-115);
+  - **the suggestion:** the cost of **2 proper waterings** of every zone (each zone's normal dose, F-064) at the current tariff step, computed, not set; what it buys (waterings, minutes and mm per zone); and what it does to the 12 months' room, which depends on Q-85 (with Q-85's proposed answer the ceiling rises with the top-up, so the room is unchanged);
   - the amount, editable, filled with the suggestion; the counting mode, `expected` preselected (D-38); Confirm and Cancel.
   - The number of waterings is 2; making it a setting, `budget.top_up_waterings` (default 2), is proposed.
-- **Underneath (proposed):** the view calls one action, `sprink_o_matic.top_up`, with `amount` (money, > 0) and `mode` (`expected`, `calendar` or `pacing`, default `expected`); automations and scripts can call it too. It logs who gave it and when. The number, select and button entities proposed earlier are dropped: the view replaces them (Q-113).
+- **Underneath (proposed):** the view calls one action, `sprink_o_matic.top_up`, with `amount` (money, > 0) and `mode` (`expected`, `calendar` or `pacing`, default `expected`); automations and scripts can call it too. It logs who gave it and when. The number, select and button entities proposed earlier would be dropped, the view replacing them (Q-113).
 - **How the money counts (proposed, Q-85):**
   - The month's ceiling becomes the season's ceiling + the top-up. The margin (F-060) is not taken off the top-up: it is money given on purpose.
   - The 12-month ceiling is lifted by the same amount this month, so the top-up isn't swallowed by it.

@@ -2,9 +2,9 @@
 
 Part of [the feature list](../FEATURES.md), which has the index of every feature, the status legend and the roadmap.
 
-### F-232 A panel of its own: simple, advanced and debug views (decided, D-45)
+### F-232 A panel of its own: simple, advanced and debug views (decided in part, D-45)
 - **Want:** the owner's words: "We probably want to implement a custom dashboard, like alarm does or the other irrigation integration does. I think we can move the configuration there as well, and make all usage more comprehensible. With a simple view and an advanced one (at least). Maybe and a debug view."
-- **Status:** Decided 2026-12-17 (D-45): the owner accepted this proposal as written, "yes, build the panel, read-only first", and every choice below. Not built.
+- **Status:** Decided in part 2026-12-17 (D-45): the owner decided to build the panel, read-only first ("yes, build the panel, read-only first"), and accepted the twelve details listed in D-45. The rest of this page is proposed: the command names, the layout figures, saving per group, the confirm while a night runs, the manual page, the sizes and the tests. Not built.
 - **What it means, read from those words and checked against the two integrations he names:**
   - **"Like alarm does or the other irrigation integration does":** Alarmo and Smart Irrigation each ship a **panel**: an entry in Home Assistant's sidebar that opens a page the integration draws itself, not a dashboard the user builds from cards (see [How the two named integrations do it](#how-the-two-named-integrations-do-it)).
   - **"Move the configuration there":** the settings are edited in the panel. That overlaps F-226 (a form per settings group in Configure, decided by D-42), so the two must be planned together (D-45).
@@ -20,15 +20,15 @@ Both have the same shape: a web component in TypeScript with Lit, built with Rol
 |---|---|---|
 | Source | `custom_components/alarmo/frontend/src/`, Lit 3, TypeScript, Rollup ([package.json](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/frontend/package.json)) | `custom_components/smart_irrigation/frontend/src/`, Lit 3, TypeScript, Rollup ([package.json](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/frontend/package.json)) |
 | Built file | committed (`frontend/dist/`); CI only lints and builds ([workflow](https://github.com/nielsfaber/alarmo/blob/main/.github/workflows/frontend-build.yaml)) | committed (`dist/`); CI rebuilds and fails if it differs from the committed file ([workflow](https://github.com/altmenorg/HAsmartirrigation/blob/master/.github/workflows/pytest.yml)) |
-| Registration | `panel_custom.async_register_panel(…, require_admin=True, config_panel_domain=DOMAIN)` and a static path with a version and file-time query to beat the browser cache ([panel.py](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/panel.py)) | the same, `require_admin=True`, plus a static path for its language files ([panel.py](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/panel.py)) |
+| Registration | `panel_custom.async_register_panel(…, require_admin=True, config_panel_domain=DOMAIN)` and a static path with a version and file-time query to beat the browser cache ([panel.py](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/panel.py)) | the same, `require_admin=True`, but without `config_panel_domain`; plus a static path for its language files ([panel.py](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/panel.py)) |
 | Panel ↔ integration | websocket commands to read, REST views to write, a subscription for live updates ([websockets.py](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/websockets.py)) | about 20 websocket commands, REST views for writes, export and restore, `require_admin` on several ([websockets.py](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/websockets.py)) |
-| Where settings live | its own store (`alarmo.storage`), not the config entry ([store.py](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/store.py)) | its own store; no options flow at all ([store.py](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/store.py)) |
+| Where settings live | its own store (`alarmo.storage`), not the config entry ([store.py](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/store.py)) | its own store, and a small options flow besides ([store.py](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/store.py)) |
 | Translations | its own files, 22 languages, bundled into the script ([localize.ts](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/frontend/localize/localize.ts)) | English bundled, 20 more fetched at run time from a static path ([localize.ts](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/frontend/localize/localize.ts)) |
 | Frontend tests | none found | Vitest unit tests, run in CI |
 
-What this design keeps from them: the shape (Lit, TypeScript, Rollup, a panel registered by the integration, websocket commands, a live-update subscription, `config_panel_domain` so the integration's page links to the panel). What it does differently, each decided by D-45: the settings stay in the config entry (D-45); the panel is open to every user, settings and debug to administrators only (D-45); the built file is made in the release workflow rather than committed (D-45); the panel's words come from Home Assistant's `config_panel` translations (D-45).
+What this design keeps from them: the shape (Lit, TypeScript, Rollup, a panel registered by the integration, websocket commands, a live-update subscription, `config_panel_domain` so the integration's page links to the panel). What it does differently, each decided by D-45 except where marked: the settings stay in the config entry (D-45); the panel is open to every user, settings and debug to administrators only (D-45); the built file is made in the release workflow rather than committed (D-45); the panel's words come from Home Assistant's `config_panel` translations (D-45).
 
-Home Assistant's side: `panel_custom.async_register_panel` ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/panel_custom/__init__.py)); static files through `hass.http.async_register_static_paths` (since 2024.7; the older call was removed in 2025.8, [notice](https://developers.home-assistant.io/blog/2024/06/18/async_register_static_paths)); websocket commands ([docs](https://developers.home-assistant.io/docs/frontend/extending/websocket-api)) with the `require_admin` decorator ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/websocket_api/decorators.py)). All are available from this integration's minimum Home Assistant version (2026.10).
+Home Assistant's side: `panel_custom.async_register_panel` ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/panel_custom/__init__.py)); static files through `hass.http.async_register_static_paths` (since 2024.7; the older call was due for removal in 2025.7 by the [notice](https://developers.home-assistant.io/blog/2024/06/18/async_register_static_paths) and went in 2025.8); websocket commands ([docs](https://developers.home-assistant.io/docs/frontend/extending/websocket-api)) with the `require_admin` decorator ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/websocket_api/decorators.py)). All are available from this integration's minimum Home Assistant version (2026.10).
 
 #### What Home Assistant offers instead
 
@@ -54,17 +54,17 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 │ Irrigation        Dry run ▾   ⚠ 1    │
 ├──────────────────────────────────────┤
 │ TONIGHT  22:30 – 05:40               │
-│ Lawn waters 24 min (6 mm).           │
+│ Lawn waters 15 min (6 mm).           │
 │ Verge rests: it watered last night.  │
 │                                      │
-│ Lawn   ███████▌░░  7.5 / 8 mm  due   │
+│ Lawn   ██████████  8.5 / 8 mm  due   │
 │        [Skip tonight]   [Pause]      │
-│ Verge  ███░░░░░░░  3.0 / 8 mm        │
+│ Verge  ███▌░░░░░░  3.0 / 8 mm        │
 │        [Skip tonight]   [Pause]      │
 ├──────────────────────────────────────┤
 │ LAST NIGHT                           │
-│ Lawn 20 min, 5 mm. Verge 12 min,     │
-│ 6 mm. Waited 25 min for wind.        │
+│ Verge 12 min, 6 mm. Lawn rested.     │
+│ Waited 25 min for wind.              │
 ├──────────────────────────────────────┤
 │ THIS MONTH                           │
 │ $410 of $600 · 12 days left          │
@@ -73,14 +73,14 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 ├──────────────────────────────────────┤
 │ TANK  ██████░░░░  1,150 L            │
 ├──────────────────────────────────────┤
-│ ⚠ Rain figures missing for 3 h:      │
-│   no automatic watering tonight.     │
+│ ⚠ Wind sensor silent for 3 h: using  │
+│   the forecast's wind instead.       │
 │                       [Cut tonight]  │
 └──────────────────────────────────────┘
 ```
 
 - **Shows:** tonight in plain words (the plan, or the night as it runs: watering, waiting and why, done); each zone's dryness against its due mark, as a bar with the numbers beside it, never colour alone; last night; the month's money, coverage (F-228) and the days left; the tank (F-227: hidden with an unlimited supply); the alert, in words, with what it stops.
-- **Does:** the mode; skip a zone tonight; pause a zone; cut tonight; the tank is full; top up the month (F-231, amount and mode, `expected` preselected). Each is the existing entity's action, so Home Assistant's permissions, logbook and automations see it as usual. Nothing in the simple view changes a setting.
+- **Does:** the mode; skip a zone tonight; pause a zone; cut tonight; the tank is full; top up the month (F-231, amount and mode, `expected` preselected). The first five are the existing entities' actions, so the logbook and automations see them as usual. Nothing in the simple view changes a setting.
 - **Top up …** opens the top-up view (D-46, F-231), below. The budget-gone notification (F-230) opens the same view.
 
 **Top-up: where the money stands, then the suggestion.** A dialog over the simple view, for anyone who sees the simple view (D-45). The figures here are examples.
@@ -101,7 +101,8 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 │ 2 proper waterings of every zone:    │
 │ Lawn  2 × 20 min, 16 mm              │
 │ Verge 2 × 16 min, 16 mm              │
-│ 12 months' room after it: $1,610     │
+│ 12 months' room after it: $1,700     │
+│ (if Q-85: the ceiling rises with it) │
 ├──────────────────────────────────────┤
 │ Amount  [ $90      ]                 │
 │ Count the rest of the month as       │
@@ -136,7 +137,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 └──────────────────────────────────────────────────────┘
 ```
 
-- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care, the number of waterings the top-up suggests), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
+- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care, the number of waterings the top-up suggests (proposed)), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
 - **Each field:** its unit and range, its default, its help text, and whether it is required. Inputs also show their entity's current value, its age, and the fallback in use when it is missing or stale (F-223, F-224).
 - **Before saving:** what tonight's plan would be with the new values beside the current one, from the same planner the sensors use, run on the candidate settings without saving them.
 - **Saving:** one group at a time; errors appear under the field, in the core's own words; the integration reloads as Configure does today.
@@ -145,20 +146,21 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 **Debug: why it decided what it decided.** For administrators.
 
 ```text
-┌ Debug ──────────────────────────────────────────────┐
+┌ Debug ───────────────────────────────────────────────┐
 │ Tonight · Last night · Inputs · Balance · Budget     │
 ├──────────────────────────────────────────────────────┤
 │ TONIGHT, LAWN                                        │
 │ ✓ rain known       2 of 24 h missing (limit 2)       │
-│ ✓ due              7.5 ≥ 8 × 0.8 (joins, F-203)      │
+│ ✓ due              8.5 ≥ 8                           │
 │ ✓ not rested       last watered 2 nights ago         │
 │ ✓ no rain ahead    0.4 mm in 48 h (limit 2)          │
-│ → water 6 mm = 24 min, held by: the nightly limit    │
+│ → water 6 mm = 15 min, held by: the nightly limit    │
 ├──────────────────────────────────────────────────────┤
 │ INPUTS                     value      age   status   │
-│ Wind (mean)                6 km/h     2 min  ok      │
-│ Rain rate                  —          3 h    stale → │
-│                                       fallback: gap  │
+│ Wind (mean)                —          3 h   stale →  │
+│                                       fallback:      │
+│                                       forecast       │
+│ Rain rate                  0 mm/h     2 min ok       │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -191,7 +193,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 
 #### Permissions, phones, languages
 
-- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant's own entity permissions still apply to every action.
+- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant does not limit the simple view's actions beyond that: it has no per-entity permissions to set, and the top-up is an integration action (`sprink_o_matic.top_up`), not an entity action, so any user who can use the panel can also call it. Whether the integration itself should check who may top up or change the mode is Q-114.
 - **Phones:** one column below 600 px; touch targets at least 44 px; no hover-only information; it works in the companion app, which shows the sidebar's panels.
 - **Accessibility:** Home Assistant's components and theme colours; every bar has its numbers in text; labels on every control; keyboard order follows the page.
 - **Languages:** English and Spanish (`es` and `es-419`), like the integration. The panel's own strings live with the integration's translations and are checked by the same test that checks the sentences exist in every language (D-45).
@@ -241,7 +243,9 @@ The owner tried a dashboard tab of built-in cards with seven sections: tonight w
 
 - **Home Assistant's frontend moves.** The panel uses Home Assistant's own components (`ha-card`, `ha-form` and others), which are not a stable public interface; an update can break them. Both named integrations live with this. Mitigation: use as few as possible, pin the minimum version, and test the built panel against the lowest and the newest supported Home Assistant in CI.
 - **Caching.** Browsers and the companion app keep old scripts; a new release must load the new one. Mitigation: the version and file time in the script's address, as both named integrations do.
-- **A second toolchain.** Contributors need Node.js for the panel. Mitigation: the Python side never needs it; the release workflow builds the script.
+- **A second toolchain.** Contributors need Node.js for the panel. Mitigation: the Python side never needs it; the two workflows that build the release zip build the script.
+- **Where the script is built.** Two workflows make the release zip, `publish.yml` and `prerelease.yml`; both need a Node build step before "Create release zip". Building it on every change also needs a new workflow; none exists today.
+- **An install without the built script.** A copy taken from a branch or with git has no built script. The integration then skips registering the panel, logs why and raises a repair; the sensors, entities and Configure work as before.
 - **Two ways to change a setting** (panel and Configure) could drift. Mitigation: one field list and one set of checks in the model; Configure's forms generated from it (D-45).
 - **An undocumented translation category.** `config_panel` exists in Home Assistant's code ([hassfest](https://github.com/home-assistant/core/blob/dev/script/hassfest/translations.py), [frontend](https://github.com/home-assistant/frontend/blob/dev/src/data/translation.ts)) but not in its developer docs, and no custom integration was found using it. Fallback: the panel bundles its own English and Spanish files, as Alarmo does (D-45).
 - **Settings while a night runs.** Saving reloads the integration, as Configure does. Mitigation: the save button says so while a night is running, and asks to confirm.
