@@ -50,7 +50,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-032](features/passes-and-safety.md#f-032-no-tiny-leftovers) | Don't start the pump for a tiny leftover | Shipped ≤ 0.3.0 |
 | [F-033](features/passes-and-safety.md#f-033-soak-after-every-pass) | Wait after every pass so the water soaks in | Shipped 0.5.0; factor 0.6.0 |
 | [F-034](features/passes-and-safety.md#f-034-tank-reserve) | Don't drain the tank below its reserve | Shipped ≤ 0.3.0 |
-| [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0 |
+| [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0; per-zone limits decided (D-50) |
 | [F-036](features/passes-and-safety.md#f-036-raining-now) | Don't water while it is raining | Shipped ≤ 0.3.0; change decided (D-35) |
 | [F-037](features/passes-and-safety.md#f-037-pause-while-in-use) | Stop and hold while the house needs the water | Shipped ≤ 0.3.0 |
 | [F-038](features/passes-and-safety.md#f-038-wait-while-in-use) | Wait while something else is going on | Shipped ≤ 0.3.0 |
@@ -67,7 +67,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-056](features/passes-and-safety.md#f-056-restart-safe) | Pick up where it was after a restart | Shipped ≤ 0.3.0 |
 | [F-057](features/passes-and-safety.md#f-057-mode-across-restarts) | Keep the mode across restarts, safely | Shipped ≤ 0.3.0 |
 | **Money** | | |
-| [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0 |
+| [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0; top-ups kept apart, decided (D-49) |
 | [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0 |
 | [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removal decided (F-202) |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone its money can't pay for | Shipped ≤ 0.3.0 |
@@ -102,7 +102,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-200](features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28) | A nightly limit calculated from the budget | Decided in part (D-28) |
 | [F-201](features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30) | A weight per zone: weighted water-filling on a short night | Decided in part (D-27, D-29, D-30) |
 | [F-202](features/planned-budget.md#f-202-remove-money-shares-one-pool-decided-d-27) | Remove per-zone money shares: one pool | Decided (D-27) |
-| [F-203](features/planned-budget.md#f-203-join-rule-decided-d-33) | A nearly-due zone joins a night another zone waters | Decided (D-33) |
+| [F-203](features/planned-budget.md#f-203-join-rule-decided-d-33-d-50) | A nearly-due zone joins a night another zone waters | Decided (D-33, D-50) |
 | [F-204](features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43) | Blocks of continuous watering up to a maximum, a short gap between zones | Decided in part (D-31, D-32, D-42, D-43) |
 | [F-205](features/planned-night.md#f-205-full-blocks-first-decided-d-32) | Full blocks first | Decided (D-32) |
 | [F-206](features/planned-budget.md#f-206-minimum-part-proposed-design-e) | Never slice a shortage too thin | Proposed (design E) |
@@ -119,7 +119,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-218](features/planned-budget.md#f-218-other-dose-policies-parked) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) | The dry run and the plan respect the controller's daily limits | Proposed |
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40), not built |
-| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41) | Dryness from soil probes | Decided in part (D-26, D-41), not built |
+| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50) | Dryness from soil probes | Decided in part (D-26, D-41, D-50), not built |
 | [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location-decided-d-42) | The site defaults to Home Assistant's home location | Decided (D-42), not built |
 | [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-decided-in-part-d-42) | Every input says whether it is needed, and what happens without it | Decided in part (D-42), not built |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42) | Clear, safe fallbacks when an input is missing, unavailable or stale | Decided in part (D-42), not built |
@@ -129,7 +129,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-decided-in-part-d-34) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Decided in part (D-34), not built |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone-parked-a-note) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-in-part-d-38-d-46) | Notification when the month's budget is gone | Decided in part (D-38, D-46), not built |
-| [F-231](features/planned-budget.md#f-231-top-up-for-the-month-decided-in-part-d-38-d-46) | Top-up for the month, with the counting mode chosen | Decided in part (D-38, D-46), not built |
+| [F-231](features/planned-budget.md#f-231-top-up-for-the-month-decided-in-part-d-38-d-46-d-47-d-48-d-49) | Top-up for the month, with the counting mode chosen | Decided in part (D-38, D-46, D-47, D-48, D-49), not built |
 | [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45) | A panel of its own in the sidebar: simple, advanced and debug views | Decided in part (D-45), not built |
 
 **Counts:**
@@ -145,7 +145,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Dropped | 1 | F-216 |
 | Placeholder | 1 | F-217 |
 
-F-021 counts once, as shipped. Its meter part is built, not wired. F-005 and F-036 count as shipped; F-005's setting (D-37) and F-036's change (D-35) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230 and F-231 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built. F-062 counts as shipped until F-202 removes it.
+F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230 and F-231 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built. F-062 counts as shipped until F-202 removes it.
 
 ### Roadmap: what is not built yet
 

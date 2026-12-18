@@ -173,7 +173,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Replaces:** F-062. The last-week rule and the extreme shares go with it. Pacing (F-064), as the `pacing` option of `budget.spread` (D-39), is then based on the pool, and F-067's advice loses its premise (Q-13).
 - **Migration (proposed):** the `share` and `share_extreme` settings are dropped from stored settings when the entry is loaded, as other renamed settings are.
 
-### F-203 Join rule (decided, D-33)
+### F-203 Join rule (decided, D-33, D-50)
 - **Want:** I want a zone that is nearly due to be watered on a night another zone waters.
 - **Decided (D-33):** "yes, 80%, configurable", after the numbers were run.
 - **Rules:**
@@ -181,7 +181,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - A joining zone takes part in the split like the others (F-201). Being less dry than its mark, it is reached only once the due zones are level with it.
   - A joining zone whose part is too small to count drops out (F-201, "Minimum part").
   - A threshold of 100% turns joining off.
-- **Settings:** `join_pct` 80 (% of the due mark; 100 = off; decided default). One setting for all zones or one per zone is Q-68.
+- **Settings:** `join_pct` 80 (% of the due mark; 100 = off; decided default). **Decided (D-50):** one general value for now, no per-zone override; to be revisited on request.
 - **What the numbers showed** (an offline replay of the decided rules on recorded weather and on made-up dry spells, at thresholds from 100% down to 60%; in general terms):
   - Money, water and pump starts barely changed at any threshold. The budget, not joining, sets how much water there is.
   - At 80%, there were clearly fewer nights that water only one zone, and somewhat fewer nights with any watering.
@@ -322,38 +322,43 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - `::test_gone_says_nothing_in_the_last_nights`
   - `ha/test_integration.py::test_budget_gone_goes_through_the_notifier_and_opens_the_top_up_view`
 
-### F-231 Top-up for the month (decided in part, D-38, D-46)
+### F-231 Top-up for the month (decided in part, D-38, D-46, D-47, D-48, D-49)
 - **Want:** the owner's words: "a override function for it for the month. Override gives extra budget in mode A (I think it's like the best option, or override with mode selected?)", then: "yes, mode chosen at override, preselected B". Decided as a want (D-38); the rules below are a proposal.
 - **What it is:** extra money for the rest of the current billing month, given by hand, with the counting mode (F-200) for the rest of that month chosen when it is given, B preselected.
   - **One-off:** at the next billing month the normal ceilings and the counting mode setting come back.
   - More than one top-up in a month adds up; the mode of the latest one holds.
 - **How it is given (decided, D-46):** from a **top-up view** in the panel (F-232), opened by the simple view's "Top up …" and by the budget-gone notification (F-230). It first shows where the money stands, then the suggestion:
   - this billing month: spent so far, its ceiling, how much of it is used, what is left, and the days left;
-  - the year: spent, the ceiling, how much is used, what is left. The owner said "current yearly cost"; it is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words (Q-115);
-  - **the suggestion:** the cost of **2 proper waterings** of every zone (each zone's normal dose, F-064) at the current tariff step, computed, not set; what it buys (waterings, minutes and mm per zone); and what it does to the 12 months' room, which depends on Q-85 (with Q-85's proposed answer the ceiling rises with the top-up, so the room is unchanged);
+  - **the last 12 months (decided, D-48):** spent, the ceiling, how much is used, what is left; the rolling total the 12-month ceiling limits (F-060), without top-ups (D-49);
+  - **the suggestion:** the cost of **2 proper waterings** of every zone (each zone's normal dose, F-064) at the current tariff step, computed, not set; what it buys (waterings, minutes and mm per zone); and that the 12 months' room stays as it is, since top-ups don't count against it (D-49);
   - the amount, editable, filled with the suggestion; the counting mode, `expected` preselected (D-38); Confirm and Cancel.
   - The number of waterings is 2; making it a setting, `budget.top_up_waterings` (default 2), is proposed.
-- **Underneath (proposed):** the view calls one action, `sprink_o_matic.top_up`, with `amount` (money, > 0) and `mode` (`expected`, `calendar` or `pacing`, default `expected`); automations and scripts can call it too. It logs who gave it and when. The number, select and button entities proposed earlier would be dropped, the view replacing them (Q-113).
-- **How the money counts (proposed, Q-85):**
-  - The month's ceiling becomes the season's ceiling + the top-up. The margin (F-060) is not taken off the top-up: it is money given on purpose.
-  - The 12-month ceiling is lifted by the same amount this month, so the top-up isn't swallowed by it.
-  - What the top-up pays is still spent money: it counts in the year's cost and in the 12-month total afterwards. So a top-up this month can leave less room in the next 11 months when the 12-month ceiling is the limit. The plan says so before it is given.
+- **Underneath (proposed):** the view calls one action, `sprink_o_matic.top_up`, with `amount` (money, > 0) and `mode` (`expected`, `calendar` or `pacing`, default `expected`); automations and scripts can call it too. It logs who gave it and when. **Only administrators may top up (decided, D-47):** the action itself checks the caller, as F-232 describes. The number, select and button entities proposed earlier would be dropped, the view replacing them (Q-113).
+- **How the money counts (decided, D-49):** a top-up is **extra**, kept apart from the normal budget. It does not count against the 12-month ceiling, now or later; it goes into its own sensor. The rest is proposed:
+  - **This month's limit** is the normal limit (F-060) plus the top-up. The margin is not taken off the top-up: it is money given on purpose.
+  - **Which money pays (proposed):** the normal budget first, then the top-up. The month's irrigation cost builds up night by night as today (what each night adds to the bill, F-060, F-061); the first part, up to the month's normal limit, is normal spending; anything after it is paid by the top-up. A top-up given early waits until the normal money is used.
+  - **The tariff steps (proposed):** the water is billed in the same month, so the price is the real marginal one. Because the top-up pays last, it pays the higher steps the extra water pushes the bill into; the normal spending keeps the price it would have had without the top-up. Nothing is averaged.
+  - **The sensors:** `sensor.sprink_o_matic_month_cost` and the 12-month total (`_year_cost`) count normal spending only, so the 12 months' room is the same whether or not a month had a top-up. The new **extra** sensor shows the top-ups apart (below). The real bill's irrigation share is the two added.
+  - **Margin and ceilings in later months:** unchanged by a top-up.
 - **Undo (proposed):** `sprink_o_matic.top_up` with `amount: 0`, or the button "Cancel top-up", takes back what is left of this month's top-ups. Money already spent stays spent.
 - **With other features:**
   - **F-200 nightly limit:** the even night is worked out again at once, with the top-up and the chosen mode.
-  - **F-228 budget versus need:** coverage counts what was really delivered, top-ups included. The month's line shows the top-up, so the full and good budgets can be compared with what was really spent. The full and good budgets themselves don't change.
+  - **F-228 budget versus need:** coverage counts the water really delivered, what top-ups paid for included. The month's line shows normal and extra spending apart, so the full and good budgets can be compared with both. The full and good budgets themselves don't change.
   - **Care (F-064):** unchanged; with YOLO (F-065) money is no limit, so a top-up is accepted but changes nothing, and says so.
   - **F-230:** the notification fires again once the top-up's money is gone.
   - **`pacing`:** a top-up given in mode `pacing` lowers the raised due marks at once, since the money now pays more waterings.
 - **Shows in (proposed):**
-  - `sensor.sprink_o_matic_budget_left` counts the top-up; attribute `top_up`: amount, mode, given at, by whom, spent so far.
-  - `sensor.sprink_o_matic_month_cost` unchanged (what was spent); attribute `ceiling` with and without the top-up.
+  - **`sensor.sprink_o_matic_extra_cost`** (decided as a sensor of its own, D-49; name and attributes proposed): state, what top-ups paid this billing month; attributes `given_month`, `spent_month`, `left_month`, `given_12_months`, `spent_12_months`, and the month's top-ups (amount, mode, given at, by whom).
+  - `sensor.sprink_o_matic_budget_left` counts what is left of the top-up.
+  - `sensor.sprink_o_matic_month_cost`: normal spending only; attributes `ceiling` (normal) and `with_extra` (normal + extra, the irrigation share of the bill).
   - Trace `limit`: the mode and the top-up behind tonight's even night; trace `objectives`: the month's ceiling with the top-up.
   - The logbook: "Top-up of $X for this month, mode B, by Y".
 - **Tests (proposed):**
   - `core/test_budget.py::test_a_top_up_raises_this_month_only`
   - `::test_a_top_up_takes_no_margin`
-  - `::test_a_top_up_lifts_the_twelve_month_ceiling_this_month_and_counts_as_spent_after`
+  - `::test_a_top_up_never_counts_against_the_twelve_month_ceiling`
+  - `::test_normal_money_pays_first_and_the_top_up_pays_the_higher_steps`
+  - `::test_month_cost_is_normal_spending_and_extra_cost_is_the_rest`
   - `::test_top_ups_add_up_and_the_latest_mode_holds`
   - `::test_cancel_takes_back_only_what_is_left`
   - `core/test_planner.py::test_the_top_up_mode_sets_the_watering_nights_left_until_the_month_ends`

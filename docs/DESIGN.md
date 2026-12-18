@@ -441,7 +441,7 @@ Contents:
 - **Chosen:** a general number of rest nights, default 1 (today's behaviour), 0 = off; each zone may override it; a zone left empty follows the general number.
 - **Why:** different plants want different rest (a lawn a night off, pots or a vegetable bed none, trees and shrubs several), while an install with a single lawn sets nothing.
 - **Rejected:** one number for all zones; a required number per zone.
-- **Open:** whether the same pattern suits other per-zone settings (Q-111).
+- **Extended by D-50:** the rule for which settings get a per-zone override.
 - **Settles** Q-82.
 - **Features:** F-005.
 
@@ -472,11 +472,48 @@ Contents:
   - the amount is a suggestion, not a one-tap default: the cost of 2 proper waterings of every zone at the current tariff step, computed and shown; the amount stays editable;
   - a top-up is given from a top-up view in the panel (F-232), opened from the simple view and from the budget-gone notification; it shows this billing month's spending and ceiling, the year's spending and ceiling (see below), how much of each is used and what is left, the days left, then the suggestion with what it buys and what it does to the 12 months' room (which depends on Q-85), the amount, the counting mode (`expected` preselected) and Confirm or Cancel;
   - the notification's button opens that view rather than topping up blind.
-- **"Yearly":** the owner said "current yearly cost". It is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words; Q-115 asks him.
+- **"Yearly":** the owner said "current yearly cost". It is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words; Q-115 asked him, and D-48 settled it.
 - **Rejected:** no amount preset; a fixed amount; a share of the month's ceiling; a blind top-up from the notification as the default.
 - **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities); Q-114 (who may top up); Q-115 (which year).
-- **Settles** Q-84 and Q-86. Q-83 (when the notification fires) and Q-85 (how a top-up counts against the ceilings) stay open.
+- **Settles** Q-84 and Q-86. Q-83 (when the notification fires) stays open; Q-85 (how a top-up counts against the ceilings) was settled by D-49.
 - **Features:** F-230, F-231, F-232.
+
+### D-47 Who may act: the top-up and the mode for administrators, the rest for everyone
+- **Decided 2026-12-17 by the owner:** "agree", to the proposal for Q-114.
+- **Chosen:** the top-up and the mode change are for administrators only; skip, pause, cut and tank full are for every user; the panel hides what a user cannot do.
+- **Why:** money and Live are the owner's; the other four only save water or report a fact.
+- **How (the writer's design, not his words):** Home Assistant does not limit an integration's actions by user, so the integration checks: the top-up action and the mode select read the calling user from the call's context and refuse one who is not an administrator; a call with no user (an automation, or a script it starts) is allowed, since administrators write automations. Details in F-232.
+- **Rejected:** no check (any user can top up and switch to Live); administrators only for every action.
+- **Settles** Q-114.
+- **Features:** F-232, F-231.
+
+### D-48 "Yearly" is the last 12 months
+- **Decided 2026-12-17 by the owner:** "last 12 months".
+- **Chosen:** the top-up view's year is the rolling last 12 months, the total the 12-month ceiling limits (F-060), labelled "last 12 months".
+- **Rejected:** the calendar year so far.
+- **Settles** Q-115.
+- **Features:** F-231, F-232.
+
+### D-49 Top-ups are extra, kept apart from the normal budget
+- **Decided 2026-12-17 by the owner,** asked whether a top-up counts against the 12-month ceiling: "it doesn't, it goes into an 'extra' sensor".
+- **Chosen:** what top-ups pay is tracked apart, in a sensor of its own; it never counts against the 12-month ceiling, this month or later. The month's cost and the 12-month total count normal spending only, so normal spending and extras are seen separately.
+- **Rejected:** the earlier proposal (the 12-month ceiling lifted by the top-up this month, and what it paid counted as spent afterwards, shrinking the next 11 months' room).
+- **Proposed, not decided** (F-231): the sensor's name and attributes (`sensor.sprink_o_matic_extra_cost`, this month and the last 12 months, given and spent); normal money pays first, then the top-up, so the top-up pays the higher tariff steps the extra water reaches; no margin taken off a top-up.
+- **Settles** Q-85.
+- **Features:** F-231, F-060, F-228, F-232.
+
+### D-50 Which settings get a per-zone override
+- **Decided 2026-12-17 by the owner:** he accepted the rule ("agree with all others"), and for the join threshold "yes, general only for now".
+- **The rule, for this and future settings:** a setting gets an optional per-zone override when it is about that zone's plants or emitters; it stays one general value when it is about something shared (the tank, the pump, the money, the window). New settings follow it without asking each time.
+- **Applied:**
+  - per-zone override: rest nights (D-44), probe trust (F-221), the wind limits (F-035);
+  - general only: the long wait after a block, the block maximum, the zone-change gap, the budget, `budget.spread`, the window;
+  - the join threshold (F-203): general only for now, the weakest case for an override; revisited on request.
+- **How:** the overrides live under each zone in the panel's Advanced view, empty by default; empty follows the general value.
+- **Proposed, not decided:** with per-zone wind limits, a zone that must wait for calm lets a later due zone that may run go first, one valve at a time as always (F-035).
+- **Rejected:** a per-zone value for every setting; general values only.
+- **Settles** Q-111 and Q-68.
+- **Features:** F-005, F-035, F-221, F-203, F-232.
 
 ## Open questions
 
@@ -507,7 +544,6 @@ All are for the owner unless marked.
 | Q-65 | Another valve opens during the gap: stop the night (F-211), or treat it as between blocks (wait, F-039)? | stop, as during a run: the block is still ours | F-204, F-211 |
 | Q-66 | In Live, does the gap start when our valve reports closed, or when the close is sent? | when it reports closed; no report within 2 minutes stops the night, as F-052 | F-204, F-052 |
 | Q-67 | The controller's own delay between zones (or a pump or master-valve delay): only explain it in the gap's help text, or read it from the controller when exposed? | explain it; read it if exposed | F-204 |
-| Q-68 | The join threshold: one setting for all zones, or one per zone? | one for all, per-zone override later if needed | F-203 |
 | Q-69 | "Need": what the integration's own rules would give with money switched off (its marks, doses, holds), or a rule of thumb such as evaporation less rain? | its own rules with money off | F-228 |
 | Q-70 | "80% good": 80% of the need's volume, or the zones within their due marks on 80% of days? | 80% of the volume; the days within the mark shown beside it | F-228 |
 | Q-71 | Which horizons: the month so far, the month projected, the last 12 months, a normal year? Which one is the headline? | all four; the month projected as the headline | F-228 |
@@ -522,7 +558,6 @@ All are for the owner unless marked.
 | Q-80 | How many forecast days to use before the normals take over: all the forecast gives, or a fixed number? | all it gives, at most 7 | F-200 |
 | Q-81 | Besides the notification and the top-up (D-38), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
 | Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month and once per top-up? Its button opens the top-up view (D-46). | yes | F-230 |
-| Q-85 | A top-up and the other ceilings: no margin taken off it, the 12-month ceiling lifted by it this month, and what it pays counted as spent afterwards? | yes | F-231, F-060 |
 | Q-87 | On update, should an existing install keep `pacing` (its behaviour today) or move to `expected` (the new default)? | keep `pacing`; the release notes and a repair notice point to `expected` | F-064, F-200 |
 | Q-88 | Care levels No brakes and YOLO with `budget.spread`: No brakes turns off whichever option is chosen (no limit, no pacing), YOLO also drops money; or should they become options of `budget.spread`? | they stay care levels and override the option | F-064, F-065 |
 | Q-90 | At 100% probe trust with usable probes, should "rain totals unknown" (F-008) still stop automatic watering? | no: the balance has no weight then; it still applies below 100% | F-221, F-008 |
@@ -533,11 +568,8 @@ All are for the owner unless marked.
 | Q-95 | Existing installs on update: set the block maximum to the controller's limit minus 1 minute when it can be read, else 15? | yes: runs keep their length | F-204 |
 | Q-96 | A run the controller ends early (its own limit below ours): book the minutes it was open, alert, and go on with the next zone after the gap? | yes | F-204, F-052 |
 | Q-97 | The controller drops out during a run: is that the night's one outage (back within 15 minutes: book and resume; not back: the night stops with an alert, the water booked when it is back)? | yes | F-050 |
-| Q-111 | The pattern of D-44, a general value with an optional per-zone override, for other settings that act per zone: the join threshold (F-203, Q-68), probe trust (F-221), the soak pause (`waits.soak_min`, `soak_factor`, F-033), the wind limits (F-035, for a zone more exposed than the rest)? | not decided; listed for the owner, one by one | F-005, F-203, F-221, F-033, F-035 |
 | Q-112 | Should the budget-gone notification also keep a direct "Top up (suggested)" button that gives the suggestion without opening the view? | no: the view shows where the money stands first, which is the point of D-46; one tap opens it | F-230 |
 | Q-113 | Drop the top-up number, select and button entities (F-231), leaving the panel's top-up view and the action? | yes: the view replaces them; automations use the action | F-231 |
-| Q-114 | Every user sees the simple view (D-45), and Home Assistant lets any of them call its actions, the top-up included. Should the integration itself check who may act: the top-up and the mode for administrators only, skip, pause, cut and tank full for everyone? | yes: money and Live are the owner's; the other four only save water or report a fact. The panel hides what a user can't do | F-232, F-231 |
-| Q-115 | "Current yearly cost" in the top-up view: the rolling last 12 months, which the 12-month ceiling limits, or the calendar year so far? | the rolling 12 months, as the ceiling counts; labelled "last 12 months" | F-231 |
 
 ## Code vs docs disagreements
 
@@ -613,3 +645,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-17 | D-45: the panel decided as proposed, read-only first; Q-98–Q-110 settled (owner). |
 | 2026-12-17 | D-46: the top-up suggests 2 proper waterings and is given from a panel view that shows the month and the last 12 months first; the notification opens it (owner). Q-84 and Q-86 settled; Q-112 and Q-113 added. |
 | 2026-12-17 | Review of D-45 and D-46: F-232 decided in part (the rest proposed); the top-up is an integration action any user can call (Q-114); "yearly" read as the last 12 months (Q-115); the 12 months' room depends on Q-85; research table corrected; mock-ups made consistent. |
+| 2026-12-17 | D-47 (the top-up and the mode for administrators, enforced by the integration), D-48 (the last 12 months), D-49 (top-ups are extra, apart from the 12-month ceiling) and D-50 (the per-zone override rule; the join threshold general for now), all the owner's. Q-68, Q-85, Q-111, Q-114 and Q-115 settled. |

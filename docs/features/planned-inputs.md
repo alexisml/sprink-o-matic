@@ -8,7 +8,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **Want:** I wanted a final public name before publishing.
 - **Dropped 2026-12-17:** the name Sprink-O-Matic and the domain `sprink_o_matic` stay.
 
-### F-221 Dryness from soil probes (decided in part, D-26, D-41)
+### F-221 Dryness from soil probes (decided in part, D-26, D-41, D-50)
 - **Want:** I want soil moisture probes in the ground (any probe that reports soil moisture as a percentage) to make the integration's own calculation better.
 - **Status:** Decided in part, not built. D-26: the own engine stays, and probes enhance it. D-41: one setting, probe trust, default 80%. The details below that are not the owner's words are proposals, marked so.
 
@@ -35,7 +35,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   `dryness used = trust × what the probes say + (1 − trust) × the own balance`
 
   and the own balance alone otherwise.
-- **The setting:** `probes.trust`, 0–100 %, default **80**. One setting for the installation, shown in the options and as `number.sprink_o_matic_probe_trust`.
+- **The setting:** `probes.trust`, 0–100 %, default **80**, shown in the options and as `number.sprink_o_matic_probe_trust`. **Decided (D-50):** each zone may override it (a probe in a bed set deeper than the lawn's, say); a zone left empty follows the general value.
   - **0 %** = observe only: the probes are read, converted and shown next to the balance; nothing they say is used. There is no separate observe-only stage or mode: it is trust at 0, raised when the owner likes what he sees.
   - **100 %** = the probes alone, whenever they are usable.
 - **Why the balance keeps a share:** a probe sees one spot; the balance covers the whole zone and catches a probe gone wrong.
