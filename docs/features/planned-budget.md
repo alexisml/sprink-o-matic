@@ -9,8 +9,8 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **Decided (D-28):**
   - The nightly limit is **calculated** by the integration from the budget. It is not a hand-set number.
   - A hand-set ceiling may exist for contingencies, as an optional override. It is **empty by default**.
-  - A night may go over the even night to catch up, by at most **× 1.2** and at most **+ 20 minutes**, whichever is smaller. Both numbers are settings, with those defaults. The owner's example: an even night of 200 minutes gives 220, not 240.
-- **Proposed, not objected to:** the *even night* = the budget left this month ÷ the watering nights left, in minutes.
+  - A night may go over the even night to catch up, by at most **× 1.2** and at most **+ 20 minutes**, whichever is smaller. Making both numbers settings, with those defaults. The owner's example: an even night of 200 minutes gives 220, not 240.
+- **Decided (D-28):** the *even night* = the budget left this month ÷ the watering nights left, in minutes.
 - **Rules (proposed):**
   - At the window's start, tonight's limit is the smallest of:
     - the calculated limit: even + the smaller of (factor − 1) × even and the catch-up minutes;
@@ -18,7 +18,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
     - the controller's daily total, when known (F-219).
   - The limit is fixed for the night once it begins. The night can still end sooner (wind, tank, window).
   - It is a ceiling, not a target. When the zones need less, each gets its need. What is not used stays in the month's money, so the even nights after it grow by itself; no separate carry-over is kept.
-  - The money check stays in litres (F-063). A night never spends more than the money left, even where the limit would allow it: on the month's last watering night the limit is 1.2 × everything that is left.
+  - The money check stays in litres (F-063). A night never spends more than the money left, even where the limit would allow it: on the month's last watering night the even night is everything that is left, and the catch-up room (the smaller of × 1.2 and + 20 minutes) can't be spent.
   - With care **YOLO** there is no calculated limit, because there are no money limits (F-065). The contingency ceiling and the controller's limits still apply. **No brakes**: see Q-49.
   - The split of a night that needs more than its limit is F-201.
 - **Settings (proposed names):** `night.max_min` none (the contingency ceiling; decided: empty by default), `night.catch_up_factor` 1.2 and `night.catch_up_max_min` 20 (decided defaults).
@@ -31,7 +31,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - **`expected` (B, the default for new installs):** the nightly limit, with the watering nights left counted as below.
   - **`calendar` (A):** the nightly limit, with the watering nights left = the nights left in the billing month.
   - **`pacing`:** no budget-based nightly limit; pacing (F-064) raises the due marks so the waterings spread out.
-  - An install updated from 2026.12.0 or earlier gets `pacing`, which is what it does today (Q-87).
+  - Proposed (Q-87): an install updated from 2026.12.0 or earlier gets `pacing`, which is what it does today.
 - **Watering nights left** (for `expected` and `calendar`): from tonight to the end of the billing month, at least 1.
   - **`expected` (B, the default):** the smaller of the waterings the weather will ask for and the proper waterings the money can pay.
     - **What the weather will ask for** comes from the forecast for the days it covers, then the month's normals beyond its horizon. For each zone: its dryness now, plus kc × the forecast ET0 for each forecast day, plus kc × the normal ET0 for each day after, less the forecast rain, less its due mark; divided by its normal dose; at most one watering per rest cycle (F-005). The night's count is the most any zone asks, since zones water on the same nights (F-203).
@@ -76,7 +76,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - `test_minutes_not_used_tonight_raise_the_next_even_night`
   - `test_the_last_night_of_the_month_never_spends_more_than_is_left`
   - `test_yolo_has_no_calculated_limit`
-  - `test_the_watering_nights_left_come_from_pacing_on_the_pool`
+  - `test_the_watering_nights_left_come_from_the_spread_option`
 
 ### F-201 A weight per zone: weighted water-filling (decided in part, D-27, D-29, D-30)
 - **Want:** I want a short night split by need: the driest zone first, so the zones end about equally dry. A zone I give more weight should end less dry, without the other getting nothing.
@@ -220,9 +220,9 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - A loss per watering for small doses.
 - **Status:** Parked; largely superseded by design E.
 
-### F-228 Budget versus need: what the budget covers, and what a full or a good budget would cost (proposed)
+### F-228 Budget versus need: what the budget covers, and what a full or a good budget would cost (decided in part, D-34)
 - **Want:** the owner's words: "The 'water will be insufficient' is by design, and should be visible in the integration as a thing. The it should run the numbers like once a day for how a perfect budget would be, and how a 80% good would be."
-- **Status:** Proposed 2026-12-17. The want is the owner's (D-34: a shortfall is a chosen trade-off, not a fault); the rules below are a proposal.
+- **Status:** Decided in part 2026-12-17 (D-34): the want is the owner's (a shortfall is a chosen trade-off, not a fault, shown as a fact, with the full and the 80% budgets worked out once a day); the rules below are a proposal.
 - **What exists today (2026.12.0):**
   - Money left and spent: `sensor.sprink_o_matic_month_cost`, `_year_cost`, `_budget_left` (F-060).
   - Pacing says when it spaces waterings out (`why.spaced_out`, F-064), and a zone with no money left says `why.no_budget` (F-063).
@@ -299,7 +299,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - `ha/test_integration.py::test_a_shortfall_raises_no_alert`
 - **Owner's decisions:** Q-69–Q-75.
 
-### F-230 Notification when the month's budget is gone (proposed)
+### F-230 Notification when the month's budget is gone (decided in part, D-38)
 - **Want:** the owner's words: "B default, with a notification when budget is gone and a override function for it for the month." Decided as a want (D-38); the rules below are a proposal.
 - **Unlike F-228's coverage statement, this is a notification:** it goes through the notifier (F-212) to the person set in the options. It is not an alert sensor.
 - **When it fires (proposed, Q-83):**
@@ -312,7 +312,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - "This month's irrigation budget is used up: $spent of $ceiling, with N days left."
   - Each zone: its dryness against its due mark, and how dry it would be at the month's end without water, at normals.
   - What a top-up of the default amount would buy: litres, minutes and mm per zone, and about how many proper waterings.
-  - Buttons: "Top up $X" in the installation's current `budget.spread` option, and "Top up $X (A)" (or "(B)" when the option is A), where $X is `budget.top_up_default`; and "Open" (the dashboard). Without a default amount, no top-up buttons.
+  - Buttons: "Top up $X", in mode `expected`, the preselected mode (D-38), where $X is `budget.top_up_default`; and "Open" (the dashboard), where the amount and the mode can be changed before topping up. Without a default amount, no top-up button.
 - **Settings (proposed):** `budget.notify_gone` on; `budget.top_up_default` (money, default none).
 - **Shows in (proposed):** the notification; the logbook; summary attribute `budget_gone_at` (when this month's money ran out); message `notify.budget_gone`.
 - **Tests (proposed):**
@@ -322,7 +322,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - `::test_gone_says_nothing_in_the_last_nights`
   - `ha/test_integration.py::test_budget_gone_goes_through_the_notifier_with_top_up_buttons`
 
-### F-231 Top-up for the month (proposed)
+### F-231 Top-up for the month (decided in part, D-38)
 - **Want:** the owner's words: "a override function for it for the month. Override gives extra budget in mode A (I think it's like the best option, or override with mode selected?)", then: "yes, mode chosen at override, preselected B". Decided as a want (D-38); the rules below are a proposal.
 - **What it is:** extra money for the rest of the current billing month, given by hand, with the counting mode (F-200) for the rest of that month chosen when it is given, B preselected.
   - **One-off:** at the next billing month the normal ceilings and the counting mode setting come back.

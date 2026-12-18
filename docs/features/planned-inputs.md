@@ -145,7 +145,7 @@ zones:
 - **Rules:**
   - When the form shows an input, then the field's help text says what it is for, and for an optional field what happens without it (the "If not provided" column of F-224's table).
   - **Rain (decided, D-42, changing Q-41):** "Rain sensor or forecast". When neither a rain sensor (daily total or rate) nor a weather entity is set, then the Inputs step refuses with "set a rain sensor, or a weather service for rain".
-  - **The run limit (decided, D-42, changing Q-42):** not needed and not refused. Runs are bounded by the integration's own block maximum (F-204). `device_limit` stays optional, information only; its help text: "Your controller's own per-run limit, if it has one. Set it at least 1 minute above the block maximum; it is used only to warn you."
+  - **The run limit (decided, D-42, changing Q-42):** not needed and not refused. Runs are bounded by the integration's own block maximum (F-204). `device_limit` stays optional, information only. Proposed help text: "Your controller's own per-run limit, if it has one. Set it at least 1 minute above the block maximum; it is used only to warn you."
   - When an input is saved, then its entity must exist, and a sensor read through the recorder (temperature, humidity, wind, solar, pressure, rain) must have a state class, or the step warns "this sensor keeps no hourly statistics; the balance can't read it".
 - **Rain from the forecast (proposed with D-42):**
   - **The order:** a rain sensor when one is set; the weather entity only when there is none. One source at a time, never mixed (Q-92). The weather entity is the same input that already gives the rain ahead (F-200).
@@ -253,8 +253,8 @@ zones:
 - **Supply type**, one setting: `tank` or `unlimited`.
 - **Unlimited:**
   - no tank count, no tank wait and no reserve;
-  - passes are bounded by what is owed, the controller's limit, the window and the block maximum (F-030, F-204);
-  - the soak after every pass stays (F-033);
+  - runs are bounded by what is owed, the window and the block maximum (F-204, D-42);
+  - the long wait after each block stays (F-033, F-204);
   - the Tank sensor and the Tank full button are not created; the trace's `tank` step reads "no tank".
 - **Tank:**
   - the size, `capacity_l`, is required and above 0;

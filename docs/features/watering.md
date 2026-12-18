@@ -83,11 +83,11 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules (proposed):**
   - **Rest nights:** after a night on which a zone got at least its minimum dose, that zone rests this many nights before it may water again.
   - The default 1 is today's behaviour: water, skip one night, water. 2 would be water, skip two, water. 0 turns the rule off: a zone due every night may water every night.
-  - It stays per zone; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18).
+  - Each zone still rests on its own count, as today; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18). Whether the setting is one for all zones or one per zone is open (Q-82).
   - Pacing's "at most one every other night" and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
   - F-207 still applies on top: a zone cut short by the nightly limit or a shortage may water the next night whatever the setting. With 0 it has nothing to do.
 - **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37), not built.
-- **Settings:** per zone `dose_min_mm` 5 (the threshold); proposed `waits.rest_nights` 1 (0 = off; one for all zones, Q-82)
+- **Settings:** per zone `dose_min_mm` 5 (the threshold); decided: a setting, default 1 (D-37); proposed name `waits.rest_nights`, 0 = off; one setting for all zones or one per zone is open (Q-82)
 - **Shows in:** trace `last_night` (proposed: with `rest_nights` and the last watered night); message `why.watered_last_night`
 - **Tests:**
   - `core/test_planner.py::test_never_two_nights_running`

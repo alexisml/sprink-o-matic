@@ -25,7 +25,7 @@ There is no "no tank" setting. See the workaround under [`tank`](setup.md#tank-t
 It isn't used yet. Give each zone an `estimate_lpm` instead (a meter reading over a few minutes of one zone is a good way to get it).
 
 **Can it water in the evening, or by day?**
-Not in this release. The window must start and end on the same calendar day, and it always ends before that day's sunrise (less `before_sunrise_min`). A window that starts after sunrise, or crosses midnight, never waters. Making the window fully configurable is proposed ([F-220](../features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40)).
+Not in this release. The window must start and end on the same calendar day, and it always ends before that day's sunrise (less `before_sunrise_min`). A window that starts after sunrise, or crosses midnight, never waters. Making the window fully configurable is decided, not built ([F-220](../features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40)).
 
 **Can it water twice a day?**
 No. There is one window a day, and a zone that got a minimum dose one day is skipped the next night ([F-005](../features/watering.md#f-005-not-two-nights-running)).

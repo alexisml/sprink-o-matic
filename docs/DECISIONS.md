@@ -184,7 +184,7 @@ flowchart TD
   B --> T{Does the whole block fit the tank above its reserve?<br/>‹tank · F-034›}
   T -- no, refilling --> WT[Wait for the tank]
   WT --> T
-  T -- yes --> R[Next zone's run: at most the controller's limit minus 1,<br/>and at most what is left of the block]
+  T -- yes --> R[Next zone's run: at most what is left of the block,<br/>and at most what the zone is owed]
   R --> SR{Is that run at least the shortest run?}
   SR -- no --> END
   SR -- yes --> RUN[Run it]
@@ -196,7 +196,7 @@ flowchart TD
   MORE -- no --> END[Block ends: the long wait, the soak or the tank, whichever is longer ‹F-033›]
 ```
 
-Example with Lawn (100 m², 40 L/min) and Verge (40 m², 20 L/min), both 14 mm dry, a 36-minute limit, a 14-minute block maximum and a controller limit of at least 15:
+Example with Lawn (100 m², 40 L/min) and Verge (40 m², 20 L/min), both 14 mm dry, a 36-minute limit and a 14-minute block maximum. The gaps are not counted against the block here; whether they count is still open (Q-59):
 
 | Weights | Split | Blocks | Ends |
 |---|---|---|---|
