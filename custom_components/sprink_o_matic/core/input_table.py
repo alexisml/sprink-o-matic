@@ -17,6 +17,7 @@ the readers.
 """
 from __future__ import annotations
 
+import datetime as dt
 import enum
 from dataclasses import dataclass
 
@@ -77,6 +78,11 @@ ZONE: tuple[Input, ...] = (
 )
 
 _BY_KEY = {False: {i.key: i for i in GLOBAL}, True: {i.key: i for i in ZONE}}
+
+
+def fresh(spec_: Input, reported_at: dt.datetime, now: dt.datetime) -> bool:
+    """Within the input's age limit: reported at most `max_age_min` ago (none: always fresh)."""
+    return spec_.max_age_min is None or now - reported_at <= dt.timedelta(minutes=spec_.max_age_min)
 
 
 def spec(key: str, zone: bool = False) -> Input:

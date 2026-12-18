@@ -1,6 +1,12 @@
 {
   "domain": "sprink_o_matic",
   "name": "Sprink-O-Matic",
+  "after_dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
   "codeowners": [
     "@alexisml"
   ],

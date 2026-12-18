@@ -70,6 +70,7 @@ flowchart LR
 | `alerts.py` | The one alert, by priority, from the state, the settings and what is read now. |
 | `rain.py` | Where the rain that fell comes from (a gauge, or the forecast kept hour by hour), a gauge's hour, the forecast's hour, and how much of a rain counts (`effective`). |
 | `hourly.py` | The station's hourly rows from the recorder's statistics: irradiance converted, the rain by its source. One builder for the runtime and the simulator. |
+| `view.py` | The panel's data (D-45): the simple view (tonight, zones, last night, money, tank, alert), the debug view (whole traces, gaps, each input as read, the raw state without the runs or repeated traces) and the runs ledger, paged; `render` puts the words in. |
 | `state.py` | Everything kept between restarts (`State`) and the pure steps that change it: hours, book, tank minute, new day, begin night, plan, simulate, and what a night's actions change (`apply_night`). |
 | `sim.py` | The simulator (F-217): the same steps over many days, in Home Assistant's order of the day, on given weather; one result per day. Not reachable from Home Assistant yet. |
 | `trace.py` | The decision trace: steps written by the code that decides, compacted for the sensors. |
@@ -84,6 +85,7 @@ flowchart LR
 | `runtime.py` | Owns the `State`. Runs the timers, calls the core, saves the state, fires the update signal and writes the logbook. Holds no rules of its own. |
 | `inputs.py` | Reads entities by their input-table key, treating one past its age limit as unavailable, into the night's `Snapshot` (including a 10-minute wind mean and which set controller inputs say it can't be reached) and calls `weather.get_forecasts`. That is its only service call. |
 | `history.py` | The recorder read of the station's hourly statistics (`values`), shared by the runtime and the simulator; the rows come from `core/hourly.py`. |
+| `panel.py` | The panel: the sidebar page for every user, only when its built file (`panel/panel.js`, made by the release workflow) is there; the websocket commands `sprink_o_matic/simple` (every user), `sprink_o_matic/subscribe` (the simple view, pushed when its content changes), `sprink_o_matic/debug` and `sprink_o_matic/ledger` (administrators; asked for, never pushed). |
 | `actuator.py` | The only code that may move a valve. Refuses unless Live is the mode **and** is offered. In 0.6.0 it raises `NotImplementedError` past the gate. |
 | `notifier.py` | The only code that may send. Same gate; not implemented past it. |
 | `config_flow.py` | Setup and options: the settings as one object (prefilled from an optional defaults file if present), then the entity map. |

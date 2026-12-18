@@ -345,12 +345,15 @@ class Runtime:
 
     def alert(self) -> str | None:
         """The one alert, by priority (core/alerts.py), in HA's language, or None."""
+        return self.text(msg) if (msg := self.alert_message()) else None
+
+    def alert_message(self) -> Message | None:
+        """The one alert, by priority (core/alerts.py), as a message."""
         ids = [e for k, v in self.entities.items() if k != "zones" for e in ([v] if isinstance(v, str) else v or ())]
         ids += [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         friendly = {e: st.name for e in ids if (st := self.hass.states.get(e))}
-        msg = alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending,
-                             alerts.names(self.entities, friendly))
-        return self.text(msg) if msg else None
+        return alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending,
+                              alerts.names(self.entities, friendly))
 
     # ---- an install made before the run maximum (D-42, Q-95) ------------------------------------
 

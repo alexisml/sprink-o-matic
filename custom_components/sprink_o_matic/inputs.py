@@ -59,10 +59,31 @@ class Inputs:
         """The input's state, or None if unset, unknown, or a measurement past its age limit at `now`."""
         entity_id = (self.entities.get("zones", {}).get(zone, {}) if zone else self.entities).get(key)
         st = self._state(entity_id)
-        age = input_table.spec(key, zone is not None).max_age_min
-        if st is None or age is None or (now or dt_util.utcnow()) - st.last_reported <= dt.timedelta(minutes=age):
+        if st is None or input_table.fresh(input_table.spec(key, zone is not None), st.last_reported,
+                                           now or dt_util.utcnow()):
             return st
         return None
+
+    def read_all(self, now: dt.datetime) -> dict[str, list[dict]]:
+        """Every set input as read now, for the panel's debug view: each entity's state, unit, minutes since
+        its last report, and whether it is within its age limit. Zone inputs as '<zone>.<input>'."""
+        out: dict[str, list[dict]] = {}
+        sets = [(s, None, self.entities.get(s.key)) for s in input_table.GLOBAL]
+        sets += [(s, z, zone.get(s.key)) for z, zone in self.entities.get("zones", {}).items()
+                 for s in input_table.ZONE]
+        for spec, zone, ids in sets:
+            if not ids:
+                continue
+            rows = []
+            for e in [ids] if isinstance(ids, str) else ids:
+                st = self.hass.states.get(e)
+                age = None if st is None else round((now - st.last_reported).total_seconds() / 60, 1)
+                rows.append({"entity": e, "state": None if st is None else st.state,
+                             "unit": None if st is None else st.attributes.get("unit_of_measurement"),
+                             "age_min": age, "max_age_min": spec.max_age_min,
+                             "fresh": st is not None and input_table.fresh(spec, st.last_reported, now)})
+            out[f"{zone}.{spec.key}" if zone else spec.key] = rows
+        return out
 
     def _state(self, entity_id: str | None) -> State | None:
         st = self.hass.states.get(entity_id) if entity_id else None
