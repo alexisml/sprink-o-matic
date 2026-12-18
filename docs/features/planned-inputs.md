@@ -216,7 +216,7 @@ zones:
   - When the settings rename a zone key, then the step asks whether it is the same zone with a new key (keep its deficit, water and memory) or a new zone.
   - When a zone is removed, then its stored state is dropped after saving, and its entities are removed (as today for the zone's inputs).
 - **Size (estimate):** about 50 lines; 6 tests (clear an optional input, rename a key both ways, remove a zone, add a zone).
-- **Built in part (not released):** a cleared optional input is removed (`ha/test_forms.py::test_a_cleared_optional_input_is_removed`); the forms don't edit a zone's key, so a rename can't happen there (the YAML step still can); a removed zone's inputs go with it. Not built: the rename question in the YAML step, and dropping a removed zone's stored state.
+- **Built in part (not released):** a cleared optional input is removed (`ha/test_forms.py::test_a_cleared_optional_input_is_removed`); the forms don't edit a zone's key, so a rename can't happen there (the YAML step still can); a removed zone's inputs go with it, and its stored state is dropped when the settings load (`core/state.without_removed_zones`, a `zone_removed` step in the trace; `core/test_state.py::test_a_zone_removed_from_the_settings_is_dropped_from_the_state`). Not built: the rename question in the YAML step.
 
 ### F-226 Every setting has a form field (decided, D-42)
 - **Want:** I want to set everything through normal form fields, not by writing YAML.

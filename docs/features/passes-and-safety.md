@@ -57,7 +57,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When a factor is set, then it waits the factor times the pass's minutes instead, if that is longer.
   - When the tank also needs time, then the longer wait counts, not both added.
   - The plan and the night use the same rule.
-- **Status:** Shipped 0.5.0 (minimum); 0.6.0 (factor). With blocks (F-204, decided), this wait comes after every block instead of every pass.
+- **Status:** Shipped 0.5.0 (minimum); 0.6.0 (factor). **Built, not released:** with blocks (F-204), this wait comes after every block instead of every pass, and the factor applies to the block's watering minutes (Q-60).
 - **Settings:** `waits.soak_min` 30 (0–120, 0 = off); `waits.soak_factor` 0 (0–10, 0 = off)
 - **Shows in:**
   - trace `soak` ("set by the 30-min minimum" or "set by 2.5 x the 14-min pass")

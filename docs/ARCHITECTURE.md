@@ -70,6 +70,7 @@ flowchart LR
 | `alerts.py` | The one alert, by priority, from the state, the settings and what is read now. |
 | `rain.py` | Where the rain that fell comes from (a gauge, or the forecast kept hour by hour), a gauge's hour, the forecast's hour, and how much of a rain counts (`effective`). |
 | `hourly.py` | The station's hourly rows from the recorder's statistics: irradiance converted, the rain by its source. One builder for the runtime and the simulator. |
+| `blocks.py` | Blocks of continuous watering (F-204): the night's zone order (Q-52) and `lay`, which cuts the zones' minutes into runs and blocks. The night and the planner both size with it. |
 | `view.py` | The panel's data (D-45): the simple view (tonight, zones, last night, money, tank, alert), the debug view (whole traces, gaps, each input as read, the raw state without the runs or repeated traces) and the runs ledger, paged; `render` puts the words in. |
 | `state.py` | Everything kept between restarts (`State`) and the pure steps that change it: hours, book, tank minute, new day, begin night, plan, simulate, and what a night's actions change (`apply_night`). |
 | `sim.py` | The simulator (F-217): the same steps over many days, in Home Assistant's order of the day, on given weather; one result per day. Not reachable from Home Assistant yet. |

@@ -59,6 +59,33 @@ def month_end(_world: World, options):
     options["settings"]["tank"]["fill_lpm"] = 8
 
 
+def blocks(_world: World, options):
+    """Blocks (F-204): a 14-minute block, the default 30-second gap between zones and a 30-minute soak after
+    each block, so zones chain inside a block and the gap ends between the minute's steps."""
+    options["settings"]["waits"] |= {"block_max_min": 14, "zone_gap_s": 30, "soak_min": 30}
+
+
+def gust_at_gap(world: World, options):
+    """A zone gap that ends on the hour, in an hour whose gust is over the limit: Lawn's last run (8 min, after
+    eight 14-minute blocks and 15-minute soaks from 00:59) ends at 04:59:30, the gap ends at 05:00:00, and from
+    05:00 the gust is 45 km/h. The gap's step must read 05:00's gust (as Home Assistant reads its sensor then),
+    not the tick's half a minute before: the block ends for the wind, and Verge waits."""
+    options["settings"]["window"] = {"start": "00:59:00", "latest_end": "07:00:00"}
+    options["settings"]["waits"] |= {"block_max_min": 14, "zone_gap_s": 30, "soak_min": 15}
+    world.sensors["sensor.gust"] = lambda t: 45.0 if t.astimezone(world.tz).date() == NIGHT and \
+        t.astimezone(world.tz).hour >= 5 else 4.0
+
+
+def gap_on_the_hour(st) -> bool:
+    """A run ended at :59:30, so its zone gap ended on the hour."""
+    return any((p.end.minute, p.end.second) == (59, 30) for p in st.nights[-1].passes)
+
+
+def chained(n) -> bool:
+    """Some zone opened the gap after another zone closed, in the same block."""
+    return any(a.zone != b.zone and (b.start - a.end).total_seconds() < 60 for a, b in zip(n.passes, n.passes[1:]))
+
+
 def weather(night) -> tuple:
     """The night's weather step: its words and every input, the rain's source included."""
     return tuple((s.text, s.inputs) for s in night.trace.inputs if s.check == "weather")
@@ -91,12 +118,16 @@ SCENARIOS = {
                    None),
     "short_tank": (short_tank, 1, lambda n: n.passes and n.waits_min.get("tank", 0) > 200, None),
     "two_nights": (showers, 2, lambda n: n.passes, counted_its_rain),
+    "gust_at_gap": (gust_at_gap, 1, lambda n: n.passes and n.waits_min.get("wind"), None),
+    "blocks": (blocks, 2, lambda n: n.passes and n.waits_min.get("soak"), None),
     "month_end": (month_end, 4, lambda n: n.passes or set(n.verdicts.values()) <= {"watered_last_night"}, None),
 }
 # a scenario's install, when not the default: four nights from 27 February, the tank not full at the start
 INSTALL = {"month_end": {"at": dt.datetime(2027, 2, 26, 23, 0), "tank_full": False}}
 # what a scenario's whole run must show in Home Assistant, so it can't pass by doing nothing
-RUN_SHOWS = {"month_end": lambda st: [c.start.month for c in st.closed][-1:] == [2]       # February closed
+RUN_SHOWS = {"gust_at_gap": gap_on_the_hour,
+             "blocks": lambda st: any(chained(n) for n in st.nights[-2:]),          # zones shared a block
+             "month_end": lambda st: [c.start.month for c in st.closed][-1:] == [2]       # February closed
              and sum(n.waits_min.get("tank", 0) for n in st.nights[-4:]) > 0}              # waited to refill
 
 # Not covered here (the simulator has no input for them; the night tests and tests/ha cover each):

@@ -4,6 +4,7 @@ import signal
 
 import pytest
 
+from custom_components.sprink_o_matic.core import blocks
 from custom_components.sprink_o_matic.core.model import (
     Settings,
     Waits,
@@ -12,7 +13,6 @@ from custom_components.sprink_o_matic.core.model import (
     block_max_range,
     block_max_to_store,
 )
-from custom_components.sprink_o_matic.core.planner import _passes
 from tests.conftest import GENERIC
 
 
@@ -94,7 +94,7 @@ def test_an_install_with_no_shortest_run_still_loads():
     (-50, 10, 14, 3, []),
 ])
 def test_pass_sizing_always_ends(ends_quickly, litres, lpm, per_pass, run_min, passes):
-    assert _passes(litres, lpm, per_pass, run_min) == passes
+    assert [r.minutes for b in blocks.lay([("z", litres, lpm)], per_pass, run_min) for r in b] == passes
 
 
 

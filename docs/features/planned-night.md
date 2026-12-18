@@ -14,7 +14,8 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - The block maximum is what bounds a run; the controller's own limit is not read or required (D-42). The owner's words: "you set it. But on our integration side. We don't know about a limit in the controller. It's just aux logic on the integration side."
 - **Today (2026.12.0):** there are no blocks and no zones chained in one go.
   - A pass is one valve, at most the controller's per-run limit minus 1 minute (F-030); no setting of the integration limits it.
-  - **Built, not released:** the setting `waits.block_max_min` bounds each pass instead (F-030), with the default and the update rule below; the controller's limit is information only. Blocks themselves are not built: each pass is still a block of its own.
+  - **Built, not released:** the setting `waits.block_max_min` bounds each pass instead (F-030), with the default and the update rule below; the controller's limit is information only.
+  - **Built, not released (blocks):** `core/blocks.py` lays the night's runs (`lay`, used by the night and the planner alike) and orders the zones (`order`, Q-52 as proposed). The night keeps the block in `NightState` (`block_min`, `block_zones`, `gap_until`, `last_close`, `order`). The gap is `waits.zone_gap_s` (default 30): at a close the block goes on when the next zone in order hasn't run in it and a shortest run fits what is left; the runtime and the simulator wake at the gap's end (`night.wake_at`, `night.gap_end`), between the minute's steps. Q-60 to Q-64 built as proposed, Q-66 in part (the gap starts on the close report; no stop without one yet); Q-65 not (another valve in the gap waits, as F-039; stopping comes with Live, F-211). Tests: `core/test_blocks.py`, `core/test_night.py` (blocks), `ha/test_blocks.py`, `core/test_state.py::test_if_watered_says_what_the_night_then_does`.
   - After **every** pass of any zone comes the soak, one clock for the whole night (`soak_until` in `core/night.py`), so every pass is a block of its own (F-033).
   - A zone runs until it has all it is owed, then the next zone in the settings' list (F-031); zones never alternate.
   - The night steps once a minute (at second 30), and passes are whole minutes, so a wait in seconds can't be timed today.
@@ -71,7 +72,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **Want:** I want each block filled up to the maximum before a wait.
 - **Decided (D-32):** "Always up to max": full-first. A night of 30 minutes at a 15-minute maximum is 15 + 15; 25 minutes is 15 + 10, and the 10 may share its block with the next zone (F-204).
 - **Rejected:** even splitting (25 minutes at a 15-minute maximum as 13 + 12 instead of 15 + 10), on the owner's own example.
-- **Status:** Decided 2026-12-17. Not built. Today a zone's passes are full-length first (at most the controller's limit minus 1), then the rest (F-030), but each pass is followed by the soak.
+- **Status:** Decided 2026-12-17. Built, not released, with F-204 (`core/blocks.py`): blocks are filled to the maximum, a zone carrying over into the next block. In 2026.12.0 a zone's passes are full-length first (at most the controller's limit minus 1), then the rest (F-030), each followed by the soak.
 
 ### F-208 Alternate zones pass by pass (parked)
 - **Want:** I want a night that gets cut short to keep the split, rather than the later zone getting nothing.

@@ -170,7 +170,8 @@
           "waits_run_min": "Riego más corto",
           "waits_soak_min": "Remojo",
           "waits_soak_factor": "Factor de remojo",
-          "waits_block_max_min": "Pasada más larga"
+          "waits_block_max_min": "Bloque más largo",
+          "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
           "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio desde el cual la noche espera.",
@@ -183,7 +184,8 @@
           "waits_run_min": "Opcional; vacío: el valor por defecto. Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
           "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada pasada (0: ninguna).",
           "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de la pasada (0: apagado).",
-          "waits_block_max_min": "Opcional; vacío: 15 min, o el riego más corto si es mayor. Lo máximo que una válvula queda abierta en una pasada; por debajo del límite del controlador."
+          "waits_block_max_min": "Opcional; vacío: 15 min, o el riego más corto si es mayor. Lo máximo de minutos de riego en un bloque, las zonas que riegan una tras otra antes de la espera larga (las pausas entre zonas no cuentan). Mantenelo por debajo del límite del controlador, si tiene uno.",
+          "waits_zone_gap_s": "Opcional; vacío: 30 s. Dentro de un bloque, la espera entre que cierra una válvula y abre la siguiente. Muchas bombas siguen andando unos segundos después de cerrar una válvula: una pausa más corta mantiene la bomba andando en el cambio, una más larga la deja parar y arrancar de nuevo. Al menos la demora propia del controlador entre zonas, si tiene una."
         }
       },
       "window": {
@@ -457,7 +459,8 @@
           "waits_run_min": "Riego más corto",
           "waits_soak_min": "Remojo",
           "waits_soak_factor": "Factor de remojo",
-          "waits_block_max_min": "Pasada más larga"
+          "waits_block_max_min": "Bloque más largo",
+          "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
           "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio desde el cual la noche espera.",
@@ -470,7 +473,8 @@
           "waits_run_min": "Opcional; vacío: el valor por defecto. Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
           "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada pasada (0: ninguna).",
           "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de la pasada (0: apagado).",
-          "waits_block_max_min": "Opcional; vacío: 15 min, o el riego más corto si es mayor. Lo máximo que una válvula queda abierta en una pasada; por debajo del límite del controlador."
+          "waits_block_max_min": "Opcional; vacío: 15 min, o el riego más corto si es mayor. Lo máximo de minutos de riego en un bloque, las zonas que riegan una tras otra antes de la espera larga (las pausas entre zonas no cuentan). Mantenelo por debajo del límite del controlador, si tiene uno.",
+          "waits_zone_gap_s": "Opcional; vacío: 30 s. Dentro de un bloque, la espera entre que cierra una válvula y abre la siguiente. Muchas bombas siguen andando unos segundos después de cerrar una válvula: una pausa más corta mantiene la bomba andando en el cambio, una más larga la deja parar y arrancar de nuevo. Al menos la demora propia del controlador entre zonas, si tiene una."
         }
       },
       "window": {

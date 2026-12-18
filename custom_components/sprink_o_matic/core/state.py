@@ -370,7 +370,8 @@ def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt
     verdicts, memory, advice = planner.decide(settings, t, state.memory)
     if state.mode is Mode.OFF:
         memory = state.memory            # a preview teaches the planner nothing
-    ns = night_mod.begin(night, window_end, verdicts, state.mode, planner.inputs(settings, t, verdicts))
+    ns = night_mod.begin(night, window_end, verdicts, state.mode, planner.inputs(settings, t, verdicts),
+                         flows=water.flows(settings, state.learned), waits=settings.waits)
     dry = state.tank if state.mode is Mode.DRY_RUN else None
     return dataclasses.replace(state, night=ns, memory=memory, skip=frozenset(), dry_tank=dry, plan=None), advice
 
@@ -386,18 +387,27 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
     """A dry-run night minute by minute on the reckoned tank (the float's
     assumed refill and the house's draw), calm unless `wind` gives a mean
     km/h by minute. Returns its summary and the minute it ended."""
-    ns, now, summary = night_mod.begin(start.date(), end, verdicts, Mode.DRY_RUN, inputs), start, None
+    ns = night_mod.begin(start.date(), end, verdicts, Mode.DRY_RUN, inputs, flows=flows, waits=settings.waits)
+    now, summary = start, None
+
+    def apply(acts) -> None:
+        nonlocal tank, summary
+        for a in acts:
+            if isinstance(a, night_mod.Book):
+                tank = tank_mod.book(tank, a.zone, a.minutes, a.litres)
+            elif isinstance(a, night_mod.Finished):
+                summary = a.summary
+
     while ns.phase is not night_mod.Phase.DONE:
         tank = tank_mod.assume_fill(tank, now, 1, settings.tank)
         snap = night_mod.Snapshot(now=now, tank_available_l=tank_mod.available_l(tank, now, settings.tank),
                                   tank_filling=tank.filling, wind_mean_kmh=wind(now),
                                   gust_kmh=0.0)
         ns, acts = night_mod.step(ns, snap, settings, Mode.DRY_RUN, flows)
-        for a in acts:
-            if isinstance(a, night_mod.Book):
-                tank = tank_mod.book(tank, a.zone, a.minutes, a.litres)
-            elif isinstance(a, night_mod.Finished):
-                summary = a.summary
+        apply(acts)
+        if (gap := night_mod.wake_at(ns)) is not None and now < gap < now + dt.timedelta(minutes=1):
+            ns, acts = night_mod.gap_end(ns, dataclasses.replace(snap, now=gap), settings, Mode.DRY_RUN, flows)
+            apply(acts)
         now += dt.timedelta(minutes=1)
     return summary, now - dt.timedelta(minutes=1)
 

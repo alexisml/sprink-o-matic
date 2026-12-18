@@ -170,7 +170,8 @@
           "waits_run_min": "Shortest run",
           "waits_soak_min": "Soak",
           "waits_soak_factor": "Soak factor",
-          "waits_block_max_min": "Longest pass"
+          "waits_block_max_min": "Longest block",
+          "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
           "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
@@ -183,7 +184,8 @@
           "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
           "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
           "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
-          "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The longest a valve stays open in one pass; under the controller's own limit."
+          "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The most watering minutes in one block, the zones that run one after another before the long wait (the gaps between zones don't count). Keep it under the controller's own limit, if it has one.",
+          "waits_zone_gap_s": "Optional; empty: 30 s. Inside a block, the wait between one valve closing and the next opening. Many pumps keep running a few seconds after a valve closes: a gap shorter than that keeps the pump running through the change, a longer one lets it stop and start again. At least the controller's own delay between zones, if it has one."
         }
       },
       "window": {
@@ -457,7 +459,8 @@
           "waits_run_min": "Shortest run",
           "waits_soak_min": "Soak",
           "waits_soak_factor": "Soak factor",
-          "waits_block_max_min": "Longest pass"
+          "waits_block_max_min": "Longest block",
+          "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
           "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
@@ -470,7 +473,8 @@
           "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
           "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
           "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
-          "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The longest a valve stays open in one pass; under the controller's own limit."
+          "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The most watering minutes in one block, the zones that run one after another before the long wait (the gaps between zones don't count). Keep it under the controller's own limit, if it has one.",
+          "waits_zone_gap_s": "Optional; empty: 30 s. Inside a block, the wait between one valve closing and the next opening. Many pumps keep running a few seconds after a valve closes: a gap shorter than that keeps the pump running through the change, a longer one lets it stop and start again. At least the controller's own delay between zones, if it has one."
         }
       },
       "window": {

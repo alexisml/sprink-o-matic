@@ -129,6 +129,7 @@ class TankSettings:
 # the default and the update rule are proposed, not decided.
 BLOCK_MAX_DEFAULT_MIN = 15.0
 BLOCK_MAX_MOST_MIN = 120.0
+ZONE_GAP_MOST_S = 600.0       # the gap between zones in a block: at most 10 minutes
 
 
 def shortest_pass(run_min: float) -> float:
@@ -193,6 +194,9 @@ class Waits:
     # The longest a valve stays open in one pass. The controller's own limit is information only;
     # set this under it, or the controller may cut a pass short.
     block_max_min: float | None = None   # None: block_max_default(run_min)
+    # Inside a block zones follow one another: a valve closes, this gap, the next opens (D-32). In seconds;
+    # it doesn't count toward the block maximum (D-43).
+    zone_gap_s: float = 30.0
 
     def __post_init__(self):
         if self.block_max_min is None:
@@ -201,6 +205,8 @@ class Waits:
         if not low <= self.block_max_min <= high:
             raise ValueError(f"waits.block_max_min: {self.block_max_min} is not between {low:g} (waits.run_min, "
                              f"at least 1) and {high:g} minutes")
+        if not 0 <= self.zone_gap_s <= ZONE_GAP_MOST_S:
+            raise ValueError(f"waits.zone_gap_s: {self.zone_gap_s} is not between 0 and {ZONE_GAP_MOST_S:g} seconds")
         if not 0 <= self.soak_min <= 120:
             raise ValueError(f"waits.soak_min: {self.soak_min} is not between 0 and 120 minutes")
         if not 0 <= self.soak_factor <= 10:
@@ -211,10 +217,10 @@ class Waits:
         return controller_limit_min is not None and self.block_max_min > controller_limit_min - 1
 
     def pause_after(self, minutes: float) -> tuple[float, str]:
-        """The pause after a pass of `minutes`, and what set it."""
+        """The long wait after a block of `minutes` of watering (Q-60), and what set it."""
         prop = self.soak_factor * minutes
         if prop > self.soak_min:
-            return prop, f"{self.soak_factor:g} x the {minutes:g}-min pass"
+            return prop, f"{self.soak_factor:g} x the {minutes:g}-min block"
         return self.soak_min, f"the {self.soak_min:g}-min minimum"
 
 

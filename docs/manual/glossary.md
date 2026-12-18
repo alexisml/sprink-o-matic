@@ -46,6 +46,8 @@
 
 **Off.** The mode that keeps the books and shows verdicts, but never runs a night.
 
+**Block.** **Not in 2026.12.0 yet:** watering by one zone or several, one after another with a short gap (`waits.zone_gap_s`) between them, up to the block maximum (`waits.block_max_min`) in watering minutes; the soak pause comes after it ([Blocks of watering](blocks.md)).
+
 **Pass.** One run of one zone, at most the run maximum (`waits.block_max_min`). **Not in 2026.12.0 yet:** in 2026.12.0, at most the controller's run limit less a minute.
 
 **Phase.** What the night is doing now: idle, waiting, watering, refilling or done.

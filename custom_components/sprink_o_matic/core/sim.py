@@ -291,20 +291,30 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                 if any(v > n.delivered_l.get(z, 0.0) for z, v in n.owed_l.items()):     # water left to decide
                     guessed[n.night] = guessed.get(n.night, frozenset()) | assumed(
                         w, inputs.minute(now - HOUR), settings, inputs.raining_set)
-                night, actions = night_mod.step(n, snap, settings, st.mode, water.flows(settings, st.learned))
-                for x in actions:
-                    if isinstance(x, night_mod.Book):
-                        before = st
-                        st = S.apply_night(st, settings, night, [x], source)
-                        litres.setdefault(n.night, {})
-                        litres[n.night][x.zone] = litres[n.night].get(x.zone, 0.0) + x.litres
-                        cost[n.night] = cost.get(n.night, 0.0) + budget.booking_cost(before.runs, st.runs[-1], settings)
-                    elif isinstance(x, night_mod.Finished):
-                        nights[n.night] = x.summary if traces else _untraced(x.summary)
-                st = S.apply_night(st, settings, night,
-                                   [x for x in actions if not isinstance(x, night_mod.Book)], source)
-                if not traces and st.nights and st.nights[-1].trace != night_mod.NightTrace():
-                    st = dataclasses.replace(st, nights=st.nights[:-1] + (_untraced(st.nights[-1]),))
+                flows = water.flows(settings, st.learned)
+
+                def apply(night, actions) -> None:
+                    nonlocal st
+                    for x in actions:
+                        if isinstance(x, night_mod.Book):
+                            before = st
+                            st = S.apply_night(st, settings, night, [x], source)
+                            litres.setdefault(n.night, {})
+                            litres[n.night][x.zone] = litres[n.night].get(x.zone, 0.0) + x.litres
+                            cost[n.night] = cost.get(n.night, 0.0) + budget.booking_cost(before.runs, st.runs[-1],
+                                                                                         settings)
+                        elif isinstance(x, night_mod.Finished):
+                            nights[n.night] = x.summary if traces else _untraced(x.summary)
+                    st = S.apply_night(st, settings, night,
+                                       [x for x in actions if not isinstance(x, night_mod.Book)], source)
+                    if not traces and st.nights and st.nights[-1].trace != night_mod.NightTrace():
+                        st = dataclasses.replace(st, nights=st.nights[:-1] + (_untraced(st.nights[-1]),))
+
+                apply(*night_mod.step(n, snap, settings, st.mode, flows))
+                gap = night_mod.wake_at(st.night)          # a zone gap ends before the next minute (F-204)
+                if gap is not None and now < gap < now + MINUTE:      # read at the gap's end, as HA does
+                    apply(*night_mod.gap_end(st.night, snapshot(inputs, settings, st, gap, wind), settings, st.mode,
+                                             flows))
         ends.append((day, st))
     return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz, guessed.get(d, frozenset()))
                         for d, s in ends), st)
