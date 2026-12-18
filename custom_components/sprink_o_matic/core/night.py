@@ -24,7 +24,7 @@ import math
 from dataclasses import dataclass, field
 
 from .messages import Message, suffix_estimated
-from .model import Mode, Settings, Waits, Window
+from .model import Mode, Settings, Waits, Window, shortest_pass
 from .planner import Verdict
 from .trace import NightTrace, Step, num
 from .trace import step as tstep
@@ -263,15 +263,16 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         state, acts = _tend(state, snap)
         if state.watering or state.phase is Phase.DONE:
             return state, acts
+    shortest = shortest_pass(settings.waits.run_min)
     for zone in settings.zones:                  # less than one pass left: that zone is done
         flow, left = flows.get(zone.key), state.owed_l.get(zone.key, 0)
-        if flow and 0 < left < settings.waits.run_min * flow.lpm:
+        if flow and 0 < left < shortest * flow.lpm:
             state, more = _drop(state, zone.key, Message("night.drop_remainder",
                                                          {"zone": zone.name, "litres": f"{left:.0f}"}),
                                 tstep("remainder", "stop", "what is left must fill a minimum pass",
                                       f"{zone.key} done", now, text=f"{zone.name}: {left:.0f} L left is under a "
-                                      f"{settings.waits.run_min:g}-min pass; that zone is done",
-                                      owed_l=left, min_pass_l=settings.waits.run_min * flow.lpm))
+                                      f"{shortest:g}-min pass; that zone is done",
+                                      owed_l=left, min_pass_l=shortest * flow.lpm))
             acts += more
     owed = any(v > 0 for v in state.owed_l.values())
     if now >= state.window_end or not owed:
@@ -334,7 +335,7 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
     zone = next(z for z in s.zones if state.owed_l.get(z.key, 0) > 0)
     owed = state.owed_l[zone.key]
     flow = flows.get(zone.key)
-    min_run = s.waits.run_min
+    min_run = shortest_pass(s.waits.run_min)        # whole minutes: never under one
     if flow is None:
         return _drop(state, zone.key, Message("night.drop_no_flow", {"zone": zone.name}),
                      tstep("no_flow", "stop", "a flow is known", f"{zone.key} dropped", snap.now,

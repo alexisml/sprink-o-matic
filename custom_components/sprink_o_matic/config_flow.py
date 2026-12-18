@@ -131,17 +131,19 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict | None = None) -> ConfigFlowResult:
         # every setting, those the entry predates included (with their defaults), so each can be seen and set
         self.settings = codec.dump(Settings.from_dict(self.config_entry.options.get("settings", {})))
-        if _block_max_pending(self.config_entry):
+        self.hid_block_max = _block_max_pending(self.config_entry)
+        if self.hid_block_max:
             del self.settings["waits"]["block_max_min"]     # not the form's to write: the update step's
         self.entities = json.loads(json.dumps(self.config_entry.options.get("entities", {})))
         self.zone_keys = []
         return await self.async_step_settings()
 
     def _finish(self) -> ConfigFlowResult:
-        # a form opened before the update step settled shows no run maximum: keep the one stored since
+        # a form opened while the update step waited showed no run maximum: keep the one stored since.
+        # A form that showed it and comes back without it was emptied by the owner: the default.
         stored = (self.config_entry.options.get("settings", {}).get("waits") or {}).get("block_max_min")
         waits = self.settings.setdefault("waits", {})
-        if "block_max_min" not in waits and stored is not None:
+        if self.hid_block_max and "block_max_min" not in waits and stored is not None:
             waits["block_max_min"] = stored
         return self.async_create_entry(data={"settings": self.settings, "entities": self.entities})
 

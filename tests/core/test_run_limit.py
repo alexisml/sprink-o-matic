@@ -1,8 +1,17 @@
 """Our own run maximum (D-42, F-204): its default and the value an install
 updated from an earlier version gets (Q-58, Q-95, both proposed)."""
+import signal
+
 import pytest
 
-from custom_components.sprink_o_matic.core.model import Settings, Waits, block_max_default, block_max_from_controller
+from custom_components.sprink_o_matic.core.model import (
+    Settings,
+    Waits,
+    block_max_default,
+    block_max_from_controller,
+    block_max_range,
+)
+from custom_components.sprink_o_matic.core.planner import _passes
 from tests.conftest import GENERIC
 
 
@@ -43,3 +52,45 @@ def test_an_install_with_a_long_shortest_run_still_loads():
 @pytest.mark.parametrize(("controller", "cut"), [(None, False), (16, False), (15, False), (14, True)])
 def test_a_controller_limit_under_ours_cuts_passes_short(controller, cut):
     assert Waits(block_max_min=14).cut_short_by(controller) is cut
+
+
+# ---- passes are whole minutes, so nothing may be sized under one ------------------------------
+
+@pytest.fixture
+def ends_quickly():
+    """The planner runs on Home Assistant's event loop: a loop that never ends hangs it."""
+    def stuck(*_):
+        raise TimeoutError("did not end")
+    old = signal.signal(signal.SIGALRM, stuck)
+    signal.alarm(2)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, old)
+
+
+@pytest.mark.parametrize("run_min", [0, 0.5])
+def test_the_run_maximum_is_at_least_a_minute(run_min):
+    assert block_max_range(run_min)[0] == 1
+    assert block_max_default(run_min) == 15
+    with pytest.raises(ValueError, match="block_max_min"):
+        Waits(run_min=run_min, block_max_min=0.5)
+
+
+def test_a_controller_limit_of_one_minute_gives_no_maximum():
+    """Less a minute it is 0: not a valid maximum, so the update step keeps waiting."""
+    assert block_max_from_controller(1, run_min=0) is None
+
+
+def test_an_install_with_no_shortest_run_still_loads():
+    assert Settings.from_dict({**GENERIC, "waits": {"run_min": 0}}).waits.block_max_min == 15
+
+
+@pytest.mark.parametrize(("litres", "lpm", "per_pass", "run_min", "passes"), [
+    (100, 10, 0.5, 0, []),             # a pass under a minute: none
+    (105, 10, 14, 0, [10]),            # what's left is under a minute: dropped
+    (100, 0, 14, 3, []),               # no flow
+    (100, -5, 14, 3, []),
+    (-50, 10, 14, 3, []),
+])
+def test_pass_sizing_always_ends(ends_quickly, litres, lpm, per_pass, run_min, passes):
+    assert _passes(litres, lpm, per_pass, run_min) == passes

@@ -173,3 +173,13 @@ async def test_a_form_opened_before_it_settles_keeps_the_settled_value(hass: Hom
     await hass.async_block_till_done()
     entry = hass.config_entries.async_get_entry(entry.entry_id)
     assert _block_max(entry) == (19, 19) and entry.minor_version == 2
+
+
+async def test_an_emptied_field_on_a_settled_entry_means_the_default(hass: HomeAssistant, earlier):
+    hass.states.async_set("number.limit", "20")
+    entry = await _setup(hass, earlier)
+    assert _block_max(entry) == (19, 19)
+    shown = await _save_options(hass, entry, lambda s: s["waits"].pop("block_max_min"))
+    assert shown["waits"] == {k: v for k, v in shown["waits"].items() if k != "block_max_min"}
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert _block_max(entry) == (None, 15) and entry.minor_version == 2

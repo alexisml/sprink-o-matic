@@ -17,7 +17,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - An install made before the run maximum gets, once, the controller's limit less a minute, at most 120, so its passes keep their length (Q-95, proposed). A limit that can't give a valid maximum (unknown, or at or below `run_min`, such as a 0 read before the device reports) counts as not readable yet: it waits up to 15 minutes after start-up, then takes the default. Meanwhile a night uses the default and the controller-limit alert stays off; the Configure form doesn't write the run maximum, so saving it doesn't end the wait, unless the owner types one.
   - The range, the default and the update rule are kept in one place, `core/model.py`.
 - **Status:** Shipped ≤ 0.3.0; the run maximum (D-42) built, not released.
-- **Settings:** `waits.block_max_min` (minutes, from `waits.run_min` to 120; 15 for a new install); entity map `device_limit` (information only)
+- **Settings:** `waits.block_max_min` (minutes, from `waits.run_min`, at least 1, to 120; 15 for a new install; emptied in the form, the default); entity map `device_limit` (information only)
 - **Shows in:** trace `pass` ("set by owed / block_max / tank / window", with `block_max_min` and `controller_limit_min` in its inputs); message `night.open_dry_run`; alert `alert.controller_limit`
 - **Tests:**
   - `core/test_night.py::test_dry_run_night_in_waterings`
@@ -40,12 +40,14 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want the pump not started just for a minute or two.
 - **Rules:**
   - When what is left for a zone is less than a minimum pass, then that zone is done for tonight.
-- **Status:** Shipped ≤ 0.3.0
-- **Settings:** `waits.run_min` 3
+  - Passes are whole minutes, so a minimum pass is never under 1 minute, whatever `run_min` says.
+- **Status:** Shipped ≤ 0.3.0. The 1-minute floor built, not released: before it, `run_min` below 1 could make the pass sizing loop forever.
+- **Settings:** `waits.run_min` 3 (not validated: a stored value below 1, 0 included, still loads and works as 1)
 - **Shows in:** trace `remainder`, `if_watered` ("the last N L is under a 3-min pass and is dropped"); message `night.drop_remainder`
 - **Tests:**
   - `core/test_planner.py::test_every_check_is_shown_and_the_deciding_one_marked`
   - `core/test_state.py::test_if_watered_says_what_the_night_then_does`
+  - `core/test_run_limit.py::test_pass_sizing_always_ends`, `core/test_night.py::test_with_no_shortest_run_no_pass_is_under_a_minute`
 
 ### F-033 Soak after every pass
 - **Want:** I want a wait after every pass, always, so the water soaks in.

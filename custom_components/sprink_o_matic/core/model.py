@@ -129,9 +129,15 @@ BLOCK_MAX_DEFAULT_MIN = 15.0
 BLOCK_MAX_MOST_MIN = 120.0
 
 
+def shortest_pass(run_min: float) -> float:
+    """Passes are whole minutes, so none is under one, whatever `waits.run_min` says (0 = no minimum)."""
+    return max(run_min, 1.0)
+
+
 def block_max_range(run_min: float) -> tuple[float, float]:
-    """A pass is at least the shortest run worth running, and at most two hours (or that shortest run)."""
-    return run_min, max(BLOCK_MAX_MOST_MIN, run_min)
+    """A pass is at least the shortest pass, and at most two hours (or that shortest pass)."""
+    low = shortest_pass(run_min)
+    return low, max(BLOCK_MAX_MOST_MIN, low)
 
 
 def block_max_default(run_min: float) -> float:
@@ -175,8 +181,8 @@ class Waits:
             object.__setattr__(self, "block_max_min", block_max_default(self.run_min))
         low, high = block_max_range(self.run_min)
         if not low <= self.block_max_min <= high:
-            raise ValueError(f"waits.block_max_min: {self.block_max_min} is not between waits.run_min "
-                             f"({low:g}) and {high:g} minutes")
+            raise ValueError(f"waits.block_max_min: {self.block_max_min} is not between {low:g} (waits.run_min, "
+                             f"at least 1) and {high:g} minutes")
         if not 0 <= self.soak_min <= 120:
             raise ValueError(f"waits.soak_min: {self.soak_min} is not between 0 and 120 minutes")
         if not 0 <= self.soak_factor <= 10:

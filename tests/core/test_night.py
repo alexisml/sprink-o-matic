@@ -383,3 +383,11 @@ def test_each_pass_is_bounded_by_our_own_maximum_not_the_controllers(settings):
     _, acts = run(s, begin({"lawn": 1000}), limit=40)
     assert [a.minutes for a in of(acts, Open)][:3] == [10, 10, 10]
     assert summary(acts).trace.run[0].effect == "lawn 10 min, 250 L (set by block_max)"
+
+
+def test_with_no_shortest_run_no_pass_is_under_a_minute(settings):
+    """run_min 0: the 10 L left after a 12-minute pass at 25 L/min is under a minute; that zone is done."""
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, run_min=0))
+    _, acts = run(s, begin({"lawn": 310}), minutes=60)
+    assert [a.minutes for a in of(acts, Open)] == [12]
+    assert [s.check for s in summary(acts).trace.run][-2:] == ["remainder", "end"]      # done, not reopened
