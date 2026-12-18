@@ -174,7 +174,9 @@ class World:
                         del self._timers[valve]
                         self.set(valve, "off")
                 async_fire_time_changed(self.hass)
-                await self.hass.async_block_till_done()
+                # a time-pattern listener's job (the hourly balance) runs as a background task, and the
+                # balance waits on the recorder's thread: wait for it too, or a slow machine reads too early
+                await self.hass.async_block_till_done(wait_background_tasks=True)
             if each:
                 each()
 

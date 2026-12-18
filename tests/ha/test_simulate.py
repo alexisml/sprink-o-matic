@@ -3,6 +3,7 @@ run can't touch the live state, a valve or a message, by construction."""
 import asyncio
 import datetime as dt
 import json
+import threading
 import time
 from unittest.mock import AsyncMock, patch
 
@@ -12,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError,
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.sprink_o_matic import diagnostics, simulate
+from custom_components.sprink_o_matic import diagnostics, history, simulate
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import codec, sim, sim_report
 
@@ -203,21 +204,27 @@ async def test_only_an_admin_may_run_it(hass: HomeAssistant, world: World, optio
                                        return_response=True, context=Context(user_id=hass_read_only_user.id))
 
 
-def _slow_run(*_args, stop, **_kw):
-    """A run that only ends when asked to."""
-    for _ in range(500):
-        if stop():
-            raise sim.Stopped
-        time.sleep(0.01)
-    raise AssertionError("never asked to stop")
+def _slow_run():
+    """A run that only ends when asked to, and an event set once it has started in the executor."""
+    started = threading.Event()
+
+    def run(*_args, stop, **_kw):
+        started.set()
+        for _ in range(500):
+            if stop():
+                raise sim.Stopped
+            time.sleep(0.01)
+        raise AssertionError("never asked to stop")
+    return started, run
 
 
 async def test_a_run_past_its_deadline_stops_and_says_so(hass: HomeAssistant, world: World, options):
     await world.install(options, at=AT)
     sims = simulate.simulations(hass)
-    with patch.object(simulate.sim, "run", _slow_run):
+    started, slow_run = _slow_run()
+    with patch.object(simulate.sim, "run", slow_run):
         task = hass.async_create_task(act(hass, world, days=3))
-        await _running(sims)
+        await _running(hass, started, task)
         async_fire_time_changed(hass, dt_util.utcnow() + dt.timedelta(seconds=simulate.DEADLINE_S + 1))
         with pytest.raises(HomeAssistantError) as err:
             await task
@@ -225,21 +232,45 @@ async def test_a_run_past_its_deadline_stops_and_says_so(hass: HomeAssistant, wo
     assert not sims.lock.locked() and not sims.running
 
 
-async def _running(sims) -> None:
-    for _ in range(200):
-        if sims.running:
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("the run never started")
+async def test_a_run_that_starts_late_is_still_waited_for(hass: HomeAssistant, world: World, options,
+                                                          monkeypatch):
+    """The run starts only after the recorder answers. On a slow machine that is after the test first
+    looks for it: the test waits in real time, so it can't hang on the frozen clock (this hung CI)."""
+    await world.install(options, at=AT)
+    real = history.values
+
+    async def slow(hass, *args):
+        await hass.async_add_executor_job(threading.Event().wait, 0.2)    # real time: the recorder is busy
+        return await real(hass, *args)
+    monkeypatch.setattr(history, "values", slow)
+    started, slow_run = _slow_run()
+    with patch.object(simulate.sim, "run", slow_run):
+        task = hass.async_create_task(act(hass, world, days=3))
+        await _running(hass, started, task)
+        async_fire_time_changed(hass, dt_util.utcnow() + dt.timedelta(seconds=simulate.DEADLINE_S + 1))
+        with pytest.raises(HomeAssistantError) as err:
+            await task
+    assert err.value.translation_key == "sim_too_long"
+
+
+async def _running(hass: HomeAssistant, started: threading.Event, task: asyncio.Task) -> None:
+    """Wait for the run to start in the executor, in real time and at most 10 s. Not with asyncio.sleep:
+    the event loop's clock is frozen here, so a sleep would never end. A run that failed before it
+    started raises its own error."""
+    ok = await hass.async_add_executor_job(started.wait, 10)
+    if task.done():
+        task.result()
+    assert ok, "the run never started"
 
 
 async def test_unloading_stops_a_running_simulation_and_one_runs_at_a_time(hass: HomeAssistant, world: World,
                                                                           options):
     await world.install(options, at=AT)
     sims = simulate.simulations(hass)
-    with patch.object(simulate.sim, "run", _slow_run):
+    started, slow_run = _slow_run()
+    with patch.object(simulate.sim, "run", slow_run):
         task = hass.async_create_task(simulate.async_simulate(hass, world.entry.entry_id, {"days": 3}))
-        await _running(sims)
+        await _running(hass, started, task)
         with pytest.raises(HomeAssistantError) as busy:
             await act(hass, world, days=3)
         assert busy.value.translation_key == "sim_busy"
