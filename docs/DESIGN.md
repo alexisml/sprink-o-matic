@@ -474,7 +474,7 @@ Contents:
   - the notification's button opens that view rather than topping up blind.
 - **"Yearly":** the owner said "current yearly cost". It is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words; Q-115 asked him, and D-48 settled it.
 - **Rejected:** no amount preset; a fixed amount; a share of the month's ceiling; a blind top-up from the notification as the default.
-- **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities); Q-114 (who may top up); Q-115 (which year).
+- **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities). Q-114 (who may top up) and Q-115 (which year) were settled by D-47 and D-48.
 - **Settles** Q-84 and Q-86. Q-83 (when the notification fires) stays open; Q-85 (how a top-up counts against the ceilings) was settled by D-49.
 - **Features:** F-230, F-231, F-232.
 
@@ -496,7 +496,7 @@ Contents:
 
 ### D-49 Top-ups are extra, kept apart from the normal budget
 - **Decided 2026-12-17 by the owner,** asked whether a top-up counts against the 12-month ceiling: "it doesn't, it goes into an 'extra' sensor".
-- **Chosen:** what top-ups pay is tracked apart, in a sensor of its own; it never counts against the 12-month ceiling, this month or later. The month's cost and the 12-month total count normal spending only, so normal spending and extras are seen separately.
+- **Chosen:** what top-ups pay is tracked apart, in a sensor of its own; it never counts against the 12-month ceiling, this month or later. The writer's reading of "it goes into an 'extra' sensor", not his words: the month's cost and the 12-month total count normal spending only, so normal spending and extras are seen separately.
 - **Rejected:** the earlier proposal (the 12-month ceiling lifted by the top-up this month, and what it paid counted as spent afterwards, shrinking the next 11 months' room).
 - **Proposed, not decided** (F-231): the sensor's name and attributes (`sensor.sprink_o_matic_extra_cost`, this month and the last 12 months, given and spent); normal money pays first, then the top-up, so the top-up pays the higher tariff steps the extra water reaches; no margin taken off a top-up.
 - **Settles** Q-85.
@@ -509,7 +509,7 @@ Contents:
   - per-zone override: rest nights (D-44), probe trust (F-221), the wind limits (F-035);
   - general only: the long wait after a block, the block maximum, the zone-change gap, the budget, `budget.spread`, the window;
   - the join threshold (F-203): general only for now, the weakest case for an override; revisited on request.
-- **How:** the overrides live under each zone in the panel's Advanced view, empty by default; empty follows the general value.
+- **How (the writer's placement, proposed):** the overrides live under each zone in the panel's Advanced view, empty by default; empty follows the general value.
 - **Proposed, not decided:** with per-zone wind limits, a zone that must wait for calm lets a later due zone that may run go first, one valve at a time as always (F-035).
 - **Rejected:** a per-zone value for every setting; general values only.
 - **Settles** Q-111 and Q-68.
