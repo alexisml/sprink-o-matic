@@ -8,6 +8,10 @@ the frozen clock one minute at a time, so every timer fires as it would in a hou
     world = World(hass, freezer); await world.install(options)     # or the `world` / `house` fixtures
     world.sensors["sensor.wind"] = lambda t: 30 if t.hour == 0 else 2
     await world.until(dt.time(4, 0))
+
+`install` takes what a house may differ in: the controller's limit (None: it never reports), the tank
+never marked full, Home Assistant's language. `go_live` offers Live with a stand-in for the valve driver,
+which isn't built yet (B4): the fake controller's valves obey, or disobey as told.
 """
 from __future__ import annotations
 
@@ -22,9 +26,12 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
+from custom_components.sprink_o_matic import const
 from custom_components.sprink_o_matic.const import DOMAIN
+from custom_components.sprink_o_matic.core import night as night_mod
 from custom_components.sprink_o_matic.core import sim
 from custom_components.sprink_o_matic.core import state as S
+from custom_components.sprink_o_matic.core.model import Mode
 
 Value = float | str | None | Callable[[dt.datetime], Any]
 
@@ -65,6 +72,10 @@ class World:
         self.entry: MockConfigEntry | None = None
         self.statistics_calls = 0
         self.units: dict[str, str] = {}             # a sensor's unit, when it reports one
+        self.driven: list[tuple[str, str, dt.datetime]] = []   # Live: (Open/Close, zone, when) asked of a valve
+        self.disobeys: dict[str, tuple[str, ...]] = {}         # Live: zone -> what its valve ignores
+        self._timers: dict[str, dt.datetime] = {}               # Live: valve -> when the controller closes it
+        self._patches: list = []
         hass.data[WORLD_KEY] = self                 # for the older tests' `minutes(hass, freezer, n)`
 
     # ---- what Home Assistant asks of the world ---------------------------------------------------
@@ -102,14 +113,21 @@ class World:
 
     # ---- setting up --------------------------------------------------------------------------------
 
-    async def install(self, options: dict, *, at: dt.datetime = START, mode: str = "dry_run") -> MockConfigEntry:
-        """Installed at `at` (local) after 30 days of the hourly weather, the tank marked full."""
+    async def install(self, options: dict, *, at: dt.datetime = START, mode: str = "dry_run",
+                      limit: str | None = "15", tank_full: bool = True, language: str | None = None
+                      ) -> MockConfigEntry:
+        """Installed at `at` (local) after 30 days of the hourly weather, the tank marked full (unless
+        `tank_full` is False), the controller's limit `limit` (None: never reported), Home Assistant in
+        `language` (its default if None)."""
         self.freezer.move_to(at.replace(tzinfo=self.tz))
+        if language:
+            self.hass.config.language = language
         options["entities"] |= CONTROLLER_INPUTS
         options["settings"]["tank"] = {"float_band_l": 500, "fill_lpm": 40} | options["settings"]["tank"]
         self.report()
-        for e, v in CONTROLLER.items():
-            self.hass.states.async_set(e, v)
+        for e, v in (CONTROLLER | {"number.limit": limit}).items():
+            if v is not None:
+                self.hass.states.async_set(e, v)
         self.hass.services.async_register("weather", "get_forecasts", self._forecast,
                                           supports_response=SupportsResponse.ONLY)
         self.hass.bus.async_listen("call_service", lambda e: self.calls.append((e.data["domain"],
@@ -119,7 +137,8 @@ class World:
         self.entry.add_to_hass(self.hass)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.hass.async_block_till_done()
-        await self.press("button.sprink_o_matic_tank_full")
+        if tank_full:
+            await self.press("button.sprink_o_matic_tank_full")
         await self.select("select.sprink_o_matic_mode", mode)
         self.calls.clear()
         return self.entry
@@ -150,6 +169,10 @@ class World:
                 self.freezer.tick(dt.timedelta(seconds=30))
                 if station and dt_util.utcnow().second < 30:
                     self.report()
+                for valve, at in list(self._timers.items()):      # the controller's own timer closes it
+                    if dt_util.utcnow() >= at:
+                        del self._timers[valve]
+                        self.set(valve, "off")
                 async_fire_time_changed(self.hass)
                 await self.hass.async_block_till_done()
             if each:
@@ -212,6 +235,38 @@ class World:
             self.set(last_run, str(minutes))
         self.set(valve, "off")
 
+    async def go_live(self, disobeys: dict[str, tuple[str, ...]] | None = None) -> None:
+        """Live, offered for this test, with the night's Open and Close sent to a stand-in for the valve
+        driver (B4, not built): a valve opens for the asked minutes and the controller's timer closes it, as
+        a real controller does; Close closes it at once. `disobeys` = {zone: ("open", "close")}: what that
+        zone's valve ignores (Close and its own timer both, for "close")."""
+        self.disobeys = disobeys or {}
+        self._patches += [patch.object(const, "AVAILABLE_MODES", (*const.AVAILABLE_MODES, Mode.LIVE)),
+                          patch("custom_components.sprink_o_matic.actuator.async_do", self._drive)]
+        for p in self._patches:
+            p.start()
+        self.rt.set(mode=Mode.LIVE)
+        await self.hass.async_block_till_done()
+
+    async def _drive(self, _rt, action: night_mod.Open | night_mod.Close) -> bool:
+        valve = self.entry.options["entities"]["zones"][action.zone]["valve"]
+        ignores = self.disobeys.get(action.zone, ())
+        self.driven.append((type(action).__name__, action.zone, dt_util.now(self.tz)))
+        if isinstance(action, night_mod.Open):
+            if "open" not in ignores:
+                self.set(valve, "on")
+                if "close" not in ignores:
+                    self._timers[valve] = dt_util.utcnow() + dt.timedelta(minutes=action.minutes)
+        elif "close" not in ignores:
+            self._timers.pop(valve, None)
+            self.set(valve, "off")
+        return True
+
+    def stop(self) -> None:
+        for p in self._patches:
+            p.stop()
+        self._patches.clear()
+
     # ---- what the integration shows -------------------------------------------------------------------
 
     @property
@@ -232,6 +287,7 @@ async def world(hass: HomeAssistant, freezer):
     w = World(hass, freezer)
     with patch("custom_components.sprink_o_matic.history.statistics_during_period", side_effect=w.statistics):
         yield w
+    w.stop()
 
 
 @pytest.fixture

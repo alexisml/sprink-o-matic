@@ -1,0 +1,223 @@
+"""End to end: the behaviours with the most at stake (the D audit's riskiest gaps), through the integration
+in Home Assistant's test instance: valves that disobey, the soak, the controller's limit, the tank never
+marked full, the window's end from Home Assistant's sunrise, a real run's booking and the money it shows,
+and the logbook in Spanish. Each test changes only what it is about (tests/ha/harness.py)."""
+import datetime as dt
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.sun import get_astral_event_date
+
+from custom_components.sprink_o_matic.core import night as night_mod
+from custom_components.sprink_o_matic.core import tariff
+
+from .harness import World
+
+AT = dt.datetime(2027, 1, 20, 23, 0)          # installed: the first night is the 21st, from 00:05
+NIGHT_OVER = dt.time(7, 30)
+
+
+def last_night(world: World) -> dict:
+    return world.attrs("sensor.sprink_o_matic_last_night")
+
+
+def number(hass: HomeAssistant, entity: str) -> float:
+    return float(hass.states.get(entity).state)
+
+
+# ---- valves that disobey (Live, with a stand-in for the valve driver) ------------------------------------
+
+async def test_live_a_night_opens_waters_and_closes_through_the_valves(hass: HomeAssistant, world: World,
+                                                                         options):
+    """The control for the two below: valves that obey. Each pass opens its valve, the controller's timer
+    closes it, and the run is booked as real water."""
+    await world.install(options, at=AT)
+    await world.go_live()
+    await world.until(dt.time(2, 0))
+    opened = [z for kind, z, _ in world.driven if kind == "Open"]
+    assert opened[:1] == ["lawn"] and not world.rt.state.night.stopped
+    assert number(hass, "sensor.sprink_o_matic_zone_water_lawn") > 0                 # booked from the valve
+
+
+async def test_live_a_valve_that_never_opens_stops_the_night_and_is_closed(hass: HomeAssistant, world: World,
+                                                                             options):
+    """F-051: the lawn's valve ignores Open. Two minutes after asking, the night stops, says why, and asks
+    the valve to close in case it opens late; nothing else is opened."""
+    await world.install(options, at=AT)
+    await world.go_live({"lawn": ("open",)})
+    await world.until(dt.time(0, 5))
+    await world.minutes(1)
+    asked = world.rt.state.night.watering
+    assert asked and asked.zone == "lawn"
+    await world.minutes(night_mod.OPEN_TIMEOUT // dt.timedelta(minutes=1) + 1)
+    n = world.rt.state.night
+    assert n.phase is night_mod.Phase.DONE and n.stopped == "valve_did_not_open"
+    assert [(k, z) for k, z, _ in world.driven] == [("Open", "lawn"), ("Close", "lawn")]
+    await world.until(NIGHT_OVER)
+    assert [(k, z) for k, z, _ in world.driven] == [("Open", "lawn"), ("Close", "lawn")]
+    assert last_night(world)["stopped"] == "valve_did_not_open"
+    assert any("the valve didn't open" in line for line in world.log)              # in the logbook; the alert below
+    assert number(hass, "sensor.sprink_o_matic_zone_water_lawn") == 0
+
+
+async def test_live_a_valve_that_never_opens_raises_the_alert(hass: HomeAssistant, world: World, options):
+    """F-051, C-14: a valve that never opens is a broken installation, not a quiet night: the alert entity
+    says the night stopped and why, as it does for a valve stuck open or a controller that can't be reached."""
+    await world.install(options, at=AT)
+    await world.go_live({"lawn": ("open",)})
+    await world.until(dt.time(0, 5))
+    await world.minutes(night_mod.OPEN_TIMEOUT // dt.timedelta(minutes=1) + 2)
+    assert world.rt.state.night.stopped == "valve_did_not_open"
+    alert = hass.states.get("binary_sensor.sprink_o_matic_alert")
+    assert alert.state == "on" and "the valve didn't open" in alert.attributes["text"]
+
+
+async def test_live_a_valve_that_stays_open_is_asked_to_close_until_it_does(hass: HomeAssistant, world: World,
+                                                                             options):
+    """F-052: the lawn's valve ignores its timer and Close. Two minutes past the pass's end it is asked to
+    close, and again every minute while it stays open; nothing else opens meanwhile. Once it closes, the
+    night goes on."""
+    await world.install(options, at=AT)
+    await world.go_live({"lawn": ("close",)})
+    await world.until(dt.time(0, 5))
+    await world.minutes(1)
+    w = world.rt.state.night.watering
+    assert w and w.zone == "lawn" and hass.states.get("switch.valve_1").state == "on"
+    overdue = w.ends + night_mod.CLOSE_GRACE
+    await world.until(overdue.astimezone(world.tz) + dt.timedelta(minutes=4))
+    closes = [t for k, z, t in world.driven if k == "Close" and z == "lawn"]
+    assert len(closes) >= 4 and min(closes) >= overdue - dt.timedelta(seconds=1)
+    assert [k for k, _, _ in world.driven].count("Open") == 1                       # nothing else opened
+    assert any("past its time" in line for line in world.log)
+    world.disobeys = {}
+    world.set("switch.valve_1", "off")                                              # it closes, at last
+    await world.until(dt.time(2, 0))
+    assert [k for k, _, _ in world.driven].count("Open") > 1
+    assert not world.rt.state.night.stopped
+
+
+# ---- the soak, the controller's limit, the tank ----------------------------------------------------------
+
+def gaps_min(passes) -> list[tuple[float, float]]:
+    """(the pass's minutes, the minutes from its end to the next pass's start), pass by pass."""
+    ps = sorted(passes, key=lambda p: p.start)
+    return [(a.minutes, (b.start - a.start).total_seconds() / 60 - a.minutes) for a, b in zip(ps, ps[1:], strict=False)]
+
+
+async def test_every_pass_is_followed_by_the_soak(hass: HomeAssistant, world: World, options):
+    """F-033: a 30-minute minimum and 3 x the pass: after each 14-minute pass the next waits 42 minutes;
+    the soak's minutes show on last night, and the summary says the setting."""
+    options["settings"]["waits"] |= {"soak_min": 30, "soak_factor": 3}
+    await world.install(options, at=AT)
+    await world.until(NIGHT_OVER)
+    night = world.rt.state.nights[-1]
+    gaps = gaps_min(night.passes)
+    assert len(gaps) >= 3 and all(gap >= max(30, 3 * ran) - 0.5 for ran, gap in gaps)
+    assert any(gap >= 42 - 0.5 for _, gap in gaps)                                   # the factor, after 14 min
+    assert last_night(world)["waits_min"]["soak"] > 0
+    assert world.attrs("sensor.sprink_o_matic_summary")["soak_min"] == 30
+
+
+async def test_a_controller_limit_below_our_maximum_warns_and_bounds_nothing(hass: HomeAssistant, world: World,
+                                                                              options):
+    """F-030 (D-42): the controller reports 8 minutes, under our 14-minute run maximum. The passes keep
+    our maximum, and the alert entity says the controller would cut them short."""
+    await world.install(options, at=AT, limit="8")
+    alert = hass.states.get("binary_sensor.sprink_o_matic_alert")
+    assert alert.state == "on" and "8" in alert.attributes["text"]
+    await world.until(NIGHT_OVER)
+    assert max(p.minutes for p in world.rt.state.nights[-1].passes) == 14
+
+
+async def test_a_controller_that_never_reports_its_limit_holds_nothing(hass: HomeAssistant, world: World,
+                                                                        options):
+    """F-040 (D-42): no limit is ever read. The night waters both zones in our own passes, and no alert."""
+    await world.install(options, at=AT, limit=None)
+    await world.until(NIGHT_OVER)
+    a = last_night(world)
+    assert (a["zones"]["lawn"]["why"], a["zones"]["verge"]["why"], a["stopped"]) == ("water", "water", None)
+    assert max(p.minutes for p in world.rt.state.nights[-1].passes) == 14
+    assert hass.states.get("binary_sensor.sprink_o_matic_alert").state == "off"
+
+
+async def test_a_new_install_with_a_refill_rate_starts_full(hass: HomeAssistant, world: World, options):
+    """F-071: Tank full never pressed, a float refill set and no supply meter: the tank starts full."""
+    await world.install(options, at=AT, tank_full=False)
+    capacity = options["settings"]["tank"]["capacity_l"]
+    assert capacity - 10 <= number(hass, "sensor.sprink_o_matic_tank") <= capacity
+    assert world.attrs("sensor.sprink_o_matic_tank")["assumed_refill"] is True
+
+
+async def test_a_tank_never_seen_full_without_a_refill_is_empty_and_waters_nothing(hass: HomeAssistant,
+                                                                                   world: World, options):
+    """F-070, F-071: no refill rate, Tank full never pressed: the tank counts as empty, so the night
+    opens nothing, and pressing Tank full gives it water."""
+    options["settings"]["tank"] |= {"float_band_l": None, "fill_lpm": None}
+    await world.install(options, at=AT, tank_full=False)
+    assert number(hass, "sensor.sprink_o_matic_tank") == 0
+    assert world.attrs("sensor.sprink_o_matic_tank")["assumed_refill"] is False
+    await world.until(NIGHT_OVER)
+    assert not world.rt.state.nights[-1].passes
+    await world.press("button.sprink_o_matic_tank_full")
+    assert number(hass, "sensor.sprink_o_matic_tank") > 0
+
+
+# ---- the window's end, from Home Assistant's sunrise -----------------------------------------------------
+
+async def test_the_window_ends_before_home_assistants_sunrise(hass: HomeAssistant, world: World, options):
+    """F-001: Home Assistant's location has the sun up at about 05:00, well before the latest end (07:00).
+    With a 32-minute soak the night can't give what is owed: every pass ends 2 minutes before sunrise less
+    15 minutes, the last one shortened to fit, and the night stops with water owed."""
+    hass.config.latitude, hass.config.longitude = -30.0, -117.0         # southern summer, the same clock
+    options["settings"]["tank"] |= {"capacity_l": 20000, "reserve_l": 0}
+    options["settings"]["waits"] |= {"soak_min": 32}                    # a pass then starts near the end
+    await world.install(options, at=AT)
+    sunrise = get_astral_event_date(hass, "sunrise", dt.date(2027, 1, 21))
+    end = sunrise - dt.timedelta(minutes=15)
+    assert end.astimezone(world.tz).time() < dt.time(6, 0)
+    await world.until(NIGHT_OVER)
+    night = world.rt.state.nights[-1]
+    last = max(night.passes, key=lambda p: p.start)
+    assert last.start + dt.timedelta(minutes=last.minutes) <= end - dt.timedelta(minutes=2)
+    assert last.minutes < 14                                                            # it was cut to fit
+    assert night.stopped == "window_closed"
+
+
+# ---- a real run's booking, and the money it shows ---------------------------------------------------------
+
+async def test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank(hass: HomeAssistant,
+                                                                                world: World, options):
+    """F-024, F-060, F-096: someone waters the lawn 20 minutes at the controller (25 L/min) between the
+    hourly balances. When the valve closes the run is booked: the deficit drops by 500 L over its area, the
+    zone's water, the tank, this month's and the 12 months' cost and the money left all show it, the cost
+    being what 500 L adds to this month's bill."""
+    options["settings"]["tank"]["float_band_l"] = 1500   # the float stays shut: the tank shows the run alone
+    await world.install(options, at=dt.datetime(2027, 1, 20, 22, 15))
+    before = {e: number(hass, f"sensor.sprink_o_matic_{e}") for e in
+              ("zone_deficit_lawn", "zone_water_lawn", "tank", "month_cost", "year_cost", "budget_left")}
+    money = world.attrs("sensor.sprink_o_matic_month_cost")
+    assert before["month_cost"] == before["year_cost"] == 0 and before["budget_left"] == round(money["cap"], 2)
+    await world.water("switch.valve_1", 20, last_run="sensor.last_run_1")
+    await world.minutes(1)
+    after = {e: number(hass, f"sensor.sprink_o_matic_{e}") for e in before}
+    cost = tariff.added(money["house_m3"], 0.0, 500, world.rt.settings.tariff)
+    assert cost > 0
+    area = options["settings"]["zones"][0]["area_m2"]
+    assert after["zone_deficit_lawn"] == round(before["zone_deficit_lawn"] - 500 / area, 2)
+    assert after["zone_water_lawn"] == before["zone_water_lawn"] + 500
+    assert 500 <= before["tank"] - after["tank"] <= 500 + 10                           # and the house's draw
+    assert after["month_cost"] == after["year_cost"] == round(cost, 2)
+    assert after["budget_left"] == round(money["cap"] - cost, 2)
+
+
+# ---- the logbook in Home Assistant's language -------------------------------------------------------------
+
+async def test_the_nights_lines_are_in_spanish_when_home_assistant_is(hass: HomeAssistant, world: World,
+                                                                      options):
+    """F-093: Home Assistant in Spanish. Tonight's verdicts and its passes reach the logbook in Spanish;
+    the trace stays English."""
+    await world.install(options, at=AT, language="es")
+    await world.until(dt.time(0, 30))
+    assert any(line.startswith("Lawn: riega ") for line in world.log)
+    assert any(line.startswith("abriría Lawn (zona 1) 14 min") for line in world.log)
+    assert not any("would open" in line or ": water " in line for line in world.log)
+    assert any(s.check == "pass" and "set by" in s.text for s in world.rt.state.night.trace.run)

@@ -25,7 +25,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `::test_window_end_shortens_the_last_watering`
   - `::test_window_closes_with_water_still_owed`
   - `::test_windy_all_night_ends_with_the_reason`
-  - The sunrise calculation (`night.window`) is not covered.
+  - `ha/test_e2e_risks.py::test_the_window_ends_before_home_assistants_sunrise`
 
 ### F-002 Soil-water balance (the deficit)
 - **Want:** I want to know how dry each zone is, from my own weather station.
@@ -89,7 +89,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Each zone still rests on its own count, as today; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18). **Decided (D-44):** one general number with an optional per-zone override; a zone left empty follows the general number.
   - Pacing's "at most one every other night" and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
   - F-207 still applies on top: a zone cut short by the nightly limit or a shortage may water the next night whatever the setting. With 0 it has nothing to do.
-- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37, D-44) and built, not released. `waits.rest_nights` (0–14, default 1) and per zone `rest_nights` (empty: the general one), resolved by `Settings.zone_setting`, the one override mechanism (D-50). A zone resting past last night shows `resting`. Pacing asks at most one watering every rest nights + 1. F-207 isn't built, so a zone cut short has no exception yet. Tests: `core/test_planner.py::test_rest_nights`, `::test_a_zone_overrides_the_rest_nights`; `core/test_budget.py::test_pacing_asks_at_most_one_watering_per_rest_cycle`; `ha/test_e2e.py::test_rest_nights_general_and_per_zone`.
+- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37, D-44) and built, not released. `waits.rest_nights` (0–14, default 1) and per zone `rest_nights` (empty: the general one), resolved by `Settings.zone_setting`, the one override mechanism (D-50). A zone resting past last night shows `resting`. Pacing asks at most one watering every rest nights + 1. F-207 isn't built, so a zone cut short has no exception yet. Tests: `core/test_planner.py::test_rest_nights`, `::test_a_zone_overrides_the_rest_nights`; `core/test_budget.py::test_pacing_asks_at_most_one_watering_per_rest_cycle`; `ha/test_e2e.py::test_rest_nights_general_and_per_zone`; in the simulator, `core/test_sim_report.py::test_rest_nights_by_zone_flow_through_the_replay_and_its_counts`.
 - **Settings:** per zone `dose_min_mm` 5 (the threshold); decided: a general number, default 1, 0 = off, with an optional per-zone override (D-37, D-44); proposed names `waits.rest_nights` and per zone `rest_nights`
 - **Shows in:** trace `last_night` (proposed: with `rest_nights` and the last watered night); message `why.watered_last_night`
 - **Tests:**
@@ -226,3 +226,5 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `::test_dry_run_runs_are_ledger_only`
   - `core/test_budget.py::test_dry_run_runs_never_count`
   - `ha/test_dry_run.py::test_an_outside_watering_is_booked_and_holds_the_dry_run`
+  - `ha/test_e2e_risks.py::test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank`
+  - `ha/test_e2e_risks.py::test_live_a_night_opens_waters_and_closes_through_the_valves`

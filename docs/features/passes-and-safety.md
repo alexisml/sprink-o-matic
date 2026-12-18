@@ -25,6 +25,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `core/test_night.py::test_each_pass_is_bounded_by_our_own_maximum_not_the_controllers`
   - `core/test_run_limit.py` (the default, the range, the value on update, the warning rule)
   - `ha/test_run_limit.py` (an updated install, a controller that reports late or never, the alert)
+  - `ha/test_e2e_risks.py::test_a_controller_limit_below_our_maximum_warns_and_bounds_nothing`
 
 ### F-031 One zone at a time, in order
 - **Want:** I want zones watered one after the other.
@@ -67,6 +68,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `::test_the_soak_and_the_tank_overlap_rather_than_add`
   - `::test_the_soak_is_an_option_from_0_to_120_minutes`
   - `ha/test_integration.py::test_an_entry_from_before_the_soak_gets_it_and_can_set_it`
+  - `ha/test_e2e_risks.py::test_every_pass_is_followed_by_the_soak`
 
 ### F-034 Tank reserve
 - **Want:** I want the tank never drawn below its reserve.
@@ -168,7 +170,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Status:** Shipped ≤ 0.3.0; removed, not released (D-42).
 - **Settings:** none
 - **Shows in:** nothing. The message `wait.no_limit` stays only to word nights kept from an earlier version.
-- **Tests:** `core/test_night.py::test_an_unknown_controller_limit_no_longer_holds_the_night`
+- **Tests:**
+  - `core/test_night.py::test_an_unknown_controller_limit_no_longer_holds_the_night`
+  - `ha/test_e2e_risks.py::test_a_controller_that_never_reports_its_limit_holds_nothing`
 
 ### F-041 Waits counted once
 - **Want:** I want to see how long the night waited, and for what, without double counting.
@@ -219,7 +223,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Status:** Built, not wired. The engine does it; it applies only in Live (F-082).
 - **Settings:** none
 - **Shows in:** trace `end`; message `stop.valve_did_not_open`. **Not in 2026.12.0 yet:** the alert too, until the next night begins, like a controller stop (F-050).
-- **Tests:** `core/test_night.py::test_valve_that_never_opens_stops_the_night`, `::test_real_night_waits_for_the_valve`; `core/test_alerts.py::test_a_night_stopped_by_the_controller_comes_first`
+- **Tests:**
+  - `core/test_night.py::test_valve_that_never_opens_stops_the_night`, `::test_real_night_waits_for_the_valve`; `core/test_alerts.py::test_a_night_stopped_by_the_controller_comes_first`
+  - `ha/test_e2e_risks.py::test_live_a_valve_that_never_opens_stops_the_night_and_is_closed`, `::test_live_a_valve_that_never_opens_raises_the_alert`
 
 ### F-052 Our valve closes
 - **Want:** I want our valve closed, even if the controller misses it.
@@ -232,6 +238,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Tests:**
   - `core/test_night.py::test_close_is_asked_again_while_the_valve_stays_open`
   - `::test_switching_off_mid_watering_closes_ours`
+  - `ha/test_e2e_risks.py::test_live_a_valve_that_stays_open_is_asked_to_close_until_it_does`
 
 ### F-053 Cut tonight
 - **Want:** I want a button that ends tonight.

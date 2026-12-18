@@ -39,8 +39,6 @@ from .core.model import Care, Settings
 
 DATA = f"{DOMAIN}_simulation"
 STORE_VERSION = 1
-DAYS_MAX = 400               # the ledger's span (C-3)
-TRACES_DAYS_MAX = 3          # night traces only for short runs: 400 days of them are about 4 MB
 DEADLINE_S = 30.0            # a year takes about a second
 
 
@@ -106,22 +104,11 @@ def entry_for(hass: HomeAssistant, entry_id: str) -> ConfigEntry:
 
 
 def request(data: dict, today: dt.date, care: Care) -> sim_report.Request:
-    """The action's (or the websocket's) fields as a request, checked."""
-    days = int(data.get("days", 30))
-    start = data.get("start") or today - dt.timedelta(days=days)
-    if isinstance(start, str):
-        start = dt.date.fromisoformat(start)
-    if not 1 <= days <= DAYS_MAX:
-        raise _invalid("sim_days", max=DAYS_MAX)
-    if start + dt.timedelta(days=days - 1) >= today:
-        raise _invalid("sim_future", last=start + dt.timedelta(days=days - 1), today=today)
-    traces = bool(data.get("traces", False))
-    if traces and days > TRACES_DAYS_MAX:
-        raise _invalid("sim_traces", max=TRACES_DAYS_MAX)
-    return sim_report.Request(
-        start=start, days=days, settings=copy.deepcopy(dict(data.get("settings") or {})),
-        care=data.get("care") or care.value, accounting=sim.Accounting(data.get("accounting", "as_if_watered")),
-        forecast=data.get("forecast", "none"), traces=traces)
+    """The action's (or the websocket's) fields as a request; the limits are the core's."""
+    try:
+        return sim_report.request(data, today, care.value)
+    except sim_report.Refused as err:
+        raise _invalid(err.key, **err.placeholders) from err
 
 
 async def async_simulate(hass: HomeAssistant, entry_id: str, data: dict) -> sim_report.Report:
@@ -228,7 +215,8 @@ async def async_setup(hass: HomeAssistant) -> None:
     from homeassistant.helpers.service import async_register_admin_service
 
     fields = {
-        vol.Optional("start"): cv.date, vol.Optional("days"): vol.All(vol.Coerce(int), vol.Range(1, DAYS_MAX)),
+        vol.Optional("start"): cv.date,
+        vol.Optional("days"): vol.All(vol.Coerce(int), vol.Range(1, sim_report.DAYS_MAX)),
         vol.Optional("settings"): dict, vol.Optional("care"): vol.In([c.value for c in Care]),
         vol.Optional("accounting"): vol.In([a.value for a in sim.Accounting]),
         vol.Optional("forecast"): vol.In(["none", "perfect"]), vol.Optional("traces"): cv.boolean,
