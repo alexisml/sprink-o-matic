@@ -4,7 +4,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 
 Statuses, design E and the example zones are explained under [Proposed, decided and parked](../FEATURES.md#proposed-decided-and-parked-not-shipped).
 
-### F-204 Blocks of continuous watering, up to a maximum (decided in part, D-31, D-32, D-42)
+### F-204 Blocks of continuous watering, up to a maximum (decided in part, D-31, D-32, D-42, D-43)
 - **Want:** the owner's words: "Always up to max", with zones following one another inside a block after "a very short wait, like 1 minute, configurable in seconds, default 30"; the maximum is per block, "with the short gap (minimum zone change wait, or something on that lines)". His worked example matches the one below, with his own numbers.
 - **Decided (D-31, D-32):**
   - The maximum is a setting of the integration (D-31). It limits a **block**: continuous watering by whichever zones, which exists for the tank and the pump, not for one valve (D-32).
@@ -26,7 +26,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 | 3 | Verge 7 | done |
 
 - **Rules (proposed):**
-  - **Block length:** at most the block maximum, counting watering minutes. Whether the gaps count is Q-59.
+  - **Block length (decided, D-43):** at most the block maximum, counting watering minutes only: the water drawn, not the time that passes. The gaps between zones don't count.
   - **Inside a block:** each zone runs at most once, so a valve never reopens straight after closing (Q-61). A run is bounded by the block, what is owed, the tank and the window; not by the controller's limit (D-42).
   - **No separate per-valve maximum:** a zone's run is at most the block maximum.
   - **A run the controller ends early** (its own limit, lower than ours): the minutes the valve was open are booked, the trace says "closed by the controller before its end", an alert suggests raising the controller's limit, and the block goes on with the next zone after the gap (Q-96).
@@ -38,6 +38,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - **Waits at a zone change:** wind, rain, a pause or wait entity, or someone else watering, seen at the gap, end the block there; the long wait counts from the last close (Q-64). Another valve opening during the gap: Q-65.
   - **One zone at a time** (F-031) still holds: the next valve opens only once the previous one has closed (in Live, reported closed, F-052), and then the gap (Q-66).
   - **The controller's own delays:** many controllers have their own pause between zones or a pump or master-valve delay. The gap must be at least that long, or the controller may queue or refuse the next zone. The gap's help text says so (Q-67).
+  - **The pump's run-on** (for the gap's help text): many pumps keep running for some seconds after a valve closes. A gap shorter than that keeps the pump running through the zone change; a longer one lets it stop and start again.
   - **The controller's own limit (decided, D-42):** if the controller has one, it is the owner's to set at or above the block maximum. Nothing is refused, and runs are not shortened to it (Q-57, settled). **Proposed:** the help text says "at least 1 minute above", and when the optional `device_limit` input is set and lower than the block maximum plus 1 minute, saving the options shows a warning.
 - **Settings (proposed names):** `waits.block_max_min` (minutes; proposed default 15, Q-58), `waits.zone_gap_s` (seconds; decided default 30). `waits.pass_max_min`, proposed earlier for a per-valve maximum, is replaced by `waits.block_max_min`.
 - **Why 15 minutes (proposed):**

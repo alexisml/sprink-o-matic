@@ -337,7 +337,7 @@ Contents:
 ### D-37 The nights a zone rests after watering are a setting
 - **Decided 2026-12-17 by the owner:** "yes, setting, default as today".
 - **Today:** per zone, after a night on which a zone got at least its minimum dose, that zone is skipped the next night; no setting.
-- **Chosen:** a setting, default 1, today's behaviour. Whether it is one setting for all zones or one per zone is open (Q-82). **Proposed:** the name `waits.rest_nights`, and 0 = off. Pacing's "at most one every other night" follows it. F-207 still lets a zone cut short water the next night.
+- **Chosen:** a setting, default 1, today's behaviour. One general number with an optional per-zone override, 0 = off, was decided by D-44. **Proposed:** the name `waits.rest_nights`. Pacing's "at most one every other night" follows it. F-207 still lets a zone cut short water the next night.
 - **Rejected:**
   - keeping it fixed;
   - dropping it and leaving the rationing to the due marks and the budget.
@@ -426,6 +426,58 @@ Contents:
 - **Proposed with it, not decided:** the block maximum's default of 15 minutes and how an update sets it (F-204, Q-58, Q-95); the forecast's details (F-223, Q-91–Q-94); a run the controller ends early (Q-96); an outage during a run (Q-97).
 - **Features:** F-222, F-223, F-224, F-226, F-002, F-008, F-030, F-040, F-050, F-204.
 
+### D-43 The block maximum counts watering time, not the gaps
+- **Decided 2026-12-17 by the owner:** "yes, gaps don't count".
+- **Chosen:** the block maximum measures watering minutes, the water drawn, not the time that passes. The short gaps between zones inside a block don't count toward it.
+- **Why:** the maximum exists for the tank and the pump, and no water flows during a gap. Counting the gaps would shave the zones' runs and leave odd leftovers.
+- **Rejected:** counting the gaps against the maximum.
+- **For the gap's help text:** many pumps keep running for some seconds after a valve closes; a short gap keeps the pump running through a zone change, a longer one stops and restarts it.
+- **Settles** Q-59.
+- **Features:** F-204.
+
+### D-44 Rest nights: one general number, with an optional per-zone override
+- **Decided 2026-12-17 by the owner:** "yes, general number plus per-zone override".
+- **Options he was given:** one number for all zones (the earlier proposal); a number per zone; a general number with an optional per-zone override (chosen).
+- **Chosen:** a general number of rest nights, default 1 (today's behaviour), 0 = off; each zone may override it; a zone left empty follows the general number.
+- **Why:** different plants want different rest (a lawn a night off, pots or a vegetable bed none, trees and shrubs several), while an install with a single lawn sets nothing.
+- **Rejected:** one number for all zones; a required number per zone.
+- **Open:** whether the same pattern suits other per-zone settings (Q-111).
+- **Settles** Q-82.
+- **Features:** F-005.
+
+### D-45 A panel of its own, read-only first
+- **Decided 2026-12-17 by the owner:** "yes, build the panel, read-only first", then, on the twelve details listed in plain words with the proposed answers, "yes, accept all twelve".
+- **Chosen** (these points of F-232; the rest of that page stays proposed):
+  - a sidebar panel shipped by the integration, with simple, advanced and debug views as tabs, the simple view first (Q-98, Q-101);
+  - Configure's forms (F-226) stay, generated from the same field list as the panel's (Q-99);
+  - the settings stay in the config entry, one source of truth for the panel and Configure (Q-100);
+  - the simple view shows tonight, each zone, last night, the month, the tank and the alert, and offers mode, skip, pause, cut, tank full and top-up (Q-102);
+  - the advanced view shows tonight's plan with the new values before saving (Q-103);
+  - every user sees the simple view with its buttons; settings and debug need an administrator (Q-104);
+  - the panel's script is built when the release zip is made, not committed; CI builds it on every change (Q-105). Two workflows make the zip (`publish.yml`, `prerelease.yml`) and both need the step; the CI build is a new workflow;
+  - the panel's words come from Home Assistant's `config_panel` translations, with its own files as the fallback (Q-106);
+  - Lit, TypeScript and Rollup, with as few of Home Assistant's own components as possible (Q-107);
+  - the order: the field list with F-226, then the read-only simple view and the debug view (roadmap row 4), the settings view once the settings stop moving (row 11) (Q-108);
+  - the sidebar entry "Irrigation" ("Riego" in Spanish) with a sprinkler icon (Q-109);
+  - frontend unit tests on recorded data, in both languages, at phone and desktop widths, and CI against the lowest and newest supported Home Assistant; no browser end-to-end tests for now (Q-110).
+- **Why:** a page of its own can show what forms and cards can't (tonight with unsaved settings, each input's age, the trace as a tree); read-only first gives a clear page early while the settings still change.
+- **Rejected:** no panel (forms and cards pasted from the manual); a shipped dashboard strategy; shipped cards; settings in a store of its own; an administrators-only panel; a committed build.
+- **Settles** Q-98 to Q-110.
+- **Features:** F-232, F-226.
+
+### D-46 The top-up: a suggestion of 2 proper waterings, given from a panel view that shows where the money stands
+- **Decided 2026-12-17 by the owner:** "2 proper watering as a suggestion. But show a panel view with current month, current yearly cost, max set, where we stand, and then the suggestion."
+- **Options he was given** for the amount: nothing preset (the earlier proposal); a fixed amount set once; a share of the month's ceiling; the cost of N proper waterings, computed and shown (chosen, N = 2, as a suggestion).
+- **Chosen:**
+  - the amount is a suggestion, not a one-tap default: the cost of 2 proper waterings of every zone at the current tariff step, computed and shown; the amount stays editable;
+  - a top-up is given from a top-up view in the panel (F-232), opened from the simple view and from the budget-gone notification; it shows this billing month's spending and ceiling, the year's spending and ceiling (see below), how much of each is used and what is left, the days left, then the suggestion with what it buys and what it does to the 12 months' room (which depends on Q-85), the amount, the counting mode (`expected` preselected) and Confirm or Cancel;
+  - the notification's button opens that view rather than topping up blind.
+- **"Yearly":** the owner said "current yearly cost". It is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words; Q-115 asks him.
+- **Rejected:** no amount preset; a fixed amount; a share of the month's ceiling; a blind top-up from the notification as the default.
+- **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities); Q-114 (who may top up); Q-115 (which year).
+- **Settles** Q-84 and Q-86. Q-83 (when the notification fires) and Q-85 (how a top-up counts against the ceilings) stay open.
+- **Features:** F-230, F-231, F-232.
+
 ## Open questions
 
 All are for the owner unless marked.
@@ -447,7 +499,6 @@ All are for the owner unless marked.
 | Q-55 | Tank level sensor: accept litres or %; after how long does it count as stale and the count carry on from the last reading? | both units; stale after 30 min | F-227, F-224 |
 | Q-56 | A fill flow sensor and a supply meter before the tank: one input, sharing F-073's refill code? | yes | F-227, F-073, F-214 |
 | Q-58 | Default for the block maximum, now that no controller limit is read (D-42): 15 minutes for a new install? | 15 minutes: a usual cycle length; each install sets its own | F-204 |
-| Q-59 | Do the gaps count toward the block's maximum, or only watering minutes? | only watering minutes | F-204 |
 | Q-60 | The soak factor after a block: × the block's watering minutes, or × its litres ÷ the tank's refill rate? | the block's minutes | F-204, F-033 |
 | Q-61 | A zone runs at most once in a block, with no per-valve maximum of the integration's own (a run is at most the block maximum)? | yes | F-204 |
 | Q-62 | A run that would be shorter than the shortest run at the end of a block: end the block early, with that zone opening the next block? | yes | F-204, F-032 |
@@ -470,11 +521,8 @@ All are for the owner unless marked.
 | Q-79 | Evaporation ahead: estimate ET0 from the daily forecast's highest and lowest temperature (Hargreaves), scaled to the station, or also accept an ET0 forecast entity? | both: the entity when set, the estimate otherwise | F-200 |
 | Q-80 | How many forecast days to use before the normals take over: all the forecast gives, or a fixed number? | all it gives, at most 7 | F-200 |
 | Q-81 | Besides the notification and the top-up (D-38), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
-| Q-82 | Rest nights: one setting for all zones, or one per zone? | one for all zones | F-005 |
-| Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month and once per top-up? | yes | F-230 |
-| Q-84 | How a top-up is given: an action with amount and mode, notification buttons with a default amount, and number + select + button entities on the dashboard? | all three, one action behind them | F-231 |
+| Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month and once per top-up? Its button opens the top-up view (D-46). | yes | F-230 |
 | Q-85 | A top-up and the other ceilings: no margin taken off it, the 12-month ceiling lifted by it this month, and what it pays counted as spent afterwards? | yes | F-231, F-060 |
-| Q-86 | The default top-up amount: none (no buttons in the notification), or a share of the month's ceiling such as 25%? | none until set | F-230, F-231 |
 | Q-87 | On update, should an existing install keep `pacing` (its behaviour today) or move to `expected` (the new default)? | keep `pacing`; the release notes and a repair notice point to `expected` | F-064, F-200 |
 | Q-88 | Care levels No brakes and YOLO with `budget.spread`: No brakes turns off whichever option is chosen (no limit, no pacing), YOLO also drops money; or should they become options of `budget.spread`? | they stay care levels and override the option | F-064, F-065 |
 | Q-90 | At 100% probe trust with usable probes, should "rain totals unknown" (F-008) still stop automatic watering? | no: the balance has no weight then; it still applies below 100% | F-221, F-008 |
@@ -485,6 +533,11 @@ All are for the owner unless marked.
 | Q-95 | Existing installs on update: set the block maximum to the controller's limit minus 1 minute when it can be read, else 15? | yes: runs keep their length | F-204 |
 | Q-96 | A run the controller ends early (its own limit below ours): book the minutes it was open, alert, and go on with the next zone after the gap? | yes | F-204, F-052 |
 | Q-97 | The controller drops out during a run: is that the night's one outage (back within 15 minutes: book and resume; not back: the night stops with an alert, the water booked when it is back)? | yes | F-050 |
+| Q-111 | The pattern of D-44, a general value with an optional per-zone override, for other settings that act per zone: the join threshold (F-203, Q-68), probe trust (F-221), the soak pause (`waits.soak_min`, `soak_factor`, F-033), the wind limits (F-035, for a zone more exposed than the rest)? | not decided; listed for the owner, one by one | F-005, F-203, F-221, F-033, F-035 |
+| Q-112 | Should the budget-gone notification also keep a direct "Top up (suggested)" button that gives the suggestion without opening the view? | no: the view shows where the money stands first, which is the point of D-46; one tap opens it | F-230 |
+| Q-113 | Drop the top-up number, select and button entities (F-231), leaving the panel's top-up view and the action? | yes: the view replaces them; automations use the action | F-231 |
+| Q-114 | Every user sees the simple view (D-45), and Home Assistant lets any of them call its actions, the top-up included. Should the integration itself check who may act: the top-up and the mode for administrators only, skip, pause, cut and tank full for everyone? | yes: money and Live are the owner's; the other four only save water or report a fact. The panel hides what a user can't do | F-232, F-231 |
+| Q-115 | "Current yearly cost" in the top-up view: the rolling last 12 months, which the 12-month ceiling limits, or the calendar year so far? | the rolling 12 months, as the ceiling counts; labelled "last 12 months" | F-231 |
 
 ## Code vs docs disagreements
 
@@ -554,3 +607,9 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-17 | D-40: the watering window's design (F-220) accepted with the proposed answers (owner); Q-17–Q-20 and Q-22–Q-26 settled; F-220 decided, not built. |
 | 2026-12-17 | D-41: soil probes with one setting, probe trust, default 80% (owner); F-221 reworked and decided, not built; the elaborate design rejected. Q-27–Q-36, Q-38, Q-39 settled or dropped; Q-37 reworded; Q-90 added. |
 | 2026-12-17 | D-42: the setup questions (owner). Q-40, Q-44–Q-46 accepted; Q-41 changed (rain from a sensor or the forecast), Q-42 changed (the run limit is the integration's own; no controller limit needed), Q-43 changed (wait up to 15 minutes once, then stop). F-222–F-224 and F-226 decided, not built; D-31's requirement goes; Q-57 settled; Q-58, Q-61 reworded; Q-91–Q-97 added. |
+| 2026-12-17 | D-43: the block maximum counts watering time only; the gaps between zones don't count (owner). Q-59 settled. |
+| 2026-12-17 | D-44: rest nights are one general number (default 1, 0 = off) with an optional per-zone override (owner). Q-82 settled; Q-111 added. |
+| 2026-12-17 | F-232 proposed: a panel of its own with simple, advanced and debug views, after research into Alarmo's and Smart Irrigation's panels and Home Assistant's alternatives (owner's request). Q-98–Q-110 added. |
+| 2026-12-17 | D-45: the panel decided as proposed, read-only first; Q-98–Q-110 settled (owner). |
+| 2026-12-17 | D-46: the top-up suggests 2 proper waterings and is given from a panel view that shows the month and the last 12 months first; the notification opens it (owner). Q-84 and Q-86 settled; Q-112 and Q-113 added. |
+| 2026-12-17 | Review of D-45 and D-46: F-232 decided in part (the rest proposed); the top-up is an integration action any user can call (Q-114); "yearly" read as the last 12 months (Q-115); the 12 months' room depends on Q-85; research table corrected; mock-ups made consistent. |

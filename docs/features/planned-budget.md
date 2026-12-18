@@ -299,7 +299,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - `ha/test_integration.py::test_a_shortfall_raises_no_alert`
 - **Owner's decisions:** Q-69–Q-75.
 
-### F-230 Notification when the month's budget is gone (decided in part, D-38)
+### F-230 Notification when the month's budget is gone (decided in part, D-38, D-46)
 - **Want:** the owner's words: "B default, with a notification when budget is gone and a override function for it for the month." Decided as a want (D-38); the rules below are a proposal.
 - **Unlike F-228's coverage statement, this is a notification:** it goes through the notifier (F-212) to the person set in the options. It is not an alert sensor.
 - **When it fires (proposed, Q-83):**
@@ -311,27 +311,29 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **What it says (proposed):**
   - "This month's irrigation budget is used up: $spent of $ceiling, with N days left."
   - Each zone: its dryness against its due mark, and how dry it would be at the month's end without water, at normals.
-  - What a top-up of the default amount would buy: litres, minutes and mm per zone, and about how many proper waterings.
-  - Buttons: "Top up $X", in mode `expected`, the preselected mode (D-38), where $X is `budget.top_up_default`; and "Open" (the dashboard), where the amount and the mode can be changed before topping up. Without a default amount, no top-up button.
-- **Settings (proposed):** `budget.notify_gone` on; `budget.top_up_default` (money, default none).
+  - The suggested top-up (F-231): its amount and what it would buy.
+  - **Decided (D-46):** its button, "Top up …", opens the panel's top-up view (F-232), which shows where the money stands before anything is given. By default the notification's button opens the view; a direct "Top up (suggested)" button as well is Q-112.
+- **Settings (proposed):** `budget.notify_gone` on. No default amount: the suggestion is computed (F-231, D-46).
 - **Shows in (proposed):** the notification; the logbook; summary attribute `budget_gone_at` (when this month's money ran out); message `notify.budget_gone`.
 - **Tests (proposed):**
   - `core/test_budget.py::test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering`
   - `::test_gone_only_while_a_zone_is_due_or_will_be_this_month`
   - `::test_gone_once_a_month_and_again_after_a_top_up_runs_out`
   - `::test_gone_says_nothing_in_the_last_nights`
-  - `ha/test_integration.py::test_budget_gone_goes_through_the_notifier_with_top_up_buttons`
+  - `ha/test_integration.py::test_budget_gone_goes_through_the_notifier_and_opens_the_top_up_view`
 
-### F-231 Top-up for the month (decided in part, D-38)
+### F-231 Top-up for the month (decided in part, D-38, D-46)
 - **Want:** the owner's words: "a override function for it for the month. Override gives extra budget in mode A (I think it's like the best option, or override with mode selected?)", then: "yes, mode chosen at override, preselected B". Decided as a want (D-38); the rules below are a proposal.
 - **What it is:** extra money for the rest of the current billing month, given by hand, with the counting mode (F-200) for the rest of that month chosen when it is given, B preselected.
   - **One-off:** at the next billing month the normal ceilings and the counting mode setting come back.
   - More than one top-up in a month adds up; the mode of the latest one holds.
-- **How it is given (proposed, Q-84):**
-  - **An action** `sprink_o_matic.top_up` with `amount` (money, > 0) and `mode` (`expected`, `calendar` or `pacing`, default `expected`). Automations and scripts can call it.
-  - **From the notification** (F-230): its buttons call the same action with the default amount.
-  - **On the dashboard:** `number.sprink_o_matic_top_up_amount`, `select.sprink_o_matic_top_up_mode` (`expected`, `calendar`, `pacing`; preselected `expected`) and `button.sprink_o_matic_top_up`. Pressing the button calls the action.
-  - Both the action and the button log who gave it and when.
+- **How it is given (decided, D-46):** from a **top-up view** in the panel (F-232), opened by the simple view's "Top up …" and by the budget-gone notification (F-230). It first shows where the money stands, then the suggestion:
+  - this billing month: spent so far, its ceiling, how much of it is used, what is left, and the days left;
+  - the year: spent, the ceiling, how much is used, what is left. The owner said "current yearly cost"; it is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words (Q-115);
+  - **the suggestion:** the cost of **2 proper waterings** of every zone (each zone's normal dose, F-064) at the current tariff step, computed, not set; what it buys (waterings, minutes and mm per zone); and what it does to the 12 months' room, which depends on Q-85 (with Q-85's proposed answer the ceiling rises with the top-up, so the room is unchanged);
+  - the amount, editable, filled with the suggestion; the counting mode, `expected` preselected (D-38); Confirm and Cancel.
+  - The number of waterings is 2; making it a setting, `budget.top_up_waterings` (default 2), is proposed.
+- **Underneath (proposed):** the view calls one action, `sprink_o_matic.top_up`, with `amount` (money, > 0) and `mode` (`expected`, `calendar` or `pacing`, default `expected`); automations and scripts can call it too. It logs who gave it and when. The number, select and button entities proposed earlier would be dropped, the view replacing them (Q-113).
 - **How the money counts (proposed, Q-85):**
   - The month's ceiling becomes the season's ceiling + the top-up. The margin (F-060) is not taken off the top-up: it is money given on purpose.
   - The 12-month ceiling is lifted by the same amount this month, so the top-up isn't swallowed by it.
@@ -355,4 +357,5 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - `::test_top_ups_add_up_and_the_latest_mode_holds`
   - `::test_cancel_takes_back_only_what_is_left`
   - `core/test_planner.py::test_the_top_up_mode_sets_the_watering_nights_left_until_the_month_ends`
-  - `ha/test_integration.py::test_the_top_up_action_and_button_agree`
+  - `core/test_budget.py::test_the_suggestion_is_two_proper_waterings_of_every_zone_at_the_current_step`
+  - `ha/test_panel_api.py::test_the_top_up_view_shows_month_and_twelve_months_before_the_suggestion`

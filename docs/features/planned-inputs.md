@@ -234,6 +234,7 @@ zones:
   - The prefill file stays, for first setup.
 - **Size (estimate):** the largest of these: about 350 lines (one schema per group, the zone list, the tariff rows, the checks) and translated labels and help texts for about 60 fields in three languages; 25 tests (each group's round trip, each check, YAML and forms agreeing).
 - **Decided (D-42):** Q-46 accepted as proposed: a menu per group, with YAML kept as an advanced step. Not built.
+- **See F-232 (decided in part, D-45):** the panel will become the main way to edit settings once its settings view (stage 4) ships; these forms stay, generated from the same field list as the panel's, not written by hand.
 
 ### F-227 Water supply: a tank or unlimited (proposed)
 - **Want:** the owner's words: "we should have it, like a tank option and a no limit option, if tank, then support a size and a filling flow rate, with a sensor or hardcoded, and also a tank sensor".
