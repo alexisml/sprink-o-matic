@@ -31,7 +31,7 @@ from .core import budget, codec, input_table, messages, report, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
-from .core.model import Mode, Settings, block_max_on_update
+from .core.model import Mode, Settings, block_max_default, block_max_from_controller
 from .inputs import Inputs
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,6 +47,7 @@ class Runtime:
     def __init__(self, hass: HomeAssistant, entry_id: str, options: dict, version: str | None = None) -> None:
         self.hass = hass
         self.entry_id = entry_id
+        self._block_max_pending = False        # an updated install waiting for the controller's limit
         self.version = version                 # manifest.json's, shown on the device
         self.settings = Settings.from_dict(options["settings"])
         self.entities: dict[str, Any] = options["entities"]
@@ -275,7 +276,8 @@ class Runtime:
             return self.text(Message("alert.rain_unknown"))
         if len(self.state.filled_hours) > 6:
             return self.text(Message("alert.station_gaps", {"hours": len(self.state.filled_hours)}))
-        if self.settings.waits.cut_short_by(limit := self.inputs.number("device_limit")):
+        if not self._block_max_pending and self.settings.waits.cut_short_by(
+                limit := self.inputs.number("device_limit")):
             return self.text(Message("alert.controller_limit", {
                 "limit": f"{limit:g}", "block_max": f"{self.settings.waits.block_max_min:g}"}))
         return None
@@ -285,8 +287,11 @@ class Runtime:
     def _watch_block_max(self) -> None:
         """Give an install made before the run maximum its value once: the controller's limit less a
         minute when it can be read. At start-up the controller's entities often aren't there yet, so
-        wait for its limit to report, up to BLOCK_MAX_WAIT_S; then the default."""
-        if self._settle_block_max(final=not self.entities.get("device_limit")):
+        wait for its limit to report, up to BLOCK_MAX_WAIT_S; then the default. Meanwhile the limit can't
+        give a valid maximum (it would have settled at once), so a night uses the default, and the alert
+        about the controller's limit stays off."""
+        self._block_max_pending = not self._settle_block_max(final=not self.entities.get("device_limit"))
+        if not self._block_max_pending:
             return
         self._unsub += [
             async_track_state_change_event(self.hass, [self.entities["device_limit"]], self._block_max_reported),
@@ -308,16 +313,18 @@ class Runtime:
             return True
         settings = dict(entry.options["settings"])
         waits = dict(settings.get("waits") or {})
-        if "block_max_min" not in waits:
-            limit = self.inputs.number("device_limit")
-            if limit is None and not final:
+        if "block_max_min" not in waits:                 # present: the owner set it in the form meanwhile
+            run_min = self.settings.waits.run_min
+            value = block_max_from_controller(limit := self.inputs.number("device_limit"), run_min)
+            if value is None and not final:
                 return False
-            waits["block_max_min"] = block_max_on_update(limit, self.settings.waits.run_min)
+            waits["block_max_min"] = block_max_default(run_min) if value is None else value
             _LOGGER.info("run maximum set to %g min (controller limit %s)", waits["block_max_min"], limit)
         settings["waits"] = waits
         self.hass.config_entries.async_update_entry(entry, options={**entry.options, "settings": settings},
                                                     minor_version=const.ENTRY_MINOR_VERSION)
         self.settings = self.inputs.settings = Settings.from_dict(settings)
+        self._block_max_pending = False
         self.hass.async_create_task(self.async_refresh_plan())
         return True
 

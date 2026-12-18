@@ -13,8 +13,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Blocks of continuous watering, with a short gap between zones and the soak only after a block, are decided (F-204).
   - The trace says which of these set each pass.
 - **Built, not released (D-42):** the controller's per-run limit no longer bounds a pass. The integration's own run maximum does: the block maximum of F-204, which bounds each pass until blocks are built. The controller's limit, if it has one, is the owner's to set at least a minute above it; `device_limit` stays an optional input, for information only: when it is set and would cut a pass short, an alert says so.
-  - A new install gets 15 minutes (Q-58, proposed).
-  - An install made before the run maximum gets, once, the controller's limit less a minute, so its passes keep their length; 15 if that limit can't be read within 15 minutes of start-up (Q-95, proposed). Both values are kept in one place, `core/model.py`.
+  - A new install gets 15 minutes, or `run_min` if that is longer (Q-58, proposed).
+  - An install made before the run maximum gets, once, the controller's limit less a minute, at most 120, so its passes keep their length (Q-95, proposed). A limit that can't give a valid maximum (unknown, or at or below `run_min`, such as a 0 read before the device reports) counts as not readable yet: it waits up to 15 minutes after start-up, then takes the default. Meanwhile a night uses the default and the controller-limit alert stays off; the Configure form doesn't write the run maximum, so saving it doesn't end the wait, unless the owner types one.
+  - The range, the default and the update rule are kept in one place, `core/model.py`.
 - **Status:** Shipped ≤ 0.3.0; the run maximum (D-42) built, not released.
 - **Settings:** `waits.block_max_min` (minutes, from `waits.run_min` to 120; 15 for a new install); entity map `device_limit` (information only)
 - **Shows in:** trace `pass` ("set by owed / block_max / tank / window", with `block_max_min` and `controller_limit_min` in its inputs); message `night.open_dry_run`; alert `alert.controller_limit`

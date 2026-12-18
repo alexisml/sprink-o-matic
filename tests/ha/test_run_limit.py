@@ -5,9 +5,12 @@ import datetime as dt
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.sprink_o_matic.const import DOMAIN
+
+from .conftest import ENTITIES
 
 
 async def _setup(hass, options, minor_version=1):
@@ -86,3 +89,87 @@ async def test_a_controller_limit_that_cuts_our_passes_warns(hass: HomeAssistant
     rt.state = dataclasses.replace(rt.state, rain_gaps=(), filled_hours=())      # no other alert first
     alert = rt.alert()
     assert (alert is not None and "block_max_min" in alert) is warns
+
+
+async def _settle_later(hass, freezer, state="20"):
+    freezer.tick(dt.timedelta(minutes=3))
+    hass.states.async_set("number.limit", state)
+    await hass.async_block_till_done()
+
+
+async def test_a_limit_of_0_at_boot_is_not_taken(hass: HomeAssistant, earlier, freezer):
+    """A controller's number can read 0 before the device reports: wait for a real value."""
+    hass.states.async_set("number.limit", "0")
+    entry = await _setup(hass, earlier)
+    assert entry.minor_version == 1 and _block_max(entry) == (None, 15)     # a night meanwhile: the default
+    await _settle_later(hass, freezer)
+    assert _block_max(entry) == (19, 19) and entry.minor_version == 2
+
+
+async def test_a_limit_that_stays_0_leaves_the_default(hass: HomeAssistant, earlier, freezer):
+    hass.states.async_set("number.limit", "0")
+    entry = await _setup(hass, earlier)
+    freezer.tick(dt.timedelta(minutes=16))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert _block_max(entry) == (15, 15) and entry.minor_version == 2
+
+
+async def test_an_install_with_a_long_shortest_run_loads_and_updates(hass: HomeAssistant, earlier):
+    earlier["settings"]["waits"]["run_min"] = 20
+    del earlier["entities"]["device_limit"]
+    entry = await _setup(hass, earlier)
+    assert _block_max(entry) == (20, 20) and entry.minor_version == 2
+
+
+async def test_no_alert_while_it_waits(hass: HomeAssistant, earlier):
+    hass.states.async_set("number.limit", "0")
+    entry = await _setup(hass, earlier)
+    rt = entry.runtime_data
+    rt.state = dataclasses.replace(rt.state, rain_gaps=(), filled_hours=())
+    assert rt.alert() is None
+
+
+async def _save_options(hass, entry, change=None):
+    """The Configure form, as shown, with `change` applied to its settings, saved."""
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    shown = next(iter(r["data_schema"].schema)).default()
+    (change or (lambda s: None))(shown)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"settings": shown})
+    r = await hass.config_entries.options.async_configure(
+        r["flow_id"], {k: v for k, v in entry.options["entities"].items() if k != "zones"})
+    for zone in ("lawn", "verge"):
+        r = await hass.config_entries.options.async_configure(r["flow_id"], ENTITIES["zones"][zone])
+    await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    return shown
+
+
+async def test_a_save_during_the_wait_does_not_end_it(hass: HomeAssistant, earlier, freezer):
+    entry = await _setup(hass, earlier)
+    shown = await _save_options(hass, entry)
+    assert "block_max_min" not in shown["waits"]                 # the form doesn't write the default
+    assert entry.minor_version == 1
+    await _settle_later(hass, freezer)
+    assert entry.options["settings"]["waits"]["block_max_min"] == 19 and entry.minor_version == 2
+
+
+async def test_a_value_typed_during_the_wait_is_the_owners(hass: HomeAssistant, earlier):
+    entry = await _setup(hass, earlier)
+    await _save_options(hass, entry, lambda s: s["waits"].update(block_max_min=10))
+    assert _block_max(entry) == (10, 10) and entry.minor_version == 2
+
+
+async def test_a_form_opened_before_it_settles_keeps_the_settled_value(hass: HomeAssistant, earlier, freezer):
+    entry = await _setup(hass, earlier)
+    r = await hass.config_entries.options.async_init(entry.entry_id)          # opened during the wait
+    shown = next(iter(r["data_schema"].schema)).default()
+    await _settle_later(hass, freezer)                                       # settles while it is open
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"settings": shown})
+    r = await hass.config_entries.options.async_configure(
+        r["flow_id"], {k: v for k, v in entry.options["entities"].items() if k != "zones"})
+    for zone in ("lawn", "verge"):
+        r = await hass.config_entries.options.async_configure(r["flow_id"], ENTITIES["zones"][zone])
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert _block_max(entry) == (19, 19) and entry.minor_version == 2

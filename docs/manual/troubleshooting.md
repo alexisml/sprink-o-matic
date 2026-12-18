@@ -69,6 +69,8 @@ It clears by itself once 22 of the last 24 hours have a rain figure.
 
 ### Alert: "The controller stops a run after … min"
 
+**Not in 2026.12.0 yet:** 2026.12.0 has no such alert; its night waits "controller limit unknown" when the limit has no value.
+
 Your controller's own run limit isn't at least a minute above the run maximum, `waits.block_max_min`, so the controller may close a valve before a pass ends. Raise the controller's limit, or lower `waits.block_max_min` in the settings. See [Your controller's limits](controller.md).
 
 A night kept from an earlier version may still show a wait "controller limit unknown"; that wait no longer exists.

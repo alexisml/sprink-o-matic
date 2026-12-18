@@ -31,7 +31,7 @@ The hourly balance reads the recorder's **hourly statistics**, not the live stat
 **An irrigation controller in Home Assistant**, with:
 
 - **One switch per zone** that is on while that zone's valve is open. Sprink-O-Matic only *reads* these switches in this release.
-- **Optionally, its per-run limit as a number entity**, in minutes (the longest a single run may last). Sprink-O-Matic doesn't need it; it is used only to warn you when it would cut a pass short. See [Your controller's limits](controller.md).
+- **Optionally, its per-run limit as a number entity**, in minutes (the longest a single run may last). **Not in 2026.12.0 yet:** Sprink-O-Matic doesn't need it (2026.12.0 does: without it the night waits all night); it is used only to warn you when it would cut a pass short. See [Your controller's limits](controller.md).
 - Optional: a "controller online" binary sensor, a "valve stuck" binary sensor, "daily limit reached" binary sensors, and a "last run minutes" sensor per zone.
 
 **A flow figure for each zone.** In this release a zone waters only with an *estimated* flow (`estimate_lpm`, litres per minute) in its settings. Water meters are read but not yet used, so a zone that relies on a meter never waters ([F-021](../features/watering.md#f-021-flow-sources)). A bucket and a stopwatch at the end of a hose, or the controller's own flow figure, is enough to start.
@@ -62,6 +62,8 @@ HACS shows an update when a new release is out. Before updating, read the releas
 2. Restart Home Assistant.
 
 Your settings, the mode and everything it has learned are kept. A setting that is new in the update gets its default; the options flow shows it so you can change it ([F-099](../features/modes-and-reporting.md#f-099-setup-and-options-in-the-ui)).
+
+**Going back to an earlier release** (Redownload, picking an older version) can fail to load the integration when the newer one stored a setting the older one doesn't know: the older release refuses unknown settings and names them in the log. **Not in 2026.12.0 yet:** after the update that brings the run maximum, going back to 2026.12.0 fails this way (`Waits: unknown settings ['block_max_min']`) until `block_max_min` is removed from `waits` in the Configure form. Your passes then go back to the controller's limit less a minute.
 
 ## Remove
 

@@ -4,12 +4,14 @@ Sprink-O-Matic never changes your irrigation controller. It reads it, and works 
 
 ## The per-run limit
 
+**Not in 2026.12.0 yet:** In 2026.12.0, each pass is at most the controller's run limit less a minute, and without that limit the night waits all night ("controller limit unknown").
+
 Most controllers cap how long a single run may last. Sprink-O-Matic doesn't need that limit: **each pass is at most its own run maximum**, the setting `waits.block_max_min` ([setup](setup.md#waits-when-the-night-waits), [F-030](../features/passes-and-safety.md#f-030-passes)). A new install starts at 15 minutes.
 
 - **Keep the controller's limit at least a minute above the run maximum,** or the controller may close a valve before the pass ends. With a 14-minute run maximum, a 15-minute controller limit is enough.
 - **Give the limit as a number entity, if your controller has one** (the "Controller's run limit" field of [the Inputs step](setup.md#step-2-inputs)). It is information only: when it would cut a pass short, an alert says so. Unset or unavailable, it changes nothing.
 - A zone that needs more than one pass gets several, each followed by the soak pause ([F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass)).
-- **Updating from an earlier version:** passes used to be the controller's limit less a minute. On update, the run maximum is set once to exactly that, so your passes keep their length; if the limit can't be read within 15 minutes of start-up, it is set to 15. You can change it in the settings afterwards.
+- **Updating from an earlier version:** passes used to be the controller's limit less a minute. On update, the run maximum is set once to that, kept between `run_min` and 120 minutes, so your passes keep their length. Sprink-O-Matic waits up to 15 minutes after start-up for the limit to report a value that gives at least `run_min` (a controller often reads 0, or nothing, until the device connects). If none comes, the run maximum is 15 (or `run_min`, if that is longer); a limit of 121 minutes or more gives 120. Meanwhile a night uses 15, and the alert about the controller's limit stays off. Saving the Configure form during that wait doesn't end it; typing a `block_max_min` there does, with your value. You can change it in the settings afterwards.
 
 Blocks of continuous watering are decided, not built ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [explained here](blocks.md)). With them, the same run maximum bounds a whole block.
 

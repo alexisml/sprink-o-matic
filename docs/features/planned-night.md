@@ -46,7 +46,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - The earlier proposal, "none: the controller's limit minus 1, as today", needs a controller limit, which is no longer read (D-42). With no number at all, nothing would bound a run.
   - 15 minutes is a usual cycle length in cycle-and-soak advice for lawns, short enough to limit runoff on heavier soils and a pump's long runs, and the length the examples here already use.
   - It is a starting value: each install should set its own (D-20).
-  - **Existing installs on update:** the block maximum is set to the controller's limit minus 1 minute when that limit can be read at the update, so runs keep their length; otherwise 15 (Q-95). **Built, not released:** at start-up the controller's entities often aren't there yet, so it waits up to 15 minutes for the limit to report, then takes 15; once set, it is stored with the settings and never changed again.
+  - **Existing installs on update:** the block maximum is set to the controller's limit minus 1 minute when that limit can be read at the update, so runs keep their length; otherwise 15 (Q-95). **Built, not released:** at start-up the controller's entities often aren't there yet (or read 0), so it waits up to 15 minutes for a limit that gives at least `run_min`, then takes the default (15, or `run_min` if longer); once set, it is stored with the settings and never changed again.
 - **Shows in (proposed):**
   - the plan and the Last night sensor: a table of blocks, each with its runs (zone, minutes, litres) and gaps, and the long wait after it with what set it;
   - the trace: a `block` step (its length and what set it: block maximum / owed / tank / window), a `run` step per zone in it, a `gap` step, then `soak` as today;

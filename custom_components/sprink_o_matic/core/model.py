@@ -122,19 +122,32 @@ class TankSettings:
     fill_lpm: float | None = None
 
 
-# Our own run maximum (D-42, F-204's block maximum). The default for a new install (Q-58) and the
-# value an install made before it gets on update (Q-95) are both proposed, not decided: they live
-# here and nowhere else.
+# Our own run maximum (D-42, F-204's block maximum). Its range, the default for a new install
+# (Q-58) and the value an install made before it gets on update (Q-95) live here and nowhere else;
+# the default and the update rule are proposed, not decided.
 BLOCK_MAX_DEFAULT_MIN = 15.0
 BLOCK_MAX_MOST_MIN = 120.0
 
 
-def block_max_on_update(controller_limit_min: float | None, run_min: float) -> float:
-    """An install made before the run maximum keeps its runs: the controller's limit less a minute,
-    as each run was until now; the default when the limit can't be read."""
-    if controller_limit_min is None:
-        return BLOCK_MAX_DEFAULT_MIN
-    return min(max(controller_limit_min - 1, run_min), BLOCK_MAX_MOST_MIN)
+def block_max_range(run_min: float) -> tuple[float, float]:
+    """A pass is at least the shortest run worth running, and at most two hours (or that shortest run)."""
+    return run_min, max(BLOCK_MAX_MOST_MIN, run_min)
+
+
+def block_max_default(run_min: float) -> float:
+    """The default, kept in range: an install whose shortest run is longer than 15 minutes gets that."""
+    low, high = block_max_range(run_min)
+    return min(max(BLOCK_MAX_DEFAULT_MIN, low), high)
+
+
+def block_max_from_controller(controller_limit_min: float | None, run_min: float) -> float | None:
+    """An install made before the run maximum keeps its passes: the controller's limit less a minute,
+    as each pass was until now, at most the range's top. None while that limit can't give a valid
+    maximum: unknown, or at or below the shortest run (a number reading 0 before the device reports)."""
+    low, high = block_max_range(run_min)
+    if controller_limit_min is None or controller_limit_min - 1 < low:
+        return None
+    return min(controller_limit_min - 1, high)
 
 
 @dataclass(frozen=True)
@@ -155,12 +168,15 @@ class Waits:
     soak_factor: float = 0.0         # x the pass's minutes (0 = off)
     # The longest a valve stays open in one pass. The controller's own limit is information only;
     # set this under it, or the controller may cut a pass short.
-    block_max_min: float = BLOCK_MAX_DEFAULT_MIN
+    block_max_min: float | None = None   # None: block_max_default(run_min)
 
     def __post_init__(self):
-        if not self.run_min <= self.block_max_min <= BLOCK_MAX_MOST_MIN:
+        if self.block_max_min is None:
+            object.__setattr__(self, "block_max_min", block_max_default(self.run_min))
+        low, high = block_max_range(self.run_min)
+        if not low <= self.block_max_min <= high:
             raise ValueError(f"waits.block_max_min: {self.block_max_min} is not between waits.run_min "
-                             f"({self.run_min:g}) and {BLOCK_MAX_MOST_MIN:g} minutes")
+                             f"({low:g}) and {high:g} minutes")
         if not 0 <= self.soak_min <= 120:
             raise ValueError(f"waits.soak_min: {self.soak_min} is not between 0 and 120 minutes")
         if not 0 <= self.soak_factor <= 10:

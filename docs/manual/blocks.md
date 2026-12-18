@@ -36,7 +36,7 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes. The block maximum is 15 minu
 
 - **It isn't per valve.** Two zones can share a block. Each zone runs only once in a block, though.
 - **It is the only limit on a run.** Your controller's own per-run limit doesn't shorten it. If your controller has one, that is yours to set: keep it at least a minute above the block maximum, or the controller may close a valve early (an alert says so).
-- **The setting already exists:** `waits.block_max_min` bounds each pass today, in this build, though blocks aren't built yet ([setup](setup.md#waits-when-the-night-waits)).
+- **Not in 2026.12.0 yet:** **the setting already exists:** `waits.block_max_min` bounds each pass, though blocks aren't built yet ([setup](setup.md#waits-when-the-night-waits)).
 
 ## Choosing the numbers
 
