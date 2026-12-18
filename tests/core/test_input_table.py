@@ -104,3 +104,13 @@ def test_a_disabled_entity_is_its_own_repair_and_one_still_loading_none():
     stateless = {"sensor.solar", "sensor.t"}
     assert T.issues(ENTITIES, every, every - stateless, stateless=stateless, disabled={"sensor.solar"}) == [
         T.Issue("disabled_entity", "solar", "sensor.solar")]
+
+
+def test_fresh_is_within_the_age_limit():
+    import datetime as dt
+    now = dt.datetime(2026, 12, 17, 12, tzinfo=dt.UTC)
+    wind = T.spec("wind")
+    assert T.fresh(wind, now - dt.timedelta(minutes=15), now)
+    assert not T.fresh(wind, now - dt.timedelta(minutes=15, seconds=1), now)
+    assert T.fresh(T.spec("temperature"), now - dt.timedelta(days=9), now) is (
+        T.spec("temperature").max_age_min is None)

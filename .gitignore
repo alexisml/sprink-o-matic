@@ -23,3 +23,6 @@ results/
 
 # Release artifacts
 *.zip
+
+# The panel, built by the release workflow (D-45)
+custom_components/sprink_o_matic/panel/panel.js

@@ -299,6 +299,12 @@ def _close(state: State, settings: Settings, start: dt.date, end: dt.date) -> Cl
                        estimated=True)
 
 
+def shown_plan(state: State) -> Plan | None:
+    """The plan, while it is for a night that hasn't begun (shown in its place until then)."""
+    p, n = state.plan, state.night
+    return p if p and (n.night is None or p.summary.night > n.night) else None
+
+
 def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
     start, nxt = budget.billing_month(today, settings.budget.reading_day)
     use = budget.month_use(list(state.runs), start, nxt)

@@ -35,8 +35,7 @@ class Spec:
 
 def _plan(rt: Runtime) -> S.Plan | None:
     """The plan, while it is for a night that hasn't begun."""
-    p, n = rt.state.plan, rt.state.night
-    return p if p and (n.night is None or p.summary.night > n.night) else None
+    return S.shown_plan(rt.state)
 
 
 def _tonight(rt: Runtime, _z) -> str | None:

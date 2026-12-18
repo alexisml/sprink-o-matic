@@ -1,0 +1,102 @@
+{
+ "alert": null,
+ "at": "2026-01-12T20:00:00-03:00",
+ "care": "normal",
+ "last_night": {
+  "dry_run": true,
+  "estimated": false,
+  "night": "2026-01-11",
+  "stopped": null,
+  "text": "Dry run. Lawn: watered last night; Verge: watered last night.",
+  "waits_min": {},
+  "zones": {
+   "lawn": {
+    "end": null,
+    "limited_by": "spacing",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "passes": 0,
+    "short_l": 0,
+    "start": null,
+    "why": "watered_last_night"
+   },
+   "verge": {
+    "end": null,
+    "limited_by": "spacing",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "passes": 0,
+    "short_l": 0,
+    "start": null,
+    "why": "watered_last_night"
+   }
+  }
+ },
+ "mode": "dry_run",
+ "money": {
+  "cap": 2550.0,
+  "estimated": true,
+  "left": 2500.0,
+  "limited_by": "month",
+  "month_start": "2026-01-01",
+  "spent": 50.0,
+  "spent_12": 50.0
+ },
+ "tank": {
+  "available_l": 467,
+  "capacity_l": 2000.0,
+  "filling": false,
+  "level_l": 1467,
+  "reserve_l": 1000.0
+ },
+ "tonight": {
+  "as_of": null,
+  "cost": null,
+  "night": "2026-01-11",
+  "phase": "done",
+  "plan": false,
+  "reason": "",
+  "text": null,
+  "zones": [
+   {
+    "delivered_l": 0,
+    "key": "lawn",
+    "name": "Lawn",
+    "owed_l": null,
+    "says": "watered last night",
+    "why": "watered_last_night"
+   },
+   {
+    "delivered_l": 0,
+    "key": "verge",
+    "name": "Verge",
+    "owed_l": null,
+    "says": "watered last night",
+    "why": "watered_last_night"
+   }
+  ]
+ },
+ "version": 1,
+ "zones": [
+  {
+   "deficit_mm": 25.0,
+   "due_mm": 9.0,
+   "key": "lawn",
+   "name": "Lawn",
+   "paused": false,
+   "skipped": false,
+   "water_l": 3000
+  },
+  {
+   "deficit_mm": 25.0,
+   "due_mm": 7.0,
+   "key": "verge",
+   "name": "Verge",
+   "paused": false,
+   "skipped": false,
+   "water_l": 2000
+  }
+ ]
+}
