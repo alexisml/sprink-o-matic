@@ -35,6 +35,14 @@ uv run pytest                       # everything
 
 The `ha` group brings Home Assistant for the HA-side tests. **The full run, the one CI does, needs it:** without it, `uv run pytest` passes but skips every HA-side test, so a change to the HA layer looks green when it isn't. Sync with `--group ha` before you trust a run, and check that no tests were skipped.
 
+Whole nights and runs of nights are tested end to end in `tests/ha/test_e2e.py`. They use the harness in `tests/ha/harness.py`, a made-up world around the integration:
+- the station: its sensors every minute and its hourly statistics;
+- the forecast;
+- a fake controller: valves, its run limit, online, a stuck valve, a daily cap, the last run's minutes;
+- time, moved a minute at a time with the frozen clock.
+
+Each part is a value or a function of the time, so a scenario sets only what it is about. The `world` fixture gives an uninstalled world (`await world.install(options)`), and `house` gives one installed in Dry run at 23:00, before a night.
+
 ---
 
 ## Making changes

@@ -7,6 +7,7 @@ shows it; every rule lives here and is tested without HA.
     tank_minute / tank_full                       the reckoned tank
     new_day(state, settings, today)               extreme state, closing billing months
     preview(state, settings, night, inputs)       tonight's verdicts (Off shows them only)
+    apply_night(state, settings, night, actions, source)   what a night step changes in the state
 """
 from __future__ import annotations
 
@@ -290,3 +291,16 @@ def remember_night(state: State, summary: Summary) -> State:
     """Keep the last NIGHTS_KEPT nights; only the newest keeps its trace (the store stays small)."""
     older = tuple(dataclasses.replace(n, trace=NightTrace()) for n in state.nights)
     return dataclasses.replace(state, nights=(older + (summary,))[-NIGHTS_KEPT:])
+
+
+def apply_night(state: State, settings: Settings, night: NightState, actions: list, source: str) -> State:
+    """A night's new state and what its actions change in the kept state: a Book is a run under `source`
+    (the integration's dry run books "dry_run"; the simulator, as Live would, books as real), a Finished
+    night is kept. Open, Close and Log change nothing here: they are the HA layer's to carry out."""
+    new = dataclasses.replace(state, night=night)
+    for a in actions:
+        if isinstance(a, night_mod.Book):
+            new = book(new, settings, a.zone, a.when + dt.timedelta(minutes=a.minutes), a.minutes, source)
+        elif isinstance(a, night_mod.Finished):
+            new = remember_night(new, a.summary)
+    return new

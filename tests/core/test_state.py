@@ -146,3 +146,19 @@ def test_if_watered_says_what_the_night_then_does(settings):
     assert would["pass_min"] == [x.minutes for x in ran]
     assert would["litres_l"] == pytest.approx(sum(x.litres for x in ran), abs=0.5)
     assert would["night_min"] == (ran[-1].end - ran[0].start).total_seconds() / 60
+
+
+def test_a_nights_actions_change_the_state_the_same_way_everywhere(settings):
+    """Book books under the given source; Finished keeps the night; Open, Close and Log change nothing."""
+    from sprink_o_matic.core import night as night_mod
+    s = dataclasses.replace(S.new(settings, NOW), deficits={"lawn": 20.0, "verge": 0.0})
+    ns = night_mod.NightState(night=NOW.date())
+    summary = night_mod.Summary(NOW.date(), {}, {}, {"lawn": 250.0}, {}, {}, None, True, False)
+    acts = [night_mod.Open("lawn", 1, 10, True), night_mod.Book("lawn", NOW, 10, 250.0, True),
+            night_mod.Finished(summary)]
+    dry = S.apply_night(s, settings, ns, acts, "dry_run")
+    real = S.apply_night(s, settings, ns, acts, "sim")
+    assert dry.night == real.night == ns and dry.nights[-1] == real.nights[-1] == summary
+    assert dry.runs[-1].source == "dry_run" and dry.deficits == s.deficits
+    assert real.runs[-1].source == "sim" and real.deficits["lawn"] < 20.0
+    assert S.apply_night(s, settings, ns, [night_mod.Log("x")], "dry_run") == dataclasses.replace(s, night=ns)

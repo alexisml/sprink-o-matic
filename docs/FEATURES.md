@@ -115,7 +115,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-214](features/planned-night.md#f-214-meters-decided-b5) | Meters (supply or per zone) | Decided (B5) |
 | [F-215](features/planned-budget.md#f-215-show-the-advice-proposed) | Show the pause-a-zone advice | Proposed |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public-dropped) | Rename before going public | Dropped 2026-12-17 |
-| [F-217](features/planned-budget.md#f-217-simulator-placeholder) | Simulator | Placeholder |
+| [F-217](features/planned-budget.md#f-217-simulator-proposed-engine-built-not-released) | Simulator | Proposed; engine built, not released |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies-parked) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) | The dry run and the plan respect the controller's daily limits | Proposed |
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40), not built |
@@ -140,10 +140,9 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 4 | F-051, F-052, F-067, F-073 |
 | Decided | 22 | F-082, F-200–F-205, F-210–F-214, F-220–F-224, F-226, F-228, F-230–F-232 |
-| Proposed | 6 | F-206, F-207, F-215, F-219, F-225, F-227 |
+| Proposed | 7 | F-206, F-207, F-215, F-217, F-219, F-225, F-227 |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 1 | F-216 |
-| Placeholder | 1 | F-217 |
 
 F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230 and F-231 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum and F-040's removal, built, not released. F-062 counts as shipped until F-202 removes it.
 
@@ -176,7 +175,7 @@ Many of the decided features lean on one another, so the order follows those lin
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 Proposed | Share the refill code; an unlimited supply drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41) | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |
-| 13 | Budget versus need, and the simulator | F-228, F-217 | Decided in part (D-34); Placeholder | Share one replay engine; best after row 8, so the replay uses the final rules. The coverage statement could come first, from normals alone. |
+| 13 | Budget versus need, and the simulator | F-228, F-217 | Decided in part (D-34); Proposed, engine built, not released | Share one replay engine; best after row 8, so the replay uses the final rules. The coverage statement could come first, from normals alone. |
 | 14 | Daily limits in the dry run and the plan; the advice | F-219, F-215 | Proposed | Small; Q-13 suggests dropping the advice. |
 
 Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies), F-229 (rain detected per zone).
