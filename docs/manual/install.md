@@ -63,7 +63,7 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 Your settings, the mode and everything it has learned are kept. A setting that is new in the update gets its default; the options flow shows it so you can change it ([F-099](../features/modes-and-reporting.md#f-099-setup-and-options-in-the-ui)).
 
-**Going back to an earlier release** (Redownload, picking an older version) can fail to load the integration when the newer one stored a setting the older one doesn't know: the older release refuses unknown settings and names them in the log. **Not in 2026.12.0 yet:** after the update that brings the run maximum, going back to 2026.12.0 fails this way (`Waits: unknown settings ['block_max_min']`) until `block_max_min` is removed from `waits` in the Configure form. Your passes then go back to the controller's limit less a minute.
+**Going back to an earlier release** (Redownload, picking an older version) can fail to load the integration when the newer one stored a setting the older one doesn't know: the older release refuses unknown settings and names them in the log. **Not in 2026.12.0 yet:** after the update that brings the run maximum, going back to 2026.12.0 fails this way (`Waits: unknown settings ['block_max_min']`) until `block_max_min` is removed from `waits` in the Configure form. Your passes then go back to the controller's limit less a minute. **Not in 2026.12.0 yet:** after a night that waited for the controller, or was stopped because it couldn't be reached, 2026.12.0 can't put that night into words: the Last night sensor fails, with an error in the log, until the next night replaces it.
 
 ## Remove
 

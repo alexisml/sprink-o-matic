@@ -14,7 +14,7 @@ from custom_components.sprink_o_matic.core import night as night_mod
 from custom_components.sprink_o_matic.core.messages import Message
 from custom_components.sprink_o_matic.core.model import Mode
 
-from .harness import minutes
+from .harness import World, minutes
 
 
 async def test_a_dry_run_night_plans_logs_and_opens_nothing(hass: HomeAssistant, house, freezer):
@@ -171,3 +171,38 @@ async def test_the_plans_soil_reading_ages_from_now_not_from_the_night(hass: Hom
     now = dt_util.now()
     outlook = await rt.async_outlook(now + dt.timedelta(hours=5), now)
     assert outlook.soil["lawn"] == 31
+
+
+async def test_a_controller_away_at_the_window_waits_then_resumes(world: World, options):
+    await world.install(options)
+    world.set("binary_sensor.online", "unavailable")
+    await world.until(dt.time(0, 10))                                   # five minutes into the window
+    n = world.rt.state.night
+    assert n.phase is night_mod.Phase.WAITING and n.reason == "unreachable"
+    world.set("binary_sensor.online", "on")
+    await world.minutes(2)
+    assert world.rt.state.night.phase is night_mod.Phase.WATERING
+
+
+async def test_a_controller_away_15_minutes_stops_the_night_with_the_alert(world: World, options):
+    await world.install(options)
+    world.set("binary_sensor.online", "off")
+    await world.until(dt.time(0, 21))                                   # 15 minutes from 00:05, ticks at :30
+    assert world.rt.state.night.phase is night_mod.Phase.DONE and world.rt.state.night.stopped == "device_unreachable"
+    assert "couldn't be reached" in world.rt.alert()
+
+
+async def test_a_restart_mid_night_doesnt_use_up_the_outage(world: World, options):
+    """The controller's entities are unknown for a moment after a start: the night waits, but that isn't
+    its one outage, so a real outage later still waits and resumes."""
+    await world.install(options)
+    await world.until(dt.time(0, 10))                                   # into the night
+    await world.restart()
+    world.set("binary_sensor.online", "unknown")
+    await world.minutes(4)
+    assert world.rt.state.night.outages == 0 and world.rt.state.night.phase is not night_mod.Phase.DONE
+    world.set("binary_sensor.online", "on")
+    await world.minutes(3)
+    world.set("binary_sensor.online", "off")
+    await world.minutes(4)
+    assert world.rt.state.night.outages == 1 and world.rt.state.night.phase is not night_mod.Phase.DONE

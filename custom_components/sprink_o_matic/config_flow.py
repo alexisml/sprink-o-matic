@@ -64,6 +64,8 @@ class _Steps:
         if user_input is not None:
             try:
                 parsed = Settings.from_dict(user_input["settings"])
+                if problems := parsed.form_errors():           # stored ones still load; new ones are refused
+                    raise ValueError("; ".join(problems))
             except (ValueError, TypeError, KeyError) as err:
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = str(err)

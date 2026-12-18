@@ -20,15 +20,12 @@ from .core import state as S
 from .core import tank as tank_mod
 from .core.model import Settings
 
-WIND_MEAN_MIN = 10            # the wind wait looks at a 10-minute mean
-OFFLINE_AFTER_MIN = 5         # the controller counts as offline after this long
-
 
 class Inputs:
     def __init__(self, hass: HomeAssistant, settings: Settings, entities: dict[str, Any]) -> None:
         self.hass, self.settings, self.entities = hass, settings, entities
         self._wind: collections.deque[tuple[dt.datetime, float]] = collections.deque()
-        self._offline_since: dt.datetime | None = None
+        self.started_at = dt_util.now()          # the night's start-up grace counts from here
 
     # ---- single values ----------------------------------------------------------------------
 
@@ -75,22 +72,24 @@ class Inputs:
             open_valves=frozenset(z.valve for z in self.settings.zones if self.on("valve", z.key)),
             wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number("gust", now=now),
             raining=self.on("raining"), pause_on=self.any_on("pause_while_on"),
-            hold_on=self.any_on("wait_while_on"), device_ok=self._device_ok(now),
+            hold_on=self.any_on("wait_while_on"), controller_down=self._controller_down(),
+            started_at=self.started_at,
             valve_stuck=bool(self.on("valve_stuck")), daily_cap=self.any_on("daily_cap"))
 
     def _wind_mean(self, now: dt.datetime) -> float | None:
         if (v := self.number("wind", now=now)) is not None:
             self._wind.append((now, v))
-        while self._wind and now - self._wind[0][0] >= dt.timedelta(minutes=WIND_MEAN_MIN):
-            self._wind.popleft()
-        return sum(v for _, v in self._wind) / len(self._wind) if self._wind else None
+        self._wind = collections.deque(night_mod.wind_window(self._wind, now))
+        return night_mod.wind_mean(self._wind)
 
-    def _device_ok(self, now: dt.datetime) -> bool:
-        if self.on("device_online") is not False:
-            self._offline_since = None
-            return True
-        self._offline_since = self._offline_since or now
-        return now - self._offline_since < dt.timedelta(minutes=OFFLINE_AFTER_MIN)
+    def _controller_down(self) -> tuple[str, ...]:
+        """What each set controller input reads (None: can't be read); the rule is the core's."""
+        read = {}
+        for key in ("device_online", "valve_stuck", "daily_cap"):
+            if ids := self.entities.get(key):
+                read[key] = tuple(None if (st := self._state(e)) is None else st.state == STATE_ON
+                                  for e in ([ids] if isinstance(ids, str) else ids))
+        return night_mod.controller_down(read)
 
     # ---- the forecast -------------------------------------------------------------------------
 

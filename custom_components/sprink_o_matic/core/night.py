@@ -28,11 +28,17 @@ from .model import Mode, Settings, Waits, Window, shortest_pass
 from .planner import Verdict
 from .trace import NightTrace, Step, num
 from .trace import step as tstep
-from .water import Flow
+from .water import Flow, usable
 
 OPEN_TIMEOUT = dt.timedelta(minutes=2)   # a valve that hasn't reported open by then didn't open
 CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is closed by us
 WINDOW_MARGIN_MIN = 2                    # a watering must end this long before the window does
+WIND_MEAN_MIN = 10                       # the wind wait looks at a 10-minute mean
+LAST_RUN_TRUST_MIN = 2                   # the controller's 'last run' further off our own count: stale
+UNREACHABLE_WAIT_MIN = 15       # built in, not a setting (D-42): the owner gave one number
+OUTAGES_PER_NIGHT = 1           # a second outage stops the night (D-42)
+OUTAGE_MIN_MIN = 2              # down this long before it counts: a blip waits, but isn't the night's outage
+START_GRACE_MIN = 5             # after Home Assistant starts, its entities may be unknown this long
 
 
 class Phase(enum.StrEnum):
@@ -51,10 +57,11 @@ class Wait(enum.StrEnum):
     RAIN = "rain"
     WIND = "wind"
     TANK = "tank"
+    UNREACHABLE = "unreachable"   # the controller can't be reached, or its fault sensors can't be read
 
 
 class Stop(enum.StrEnum):
-    DEVICE_OFFLINE = "device_offline"
+    DEVICE_UNREACHABLE = "device_unreachable"    # past UNREACHABLE_WAIT_MIN, or a second outage
     VALVE_STUCK = "valve_stuck"
     DAILY_CAP = "daily_cap"
     VALVE_DID_NOT_OPEN = "valve_did_not_open"
@@ -175,6 +182,9 @@ class NightState:
     trace: NightTrace = NightTrace()
     soak_until: dt.datetime | None = None    # the last pass's end + its pause (Waits.pause_after)
     soak_by: str = ""                        # what set that pause, in words
+    outage_since: dt.datetime | None = None  # the controller can't be reached since then
+    outages: int = 0                         # outages tonight that lasted OUTAGE_MIN_MIN
+    outage_counted: bool = False             # the current outage has been counted
 
 
 @dataclass(frozen=True)
@@ -191,7 +201,9 @@ class Snapshot:
     raining: bool | None = None              # unknown is not a wait: rain totals and forecast still hold
     pause_on: bool = False                   # any 'pause while on' entity is on
     hold_on: bool = False                    # any 'wait while on' entity is on
-    device_ok: bool = True                   # already debounced (offline 5 min = False)
+    controller_down: tuple[str, ...] = ()    # the controller inputs saying it can't be reached: offline, or
+                                             # a set fault sensor that can't be read. Empty: reachable.
+    started_at: dt.datetime | None = None    # when Home Assistant (the integration) started; None: long ago
     valve_stuck: bool = False
     daily_cap: bool = False
 
@@ -225,8 +237,9 @@ def begin(night: dt.date, window_end: dt.datetime, verdicts: dict[str, Verdict],
                       phase=Phase.WAITING if runs else Phase.IDLE)
 
 
-def cut(state: NightState, now: dt.datetime, why: Stop = Stop.CUT) -> tuple[NightState, list[Action]]:
-    """'Cut': our watering closed, nothing more owed tonight."""
+def cut(state: NightState, now: dt.datetime, why: Stop = Stop.CUT, rule: str = "",
+        **inputs) -> tuple[NightState, list[Action]]:
+    """'Cut': our watering closed (a dry run's booked up to now), nothing more owed tonight."""
     if state.night is None or state.phase is Phase.DONE:
         return state, []
     acts: list[Action] = []
@@ -235,8 +248,65 @@ def cut(state: NightState, now: dt.datetime, why: Stop = Stop.CUT) -> tuple[Nigh
             acts.append(Close(state.watering.zone, state.watering.valve))
         state, booked = _end_watering(state, now, book=state.dry_run)
         acts += booked
-    state, more = _finish(state, why, now)
+    state, more = _finish(state, why, now, rule, **inputs)
     return state, acts + more
+
+
+def wind_window(samples, now: dt.datetime) -> list[tuple[dt.datetime, float]]:
+    """The wind samples of the last WIND_MEAN_MIN minutes."""
+    return [(t, v) for t, v in samples if now - t < dt.timedelta(minutes=WIND_MEAN_MIN)]
+
+
+def wind_mean(samples) -> float | None:
+    """Their mean; None (unknown = windy) when there are none."""
+    return sum(v for _, v in samples) / len(samples) if samples else None
+
+
+def run_minutes(reported: float | None, elapsed: float) -> float:
+    """A valve run's minutes: the controller's 'last run minutes', unless it is absent or more than
+    LAST_RUN_TRUST_MIN off our own count of the valve's open time (then it is stale: ours)."""
+    return elapsed if reported is None or abs(reported - elapsed) > LAST_RUN_TRUST_MIN else reported
+
+
+def controller_down(read: dict[str, tuple[bool | None, ...]]) -> tuple[str, ...]:
+    """Which controller inputs say it can't be reached (F-050, D-42), from what each *set* input reads
+    (None: unknown, unavailable or missing; unset inputs are left out and count as fine):
+    'online' anything but on, or a fault sensor that can't be read. A fault sensor that is on is a
+    fault (a stop), not an outage."""
+    online = read.get("device_online")
+    down = (("device_online", online is not None and any(v is not True for v in online)),
+            ("valve_stuck", None in read.get("valve_stuck", ())),
+            ("daily_cap", None in read.get("daily_cap", ())))
+    return tuple(key for key, is_down in down if is_down)
+
+
+def _reach(state: NightState, snap: Snapshot) -> tuple[NightState, bool]:
+    """Track an outage of the controller; True when the night must stop: down for UNREACHABLE_WAIT_MIN, or
+    a second outage tonight. An outage counts once it has lasted OUTAGE_MIN_MIN, so a blip only waits.
+    Down within START_GRACE_MIN of a start-up isn't an outage yet (the entities may still be unknown); one
+    already running keeps its stored start, so a restart in the middle doesn't reset it."""
+    now = snap.now
+    if not snap.controller_down:
+        if state.outage_since is None:
+            return state, False
+        back = tstep("unreachable", "pass", "the controller can be reached", "back", now,
+                     text=f"the controller is back after {(now - state.outage_since).total_seconds() / 60:.0f} "
+                          "min", since=state.outage_since, counted=state.outage_counted)
+        return dataclasses.replace(state, outage_since=None, outage_counted=False,
+                                   trace=state.trace.add(back)), False
+    if state.outage_since is None:
+        if starting_up(snap):
+            return state, False
+        state = dataclasses.replace(state, outage_since=now, outage_counted=False)
+    if not state.outage_counted and now - state.outage_since >= dt.timedelta(minutes=OUTAGE_MIN_MIN):
+        state = dataclasses.replace(state, outage_counted=True, outages=state.outages + 1)
+        if state.outages > OUTAGES_PER_NIGHT:
+            return state, True
+    return state, now - state.outage_since >= dt.timedelta(minutes=UNREACHABLE_WAIT_MIN)
+
+
+def starting_up(snap: Snapshot) -> bool:
+    return snap.started_at is not None and snap.now - snap.started_at < dt.timedelta(minutes=START_GRACE_MIN)
 
 
 def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
@@ -250,22 +320,28 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         return cut(state, now, Stop.MODE_CHANGED)
     if snap.pause_on:
         state = dataclasses.replace(state, pause_last_on=now)
-    fault = (Stop.DEVICE_OFFLINE if not snap.device_ok else Stop.VALVE_STUCK if snap.valve_stuck
-             else Stop.DAILY_CAP if snap.daily_cap else None)
+    fault = Stop.VALVE_STUCK if snap.valve_stuck else Stop.DAILY_CAP if snap.daily_cap else None
     if fault:
         w = state.watering
         close = [Close(w.zone, w.valve)] if w and not state.dry_run else []
-        state, more = _finish(state, fault, now, "the controller is online, no valve stuck, under its daily cap",
-                              device_ok=snap.device_ok, valve_stuck=snap.valve_stuck, daily_cap=snap.daily_cap)
+        state, more = _finish(state, fault, now, "no valve stuck, under the controller's daily cap",
+                              valve_stuck=snap.valve_stuck, daily_cap=snap.daily_cap)
         return state, close + more
+    down = snap.controller_down
+    if not down:
+        state, _ = _reach(state, snap)           # back: the outage ends
     acts: list[Action] = []
     if state.watering:
-        state, acts = _tend(state, snap)
-        if state.watering or state.phase is Phase.DONE:
+        if down and not state.dry_run:           # nothing can be done until it is back; then tend reads it
+            return _unreachable(state, snap, [])
+        state, acts = _tend(state, snap)         # a dry run's pass ends by the clock, reachable or not
+        if state.phase is Phase.DONE:
             return state, acts
+        if state.watering:
+            return _unreachable(state, snap, acts) if down else (state, acts)
     shortest = shortest_pass(settings.waits.run_min)
     for zone in settings.zones:                  # less than one pass left: that zone is done
-        flow, left = flows.get(zone.key), state.owed_l.get(zone.key, 0)
+        flow, left = usable(flows.get(zone.key)), state.owed_l.get(zone.key, 0)
         if flow and 0 < left < shortest * flow.lpm:
             state, more = _drop(state, zone.key, Message("night.drop_remainder",
                                                          {"zone": zone.name, "litres": f"{left:.0f}"}),
@@ -275,16 +351,39 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
                                       owed_l=left, min_pass_l=shortest * flow.lpm))
             acts += more
     owed = any(v > 0 for v in state.owed_l.values())
-    if now >= state.window_end or not owed:
+    if now >= state.window_end or not owed:      # before any wait: a wait never carries a night past its end
         state, more = _finish(state, Stop.WINDOW_CLOSED if owed else None, now,
                               "still owed at the window's end" if owed else "nothing owed",
                               owed_l={k: v for k, v in state.owed_l.items() if v > 0})
         return state, acts + more
+    if down:
+        return _unreachable(state, snap, acts)
     wait = _wait(state, snap, settings)
     if wait is None:
         state, more = _next_watering(state, snap, settings, flows)
         return state, acts + more
     return _waiting(state, *wait), acts
+
+
+def _unreachable(state: NightState, snap: Snapshot, acts: list[Action]) -> tuple[NightState, list[Action]]:
+    """The controller can't be reached: stop when the outage has gone on too long, or is the second;
+    otherwise a pass under way goes on (Live: it can't be told anything), and between passes the night waits."""
+    now = snap.now
+    state, stop = _reach(state, snap)
+    if stop:
+        state, more = cut(state, now, Stop.DEVICE_UNREACHABLE,
+                          f"the controller back within {UNREACHABLE_WAIT_MIN} min, once a night",
+                          controller_down=snap.controller_down, since=state.outage_since, outages=state.outages)
+        return state, acts + more
+    if state.watering:
+        return state, acts
+    since = (f"since {state.outage_since:%H:%M}" if state.outage_since
+             else "since Home Assistant started")
+    return _waiting(state, Wait.UNREACHABLE, tstep(
+        "unreachable", "wait", f"the controller can be reached (waits up to {UNREACHABLE_WAIT_MIN} min, "
+        "once a night)", at=now, controller_down=snap.controller_down, since=state.outage_since,
+        starting_up=state.outage_since is None,
+        text=f"waits: the controller can't be reached ({', '.join(snap.controller_down)}) {since}")), acts
 
 
 def _waiting(state: NightState, wait: Wait, why: Step) -> NightState:
@@ -334,7 +433,7 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
                    ) -> tuple[NightState, list[Action]]:
     zone = next(z for z in s.zones if state.owed_l.get(z.key, 0) > 0)
     owed = state.owed_l[zone.key]
-    flow = flows.get(zone.key)
+    flow = usable(flows.get(zone.key))           # 0 or less L/min: no flow, never divided by
     min_run = shortest_pass(s.waits.run_min)        # whole minutes: never under one
     if flow is None:
         return _drop(state, zone.key, Message("night.drop_no_flow", {"zone": zone.name}),

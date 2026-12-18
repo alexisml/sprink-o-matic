@@ -146,6 +146,13 @@ def block_max_default(run_min: float) -> float:
     return min(max(BLOCK_MAX_DEFAULT_MIN, low), high)
 
 
+def block_max_to_store(controller_limit_min: float | None, run_min: float, final: bool) -> float | None:
+    """What the update step stores: the controller's value when it gives one; at the end of the wait
+    (`final`), the default; None meanwhile (keep waiting)."""
+    value = block_max_from_controller(controller_limit_min, run_min)
+    return block_max_default(run_min) if value is None and final else value
+
+
 def block_max_from_controller(controller_limit_min: float | None, run_min: float) -> float | None:
     """An install made before the run maximum keeps its passes: the controller's limit less a minute,
     as each pass was until now, at most the range's top. None while that limit can't give a valid
@@ -242,6 +249,12 @@ class Settings:
     @classmethod
     def from_dict(cls, data: dict) -> "Settings":
         return codec.load(cls, data)
+
+    def form_errors(self) -> list[str]:
+        """What the settings form refuses, though stored settings with it still load (an install that
+        saved it before the check existed must keep working: the core treats it safely)."""
+        return [f"zones.{z.key}.estimate_lpm: must be above 0 L/min" for z in self.zones
+                if z.estimate_lpm is not None and z.estimate_lpm <= 0]
 
     def with_zone(self, key: str, **changes) -> "Settings":
         """A copy with one zone changed (tests, options)."""

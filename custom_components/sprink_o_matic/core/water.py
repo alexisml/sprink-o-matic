@@ -55,13 +55,18 @@ def source(settings: Settings, zone: Zone) -> Source | None:
     return Source.ESTIMATE if zone.estimate_lpm else None
 
 
+def usable(f: Flow | None) -> Flow | None:
+    """A flow that can water, or None: 0 or less L/min waters nothing (and must never be divided by)."""
+    return f if f is not None and f.lpm > 0 else None
+
+
 def flow(settings: Settings, zone: Zone, learned: Learned) -> Flow | None:
-    """The zone's flow now, or None: no source, or a meter that hasn't learned yet."""
+    """The zone's flow now, or None: no source, a meter that hasn't learned yet, or 0 or less."""
     src = source(settings, zone)
     if src is Source.ESTIMATE:
-        return Flow(zone.estimate_lpm, src)
+        return usable(Flow(zone.estimate_lpm, src))
     samples = learned.get(zone.key) if src else None
-    return Flow(statistics.median(samples), src) if samples else None
+    return usable(Flow(statistics.median(samples), src)) if samples else None
 
 
 def flows(settings: Settings, learned: Learned) -> dict[str, Flow | None]:

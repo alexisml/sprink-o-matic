@@ -109,7 +109,7 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `dose_max_mm` | The largest watering in one night ([F-020](../features/watering.md#f-020-dose)). | mm | 10 |
 | `cap_mm` | The deficit never counts drier than this. | mm | 25 |
 | `surplus_mm` | The deficit never counts wetter than this much above full; the rest drains away. | mm | 3 |
-| `estimate_lpm` | The zone's flow, measured or estimated. **In this release a zone needs this to water.** | L/min | null |
+| `estimate_lpm` | The zone's flow, measured or estimated. **In this release a zone needs this to water.** Above 0: **Not in 2026.12.0 yet:** the form refuses 0 or less, and a zone saved with one before has no flow and never waters (in 2026.12.0, 0 counts as unset, and a negative value makes the plan loop forever: Home Assistant hangs). | L/min | null |
 | `meter` | `true` if a water meter measures this zone alone. **Leave `false`**: meters are not used yet, and a zone set to `true` never waters. | | false |
 | `wet_mark` | With a soil moisture sensor: at or above this reading, the zone is "still wet" and skipped ([F-006](../features/watering.md#f-006-soil-still-wet)). | % | null (off) |
 | `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.75 and 0.25 give 75 % and 25 %, and so do 3 and 1 ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). | | 0.5 |
@@ -231,9 +231,9 @@ The entities it reads. **Nothing here is ever switched or written.** **Not in 20
 | Rain rate | sensor | | Used when there is no daily total: the hour's mean mm/h is the hour's rain. |
 | Raining now | binary_sensor | No | The night waits while it is on ([F-036](../features/passes-and-safety.md#f-036-raining-now)). Unknown is not a wait. |
 | Weather forecast | weather | No | Rain in the next 48 hours, from the hourly forecast, each hour weighted by its chance of rain. |
-| Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). Unknown or unavailable counts as online. |
-| A valve didn't close | binary_sensor | No | On stops the night. Unknown or unavailable counts as off. |
-| Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown or unavailable counts as off. |
+| Controller online | binary_sensor | No | **Not in 2026.12.0 yet:** off, unknown or unavailable: the night waits up to 15 minutes, once a night, then stops with an alert ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). In 2026.12.0, off for 5 minutes stops the night, and unknown or unavailable counts as online. |
+| A valve didn't close | binary_sensor | No | On stops the night. **Not in 2026.12.0 yet:** unknown or unavailable waits as for a controller that can't be reached (in 2026.12.0 it counts as off). |
+| Daily limits reached | binary_sensor, several | No | Any one on stops the night. **Not in 2026.12.0 yet:** any one unknown or unavailable waits as for a controller that can't be reached (in 2026.12.0 it counts as off). |
 | Controller's run limit (minutes) | number | No | **Not in 2026.12.0 yet:** information only. In 2026.12.0 it is needed: without it the night waits all night, and each pass is at most the limit less a minute. Here: the longest single run the controller allows. When it isn't at least a minute above `waits.block_max_min`, an alert warns that the controller may cut a pass short. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |

@@ -1,3 +1,4 @@
+import copy
 import datetime as dt
 import json
 import pathlib
@@ -45,6 +46,11 @@ async def test_config_flow_prefills_from_the_defaults_file(hass: HomeAssistant, 
     assert schema_default == options["settings"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": {"site": {}}})
     assert r["errors"] == {"settings": "invalid_settings"}
+    zero = copy.deepcopy(options["settings"])
+    zero["zones"][0]["estimate_lpm"] = 0                 # loads (an old install may have it), but the form refuses
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": zero})
+    assert r["errors"] == {"settings": "invalid_settings"}
+    assert "estimate_lpm: must be above 0" in r["description_placeholders"]["error"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"]})
     assert r["step_id"] == "inputs"
     flat = {k: v for k, v in ENTITIES.items() if k != "zones"}

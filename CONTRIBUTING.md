@@ -59,7 +59,9 @@ Each part is a value or a function of the time, so a scenario sets only what it 
 
 `tests/test_source_rules.py` enforces most of these:
 
-- `core/` is plain Python: no Home Assistant imports and no I/O, so every rule can be tested without HA.
+- `core/` is plain Python: no Home Assistant imports and no I/O, so every rule can be tested without HA. It never reads the clock: the time is passed in.
+- Every rule lives in `core/` and has a unit test there. The Home Assistant layer only reads inputs, keeps time and acts; a rule found in `runtime.py` or `inputs.py` is a bug.
+- Each change also gets at least one test through the Home Assistant test instance (`tests/ha/`).
 - Only `actuator.py` may move a valve and only `notifier.py` may send a message; `inputs.py` may read the forecast. Nothing else calls a service.
 - Code is English. Other languages are data: `translations/<lang>.json` for entities, `messages/<lang>.json` for sentences.
 - Every entity has a translation in every language.
