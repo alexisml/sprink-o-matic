@@ -162,3 +162,53 @@ def test_a_nights_actions_change_the_state_the_same_way_everywhere(settings):
     assert dry.runs[-1].source == "dry_run" and dry.deficits == s.deficits
     assert real.runs[-1].source == "sim" and real.deficits["lawn"] < 20.0
     assert S.apply_night(s, settings, ns, [night_mod.Log("x")], "dry_run") == dataclasses.replace(s, night=ns)
+
+
+
+def test_a_second_start_of_the_same_night_is_ignored(settings):
+    """The window's start can fire twice when it falls in the hour that repeats as clocks go back: the night
+    (identified by its date) has begun, so the second start changes nothing; the next date's starts."""
+    s = dataclasses.replace(S.new(settings, NOW), mode=Mode.DRY_RUN, deficits={"lawn": 20.0, "verge": 20.0})
+    s1, _ = S.begin_night(s, settings, NOW.date(), NOW + 5 * H, S.Outlook())
+    assert s1.night.owed_l["lawn"] > 0
+    halfway = dataclasses.replace(s1, night=dataclasses.replace(
+        s1.night, owed_l={**s1.night.owed_l, "lawn": 10.0}))
+    again, advice = S.begin_night(halfway, settings, NOW.date(), NOW + 5 * H, S.Outlook())
+    assert again == halfway and advice is None
+    nxt, _ = S.begin_night(halfway, settings, NOW.date() + dt.timedelta(days=1), NOW + 29 * H, S.Outlook())
+    assert nxt.night.night == NOW.date() + dt.timedelta(days=1)
+
+
+# ---- settings the form now refuses still load, and the core is safe with them -----------------------------
+
+def _all_steps(settings):
+    s = dataclasses.replace(S.new(settings, NOW), mode=Mode.DRY_RUN)
+    t0 = s.last_hour + H
+    s = S.hours(s, settings, [hour(t0 + i * H) for i in range(30)], TZ)
+    for z in settings.zones:
+        s = S.book(s, settings, z.key, NOW, 10, "manual")
+    s = S.new_day(s, settings, NOW.date())
+    s, _ = S.begin_night(s, settings, NOW.date(), NOW + 5 * H, S.Outlook(forecast_rain_mm=1.0))
+    S.money(s, settings, NOW.date())
+    return s
+
+
+def test_a_zone_with_no_area_loads_and_is_safe(settings):
+    from sprink_o_matic.core.model import Settings
+    flat = settings.with_zone("lawn", area_m2=0)
+    assert Settings.from_dict(__import__("sprink_o_matic.core.codec", fromlist=["dump"]).dump(flat)) == flat
+    assert flat.form_errors() == ["zones.lawn.area_m2: must be above 0 m²"]
+    s = _all_steps(flat)
+    assert s.night.owed_l.get("lawn", 0) == 0                      # no area: nothing to water
+    assert settings.with_zone("lawn", area_m2=-5).form_errors() == ["zones.lawn.area_m2: must be above 0 m²"]
+
+
+def test_settings_with_no_zones_load_and_are_safe(settings):
+    empty = dataclasses.replace(settings, zones=())
+    assert empty.form_errors() == ["zones: at least one zone"]
+    s = _all_steps(empty)
+    assert s.extreme == S.new(empty, NOW).extreme and s.night.owed_l == {}
+
+
+def test_good_settings_have_no_form_errors(settings):
+    assert settings.form_errors() == []

@@ -99,7 +99,7 @@ class World:
         """Installed at `at` (local) after 30 days of the hourly weather, the tank marked full."""
         self.freezer.move_to(at.replace(tzinfo=self.tz))
         options["entities"] |= CONTROLLER_INPUTS
-        options["settings"]["tank"] |= {"float_band_l": 800, "fill_lpm": 16}
+        options["settings"]["tank"] |= {"float_band_l": 500, "fill_lpm": 40}
         self.report()
         for e, v in CONTROLLER.items():
             self.hass.states.async_set(e, v)

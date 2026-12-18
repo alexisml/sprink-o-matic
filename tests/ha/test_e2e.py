@@ -92,3 +92,17 @@ async def test_a_gap_in_the_station_history_shows_as_an_alert(hass: HomeAssistan
     await world.install(options, at=AT)
     assert len(world.rt.state.filled_hours) >= 12
     assert hass.states.get("binary_sensor.sprink_o_matic_alert").state == "on"
+
+
+async def test_a_fault_mid_pass_books_the_pass_as_end_tonight_does(hass: HomeAssistant, world: World, options):
+    """Dry run: the valve reported stuck while a pass runs stops the night, and the pass so far is booked
+    and shown, as 'End tonight' would book it."""
+    await world.install(options, at=AT)
+    await world.until(dt.time(0, 9))
+    assert world.rt.state.night.watering
+    world.set("binary_sensor.stuck", "on")
+    await world.minutes(1)
+    assert world.rt.state.night.stopped == "valve_stuck"
+    runs = [r for r in world.rt.state.runs if r.source == "dry_run"]
+    assert len(runs) == 1 and runs[0].minutes > 0
+    assert last_night(world)["zones"]["lawn"]["passes"] == 1

@@ -52,8 +52,8 @@ tank:
   capacity_l: 2000
   reserve_l: 1000
   house_lph: 20
-  float_band_l: 600
-  fill_lpm: 16
+  float_band_l: 500
+  fill_lpm: 10
 window:
   start: "00:05"
   latest_end: "07:00"
@@ -95,6 +95,8 @@ The amounts on screen use your Home Assistant currency. The plan's cost in the "
 
 ### `zones`: the parts of the garden
 
+**Not in 2026.12.0 yet:** the form needs at least one zone. In 2026.12.0, settings with none stop a new install from starting, and an existing one fails each midnight.
+
 A list, one entry per zone. Zones water **one at a time, in the order you list them** ([F-031](../features/passes-and-safety.md#f-031-one-zone-at-a-time-in-order)), so put the one that matters most first.
 
 | Setting | Meaning | Unit | Default |
@@ -102,7 +104,7 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `key` | A short, permanent id, used in entity ids. Use lowercase letters, digits and `_` only, and make each one unique: this is not checked. | | required |
 | `name` | The name shown on screen and in messages. Change it freely. | | required |
 | `valve` | The controller's number for this zone. Shown in messages ("zone 2"). | | required |
-| `area_m2` | The area the zone waters. Litres ÷ area = mm. | m² | required |
+| `area_m2` | The area the zone waters. Litres ÷ area = mm. **Not in 2026.12.0 yet:** must be above 0: the form refuses 0 or less, and a zone saved with one before waters nothing (in 2026.12.0 the night can't begin, and a run on that zone fails, with an error in the log). | m² | required |
 | `kc` | How thirsty the planting is compared with a reference grass: the hour's evaporation is multiplied by it. Higher = thirstier. | | 0.7 |
 | `due_mm` | The **due mark**: the zone is watered once its deficit reaches this ([F-004](../features/watering.md#f-004-due-mark)). | mm | 8 |
 | `dose_min_mm` | The smallest watering worth giving. Also the amount a day's runs must reach to count as "watered" ([F-005](../features/watering.md#f-005-not-two-nights-running)). | mm | 5 |
@@ -193,13 +195,13 @@ Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you 
 
 If the wind or gust reading is unknown (the entity is unavailable), the night counts it as windy and waits.
 
-The pause after a pass is the larger of `soak_min` and `soak_factor` × the pass's minutes. A factor close to "zone flow ÷ tank refill rate" (for example 40 ÷ 16 = 2.5) makes the pause about as long as the tank needs to refill what the pass drew.
+The pause after a pass is the larger of `soak_min` and `soak_factor` × the pass's minutes. A factor close to "zone flow ÷ tank refill rate" (for example 40 ÷ 10 = 4) makes the pause about as long as the tank needs to refill what the pass drew.
 
 ### `window`: when the night may water
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `start` | When the night begins: the zones are decided and the first pass may start ([F-001](../features/watering.md#f-001-night-window)). | `"00:05"` |
+| `start` | When the night begins: the zones are decided and the first pass may start ([F-001](../features/watering.md#f-001-night-window)). **Not in 2026.12.0 yet:** on the day clocks go forward, a start the clock skips moves forward by the change (00:05 on a 00:00 → 01:00 day opens at 01:05); on the day they go back, a start in the repeated hour opens the night once. In 2026.12.0, the first skips that night, and the second can water the zones twice. | `"00:05"` |
 | `latest_end` | The night stops by this time at the latest. | `"07:00"` |
 | `before_sunrise_min` | …or this many minutes before sunrise, whichever is earlier. | 15 |
 

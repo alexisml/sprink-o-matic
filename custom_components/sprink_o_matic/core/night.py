@@ -321,9 +321,12 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
     if snap.pause_on:
         state = dataclasses.replace(state, pause_last_on=now)
     fault = Stop.VALVE_STUCK if snap.valve_stuck else Stop.DAILY_CAP if snap.daily_cap else None
-    if fault:
-        w = state.watering
-        close = [Close(w.zone, w.valve)] if w and not state.dry_run else []
+    if fault:                                    # a running pass ends as a cut ends it (counted, booked in dry run)
+        close: list[Action] = []
+        if w := state.watering:
+            close = [] if state.dry_run else [Close(w.zone, w.valve)]
+            state, booked = _end_watering(state, now, book=state.dry_run)
+            close += booked
         state, more = _finish(state, fault, now, "no valve stuck, under the controller's daily cap",
                               valve_stuck=snap.valve_stuck, daily_cap=snap.daily_cap)
         return state, close + more

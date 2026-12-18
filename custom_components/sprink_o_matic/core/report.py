@@ -8,7 +8,7 @@ import math
 
 from .budget import Money
 from .messages import Join, Message, mm, money, suffix_estimated
-from .model import Care, Mode, Settings
+from .model import Care, Mode, Settings, per_m2
 from .night import Summary
 from .planner import Advice, Verdict, Why
 from .state import Plan
@@ -57,7 +57,8 @@ def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
         rows[z.key] = {
             "why": s.verdicts.get(z.key), "limited_by": held if s.short_l.get(z.key) else s.limits.get(z.key),
             "passes": len(ps), "minutes": round(sum(p.minutes for p in ps)), "litres": round(litres),
-            "mm": round(litres / z.area_m2, 1), "start": ps[0].start.isoformat(timespec="minutes") if ps else None,
+            "mm": None if (got := per_m2(litres, z.area_m2)) is None else round(got, 1),
+            "start": ps[0].start.isoformat(timespec="minutes") if ps else None,
             "end": ps[-1].end.isoformat(timespec="minutes") if ps else None,
             "short_l": round(s.short_l.get(z.key, 0))}
     return rows

@@ -45,7 +45,7 @@ def test_missing_solar_reads_as_dark_and_never_negative():
 
 
 def test_southern_summer_noon_beats_winter_noon():
-    south = Site(-35.0, -56.0, 0)
+    south = Site(-30.0, -60.0, 10)                  # the shared made-up site (tests/conftest.py)
     tz = dt.timezone(dt.timedelta(hours=-3))
     kw = dict(site=south, t_c=25, rh_pct=60, wind_ms=2, solar_wm2=800)
     jan = et0.et0_hour(when_mid=dt.datetime(2026, 1, 15, 13, 30, tzinfo=tz), **kw)

@@ -175,7 +175,7 @@ class Waits:
     forecast_max_holds: int = 2
     run_min: float = 3.0             # minutes; shorter runs only start the pump
     # The pause after every pass, any zone: max(soak_min, soak_factor x that pass's minutes).
-    # A factor near zone flow / tank refill (40 / 16 = 2.5) waits about as long as a refill of
+    # A factor near zone flow / tank refill (40 / 10 = 4) waits about as long as a refill of
     # what the pass drew would take; the tank wait still checks the tank itself.
     soak_min: float = 30.0           # minutes (0 = no minimum)
     soak_factor: float = 0.0         # x the pass's minutes (0 = off)
@@ -212,6 +212,12 @@ class Window:
     start: dt.time = dt.time(0, 5)
     latest_end: dt.time = dt.time(7, 0)
     before_sunrise_min: float = 15.0
+
+
+def per_m2(litres: float, area_m2: float) -> float | None:
+    """Litres spread over an area, in mm; None for a zone with no area (the form refuses one, a stored one
+    still loads)."""
+    return litres / area_m2 if area_m2 > 0 else None
 
 
 @dataclass(frozen=True)
@@ -253,8 +259,10 @@ class Settings:
     def form_errors(self) -> list[str]:
         """What the settings form refuses, though stored settings with it still load (an install that
         saved it before the check existed must keep working: the core treats it safely)."""
-        return [f"zones.{z.key}.estimate_lpm: must be above 0 L/min" for z in self.zones
-                if z.estimate_lpm is not None and z.estimate_lpm <= 0]
+        errors = [] if self.zones else ["zones: at least one zone"]
+        errors += [f"zones.{z.key}.area_m2: must be above 0 m²" for z in self.zones if z.area_m2 <= 0]
+        return errors + [f"zones.{z.key}.estimate_lpm: must be above 0 L/min" for z in self.zones
+                         if z.estimate_lpm is not None and z.estimate_lpm <= 0]
 
     def with_zone(self, key: str, **changes) -> "Settings":
         """A copy with one zone changed (tests, options)."""

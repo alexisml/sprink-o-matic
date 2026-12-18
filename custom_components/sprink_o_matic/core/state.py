@@ -190,8 +190,9 @@ def tank_full(state: State, settings: Settings, now: dt.datetime) -> State:
 def new_day(state: State, settings: Settings, today: dt.date) -> State:
     """Once a day after midnight: the extreme counter, and the billing month
     closes when a new one starts."""
-    watch = next((z.key for z in settings.zones if z.watch_extreme), settings.zones[0].key)
-    ex = budget.extreme_day(state.extreme, state.deficits.get(watch, 0.0), settings.extreme)
+    watch = next((z.key for z in settings.zones if z.watch_extreme), settings.zones[0].key if settings.zones else None)
+    ex = state.extreme if watch is None else budget.extreme_day(state.extreme, state.deficits.get(watch, 0.0),
+                                                                settings.extreme)
     start, _ = budget.billing_month(today, settings.budget.reading_day)
     closed = state.closed
     if state.month_start and start != state.month_start:
@@ -234,7 +235,10 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook) 
 def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt.datetime,
                 outlook: Outlook) -> tuple[State, planner.Advice | None]:
     """The window opens: decide, and start the night in the current mode. The
-    switch 'skip tonight' is spent once it has been read."""
+    switch 'skip tonight' is spent once it has been read. A night is its date: a second start for the
+    night already begun (the window's start in the hour that repeats as clocks go back) changes nothing."""
+    if state.night.night == night:
+        return state, None
     t = tonight(state, settings, night, outlook)
     verdicts, memory, advice = planner.decide(settings, t, state.memory)
     if state.mode is Mode.OFF:

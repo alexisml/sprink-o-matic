@@ -34,13 +34,14 @@ import enum
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import budget, tariff, water
+from . import budget, clock, tariff, water
 from . import night as night_mod
 from . import state as S
 from . import tank as tank_mod
 from .model import Mode, Settings
 
 HOURLY_AT_MINUTE = 12           # the hourly balance (const.HOURLY_AT_MINUTE in the integration)
+NEW_DAY = dt.time(0, 0, 10)               # the new day's wall-clock time
 NEW_DAY_AT = dt.timedelta(seconds=10)    # 00:00:10
 MINUTE_AT = dt.timedelta(seconds=30)     # every minute at :30
 MINUTE = dt.timedelta(minutes=1)
@@ -163,18 +164,28 @@ def gaps(by: dict[int, S.Hour], day: dt.date, tz: dt.tzinfo) -> Gaps:
 # ---- the clock -----------------------------------------------------------------------------------
 
 def events(start: dt.datetime, end: dt.datetime, window_start: dt.time):
-    """Home Assistant's timers from `start` to `end` (aware), in order, by wall clock in `start`'s
-    zone (S-6): a time that doesn't exist that day never comes, a repeated one comes twice."""
+    """The integration's timers from `start` to `end` (aware), in order, in `start`'s zone (S-6).
+
+    - The per-minute step runs every real minute, at :30.
+    - The hourly step follows the wall clock, at :12 (const.HOURLY_AT_MINUTE): in a repeated hour it comes
+      twice (it is idempotent: the second finds the hour already counted), in a skipped hour not at all.
+    - The window's start and the new day (00:00:10) come once a day at core/clock.py's instants, as the
+      integration schedules them: a time the clock skips moves forward by the change, a repeated one comes
+      once, at its first occurrence. The instants of every local date the range touches are collected
+      first, so one that moved forward past midnight is still found."""
     tz = start.tzinfo
     m = start.astimezone(dt.UTC).replace(second=0, microsecond=0)
     last = end.astimezone(dt.UTC)
+    first_day = m.astimezone(tz).date() - dt.timedelta(days=1)
+    days = [first_day + dt.timedelta(days=i) for i in range((last.astimezone(tz).date() - first_day).days + 2)]
+    window = {clock.at(d, dt.time(window_start.hour, window_start.minute), tz) for d in days}
+    new_day = {clock.at(d, NEW_DAY, tz) for d in days}
     while m < last:
-        local = m.astimezone(tz)
-        if local.minute == HOURLY_AT_MINUTE:
+        if m.astimezone(tz).minute == HOURLY_AT_MINUTE:
             yield m, Event.HOURLY
-        if (local.hour, local.minute) == (window_start.hour, window_start.minute):
+        if m in window:
             yield m, Event.WINDOW
-        if (local.hour, local.minute) == (0, 0):
+        if m + NEW_DAY_AT in new_day:
             yield m + NEW_DAY_AT, Event.NEW_DAY
         yield m + MINUTE_AT, Event.MINUTE
         m += MINUTE

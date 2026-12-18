@@ -158,7 +158,7 @@ A plain `"HH:MM"` is short for `{at: "HH:MM"}`. The defaults reproduce today's w
 - **An empty night.** When the end is at or before the start (the offsets cross over, as on short summer nights far from the equator), the night records that it had no window, owes nothing, and stops at once with a new reason "the window is empty tonight". The zones still get their verdicts, for the summary.
 - **A short night.** When the window holds less than one minimum pass (`waits.run_min` + 2 min), the night stops "no time", as today.
 - **No sun that day** (polar day or night: Home Assistant gives no sunrise or sunset): the edge uses its limit alone, the start's `earliest` on date *D* and the end's first `latest` after the start. An end with no limit, or a start with no `earliest`, leaves that night without a window: it stops at once with a new reason "no sunrise or sunset today". The alert sensor says so while it lasts.
-- **Daylight-saving days.** Clock edges are local times, sun events real instants. A clock time that doesn't exist that day moves forward by the change; the window's length is real minutes.
+- **Daylight-saving days.** Clock edges are local times, sun events real instants. A clock time that doesn't exist that day moves forward by the change; the window's length is real minutes. **Built, not released, for today's fixed start and the new day** (`core/clock.py`; F-001), with a repeated time coming once.
 - **The night begins on the minute step**, not on a fixed timer: at the first step at or after the start, while the night hasn't begun and its end hasn't passed. A restart inside the window therefore begins a missed night late (DESIGN.md Q-19).
 - **One window a day** (DESIGN.md Q-17).
 

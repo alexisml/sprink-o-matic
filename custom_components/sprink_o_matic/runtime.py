@@ -19,15 +19,20 @@ from typing import Any
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.const import STATE_ON
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import Event, EventStateChangedData, HassJob, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_point_in_utc_time,
+    async_track_state_change_event,
+    async_track_time_change,
+)
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from . import actuator, const
-from .core import alerts, budget, codec, input_table, messages, report, water
+from .core import alerts, budget, clock, codec, input_table, messages, report, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
@@ -39,6 +44,7 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 SAVE_DELAY_S = 10
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
+NEW_DAY_AT = dt.time(0, 0, 10)   # the extreme counter and the billing month (core/sim.py: NEW_DAY_AT)
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
 
 
@@ -57,6 +63,7 @@ class Runtime:
         self.table: dict[str, str] = messages.EN
         self.signal = f"{const.SIGNAL_UPDATE}_{entry_id}"
         self._unsub: list[Callable[[], None]] = []
+        self._daily: dict[str, Callable[[], None]] = {}       # the next of each daily step
         self._lock = asyncio.Lock()
         self.inputs = Inputs(hass, self.settings, self.entities)
 
@@ -82,17 +89,18 @@ class Runtime:
         self._unsub += [
             async_track_time_change(self.hass, self._hourly, minute=const.HOURLY_AT_MINUTE, second=0),
             async_track_time_change(self.hass, self._minute, second=30),
-            async_track_time_change(self.hass, self._new_day, hour=0, minute=0, second=10),
-            async_track_time_change(self.hass, self._window_start, hour=w.hour, minute=w.minute, second=0),
         ]
+        self._every_day("new_day", NEW_DAY_AT, self._new_day)
+        self._every_day("window", dt.time(w.hour, w.minute), self._window_start)
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
             self._unsub.append(async_track_state_change_event(self.hass, valves, self._valve_changed))
 
     async def async_stop(self) -> None:
-        for unsub in self._unsub:
+        for unsub in [*self._unsub, *self._daily.values()]:
             unsub()
         self._unsub.clear()
+        self._daily.clear()
         async with self._lock:                               # let a running hour finish
             await self.store.async_save(codec.dump(self.state))
 
@@ -201,6 +209,21 @@ class Runtime:
         snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
         night, actions = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
         self.apply_night(night, actions, state)
+
+    def _every_day(self, key: str, at: dt.time, action: Callable) -> None:
+        """`action` once a day at `at` by the wall clock, at core/clock.py's instant: a time the clock skips
+        comes at the first minute that exists, a repeated one once (HA's time triggers skip the first and
+        fire twice for the second)."""
+        job = HassJob(action)
+
+        @callback
+        def fire(when: dt.datetime) -> None:
+            if key not in self._daily:                       # stopped meanwhile
+                return
+            self._daily[key] = async_track_point_in_utc_time(self.hass, fire, clock.next_at(when, at, self.tz))
+            self.hass.async_run_hass_job(job, when)
+
+        self._daily[key] = async_track_point_in_utc_time(self.hass, fire, clock.next_at(dt_util.utcnow(), at, self.tz))
 
     @callback
     def _new_day(self, now: dt.datetime) -> None:

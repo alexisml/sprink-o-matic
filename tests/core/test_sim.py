@@ -158,16 +158,26 @@ def test_the_day_runs_in_home_assistants_order():
     assert first == [(dt.time(0, 0, 10), sim.Event.NEW_DAY), (dt.time(0, 0, 30), sim.Event.MINUTE)]
 
 
-def test_a_skipped_midnight_skips_the_night_as_home_assistant_does(settings):
-    """Clocks jump from 00:00 to 01:00: 00:05 doesn't exist that day, so the window doesn't open (nor does
-    the new day at 00:00:10). Home Assistant's time triggers skip such times too."""
+def test_a_skipped_midnight_moves_the_window_forward_by_the_change(settings):
+    """Clocks jump from 00:00 to 01:00: 00:05 doesn't exist that day, so the window opens at 01:05 (and
+    the new day comes at 01:00:10), as the integration schedules them (core/clock.py, F-220)."""
     tz = zoneinfo.ZoneInfo("America/Santiago")
     first = dt.date(2026, 9, 4)                     # the jump is on 6 September 2026
     r = run(settings, first, 4, rows=weather(first, 4, tz), tz=tz, state=dataclasses.replace(
         sim.start(settings, first, tz), deficits={"lawn": 40.0, "verge": 40.0}))
     by = {d.date: d for d in r.days}
-    assert by[dt.date(2026, 9, 6)].night is None
-    assert by[dt.date(2026, 9, 5)].night is not None and by[dt.date(2026, 9, 7)].night is not None
+    assert all(by[dt.date(2026, 9, d)].night is not None for d in (5, 6, 7))
+    ev = list(sim.events(dt.datetime(2026, 9, 6, tzinfo=tz), dt.datetime(2026, 9, 7, tzinfo=tz), dt.time(0, 5)))
+    starts = [(t.astimezone(tz).time(), k) for t, k in ev if k in (sim.Event.WINDOW, sim.Event.NEW_DAY)]
+    assert starts == [(dt.time(1, 0, 10), sim.Event.NEW_DAY), (dt.time(1, 5), sim.Event.WINDOW)]
+
+
+def test_a_window_start_in_the_repeated_hour_opens_once(settings):
+    """Clocks go back at 24:00 on 4 April 2026: 23:30 comes twice; the window opens once, and the night
+    isn't begun again (it would owe its water again)."""
+    tz = zoneinfo.ZoneInfo("America/Santiago")
+    ev = list(sim.events(dt.datetime(2026, 4, 4, tzinfo=tz), dt.datetime(2026, 4, 5, tzinfo=tz), dt.time(23, 30)))
+    assert [k for _, k in ev].count(sim.Event.WINDOW) == 1
 
 
 def test_a_repeated_hour_runs_twice_and_nothing_breaks(settings):
@@ -232,3 +242,33 @@ def test_a_year_runs_in_seconds(settings):
     assert len(r.days) == 365 and time.perf_counter() - t < 60
     assert len(r.state.nights) <= S.NIGHTS_KEPT and r.state.mode is Mode.DRY_RUN     # the store's bounds hold
     assert all(d.night for d in r.days) and sum(r.totals.litres.values()) > 0
+
+
+class _JumpAcrossMidnight(dt.tzinfo):
+    """-03 until 9 October 2026 23:30, then -02: 23:30-00:30 doesn't exist. No real zone does this
+    between 2000 and 2030, but nothing forbids it."""
+
+    JUMP = dt.datetime(2026, 10, 10, 2, 30)          # UTC
+    GAP = (dt.datetime(2026, 10, 9, 23, 30), dt.datetime(2026, 10, 10, 0, 30))
+
+    def utcoffset(self, d):
+        wall = d.replace(tzinfo=None)
+        later = wall >= self.GAP[1] or (wall >= self.GAP[0] and d.fold)
+        return dt.timedelta(hours=-2 if later else -3)
+
+    def dst(self, d):
+        return dt.timedelta(0)
+
+    def fromutc(self, d):
+        u = d.replace(tzinfo=None)
+        return (u + dt.timedelta(hours=-3 if u < self.JUMP else -2)).replace(tzinfo=self)
+
+
+def test_a_window_start_moved_forward_past_midnight_still_opens():
+    """23:45 on 9 October doesn't exist: it opens at 00:45 on the 10th (moved forward by the change),
+    then 23:45 on the 10th as usual."""
+    tz = _JumpAcrossMidnight()
+    a = dt.datetime(2026, 10, 9, 12, 0, tzinfo=tz)
+    windows = [t.astimezone(tz).replace(tzinfo=None)
+               for t, kind in sim.events(a, a + dt.timedelta(days=2), dt.time(23, 45)) if kind is sim.Event.WINDOW]
+    assert windows == [dt.datetime(2026, 10, 10, 0, 45), dt.datetime(2026, 10, 10, 23, 45)]

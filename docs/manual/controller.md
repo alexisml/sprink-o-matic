@@ -35,6 +35,7 @@ Some controllers also cap the minutes per zone per day, or in total. Sprink-O-Ma
 - **A Home Assistant restart during the night** leaves the controller's entities unknown for a moment. For 5 minutes after a start that isn't an outage: the night waits, and a real outage later is still its one.
 - **At the window's end** the night ends as usual, even while the controller is away: the wait never carries it past its window.
 - **"A valve didn't close"**: when it turns on, the night stops at once, "a valve didn't close", and the Alert sensor says so.
+- **Not in 2026.12.0 yet:** a pass running when the night stops for a valve that didn't close or a daily limit is counted in last night's summary, as when you press "End tonight". In Dry run it is booked too; in Live the run is booked when the valve reports closed, as always. In 2026.12.0 a dry-run pass stopped this way is left out.
 
 All are optional. Without one, it counts as fine: no wait, no stop.
 
