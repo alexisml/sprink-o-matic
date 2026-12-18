@@ -26,7 +26,7 @@ Both have the same shape: a web component in TypeScript with Lit, built with Rol
 | Translations | its own files, 22 languages, bundled into the script ([localize.ts](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/frontend/localize/localize.ts)) | English bundled, 20 more fetched at run time from a static path ([localize.ts](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/frontend/localize/localize.ts)) |
 | Frontend tests | none found | Vitest unit tests, run in CI |
 
-What this design keeps from them: the shape (Lit, TypeScript, Rollup, a panel registered by the integration, websocket commands, a live-update subscription, `config_panel_domain` so the integration's page links to the panel). What it does differently, each decided by D-45 except where marked: the settings stay in the config entry (D-45); the panel is open to every user, settings and debug to administrators only (D-45); the built file is made in the release workflow rather than committed (D-45); the panel's words come from Home Assistant's `config_panel` translations (D-45).
+What this design keeps from them: the shape (Lit, TypeScript, Rollup, a panel registered by the integration, websocket commands, a live-update subscription, `config_panel_domain` so the integration's page links to the panel). What it does differently, each decided by D-45: the settings stay in the config entry (D-45); the panel is open to every user, settings and debug to administrators only (D-45); the built file is made by the two workflows that build the release zip (`publish.yml`, `prerelease.yml`) rather than committed (D-45); the panel's words come from Home Assistant's `config_panel` translations (D-45).
 
 Home Assistant's side: `panel_custom.async_register_panel` ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/panel_custom/__init__.py)); static files through `hass.http.async_register_static_paths` (since 2024.7; the older call was due for removal in 2025.7 by the [notice](https://developers.home-assistant.io/blog/2024/06/18/async_register_static_paths) and went in 2025.8); websocket commands ([docs](https://developers.home-assistant.io/docs/frontend/extending/websocket-api)) with the `require_admin` decorator ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/websocket_api/decorators.py)). All are available from this integration's minimum Home Assistant version (2026.10).
 
@@ -73,8 +73,9 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 ├──────────────────────────────────────┤
 │ TANK  ██████░░░░  1,150 L            │
 ├──────────────────────────────────────┤
-│ ⚠ Wind sensor silent for 3 h: using  │
-│   the forecast's wind instead.       │
+│ ⚠ Humidity sensor silent for 3 h:    │
+│   those hours use the month's        │
+│   normal evaporation.                │
 │                       [Cut tonight]  │
 └──────────────────────────────────────┘
 ```
@@ -119,7 +120,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 **Advanced: every setting, by group, with what it does.** For administrators.
 
 ```text
-┌ Settings ───────────────────────────────────────────┐
+┌ Settings ────────────────────────────────────────────┐
 │ Site · Zones · Inputs · Budget · Window · Blocks     │
 │ Supply · Probes                                      │
 ├──────────────────────────────────────────────────────┤
@@ -132,7 +133,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 │ │ Weight        2          ends about half as dry │  │
 │ └─────────────────────────────────────────────────┘  │
 │ Tonight with these settings:                         │
-│   Lawn 24 → 28 min, Verge 0 → 0 min                  │
+│   Lawn 15 → 18 min (6 → 7.2 mm), Verge 0 → 0 min     │
 │                        [Discard]   [Save]            │
 └──────────────────────────────────────────────────────┘
 ```
@@ -157,9 +158,10 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 │ → water 6 mm = 15 min, held by: the nightly limit    │
 ├──────────────────────────────────────────────────────┤
 │ INPUTS                     value      age   status   │
-│ Wind (mean)                —          3 h   stale →  │
+│ Wind (mean)                6 km/h     2 min ok       │
+│ Humidity                   —          3 h   stale →  │
 │                                       fallback:      │
-│                                       forecast       │
+│                                       month's normal │
 │ Rain rate                  0 mm/h     2 min ok       │
 └──────────────────────────────────────────────────────┘
 ```
