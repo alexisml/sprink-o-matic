@@ -149,7 +149,7 @@ In Live only (F-051, F-052):
 
 ## Variant: design E (core decided, not built)
 
-Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. **Its core was decided on 2026-12-17:** one money pool, a nightly limit calculated from the budget, and weighted water-filling to split a short night ([DESIGN.md D-27–D-29](DESIGN.md#d-27-design-e-accepted-one-money-pool-a-weight-per-zone)). The details drawn here (the minimum part, rounding, the order of zones) are **still proposed**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-core-decided) and the open questions Q-7, Q-48, Q-49, Q-51–Q-53 and Q-57–Q-68.
+Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. **Its core was decided on 2026-12-17:** one money pool, a nightly limit calculated from the budget, and weighted water-filling to split a short night ([DESIGN.md D-27–D-29](DESIGN.md#d-27-design-e-accepted-one-money-pool-a-weight-per-zone)). The details drawn here (the minimum part, rounding, the order of zones) are **still proposed**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-core-decided) and the open questions in [DESIGN.md](DESIGN.md#open-questions).
 
 ### E-2. Which zones join, and how much each gets
 

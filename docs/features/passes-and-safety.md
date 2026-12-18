@@ -82,6 +82,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Unknown wind counts as windy.
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** `waits.wind_mean_kmh` 12, `waits.gust_kmh` 25; entity map `wind`, `gust`
+- **Decided (D-50), not built:** each zone may override both limits (a zone more exposed than the rest, or with fine spray); a zone left empty follows the general limits.
+- **With blocks and one zone at a time (proposed):** before each zone starts, its own limits are checked. When the next zone in the block may not run but a later due zone may, that zone goes next and the windy one is tried again at the next zone change or the next block; only one valve is open at a time, as always (F-031). When no due zone may run, the night waits as today (at a zone change, the block ends there, Q-64). The trace says which zone waited for wind and which went ahead.
 - **Shows in:** trace `wind`; message `wait.wind`
 - **Tests:** `core/test_night.py::test_delays`, `::test_wind_limits_are_options`, `::test_windy_all_night_ends_with_the_reason`
 

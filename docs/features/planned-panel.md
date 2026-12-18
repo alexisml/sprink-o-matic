@@ -103,7 +103,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 │ Lawn  2 × 20 min, 16 mm              │
 │ Verge 2 × 16 min, 16 mm              │
 │ 12 months' room after it: $1,700     │
-│ (if Q-85: the ceiling rises with it) │
+│ (top-ups don't count against it)     │
 ├──────────────────────────────────────┤
 │ Amount  [ $90      ]                 │
 │ Count the rest of the month as       │
@@ -139,6 +139,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 ```
 
 - **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care, the number of waterings the top-up suggests (proposed)), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
+- **Per-zone overrides (D-50):** each zone's card has an "Overrides" part, empty by default, for the settings that may differ by zone: rest nights, probe trust, the wind limits. Empty means the general value, which is shown greyed beside it.
 - **Each field:** its unit and range, its default, its help text, and whether it is required. Inputs also show their entity's current value, its age, and the fallback in use when it is missing or stale (F-223, F-224).
 - **Before saving:** what tonight's plan would be with the new values beside the current one, from the same planner the sensors use, run on the candidate settings without saving them.
 - **Saving:** one group at a time; errors appear under the field, in the core's own words; the integration reloads as Configure does today.
@@ -195,7 +196,11 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 
 #### Permissions, phones, languages
 
-- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant does not limit the simple view's actions beyond that: it has no per-entity permissions to set, and the top-up is an integration action (`sprink_o_matic.top_up`), not an entity action, so any user who can use the panel can also call it. Whether the integration itself should check who may top up or change the mode is Q-114.
+- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant does not limit the simple view's actions beyond that: it has no per-entity permissions to set, and the top-up is an integration action (`sprink_o_matic.top_up`), not an entity action, so any user who can use the panel could also call it. **Decided (D-47):** the top-up and the mode change are for administrators only; skip, pause, cut and tank full are for every user. The integration enforces it, because Home Assistant won't:
+  - **The top-up action** reads the calling user from the call's context (`call.context.user_id`) and refuses a user who is not an administrator, with a translated "only an administrator can top up" error and a logbook line.
+  - **The mode select** does the same in its own handler, from the context Home Assistant sets on the entity for the call.
+  - **No user in the context** (an automation, or a script it starts): allowed; automations are written by administrators. A script a user runs from the UI carries that user and is checked.
+  - **The panel** gets the user's admin flag with `sprink_o_matic/state` and hides the top-up and mode controls from other users; the check in the integration is what counts.
 - **Phones:** one column below 600 px; touch targets at least 44 px; no hover-only information; it works in the companion app, which shows the sidebar's panels.
 - **Accessibility:** Home Assistant's components and theme colours; every bar has its numbers in text; labels on every control; keyboard order follows the page.
 - **Languages:** English and Spanish (`es` and `es-419`), like the integration. The panel's own strings live with the integration's translations and are checked by the same test that checks the sentences exist in every language (D-45).
