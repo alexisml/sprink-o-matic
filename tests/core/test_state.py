@@ -305,3 +305,17 @@ def _a_dark_hour(settings, tz):
     while et0.ra_hour(settings.site, h + dt.timedelta(minutes=30)) != 0:
         h += dt.timedelta(hours=1)
     return h
+
+
+def test_the_hours_due_and_the_catch_up_cap():
+    """Due: from the hour after the last applied to the last complete one. Older than CATCH_UP_DAYS they
+    come empty (the month's normal), and only the rest is read from the recorder."""
+    now = dt.datetime(2026, 3, 10, 14, 7, tzinfo=dt.UTC)
+    top = now.replace(minute=0)
+    assert S.hours_due(top - H, now) is None                                     # 13:00 is not complete
+    assert S.hours_due(top - 2 * H, now) == ([], (top - H, top - H))
+    long_ago = top - dt.timedelta(days=40)
+    older, (first, last) = S.hours_due(long_ago, now)
+    assert last == top - H and last - first == dt.timedelta(days=30)                    # CATCH_UP_DAYS, pinned
+    assert [h.start for h in older] == [long_ago + (i + 1) * H for i in range(round((first - long_ago) / H) - 1)]
+    assert all(h.t_c is None and h.rain_mm is None for h in older)

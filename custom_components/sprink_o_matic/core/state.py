@@ -30,6 +30,7 @@ LEDGER_DAYS = 400           # runs kept: 13 months
 NIGHTS_KEPT = 30
 FORECAST_RECORD_SHORT_H = 24    # a forecast record younger than this: the trace says it is short
 SPIN_UP_DAYS = 30           # a new install runs the balance over this many days of history
+CATCH_UP_DAYS = 30          # hours missed longer ago than this fill from the monthly normal
 
 
 @dataclass(frozen=True)
@@ -190,6 +191,18 @@ def _solar(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
     if h.solar_wm2 is None and et0.ra_hour(settings.site, (h.start + dt.timedelta(minutes=30)).astimezone(tz)) == 0:
         return 0.0
     return h.solar_wm2
+
+
+def hours_due(last_hour: dt.datetime, now: dt.datetime) -> tuple[list[Hour], tuple[dt.datetime, dt.datetime]] | None:
+    """The station hours due at `now` after `last_hour`: those older than CATCH_UP_DAYS come empty (the
+    month's normal fills them), the rest as a range (first, last, in UTC, inclusive) to read. None: none due."""
+    hour = dt.timedelta(hours=1)
+    last = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0) - hour
+    first = last_hour.astimezone(dt.UTC) + hour
+    if first > last:
+        return None
+    start = max(first, last - dt.timedelta(days=CATCH_UP_DAYS))
+    return [Hour(first + i * hour) for i in range(round((start - first) / hour))], (start, last)
 
 
 def _et0(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
@@ -400,8 +413,7 @@ def plan(state: State, settings: Settings, now: dt.datetime, window: tuple[dt.da
                           flows=water.flows(settings, state.learned),
                           inputs=planner.inputs(settings, t, verdicts))
     m = money(state, settings, start.date())
-    litres = sum(summary.delivered_l.values()) / 1000
-    cost = tariff.extra(m.house_m3 + m.irrigation_m3 + litres, m.irrigation_m3 + litres, settings.tariff) - m.spent
+    cost = tariff.added(m.house_m3, m.irrigation_m3, sum(summary.delivered_l.values()), settings.tariff)
     return Plan(now, summary, cost)
 
 

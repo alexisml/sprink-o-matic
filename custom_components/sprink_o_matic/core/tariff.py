@@ -50,6 +50,14 @@ def extra(total_m3: float, irrigation_m3: float, t: Tariff) -> float:
     return round(charge(total, t) - charge(house, t), 2)
 
 
+def added(house_m3: float, irrigation_m3: float, litres: float, t: Tariff) -> float:
+    """What `litres` more irrigation adds to a month whose house used `house_m3` and irrigation
+    `irrigation_m3` so far: the one rule for the cost of a watering, a plan or a booking."""
+    more = litres / 1000
+    return extra(house_m3 + irrigation_m3 + more, irrigation_m3 + more, t) - extra(house_m3 + irrigation_m3,
+                                                                                 irrigation_m3, t)
+
+
 def m3_affordable(house_m3: float, irrigation_m3: float, budget: float, t: Tariff) -> float:
     """The most extra irrigation (m3) that keeps irrigation's cost for the
     month within `budget`: the largest a >= 0 with

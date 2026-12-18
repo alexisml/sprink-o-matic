@@ -97,3 +97,10 @@ def test_whole_block_from_inside_a_block():
     assert tariff.charge(4, t) == 4
     assert tariff.charge(12, t) == 5 + 7 * 2           # up to 5 at 1, all 7 above at 2
     assert tariff.charge(8, t) == 5 + 3 * 1
+
+
+def test_what_more_water_adds_to_the_bill(settings):
+    """The one rule for the cost of more water: the tariff's extra with it, less without it."""
+    t = settings.tariff
+    assert tariff.added(10, 2, 3000, t) == pytest.approx(tariff.extra(15, 5, t) - tariff.extra(12, 2, t))
+    assert tariff.added(10, 2, 0, t) == 0

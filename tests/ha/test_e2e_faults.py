@@ -15,7 +15,7 @@ OVER = dt.time(7, 30)
 
 
 async def test_a_restart_in_the_middle_of_a_pass_carries_on(hass: HomeAssistant, world: World, options):
-    """Home Assistant is down for 3 minutes across a pass's end: the night picks up from its stored state,
+    """Home Assistant is down for 10 minutes across a pass's end: the night picks up from its stored state,
     the pass is booked once, and the night delivers what it owed."""
     await world.install(options, at=AT)
     await world.until(dt.time(0, 12))                              # the first pass (00:05, 14 min) is running

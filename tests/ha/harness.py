@@ -100,7 +100,7 @@ class World:
         """Installed at `at` (local) after 30 days of the hourly weather, the tank marked full."""
         self.freezer.move_to(at.replace(tzinfo=self.tz))
         options["entities"] |= CONTROLLER_INPUTS
-        options["settings"]["tank"] |= {"float_band_l": 500, "fill_lpm": 40}
+        options["settings"]["tank"] = {"float_band_l": 500, "fill_lpm": 40} | options["settings"]["tank"]
         self.report()
         for e, v in CONTROLLER.items():
             self.hass.states.async_set(e, v)
@@ -161,8 +161,8 @@ class World:
 
     def sim_inputs(self) -> sim.Inputs:
         """What the simulator needs to replay this world: the hourly statistics as station hours, each
-        minute's wind as the integration reads it (the mean of the last 10 minutes' reports, as while a
-        night has run for 10 minutes), the forecast as served, and Home Assistant's sunrise."""
+        minute's wind and gust as the integration reads them, the forecast as served, and Home Assistant's
+        sunrise."""
         ent = self.entry.options["entities"]
         first = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=32)
 
@@ -181,9 +181,8 @@ class World:
         def reported(entity, t):                  # the value the station reported at the minute's :00
             return _float(_at(self.sensors.get(entity), t.replace(second=0, microsecond=0)))
 
-        def minute(t):
-            winds = [reported(ent["wind"], t - dt.timedelta(minutes=k)) for k in range(10)]
-            return sim.Minute(None if None in winds else sum(winds) / len(winds), reported(ent["gust"], t), None)
+        def minute(t):                            # as read; the simulator takes the night's mean as the night does
+            return sim.Minute(reported(ent["wind"], t), reported(ent["gust"], t), None)
 
         def forecast(now):
             start = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0)

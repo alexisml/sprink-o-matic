@@ -15,7 +15,7 @@ AT = dt.datetime(2027, 2, 3, 23, 0)
 NIGHT = dt.date(2027, 2, 4)
 
 
-def windy_from_two(world: World):
+def windy_from_two(world: World, _options):
     """Wind over the limit from 02:00 to 03:00 on the night: steady for each 10 minutes, so the mean the
     integration takes is the value itself."""
     def at(calm, high):
@@ -25,7 +25,7 @@ def windy_from_two(world: World):
     world.sensors["sensor.gust"] = at(4.0, 45.0)
 
 
-def showers(world: World):
+def showers(world: World, _options):
     """Sun by day only, a shower every third afternoon, and one in the hour before the window."""
     local = lambda h: h.astimezone(world.tz)                                          # noqa: E731
     world.hourly["sensor.solar"] = lambda h: 700.0 if 8 <= local(h).hour <= 18 else 0.0
@@ -44,25 +44,78 @@ def to_second(x):
     return x
 
 
-@pytest.mark.parametrize("scenario", [None, windy_from_two, showers], ids=["calm", "windy_from_two", "showers"])
-async def test_a_night_gives_the_same_passes_in_both(hass: HomeAssistant, world: World, options, scenario):
+def rain_ahead(world: World, _options):
+    """Rain in the forecast: both zones are held, and nothing runs."""
+    world.forecast_mm = 2.0
+
+
+def short_tank(_world: World, options):
+    """A slow float: the tank runs short and the night waits for it, pass after pass."""
+    options["settings"]["tank"]["fill_lpm"] = 4
+
+
+def no_rain(inputs: sim.Inputs) -> sim.Inputs:
+    return dataclasses.replace(inputs, hours=tuple(dataclasses.replace(h, rain_mm=0.0) for h in inputs.hours))
+
+
+def calm_night(n) -> bool:
+    """Every zone watered all it was owed, waiting on nothing but the tank's refill."""
+    return set(n.verdicts.values()) == {"water"} and set(n.waits_min) <= {"tank"} and not any(
+        n.short_l.values()) and n.stopped is None
+
+
+def counted_its_rain(r: sim.Result, without: sim.Result) -> bool:
+    """The same days without the rain end drier: the showers were read and counted."""
+    return any(sum(d.deficits_mm.values()) < sum(w.deficits_mm.values()) for d, w in zip(r.days, without.days,
+                                                                                          strict=True))
+
+
+# scenario, nights run, what each of Home Assistant's nights must show, and (optionally) what the whole run
+# must show against the simulator's run of the same days without the scenario's rain: so no scenario passes
+# by doing nothing
+SCENARIOS = {
+    "calm": (None, 1, lambda n: n.passes and calm_night(n), None),
+    "windy_from_two": (windy_from_two, 1, lambda n: n.passes and n.waits_min.get("wind"), None),
+    "showers": (showers, 1, lambda n: n.passes, counted_its_rain),
+    "rain_ahead": (rain_ahead, 1, lambda n: set(n.verdicts.values()) == {"rain_forecast"} and not n.passes,
+                   None),
+    "short_tank": (short_tank, 1, lambda n: n.passes and n.waits_min.get("tank", 0) > 200, None),
+    "two_nights": (showers, 2, lambda n: n.passes, counted_its_rain),
+}
+
+# Not covered here (the simulator has no input for them; the night tests and tests/ha cover each):
+# a controller fault or outage, a valve that is open (someone else watering), pause and 'wait while on'
+# entities, the raining-now flag, a soil probe, a stale station, a restart, a mode change or 'End tonight'.
+
+
+@pytest.mark.parametrize("name", list(SCENARIOS))
+async def test_nights_give_the_same_passes_in_both(hass: HomeAssistant, world: World, options, name):
+    scenario, nights, shows, against_no_rain = SCENARIOS[name]
     if scenario:
-        scenario(world)
+        scenario(world, options)
     await world.install(options, at=AT)
     await world.until(dt.time(0, 0))                    # midnight: the simulator starts from this state
     start = world.rt.state
-    await world.until(dt.time(7, 30))
-    ha = world.rt.state.nights[-1]
+    for _ in range(nights):
+        await world.until(dt.time(7, 30))
+    await world.until(dt.time(0, 0))                    # the last day's new-day step done in both
+    def replay(inputs: sim.Inputs) -> sim.Result:
+        return sim.run(world.rt.settings, inputs, first=NIGHT, days=nights, tz=world.tz, state=start,
+                       accounting=sim.Accounting.DRY_RUN)
 
-    r = sim.run(world.rt.settings, world.sim_inputs(), first=NIGHT, days=1, tz=world.tz, state=start,
-                accounting=sim.Accounting.DRY_RUN)
-    got = r.days[0].night
-    assert ha.night == got.night == NIGHT
-    assert ha.passes and [to_second(p) for p in got.passes] == [to_second(p) for p in ha.passes]
-    assert (got.verdicts, got.reasons, got.delivered_l, got.short_l, got.waits_min, got.stopped) == \
-        (ha.verdicts, ha.reasons, ha.delivered_l, ha.short_l, ha.waits_min, ha.stopped)
-    assert [to_second(x) for x in r.state.runs] == [to_second(x) for x in world.rt.state.runs]
-    if scenario is windy_from_two:
-        assert ha.waits_min.get("wind")
+    r = replay(world.sim_inputs())
+    if against_no_rain:
+        assert against_no_rain(r, replay(no_rain(world.sim_inputs())))
+
+    ha_nights = world.rt.state.nights[-nights:]
+    assert [n.night for n in ha_nights] == [d.night.night for d in r.days] == \
+        [NIGHT + dt.timedelta(days=i) for i in range(nights)]
+    for ha, got in zip(ha_nights, (d.night for d in r.days), strict=True):
+        assert shows(ha)
+        assert [to_second(p) for p in got.passes] == [to_second(p) for p in ha.passes]
+        assert (got.verdicts, got.reasons, got.delivered_l, got.short_l, got.waits_min, got.stopped) == \
+            (ha.verdicts, ha.reasons, ha.delivered_l, ha.short_l, ha.waits_min, ha.stopped)
     zones = lambda n: {k: [s.inputs for s in v] for k, v in n.trace.zones.items()}           # noqa: E731
-    assert zones(got) == zones(ha)                      # the same dryness, money and memory at the decision
+    assert zones(r.days[-1].night) == zones(world.rt.state.nights[-1])   # the same inputs at the last decision
+    assert [to_second(x) for x in r.state.runs] == [to_second(x) for x in world.rt.state.runs]
+    assert r.state.deficits == world.rt.state.deficits and r.state.last_hour == world.rt.state.last_hour

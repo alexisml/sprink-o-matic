@@ -127,7 +127,7 @@ def test_no_weather_at_all_waits_for_wind_and_says_so(settings):
 def test_gust_from_the_hour_is_an_estimate(settings):
     rows = weather(FIRST, 1)
     m = sim.minutes_from_hours(rows)(rows[-5].start + dt.timedelta(minutes=17))
-    assert m == sim.Minute(wind_mean_kmh=10.0, gust_kmh=10.0, raining=False)
+    assert m == sim.Minute(wind_kmh=10.0, gust_kmh=10.0, raining=False)
     assert sim.minutes_from_hours([])(rows[0].start) == sim.Minute()
 
 
@@ -142,6 +142,38 @@ def test_perfect_forecast_reads_the_rain_ahead():
     rows = [S.Hour(t0 + i * H, rain_mm=1.0 if i == 3 else 0.0) for i in range(60)]
     f = sim.perfect_forecast(rows)
     assert f(t0) == pytest.approx(1.0) and f(t0 + 40 * H) is None          # not 48 h of rows ahead: no forecast
+
+
+def test_the_wind_wait_reads_the_ten_minute_mean_as_the_integration_does(settings):
+    """A minute gives the wind as read; the night waits on the mean of the readings of its last 10 minutes
+    (night.wind_window / wind_mean), so a calm reading after a windy spell doesn't water at once."""
+    rows = weather(FIRST, 1)
+    calm = sim.minutes_from_hours(rows)
+    gusty_until = dt.datetime.combine(FIRST, dt.time(0, 30), TZ)
+    minute = lambda t: sim.Minute(40.0, 10.0, False) if t < gusty_until else calm(t)       # noqa: E731
+    r = sim.run(settings, dataclasses.replace(inputs(rows), minute=minute), first=FIRST, days=1, tz=TZ)
+    night = r.days[0].night
+    first = night.passes[0].start.astimezone(TZ).time()
+    assert dt.time(0, 34) < first < dt.time(0, 40) and night.waits_min["wind"] >= 25
+
+
+def test_a_night_that_runs_into_the_windows_end_stops_there(settings):
+    """A window that closes at 01:00: the night stops with water still owed (no room for another pass, or
+    the window closed), and no pass ends inside the window's last two minutes."""
+    s = dataclasses.replace(settings, window=dataclasses.replace(settings.window, latest_end=dt.time(1, 0)))
+    r = run(s, FIRST, 1)
+    night = r.days[0].night
+    end = dt.datetime.combine(FIRST, dt.time(1, 0), TZ)
+    assert night.stopped in ("no_time", "window_closed") and night.short_l
+    assert max(p.start + dt.timedelta(minutes=p.minutes) for p in night.passes) <= end - dt.timedelta(
+        minutes=night_mod.WINDOW_MARGIN_MIN)
+
+
+def test_a_long_run_can_keep_the_summaries_only(settings):
+    r = run(settings, FIRST, 5, traces=False)
+    assert all(d.night.trace == night_mod.NightTrace() for d in r.days)
+    assert all(n.trace == night_mod.NightTrace() for n in r.state.nights)
+    assert all(d.night.passes for d in r.days[::2])                 # the rest of each night is kept
 
 
 # ---- the same clock as Home Assistant ---------------------------------------------------------------
