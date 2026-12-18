@@ -36,6 +36,7 @@ Some controllers also cap the minutes per zone per day, or in total. Sprink-O-Ma
 - **At the window's end** the night ends as usual, even while the controller is away: the wait never carries it past its window.
 - **"A valve didn't close"**: when it turns on, the night stops at once, "a valve didn't close", and the Alert sensor says so.
 - **Not in 2026.12.0 yet:** a pass running when the night stops for a valve that didn't close or a daily limit is counted in last night's summary, as when you press "End tonight". In Dry run it is booked too; in Live the run is booked when the valve reports closed, as always. In 2026.12.0 a dry-run pass stopped this way is left out.
+- **Not in 2026.12.0 yet:** **a zone's valve switch unknown or unavailable** during a night counts as the controller not being reachable: the night waits, and stops after 15 minutes. The alert names what couldn't be read.
 
 All are optional. Without one, it counts as fine: no wait, no stop.
 

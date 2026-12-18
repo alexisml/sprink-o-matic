@@ -2,6 +2,8 @@
 what Home Assistant reads now are passed in; the alert sensor only shows it."""
 from __future__ import annotations
 
+from . import rain
+from . import state as S
 from .messages import Message
 from .model import Settings
 from .night import Stop
@@ -12,16 +14,42 @@ STATION_GAP_HOURS = 6        # more hours of the last 24 filled from the normal 
 CONTROLLER_STOPS = frozenset({Stop.DEVICE_UNREACHABLE, Stop.VALVE_STUCK, Stop.DAILY_CAP})
 
 
+def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:
+    """What each set input is called, for the alerts: its entity's name (`friendly`, by entity id), or the
+    entity id. A zone's valve is 'valve.<zone>'; 'rain' is the rain source's input (F-223)."""
+    def name(ids) -> str:
+        return ", ".join(friendly.get(e, e) for e in ([ids] if isinstance(ids, str) else ids))
+
+    out = {k: name(v) for k, v in entities.items() if k != "zones" and v}
+    out |= {f"valve.{z}": name(e["valve"]) for z, e in entities.get("zones", {}).items() if e.get("valve")}
+    src = rain.source(entities)
+    if src is rain.Source.GAUGE:
+        out["rain"] = out.get("rain_daily") or out["rain_rate"]
+    elif src is rain.Source.FORECAST:
+        out["rain"] = out["forecast"]
+    return out
+
+
 def current(state: State, settings: Settings, controller_limit_min: float | None = None,
-            block_max_pending: bool = False) -> Message | None:
+            block_max_pending: bool = False, names: dict[str, str] | None = None) -> Message | None:
     """The first alert that applies, or None. `block_max_pending`: an updated install still waiting for
-    its run maximum (runtime's update step); the controller-limit alert waits for it."""
+    its run maximum (runtime's update step); the controller-limit alert waits for it. `names`: what each
+    input is called (see names()); an input without one shows its key."""
+    names = names or {}
+
+    def called(keys) -> str:
+        return ", ".join(names.get(k, k) for k in keys)
+
     if (stopped := state.night.stopped) in CONTROLLER_STOPS:
+        if stopped == Stop.DEVICE_UNREACHABLE and state.night.down:
+            return Message("alert.night_unreachable", {"inputs": called(state.night.down)})
         return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
     if not state.rain_known:
-        return Message("alert.rain_unknown")
+        return Message("alert.rain_unknown", {"input": names.get("rain") or Message("alert.no_rain_input")})
     if len(state.filled_hours) > STATION_GAP_HOURS:
-        return Message("alert.station_gaps", {"hours": len(state.filled_hours)})
+        if missing := S.gap_inputs(state):
+            return Message("alert.station_gaps", {"hours": len(state.filled_hours), "inputs": called(missing)})
+        return Message("alert.station_gaps_unnamed", {"hours": len(state.filled_hours)})   # gaps from before 1e
     w = settings.waits
     if not block_max_pending and w.cut_short_by(controller_limit_min):
         return Message("alert.controller_limit", {"limit": f"{controller_limit_min:g}",

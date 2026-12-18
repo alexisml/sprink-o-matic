@@ -223,5 +223,23 @@
         "name": "YOLO on"
       }
     }
+  },
+  "issues": {
+    "disabled_entity": {
+      "title": "Sprink-O-Matic: {entity} is disabled",
+      "description": "The input {input} is set to {entity}, which is disabled, so it is never read. Enable it, or pick another entity in Configure."
+    },
+    "missing_entity": {
+      "title": "Sprink-O-Matic: {entity} doesn't exist",
+      "description": "The input {input} is set to {entity}, which Home Assistant doesn't know (removed or renamed). Until it is fixed, that input uses its fallback. Set it again in Sprink-O-Matic's options, or bring the entity back."
+    },
+    "no_hourly_forecast": {
+      "title": "Sprink-O-Matic: {entity} has no hourly forecast",
+      "description": "The input {input} is set to {entity}, which offers no hourly forecast. Rain (without a rain sensor) and the forecast hold are read from the hourly forecast, so they can't work. Pick a weather entity that gives an hourly forecast."
+    },
+    "no_statistics": {
+      "title": "Sprink-O-Matic: {entity} keeps no statistics",
+      "description": "The input {input} is read hourly from Home Assistant's statistics, but {entity} has no state class, so it keeps none and every hour of it is missing (the month's normal is used, or rain is unknown). Pick a sensor with a state class (measurement or total), or give this one a state class."
+    }
   }
 }

@@ -54,3 +54,43 @@ def test_rain_unknown_then_station_gaps(quiet, settings):
 def test_the_controller_limit_alert_waits_for_the_update_step(quiet, settings, limit, pending, says):
     t = text(quiet, settings, controller_limit_min=limit, block_max_pending=pending)
     assert (t is not None and "block_max_min" in t) is says
+
+
+NAMES = {"solar": "Station solar", "temperature": "Station temperature", "rain": "Garden gauge",
+         "device_online": "Controller online", "valve.lawn": "Lawn valve"}
+
+
+def test_the_alerts_name_the_input(quiet, settings):
+    """F-224: the alert says which input failed, by its entity's name (the key when none is given)."""
+    h = [NOW - i * HOUR for i in range(7)]
+    gaps = dataclasses.replace(quiet, filled_hours=tuple(h), gaps=tuple((x, "solar") for x in h))
+    assert text(gaps, settings, names=NAMES).endswith("(missing: Station solar).")
+    assert text(gaps, settings).endswith("(missing: solar).")
+    rain = dataclasses.replace(quiet, rain_gaps=tuple(h[:3]), gaps=tuple((x, "rain") for x in h[:3]))
+    assert "from Garden gauge for more than 2" in text(rain, settings, names=NAMES)
+    assert "from no rain sensor or forecast set" in text(rain, settings, names={})
+    s = stopped(quiet, "device_unreachable")
+    s = dataclasses.replace(s, night=dataclasses.replace(s.night, down=("device_online", "valve.lawn")))
+    assert text(s, settings, names=NAMES) == ("Tonight's watering stopped: Controller online, Lawn valve couldn't "
+                                              "be read for 15 minutes, or dropped out twice.")
+
+
+def test_names_come_from_the_entities(settings):
+    entities = {"solar": "sensor.solar", "rain_daily": "sensor.rain_today", "forecast": "weather.home",
+                "daily_cap": ["binary_sensor.cap_1", "binary_sensor.cap_2"],
+                "zones": {"lawn": {"valve": "switch.valve_1"}}}
+    friendly = {"sensor.solar": "Station solar", "switch.valve_1": "Lawn valve"}
+    names = alerts.names(entities, friendly)
+    assert names["solar"] == "Station solar" and names["valve.lawn"] == "Lawn valve"
+    assert names["rain"] == "sensor.rain_today"                                   # the gauge, not the forecast
+    assert names["daily_cap"] == "binary_sensor.cap_1, binary_sensor.cap_2"
+    assert "rain" not in alerts.names({"solar": "sensor.solar"}, {})              # no rain source set
+    assert alerts.names({"forecast": "weather.home"}, {})["rain"] == "weather.home"
+
+
+def test_station_gaps_from_before_the_named_gaps_say_no_empty_list(quiet, settings):
+    """An install updated from a release without `gaps` carries its filled hours but no named gaps
+    until the next day fills in: the alert leaves the list out rather than "(missing: )"."""
+    gaps = dataclasses.replace(quiet, filled_hours=tuple(NOW - i * HOUR for i in range(7)), gaps=())
+    says = text(gaps, settings)
+    assert "missing data: 7" in says and "missing:" not in says and says.endswith("normal.")

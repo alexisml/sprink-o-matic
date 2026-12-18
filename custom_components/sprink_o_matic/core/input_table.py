@@ -80,3 +80,45 @@ _BY_KEY = {False: {i.key: i for i in GLOBAL}, True: {i.key: i for i in ZONE}}
 def spec(key: str, zone: bool = False) -> Input:
     """The input `key`, among the zone inputs when `zone`; KeyError if there is none."""
     return _BY_KEY[zone][key]
+
+
+# ---- repairs (F-224, Q-45) -----------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Issue:
+    kind: str           # "missing_entity" or "no_statistics"
+    key: str            # the input; "<zone>.<input>" for a zone input
+    entity: str
+
+
+def issues(entities: dict, present: set[str], with_statistics: set[str],
+           no_hourly: frozenset[str] | set[str] = frozenset(), *,
+           stateless: frozenset[str] | set[str] = frozenset(),
+           disabled: frozenset[str] | set[str] = frozenset()) -> list[Issue]:
+    """What to raise as a Home Assistant repair, in table order: a set entity that doesn't exist
+    (`present`: the entity ids Home Assistant knows), and a set hourly input whose sensor keeps no
+    statistics (`with_statistics`: those with a state class), so every hour of it would be a gap; and a
+    weather entity that offers no hourly forecast (`no_hourly`), though rain and the forecast hold need
+    one (F-223). An entity known but without a state (`stateless`) has no statistics to check: a
+    `disabled` one is said as such; any other is still loading and raises nothing yet."""
+    out = []
+
+    def check(key: str, spec: Input, ids) -> None:
+        for e in [ids] if isinstance(ids, str) else ids or ():
+            if e not in present:
+                out.append(Issue("missing_entity", key, e))
+            elif e in disabled:
+                out.append(Issue("disabled_entity", key, e))
+            elif e in stateless:
+                continue
+            elif spec.statistic and e not in with_statistics:
+                out.append(Issue("no_statistics", key, e))
+            elif e in no_hourly:
+                out.append(Issue("no_hourly_forecast", key, e))
+
+    for spec in GLOBAL:
+        check(spec.key, spec, entities.get(spec.key))
+    for zone, zone_entities in entities.get("zones", {}).items():
+        for spec in ZONE:
+            check(f"{zone}.{spec.key}", spec, zone_entities.get(spec.key))
+    return out

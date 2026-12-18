@@ -18,8 +18,10 @@ from typing import Any
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import statistics_during_period
-from homeassistant.const import STATE_ON
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_ON
 from homeassistant.core import Event, EventStateChangedData, HassJob, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -46,6 +48,7 @@ SAVE_DELAY_S = 10
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
 NEW_DAY_AT = dt.time(0, 0, 10)   # the extreme counter and the billing month (core/sim.py: NEW_DAY_AT)
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
+REPAIRS_RECHECK_S = 5 * 60   # repairs checked again after the start (late-loading integrations)
 
 
 
@@ -64,6 +67,8 @@ class Runtime:
         self.signal = f"{const.SIGNAL_UPDATE}_{entry_id}"
         self._unsub: list[Callable[[], None]] = []
         self._daily: dict[str, Callable[[], None]] = {}       # the next of each daily step
+        self._issues: set[str] = set()          # the repair issues raised now (F-224)
+        self._on_started: Callable[[], None] | None = None
         self._lock = asyncio.Lock()
         self.inputs = Inputs(hass, self.settings, self.entities)
 
@@ -95,12 +100,22 @@ class Runtime:
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
             self._unsub.append(async_track_state_change_event(self.hass, valves, self._valve_changed))
+        if self.hass.is_running:
+            self.check_repairs()
+        else:                                                # other integrations' entities load first
+            self._on_started = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, self._started)
 
     async def async_stop(self) -> None:
         for unsub in [*self._unsub, *self._daily.values()]:
             unsub()
         self._unsub.clear()
         self._daily.clear()
+        if self._on_started:
+            self._on_started()
+            self._on_started = None
+        for issue_id in self._issues:
+            ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
+        self._issues.clear()
         async with self._lock:                               # let a running hour finish
             await self.store.async_save(codec.dump(self.state))
 
@@ -146,9 +161,47 @@ class Runtime:
         self.hass.bus.async_fire("logbook_entry", {"name": const.NAME, "message": self.text(msg),
                                                    "domain": const.DOMAIN})
 
+    @callback
+    def _recheck_repairs(self, _now: dt.datetime) -> None:
+        self.check_repairs()
+
+    @callback
+    def _started(self, _event: Event) -> None:
+        self._on_started = None
+        self.check_repairs()
+        # an integration that finishes loading after the start shouldn't look gone until the next hour
+        self._unsub.append(async_call_later(self.hass, REPAIRS_RECHECK_S, self._recheck_repairs))
+
+    @callback
+    def check_repairs(self) -> None:
+        """Raise a repair for each input whose entity is gone or keeps no statistics; clear the ones fixed.
+        The rule is the core's (input_table.issues); this only reads what Home Assistant knows."""
+        reg = er.async_get(self.hass)
+        ids = [e for v in self.entities.values() if not isinstance(v, dict)
+               for e in ([v] if isinstance(v, str) else v or ())]
+        ids += [e for z in self.entities.get("zones", {}).values() for e in z.values() if isinstance(e, str)]
+        present = {e for e in ids if self.hass.states.get(e) is not None or reg.async_get(e) is not None}
+        stats = {e for e in present if (st := self.hass.states.get(e)) and st.attributes.get("state_class")}
+        now = {}
+        no_hourly = {e for e in present if (st := self.hass.states.get(e)) and e.startswith("weather.")
+                     and not rain.offers_hourly(st.attributes.get("supported_features"))}
+        stateless = {e for e in present if self.hass.states.get(e) is None}
+        disabled = {e for e in stateless if (r := reg.async_get(e)) is not None and r.disabled_by is not None}
+        for issue in input_table.issues(self.entities, present, stats, no_hourly,
+                                        stateless=stateless, disabled=disabled):
+            now[f"{self.entry_id}_{issue.kind}_{issue.entity}"] = issue
+        for issue_id in self._issues - now.keys():
+            ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
+        for issue_id, issue in now.items():
+            ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
+                                  severity=ir.IssueSeverity.WARNING, translation_key=issue.kind,
+                                  translation_placeholders={"entity": issue.entity, "input": issue.key})
+        self._issues = set(now)
+
     # ---- timers -------------------------------------------------------------------------------
 
     async def _hourly(self, _now: dt.datetime) -> None:
+        self.check_repairs()
         try:
             await self.async_hourly()
         except Exception:                                    # noqa: BLE001 - retried next hour
@@ -276,7 +329,9 @@ class Runtime:
         from now, not from a night that hasn't begun)."""
         soil = {z.key: self.inputs.number("soil", z.key, now=now) for z in self.settings.zones}
         src = rain.source(self.entities)
-        return S.Outlook(forecast_rain_mm=await self.inputs.rain_ahead(start), soil=soil, rain_source=src,
+        ahead = await self.inputs.rain_ahead(start)
+        return S.Outlook(forecast_rain_mm=ahead, soil=soil, rain_source=src,
+                         forecast_failed=self.inputs.forecast_failed,
                          rain_record_short=src is rain.Source.FORECAST and S.forecast_record_short(self.state, now))
 
     # ---- valve runs -----------------------------------------------------------------------------
@@ -308,7 +363,11 @@ class Runtime:
 
     def alert(self) -> str | None:
         """The one alert, by priority (core/alerts.py), in HA's language, or None."""
-        msg = alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending)
+        ids = [e for k, v in self.entities.items() if k != "zones" for e in ([v] if isinstance(v, str) else v or ())]
+        ids += [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
+        friendly = {e: st.name for e in ids if (st := self.hass.states.get(e))}
+        msg = alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending,
+                             alerts.names(self.entities, friendly))
         return self.text(msg) if msg else None
 
     # ---- an install made before the run maximum (D-42, Q-95) ------------------------------------

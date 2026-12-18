@@ -60,6 +60,7 @@ Each step has these keys (empty ones are left out):
 | `distribution` | How the month's water is split between zones by share ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). |
 | `split` | What each zone takes tonight, and what stays for later nights. |
 | `weather` | Whether rain totals are known, the forecast rain, and whether it is a long dry spell. |
+| `fallback` | **Not in 2026.12.0 yet:** only when an input can't be read: each one and the fallback it uses tonight, for example "solar: 3 h of the last 24 from the month's normal; forecast: unavailable: no rain hold" ([F-224](../features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42)). |
 | `window` | Until when the night may water, and in which mode. |
 
 ### `zones`: each zone's checks, in order

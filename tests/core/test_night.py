@@ -564,6 +564,8 @@ def test_a_flow_of_zero_or_less_drops_the_zone_and_never_divides_by_it(settings,
     ({"daily_cap": ()}, ()),
     ({"device_online": (None,), "valve_stuck": (None,), "daily_cap": (None,)},
      ("device_online", "valve_stuck", "daily_cap")),
+    ({"valve.lawn": (False,), "valve.verge": (True,)}, ()),                    # a zone valve, open or closed
+    ({"valve.lawn": (None,)}, ("valve.lawn",)),                                # can't be read (F-224)
 ])
 def test_what_says_the_controller_cant_be_reached(read, down):
     """The rule, from what each set input reads (None = can't be read); unset inputs are left out."""
@@ -584,3 +586,18 @@ def test_the_wind_mean_keeps_the_last_ten_minutes():
 def test_a_valve_run_takes_the_controllers_count_unless_it_is_stale(reported, elapsed, booked):
     """The controller's 'last run minutes', unless it is absent or more than 2 minutes off our own count."""
     assert night.run_minutes(reported, elapsed) == booked
+
+
+def test_the_night_remembers_what_couldnt_be_read(settings):
+    """For the alert: every input that was down tonight, in the order first seen."""
+    seen = lambda i: ("valve.lawn",) if i < 3 else ("device_online", "valve.lawn") if i < 30 else ()  # noqa: E731
+    state, acts = run(settings, begin({"lawn": 300}), controller_down=seen, minutes=40)
+    assert summary(acts).stopped == Stop.DEVICE_UNREACHABLE
+    assert state.down == ("valve.lawn", "device_online")
+
+
+def test_a_wind_reading_that_cant_be_read_says_so(settings):
+    """F-224: unknown wind counts as windy, and the wait says the reading is missing."""
+    state, _ = run(settings, begin({"lawn": 300}), minutes=2, wind=None)
+    assert state.reason == "wind"
+    assert state.trace.run[-1].text.startswith("waits: wind unknown (no reading counts as windy)")

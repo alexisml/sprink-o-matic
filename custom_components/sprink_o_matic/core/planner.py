@@ -62,6 +62,8 @@ class Tonight:
     soil: dict[str, float | None] = field(default_factory=dict)
     rain_source: str | None = None         # 'gauge', 'forecast' or None (F-223)
     rain_record_short: bool = False        # the forecast's record is younger than a day
+    forecast_failed: bool = False          # the forecast is set but its call failed (F-224)
+    fallbacks: dict[str, str] = field(default_factory=dict)   # input -> the fallback in use (F-224)
     skip: frozenset[str] = frozenset()
     paused: frozenset[str] = frozenset()
     flows: dict[str, Flow | None] = field(default_factory=dict)
@@ -192,7 +194,8 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
     rain = f is not None and f >= w.forecast_skip_mm and f >= d / 2
     c.gate("rain_forecast", rain and not held, Why.RAIN_FORECAST,
            "hold if forecast >= skip mark and >= half the deficit, at most max_holds nights in a row",
-           "no forecast" if f is None else
+           ("forecast unavailable (the weather service didn't answer): no hold" if t.forecast_failed else
+            "no forecast") if f is None else
            f"forecast {num(f, ' mm')}: " + ("under the skip mark " + num(w.forecast_skip_mm, " mm")
                                              if f < w.forecast_skip_mm else
                                              f"under half the deficit ({num(d / 2, ' mm')})" if f < d / 2 else
@@ -352,7 +355,11 @@ def inputs(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> tupl
         rain_known=t.rain_known, rain_source=t.rain_source, rain_record_short=t.rain_record_short,
         forecast_mm=t.forecast_rain_mm, extreme=t.extreme,
         deficits_mm=t.deficits, soil=t.soil)
-    return objectives, distribution, split, weather
+    if not t.fallbacks:
+        return objectives, distribution, split, weather
+    fallback = step("fallback", "info", "an input that can't be read uses its fallback (F-224)",
+                    text="; ".join(f"{k}: {v}" for k, v in t.fallbacks.items()), **t.fallbacks)
+    return objectives, distribution, split, weather, fallback
 
 
 def _rain_from(t: Tonight) -> str:

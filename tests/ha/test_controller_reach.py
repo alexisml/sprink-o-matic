@@ -20,7 +20,7 @@ CONTROLLER = {"device_online": "binary_sensor.online", "valve_stuck": "binary_se
 
 
 def _down(hass, options, entities, **states):
-    for e, v in states.items():
+    for e, v in ({"switch__valve_1": "off", "switch__valve_2": "off"} | states).items():   # the zone valves
         hass.states.async_set(e.replace("__", "."), v)
     inputs = Inputs(hass, Settings.from_dict(options["settings"]), {**ENTITIES, **entities})
     return inputs.snapshot(dt.datetime.now(dt.UTC), tank_mod.Tank(estimate_l=1000.0)).controller_down
@@ -41,6 +41,8 @@ async def test_all_fine_is_reachable(hass: HomeAssistant, options):
     (dict(binary_sensor__online="unknown"), ("device_online",)),
     (dict(binary_sensor__stuck="unavailable"), ("valve_stuck",)),
     (dict(binary_sensor__cap_2="unavailable"), ("daily_cap",)),
+    (dict(switch__valve_1="on"), ()),
+    (dict(switch__valve_2="unavailable"), ("valve.verge",)),                  # a valve can't be read (F-224)
     (dict(binary_sensor__online="unavailable", binary_sensor__stuck="unavailable",
           binary_sensor__cap_1="unavailable"), ("device_online", "valve_stuck", "daily_cap")),
 ])

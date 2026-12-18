@@ -26,6 +26,7 @@ class Inputs:
         self.hass, self.settings, self.entities = hass, settings, entities
         self._wind: collections.deque[tuple[dt.datetime, float]] = collections.deque()
         self.started_at = dt_util.now()          # the night's start-up grace counts from here
+        self.forecast_failed = False             # the last forecast call failed (F-224)
 
     # ---- single values ----------------------------------------------------------------------
 
@@ -91,6 +92,9 @@ class Inputs:
             if ids := self.entities.get(key):
                 read[key] = tuple(None if (st := self._state(e)) is None else st.state == STATE_ON
                                   for e in ([ids] if isinstance(ids, str) else ids))
+        for z in self.settings.zones:                          # a valve that can't be read (F-224)
+            if valve := self.entities.get("zones", {}).get(z.key, {}).get("valve"):
+                read[f"valve.{z.key}"] = (None if (st := self._state(valve)) is None else st.state == STATE_ON,)
         return night_mod.controller_down(read)
 
     # ---- the forecast -------------------------------------------------------------------------
@@ -103,13 +107,15 @@ class Inputs:
     async def forecast_rows(self) -> list[tuple[dt.datetime, float | None, float | None]] | None:
         """The weather entity's hourly forecast as (time, mm, probability %) rows; None if there is none."""
         entity = self.entities.get("forecast")
+        self.forecast_failed = False
         if not entity:
             return None
         try:
             got = await self.hass.services.async_call("weather", "get_forecasts", {"type": "hourly"},
                                                       target={"entity_id": entity}, blocking=True,
                                                       return_response=True)
-        except Exception:                                    # noqa: BLE001 - no forecast is a known case
+        except Exception:                                    # noqa: BLE001 - a failed call is a known case
+            self.forecast_failed = True
             return None
         rows = []
         st = self.hass.states.get(entity)

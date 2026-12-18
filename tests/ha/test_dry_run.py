@@ -189,7 +189,7 @@ async def test_a_controller_away_15_minutes_stops_the_night_with_the_alert(world
     world.set("binary_sensor.online", "off")
     await world.until(dt.time(0, 21))                                   # 15 minutes from 00:05, ticks at :30
     assert world.rt.state.night.phase is night_mod.Phase.DONE and world.rt.state.night.stopped == "device_unreachable"
-    assert "couldn't be reached" in world.rt.alert()
+    assert world.rt.alert().startswith("Tonight's watering stopped: online couldn't be read")   # names it (F-224)
 
 
 async def test_a_restart_mid_night_doesnt_use_up_the_outage(world: World, options):

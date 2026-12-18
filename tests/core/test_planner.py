@@ -210,3 +210,24 @@ def test_the_night_opens_with_objectives_distribution_and_split(settings):
     assert split.inputs["zones"]["lawn"]["took_l"] == 3000 and split.inputs["zones"]["verge"]["took_l"] == 0
     assert "Verge takes nothing (not_due)" in split.text
     assert weather.inputs["forecast_mm"] == 1.0
+
+
+def test_a_forecast_that_cant_be_read_is_named_not_taken_for_none(settings):
+    """F-224: a failed forecast call is 'forecast unavailable' in the trace, not 'no forecast'; no hold."""
+    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 3.0}, forecast_failed=True)
+    (step,) = [s for s in v["lawn"].trace if s.check == "rain_forecast"]
+    assert step.text == "passes: forecast unavailable (the weather service didn't answer): no hold"
+    assert v["lawn"].why is Why.WATER
+    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 3.0})
+    assert [s for s in v["lawn"].trace if s.check == "rain_forecast"][0].text == "passes: no forecast"
+
+
+def test_inputs_on_their_fallback_get_a_step(settings):
+    """F-224: the trace says which input and which fallback, after the weather; none in use, no step."""
+    fallbacks = {"solar": "3 h of the last 24 from the month's normal", "forecast": "unavailable: no rain hold"}
+    t = tonight(settings, {"lawn": 12.0, "verge": 6.0}, fallbacks=fallbacks)
+    v, _, _ = planner.decide(settings, t, {})
+    fallback = planner.inputs(settings, t, v)[-1]
+    assert fallback.check == "fallback" and fallback.inputs == t.fallbacks
+    assert fallback.text == "solar: 3 h of the last 24 from the month's normal; forecast: unavailable: no rain hold"
+    assert planner.inputs(settings, tonight(settings, {"lawn": 1.0, "verge": 1.0}), v)[-1].check == "weather"

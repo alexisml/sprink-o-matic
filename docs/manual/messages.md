@@ -123,10 +123,23 @@ The Alert sensor shows the first that applies:
 
 | Alert | Meaning | What to do |
 |---|---|---|
-| No rain data for more than 2 of the last 24 hours: no automatic watering tonight. | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
-| **Not in 2026.12.0 yet:** Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, or a daily limit was reached. Shown first, until the next night begins. | See the stop reasons above and [Your controller's limits](controller.md). |
-| The weather station is missing data: *N* of the last 24 hours use the month's normal. | More than 6 of the last 24 hours had no temperature, humidity or wind statistic (**Not in 2026.12.0 yet:** or solar) ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
+| No rain data for more than 2 of the last 24 hours: no automatic watering tonight. (**Not in 2026.12.0 yet:** "No rain data from *your rain sensor or forecast* …", naming it, or "no rain sensor or forecast set".) | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
+| **Not in 2026.12.0 yet:** Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, or a daily limit was reached. Shown first, until the next night begins. When it couldn't be reached, the alert names what couldn't be read instead: "Tonight's watering stopped: *Controller online, Lawn valve* couldn't be read for 15 minutes, or dropped out twice." | See the stop reasons above and [Your controller's limits](controller.md). |
+| The weather station is missing data: *N* of the last 24 hours use the month's normal. (**Not in 2026.12.0 yet:** "(missing: *sensor names*)" at the end, most often missing first.) | More than 6 of the last 24 hours had no temperature, humidity or wind statistic (**Not in 2026.12.0 yet:** or solar) ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
 | **Not in 2026.12.0 yet:** The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
+
+## Repairs
+
+**Not in 2026.12.0 yet:** **Settings → System → Repairs** lists a Sprink-O-Matic issue for each input that can't work ([F-224](../features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42)):
+
+| Repair | Meaning | What to do |
+|---|---|---|
+| Sprink-O-Matic: *entity* doesn't exist | An input is set to an entity Home Assistant doesn't know (removed or renamed). That input uses its fallback meanwhile. | Set it again in the options, or bring the entity back. |
+| Sprink-O-Matic: *entity* is disabled | The input's entity is disabled, so it is never read. | Enable it, or pick another entity in Configure. |
+| Sprink-O-Matic: *entity* has no hourly forecast | The weather entity offers no hourly forecast, which rain (without a rain sensor) and the forecast hold are read from. | Pick a weather entity with an hourly forecast. |
+| Sprink-O-Matic: *entity* keeps no statistics | An hourly input's sensor has no state class, so every hour of it is missing. | Pick a sensor with a state class, or give it one. |
+
+They are checked when Home Assistant has started and every hour, and clear by themselves once fixed.
 
 ## In Home Assistant's log
 

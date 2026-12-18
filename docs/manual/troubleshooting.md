@@ -35,7 +35,7 @@ Fix the value in **Configure**; saving reloads the integration.
 
 ### The deficit never moves, or the station alert is on
 
-The balance reads the recorder's **hourly statistics**. Open **Developer tools → Statistics** and check that your temperature, humidity, wind, solar and rain sensors are listed. A sensor without a *state class* has no statistics (see [Install](install.md#what-you-need)). When temperature, humidity or wind are missing for an hour, that hour uses `budget.et0_normal` and counts towards the alert ([F-003](../features/watering.md#f-003-missing-station-hours)).
+The balance reads the recorder's **hourly statistics**. Open **Developer tools → Statistics** and check that your temperature, humidity, wind, solar and rain sensors are listed. A sensor without a *state class* has no statistics (see [Install](install.md#what-you-need)). **Not in 2026.12.0 yet:** a repair issue names such a sensor, and the station alert names the inputs that are missing. When temperature, humidity or wind are missing for an hour, that hour uses `budget.et0_normal` and counts towards the alert ([F-003](../features/watering.md#f-003-missing-station-hours)).
 
 ### No rain data
 
