@@ -76,7 +76,7 @@ flowchart LR
 |---|---|
 | `__init__.py` | Set up and unload the entry; create the `Runtime`. |
 | `runtime.py` | Owns the `State`. Runs the timers, calls the core, saves the state, fires the update signal and writes the logbook. Holds no rules of its own. |
-| `inputs.py` | Reads entities by their input-table key, treating one past its age limit as unavailable, into the night's `Snapshot` (including a 10-minute wind mean and a 5-minute offline debounce) and calls `weather.get_forecasts`. That is its only service call. |
+| `inputs.py` | Reads entities by their input-table key, treating one past its age limit as unavailable, into the night's `Snapshot` (including a 10-minute wind mean and which set controller inputs say it can't be reached) and calls `weather.get_forecasts`. That is its only service call. |
 | `actuator.py` | The only code that may move a valve. Refuses unless Live is the mode **and** is offered. In 0.6.0 it raises `NotImplementedError` past the gate. |
 | `notifier.py` | The only code that may send. Same gate; not implemented past it. |
 | `config_flow.py` | Setup and options: the settings as one object (prefilled from an optional defaults file if present), then the entity map. |

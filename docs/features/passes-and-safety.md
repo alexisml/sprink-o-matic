@@ -185,28 +185,26 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-050 Controller trouble stops the night
 - **Want:** I want the night stopped when the controller is offline, a valve is stuck, or the controller's daily limit is reached.
 - **Rules:**
-  - When the controller has been offline for 5 minutes, then the night stops.
+  - When the controller can't be reached (see below), then the night waits up to 15 minutes, once a night, and then stops.
   - When the "valve stuck" sensor is on, then the night stops.
   - When any "daily limit reached" sensor is on, then the night stops.
   - Any valve we opened is asked to close.
-  - Today an unknown or unavailable reading counts as fine (F-224).
-- **Decided (D-42), not built:** the owner's words: "yes, wait and resume but only like 15 minutes once".
-  - **Before a run,** when the controller is unreachable (online off, unknown, unavailable or stale), or its "valve stuck" or "daily limit reached" sensors can't be read: the night waits and checks again, and resumes when they are back.
+  - An unset input counts as fine (F-224); a set one that is unknown or unavailable counts as unreachable.
+- **Built, not released (D-42):** the owner's words: "yes, wait and resume but only like 15 minutes once".
+  - **Before a run,** when the controller is unreachable (online off, unknown, unavailable or missing), or its "valve stuck" or "daily limit reached" sensors can't be read (unknown, unavailable or missing): the night waits and checks again, and resumes when they are back. Only inputs that are set count.
   - **At most 15 minutes, once a night:** when they aren't back within 15 minutes, or they drop out a second time that night, the night stops, and an alert says why.
-  - **During a run:** nothing can be done while the controller can't be reached. When it is back, the integration reads what happened (the valve's state, its last run) and books that water. Whether that outage is the night's one: Q-97.
-  - **"Valve stuck" or "daily limit reached" reading on:** the night stops with an alert, as today.
+  - **During a run:** nothing can be done while the controller can't be reached; the pass is left to run its course. When it is back, the night reads the valve's state again and the valve's last run is booked as usual. **Built to Q-97's proposed answer:** that outage is the night's one; not back within 15 minutes, the night stops (our valve is asked to close; a dry run books the pass up to then).
+  - **"Valve stuck" or "daily limit reached" reading on:** the night stops at once, as before; the alert, new, says so until the next night.
   - **The 15 minutes are built in, not a setting:** the owner gave one number, and a setting would add a field few would change. It can become one later without breaking anything.
-  - **The age limit** after which a controller entity counts as unreadable is 15 minutes (Q-44, F-224).
-- **Status:** Shipped ≤ 0.3.0; the change is decided (D-42), not built.
+  - **No age limit** for these: they are on/off entities, which report only when they change, so silence means unchanged (a departure from Q-44's list, see F-224). "Can't be reached" comes from the entity turning unavailable or unknown.
+  - **Counted from the outage's stored start,** so a Home Assistant restart in the middle keeps it. A restart during a night makes the controller's entities unavailable for a moment, and that counts as the night's one outage.
+  - The 15 minutes and the one outage are `UNREACHABLE_WAIT_MIN` and `OUTAGES_PER_NIGHT` in `core/night.py`.
+- **Status:** Shipped ≤ 0.3.0; the controller wait (D-42) built, not released. The 5-minute offline stop is gone.
 - **Settings:** entity map `device_online`, `valve_stuck`, `daily_cap`
-- **Shows in:** trace `end`; messages `stop.device_offline`, `stop.valve_stuck`, `stop.daily_cap`. Proposed with D-42: a wait `unreachable` ("controller unreachable, waiting up to 15 min"), a stop `stop.device_unreachable`, and the alert.
-- **Tests (proposed, `core/test_night.py`):**
-  - `test_an_unreachable_controller_before_a_run_waits_and_resumes`
-  - `test_an_unreachable_controller_for_15_minutes_stops_the_night`
-  - `test_a_second_outage_in_one_night_stops_it`
-  - `test_unreadable_valve_stuck_or_daily_limit_waits_like_offline`
-  - `test_an_outage_during_a_run_books_the_water_when_back`
-- **Tests:** `core/test_night.py::test_faults_stop_the_night`, `::test_a_fault_closes_our_open_valve`
+- **Shows in:** wait `unreachable` (trace `unreachable` with what was down and since when, and a `pass` step when it is back); stop `device_unreachable`; alert `alert.night_stopped` for this stop and for `valve_stuck` and `daily_cap`, until the next night begins. The stop `device_offline` is only in nights kept from earlier versions.
+- **Tests:**
+  - `core/test_night.py`: `::test_faults_stop_the_night`, `::test_a_fault_closes_our_open_valve`, `::test_an_unreachable_controller_before_a_run_waits_and_resumes`, `::test_back_on_the_15th_minute_is_in_time`, `::test_an_unreachable_controller_for_15_minutes_stops_the_night`, `::test_a_second_outage_in_one_night_stops_it`, `::test_unreadable_valve_stuck_or_daily_limit_waits_like_offline`, `::test_an_outage_during_a_run_is_the_nights_one_and_the_pass_goes_on`, `::test_an_outage_during_a_dry_run_pass_past_15_minutes_books_what_ran`, `::test_a_live_pass_cut_by_the_outage_stop_is_asked_to_close`, `::test_a_restart_during_an_outage_keeps_its_start`
+  - `ha/test_controller_reach.py` (what counts as unreachable; the alert), `ha/test_dry_run.py::test_a_controller_away_at_the_window_waits_then_resumes`, `::test_a_controller_away_15_minutes_stops_the_night_with_the_alert`
 
 ### F-051 Valve that never opens
 - **Want:** I want the night stopped if a valve we asked to open doesn't.

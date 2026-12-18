@@ -27,10 +27,14 @@ Some controllers also cap the minutes per zone per day, or in total. Sprink-O-Ma
 
 ## Online and stuck valves
 
-- **"Controller online"**: when it has been off for 5 minutes in a row, the night stops, "the controller is offline". An unknown or unavailable state counts as online, so a missing sensor doesn't stop the night.
-- **"A valve didn't close"**: when it turns on, the night stops, "a valve didn't close".
+**Not in 2026.12.0 yet:** in 2026.12.0, "Controller online" off for 5 minutes in a row stops the night, "the controller is offline", and an unknown or unavailable state of any of these counts as fine. There is no alert.
 
-Both are optional. Without them, these stops never happen.
+- **When the controller can't be reached,** the night waits and goes on when it is back: "Controller online" off, unknown or unavailable, or "A valve didn't close" or a "Daily limits reached" sensor unknown or unavailable. It waits up to **15 minutes, once a night**. Not back in time, or gone a second time, the night stops, "the controller couldn't be reached for 15 minutes, or dropped out twice", and the Alert sensor says so.
+- **During a pass,** nothing can be done while the controller is away: the pass runs its course, and that outage is the night's one.
+- **A Home Assistant restart during the night** leaves the controller's entities unavailable for a moment, and that counts as the night's one outage.
+- **"A valve didn't close"**: when it turns on, the night stops at once, "a valve didn't close", and the Alert sensor says so.
+
+All are optional. Without one, it counts as fine: no wait, no stop.
 
 ## The controller's own programs, and manual runs
 

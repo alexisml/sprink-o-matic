@@ -58,7 +58,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-040](features/passes-and-safety.md#f-040-controller-limit-unknown) | Wait until the controller's limit is known | Shipped ≤ 0.3.0; removed, not released (D-42) |
 | [F-041](features/passes-and-safety.md#f-041-waits-counted-once) | Count each waiting minute once, under its first reason | Shipped ≤ 0.3.0 |
 | **Limits and safety** | | |
-| [F-050](features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) | Stop the night when the controller is in trouble | Shipped ≤ 0.3.0; a 15-minute wait first, decided (D-42) |
+| [F-050](features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) | Stop the night when the controller is in trouble | Shipped ≤ 0.3.0; a 15-minute wait first, built, not released (D-42) |
 | [F-051](features/passes-and-safety.md#f-051-valve-that-never-opens) | Stop if a valve we opened never reports open | Built, not wired (Live) |
 | [F-052](features/passes-and-safety.md#f-052-our-valve-closes) | Make sure our valve closes | Built, not wired (Live) |
 | [F-053](features/passes-and-safety.md#f-053-cut-tonight) | End tonight by hand | Shipped ≤ 0.3.0 |

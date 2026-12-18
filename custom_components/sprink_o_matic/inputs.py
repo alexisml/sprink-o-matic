@@ -21,14 +21,12 @@ from .core import tank as tank_mod
 from .core.model import Settings
 
 WIND_MEAN_MIN = 10            # the wind wait looks at a 10-minute mean
-OFFLINE_AFTER_MIN = 5         # the controller counts as offline after this long
 
 
 class Inputs:
     def __init__(self, hass: HomeAssistant, settings: Settings, entities: dict[str, Any]) -> None:
         self.hass, self.settings, self.entities = hass, settings, entities
         self._wind: collections.deque[tuple[dt.datetime, float]] = collections.deque()
-        self._offline_since: dt.datetime | None = None
 
     # ---- single values ----------------------------------------------------------------------
 
@@ -75,7 +73,7 @@ class Inputs:
             open_valves=frozenset(z.valve for z in self.settings.zones if self.on("valve", z.key)),
             wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number("gust", now=now),
             raining=self.on("raining"), pause_on=self.any_on("pause_while_on"),
-            hold_on=self.any_on("wait_while_on"), device_ok=self._device_ok(now),
+            hold_on=self.any_on("wait_while_on"), controller_down=self._controller_down(),
             valve_stuck=bool(self.on("valve_stuck")), daily_cap=self.any_on("daily_cap"))
 
     def _wind_mean(self, now: dt.datetime) -> float | None:
@@ -85,12 +83,16 @@ class Inputs:
             self._wind.popleft()
         return sum(v for _, v in self._wind) / len(self._wind) if self._wind else None
 
-    def _device_ok(self, now: dt.datetime) -> bool:
-        if self.on("device_online") is not False:
-            self._offline_since = None
-            return True
-        self._offline_since = self._offline_since or now
-        return now - self._offline_since < dt.timedelta(minutes=OFFLINE_AFTER_MIN)
+    def _controller_down(self) -> tuple[str, ...]:
+        """The set controller inputs saying it can't be reached: 'online' not on, or a fault sensor that
+        can't be read (missing, unknown, unavailable). Unset ones keep their fallback: fine (F-050, D-42)."""
+        caps = self.entities.get("daily_cap") or ()
+        down = (
+            ("device_online", bool(self.entities.get("device_online")) and self.on("device_online") is not True),
+            ("valve_stuck", bool(self.entities.get("valve_stuck")) and self.on("valve_stuck") is None),
+            ("daily_cap", any(self._state(e) is None for e in ([caps] if isinstance(caps, str) else caps))),
+        )
+        return tuple(key for key, is_down in down if is_down)
 
     # ---- the forecast -------------------------------------------------------------------------
 

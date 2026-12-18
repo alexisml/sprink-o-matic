@@ -37,7 +37,8 @@ EN: dict[str, str] = {
     "night.drop_no_flow": "{zone}: no flow known, not watered",
     "night.drop_remainder": "{zone}: {litres} L left, less than a minimum run",
     "night.stopped": "night stopped: {reason}",
-    "stop.device_offline": "the controller is offline",
+    "stop.device_offline": "the controller is offline",          # nights kept from before the controller wait
+    "stop.device_unreachable": "the controller couldn't be reached for 15 minutes, or dropped out twice",
     "stop.valve_stuck": "a valve didn't close",
     "stop.daily_cap": "the controller's daily limit was reached",
     "stop.valve_did_not_open": "the valve didn't open",
@@ -51,6 +52,7 @@ EN: dict[str, str] = {
     "wait.rain": "raining",
     "wait.wind": "wind",
     "wait.tank": "tank refilling",
+    "wait.unreachable": "controller unreachable",
     "wait.soak": "soaking in after a pass",
     "wait.no_limit": "controller limit unknown",     # nights kept from before 1b; no longer a wait
     # last night
@@ -76,6 +78,7 @@ EN: dict[str, str] = {
     "advice.pause": "At {split} the budget doesn't reach for {zone}. Pause {pause}? It frees about {litres} L.",
     # alerts
     "alert.rain_unknown": "No rain data for more than 2 of the last 24 hours: no automatic watering tonight.",
+    "alert.night_stopped": "Tonight's watering stopped: {reason}.",
     "alert.controller_limit": ("The controller stops a run after {limit} min, too soon for passes of up to "
                                "{block_max} min: keep waits.block_max_min at least a minute under its limit."),
     "alert.station_gaps": "The weather station is missing data: {hours} of the last 24 hours use the month's normal.",

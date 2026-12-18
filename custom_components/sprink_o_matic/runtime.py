@@ -39,6 +39,9 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 SAVE_DELAY_S = 10
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
+# a night stopped by the controller raises the alert until the next night begins (F-050, D-42)
+CONTROLLER_STOPS = frozenset({night_mod.Stop.DEVICE_UNREACHABLE, night_mod.Stop.VALVE_STUCK,
+                              night_mod.Stop.DAILY_CAP})
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
 
 
@@ -272,6 +275,8 @@ class Runtime:
 
     def alert(self) -> str | None:
         """The one alert, by priority, or None."""
+        if (stopped := self.state.night.stopped) in CONTROLLER_STOPS:
+            return self.text(Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")}))
         if not self.state.rain_known:
             return self.text(Message("alert.rain_unknown"))
         if len(self.state.filled_hours) > 6:

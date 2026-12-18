@@ -99,6 +99,7 @@ Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-n
 | `wind` | wind | Wind or gust over its limit, or unknown. | [F-035](../features/passes-and-safety.md#f-035-wind) |
 | `no_limit` | controller limit unknown | The controller's run limit has no value. **Not in 2026.12.0 yet:** this wait is gone; it shows only in a night kept from 2026.12.0. | [F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown) |
 | `tank` | tank refilling | The tank above its reserve doesn't hold the next pass. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
+| `unreachable` | controller unreachable | **Not in 2026.12.0 yet:** the controller can't be reached, or one of its fault sensors can't be read. Up to 15 minutes, once a night. | [F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) |
 
 ## Why a night stopped
 
@@ -108,7 +109,8 @@ After "night stopped:" in the logbook, after "Stopped:" in the last-night senten
 |---|---|---|
 | `window_closed` | the window closed with water still owed | Often wind or the tank held it back all night: look at the waits. The zone is still dry and the next night tries again. |
 | `no_time` | no time left before sunrise | Not even a minimum pass fits before the window ends, whether the end was set by sunrise or by `latest_end`. Usually long waits earlier in the night. |
-| `device_offline` | the controller is offline | The "controller online" sensor was off for 5 minutes. Check the controller ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). |
+| `device_offline` | the controller is offline | The "controller online" sensor was off for 5 minutes. Check the controller ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). **Not in 2026.12.0 yet:** replaced by `device_unreachable`; it shows only in a night kept from 2026.12.0. |
+| `device_unreachable` | the controller couldn't be reached for 15 minutes, or dropped out twice | **Not in 2026.12.0 yet.** Check the controller and its connection to Home Assistant. |
 | `valve_stuck` | a valve didn't close | The "valve stuck" sensor turned on. Check the valve. |
 | `daily_cap` | the controller's daily limit was reached | One of the "daily limits reached" sensors turned on. See [Your controller's limits](controller.md). |
 | `cut` | cut by hand | Someone pressed **Cut** ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). |
@@ -122,7 +124,9 @@ The Alert sensor shows the first that applies:
 | Alert | Meaning | What to do |
 |---|---|---|
 | No rain data for more than 2 of the last 24 hours: no automatic watering tonight. | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
+| **Not in 2026.12.0 yet:** Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, or a daily limit was reached. Shown first, until the next night begins. | See the stop reasons above and [Your controller's limits](controller.md). |
 | The weather station is missing data: *N* of the last 24 hours use the month's normal. | More than 6 of the last 24 hours had no temperature, humidity or wind statistic ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
+| **Not in 2026.12.0 yet:** The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
 
 ## In Home Assistant's log
 

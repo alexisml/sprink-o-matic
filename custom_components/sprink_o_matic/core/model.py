@@ -243,6 +243,12 @@ class Settings:
     def from_dict(cls, data: dict) -> "Settings":
         return codec.load(cls, data)
 
+    def form_errors(self) -> list[str]:
+        """What the settings form refuses, though stored settings with it still load (an install that
+        saved it before the check existed must keep working: the core treats it safely)."""
+        return [f"zones.{z.key}.estimate_lpm: must be above 0 L/min" for z in self.zones
+                if z.estimate_lpm is not None and z.estimate_lpm <= 0]
+
     def with_zone(self, key: str, **changes) -> "Settings":
         """A copy with one zone changed (tests, options)."""
         zones = tuple(dataclasses.replace(z, **changes) if z.key == key else z for z in self.zones)

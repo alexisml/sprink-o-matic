@@ -186,7 +186,7 @@ zones:
 - **Rules (Q-43–Q-45 decided, D-42; the other fallbacks below stay proposed, not objected to):**
   - Each input has one fallback, written in the table the form's help text uses (F-223). The cases in bold change as follows:
     - A missing solar figure fills the hour from the month's normal, like a missing temperature, and counts in `filled_hours`.
-    - "Controller online" off, unknown, unavailable or stale, and "A valve didn't close" or "Daily limits reached" unreadable: the night waits up to 15 minutes, once a night, then stops with an alert (D-42, changing Q-43; F-050).
+    - "Controller online" off, unknown, unavailable or stale, and "A valve didn't close" or "Daily limits reached" unreadable: the night waits up to 15 minutes, once a night, then stops with an alert (D-42, changing Q-43; F-050). **Built, not released**, without "stale": on/off entities have no age limit.
     - Rain: a rain sensor, or the weather entity's forecast when there is no gauge; one of the two is required (D-42, F-223).
     - The controller's run limit: no longer needed; unset or unavailable changes nothing (D-42, F-040).
     - A zone valve unavailable during a night stops the night with a new reason "the valve can't be read".

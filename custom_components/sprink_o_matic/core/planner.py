@@ -17,7 +17,7 @@ from .budget import Money, Pace
 from .messages import Message, mm, suffix_estimated
 from .model import Care, Settings, Zone, shortest_pass
 from .trace import Checks, Step, num, step
-from .water import Flow
+from .water import Flow, usable
 
 
 class Why(enum.StrEnum):
@@ -222,7 +222,7 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
            + (" (cut to the money left)" if sized_by == "money" else ""),
            "litres = dose x area, at most the money left",
            f"cut to {trimmed:.0f} L by money" if sized_by == "money" else "", sized_by=sized_by, litres_l=trimmed)
-    flow = t.flows.get(z.key)
+    flow = usable(t.flows.get(z.key))
     c.gate("flow", flow is None, Why.NO_FLOW, "a flow is known (learned from the meter, else the estimate)",
            "no flow known" if flow is None else
            f"{num(flow.lpm, ' L/min')} ({'estimate' if flow.estimated else 'measured'})",
@@ -314,7 +314,7 @@ def inputs(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> tupl
                        "area_m2": z.area_m2, "kc": z.kc} for z in zones})
     rows, parts = {}, []
     for z in zones:
-        flow, share, got = t.flows.get(z.key), m.shares.get(z.key, 0.0), m.zone_left_l.get(z.key, 0.0)
+        flow, share, got = usable(t.flows.get(z.key)), m.shares.get(z.key, 0.0), m.zone_left_l.get(z.key, 0.0)
         dose_l = budget.normal_dose_mm(z) * z.area_m2
         rows[z.key] = {"share": share, "set": z.share_extreme if t.extreme and z.share_extreme is not None
                        else z.share, "left_l": got, "left_mm": got / z.area_m2,

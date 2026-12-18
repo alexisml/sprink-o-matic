@@ -71,3 +71,24 @@ def test_zone_meter_runs_teach_the_flow(settings):
     for lpm in (20, 21, 22, 23, 24, 25, 26, 27, None):
         learned = water.learn(learned, "lawn", lpm, t)
     assert learned["lawn"] == (21, 22, 23, 24, 25, 26, 27)
+
+
+# ---- a flow that can't water: 0 or negative ------------------------------------------------------
+
+@pytest.mark.parametrize("lpm", [0, -5])
+def test_an_estimate_of_zero_or_less_is_no_flow_and_still_loads(lpm):
+    """An install that saved one must still load; the zone is then 'no flow' and never watered."""
+    raw = copy.deepcopy(GENERIC)
+    raw["zones"][0]["estimate_lpm"] = lpm
+    s = Settings.from_dict(raw)
+    assert water.flow(s, s.zones[0], {}) is None
+    assert s.form_errors() == ["zones.lawn.estimate_lpm: must be above 0 L/min"]
+
+
+def test_a_learned_flow_of_zero_is_no_flow(settings):
+    meters = with_supply_meter(settings)
+    assert water.flow(meters, meters.zones[0], {"lawn": (0.0, 0.0, 0.0)}) is None
+
+
+def test_settings_with_nothing_wrong_have_no_form_errors(settings):
+    assert settings.form_errors() == []

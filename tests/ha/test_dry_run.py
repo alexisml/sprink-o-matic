@@ -230,3 +230,25 @@ async def test_the_plans_soil_reading_ages_from_now_not_from_the_night(hass: Hom
     now = dt_util.now()
     outlook = await rt.async_outlook(now + dt.timedelta(hours=5), now)
     assert outlook.soil["lawn"] == 31
+
+
+async def test_a_controller_away_at_the_window_waits_then_resumes(hass: HomeAssistant, house, freezer):
+    entry, _, _ = house
+    entry.runtime_data.entities["device_online"] = "binary_sensor.online"
+    hass.states.async_set("binary_sensor.online", "unavailable")
+    await minutes(hass, freezer, 70)                                   # 00:10: five minutes into the window
+    n = entry.runtime_data.state.night
+    assert n.phase is night_mod.Phase.WAITING and n.reason == "unreachable"
+    hass.states.async_set("binary_sensor.online", "on")
+    await minutes(hass, freezer, 2)
+    assert entry.runtime_data.state.night.phase is night_mod.Phase.WATERING
+
+
+async def test_a_controller_away_15_minutes_stops_the_night_with_the_alert(hass: HomeAssistant, house, freezer):
+    entry, _, _ = house
+    rt = entry.runtime_data
+    rt.entities["device_online"] = "binary_sensor.online"
+    hass.states.async_set("binary_sensor.online", "off")
+    await minutes(hass, freezer, 66 + 15)
+    assert rt.state.night.phase is night_mod.Phase.DONE and rt.state.night.stopped == "device_unreachable"
+    assert "couldn't be reached" in rt.alert()
