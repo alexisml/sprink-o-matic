@@ -46,3 +46,18 @@ def test_every_entity_key_has_a_translation():
     for lang in ("en", "es", "es-419"):
         t = json.loads((CODE / "translations" / f"{lang}.json").read_text())
         assert {p: set(v) for p, v in t["entity"].items()} == {p: set(v) for p, v in names.items()}, lang
+
+
+def test_every_input_has_a_label_and_a_help_text_in_every_language():
+    """F-223: the form explains each input; the input table decides which exist."""
+    from custom_components.sprink_o_matic.core import input_table
+    want = {"inputs": {i.key for i in input_table.GLOBAL}, "zone": {i.key for i in input_table.ZONE}}
+    files = [CODE / "strings.json"] + [CODE / "translations" / f"{lang}.json" for lang in ("en", "es", "es-419")]
+    for f in files:
+        doc = json.loads(f.read_text())
+        for flow in ("config", "options"):
+            for step, keys in want.items():
+                s = doc[flow]["step"][step]
+                assert set(s["data"]) == keys, (f.name, flow, step)
+                assert set(s["data_description"]) == keys, (f.name, flow, step)
+                assert all(v.strip() for v in s["data_description"].values()), (f.name, flow, step)

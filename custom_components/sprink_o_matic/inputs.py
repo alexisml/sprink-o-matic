@@ -1,6 +1,7 @@
 """What is read from Home Assistant for the night: each minute's snapshot and
 the forecast. Reads only; its one service call is weather.get_forecasts
-(a source rule checks).
+(a source rule checks). Inputs are read by their key in the input table, so
+an input silent past its age limit reads as unknown, like an unavailable one.
 """
 from __future__ import annotations
 
@@ -9,9 +10,11 @@ import datetime as dt
 import math
 from typing import Any
 
-from homeassistant.const import STATE_ON
-from homeassistant.core import HomeAssistant
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant, State
+from homeassistant.util import dt as dt_util
 
+from .core import input_table
 from .core import night as night_mod
 from .core import state as S
 from .core import tank as tank_mod
@@ -29,8 +32,9 @@ class Inputs:
 
     # ---- single values ----------------------------------------------------------------------
 
-    def number(self, entity_id: str | None) -> float | None:
-        if not entity_id or (st := self.hass.states.get(entity_id)) is None:
+    def number(self, key: str, zone: str | None = None) -> float | None:
+        """Input `key` (of `zone`, for a zone input) as a number; None if unset, unknown or stale."""
+        if (st := self._fresh(key, zone)) is None:
             return None
         try:
             v = float(st.state)
@@ -38,39 +42,52 @@ class Inputs:
             return None
         return v if math.isfinite(v) else None
 
-    def on(self, entity_id: str | None) -> bool | None:
-        st = self.hass.states.get(entity_id) if entity_id else None
-        return None if st is None or st.state in ("unknown", "unavailable") else st.state == STATE_ON
+    def on(self, key: str, zone: str | None = None) -> bool | None:
+        """Input `key` (of `zone`, for a zone input) as on/off; None if unset, unknown or stale."""
+        st = self._fresh(key, zone)
+        return None if st is None else st.state == STATE_ON
 
     def any_on(self, key: str) -> bool:
-        return any(self.on(e) for e in self.entities.get(key) or ())
+        """Any of the entities of a multiple input is on (unknown or stale ones count as off)."""
+        age = input_table.spec(key).max_age_min
+        return any((st := self._state(e, age)) is not None and st.state == STATE_ON
+                   for e in self.entities.get(key) or ())
 
-    def zone(self, zone: str, key: str) -> str | None:
-        return self.entities.get("zones", {}).get(zone, {}).get(key)
+    def _fresh(self, key: str, zone: str | None = None) -> State | None:
+        entity_id = (self.entities.get("zones", {}).get(zone, {}) if zone else self.entities).get(key)
+        return self._state(entity_id, input_table.spec(key, zone is not None).max_age_min)
+
+    def _state(self, entity_id: str | None, max_age_min: float | None) -> State | None:
+        st = self.hass.states.get(entity_id) if entity_id else None
+        if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        if max_age_min is not None and dt_util.utcnow() - st.last_reported > dt.timedelta(minutes=max_age_min):
+            return None
+        return st
 
     # ---- the minute ---------------------------------------------------------------------------
 
     def snapshot(self, now: dt.datetime, t: tank_mod.Tank) -> night_mod.Snapshot:
         """What the night looks at this minute; `t` is the tank tonight draws from."""
-        e, ts = self.entities, self.settings.tank
+        ts = self.settings.tank
         return night_mod.Snapshot(
             now=now, tank_available_l=tank_mod.available_l(t, now, ts), tank_filling=t.filling,
-            limit_min=self.number(e.get("device_limit")),
-            open_valves=frozenset(z.valve for z in self.settings.zones if self.on(self.zone(z.key, "valve"))),
-            wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number(e.get("gust")),
-            raining=self.on(e.get("raining")), pause_on=self.any_on("pause_while_on"),
+            limit_min=self.number("device_limit"),
+            open_valves=frozenset(z.valve for z in self.settings.zones if self.on("valve", z.key)),
+            wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number("gust"),
+            raining=self.on("raining"), pause_on=self.any_on("pause_while_on"),
             hold_on=self.any_on("wait_while_on"), device_ok=self._device_ok(now),
-            valve_stuck=bool(self.on(e.get("valve_stuck"))), daily_cap=self.any_on("daily_cap"))
+            valve_stuck=bool(self.on("valve_stuck")), daily_cap=self.any_on("daily_cap"))
 
     def _wind_mean(self, now: dt.datetime) -> float | None:
-        if (v := self.number(self.entities.get("wind"))) is not None:
+        if (v := self.number("wind")) is not None:
             self._wind.append((now, v))
         while self._wind and now - self._wind[0][0] >= dt.timedelta(minutes=WIND_MEAN_MIN):
             self._wind.popleft()
         return sum(v for _, v in self._wind) / len(self._wind) if self._wind else None
 
     def _device_ok(self, now: dt.datetime) -> bool:
-        if self.on(self.entities.get("device_online")) is not False:
+        if self.on("device_online") is not False:
             self._offline_since = None
             return True
         self._offline_since = self._offline_since or now

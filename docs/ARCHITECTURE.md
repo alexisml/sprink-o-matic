@@ -56,6 +56,7 @@ flowchart LR
 | Module | Its one job |
 |---|---|
 | `model.py` | The settings tree (`Settings`, `Zone`, `Budget`, `TankSettings`, `Waits`, `Window`, …) and the enums `Mode`, `Care`. Plain data with generic defaults; anything house-specific has no default. |
+| `input_table.py` | Every input as data: entity domains, required or optional, how it is read (hourly statistic or current state), its age limit, its fallback. The form, the hourly statistics and the age checks come from it. |
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
 | `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering (with overspray). |
@@ -75,13 +76,13 @@ flowchart LR
 |---|---|
 | `__init__.py` | Set up and unload the entry; create the `Runtime`. |
 | `runtime.py` | Owns the `State`. Runs the timers, calls the core, saves the state, fires the update signal and writes the logbook. Holds no rules of its own. |
-| `inputs.py` | Reads entities into the night's `Snapshot` (including a 10-minute wind mean and a 5-minute offline debounce) and calls `weather.get_forecasts`. That is its only service call. |
+| `inputs.py` | Reads entities by their input-table key, treating one past its age limit as unavailable, into the night's `Snapshot` (including a 10-minute wind mean and a 5-minute offline debounce) and calls `weather.get_forecasts`. That is its only service call. |
 | `actuator.py` | The only code that may move a valve. Refuses unless Live is the mode **and** is offered. In 0.6.0 it raises `NotImplementedError` past the gate. |
 | `notifier.py` | The only code that may send. Same gate; not implemented past it. |
 | `config_flow.py` | Setup and options: the settings as one object (prefilled from an optional defaults file if present), then the entity map. |
 | `sensor.py`, `select.py`, `switch.py`, `button.py`, `binary_sensor.py`, `entity.py` | The entities: one spec table each, English ids, translated names. |
 | `diagnostics.py` | Options + state dump. |
-| `const.py` | Domain, version, offered modes, the entity-map schema. |
+| `const.py` | Domain, version, offered modes, timings. |
 
 ## Data flow
 

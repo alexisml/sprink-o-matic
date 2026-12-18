@@ -22,29 +22,3 @@ HOURLY_AT_MINUTE = 12      # the recorder has compiled the last hour's statistic
 CATCH_UP_DAYS_MAX = 30     # hours missed longer ago than this fill from the monthly normal
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
-
-# Entity map keys (config entry options["entities"]).
-GLOBAL_INPUTS: dict[str, dict] = {
-    # key: {domain(s), required, multiple}
-    "temperature": {"domain": "sensor", "required": True},
-    "humidity": {"domain": "sensor", "required": True},
-    "wind": {"domain": "sensor", "required": True},
-    "gust": {"domain": "sensor", "required": True},
-    "solar": {"domain": "sensor", "required": True},
-    "pressure": {"domain": "sensor"},
-    "rain_daily": {"domain": "sensor"},
-    "rain_rate": {"domain": "sensor"},
-    "raining": {"domain": "binary_sensor"},
-    "forecast": {"domain": "weather"},
-    "device_online": {"domain": "binary_sensor"},
-    "valve_stuck": {"domain": "binary_sensor"},
-    "daily_cap": {"domain": "binary_sensor", "multiple": True},
-    "device_limit": {"domain": "number"},
-    "pause_while_on": {"domain": ["light", "switch", "binary_sensor", "input_boolean"], "multiple": True},
-    "wait_while_on": {"domain": ["light", "switch", "binary_sensor", "input_boolean"], "multiple": True},
-}
-ZONE_INPUTS: dict[str, dict] = {
-    "valve": {"domain": "switch", "required": True},
-    "last_run_minutes": {"domain": "sensor"},
-    "soil": {"domain": "sensor"},
-}

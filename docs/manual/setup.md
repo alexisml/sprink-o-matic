@@ -212,23 +212,25 @@ A pass must end 2 minutes before the window does; a pass that would run later is
 
 ## Step 2: Inputs
 
-The entities it reads. **Nothing here is ever switched or written.**
+The entities it reads. **Nothing here is ever switched or written.** Each field's help text in the form says whether it is required and what happens without it.
+
+Some inputs are read as they are now, every minute. Those have an **age limit**: one that has not reported for longer counts as unavailable, the same as when Home Assistant shows it unavailable, and the same fallback applies. Hourly figures come from the recorder's statistics, where a missing hour is already a gap, so they have none.
 
 | Field | Entity type | Needed | What it does |
 |---|---|---|---|
 | Temperature | sensor | Yes | Hourly balance. |
 | Humidity | sensor | Yes | Hourly balance. |
-| Wind speed | sensor | Yes | Hourly balance, and the wind wait (10-minute mean). |
-| Wind gust | sensor | Yes | The wind wait. |
+| Wind speed | sensor | Yes | Hourly balance, and the wind wait (10-minute mean). Age limit 15 minutes: silent longer, it counts as windy and the night waits. |
+| Wind gust | sensor | Yes | The wind wait. Age limit 15 minutes, as wind speed. |
 | Solar radiation | sensor | Yes | Hourly balance. An hour without a solar figure counts as dark. |
 | Pressure | sensor | No | Hourly balance. Without it, worked out from `site.elevation_m`. |
 | Rain today (daily total) | sensor | One of the two rain fields, in practice | The hour's rain is the hour's increase. |
 | Rain rate | sensor | | Used when there is no daily total: the hour's mean mm/h is the hour's rain. |
-| Raining now | binary_sensor | No | The night waits while it is on ([F-036](../features/passes-and-safety.md#f-036-raining-now)). |
+| Raining now | binary_sensor | No | The night waits while it is on ([F-036](../features/passes-and-safety.md#f-036-raining-now)). Age limit 60 minutes; unknown is not a wait. |
 | Weather forecast | weather | No | Rain in the next 48 hours, from the hourly forecast, each hour weighted by its chance of rain. |
-| Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). Unknown or unavailable counts as online. |
-| A valve didn't close | binary_sensor | No | On stops the night. Unknown or unavailable counts as off. |
-| Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown or unavailable counts as off. |
+| Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). Unknown, unavailable or silent for 15 minutes counts as online. |
+| A valve didn't close | binary_sensor | No | On stops the night. Unknown, unavailable or silent for 15 minutes counts as off. |
+| Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown, unavailable or silent for 15 minutes counts as off. |
 | Controller's run limit (minutes) | number | Yes, to run a night | The longest single run the controller allows. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
@@ -243,7 +245,7 @@ One page per zone, in the order of your settings.
 |---|---|---|---|
 | Valve | switch | Yes | On while the zone's valve is open. Every run is booked when it turns off, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)). |
 | Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
-| Soil moisture | sensor | No | Compared with the zone's `wet_mark`. |
+| Soil moisture | sensor | No | Compared with the zone's `wet_mark`. Age limit 3 hours: silent longer, the soil check passes. |
 
 Removing a zone from the settings removes its entities from this list too.
 
