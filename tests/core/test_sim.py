@@ -1,0 +1,225 @@
+"""The simulator: the same core as the integration, driven over many days on recorded or made-up weather."""
+import dataclasses
+import datetime as dt
+import random
+import time
+import zoneinfo
+
+import pytest
+from sprink_o_matic.core import budget, sim, tariff
+from sprink_o_matic.core import night as night_mod
+from sprink_o_matic.core import state as S
+from sprink_o_matic.core.model import Mode
+
+TZ = dt.timezone(dt.timedelta(hours=-3))
+H = dt.timedelta(hours=1)
+
+
+@pytest.fixture
+def settings(settings):
+    """The shared made-up settings with a float that refills the tank, so nights aren't all tank waits."""
+    return dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, float_band_l=250, fill_lpm=40))
+
+
+def weather(first: dt.date, days: int, tz=TZ, *, rain=lambda _h: 0.0, wind=10.0, drop=()) -> list[S.Hour]:
+    """Made-up summer hours from 30 days before `first` (the spin-up) to the end; hours in `drop` are missing."""
+    start = dt.datetime.combine(first, dt.time(), tz).astimezone(dt.UTC) - dt.timedelta(days=31)
+    rows = []
+    for i in range((days + 32) * 24):
+        h = start + i * H
+        if h in drop:
+            continue
+        local = h.astimezone(tz).hour
+        rows.append(S.Hour(h, t_c=28.0, rh_pct=45.0, wind_kmh=wind, p_kpa=101.0,
+                           solar_wm2=800.0 if 7 <= local <= 18 else 0.0, rain_mm=rain(h)))
+    return rows
+
+
+def inputs(rows, tz=TZ, forecast=sim.no_forecast):
+    return sim.Inputs(hours=tuple(rows), minute=sim.minutes_from_hours(rows), forecast=forecast,
+                      sunrise=lambda d: dt.datetime.combine(d, dt.time(6, 30), tz))
+
+
+def run(settings, first, days, rows=None, tz=TZ, **kw):
+    rows = weather(first, days, tz) if rows is None else rows
+    return sim.run(settings, inputs(rows, tz), first=first, days=days, tz=tz, **kw)
+
+
+FIRST = dt.date(2026, 1, 10)
+
+
+# ---- what a run gives ----------------------------------------------------------------------------
+
+def test_a_dry_summer_waters_and_the_water_counts(settings):
+    r = run(settings, FIRST, 10)
+    assert [d.date for d in r.days] == [FIRST + dt.timedelta(days=i) for i in range(10)]
+    watered = [d for d in r.days if sum(d.litres.values()) > 0]
+    assert watered, "a hot dry spell must water"
+    assert r.totals.cost > 0 and r.totals.litres == {
+        z: sum(d.litres.get(z, 0.0) for d in r.days) for z in ("lawn", "verge")}
+    runs = [x for x in r.state.runs if x.source == "sim"]
+    assert sum(x.litres for x in runs) == pytest.approx(sum(r.totals.litres.values()))
+    first = watered[0]
+    assert first.night.verdicts and first.night.passes and first.night.stopped is None
+
+
+def test_as_live_credits_the_dryness_and_a_dry_run_does_not(settings):
+    live = run(settings, FIRST, 10)
+    dry = run(settings, FIRST, 10, accounting=sim.Accounting.DRY_RUN)
+    assert sum(live.totals.litres.values()) > 0 and sum(dry.totals.litres.values()) > 0
+    assert dry.totals.cost == 0 and all(x.source == "dry_run" for x in dry.state.runs)
+    assert sum(d.deficits_mm["lawn"] for d in live.days) < sum(d.deficits_mm["lawn"] for d in dry.days)
+
+
+def test_each_night_says_why(settings):
+    r = run(settings, FIRST, 3)
+    night = r.days[0].night
+    assert set(night.verdicts) == {"lawn", "verge"} and night.reasons["lawn"] and night.trace.zones["lawn"]
+
+
+def test_days_past_the_mark_are_counted(settings):
+    calm_never = run(settings, FIRST, 4, rows=weather(FIRST, 4, wind=99.0))     # always windy: never waters
+    assert sum(calm_never.totals.litres.values()) == 0
+    assert calm_never.totals.days_past_due["lawn"] >= 1
+    assert all(d.night.waits_min.get("wind") for d in calm_never.days if d.night.short_l)
+
+
+def test_start_from_a_given_state(settings):
+    start = dataclasses.replace(sim.start(settings, FIRST, TZ), deficits={"lawn": 30.0, "verge": 30.0})
+    r = sim.run(settings, inputs(weather(FIRST, 1)), first=FIRST, days=1, tz=TZ, state=start)
+    assert sum(r.days[0].litres.values()) > 0
+
+
+def test_no_days_is_no_result_and_backwards_is_refused(settings):
+    assert run(settings, FIRST, 0).days == ()
+    with pytest.raises(ValueError):
+        run(settings, FIRST, -1)
+
+
+# ---- gaps are shown, not papered over -----------------------------------------------------------------
+
+def test_input_gaps_are_reported_per_day(settings):
+    day = dt.datetime.combine(FIRST + dt.timedelta(days=1), dt.time(), TZ).astimezone(dt.UTC)
+    rows = weather(FIRST, 3, drop={day + i * H for i in range(5)})
+    rows = [dataclasses.replace(h, solar_wm2=None) if day + 10 * H <= h.start < day + 12 * H else h for h in rows]
+    r = run(settings, FIRST, 3, rows=rows)
+    g = r.days[1].gaps
+    assert (g.missing, g.et0_filled, g.rain_unknown, g.solar_missing) == (5, 5, 5, 7)
+    assert r.days[0].gaps == r.days[2].gaps == sim.Gaps()
+
+
+def test_no_weather_at_all_waits_for_wind_and_says_so(settings):
+    r = run(settings, FIRST, 2, rows=[])
+    assert all(d.gaps.missing == 24 for d in r.days)
+    assert sum(r.totals.litres.values()) == 0
+    assert all(d.night is None or not d.night.delivered_l for d in r.days)
+
+
+def test_gust_from_the_hour_is_an_estimate(settings):
+    rows = weather(FIRST, 1)
+    m = sim.minutes_from_hours(rows)(rows[-5].start + dt.timedelta(minutes=17))
+    assert m == sim.Minute(wind_mean_kmh=10.0, gust_kmh=10.0, raining=False)
+    assert sim.minutes_from_hours([])(rows[0].start) == sim.Minute()
+
+
+def test_a_rainy_hour_is_raining_every_minute(settings):
+    rows = weather(FIRST, 1, rain=lambda h: 1.0 if h.astimezone(TZ).hour == 1 else 0.0)
+    at = dt.datetime.combine(FIRST, dt.time(1, 40), TZ)
+    assert sim.minutes_from_hours(rows)(at).raining is True
+
+
+def test_perfect_forecast_reads_the_rain_ahead():
+    t0 = dt.datetime(2026, 1, 10, tzinfo=dt.UTC)
+    rows = [S.Hour(t0 + i * H, rain_mm=1.0 if i == 3 else 0.0) for i in range(60)]
+    f = sim.perfect_forecast(rows)
+    assert f(t0) == pytest.approx(1.0) and f(t0 + 40 * H) is None          # not 48 h of rows ahead: no forecast
+
+
+# ---- the same clock as Home Assistant ---------------------------------------------------------------
+
+def test_the_day_runs_in_home_assistants_order():
+    tz = TZ
+    ev = list(sim.events(dt.datetime(2026, 1, 10, tzinfo=tz), dt.datetime(2026, 1, 11, tzinfo=tz),
+                         dt.time(0, 5)))
+    kinds = [k for _, k in ev]
+    assert kinds.count(sim.Event.MINUTE) == 1440 and kinds.count(sim.Event.HOURLY) == 24
+    assert kinds.count(sim.Event.NEW_DAY) == 1 and kinds.count(sim.Event.WINDOW) == 1
+    assert [t for t, _ in ev] == sorted(t for t, _ in ev)
+    first = [(t.astimezone(tz).time(), k) for t, k in ev[:2]]
+    assert first == [(dt.time(0, 0, 10), sim.Event.NEW_DAY), (dt.time(0, 0, 30), sim.Event.MINUTE)]
+
+
+def test_a_skipped_midnight_skips_the_night_as_home_assistant_does(settings):
+    """Clocks jump from 00:00 to 01:00: 00:05 doesn't exist that day, so the window doesn't open (nor does
+    the new day at 00:00:10). Home Assistant's time triggers skip such times too."""
+    tz = zoneinfo.ZoneInfo("America/Santiago")
+    first = dt.date(2026, 9, 4)                     # the jump is on 6 September 2026
+    r = run(settings, first, 4, rows=weather(first, 4, tz), tz=tz, state=dataclasses.replace(
+        sim.start(settings, first, tz), deficits={"lawn": 40.0, "verge": 40.0}))
+    by = {d.date: d for d in r.days}
+    assert by[dt.date(2026, 9, 6)].night is None
+    assert by[dt.date(2026, 9, 5)].night is not None and by[dt.date(2026, 9, 7)].night is not None
+
+
+def test_a_repeated_hour_runs_twice_and_nothing_breaks(settings):
+    tz = zoneinfo.ZoneInfo("America/Santiago")
+    ev = list(sim.events(dt.datetime(2026, 4, 4, tzinfo=tz), dt.datetime(2026, 4, 5, tzinfo=tz), dt.time(0, 5)))
+    assert [k for _, k in ev].count(sim.Event.MINUTE) == 1500 and [k for _, k in ev].count(sim.Event.HOURLY) == 25
+    first = dt.date(2026, 4, 3)
+    r = run(settings, first, 3, rows=weather(first, 3, tz), tz=tz)
+    assert [d.date for d in r.days] == [first + dt.timedelta(days=i) for i in range(3)]
+
+
+def test_the_year_turns(settings):
+    first = dt.date(2026, 12, 25)
+    r = run(settings, first, 12)
+    assert r.days[-1].date == dt.date(2027, 1, 5)
+    assert [m.start for m in r.state.closed][-1:] == [dt.date(2026, 12, 1)]
+
+
+# ---- properties over random weather -------------------------------------------------------------------
+
+@pytest.mark.parametrize("seed", range(6))
+def test_properties_hold_on_random_weather(settings, seed):
+    rnd = random.Random(seed)
+    first = dt.date(2026, 1, 1) + dt.timedelta(days=rnd.randrange(365))
+    days = rnd.randrange(5, 25)
+    wet = {d: rnd.random() < 0.25 for d in range(-40, days + 2)}
+    rows = weather(first, days, wind=rnd.choice([3.0, 10.0, 18.0, 30.0]),
+                   rain=lambda h: rnd.choice([0.5, 2.0, 8.0]) if wet[(h.date() - first).days] and rnd.random() < .2
+                   else 0.0)
+    rows = [h for h in rows if rnd.random() > 0.05]                  # some hours missing
+    r = run(settings, first, days, rows=rows, state=dataclasses.replace(
+        sim.start(settings, first, TZ), deficits={z.key: rnd.uniform(-5, 60) for z in settings.zones}))
+    assert len(r.days) == days                                      # always ends, one result a day
+    booked = [x for x in r.state.runs if x.source == "sim"]
+    passes = [p for d in r.days if d.night for p in d.night.passes]
+    # water is conserved: what the nights delivered is what was booked, pass by pass
+    assert sum(x.litres for x in booked) == pytest.approx(sum(p.litres for p in passes))
+    assert sum(r.totals.litres.values()) == pytest.approx(sum(p.litres for p in passes))
+    # money is conserved: the days' costs add up to the tariff on each billing month's irrigation
+    house = settings.budget.expected_house_m3
+    months = {budget.billing_month(x.when.date(), settings.budget.reading_day)[0] for x in booked}
+    bill = sum(tariff.extra(house + (m3 := sum(x.litres for x in booked if budget.billing_month(
+        x.when.date(), settings.budget.reading_day)[0] == m) / 1000), m3, settings.tariff) for m in months)
+    assert r.totals.cost == pytest.approx(bill) and all(d.cost >= 0 for d in r.days)
+    # never past a limit: the run maximum, the window, the zone's clamp
+    for d in r.days:
+        if d.night is None:
+            continue
+        start, end = night_mod.window(d.date, settings.window, TZ, dt.datetime.combine(d.date, dt.time(6, 30), TZ))
+        for p in d.night.passes:
+            assert p.minutes <= settings.waits.block_max_min
+            assert start <= p.start and p.start + dt.timedelta(minutes=p.minutes) <= end
+        for z in settings.zones:
+            assert -z.surplus_mm <= d.deficits_mm[z.key] <= z.cap_mm
+
+
+def test_a_year_runs_in_seconds(settings):
+    first = dt.date(2026, 1, 1)
+    rows = weather(first, 365, rain=lambda h: 6.0 if h.day % 9 == 0 and h.hour == 20 else 0.0)
+    t = time.perf_counter()
+    r = run(settings, first, 365, rows=rows)
+    assert len(r.days) == 365 and time.perf_counter() - t < 60
+    assert len(r.state.nights) <= S.NIGHTS_KEPT and r.state.mode is Mode.DRY_RUN     # the store's bounds hold
+    assert all(d.night for d in r.days) and sum(r.totals.litres.values()) > 0
