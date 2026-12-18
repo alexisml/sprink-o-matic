@@ -1,6 +1,7 @@
 """The recorder's hourly statistics for the station inputs: the one read the runtime and the simulator share.
 
-`values` reads; `hour_rows` (from the core) lays them out an hour a row."""
+`values` reads; `hour_rows` (from the core) lays them out an hour a row. `gusts` reads the gust entity's
+hourly maximum, which only the simulator uses (C-4). Nothing here can move a valve or send a message."""
 from __future__ import annotations
 
 import datetime as dt
@@ -12,7 +13,9 @@ from homeassistant.core import HomeAssistant
 from .core import hourly, input_table
 from .core.hourly import Values, hour_rows
 
-__all__ = ["Values", "hour_rows", "values"]
+__all__ = ["Values", "gusts", "hour_rows", "values"]
+
+GUST_UNITS = {"speed": "km/h"}
 
 
 async def values(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime) -> Values:
@@ -33,3 +36,15 @@ async def values(hass: HomeAssistant, entities: dict, first: dt.datetime, last: 
     unit_of = {key: (st.attributes.get("unit_of_measurement") if (st := hass.states.get(entities[key])) else None)
                for key in raw}
     return hourly.values(raw, unit_of)
+
+
+async def gusts(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime
+                ) -> dict[dt.datetime, float]:
+    """The gust entity's hourly maximum from `first` to `last` (inclusive), in km/h, by the hour's start;
+    empty with no gust input or none kept."""
+    if not (entity := entities.get("gust")):
+        return {}
+    got = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, first, last + dt.timedelta(hours=1), {entity}, "hour", GUST_UNITS, {"max"})
+    return {dt.datetime.fromtimestamp(r["start"], dt.UTC): r["max"] for r in got.get(entity, [])
+            if r.get("max") is not None}

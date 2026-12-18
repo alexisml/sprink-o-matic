@@ -61,3 +61,46 @@ def test_every_input_has_a_label_and_a_help_text_in_every_language():
                 assert set(s["data"]) == keys, (f.name, flow, step)
                 assert set(s["data_description"]) == keys, (f.name, flow, step)
                 assert all(v.strip() for v in s["data_description"].values()), (f.name, flow, step)
+
+
+def test_the_simulator_cannot_reach_a_valve_or_send():
+    """F-217: simulate.py and history.py import nothing that moves a valve or sends, not even through
+    another module (the runtime imports the actuator). Checked in a fresh interpreter."""
+    import subprocess
+    import sys
+    code = ("import sys; import custom_components.sprink_o_matic.simulate, custom_components.sprink_o_matic.history;"
+            "print(sorted(m for m in sys.modules if m.startswith('custom_components.sprink_o_matic.')"
+            " and m.rsplit('.', 1)[-1] in ('actuator', 'notifier', 'runtime')))")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "[]"
+
+
+def test_the_action_and_its_errors_read_in_every_language():
+    import yaml
+    fields = set(yaml.safe_load((CODE / "services.yaml").read_text())["simulate"]["fields"])
+    raised = set(re.findall(r'_(?:invalid|failed)\("(\w+)"', (CODE / "simulate.py").read_text()))
+    en = json.loads((CODE / "strings.json").read_text())
+    for f in [CODE / "strings.json"] + [CODE / "translations" / f"{lang}.json" for lang in ("en", "es", "es-419")]:
+        doc = json.loads(f.read_text())
+        assert set(doc["services"]["simulate"]["fields"]) == fields, f.name
+        assert set(doc["exceptions"]) >= raised, f.name
+        for k, v in doc["exceptions"].items():
+            blanks = re.compile(r"{(\w+)}")
+            assert set(blanks.findall(v["message"])) == set(blanks.findall(en["exceptions"][k]["message"])), k
+
+
+def test_only_history_reads_the_recorders_statistics():
+    """One reader of the station's past (history.py) for the runtime and the simulator, so they can't drift."""
+    pkg = pathlib.Path(__file__).parent.parent / "custom_components" / "sprink_o_matic"
+    readers = sorted(p.name for p in pkg.rglob("*.py") if "statistics_during_period" in p.read_text())
+    assert readers == ["history.py"]
+
+
+def test_the_days_timings_are_defined_once():
+    """The hourly balance's minute, the minute step's second and the new day's time live in core/clock.py;
+    the runtime schedules by them and the simulator replays by them (a second copy could drift)."""
+    pkg = pathlib.Path(__file__).parent.parent / "custom_components" / "sprink_o_matic"
+    found = sorted(f"{p.relative_to(pkg)}: {m.group(0).strip()}" for p in pkg.rglob("*.py")
+                   for m in re.finditer(r"^(HOURLY_AT_MINUTE|MINUTE_AT_SECOND|NEW_DAY_AT|NEW_DAY|MINUTE_AT) *=.*$"
+                                        r"|time_change\(.*second=[1-9]|time\(0, 0, 10\)", p.read_text(), re.M))
+    assert [f.split(":")[0] for f in found] == ["core/clock.py"] * 3, found

@@ -54,6 +54,11 @@ def short_tank(_world: World, options):
     options["settings"]["tank"]["fill_lpm"] = 4
 
 
+def weather(night) -> tuple:
+    """The night's weather step: its words and every input, the rain's source included."""
+    return tuple((s.text, s.inputs) for s in night.trace.inputs if s.check == "weather")
+
+
 def no_rain(inputs: sim.Inputs) -> sim.Inputs:
     return dataclasses.replace(inputs, hours=tuple(dataclasses.replace(h, rain_mm=0.0) for h in inputs.hours))
 
@@ -117,5 +122,7 @@ async def test_nights_give_the_same_passes_in_both(hass: HomeAssistant, world: W
             (ha.verdicts, ha.reasons, ha.delivered_l, ha.short_l, ha.waits_min, ha.stopped)
     zones = lambda n: {k: [s.inputs for s in v] for k, v in n.trace.zones.items()}           # noqa: E731
     assert zones(r.days[-1].night) == zones(world.rt.state.nights[-1])   # the same inputs at the last decision
+    assert weather(r.days[-1].night) == weather(world.rt.state.nights[-1])     # and the whole weather step
+    assert weather(r.days[-1].night)                                           # (only the last night keeps it)
     assert [to_second(x) for x in r.state.runs] == [to_second(x) for x in world.rt.state.runs]
     assert r.state.deficits == world.rt.state.deficits and r.state.last_hour == world.rt.state.last_hour

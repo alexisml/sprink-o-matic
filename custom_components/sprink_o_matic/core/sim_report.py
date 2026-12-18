@@ -1,0 +1,198 @@
+"""The simulator's report: what a run says, as plain data for the action, the sensor and the panel.
+
+Pure. `build` turns a `sim.Result` and the request that made it into a `Report` that codec dumps to
+JSON and loads back. It adds up the run, sets it beside what the live ledger booked in the same days,
+and says what the run assumed and where the station's data was missing, never papering over a gap.
+"""
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import typing
+from dataclasses import dataclass, field, fields
+
+from . import budget, sim
+from . import fields as F
+from . import state as S
+from .budget import Run
+from .messages import Message
+from .model import Settings
+
+
+@dataclass(frozen=True)
+class Request:
+    """What was asked for; echoed in the report."""
+
+    start: dt.date
+    days: int
+    settings: dict[str, typing.Any] = field(default_factory=dict)   # dotted path -> value, for this run
+    care: str | None = None                  # None: the current care
+    accounting: sim.Accounting = sim.Accounting.AS_IF_WATERED   # never a valve either way (S-1)
+    forecast: str = "none"                   # 'none' | 'perfect'      (S-4)
+    start_from: str = "fresh"                # 'fresh': a new install at `start`  (C-1)
+    gust: str = "estimated"                  # 'estimated' (the hour's mean wind) | 'recorded'  (S-2, C-4)
+    traces: bool = False
+
+
+@dataclass(frozen=True)
+class Totals:
+    litres: dict[str, float]
+    cost: float
+    days_past_due: dict[str, int]
+    nights_watered: int
+    stops: dict[str, int]                    # nights stopped early, by reason
+
+
+@dataclass(frozen=True)
+class Real:
+    """What the integration's ledger holds for the same days. Watered runs (manual and program ones
+    included) count in litres and cost; dry-run bookings were on paper and are kept apart."""
+
+    kind: str                                # 'watered' | 'dry_run' | 'mixed' | 'none'
+    litres: dict[str, float]
+    cost: float
+    days_watered: int
+    dry_run_l: dict[str, float]
+
+
+@dataclass(frozen=True)
+class Gaps:
+    """The station hours missing or lacking a value over the run, and the days that had any."""
+
+    missing: int = 0
+    et0_filled: int = 0
+    rain_unknown: int = 0
+    solar_missing: int = 0
+    days: tuple[dt.date, ...] = ()
+    months: dict[str, sim.Gaps] = field(default_factory=dict)     # 'YYYY-MM' -> that month's
+
+
+@dataclass(frozen=True)
+class Row:
+    date: dt.date
+    deficits_mm: dict[str, float]
+    past_due: tuple[str, ...]
+    litres: dict[str, float]
+    cost: float
+    verdicts: dict[str, str]
+    waits_min: dict[str, int]
+    stopped: str | None
+    gaps: sim.Gaps
+    trace: dict[str, typing.Any] | None = None
+
+
+@dataclass(frozen=True)
+class Report:
+    as_of: dt.datetime
+    request: Request
+    settings_changed: tuple[str, ...]        # the setting paths the request changed
+    period: tuple[dt.date, dt.date, int]     # first, last, days
+    spin_up_from: dt.date | None             # a fresh start: the balance runs from here before `first`
+    totals: Totals
+    real: Real | None                        # None: the ledger wasn't given
+    gaps: Gaps
+    notes: tuple[str, ...]                   # what the run assumed; keys the HA layer translates
+    days: tuple[Row, ...]
+
+
+
+
+# ---- settings overrides ---------------------------------------------------------------------
+
+def changed(base: dict, paths: dict[str, typing.Any]) -> tuple[str, ...]:
+    """The override paths whose value differs from `base`'s, as the settings table parses them (fields.py);
+    None removes a value. The overrides themselves are set and checked by `fields.override`."""
+    def value(path: str, raw):
+        return None if raw is None else F.parse(F.field(path), raw)
+
+    def stored(path: str):
+        f = F.field(path)
+        return F.get(base, f.path, path.split(".")[1] if f.per_zone else None)
+
+    return tuple(sorted(p for p, raw in paths.items() if value(p, raw) != value(p, stored(p))))
+
+
+# ---- the report -----------------------------------------------------------------------------
+
+def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt.datetime,
+          base: dict | None = None, real_runs: tuple[Run, ...] | None = None) -> Report:
+    """The report of `result`. `settings` are the entry's own (they price the real ledger), `base` their
+    settings (to name what the request changed), `real_runs` the live ledger."""
+    days = result.days
+    first, last = (days[0].date, days[-1].date) if days else (request.start, request.start)
+    t = result.totals
+    stops: dict[str, int] = {}
+    for d in days:
+        if d.night and d.night.stopped:
+            stops[d.night.stopped] = stops.get(d.night.stopped, 0) + 1
+    totals = Totals(t.litres, t.cost, t.days_past_due, sum(1 for d in days if sum(d.litres.values()) > 0), stops)
+    gappy = [d for d in days if d.gaps != sim.Gaps()]
+    months: dict[str, list[sim.Gaps]] = {}
+    for d in gappy:
+        months.setdefault(f"{d.date:%Y-%m}", []).append(d.gaps)
+    gaps = Gaps(*_sum([d.gaps for d in days]), days=tuple(d.date for d in gappy),
+                months={k: sim.Gaps(*_sum(v)) for k, v in months.items()})
+    real = None if real_runs is None else _real(real_runs, first, last, settings)
+    fresh = request.start_from == "fresh"
+    names = changed(base, request.settings) if base is not None else tuple(sorted(request.settings))
+    return Report(as_of, request, names, (first, last, len(days)),
+                  first - dt.timedelta(days=S.SPIN_UP_DAYS) if fresh else None, totals, real, gaps,
+                  _notes(request, gaps, real), tuple(_row(d, request.traces) for d in days))
+
+
+def response(report: Report) -> Report:
+    """The report for an action's response, which scripts and automation traces keep: no night traces
+    (they stay in the stored report, for the panel)."""
+    return dataclasses.replace(report, days=tuple(dataclasses.replace(d, trace=None) for d in report.days))
+
+
+def _sum(gaps: list[sim.Gaps]) -> list[int]:
+    return [sum(getattr(g, f.name) for g in gaps) for f in fields(sim.Gaps)]
+
+
+def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settings) -> Real:
+    ordered = sorted((r for r in runs if r.litres), key=lambda r: r.when)
+    litres: dict[str, float] = {}
+    dry: dict[str, float] = {}
+    cost, dates = 0.0, set()
+    for i, r in enumerate(ordered):
+        if not first <= r.when.date() <= last:
+            continue
+        if not r.real:
+            dry[r.zone] = dry.get(r.zone, 0.0) + r.litres
+            continue
+        litres[r.zone] = litres.get(r.zone, 0.0) + r.litres
+        cost += budget.booking_cost(ordered[:i], r, settings)
+        dates.add(r.when.date())
+    kind = ("mixed" if litres and dry else "watered" if litres else "dry_run" if dry else "none")
+    return Real(kind, dict(sorted(litres.items())), cost, len(dates), dict(sorted(dry.items())))
+
+
+def _notes(request: Request, gaps: Gaps, real: Real | None) -> tuple[str, ...]:
+    """What the run assumed, so a replay isn't read as the past: keys the HA layer puts in words."""
+    notes = ["settings_now",                                   # today's settings and tariff, all the way back
+             "wind_hour_mean",                                 # short wind waits missed: it waters more
+             "cost_estimated",                                 # the house at its expected month, meter or not
+             f"gust_{request.gust}", f"forecast_{request.forecast}", f"start_{request.start_from}"]
+    if request.accounting is sim.Accounting.DRY_RUN:
+        notes.append("dry_run_books_nothing")
+    if gaps.days:
+        notes.append("station_gaps")
+    if gaps.solar_missing:
+        notes.append("solar_by_normal")
+    if real and real.kind in ("dry_run", "mixed"):
+        notes.append(f"ledger_{real.kind}")
+    return tuple(notes)
+
+
+def _row(d: sim.Day, traces: bool) -> Row:
+    n = d.night
+    return Row(d.date, d.deficits_mm, tuple(sorted(d.past_due)), d.litres, d.cost,
+               dict(n.verdicts) if n else {}, dict(n.waits_min) if n else {}, n.stopped if n else None, d.gaps,
+               n.trace.compact() if traces and n else None)
+
+
+def note_messages(report: Report) -> tuple[Message, ...]:
+    """The notes as sentences (messages `sim.note.<key>`), for the response and the sensor."""
+    params = {"start_fresh": {"spin_up_from": str(report.spin_up_from)}}
+    return tuple(Message(f"sim.note.{k}", params.get(k, {})) for k in report.notes)

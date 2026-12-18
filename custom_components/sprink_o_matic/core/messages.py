@@ -101,6 +101,24 @@ EN: dict[str, str] = {
     "and": " and ",
     "list": "; ",
     "comma": ", ",
+    "sim.note.settings_now": ("Today's settings and tariff are applied to every day of the period, not the ones in "
+        "force then."),
+    "sim.note.wind_hour_mean": ("The wind is the hour's mean every minute: short windy spells are missed, so the "
+        "replay waters more than a real night would."),
+    "sim.note.cost_estimated": "Costs are estimates: the house is taken at its expected month.",
+    "sim.note.gust_recorded": "Gusts are each hour's recorded maximum; an hour without one uses its mean wind.",
+    "sim.note.gust_estimated": "No gust history: each hour's mean wind stands in for the gust.",
+    "sim.note.forecast_none": "No forecast: rain ahead never holds a night, so the replay waters more than with one.",
+    "sim.note.forecast_perfect": ("A perfect forecast: the rain that fell is foreseen exactly, so the replay waters "
+        "less than with a real one."),
+    "sim.note.start_fresh": "Starts as a new install, its balance run from {spin_up_from}.",
+    "sim.note.dry_run_books_nothing": "Counted as a dry run: no night lowers the dryness, so every night waters again.",
+    "sim.note.station_gaps": "The station's history has gaps: see the days and months listed.",
+    "sim.note.solar_by_normal": "A missing solar reading by day takes the hour's evaporation from the month's "
+                                "normal; at night it is 0.",
+    "sim.note.ledger_dry_run": ("The integration was in dry run in this period: beside the replay is what a dry run "
+        "booked, not water used."),
+    "sim.note.ledger_mixed": "In this period the integration watered on some days and ran a dry run on others.",
 }
 
 

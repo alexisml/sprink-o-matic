@@ -1,0 +1,41 @@
+simulate:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sprink_o_matic
+    start:
+      selector:
+        date:
+    days:
+      default: 30
+      selector:
+        number:
+          min: 1
+          max: 400
+          mode: box
+    settings:
+      selector:
+        object:
+    care:
+      selector:
+        select:
+          translation_key: care
+          options: [strict, normal, relaxed, no_brakes, yolo]
+    accounting:
+      default: as_if_watered
+      selector:
+        select:
+          translation_key: accounting
+          options: [as_if_watered, dry_run]
+    forecast:
+      default: none
+      selector:
+        select:
+          translation_key: forecast
+          options: ["none", perfect]
+    traces:
+      default: false
+      selector:
+        boolean:

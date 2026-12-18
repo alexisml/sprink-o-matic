@@ -62,6 +62,16 @@ def month_use(runs: list[Run], start: dt.date, end: dt.date, metered_total_m3: f
     return MonthUse(used, metered_total_m3, estimated)
 
 
+def booking_cost(before: list[Run] | tuple[Run, ...], run: Run, settings: Settings) -> float:
+    """What `run` added to its billing month's bill, after the runs `before` it: the house at its
+    planned month, by the tariff. A dry run, or one without litres, adds nothing."""
+    if not run.real or not run.litres:
+        return 0.0
+    start, end = billing_month(run.when.date(), settings.budget.reading_day)
+    m3 = sum(month_use(list(before), start, end).irrigation_l.values()) / 1000
+    return tariff.added(settings.budget.expected_house_m3, m3, run.litres, settings.tariff)
+
+
 # ---- the billing month -----------------------------------------------------------
 
 def billing_month(day: dt.date, reading_day: int) -> tuple[dt.date, dt.date]:

@@ -63,12 +63,16 @@ class World:
         self.calls: list[tuple[str, str]] = []      # every service call (domain, service)
         self.log: list[str] = []                    # the logbook
         self.entry: MockConfigEntry | None = None
+        self.statistics_calls = 0
+        self.units: dict[str, str] = {}             # a sensor's unit, when it reports one
         hass.data[WORLD_KEY] = self                 # for the older tests' `minutes(hass, freezer, n)`
 
     # ---- what Home Assistant asks of the world ---------------------------------------------------
 
     def statistics(self, _hass, start, end, ids, _period, _units, types):
-        """The recorder's hourly statistics: one row per hour from the world's hourly values."""
+        """The recorder's hourly statistics: one row per hour from the world's hourly values, for each
+        entity asked (an entity without them is left out, as the recorder does), every type the value."""
+        self.statistics_calls += 1
         out = {}
         for entity in ids:
             rows, h = [], start
@@ -77,7 +81,8 @@ class World:
                 if v is not None:
                     rows.append({"start": h.timestamp()} | {kind: float(v) for kind in types})
                 h += dt.timedelta(hours=1)
-            out[entity] = rows
+            if rows:
+                out[entity] = rows
         return out
 
     async def _forecast(self, call):
@@ -92,7 +97,8 @@ class World:
         now = dt_util.now(self.tz)
         for e, v in self.sensors.items():
             x = _at(v, now)
-            self.hass.states.async_set(e, "unavailable" if x is None else str(x))
+            self.hass.states.async_set(e, "unavailable" if x is None else str(x),
+                                       {"unit_of_measurement": u} if (u := self.units.get(e)) else {})
 
     # ---- setting up --------------------------------------------------------------------------------
 
