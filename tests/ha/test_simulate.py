@@ -280,6 +280,80 @@ async def test_unloading_stops_a_running_simulation_and_one_runs_at_a_time(hass:
     assert err.value.translation_key == "sim_stopped" and not sims.lock.locked()
 
 
+def _held_read(monkeypatch) -> tuple[asyncio.Event, asyncio.Event]:
+    """The recorder's read held open: `reading` is set once the run is reading, and the read answers
+    only when `release` is set."""
+    reading, release = asyncio.Event(), asyncio.Event()
+    real = history.values
+
+    async def held(hass, *args):
+        reading.set()
+        await release.wait()
+        return await real(hass, *args)
+    monkeypatch.setattr(history, "values", held)
+    return reading, release
+
+
+async def _until(hass: HomeAssistant, done) -> None:
+    """Let the event loop and the executor turn until `done()`, at most 200 rounds."""
+    for _ in range(200):
+        if done():
+            return
+        await hass.async_add_executor_job(lambda: None)
+    raise AssertionError("never happened")
+
+
+async def test_unloading_while_the_recorder_is_read_stops_the_run(hass: HomeAssistant, world: World, options,
+                                                                  monkeypatch, hass_storage):
+    """The stop flag is set before the read: an unload during it stops the run, and nothing is kept."""
+    await world.install(options, at=AT)
+    sims = simulate.simulations(hass)
+    reading, release = _held_read(monkeypatch)
+    task = hass.async_create_task(simulate.async_simulate(hass, world.entry.entry_id, {"days": 3}))
+    await reading.wait()
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    release.set()
+    with pytest.raises(HomeAssistantError) as err:
+        await task
+    assert err.value.translation_key == "sim_stopped"
+    assert world.entry.entry_id not in sims.reports and simulate.store_key(world.entry.entry_id) not in hass_storage
+    assert not sims.lock.locked() and not sims.running
+
+
+async def test_removing_the_entry_while_the_recorder_is_read_leaves_no_report_behind(
+        hass: HomeAssistant, world: World, options, monkeypatch, hass_storage):
+    """A run whose entry is removed during the read ends stopped, and never writes the entry's store
+    afterwards (that file would outlive the entry)."""
+    await world.install(options, at=AT)
+    sims = simulate.simulations(hass)
+    entry_id = world.entry.entry_id
+    reading, release = _held_read(monkeypatch)
+    task = hass.async_create_task(simulate.async_simulate(hass, entry_id, {"days": 3}))
+    await reading.wait()
+    removing = hass.async_create_task(hass.config_entries.async_remove(entry_id))
+    await _until(hass, lambda: removing.done() or (entry_id in sims.running and sims.running[entry_id].is_set()))
+    release.set()
+    with pytest.raises(HomeAssistantError) as err:
+        await task
+    await removing
+    assert err.value.translation_key == "sim_stopped"
+    assert hass.config_entries.async_get_entry(entry_id) is None
+    assert simulate.store_key(entry_id) not in hass_storage and entry_id not in sims.reports
+
+
+async def test_the_deadline_counts_the_recorder_read_too(hass: HomeAssistant, world: World, options, monkeypatch):
+    """The 30 s limit starts before the read: a read that outlasts it ends the run as too long."""
+    await world.install(options, at=AT)
+    reading, release = _held_read(monkeypatch)
+    task = hass.async_create_task(act(hass, world, days=3))
+    await reading.wait()
+    async_fire_time_changed(hass, dt_util.utcnow() + dt.timedelta(seconds=simulate.DEADLINE_S + 1))
+    release.set()
+    with pytest.raises(HomeAssistantError) as err:
+        await task
+    assert err.value.translation_key == "sim_too_long"
+
+
 async def test_the_last_report_survives_a_restart_and_shows_in_diagnostics(hass: HomeAssistant, world: World,
                                                                            options, hass_ws_client):
     ws = await hass_ws_client(hass)                       # signed in before the clock moves to the install

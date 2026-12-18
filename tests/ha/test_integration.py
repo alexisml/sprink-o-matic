@@ -8,11 +8,12 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sprink_o_matic.const import DEFAULTS_FILE, DOMAIN
 
 from .conftest import ENTITIES
+from .harness import fire
 
 EXPECTED_IDS = {
     "select.sprink_o_matic_mode", "select.sprink_o_matic_budget_care",
@@ -86,8 +87,7 @@ async def test_a_valve_run_is_booked_estimated(hass: HomeAssistant, options, fre
     hass.states.async_set("switch.valve_1", "off")
     await hass.async_block_till_done()
     freezer.tick(dt.timedelta(seconds=6))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await fire(hass)
     water = hass.states.get("sensor.sprink_o_matic_zone_water_lawn")
     assert float(water.state) == 250 and water.attributes["estimated"] is True
 
@@ -130,8 +130,7 @@ async def test_it_calls_no_service_of_its_own(hass: HomeAssistant, options, free
         entry = await _setup(hass, options)
         for _ in range(3):
             freezer.tick(dt.timedelta(hours=1))
-            async_fire_time_changed(hass)
-            await hass.async_block_till_done()
+            await fire(hass)
     await hass.services.async_call("button", "press", {"entity_id": "button.sprink_o_matic_cut"}, blocking=True)
     assert [c for c in calls if c["domain"] not in ("button",)] == []
     assert await hass.config_entries.async_unload(entry.entry_id)

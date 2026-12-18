@@ -59,6 +59,14 @@ def _float(v) -> float | None:
     return None if v is None else float(v)
 
 
+async def fire(hass: HomeAssistant, *, background: bool = True) -> None:
+    """The timers due now fire, and this waits for the work they start. A time-pattern listener's job (the
+    hourly balance) runs as a background task, and the balance waits on the recorder's thread: wait for it
+    too (unless `background` is False), or a slow machine reads too early."""
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=background)
+
+
 class World:
     def __init__(self, hass: HomeAssistant, freezer) -> None:
         self.hass, self.freezer = hass, freezer
@@ -162,8 +170,11 @@ class World:
 
     # ---- time ----------------------------------------------------------------------------------------
 
-    async def minutes(self, n: int, each: Callable[[], Any] | None = None, station: bool = True) -> None:
-        """`n` minutes, one at a time; the station reports every minute unless `station` is False."""
+    async def minutes(self, n: int, each: Callable[[], Any] | None = None, station: bool = True,
+                      background: bool = True) -> None:
+        """`n` minutes, one at a time; the station reports every minute unless `station` is False. Each
+        step waits for the work it starts; with `background` False not for background tasks (a test
+        that holds the hourly balance open while the night steps)."""
         for _ in range(n):
             for half in (0, 1):                     # :00 and :30, so each timer fires at its own second
                 self.freezer.tick(dt.timedelta(seconds=30))
@@ -173,10 +184,7 @@ class World:
                     if dt_util.utcnow() >= at:
                         del self._timers[valve]
                         self.set(valve, "off")
-                async_fire_time_changed(self.hass)
-                # a time-pattern listener's job (the hourly balance) runs as a background task, and the
-                # balance waits on the recorder's thread: wait for it too, or a slow machine reads too early
-                await self.hass.async_block_till_done(wait_background_tasks=True)
+                await fire(self.hass, background=background)
             if each:
                 each()
 

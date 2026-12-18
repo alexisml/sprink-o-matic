@@ -4,9 +4,8 @@ import datetime as dt
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from .harness import World
+from .harness import World, fire
 
 
 async def _seconds(world: World, until: dt.time, every: int = 10) -> None:
@@ -17,8 +16,7 @@ async def _seconds(world: World, until: dt.time, every: int = 10) -> None:
         world.freezer.tick(dt.timedelta(seconds=every))
         if dt_util.now(world.tz).second < every:
             world.report()
-        async_fire_time_changed(world.hass)
-        await world.hass.async_block_till_done()
+        await fire(world.hass)
 
 
 def _blocks(options, **waits):

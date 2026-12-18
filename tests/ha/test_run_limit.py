@@ -6,11 +6,12 @@ import datetime as dt
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sprink_o_matic.const import DOMAIN
 
 from .conftest import ENTITIES
+from .harness import fire
 
 
 async def _setup(hass, options, minor_version=1):
@@ -53,8 +54,7 @@ async def test_a_controller_that_never_reports_leaves_the_default(hass: HomeAssi
     entry = await _setup(hass, earlier)
     hass.states.async_set("number.limit", "unavailable")
     freezer.tick(dt.timedelta(minutes=16))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await fire(hass)
     assert _block_max(entry) == (15, 15) and entry.minor_version == 2
 
 
@@ -110,8 +110,7 @@ async def test_a_limit_that_stays_0_leaves_the_default(hass: HomeAssistant, earl
     hass.states.async_set("number.limit", "0")
     entry = await _setup(hass, earlier)
     freezer.tick(dt.timedelta(minutes=16))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await fire(hass)
     assert _block_max(entry) == (15, 15) and entry.minor_version == 2
 
 
