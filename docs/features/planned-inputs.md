@@ -132,7 +132,7 @@ zones:
 - **Settings:** `site` becomes optional; each of `latitude`, `longitude` and `elevation_m` defaults to Home Assistant's.
 - **Shows in:** the trace's `balance` step gives the site used and its source; the options form shows it.
 - **Size (estimate):** about 30 lines; 5 tests (empty site, partial site, given site, the distance warning, the dump showing the source).
-- **Decided (D-42):** Q-40 accepted as proposed: `site` stays an optional override, defaulting to Home Assistant's home location. Not built.
+- **Built (not released):** `fields.resolve` fills each site value left out from Home Assistant's location, in the runtime and the flows; the site form shows the values in use and their source, and warns once past 10 km (`fields.site_far`). Not built: the trace's `balance` step doesn't name the source yet. Tests: `core/test_fields.py::test_the_site_defaults_to_home_assistants_location`, `::test_a_site_far_from_home_is_flagged`; `ha/test_forms.py::test_the_site_left_empty_is_home_assistants`, `::test_a_site_far_from_home_is_said_once_then_kept`, `::test_a_new_entry_by_forms`.
 
 ### F-223 Every input says whether it is needed, and what happens without it (decided in part, D-42)
 - **Want:** I want each input field to say whether it is required, and, if it is optional, what Sprink-O-Matic does without it.
@@ -216,7 +216,7 @@ zones:
   - When the settings rename a zone key, then the step asks whether it is the same zone with a new key (keep its deficit, water and memory) or a new zone.
   - When a zone is removed, then its stored state is dropped after saving, and its entities are removed (as today for the zone's inputs).
 - **Size (estimate):** about 50 lines; 6 tests (clear an optional input, rename a key both ways, remove a zone, add a zone).
-- **Owner's decision:** none; this fixes behaviour nobody chose.
+- **Built in part (not released):** a cleared optional input is removed (`ha/test_forms.py::test_a_cleared_optional_input_is_removed`); the forms don't edit a zone's key, so a rename can't happen there (the YAML step still can); a removed zone's inputs go with it. Not built: the rename question in the YAML step, and dropping a removed zone's stored state.
 
 ### F-226 Every setting has a form field (decided, D-42)
 - **Want:** I want to set everything through normal form fields, not by writing YAML.
@@ -236,7 +236,8 @@ zones:
   - When I want to paste or copy all settings, then an "Advanced: edit as YAML" step keeps today's editor, with the same checks.
   - The prefill file stays, for first setup.
 - **Size (estimate):** the largest of these: about 350 lines (one schema per group, the zone list, the tariff rows, the checks) and translated labels and help texts for about 60 fields in three languages; 25 tests (each group's round trip, each check, YAML and forms agreeing).
-- **Decided (D-42):** Q-46 accepted as proposed: a menu per group, with YAML kept as an advanced step. Not built.
+- **Decided (D-42):** Q-46 accepted as proposed: a menu per group, with YAML kept as an advanced step.
+- **Built (not released):** `core/fields.py` holds every setting as one table (path, group, kind, range, unit, required, the D-50 override mark; defaults read from the model). The forms, their checks and the simulator's dotted overrides (`fields.override`) come from it. The tariff rows and the twelve monthly numbers are text fields, one row per line. Tests: `core/test_fields.py` (every setting in the table, each check, overrides), `ha/test_forms.py` (every setting reachable in a form, each group's round trip, the zones, a new entry by forms, the help texts).
 - **See F-232 (decided in part, D-45):** the panel will become the main way to edit settings once its settings view (stage 4) ships; these forms stay, generated from the same field list as the panel's, not written by hand.
 
 ### F-227 Water supply: a tank or unlimited (proposed)

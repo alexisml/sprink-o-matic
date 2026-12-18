@@ -23,6 +23,7 @@ def _forecast_only(options) -> dict:
 
 async def test_the_inputs_step_refuses_no_rain_source(hass: HomeAssistant, options):
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})  # YAML
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"]})
     flat = {k: v for k, v in ENTITIES.items() if k not in ("zones", "rain_daily")}
     r = await hass.config_entries.flow.async_configure(r["flow_id"], flat)
@@ -104,6 +105,7 @@ async def test_the_inputs_step_refuses_a_weather_entity_without_an_hourly_foreca
     hass.states.async_set("weather.daily_only", "sunny", {"supported_features": 1})     # daily only
     hass.states.async_set("weather.hourly", "sunny", {"supported_features": 3})         # daily and hourly
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})  # YAML
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"]})
     flat = {k: v for k, v in ENTITIES.items() if k not in ("zones", "rain_daily")}
     r = await hass.config_entries.flow.async_configure(r["flow_id"], flat | {"forecast": "weather.daily_only"})

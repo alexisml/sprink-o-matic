@@ -6,6 +6,8 @@ Add the integration from **Settings → Devices & services → Add integration �
 2. **Inputs**: the entities it reads, chosen from lists.
 3. **Zones**: one page per zone, for that zone's valve and optional sensors.
 
+**Not in 2026.12.0 yet:** setup and Configure use forms instead, one per part (site, tariff, zones, budget, tank, waits, window, inputs). Each field says whether it is required or optional and what an empty field means; each form is checked when saved, and the reason shows under the field. Configure opens a menu of the parts: each form comes back to it, and **Save** keeps them all. The YAML editor below stays, as **Advanced: edit as YAML** (or **paste as YAML** when adding). An emptied field goes back to its default; a cleared optional input is removed; a zone's key can't be changed in the forms (add a zone and remove the old one instead, which starts it from zero). A zone tonight's night still waters or owes water can't be removed until the night ends, in the forms or in YAML. A save is refused only for problems it adds: a setting refused since it was stored (by a newer check) doesn't lock the other forms, and **Save** names whatever is still refused. Only settings that differ from their defaults are stored, so a later release's better default reaches your install; **Downgrade:** a release that doesn't know a default fills it in itself. The forms are made from the same list of settings the YAML uses, so the two never disagree ([F-226](../features/planned-inputs.md#f-226-every-setting-has-a-form-field-decided-d-42)).
+
 It is always created in **Off**: it keeps its books but never runs a night until you choose Dry run ([Modes](modes.md)).
 
 To change anything later: **Settings → Devices & services → Sprink-O-Matic → Configure**. The same three steps open, filled in with every setting, including the ones you left at their defaults. Saving reloads the integration in a second; no restart is needed. Two things can't be done there today: an optional input, once set, can't be removed (clearing the field puts it back), and changing a zone's `key` makes a new zone that starts from zero ([F-225](../features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed)).
@@ -70,11 +72,13 @@ The sections below explain every setting. *Required* means it has no default and
 
 | Setting | Meaning | Unit | Default |
 |---|---|---|---|
-| `latitude` | Your garden's latitude. South is negative. | degrees | required |
-| `longitude` | Your garden's longitude. West is negative. | degrees | required |
-| `elevation_m` | Height above sea level. Used for the air pressure when you have no pressure sensor. | m | 0 |
+| `latitude` | Your garden's latitude. South is negative. | degrees | required; **Not in 2026.12.0 yet:** Home Assistant's |
+| `longitude` | Your garden's longitude. West is negative. | degrees | required; **Not in 2026.12.0 yet:** Home Assistant's |
+| `elevation_m` | Height above sea level. Used for the air pressure when you have no pressure sensor. | m | 0; **Not in 2026.12.0 yet:** Home Assistant's |
 
 The site is used to compute how much sunlight reaches the ground each hour ([F-002](../features/watering.md#f-002-soil-water-balance-the-deficit)). **Sunrise for the night window is taken from Home Assistant's own home location** (Settings → System → General), not from these values, so keep the two consistent.
+
+**Not in 2026.12.0 yet:** leave `site` out (or any of its values) and Home Assistant's home location is used. The site form says which values are in use and where each comes from, and warns, once, when a site you enter is more than 10 km from Home Assistant's location. A site left empty follows Home Assistant's location, read again at every reload: if that location changes later, the site follows it without a warning. **Downgrade:** settings saved without a site don't load on 2026.12.0 or earlier; add the site back before going back.
 
 ### `tariff`: how your water is billed
 
@@ -265,7 +269,7 @@ One page per zone, in the order of your settings.
 | Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
 | Soil moisture | sensor | No | Compared with the zone's `wet_mark`. **Not in 2026.12.0 yet:** age limit 3 hours: silent longer, the soil check passes. |
 
-Removing a zone from the settings removes its entities from this list too.
+Removing a zone from the settings removes its entities from this list too. **Not in 2026.12.0 yet:** if a zone disappears from the settings anyway (renamed, or settings restored from a backup) while a night needs it, the night goes on without it: the zone's part of tonight, its dryness, memory, pause and skip and its learned flow are dropped, and a pass of it under way isn't booked; what was booked (runs, money, past nights) stays. The trace says so (`zone_removed`). A zone given the key of one removed by an earlier save starts from zero.
 
 ## Optional: a prefill file
 

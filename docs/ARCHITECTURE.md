@@ -56,6 +56,7 @@ flowchart LR
 | Module | Its one job |
 |---|---|
 | `model.py` | The settings tree (`Settings`, `Zone`, `Budget`, `TankSettings`, `Waits`, `Window`, …) and the enums `Mode`, `Care`. Plain data with generic defaults; anything house-specific has no default. |
+| `fields.py` | Every setting as data: path, form group, kind, range, unit, required, whether a zone may override it (D-50). The Configure forms, their checks and dotted overrides come from it (F-226, D-45); the site's default from Home Assistant's location (F-222). |
 | `input_table.py` | Every input as data: entity domains, required or optional, how it is read (hourly statistic or current state), its age limit, its fallback. The form, the hourly statistics and the age checks come from it. |
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |

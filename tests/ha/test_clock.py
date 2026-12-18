@@ -1,12 +1,9 @@
 """The window's start and the new day on days the clock jumps (core/clock.py), through Home Assistant."""
-import copy
 import datetime as dt
 from unittest.mock import patch
 
-from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 
-from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import state as S
 
 from .harness import World
@@ -42,19 +39,6 @@ async def test_a_window_start_in_the_repeated_hour_begins_the_night_once(hass, o
         with patch.object(S, "begin_night", wraps=S.begin_night) as begin:
             await world.minutes(125)                        # past both 23:30s
     assert [c.args[2] for c in begin.call_args_list] == [dt.date(2026, 4, 4)]
-
-
-async def test_the_settings_step_refuses_no_area_and_no_zones(hass: HomeAssistant, options):
-    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    flat = copy.deepcopy(options["settings"])
-    flat["zones"][0]["area_m2"] = 0
-    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": flat})
-    assert r["errors"] == {"settings": "invalid_settings"} and "area_m2: must be above 0" in \
-        r["description_placeholders"]["error"]
-    none = copy.deepcopy(options["settings"]) | {"zones": []}
-    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": none})
-    assert r["errors"] == {"settings": "invalid_settings"} and "at least one zone" in \
-        r["description_placeholders"]["error"]
 
 
 async def test_an_install_with_no_area_still_loads(world: World, options):

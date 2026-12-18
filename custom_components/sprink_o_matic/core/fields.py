@@ -1,0 +1,536 @@
+"""Every setting as one table (F-226, D-45): the forms, their checks and dotted overrides come from it.
+
+One row per setting in `Settings`: its dotted path (a zone's settings as `zones.*.<name>`), the form
+group it is edited in, its type, its range and unit, whether it is required, and whether a zone may
+override it (the D-50 rule: about that zone's plants or emitters, yes; about something shared, no).
+Defaults are not repeated here: `default()` reads them from the model, so they live in one place.
+
+The form's label and help text are translations of the row's `key` (the path with `.` as `_`, a zone's
+by its own name), and every help text says whether the setting is required or optional and what
+happens without it (a test checks it).
+
+Pure: Home Assistant's own location comes in as a `Site`, and nothing here reads the clock.
+"""
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import math
+import typing
+from dataclasses import dataclass
+
+from . import model
+from .model import Settings, Site
+
+GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window")
+
+# kinds: number, integer, boolean, text, key (a zone key), time, months (a set of 1..12),
+# monthly (12 numbers), rows (pairs of (upper, value), the last upper may be inf),
+# choice (one of `choices`), zone (another zone's key)
+
+
+@dataclass(frozen=True)
+class Field:
+    path: str                        # "waits.gust_kmh"; a zone's: "zones.*.kc"
+    group: str                       # one of GROUPS
+    kind: str
+    low: float | None = None         # number/integer: the range, both ends included
+    high: float | None = None
+    unit: str = ""
+    required: bool = False           # no default: must be given (site: Home Assistant's location instead)
+    nullable: bool = False           # empty is a value of its own (None), not the default
+    zone_override: bool = False      # D-50: a zone may override it (the override itself isn't built yet)
+    above_low: bool = False          # the range's low end is excluded (> low)
+    choices: tuple[str, ...] = ()
+
+    @property
+    def key(self) -> str:
+        """The form field's id and translation key: unique across the table."""
+        return self.path.split(".")[-1] if self.per_zone else self.path.replace(".", "_")
+
+    @property
+    def per_zone(self) -> bool:
+        return self.path.startswith("zones.*.")
+
+    @property
+    def name(self) -> str:
+        return self.path.split(".")[-1]
+
+
+def _n(path, group, low=None, high=None, unit="", **kw) -> Field:
+    return Field(path, group, "number", low, high, unit, **kw)
+
+
+def _i(path, group, low=None, high=None, unit="", **kw) -> Field:
+    return Field(path, group, "integer", low, high, unit, **kw)
+
+
+FIELDS: tuple[Field, ...] = (
+    # site (F-222): each empty value is Home Assistant's own
+    _n("site.latitude", "site", -90, 90, "°", nullable=True),
+    _n("site.longitude", "site", -180, 180, "°", nullable=True),
+    _n("site.elevation_m", "site", -500, 9000, "m", nullable=True),
+    # tariff
+    _n("tariff.fixed", "tariff", 0, None, "", required=True),
+    Field("tariff.flat", "tariff", "rows", 0, None, "m³", required=True),
+    Field("tariff.blocks", "tariff", "rows", 0, None, "m³", required=True),
+    _n("tariff.whole_block_from", "tariff", 0, None, "m³", nullable=True),
+    # zones: one form per zone
+    Field("zones.*.key", "zones", "key", required=True),
+    Field("zones.*.name", "zones", "text", required=True),
+    _i("zones.*.valve", "zones", 1, 64, required=True),
+    _n("zones.*.area_m2", "zones", 0, 100_000, "m²", required=True, above_low=True),
+    _n("zones.*.kc", "zones", 0.1, 2),
+    _n("zones.*.due_mm", "zones", 1, 100, "mm"),
+    _n("zones.*.dose_min_mm", "zones", 0.5, 100, "mm"),
+    _n("zones.*.dose_max_mm", "zones", 0.5, 100, "mm"),
+    _n("zones.*.cap_mm", "zones", 1, 300, "mm"),
+    _n("zones.*.surplus_mm", "zones", 0, 50, "mm"),
+    Field("zones.*.meter", "zones", "boolean"),
+    _n("zones.*.estimate_lpm", "zones", 0, 1000, "L/min", nullable=True, above_low=True),
+    _n("zones.*.wet_mark", "zones", 0, 100, "%", nullable=True),
+    _n("zones.*.share", "zones", 0, 1),
+    _n("zones.*.share_extreme", "zones", 0, 1, nullable=True),
+    Field("zones.*.watch_extreme", "zones", "boolean"),
+    Field("zones.*.overspray_to", "zones", "zone", nullable=True),
+    _n("zones.*.overspray_pct", "zones", 0, 100, "%"),
+    # budget, and the 'extreme' it relaxes for
+    _n("budget.summer", "budget", 0, None, required=True),
+    _n("budget.winter", "budget", 0, None, required=True),
+    _n("budget.year", "budget", 0, None, required=True),
+    Field("budget.et0_normal", "budget", "monthly", 0, 20, "mm/day", required=True),
+    Field("budget.rain_normal", "budget", "monthly", 0, 1000, "mm", nullable=True),
+    _n("budget.margin", "budget", 0, 0.9),
+    Field("budget.summer_months", "budget", "months"),
+    _i("budget.reading_day", "budget", 1, 28),
+    _n("budget.floor_mm", "budget", 0, 300, "mm"),
+    _n("budget.expected_house_m3", "budget", 0, 1000, "m³"),
+    _n("extreme.mm", "budget", 0, 300, "mm"),
+    _i("extreme.days_in", "budget", 1, 60, "d"),
+    _i("extreme.days_out", "budget", 1, 60, "d"),
+    # tank, and where the meters are
+    _n("tank.capacity_l", "tank", 0, 1_000_000, "L", required=True, above_low=True),
+    _n("tank.reserve_l", "tank", 0, 1_000_000, "L"),
+    Field("tank.house_on_tank", "tank", "boolean"),
+    _n("tank.house_lph", "tank", 0, 1000, "L/h"),
+    _n("tank.refill_lpm", "tank", 0, 1000, "L/min"),
+    _i("tank.refill_min_minutes", "tank", 1, 120, "min"),
+    _n("tank.pump_max_lpm", "tank", 1, 1000, "L/min"),
+    _i("tank.flow_samples", "tank", 1, 50),
+    _n("tank.float_band_l", "tank", 0, 1_000_000, "L", nullable=True),
+    _n("tank.fill_lpm", "tank", 0, 1000, "L/min", nullable=True, above_low=True),
+    Field("supply_meter", "tank", "choice", nullable=True, choices=("mains", "pump")),
+    # waits
+    _n("waits.wind_mean_kmh", "waits", 0, 200, "km/h", zone_override=True),
+    _n("waits.gust_kmh", "waits", 0, 200, "km/h", zone_override=True),
+    _n("waits.pause_hold_min", "waits", 0, 240, "min"),
+    _n("waits.forecast_skip_mm", "waits", 0, 100, "mm"),
+    _i("waits.forecast_max_holds", "waits", 0, 10),
+    _n("waits.run_min", "waits", 0, 60, "min"),
+    _n("waits.soak_min", "waits", 0, 120, "min"),
+    _n("waits.soak_factor", "waits", 0, 10),
+    _n("waits.block_max_min", "waits", 1, model.BLOCK_MAX_MOST_MIN, "min", nullable=True),
+    # window
+    Field("window.start", "window", "time"),
+    Field("window.latest_end", "window", "time"),
+    _n("window.before_sunrise_min", "window", 0, 240, "min"),
+)
+
+_BY_PATH = {f.path: f for f in FIELDS}
+
+
+def field(path: str) -> Field:
+    """The row of a dotted path; a zone's as `zones.<key>.<name>` or `zones.*.<name>`."""
+    parts = path.split(".")
+    if len(parts) == 3 and parts[0] == "zones":
+        path = f"zones.*.{parts[2]}"
+    try:
+        return _BY_PATH[path]
+    except KeyError:
+        raise ValueError(f"{path}: no such setting") from None
+
+
+def in_group(group: str) -> tuple[Field, ...]:
+    return tuple(f for f in FIELDS if f.group == group)
+
+
+def model_paths() -> set[str]:
+    """Every leaf setting of `Settings`, zones as `zones.*.<name>`: the table must have each."""
+    out: set[str] = set()
+
+    def walk(cls, prefix: str) -> None:
+        hints = typing.get_type_hints(cls)
+        for f in dataclasses.fields(cls):
+            tp = hints[f.name]
+            if typing.get_origin(tp) is tuple and dataclasses.is_dataclass(typing.get_args(tp)[0]):
+                walk(typing.get_args(tp)[0], f"{prefix}{f.name}.*.")
+            elif dataclasses.is_dataclass(tp):
+                walk(tp, f"{prefix}{f.name}.")
+            else:
+                out.add(prefix + f.name)
+
+    walk(Settings, "")
+    return out
+
+
+def default(f: Field):
+    """The model's default, as plain data; None for a required setting or one that is None by default."""
+    cls: type = Settings
+    for part in f.path.split(".")[:-1]:
+        if part == "*":
+            continue
+        hint = typing.get_type_hints(cls)[part]
+        cls = typing.get_args(hint)[0] if part == "zones" else hint
+    spec = next(x for x in dataclasses.fields(cls) if x.name == f.name)
+    if spec.default is not dataclasses.MISSING:
+        value = spec.default
+    elif spec.default_factory is not dataclasses.MISSING:
+        value = spec.default_factory()
+    else:
+        return None
+    if isinstance(value, frozenset):
+        return sorted(value)
+    if isinstance(value, dt.time):
+        return value.isoformat()
+    return value
+
+
+# --- one value -------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Problem:
+    """Why a value is refused: `code` is the form's error key, `detail` the English reason."""
+
+    path: str
+    code: str
+    detail: str
+
+
+def parse(f: Field, raw):
+    """A value as typed or stored, to its plain stored form; ValueError with the reason when it can't be.
+    None (empty) is returned as None: what empty means is `apply`'s business."""
+    if f.kind == "rows" and raw in ("", []):
+        return []                                     # no rows is a value (no flat steps)
+    if raw is None or raw == "" or raw == []:
+        return None
+    if f.kind == "number":
+        return _number(raw)
+    if f.kind == "integer":
+        v = _number(raw)
+        if v != int(v):
+            raise ValueError("a whole number")
+        return int(v)
+    if f.kind == "boolean":
+        if isinstance(raw, bool):
+            return raw
+        raise ValueError("on or off")
+    if f.kind in ("text", "key", "zone", "choice"):
+        if not isinstance(raw, str):
+            raise ValueError("text")
+        return raw.strip() or None
+    if f.kind == "time":
+        return _time(raw).isoformat()
+    if f.kind == "months":
+        return sorted({int(_number(m)) for m in (raw if isinstance(raw, (list, tuple, set, frozenset))
+                                                  else str(raw).replace(",", " ").split())})
+    if f.kind == "monthly":
+        items = raw if isinstance(raw, (list, tuple)) else str(raw).replace(",", " ").split()
+        return [_number(x) for x in items]
+    if f.kind == "rows":
+        return _rows(raw)
+    raise AssertionError(f.kind)
+
+
+def _time(raw) -> dt.time:
+    """H:MM or H:MM:SS (seconds dropped to whole)."""
+    if isinstance(raw, dt.time):
+        return raw.replace(microsecond=0)
+    parts = str(raw).strip().split(":")
+    try:
+        if not 2 <= len(parts) <= 3:
+            raise ValueError
+        return dt.time(*(int(float(x)) for x in parts))
+    except ValueError:
+        raise ValueError("a time, as H:MM") from None
+
+
+def _number(raw) -> float:
+    if isinstance(raw, bool):
+        raise ValueError("a number")
+    if isinstance(raw, str) and raw.strip().lower() in ("inf", "infinity"):
+        return math.inf
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError("a number") from None
+    if math.isnan(v):
+        raise ValueError("a number")
+    return v
+
+
+def _rows(raw) -> list[list]:
+    """Rows as stored ([[upper, value], ...]) or typed, one per line: `upper value` (upper may be inf)."""
+    if isinstance(raw, str):
+        lines = [ln.replace(",", " ").replace(":", " ").split() for ln in raw.splitlines() if ln.strip()]
+    else:
+        lines = [list(r) for r in raw]
+    out = []
+    for r in lines:
+        if len(r) != 2:
+            raise ValueError("each row two numbers: up to, and the price")
+        upper, value = _number(r[0]), _number(r[1])
+        out.append(["inf" if math.isinf(upper) else upper, value])
+    return out
+
+
+def format_value(f: Field, value) -> str | None:
+    """A stored value as the form's text field shows it (rows and monthly numbers)."""
+    if value is None:
+        return None
+    if f.kind == "rows":
+        return "\n".join(f"{_g(u)} {_g(v)}" for u, v in value)
+    if f.kind == "monthly":
+        return ", ".join(_g(v) for v in value)
+    return value
+
+
+def _g(v) -> str:
+    """Exact: what is shown parses back to the same float (repr is the shortest that does)."""
+    if v in ("inf", "Infinity") or (isinstance(v, float) and math.isinf(v)):
+        return "inf"
+    s = repr(float(v))
+    return s[:-2] if s.endswith(".0") else s
+
+
+def check_value(f: Field, value, path: str | None = None) -> Problem | None:
+    """A parsed, non-empty value against its row: range, the twelve months, rows going up."""
+    path = path or f.path
+    if f.kind in ("number", "integer"):
+        return _range(f, value, path)
+    if f.kind == "key" and not (value.replace("_", "").isalnum() and value.isascii() and value == value.lower()):
+        return Problem(path, "bad_key", "lower-case letters, digits and _ only")
+    if f.kind == "choice" and value not in f.choices:
+        return Problem(path, "bad_value", f"one of {', '.join(f.choices)}")
+    if f.kind == "months" and (not value or not all(1 <= m <= 12 for m in value)):
+        return Problem(path, "bad_value", "months 1 to 12")
+    if f.kind == "monthly":
+        if len(value) != 12:
+            return Problem(path, "twelve_numbers", f"12 numbers, January to December (got {len(value)})")
+        return next((p for v in value if (p := _range(f, v, path))), None)
+    if f.kind == "rows":
+        uppers = [math.inf if u == "inf" else u for u, _ in value]
+        if any(b <= a for a, b in zip(uppers, uppers[1:])):
+            return Problem(path, "bad_rows", "each row's upper limit above the one before")
+        if any(v < 0 for _, v in value) or any(u < 0 for u in uppers):
+            return Problem(path, "bad_rows", "no negative numbers")
+    return None
+
+
+def _range(f: Field, v: float, path: str) -> Problem | None:
+    unit = f" {f.unit}" if f.unit else ""
+    if not math.isfinite(v):
+        return Problem(path, "out_of_range", "a finite number")
+    if f.low is not None and (v <= f.low if f.above_low else v < f.low):
+        return Problem(path, "out_of_range", f"{'above' if f.above_low else 'at least'} {f.low:g}{unit}")
+    if f.high is not None and v > f.high:
+        return Problem(path, "out_of_range", f"at most {f.high:g}{unit}")
+    return None
+
+
+# --- settings as plain data ----------------------------------------------------------------------
+
+def get(data: dict, path: str, zone: str | None = None):
+    """A stored value; a zone's by its key."""
+    node = _node(data, path, zone, create=False)
+    return None if node is None else node.get(path.split(".")[-1])
+
+
+def _node(data: dict, path: str, zone: str | None, create: bool):
+    parts = path.split(".")
+    if parts[0] == "zones":
+        return next((z for z in data.get("zones") or [] if z.get("key") == zone), None)
+    node = data
+    for p in parts[:-1]:
+        if p not in node:
+            if not create:
+                return None
+            node[p] = {}
+        node = node[p]
+    return node
+
+
+def apply(data: dict, f: Field, raw, zone: str | None = None) -> Problem | None:
+    """Set one setting in `data` (changed in place) from what was typed or given. Empty removes it, so the
+    default applies (or None, or Home Assistant's location for the site); a required one can't be empty.
+    Returns why it is refused, and leaves `data` as it was then."""
+    path = f.path.replace("*", zone) if zone else f.path
+    try:
+        value = parse(f, raw)
+    except ValueError as err:
+        return Problem(path, "bad_value", str(err))
+    if value is None:
+        if f.required:
+            return Problem(path, "required", "required")
+        node = _node(data, f.path, zone, create=False)
+        if node is not None:
+            node.pop(f.name, None)
+            if not node and zone is None and "." in f.path:          # an emptied group: all defaults
+                data.pop(f.path.split(".")[0], None)
+        return None
+    if problem := check_value(f, value, path):
+        return problem
+    node = _node(data, f.path, zone, create=True)
+    if node is None:
+        return Problem(path, "unknown_zone", f"no zone {zone}")
+    node[f.name] = value
+    return None
+
+
+def override(data: dict, changes: dict[str, typing.Any]) -> dict:
+    """A copy of the settings with `changes` set by dotted path (`waits.gust_kmh`, `zones.lawn.kc`),
+    each checked against its row and the whole against `check`: ValueError naming every refused path.
+    A None value removes the setting (its default applies)."""
+    out = copy(data)
+    problems = []
+    for path, raw in changes.items():
+        try:
+            f = field(path)
+        except ValueError as err:
+            problems.append(Problem(path, "unknown", str(err)))
+            continue
+        zone = path.split(".")[1] if f.per_zone else None
+        if f.kind == "key":
+            problems.append(Problem(path, "bad_key", "a zone's key can't be changed (remove it and add one)"))
+        elif zone == "*":
+            problems.append(Problem(path, "unknown_zone", "name the zone by its key"))
+        elif p := apply(out, f, raw, zone):
+            problems.append(p)
+    if not problems:
+        problems = check(out)
+    if problems:
+        raise ValueError("; ".join(f"{p.path}: {p.detail}" for p in problems))
+    return out
+
+
+def copy(x):
+    """A deep copy of plain settings data."""
+    if isinstance(x, dict):
+        return {k: copy(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [copy(v) for v in x]
+    return x
+
+
+def check(data: dict, home: Site | None = None) -> list[Problem]:
+    """What the form refuses: each value against its row, then across settings (X-13), then whatever the
+    model itself refuses. Stored settings that fail these still load (a check added later mustn't break
+    an install)."""
+    out: list[Problem] = []
+    for f in FIELDS:
+        for zone in ([z.get("key") for z in data.get("zones") or []] if f.per_zone else [None]):
+            raw = get(data, f.path, zone)
+            if raw is None:
+                continue
+            path = f.path.replace("*", str(zone)) if zone else f.path
+            try:
+                value = parse(f, raw)
+            except ValueError as err:
+                out.append(Problem(path, "bad_value", str(err)))
+                continue
+            if value is not None and (p := check_value(f, value, path)):
+                out.append(p)
+    zones = data.get("zones") or []
+    keys = [z.get("key") for z in zones]
+    if dupes := sorted({k for k in keys if keys.count(k) > 1}):
+        out.append(Problem("zones", "duplicate_key", f"zone keys used twice: {', '.join(map(str, dupes))}"))
+    if not zones:
+        out.append(Problem("zones", "no_zones", "at least one zone"))
+    for z in zones:
+        zf = {k: z.get(k, default(field(f"zones.*.{k}"))) for k in ("dose_min_mm", "dose_max_mm")}
+        if None not in zf.values() and zf["dose_min_mm"] > zf["dose_max_mm"]:
+            out.append(Problem(f"zones.{z.get('key')}.dose_min_mm", "dose_order",
+                               "the smallest dose is above the largest"))
+        if (to := z.get("overspray_to")) is not None and (to == z.get("key") or to not in keys):
+            out.append(Problem(f"zones.{z.get('key')}.overspray_to", "unknown_zone",
+                               "another zone's key"))
+    blocks = (data.get("tariff") or {}).get("blocks")
+    if not blocks or blocks[-1][0] not in ("inf", "Infinity", math.inf):
+        out.append(Problem("tariff.blocks", "last_block_inf",
+                           "the last block's upper limit must be inf (no tariff ends)"))
+    window = data.get("window") or {}
+    start = parse(field("window.start"), window.get("start", default(field("window.start"))))
+    end = parse(field("window.latest_end"), window.get("latest_end", default(field("window.latest_end"))))
+    if start >= end:
+        out.append(Problem("window.start", "window_order",
+                           "the start must come before the latest end, the same night (after midnight)"))
+    if out:
+        return out
+    try:
+        settings = Settings.from_dict(resolve(data, home or Site(0.0, 0.0)))
+    except (ValueError, TypeError, KeyError) as err:
+        return [Problem("", "invalid_settings", str(err))]
+    return [Problem("", "invalid_settings", e) for e in settings.form_errors()]
+
+
+def new_problems(before: dict, after: dict, home: Site | None = None) -> list[Problem]:
+    """The problems `after` has that `before` didn't: a save is refused only for what it adds, so a
+    stored value refused since doesn't lock every other form (each is still named at Save)."""
+    old = check(before, home)
+    return [p for p in check(after, home) if p not in old]
+
+
+def minimal(data: dict) -> dict:
+    """The settings to store: only what differs from its default, so a later default change reaches
+    the install. Required settings and the site's values are kept as given."""
+    out = copy(data)
+    for f in FIELDS:
+        if f.required or f.group == "site" or (d := default(f)) is None and not f.nullable:
+            continue
+        for zone in ([z.get("key") for z in out.get("zones") or []] if f.per_zone else [None]):
+            node = _node(out, f.path, zone, create=False)
+            if node is None or f.name not in node:
+                continue
+            try:
+                same = parse(f, node[f.name]) == parse(f, d) if d is not None else node[f.name] is None
+            except ValueError:
+                continue
+            if same:
+                del node[f.name]
+                if not node and zone is None and "." in f.path:
+                    out.pop(f.path.split(".")[0], None)
+    return out
+
+
+# --- the site (F-222) ------------------------------------------------------------------------------
+
+SITE_WARN_KM = 10.0
+
+
+def resolve(data: dict, home: Site) -> dict:
+    """The settings to load: each site value left out is Home Assistant's own."""
+    given = data.get("site") or {}
+    site = {k: given[k] if given.get(k) is not None else getattr(home, k)
+            for k in ("latitude", "longitude", "elevation_m")}
+    return {**data, "site": site}
+
+
+def site_source(data: dict) -> dict[str, str]:
+    """Where each site value comes from: 'settings' or 'home' (Home Assistant's location)."""
+    given = data.get("site") or {}
+    return {k: "settings" if given.get(k) is not None else "home" for k in ("latitude", "longitude", "elevation_m")}
+
+
+def distance_km(a: Site, b: Site) -> float:
+    """Great-circle distance (haversine, mean Earth radius)."""
+    la1, la2 = math.radians(a.latitude), math.radians(b.latitude)
+    dla, dlo = la2 - la1, math.radians(b.longitude - a.longitude)
+    h = math.sin(dla / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin(dlo / 2) ** 2
+    return 2 * 6371.0 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def site_far(data: dict, home: Site) -> float | None:
+    """The distance when the site in use is more than SITE_WARN_KM from Home Assistant's location
+    (sunrise still comes from Home Assistant's), else None."""
+    site = resolve(data, home)["site"]
+    d = distance_km(Site(site["latitude"], site["longitude"]), home)
+    return d if d > SITE_WARN_KM else None

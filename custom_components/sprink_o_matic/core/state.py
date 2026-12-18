@@ -23,6 +23,7 @@ from .model import Care, Mode, Settings
 from .night import NightState, Summary
 from .planner import ZoneMemory
 from .trace import NightTrace
+from .trace import step as tstep
 
 RAIN_GAP_HOURS = 2          # more unknown-rain hours than this in the last 24: rain unknown
 LEDGER_DAYS = 400           # runs kept: 13 months
@@ -242,6 +243,34 @@ def tank_full(state: State, settings: Settings, now: dt.datetime) -> State:
 
 
 # ---- days and months ---------------------------------------------------------------------------
+
+def without_removed_zones(state: State, settings: Settings) -> State:
+    """The state with zones that are no longer in the settings (removed, or their key renamed) taken out,
+    so nothing looks one up. Dropped: tonight's part of each (what it still owes, its verdict, a pass of
+    it under way: in Live the controller's timed run closes the valve itself), its dryness, memory,
+    pause and skip, and its learned flow. Kept: what happened (tonight's delivered litres, the booked
+    runs and the money, last nights' summaries, the all-time litres). The same state when there are none."""
+    keys = {z.key for z in settings.zones}
+    zoned = (state.deficits, state.memory, state.learned, state.night.owed_l, state.night.verdicts,
+             state.night.reasons)
+    gone = ({k for d in zoned for k in d} | state.paused | state.skip) - keys
+    if state.night.watering and state.night.watering.zone not in keys:
+        gone.add(state.night.watering.zone)
+    if not gone:
+        return state
+    keep = lambda d: {k: v for k, v in d.items() if k in keys}       # noqa: E731
+    n = state.night
+    night = dataclasses.replace(
+        n, owed_l=keep(n.owed_l), verdicts=keep(n.verdicts), reasons=keep(n.reasons),
+        watering=None if n.watering and n.watering.zone in gone else n.watering,
+        phase=night_mod.Phase.WAITING if n.watering and n.watering.zone in gone else n.phase,
+        trace=n.trace.add(tstep("zone_removed", "info", "only zones in the settings",
+                                text=f"no longer in the settings: {', '.join(sorted(gone))}",
+                                zones=sorted(gone))) if n.night else n.trace)
+    return dataclasses.replace(state, deficits=keep(state.deficits), memory=keep(state.memory),
+                               learned=keep(state.learned), paused=state.paused & keys, skip=state.skip & keys,
+                               night=night)
+
 
 def new_day(state: State, settings: Settings, today: dt.date) -> State:
     """Once a day after midnight: the extreme counter, and the billing month

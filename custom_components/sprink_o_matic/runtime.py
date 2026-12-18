@@ -34,11 +34,12 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from . import actuator, const
-from .core import alerts, budget, clock, codec, input_table, messages, rain, report, units, water
+from .config_flow import home_site
+from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, units, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
-from .core.model import Mode, Settings, block_max_to_store
+from .core.model import Mode, Settings, Site, block_max_to_store
 from .inputs import Inputs
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ class Runtime:
         self.entry_id = entry_id
         self._block_max_pending = False        # an updated install waiting for the controller's limit
         self.version = version                 # manifest.json's, shown on the device
-        self.settings = Settings.from_dict(options["settings"])
+        self.settings = Settings.from_dict(fields.resolve(options["settings"], self.home()))  # F-222
         self.entities: dict[str, Any] = options["entities"]
         self.tz = dt_util.get_time_zone(hass.config.time_zone)
         self.store: Store = Store(hass, STORE_VERSION, f"{const.DOMAIN}.{entry_id}")
@@ -82,6 +83,7 @@ class Runtime:
             self.state = codec.load(S.State, saved, strict=False)
         else:
             self.state = S.new_day(S.new(self.settings, now), self.settings, now.date())
+        self.state = S.without_removed_zones(self.state, self.settings)     # removed or renamed since
         if self.state.mode not in const.AVAILABLE_MODES:
             _LOGGER.warning("mode %s is not in this build; back to off", self.state.mode)
             self.state = dataclasses.replace(self.state, mode=Mode.OFF)
@@ -305,6 +307,10 @@ class Runtime:
                 self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
         self.update(new, now=True)
 
+    def home(self) -> Site:
+        """Home Assistant's own location: each site value left out of the settings (F-222)."""
+        return home_site(self.hass)
+
     def window(self, night: dt.date) -> tuple[dt.datetime, dt.datetime]:
         sunrise = get_astral_event_date(self.hass, "sunrise", night)
         return night_mod.window(night, self.settings.window, self.tz, sunrise)
@@ -410,7 +416,7 @@ class Runtime:
         settings["waits"] = waits
         self.hass.config_entries.async_update_entry(entry, options={**entry.options, "settings": settings},
                                                     minor_version=const.ENTRY_MINOR_VERSION)
-        self.settings = self.inputs.settings = Settings.from_dict(settings)
+        self.settings = self.inputs.settings = Settings.from_dict(fields.resolve(settings, self.home()))
         self._block_max_pending = False
         self.hass.async_create_task(self.async_refresh_plan())
         return True

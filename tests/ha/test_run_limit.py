@@ -133,6 +133,7 @@ async def test_no_alert_while_it_waits(hass: HomeAssistant, earlier):
 async def _save_options(hass, entry, change=None):
     """The Configure form, as shown, with `change` applied to its settings, saved."""
     r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "settings"})  # YAML
     shown = next(iter(r["data_schema"].schema)).default()
     (change or (lambda s: None))(shown)
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"settings": shown})
@@ -163,6 +164,7 @@ async def test_a_value_typed_during_the_wait_is_the_owners(hass: HomeAssistant, 
 async def test_a_form_opened_before_it_settles_keeps_the_settled_value(hass: HomeAssistant, earlier, freezer):
     entry = await _setup(hass, earlier)
     r = await hass.config_entries.options.async_init(entry.entry_id)          # opened during the wait
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "settings"})  # YAML
     shown = next(iter(r["data_schema"].schema)).default()
     await _settle_later(hass, freezer)                                       # settles while it is open
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"settings": shown})
@@ -183,3 +185,20 @@ async def test_an_emptied_field_on_a_settled_entry_means_the_default(hass: HomeA
     assert shown["waits"] == {k: v for k, v in shown["waits"].items() if k != "block_max_min"}
     entry = hass.config_entries.async_get_entry(entry.entry_id)
     assert _block_max(entry) == (None, 15) and entry.minor_version == 2
+
+
+async def test_the_waits_form_during_the_wait_leaves_the_run_maximum_to_the_update(hass: HomeAssistant, earlier,
+                                                                                    freezer):
+    """F-226: the waits form hides it while the update step waits, as the YAML step does."""
+    entry = await _setup(hass, earlier)
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "waits"})
+    form = {k.schema: k.description["suggested_value"] for k in r["data_schema"].schema if k.description}
+    assert "waits_block_max_min" not in form
+    r = await hass.config_entries.options.async_configure(r["flow_id"], form)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert "block_max_min" not in entry.options["settings"]["waits"] and entry.minor_version == 1
+    await _settle_later(hass, freezer)
+    assert entry.options["settings"]["waits"]["block_max_min"] == 19

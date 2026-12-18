@@ -41,6 +41,7 @@ async def test_config_flow_prefills_from_the_defaults_file(hass: HomeAssistant, 
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"_about": "x", **options}))
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})  # YAML
     assert r["step_id"] == "settings"
     schema_default = next(iter(r["data_schema"].schema)).default()
     assert schema_default == options["settings"]
@@ -50,7 +51,7 @@ async def test_config_flow_prefills_from_the_defaults_file(hass: HomeAssistant, 
     zero["zones"][0]["estimate_lpm"] = 0                 # loads (an old install may have it), but the form refuses
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": zero})
     assert r["errors"] == {"settings": "invalid_settings"}
-    assert "estimate_lpm: must be above 0" in r["description_placeholders"]["error"]
+    assert "estimate_lpm: above 0" in r["description_placeholders"]["error"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"]})
     assert r["step_id"] == "inputs"
     flat = {k: v for k, v in ENTITIES.items() if k != "zones"}
@@ -140,6 +141,7 @@ async def test_an_entry_from_before_the_soak_gets_it_and_can_set_it(hass: HomeAs
     entry = await _setup(hass, old)
     assert entry.runtime_data.settings.waits.soak_min == 30
     r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "settings"})  # YAML
     shown = next(iter(r["data_schema"].schema)).default()
     assert shown["waits"]["soak_min"] == 30.0 and shown["zones"][0]["key"] == "lawn"   # every setting, shown
     shown["waits"]["soak_min"] = 45

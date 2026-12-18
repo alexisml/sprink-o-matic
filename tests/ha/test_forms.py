@@ -1,0 +1,368 @@
+"""Settings by forms (F-226, F-222, F-225, D-45): generated from the settings table, checked when saved."""
+import datetime as dt
+import json
+import pathlib
+
+import pytest
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.sprink_o_matic.const import DOMAIN
+from custom_components.sprink_o_matic.core import fields as F
+from custom_components.sprink_o_matic.core.model import Site
+
+from .conftest import ENTITIES
+
+ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
+GROUP_STEPS = ("site", "tariff", "budget", "tank", "waits", "window")
+
+
+async def _setup(hass: HomeAssistant, options) -> MockConfigEntry:
+    entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def shown(r) -> dict:
+    """The form as shown: each field's suggested value."""
+    return {k.schema: k.description["suggested_value"] for k in r["data_schema"].schema
+            if k.description and "suggested_value" in k.description}
+
+
+async def _open(hass, entry, step: str):
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    assert r["type"] is FlowResultType.MENU and step in r["menu_options"]
+    return await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": step})
+
+
+async def _go(hass, r, data):
+    return await hass.config_entries.options.async_configure(r["flow_id"], data)
+
+
+async def _save(hass, r):
+    r = await _go(hass, r, {"next_step_id": "save"})
+    await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    return r
+
+
+async def test_every_setting_has_a_form_field(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    seen = set()
+    for step in GROUP_STEPS:
+        r = await _open(hass, entry, step)
+        assert r["step_id"] == step
+        seen |= {k.schema for k in r["data_schema"].schema}
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
+    assert r["step_id"] == "zone_settings"
+    seen |= {k.schema for k in r["data_schema"].schema}
+    assert "key" not in seen                                 # a zone's key isn't edited (its history is under it)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"action": "add"})
+    seen |= {k.schema for k in r["data_schema"].schema}
+    assert seen == {f.key for f in F.FIELDS}
+
+
+async def test_a_group_form_saves_and_comes_back_to_the_menu(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "waits")
+    form = shown(r)
+    assert form["waits_gust_kmh"] == 25.0 and form["waits_soak_min"] == 0     # in use: the default, and as set
+    r = await _go(hass, r, {**form, "waits_gust_kmh": 30})
+    assert r["type"] is FlowResultType.MENU
+    await _save(hass, r)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry.options["settings"]["waits"]["gust_kmh"] == 30
+    assert entry.runtime_data.settings.waits.gust_kmh == 30
+    assert entry.options["entities"] == ENTITIES
+
+
+async def test_an_emptied_field_goes_back_to_its_default(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "waits")
+    form = shown(r)
+    del form["waits_soak_min"]
+    await _save(hass, await _go(hass, r, form))
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert "soak_min" not in entry.options["settings"]["waits"]
+    assert entry.runtime_data.settings.waits.soak_min == 30
+
+
+@pytest.mark.parametrize(("step", "change", "errors"), [
+    ("window", {"window_start": "08:00:00"}, {"window_start": "window_order"}),
+    ("tariff", {"tariff_blocks": "15 10\n50 60"}, {"tariff_blocks": "last_block_inf"}),
+    ("tariff", {"tariff_blocks": "15 10\n5 60\ninf 70"}, {"tariff_blocks": "bad_rows"}),
+    ("budget", {"budget_et0_normal": "1, 2, 3"}, {"budget_et0_normal": "twelve_numbers"}),
+    ("tank", {"supply_meter": "mains"}, {"base": "invalid_settings"}),        # the zones' estimates (the model)
+])
+async def test_a_refused_value_says_why_and_keeps_what_was_typed(hass: HomeAssistant, options, step, change, errors):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, step)
+    r = await _go(hass, r, {**shown(r), **change})
+    assert r["step_id"] == step and r["errors"] == errors
+    assert r["description_placeholders"]["error"]
+    key, value = next(iter(change.items()))
+    assert shown(r)[key] == value                                  # shown again as typed
+    assert hass.config_entries.async_get_entry(entry.entry_id).options == options
+
+
+async def test_a_zone_form_checks_its_doses(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
+    r = await _go(hass, r, {**shown(r), "dose_min_mm": 12, "dose_max_mm": 10})
+    assert r["step_id"] == "zone_settings" and r["errors"] == {"dose_min_mm": "dose_order"}
+
+
+async def test_the_site_left_empty_is_home_assistants(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "site")
+    assert "Home Assistant" not in r["description_placeholders"]["site"]    # all three set in the settings
+    r = await _go(hass, r, {})
+    await _save(hass, r)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert "site" not in entry.options["settings"]
+    c = hass.config
+    assert entry.runtime_data.settings.site == Site(c.latitude, c.longitude, c.elevation)
+
+
+async def test_a_site_far_from_home_is_said_once_then_kept(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "site")
+    form = shown(r)
+    assert form == {"site_latitude": -30.0, "site_longitude": -60.0, "site_elevation_m": 10}
+    r = await _go(hass, r, form)                                   # untouched: already stored, not said again
+    assert r["type"] is FlowResultType.MENU
+    r = await _go(hass, r, {"next_step_id": "site"})
+    form = {**form, "site_latitude": -30.5}
+    r = await _go(hass, r, form)
+    assert r["errors"] == {"base": "site_far"} and " km from " in r["description_placeholders"]["error"]
+    r = await _go(hass, r, form)                                   # sent again: kept
+    assert r["type"] is FlowResultType.MENU
+    await _save(hass, r)
+
+
+async def test_zones_are_added_moved_and_removed(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"action": "add"})
+    r = await _go(hass, r, {"key": "lawn", "name": "Twice", "valve": 3, "area_m2": 50})
+    assert r["errors"] == {"key": "duplicate_key"}
+    r = await _go(hass, r, {"key": "back", "name": "Back", "valve": 3, "area_m2": 50, "estimate_lpm": 20})
+    assert r["step_id"] == "zone" and r["description_placeholders"] == {"zone": "Back"}
+    r = await _go(hass, r, {"valve": "switch.valve_3"})
+    assert r["type"] is FlowResultType.MENU
+    r = await _go(hass, r, {"next_step_id": "zones"})
+    r = await _go(hass, r, {"zone": "back", "action": "up"})
+    r = await _go(hass, r, {"next_step_id": "zones"})
+    r = await _go(hass, r, {"zone": "verge", "action": "remove"})
+    await _save(hass, r)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert [z["key"] for z in entry.options["settings"]["zones"]] == ["lawn", "back"]
+    assert set(entry.options["entities"]["zones"]) == {"lawn", "back"}
+    assert [z.key for z in entry.runtime_data.settings.zones] == ["lawn", "back"]
+
+
+async def test_the_last_zone_cant_be_removed(hass: HomeAssistant, options):
+    options["settings"]["zones"] = options["settings"]["zones"][:1]
+    del options["entities"]["zones"]["verge"]
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "lawn", "action": "remove"})
+    assert r["errors"] == {"zone": "no_zones"}
+
+
+async def test_a_cleared_optional_input_is_removed(hass: HomeAssistant, options):
+    """F-225: the inputs are suggested, not defaults, so clearing one removes it."""
+    options["entities"]["raining"] = "binary_sensor.raining"
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "inputs")
+    assert shown(r)["raining"] == "binary_sensor.raining"
+    flat = {k: v for k, v in options["entities"].items() if k not in ("zones", "raining")}
+    r = await _go(hass, r, flat)
+    assert r["type"] is FlowResultType.MENU
+    await _save(hass, r)
+    assert "raining" not in hass.config_entries.async_get_entry(entry.entry_id).options["entities"]
+
+
+async def test_a_new_entry_by_forms(hass: HomeAssistant, options):
+    s = options["settings"]
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert r["type"] is FlowResultType.MENU and r["menu_options"] == ["forms", "settings"]
+    flow = r["flow_id"]
+
+    async def go(data):
+        return await hass.config_entries.flow.async_configure(flow, data)
+
+    r = await go({"next_step_id": "forms"})
+    assert r["step_id"] == "site" and shown(r) == {}
+    r = await go({})                                               # Home Assistant's location
+    assert r["step_id"] == "tariff"
+    r = await go({"tariff_fixed": 100, "tariff_flat": "5 50\n10 100", "tariff_blocks": "15 10\n50 60"})
+    assert r["errors"] == {"tariff_blocks": "last_block_inf"}
+    r = await go({"tariff_fixed": 100, "tariff_flat": "", "tariff_blocks": "15 10\ninf 60"})
+    assert r["step_id"] == "budget"
+    r = await go({"budget_summer": 3000, "budget_winter": 1500, "budget_year": 15000,
+                  "budget_et0_normal": ", ".join(map(str, s["budget"]["et0_normal"]))})
+    assert r["step_id"] == "tank"
+    r = await go({"tank_capacity_l": 2000})
+    for step in ("waits", "window"):
+        assert r["step_id"] == step
+        r = await go({})                                           # all defaults
+    assert r["step_id"] == "zone_settings"
+    r = await go({"key": "lawn", "name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25})
+    assert r["step_id"] == "zone"
+    r = await go(ENTITIES["zones"]["lawn"])
+    assert r["type"] is FlowResultType.MENU and r["step_id"] == "more_zones"
+    r = await go({"next_step_id": "inputs"})
+    r = await go({k: v for k, v in ENTITIES.items() if k != "zones"})
+    await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    stored = r["options"]["settings"]
+    assert "site" not in stored and stored["tariff"]["flat"] == [] and stored["zones"][0]["key"] == "lawn"
+    rt = hass.config_entries.async_get_entry(r["result"].entry_id).runtime_data
+    assert rt.settings.site.latitude == hass.config.latitude and rt.settings.waits.gust_kmh == 25
+
+
+def _strings(path):
+    return json.loads((ROOT / path).read_text())
+
+
+@pytest.mark.parametrize("path", ["strings.json", "translations/en.json", "translations/es.json",
+                                  "translations/es-419.json"])
+def test_every_field_has_a_label_and_help_saying_whether_it_is_required(path):
+    """F-223, F-226: each field says whether it is required or optional, and what happens without it."""
+    d = _strings(path)
+    required, optional = ("Required", "Optional") if "/es" not in path else ("Obligatorio", "Opcional")
+    for section in ("config", "options"):
+        steps = d[section]["step"]
+        for f in F.FIELDS:
+            step = steps["zone_settings" if f.group == "zones" else f.group]
+            assert step["data"][f.key], (section, f.key)
+            help_ = step["data_description"][f.key]
+            assert help_.startswith(required if f.required else optional), (path, f.key)
+            assert f.required or ";" in help_ or "default" in help_ or "defecto" in help_   # what empty means
+        assert set(steps["zone_settings"]["data"]) == {f.key for f in F.FIELDS if f.per_zone}
+
+
+def test_strings_and_english_agree():
+    assert _strings("strings.json") == _strings("translations/en.json")
+
+
+# ---- review fixes ----
+
+async def _save_untouched_everywhere(hass, entry):
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    for step in GROUP_STEPS:
+        r = await _go(hass, r, {"next_step_id": step})
+        r = await _go(hass, r, shown(r))
+        assert r["type"] is FlowResultType.MENU, (step, r.get("errors"))
+    for z in entry.options["settings"]["zones"]:
+        r = await _go(hass, r, {"next_step_id": "zones"})
+        r = await _go(hass, r, {"zone": z["key"], "action": "edit"})
+        r = await _go(hass, r, shown(r))
+        r = await _go(hass, r, shown(r))                                 # its inputs
+        assert r["type"] is FlowResultType.MENU
+    await _save(hass, r)
+
+
+@pytest.mark.parametrize("seed", range(5))
+async def test_an_untouched_save_keeps_every_number_exactly(hass: HomeAssistant, options, seed):
+    """Arbitrary valid floats everywhere: opening and saving every form untouched stores the same settings
+    (only what differs from the defaults, nothing rounded)."""
+    import random
+
+    from tests.core.test_fields import _random_settings
+    options["settings"] = _random_settings(random.Random(seed))
+    entry = await _setup(hass, options)
+    await _save_untouched_everywhere(hass, entry)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry.options["settings"] == F.minimal(options["settings"])
+
+
+async def test_a_save_stores_only_what_differs_from_the_defaults(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    await _save_untouched_everywhere(hass, entry)
+    stored = hass.config_entries.async_get_entry(entry.entry_id).options["settings"]
+    assert stored == F.minimal(options["settings"]) and "window" not in stored and "extreme" not in stored
+    assert "kc" not in stored["zones"][0]
+
+
+async def test_a_zone_tonight_still_owes_cant_be_removed(hass: HomeAssistant, world, options):
+    """Its pass may be running; the night needs it until it ends (the YAML route refuses it too)."""
+    await world.install(options)
+    await world.until(dt.time(0, 8))
+    assert world.rt.state.night.watering and world.rt.state.night.watering.zone == "lawn"
+    r = await _open(hass, world.entry, "zones")
+    r = await _go(hass, r, {"zone": "lawn", "action": "remove"})
+    assert r["errors"] == {"zone": "zone_in_tonight"}
+    r = await _go(hass, r, {"zone": "verge", "action": "edit"})      # another zone is fine
+    assert r["step_id"] == "zone_settings"
+    r = await _open(hass, world.entry, "settings")
+    yaml = F.copy(world.entry.options["settings"])
+    yaml["zones"] = yaml["zones"][1:]
+    r = await _go(hass, r, {"settings": yaml})
+    assert r["errors"] == {"settings": "invalid_settings"} and "lawn" in r["description_placeholders"]["error"]
+
+
+async def test_a_zone_gone_from_the_settings_mid_pass_doesnt_stop_the_night(hass: HomeAssistant, world, options):
+    """Settings changed behind the form's back (or a key renamed): the night drops the zone and goes on."""
+    await world.install(options)
+    await world.until(dt.time(0, 8))
+    assert world.rt.state.night.watering.zone == "lawn"
+    settings = F.copy(world.entry.options["settings"])
+    settings["zones"] = settings["zones"][1:]
+    entities = F.copy(world.entry.options["entities"])
+    del entities["zones"]["lawn"]
+    hass.config_entries.async_update_entry(world.entry, options={"settings": settings, "entities": entities})
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    await hass.async_block_till_done()
+    await world.until(dt.time(7, 30))
+    rt = world.entry.runtime_data
+    assert rt.state.night.phase.value == "done" and rt.state.nights[-1].night.isoformat() == "2026-12-17"
+    assert set(rt.state.deficits) == {"verge"} and rt.state.nights[-1].verdicts.keys() == {"verge"}
+    # the pass under way when the zone went isn't booked (nothing to book it to); in Live the controller's
+    # own timed run closes its valve
+
+
+async def test_a_stored_refused_value_doesnt_lock_the_other_forms(hass: HomeAssistant, options):
+    """Two values refused since they were stored, in two groups: each can be fixed on its own; Save
+    names what is still to fix."""
+    options["settings"]["window"] = {"start": "06:00:00", "latest_end": "05:00:00"}
+    options["settings"]["zones"][0] |= {"dose_min_mm": 12, "dose_max_mm": 10}
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "tariff")
+    r = await _go(hass, r, shown(r))
+    assert r["type"] is FlowResultType.MENU                              # adds nothing: saved
+    r = await _go(hass, r, {"next_step_id": "window"})
+    r = await _go(hass, r, {**shown(r), "window_start": "00:05:00"})
+    assert r["type"] is FlowResultType.MENU
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert r["step_id"] == "save" and r["errors"] == {"base": "invalid_settings"}
+    assert "zones.lawn.dose_min_mm" in r["description_placeholders"]["error"]
+    r = await _go(hass, r, {})                                           # back to the menu
+    r = await _go(hass, r, {"next_step_id": "zones"})
+    r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
+    r = await _go(hass, r, {**shown(r), "dose_min_mm": 5})
+    r = await _go(hass, r, shown(r))
+    await _save(hass, r)
+
+
+
+async def test_the_settings_step_refuses_no_area_and_no_zones(hass: HomeAssistant, options):
+    """Ported from the clock branch's test of the one-object settings step: the YAML route now."""
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})
+    flat = F.copy(options["settings"])
+    flat["zones"][0]["area_m2"] = 0
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": flat})
+    assert r["errors"] == {"settings": "invalid_settings"} and "zones.lawn.area_m2: above 0" in \
+        r["description_placeholders"]["error"]
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"] | {"zones": []}})
+    assert r["errors"] == {"settings": "invalid_settings"} and "at least one zone" in \
+        r["description_placeholders"]["error"]
