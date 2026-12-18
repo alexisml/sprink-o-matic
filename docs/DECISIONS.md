@@ -196,7 +196,7 @@ flowchart TD
   MORE -- no --> END[Block ends: the long wait, the soak or the tank, whichever is longer ‹F-033›]
 ```
 
-Example with Lawn (100 m², 40 L/min) and Verge (40 m², 20 L/min), both 14 mm dry, a 36-minute limit and a 14-minute block maximum. The gaps are not counted against the block here; whether they count is still open (Q-59):
+Example with Lawn (100 m², 40 L/min) and Verge (40 m², 20 L/min), both 14 mm dry, a 36-minute limit and a 14-minute block maximum. The gaps don't count toward the block maximum (D-43):
 
 | Weights | Split | Blocks | Ends |
 |---|---|---|---|

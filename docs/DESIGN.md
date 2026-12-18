@@ -426,6 +426,15 @@ Contents:
 - **Proposed with it, not decided:** the block maximum's default of 15 minutes and how an update sets it (F-204, Q-58, Q-95); the forecast's details (F-223, Q-91–Q-94); a run the controller ends early (Q-96); an outage during a run (Q-97).
 - **Features:** F-222, F-223, F-224, F-226, F-002, F-008, F-030, F-040, F-050, F-204.
 
+### D-43 The block maximum counts watering time, not the gaps
+- **Decided 2026-12-17 by the owner:** "yes, gaps don't count".
+- **Chosen:** the block maximum measures watering minutes, the water drawn, not the time that passes. The short gaps between zones inside a block don't count toward it.
+- **Why:** the maximum exists for the tank and the pump, and no water flows during a gap. Counting the gaps would shave the zones' runs and leave odd leftovers.
+- **Rejected:** counting the gaps against the maximum.
+- **For the gap's help text:** many pumps keep running for some seconds after a valve closes; a short gap keeps the pump running through a zone change, a longer one stops and restarts it.
+- **Settles** Q-59.
+- **Features:** F-204.
+
 ## Open questions
 
 All are for the owner unless marked.
@@ -447,7 +456,6 @@ All are for the owner unless marked.
 | Q-55 | Tank level sensor: accept litres or %; after how long does it count as stale and the count carry on from the last reading? | both units; stale after 30 min | F-227, F-224 |
 | Q-56 | A fill flow sensor and a supply meter before the tank: one input, sharing F-073's refill code? | yes | F-227, F-073, F-214 |
 | Q-58 | Default for the block maximum, now that no controller limit is read (D-42): 15 minutes for a new install? | 15 minutes: a usual cycle length; each install sets its own | F-204 |
-| Q-59 | Do the gaps count toward the block's maximum, or only watering minutes? | only watering minutes | F-204 |
 | Q-60 | The soak factor after a block: × the block's watering minutes, or × its litres ÷ the tank's refill rate? | the block's minutes | F-204, F-033 |
 | Q-61 | A zone runs at most once in a block, with no per-valve maximum of the integration's own (a run is at most the block maximum)? | yes | F-204 |
 | Q-62 | A run that would be shorter than the shortest run at the end of a block: end the block early, with that zone opening the next block? | yes | F-204, F-032 |
@@ -554,3 +562,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-17 | D-40: the watering window's design (F-220) accepted with the proposed answers (owner); Q-17–Q-20 and Q-22–Q-26 settled; F-220 decided, not built. |
 | 2026-12-17 | D-41: soil probes with one setting, probe trust, default 80% (owner); F-221 reworked and decided, not built; the elaborate design rejected. Q-27–Q-36, Q-38, Q-39 settled or dropped; Q-37 reworded; Q-90 added. |
 | 2026-12-17 | D-42: the setup questions (owner). Q-40, Q-44–Q-46 accepted; Q-41 changed (rain from a sensor or the forecast), Q-42 changed (the run limit is the integration's own; no controller limit needed), Q-43 changed (wait up to 15 minutes once, then stop). F-222–F-224 and F-226 decided, not built; D-31's requirement goes; Q-57 settled; Q-58, Q-61 reworded; Q-91–Q-97 added. |
+| 2026-12-17 | D-43: the block maximum counts watering time only; the gaps between zones don't count (owner). Q-59 settled. |

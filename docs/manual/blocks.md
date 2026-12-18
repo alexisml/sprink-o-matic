@@ -1,6 +1,6 @@
 # Blocks of watering
 
-> **Not in release 2026.12.0.** This page explains how a night's watering will be laid out in blocks. The idea was decided by the owner on 2026-12-17 ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32)). Several details are still proposed and may change. Today's release follows every run, of any zone, with the soak pause, and never chains zones.
+> **Not in release 2026.12.0.** This page explains how a night's watering will be laid out in blocks. The idea was decided by the owner on 2026-12-17 ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32)). Several details are still proposed and may change. Today's release follows every run, of any zone, with the soak pause, and never chains zones.
 
 ## The idea
 
@@ -8,6 +8,8 @@ Your pump and tank care how long water flows **in one go**, not which valve it f
 
 - **Blocks are always filled up to the maximum** before stopping.
 - **Inside a block**, when one zone is done, its valve closes, there is a **short gap** (30 seconds by default, set in seconds), and the next zone opens.
+- **The maximum counts watering only.** The gaps don't count toward it: the limit is there for the tank and the pump, and no water flows during a gap.
+- **Choosing the gap:** many pumps keep running for some seconds after a valve closes. A gap shorter than that keeps the pump running through the zone change; a longer one lets it stop and start again.
 - **After a block** comes the **long wait**: the soak pause, or the tank refilling, whichever is longer.
 
 ## A worked example
@@ -45,7 +47,6 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes. The block maximum is 15 minu
 
 These are proposed and waiting for a decision (DESIGN.md Q-57 to Q-67):
 
-- whether the gaps count toward the block maximum;
 - what happens when the end of a block leaves too little time for the next zone's shortest run;
 - what wind, rain or a pause switch seen during a gap does;
 - what happens when another valve opens during a gap;
