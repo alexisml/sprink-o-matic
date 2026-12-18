@@ -43,6 +43,8 @@ Whole nights and runs of nights are tested end to end in `tests/ha/test_e2e.py`.
 
 Each part is a value or a function of the time, so a scenario sets only what it is about. The `world` fixture gives an uninstalled world (`await world.install(options)`), and `house` gives one installed in Dry run at 23:00, before a night.
 
+`world.restart(down_min)` restarts Home Assistant with a time down. `world.sim_inputs()` gives the same world to the simulator. `tests/ha/test_golden.py` uses it to check that a night through Home Assistant and through `core/sim` gives the same passes. If you change the order of the day or what the HA layer reads, that test tells you whether the simulator still follows.
+
 ---
 
 ## Making changes
