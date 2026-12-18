@@ -10,7 +10,16 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 
 ### F-221 Dryness from soil probes (decided in part, D-26, D-41, D-50)
 - **Want:** I want soil moisture probes in the ground (any probe that reports soil moisture as a percentage) to make the integration's own calculation better.
-- **Status:** Decided in part, not built. D-26: the own engine stays, and probes enhance it. D-41: one setting, probe trust, default 80%. The details below that are not the owner's words are proposals, marked so.
+- **Status:** Decided in part. Built, not released, with the proposals below as written and Q-120 to Q-123 as proposed (marked). Not built: Q-37 (another integration's water-balance sensor as a probe) and Q-90 (rain unknown at 100% trust) are open; until Q-90 is answered, rain totals unknown (F-008) stops automatic watering whatever the trust, as shipped. D-26: the own engine stays, and probes enhance it. D-41: one setting, probe trust, default 80%. The details below that are not the owner's words are proposals, marked so.
+
+#### As built (not released)
+- **Core:** `core/dryness.py` (pure): the conversion, which readings are usable, several probes, learning the two points, the alerts' conditions. `state.probes()` is the hourly step, `state.used()` the blend; the planner (tonight, the plan), the dry-spell count, the deficit sensor and the panel read `used()`. The balance (`State.deficits`) is unchanged.
+- **State:** each probe's learned points (`probe_memory`, by entity), each zone's watch (`probe_watch`: wet, soaking, lost, apart), the probes' value now (`probe_now`) and the last 24 h of rain (`probe_rain`). A default install keeps them empty.
+- **When it runs:** each hour after the station's hours (learning, with those hours' rain); before each plan and at the window's start (the value now, nothing learned). Runs ended since the last step mark the zone wet; only a real run can be a soaking, so a dry-run watering never teaches a point.
+- **Settings:** `probes.trust` (Configure → Soil probes) with a per-zone `trust` (D-50); per zone `soaked_pct` and `dry_pct`; the form refuses soaked at or below dry. Inputs: a zone's `probes` (several sensors). `number.sprink_o_matic_probe_trust` writes the same setting.
+- **Shown:** the deficit sensor's state is the dryness used; `model_mm`, `probe_mm`, `trust`, `trust_used` and each probe are attributes, only in a zone with probes. The night's trace has a `dryness` step before `deficit` in such a zone. Alerts `alert.probes_lost`, `alert.probe_disagrees` (after the station's gaps); logbook `log.probe_point_learned`.
+- **The simulator** replays the balance alone: a state given to it loses `probe_now` and `probe_watch` (F-217, as planned in F-228).
+- **Proposed with the build (Q-120 to Q-123):** typed points are per zone, for all its probes (learned ones per probe); the trust number exists only when a zone has probes; the last hour of readings is kept in memory (after a restart the current state stands for the hour); a low battery is read from a battery binary sensor on the probe's own device, with no setting.
 
 #### What exists today (2026.12.0)
 - **One soil sensor per zone, as a gate only (F-006).**
@@ -38,7 +47,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **The setting:** `probes.trust`, 0–100 %, default **80**, shown in the options and as `number.sprink_o_matic_probe_trust`. **Decided (D-50):** each zone may override it (a probe in a bed set deeper than the lawn's, say); a zone left empty follows the general value.
   - **0 %** = observe only: the probes are read, converted and shown next to the balance; nothing they say is used. There is no separate observe-only stage or mode: it is trust at 0, raised when the owner likes what he sees.
   - **100 %** = the probes alone, whenever they are usable.
-- **Why the balance keeps a share:** a probe sees one spot; the balance covers the whole zone and catches a probe gone wrong.
+- **Why the balance keeps a share:** a probe sees one spot; the balance covers the whole zone. Below 100 % it limits how far a wrong probe moves the dryness used; it does not stop a probe gone wrong (a probe stuck dry on a still balance, for example, is only flagged by the 8 mm "apart" alert, which stops nothing, D-41).
 - **Everything else is built in, not a setting** (below): how a probe's reading becomes mm, which readings are usable, several probes, telling the user when something is off.
 
 #### How the blend works over time (proposed)
@@ -49,7 +58,14 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - The used value would depend on when the blend last ran, not only on the two estimates now.
 - **No double counting:** the used dryness is a weighted average of two estimates of the same thing, not a sum. A watering is credited once, to the balance; the probe sees the same water in the soil. Both estimates fall, and so does their average.
 - **The cost:** the balance alone can drift (a rain gauge under a tree, missed rain). That error now weighs only (1 − trust) of the used value, and the trace and the sensor show both values side by side.
-- **Everything downstream reads the used dryness:** due marks, the join rule, the dose, the water-filling, the dry-spell count (F-066), the plan. Money, the tank and the limits apply to it as to any other dryness. A probe never waters a zone by itself.
+- **Everything downstream reads the used dryness:** due marks, the join rule, the dose, the water-filling, the dry-spell count (F-066), the plan. Money, the tank and the limits apply to it as to any other dryness.
+- **A probe can water a zone the balance alone would not** (built, not released; the bound is an owner choice, logged): a probe that reads dry raises the dryness used, so the zone can be due and water when the balance says it isn't. It is bounded only as any watering is:
+  - **per night** by the dose (`dose_max_mm` × the area), as every night;
+  - **over time** by the zone's money share, in Live; **a dry run bills nothing,** so there nothing limits how often it "waters" on paper;
+  - at trust 0 not at all (it waters nothing); at 80 % a probe stuck at a dry reading makes the zone due night after night.
+  - **The dry-spell count (F-066) reads the dryness used too,** so a dry probe on the watched zone can switch the extreme mode on, and with it the zones' money shares.
+- **Readings outside 0–100 % are no reading** (after review): a soil moisture is a percentage; a probe must report in % or be a moisture sensor, the zone's form refuses one that doesn't, and an unavailable or unknown probe counts as no reading from that moment.
+- **Removing a zone's probes brings back the balance alone at once,** and a probe taken off, or a zone removed, forgets its points and its watch (after review).
 
 #### From a probe reading to mm: two reference points
 A probe reports a percentage (θ) on its own scale. Each probe needs **two reference points**, and this can't be left out:

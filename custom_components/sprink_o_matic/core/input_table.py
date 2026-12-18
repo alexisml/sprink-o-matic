@@ -75,6 +75,8 @@ ZONE: tuple[Input, ...] = (
     Input("valve", ("switch",), Kind.STATE, required=True),
     Input("last_run_minutes", ("sensor",), fallback="own_count"),
     Input("soil", ("sensor",), max_age_min=180, fallback="soil_check_passes"),
+    # soil probes (F-221): their age, and every other check, are the core's (core/dryness.py)
+    Input("probes", ("sensor",), multiple=True, fallback="balance_alone"),
 )
 
 _BY_KEY = {False: {i.key: i for i in GLOBAL}, True: {i.key: i for i in ZONE}}

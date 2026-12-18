@@ -13,6 +13,7 @@ In the ids below, `<zone>` is the zone's `key` from the settings (for example `l
 | `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. Its money share goes to the other zones ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
+| `number.sprink_o_matic_probe_trust` | Probe trust | **Not in 2026.12.0 yet:** only when a zone has soil probes. How much they count, 0–100 %; the same setting as Configure → Soil probes ([Soil probes](setup.md#soil-probes)). |
 | `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). |
 
 ## What it is doing
@@ -93,6 +94,15 @@ How many millimetres of water the zone's soil is short of full ([F-002](../featu
 | `filled_hours` | How many of the last 24 hours had no station data and used the month's normal instead. |
 | `extreme` | `true` during a long dry spell. |
 | `last_hour` | The start of the last station hour applied. |
+
+**Not in 2026.12.0 yet:** in a zone with soil probes, the state is the dryness used: the balance blended with the probes by the probe trust ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50)). The balance alone stays in `model_mm`, and these attributes are added:
+
+| Attribute | Meaning |
+|---|---|
+| `model_mm` | The built-in balance. |
+| `probe_mm` | What the probes say, in mm; empty when none counts (missing, stale, stuck, on a low battery, or still learning). |
+| `trust`, `trust_used` | The probe trust set, and the trust used now (0 when no probe counts). |
+| `probes` | Each probe: its reading, age in minutes, mm, its two points and its status (`used`, `learning`, `no_reading`, `stale`, `stuck`, `spike`, `battery`). |
 
 ### `sensor.sprink_o_matic_zone_water_<zone>` (*Zone* water)
 

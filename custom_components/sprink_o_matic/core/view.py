@@ -28,7 +28,7 @@ def simple(settings: Settings, state: S.State, now: dt.datetime, *, alert: Messa
         "mode": state.mode.value,
         "care": state.care.value,
         "tonight": _tonight(settings, state),
-        "zones": [{"key": z.key, "name": z.name, "deficit_mm": round(state.deficits.get(z.key, 0.0), 1),
+        "zones": [{"key": z.key, "name": z.name, "deficit_mm": round(S.used(state, settings, z.key), 1),
                    "due_mm": z.due_mm, "water_l": round(state.water_l.get(z.key, 0.0)),
                    "paused": z.key in state.paused, "skipped": z.key in state.skip} for z in settings.zones],
         "last_night": _last_night(settings, state),

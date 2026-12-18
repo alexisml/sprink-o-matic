@@ -45,10 +45,10 @@ def test_defaults_come_from_the_model():
 
 def test_each_override_mark_has_its_zone_row_and_model_field():
     """D-50: a general row marked for zones has a zone row of the same name (empty: the general value),
-    and the model resolves it (Settings.zone_setting). The wind limits and probe trust come later."""
+    and the model resolves it (Settings.zone_setting). The wind limits come later."""
     from sprink_o_matic.core import model
     marked = {f.name: f.path.split(".")[0] for f in F.FIELDS if f.zone_override}
-    assert marked == model.OVERRIDES == {"rest_nights": "waits"}
+    assert marked == model.OVERRIDES == {"rest_nights": "waits", "trust": "probes"}
     for name in marked:
         row = F.field(f"zones.*.{name}")
         assert row.nullable and not row.zone_override and F.default(row) is None
@@ -125,6 +125,8 @@ def test_typed_rows_months_and_monthly_numbers():
     (lambda d: d["zones"][1].update(key="lawn"), "duplicate_key"),
     (lambda d: d.update(zones=[]), "no_zones"),
     (lambda d: d["zones"][0].update(dose_min_mm=12, dose_max_mm=10), "dose_order"),
+    (lambda d: d["zones"][0].update(soaked_pct=22, dry_pct=40), "probe_points_order"),
+    (lambda d: d["zones"][0].update(soaked_pct=30, dry_pct=30), "probe_points_order"),
     (lambda d: d["zones"][0].update(overspray_to="lawn"), "unknown_zone"),
     (lambda d: d["zones"][0].update(overspray_to="pool"), "unknown_zone"),
     (lambda d: d["tariff"].update(blocks=[[15, 10], [50, 60]]), "last_block_inf"),
@@ -219,6 +221,9 @@ def _random_settings(rng):
     data["tariff"]["flat"] = [[1234567.0, 61.2345678]]
     data["budget"]["et0_normal"] = [rng.uniform(0, 20) for _ in range(12)]
     data["budget"]["rain_normal"] = [rng.uniform(0, 1000) for _ in range(12)]
+    for z in data["zones"]:                                   # F-221: soaked reads above dry
+        z["soaked_pct"], z["dry_pct"] = sorted((z["soaked_pct"], z["dry_pct"]), reverse=True)
+        z["soaked_pct"] += 1e-6 if z["soaked_pct"] == z["dry_pct"] else 0
     assert F.check(data) == [], F.check(data)
     return data
 

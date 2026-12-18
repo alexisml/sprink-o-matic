@@ -884,6 +884,10 @@
   ],
   "paused": [],
   "plan": null,
+  "probe_memory": {},
+  "probe_now": {},
+  "probe_rain": [],
+  "probe_watch": {},
   "rain_gaps": [],
   "skip": [],
   "tank": {

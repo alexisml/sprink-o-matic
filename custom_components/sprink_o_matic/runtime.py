@@ -32,8 +32,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import actuator, const, history, sun
+from . import probes as probes_mod
 from .config_flow import home_site
 from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, water
+from .core import dryness as dryness_mod
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
@@ -74,6 +76,8 @@ class Runtime:
         self._gap_unsub: Callable[[], None] | None = None   # the wake at a zone gap's end (F-204)
         self._lock = asyncio.Lock()
         self.inputs = Inputs(hass, self.settings, self.entities)
+        self.probes = probes_mod.ProbeReader(hass, self.entities)          # soil probes (F-221)
+        self.dryness: dict[str, dryness_mod.Dryness] = {}                  # each zone's, for its sensor
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -92,6 +96,13 @@ class Runtime:
         if self.state.mode is Mode.LIVE:
             self.log(Message("restart.live"))          # B4 sends it through the notifier
         self._watch_block_max()
+        self.state = S.without_unused_probes(self.state, self.probes.zones)    # probes taken off (P1)
+        if self.probes.all:
+            now = dt_util.utcnow()
+            for e in self.probes.all:                    # what each probe says now stands for the hour
+                if (st := self.hass.states.get(e)) is not None:
+                    self.probes.sample(e, st.state, st.last_reported or now)
+            self._unsub.append(async_track_state_change_event(self.hass, self.probes.all, self._probe_changed))
         await self.async_hourly()
         await self.async_refresh_plan()
         self._unsub += [
@@ -236,19 +247,40 @@ class Runtime:
         await self.async_refresh_plan()
 
     async def async_hourly(self) -> None:
-        """Every hour (and at start): apply the station's complete hours since the last one."""
+        """Every hour (and at start): apply the station's complete hours since the last one, then the soil
+        probes' step (F-221: it learns only when hours were applied, from their rain)."""
         async with self._lock:
-            await self._apply_hours()
+            rows = await self._apply_hours()
+            self._probes_step(dt_util.utcnow(), rows)
 
-    async def _apply_hours(self) -> None:
+    async def _apply_hours(self) -> list[S.Hour] | None:
         now = dt_util.utcnow()
         if rain.source(self.entities) is rain.Source.FORECAST:
             await self._record_forecast(now.replace(minute=0, second=0, microsecond=0))
         if (due := S.hours_due(self.state.last_hour, now)) is None:
-            return
+            return None
         older, (start, last) = due
         rows = await self._hours(start, last)
         self.update(S.hours(self.state, self.settings, older + rows, self.tz))
+        return older + rows
+
+    @callback
+    def _probe_changed(self, event: Event[EventStateChangedData]) -> None:
+        if (st := event.data["new_state"]) is not None:
+            self.probes.sample(st.entity_id, st.state, st.last_reported)
+
+    def _probes_step(self, now: dt.datetime, rows: list[S.Hour] | None = None) -> None:
+        """The soil probes (F-221): hourly with the hours just applied (`rows`, None: none, nothing learned),
+        and before tonight or the plan is decided (no rows: the value now)."""
+        if not self.probes.zones:
+            return
+        readings = self.probes.readings(now)
+        new, learned = S.probes(self.state, self.settings, readings, now,
+                                rain=[(r.start, r.rain_mm) for r in rows or ()], learn=rows is not None)
+        for m in learned:
+            self.log(m)
+        self.dryness = S.dryness(new, self.settings, readings, now)
+        self.update(new, now=bool(learned))
 
     async def _record_forecast(self, this_hour: dt.datetime) -> None:
         """Rain from the forecast (F-223): keep its figure for this hour and the next, so one missed hour
@@ -326,6 +358,7 @@ class Runtime:
         """The night begins (F-220: at its window's start, or at the first minute step inside the window
         after a restart): tonight's verdicts, in the logbook. In Off they are shown and nothing is owed."""
         try:
+            self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(due.start or now, now)
             new, _advice = S.begin_night(self.state, self.settings, due.night, due.end, outlook, window=due,
                                          tz=self.tz)
@@ -358,6 +391,7 @@ class Runtime:
         try:
             now = dt_util.now(self.tz)
             window = S.next_night(now, self.settings, self.tz, self.sun, self.state)
+            self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(window.start or now, now)
             plan = S.plan(self.state, self.settings, now, window, outlook, tz=self.tz)
         except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
@@ -438,6 +472,18 @@ class Runtime:
     @callback
     def _block_max_waited(self, _now: dt.datetime) -> None:
         self._settle_block_max(final=True)
+
+    async def async_set_probe_trust(self, value: float) -> None:
+        """The probe trust from its number entity (F-221, D-41): stored with the settings, used at once."""
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        settings = dict(entry.options["settings"])
+        settings["probes"] = {**(settings.get("probes") or {}), "trust": value}
+        self.settings = self.inputs.settings = Settings.from_dict(fields.resolve(settings, self.home()))
+        self.hass.config_entries.async_update_entry(entry, options={**entry.options,
+                                                                    "settings": fields.minimal(settings)})
+        self._probes_step(dt_util.utcnow())
+        async_dispatcher_send(self.hass, self.signal)
+        await self.async_refresh_plan()
 
     @callback
     def _settle_block_max(self, final: bool = False) -> bool:

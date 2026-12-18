@@ -53,6 +53,13 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
         if missing := S.gap_inputs(state):
             return Message("alert.station_gaps", {"hours": len(state.filled_hours), "inputs": called(missing)})
         return Message("alert.station_gaps_unnamed", {"hours": len(state.filled_hours)})   # gaps from before 1e
+    keys = {z.key: z.name for z in settings.zones}
+    if lost := [keys[z] for z, w in state.probe_watch.items() if w.lost and z in keys]:      # F-221
+        return Message("alert.probes_lost", {"zones": ", ".join(lost)})
+    if apart := [z for z, w in state.probe_watch.items() if w.apart and z in keys and z in state.probe_now]:
+        z = apart[0]
+        return Message("alert.probe_disagrees", {"zone": keys[z], "probe_mm": f"{state.probe_now[z]:.0f}",
+                                                 "model_mm": f"{state.deficits.get(z, 0.0):.0f}"})
     w = settings.waits
     if not block_max_pending and w.cut_short_by(controller_limit_min):
         return Message("alert.controller_limit", {"limit": f"{controller_limit_min:g}",

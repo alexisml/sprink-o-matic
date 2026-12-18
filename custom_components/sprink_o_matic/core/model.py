@@ -82,8 +82,12 @@ class Zone:
     watch_extreme: bool = False     # this zone's dryness decides 'extreme'
     overspray_to: str | None = None # zone key this one also wets
     overspray_pct: float = 0.0
+    # Soil probes (F-221): the two reference points of this zone's probes, typed; None: learned per probe
+    soaked_pct: float | None = None     # a probe's reading when the soil is full (0 mm of dryness)
+    dry_pct: float | None = None        # its reading when the zone has dried to its due mark
     # Per-zone overrides of general settings (D-50): None follows the general value (OVERRIDES).
     rest_nights: int | None = None
+    trust: float | None = None          # probes.trust for this zone (D-50)
 
 
 @dataclass(frozen=True)
@@ -224,6 +228,14 @@ class Waits:
         return self.soak_min, f"the {self.soak_min:g}-min minimum"
 
 
+@dataclass(frozen=True)
+class Probes:
+    """Soil probes (F-221, D-41): how far their dryness is trusted over the own balance, 0-100 %. 0 = observe
+    only (read and shown, not used); 100 = the probes alone whenever usable."""
+
+    trust: float = 80.0
+
+
 SUN_EVENTS = ("sunrise", "sunset")
 EDGE_OFFSET_MOST_MIN = 720
 
@@ -303,7 +315,7 @@ def per_m2(litres: float, area_m2: float) -> float | None:
 
 # The general settings a zone may override, by name, and the group holding the general value (D-50). The
 # zone field has the same name and None as its default; the settings table marks the general row.
-OVERRIDES: dict[str, str] = {"rest_nights": "waits"}
+OVERRIDES: dict[str, str] = {"rest_nights": "waits", "trust": "probes"}
 
 
 @dataclass(frozen=True)
@@ -316,6 +328,7 @@ class Settings:
     extreme: Extreme = field(default_factory=Extreme)
     waits: Waits = field(default_factory=Waits)
     window: Window = field(default_factory=Window)
+    probes: Probes = field(default_factory=Probes)
     supply_meter: str | None = None  # one meter for every zone: see water.py
     # "mains": before the tank (house + irrigation); learns from refill cycles
     # "pump":  after the tank's pump (house + irrigation); learns from one-zone runs

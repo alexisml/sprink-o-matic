@@ -119,7 +119,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-218](features/planned-budget.md#f-218-other-dose-policies-parked) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) | The dry run and the plan respect the controller's daily limits | Proposed |
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40). Built, not released; Q-116 to Q-119 as proposed |
-| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50) | Dryness from soil probes | Decided in part (D-26, D-41, D-50), not built |
+| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50) | Dryness from soil probes | Decided in part (D-26, D-41, D-50). Built, not released; Q-120 to Q-123 as proposed; Q-37 and Q-90 open |
 | [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location-decided-d-42) | The site defaults to Home Assistant's home location | Decided (D-42), not built |
 | [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-decided-in-part-d-42) | Every input says whether it is needed, and what happens without it | Decided in part (D-42); help texts, the rain refusal and rain from the forecast built, not released |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42) | Clear, safe fallbacks when an input is missing, unavailable or stale | Decided in part (D-42); age limits built, not released |
@@ -174,7 +174,7 @@ Many of the decided features lean on one another, so the order follows those lin
 | 9 | Budget gone: a notification, and a top-up for the month | F-230, F-231 | Decided in part (D-38, D-46) | Reads the even night of row 8; the top-up is given from the panel's top-up view (row 4). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 Proposed | Share the refill code; an unlimited supply drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
-| 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41) | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |
+| 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41, D-50). Built, not released; Q-120 to Q-123 as proposed | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |
 | 13 | Budget versus need, and the simulator | F-228, F-217 | Decided in part (D-34); Proposed, engine built, not released | Share one replay engine; best after row 8, so the replay uses the final rules. The coverage statement could come first, from normals alone. |
 | 14 | Daily limits in the dry run and the plan; the advice | F-219, F-215 | Proposed | Small; Q-13 suggests dropping the advice. |
 
