@@ -7,8 +7,10 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import UnitOfLength, UnitOfVolume
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
+from . import simulate
 from .core import rain, report
 from .core import state as S
 from .core import tank as tank_mod
@@ -143,7 +145,8 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     rt = entry.runtime_data
     async_add_entities([SprinkSensor(rt, entry.entry_id, key, z.key if spec.per_zone else None)
                         for key, spec in SPECS.items()
-                        for z in (rt.settings.zones if spec.per_zone else (None,))])
+                        for z in (rt.settings.zones if spec.per_zone else (None,))]
+                       + [SimulationSensor(rt, entry.entry_id)])
 
 
 class SprinkSensor(SprinkEntity, SensorEntity):
@@ -168,3 +171,32 @@ class SprinkSensor(SprinkEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         return self.spec.attrs(self.runtime, self.zone)
+
+
+class SimulationSensor(SprinkEntity, SensorEntity):
+    """The last simulation's cost, with its totals and notes; the day rows stay in the stored report."""
+
+    platform_domain = "sensor"
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, runtime: Runtime, entry_id: str) -> None:
+        super().__init__(runtime, entry_id, "simulation")
+        self.entry_id = entry_id
+        self._attr_native_unit_of_measurement = runtime.hass.config.currency
+        self._unrecorded_attributes = frozenset({"notes", "totals", "real", "settings_changed", "request", "gaps"})
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, simulate.signal(self.entry_id),
+                                                      self.async_write_ha_state))
+
+    def _report(self):
+        return simulate.simulations(self.hass).reports.get(self.entry_id)
+
+    @property
+    def native_value(self):
+        return round(r.totals.cost, 2) if (r := self._report()) else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return simulate.summary(r, self.runtime.table) if (r := self._report()) else {}

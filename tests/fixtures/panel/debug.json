@@ -167,12 +167,15 @@
       "forecast_mm": null,
       "rain_known": true,
       "rain_record_short": false,
-      "rain_source": null,
-      "soil": {}
+      "rain_source": "gauge",
+      "soil": {
+       "lawn": null,
+       "verge": null
+      }
      },
      "outcome": "info",
      "rule": "forecast rain: probability-weighted, next 48 h",
-     "text": "rain totals known (no rain source); forecast unknown in 48 h"
+     "text": "rain totals known; forecast unknown in 48 h"
     },
     {
      "at": null,
@@ -980,12 +983,15 @@
       "forecast_mm": null,
       "rain_known": true,
       "rain_record_short": false,
-      "rain_source": null,
-      "soil": {}
+      "rain_source": "gauge",
+      "soil": {
+       "lawn": null,
+       "verge": null
+      }
      },
      "outcome": "info",
      "rule": "forecast rain: probability-weighted, next 48 h",
-     "text": "rain totals known (no rain source); forecast unknown in 48 h"
+     "text": "rain totals known; forecast unknown in 48 h"
     },
     {
      "at": null,

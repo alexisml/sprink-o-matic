@@ -8,6 +8,11 @@ from __future__ import annotations
 
 import datetime as dt
 
+# The day's timings, in one place: the runtime schedules by them, the simulator replays by them.
+HOURLY_AT_MINUTE = 12                   # the hourly balance: the recorder has compiled the last hour by then
+MINUTE_AT_SECOND = 30                   # each minute's step (the tank, the night)
+NEW_DAY_AT = dt.time(0, 0, 10)          # the new day: the extreme counter and the billing month
+
 
 def at(day: dt.date, time: dt.time, tz: dt.tzinfo) -> dt.datetime:
     """The instant of `time` on `day` in `tz`, in UTC: an instant compares safely (an aware local time in

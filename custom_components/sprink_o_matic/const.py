@@ -18,7 +18,6 @@ EXPLICIT_ENTITY_IDS = True
 # An optional defaults file the config flow prefills from, if present.
 DEFAULTS_FILE = "sprink_o_matic/defaults.json"       # under /config, outside custom_components
 
-HOURLY_AT_MINUTE = 12      # the recorder has compiled the last hour's statistics by then
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
 # 2: the run maximum (waits.block_max_min) is set. An entry made before it gets one once (runtime.py).

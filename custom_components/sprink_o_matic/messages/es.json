@@ -74,5 +74,18 @@
   "care.no_brakes": "Sin freno", "care.yolo": "YOLO",
   "and": " y ",
   "list": "; ",
-  "comma": ", "
+  "comma": ", ",
+  "sim.note.settings_now": "Se aplican la configuración y la tarifa de hoy a todos los días del período, no las de entonces.",
+  "sim.note.wind_hour_mean": "El viento es el promedio de la hora en cada minuto: se pierden las rachas cortas, así que la simulación riega más que una noche real.",
+  "sim.note.cost_estimated": "Los costos son estimados: la casa se toma con su consumo esperado del mes.",
+  "sim.note.gust_recorded": "Las ráfagas son el máximo registrado de cada hora; una hora sin dato usa su viento promedio.",
+  "sim.note.gust_estimated": "Sin historial de ráfagas: el viento promedio de cada hora ocupa su lugar.",
+  "sim.note.forecast_none": "Sin pronóstico: la lluvia por venir nunca frena una noche, así que la simulación riega más que con uno.",
+  "sim.note.forecast_perfect": "Pronóstico perfecto: la lluvia que cayó se prevé con exactitud, así que la simulación riega menos que con uno real.",
+  "sim.note.start_fresh": "Arranca como una instalación nueva, con el balance calculado desde el {spin_up_from}.",
+  "sim.note.dry_run_books_nothing": "Contado como simulación en seco: ninguna noche baja la sequedad, así que se riega todas las noches.",
+  "sim.note.station_gaps": "El historial de la estación tiene huecos: ver los días y meses listados.",
+  "sim.note.solar_by_normal": "Una lectura solar faltante de día toma la evaporación de esa hora de la normal del mes; de noche es 0.",
+  "sim.note.ledger_dry_run": "La integración estuvo en simulación en seco en este período: al lado de la simulación está lo que anotó en seco, no agua usada.",
+  "sim.note.ledger_mixed": "En este período la integración regó algunos días y estuvo en simulación en seco otros."
 }

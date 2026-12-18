@@ -653,6 +653,9 @@
       },
       "last_night": {
         "name": "Anoche"
+      },
+      "simulation": {
+        "name": "Simulación"
       }
     },
     "binary_sensor": {
@@ -717,6 +720,99 @@
         "add": "Agregar una zona",
         "up": "Subir",
         "remove": "Quitar"
+      }
+    },
+    "accounting": {
+      "options": {
+        "as_if_watered": "Como si regara",
+        "dry_run": "Simulación en seco"
+      }
+    },
+    "care": {
+      "options": {
+        "strict": "Estricto",
+        "normal": "Normal",
+        "relaxed": "Relajado",
+        "no_brakes": "Sin freno",
+        "yolo": "YOLO"
+      }
+    },
+    "forecast": {
+      "options": {
+        "none": "Ninguno",
+        "perfect": "Perfecto"
+      }
+    }
+  },
+  "exceptions": {
+    "sim_no_entry": {
+      "message": "No hay una instalación de Sprink-O-Matic cargada {entry}."
+    },
+    "sim_days": {
+      "message": "Los días deben estar entre 1 y {max}."
+    },
+    "sim_future": {
+      "message": "El simulador repite el pasado: el último día ({last}) debe ser anterior a hoy ({today})."
+    },
+    "sim_traces": {
+      "message": "Las trazas de las noches se guardan solo para simulaciones de {max} días o menos."
+    },
+    "sim_settings": {
+      "message": "La configuración cambiada no es válida: {error}"
+    },
+    "sim_no_rain_history": {
+      "message": "No hay historial de lluvia para simular: hace falta un pluviómetro (total diario o intensidad). Un pronóstico no guarda el pasado, así que cada hora contaría como seca."
+    },
+    "sim_no_statistics": {
+      "message": "El registrador no tiene estadísticas de la estación para el período desde {start}."
+    },
+    "sim_busy": {
+      "message": "Ya hay una simulación en curso. Se puede volver a intentar cuando termine."
+    },
+    "sim_too_long": {
+      "message": "La simulación tardó más de {seconds} segundos y se detuvo."
+    },
+    "sim_stopped": {
+      "message": "La simulación se detuvo (Home Assistant se está apagando o la instalación se descargó)."
+    }
+  },
+  "services": {
+    "simulate": {
+      "name": "Simular",
+      "description": "Repite las reglas de la integración sobre el historial del registrador, con la configuración de hoy o con cambios. Ninguna válvula se mueve y no se envía nada; el estado real no cambia. Solo administradores.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalación",
+          "description": "Qué Sprink-O-Matic simular."
+        },
+        "start": {
+          "name": "Inicio",
+          "description": "El primer día simulado. Por defecto: hace tantos días como se pidan."
+        },
+        "days": {
+          "name": "Días",
+          "description": "Cuántos días, de 1 a 400."
+        },
+        "settings": {
+          "name": "Configuración cambiada",
+          "description": "Configuración a cambiar solo para esta simulación, cada una por su ruta: por ejemplo budget.summer: 4000, o zones.lawn.kc: 0.45 (una zona por su clave). Se valida como el formulario de configuración."
+        },
+        "care": {
+          "name": "Cuidado",
+          "description": "El cuidado con que se simula. Por defecto: el actual. Sin freno levanta todos los límites de dinero."
+        },
+        "accounting": {
+          "name": "Contar el agua",
+          "description": "Como si regara: el agua de cada noche baja la sequedad y cuesta dinero, como en Real (ninguna válvula se mueve). Simulación en seco: se cuenta como la simulación en seco de la integración."
+        },
+        "forecast": {
+          "name": "Pronóstico",
+          "description": "Ninguno: nunca se sabe de lluvia por venir (riega más). Perfecto: la lluvia que cayó se previó (riega menos)."
+        },
+        "traces": {
+          "name": "Trazas de las noches",
+          "description": "Guardar la traza de cada noche en el informe. Solo para simulaciones de 3 días o menos."
+        }
       }
     }
   }

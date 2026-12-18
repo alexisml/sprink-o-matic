@@ -653,6 +653,9 @@
       },
       "last_night": {
         "name": "Last night"
+      },
+      "simulation": {
+        "name": "Simulation"
       }
     },
     "binary_sensor": {
@@ -717,6 +720,99 @@
         "add": "Add a zone",
         "up": "Move up",
         "remove": "Remove"
+      }
+    },
+    "accounting": {
+      "options": {
+        "as_if_watered": "As if watered",
+        "dry_run": "Dry run"
+      }
+    },
+    "care": {
+      "options": {
+        "strict": "Strict",
+        "normal": "Normal",
+        "relaxed": "Relaxed",
+        "no_brakes": "No brakes",
+        "yolo": "YOLO"
+      }
+    },
+    "forecast": {
+      "options": {
+        "none": "None",
+        "perfect": "Perfect"
+      }
+    }
+  },
+  "exceptions": {
+    "sim_no_entry": {
+      "message": "No loaded Sprink-O-Matic installation {entry}."
+    },
+    "sim_days": {
+      "message": "Days must be between 1 and {max}."
+    },
+    "sim_future": {
+      "message": "The simulator replays the past: the last day ({last}) must be before today ({today})."
+    },
+    "sim_traces": {
+      "message": "Night traces are kept only for runs of {max} days or fewer."
+    },
+    "sim_settings": {
+      "message": "The changed settings aren't valid: {error}"
+    },
+    "sim_no_rain_history": {
+      "message": "There is no rain history to replay: set a rain gauge (daily total or rate). A forecast keeps no past, so every hour would count as dry."
+    },
+    "sim_no_statistics": {
+      "message": "The recorder has no station statistics for the period from {start}."
+    },
+    "sim_busy": {
+      "message": "A simulation is already running. Try again when it ends."
+    },
+    "sim_too_long": {
+      "message": "The simulation took longer than {seconds} seconds and was stopped."
+    },
+    "sim_stopped": {
+      "message": "The simulation was stopped (Home Assistant stopping or the installation unloading)."
+    }
+  },
+  "services": {
+    "simulate": {
+      "name": "Simulate",
+      "description": "Replays the integration's own rules over the recorder's history, with today's settings or some changed. No valve ever moves and nothing is sent; the live state is never changed. Admins only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation",
+          "description": "Which Sprink-O-Matic to simulate."
+        },
+        "start": {
+          "name": "Start",
+          "description": "The first day replayed. Default: the given number of days ago."
+        },
+        "days": {
+          "name": "Days",
+          "description": "How many days, 1 to 400."
+        },
+        "settings": {
+          "name": "Changed settings",
+          "description": "Settings to change for this run only, each by its path: for example budget.summer: 4000, or zones.lawn.kc: 0.45 (a zone by its key). Checked like the settings form."
+        },
+        "care": {
+          "name": "Care",
+          "description": "The care to run in. Default: the current one. No brakes lifts every money limit."
+        },
+        "accounting": {
+          "name": "Count the water",
+          "description": "As if watered: each night's water lowers the dryness and costs money, as it would in Live (no valve moves). Dry run: counted as the integration's dry run counts it."
+        },
+        "forecast": {
+          "name": "Forecast",
+          "description": "None: no rain ahead is ever known (waters more). Perfect: the rain that fell was foreseen (waters less)."
+        },
+        "traces": {
+          "name": "Night traces",
+          "description": "Keep each night's trace in the stored report. Only for runs of 3 days or fewer."
+        }
       }
     }
   }

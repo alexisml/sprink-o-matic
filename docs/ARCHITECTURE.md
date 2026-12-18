@@ -73,15 +73,16 @@ flowchart LR
 | `view.py` | The panel's data (D-45): the simple view (tonight, zones, last night, money, tank, alert), the debug view (whole traces, gaps, each input as read, the raw state without the runs or repeated traces) and the runs ledger, paged; `render` puts the words in. |
 | `state.py` | Everything kept between restarts (`State`) and the pure steps that change it: hours, book, tank minute, new day, begin night, plan, simulate, and what a night's actions change (`apply_night`). |
 | `sim.py` | The simulator (F-217): the same steps over many days, in Home Assistant's order of the day, on given weather; one result per day. Not reachable from Home Assistant yet. |
+| `sim_report.py` | A simulator run as a report (plain JSON): totals, nights stopped by reason, the live ledger's bookings in the same days beside it, gaps per day, what the run assumed, one row per day. Not reachable from Home Assistant yet. |
 | `trace.py` | The decision trace: steps written by the code that decides, compacted for the sensors. |
-| `clock.py` | When a daily wall-clock time comes on the days the clock jumps: a skipped time moves forward by the change, a repeated one comes once. The window's start and the new day are scheduled at these instants. |
+| `clock.py` | When a daily wall-clock time comes on the days the clock jumps: a skipped time moves forward by the change, a repeated one comes once. The window's start and the new day are scheduled at these instants. The day's timings (the hourly balance's minute, the minute step's second, the new day's time) are defined here once, for the runtime and the simulator. |
 | `report.py` / `messages.py` | Words: messages as keys + parameters, rendered from an English table or a language file. |
 
 ### HA-layer files
 
 | File | Its job |
 |---|---|
-| `__init__.py` | Set up and unload the entry; create the `Runtime`. |
+| `__init__.py` | Set up and unload the entry; create the `Runtime`. The simulator's action at the integration's setup (so it exists before any entry loads), and its stored report removed with the entry. |
 | `runtime.py` | Owns the `State`. Runs the timers, calls the core, saves the state, fires the update signal and writes the logbook. Holds no rules of its own. |
 | `inputs.py` | Reads entities by their input-table key, treating one past its age limit as unavailable, into the night's `Snapshot` (including a 10-minute wind mean and which set controller inputs say it can't be reached) and calls `weather.get_forecasts`. That is its only service call. |
 | `history.py` | The recorder read of the station's hourly statistics (`values`), shared by the runtime and the simulator; the rows come from `core/hourly.py`. |
@@ -90,7 +91,9 @@ flowchart LR
 | `notifier.py` | The only code that may send. Same gate; not implemented past it. |
 | `config_flow.py` | Setup and options: the settings as one object (prefilled from an optional defaults file if present), then the entity map. |
 | `sensor.py`, `select.py`, `switch.py`, `button.py`, `binary_sensor.py`, `entity.py` | The entities: one spec table each, English ids, translated names. |
-| `diagnostics.py` | Options + state dump. |
+| `simulate.py` | The simulator in Home Assistant (F-217): the admin-only `sprink_o_matic.simulate` action and websocket commands, a copy of the state and options, the run in the executor with a stop flag (unload, Home Assistant stopping, a 30-second deadline), the report in its own store. Imports neither the runtime nor the actuator nor the notifier (a test checks it). |
+| `history.py` | The station's hourly statistics for the simulator, in as few recorder calls as the units allow, plus the gust's hourly maximum. Built as the runtime's hourly balance builds its rows (a test keeps them equal). |
+| `diagnostics.py` | Options, state dump, and the last simulation's summary. |
 | `const.py` | Domain, version, offered modes, timings. |
 
 ## Data flow

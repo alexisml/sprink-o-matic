@@ -45,7 +45,6 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 SAVE_DELAY_S = 10
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
-NEW_DAY_AT = dt.time(0, 0, 10)   # the extreme counter and the billing month (core/sim.py: NEW_DAY_AT)
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
 REPAIRS_RECHECK_S = 5 * 60   # repairs checked again after the start (late-loading integrations)
 
@@ -92,10 +91,10 @@ class Runtime:
         await self.async_refresh_plan()
         w = self.settings.window.start
         self._unsub += [
-            async_track_time_change(self.hass, self._hourly, minute=const.HOURLY_AT_MINUTE, second=0),
-            async_track_time_change(self.hass, self._minute, second=30),
+            async_track_time_change(self.hass, self._hourly, minute=clock.HOURLY_AT_MINUTE, second=0),
+            async_track_time_change(self.hass, self._minute, second=clock.MINUTE_AT_SECOND),
         ]
-        self._every_day("new_day", NEW_DAY_AT, self._new_day)
+        self._every_day("new_day", clock.NEW_DAY_AT, self._new_day)
         self._every_day("window", dt.time(w.hour, w.minute), self._window_start)
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:

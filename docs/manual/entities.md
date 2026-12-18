@@ -2,7 +2,7 @@
 
 All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
-In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). With two zones there are 21 entities.
+In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). With two zones there are 21 entities (**Not in 2026.12.0 yet:** 22, with the simulation sensor).
 
 ## Controls
 
@@ -152,6 +152,12 @@ On when something needs your attention; it shows one alert at a time ([F-094](..
 ### `binary_sensor.sprink_o_matic_yolo` (YOLO on)
 
 On while Budget care is YOLO, so a dashboard can warn that money limits are off.
+
+## Simulation
+
+### `sensor.sprink_o_matic_simulation` (Simulation)
+
+**Not in 2026.12.0 yet.** The last [simulation](simulator.md)'s cost, in your currency; unknown until one has run. Attributes: `as_of`, `period`, `notes` (what it assumed, in words), `totals`, `real`, `settings_changed`, `request` and the gap counts. The day rows are only in the action's response and the stored report. Only `as_of` and `period` are recorded in history.
 
 ## Diagnostics
 

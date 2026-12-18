@@ -18,13 +18,32 @@ if TYPE_CHECKING:
 
 PLATFORMS = ["select", "switch", "button", "sensor", "binary_sensor"]
 
+try:                                     # set up from the UI only; the core's tests run without Home Assistant
+    from homeassistant.helpers import config_validation as _cv
+
+    from .const import DOMAIN as _DOMAIN
+
+    CONFIG_SCHEMA = _cv.config_entry_only_config_schema(_DOMAIN)
+except ImportError:
+    pass
+
+
+async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
+    """The simulator's action and websocket commands, there even before (or without) a loaded entry."""
+    from . import simulate
+
+    await simulate.async_setup(hass)
+    return True
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from homeassistant.loader import async_get_integration
 
+    from . import simulate
     from .const import DOMAIN
     from .runtime import Runtime
 
+    await simulate.async_load(hass, entry.entry_id)
     integration = await async_get_integration(hass, DOMAIN)
     runtime = Runtime(hass, entry.entry_id, dict(entry.options), version=str(integration.version))
     await runtime.async_start()
@@ -37,6 +56,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    from . import simulate
+
+    simulate.simulations(hass).stop(entry.entry_id)        # a running simulation ends at its next day
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
         from . import panel
@@ -44,3 +66,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         panel.async_unregister(hass)
         await entry.runtime_data.async_stop()
     return ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """A removed installation's last simulation goes with it."""
+    from . import simulate
+
+    await simulate.async_remove(hass, entry.entry_id)

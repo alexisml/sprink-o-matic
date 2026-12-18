@@ -6,10 +6,10 @@ import time
 import zoneinfo
 
 import pytest
-from sprink_o_matic.core import budget, sim, tariff
+from sprink_o_matic.core import budget, clock, sim, tariff
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
-from sprink_o_matic.core.model import Mode
+from sprink_o_matic.core.model import Care, Mode
 
 TZ = dt.timezone(dt.timedelta(hours=-3))
 H = dt.timedelta(hours=1)
@@ -113,8 +113,17 @@ def test_input_gaps_are_reported_per_day(settings):
     rows = [dataclasses.replace(h, solar_wm2=None) if day + 10 * H <= h.start < day + 12 * H else h for h in rows]
     r = run(settings, FIRST, 3, rows=rows)
     g = r.days[1].gaps
-    assert (g.missing, g.et0_filled, g.rain_unknown, g.solar_missing) == (5, 5, 5, 7)
+    assert (g.missing, g.et0_filled, g.rain_unknown, g.solar_missing) == (5, 7, 5, 2)
     assert r.days[0].gaps == r.days[2].gaps == sim.Gaps()
+
+
+def test_a_missing_solar_reading_at_night_is_no_gap(settings):
+    """F-224, by the balance's own rule (state.missing): with the sun down a solar reading is 0 anyway, so a
+    sensor unavailable overnight leaves no gap; by day the hour's ET0 comes from the month's normal."""
+    day = dt.datetime.combine(FIRST + dt.timedelta(days=1), dt.time(), TZ).astimezone(dt.UTC)
+    dark = {day + i * H for i in (1, 2, 3)}                                   # 01:00 to 04:00 local
+    rows = [dataclasses.replace(h, solar_wm2=None) if h.start in dark else h for h in weather(FIRST, 3)]
+    assert run(settings, FIRST, 3, rows=rows).days[1].gaps == sim.Gaps()
 
 
 def test_no_weather_at_all_waits_for_wind_and_says_so(settings):
@@ -129,6 +138,21 @@ def test_gust_from_the_hour_is_an_estimate(settings):
     m = sim.minutes_from_hours(rows)(rows[-5].start + dt.timedelta(minutes=17))
     assert m == sim.Minute(wind_kmh=10.0, gust_kmh=10.0, raining=False)
     assert sim.minutes_from_hours([])(rows[0].start) == sim.Minute()
+
+
+def test_a_recorded_gust_is_the_hours_maximum(settings):
+    """With the gust entity's hourly maximum from the recorder (C-4), each minute of that hour reads it;
+    an hour without one falls back to the hour's mean wind."""
+    rows = weather(FIRST, 1)
+    gusts = {rows[-5].start: 31.0}
+    minute = sim.minutes_from_hours(rows, gusts)
+    assert minute(rows[-5].start + dt.timedelta(minutes=17)) == sim.Minute(10.0, 31.0, False)
+    assert minute(rows[-4].start) == sim.Minute(10.0, 10.0, False)
+
+
+def test_a_run_can_start_in_any_care(settings):
+    assert run(settings, FIRST, 1, care=Care.YOLO).state.care is Care.YOLO
+    assert run(settings, FIRST, 1).state.care is Care.NORMAL
 
 
 def test_a_rainy_hour_is_raining_every_minute(settings):
@@ -174,6 +198,19 @@ def test_a_long_run_can_keep_the_summaries_only(settings):
     assert all(d.night.trace == night_mod.NightTrace() for d in r.days)
     assert all(n.trace == night_mod.NightTrace() for n in r.state.nights)
     assert all(d.night.passes for d in r.days[::2])                 # the rest of each night is kept
+
+
+def test_a_run_checks_its_stop_once_a_day(settings):
+    """The HA layer can't cancel a job in its executor: the run asks each simulated day whether to stop."""
+    asked = []
+
+    def stop():
+        asked.append(1)
+        return len(asked) > 3
+    with pytest.raises(sim.Stopped):
+        run(settings, FIRST, 10, stop=stop)
+    assert len(asked) == 4
+    assert run(settings, FIRST, 2, stop=lambda: False).days
 
 
 # ---- the same clock as Home Assistant ---------------------------------------------------------------
@@ -304,3 +341,16 @@ def test_a_window_start_moved_forward_past_midnight_still_opens():
     windows = [t.astimezone(tz).replace(tzinfo=None)
                for t, kind in sim.events(a, a + dt.timedelta(days=2), dt.time(23, 45)) if kind is sim.Event.WINDOW]
     assert windows == [dt.datetime(2026, 10, 10, 0, 45), dt.datetime(2026, 10, 10, 23, 45)]
+
+
+def test_the_simulator_keeps_the_runtimes_timers():
+    """Over a day, the hourly step at clock.HOURLY_AT_MINUTE, every minute's step at its second, and the new
+    day at clock.NEW_DAY_AT: the instants the runtime schedules (core/clock.py)."""
+    start = dt.datetime(2027, 1, 10, 0, 0, tzinfo=TZ)
+    got = list(sim.events(start, start + dt.timedelta(days=1), dt.time(0, 5)))
+    hourly = [t for t, e in got if e is sim.Event.HOURLY]
+    minutes = [t for t, e in got if e is sim.Event.MINUTE]
+    new_day = [t for t, e in got if e is sim.Event.NEW_DAY]
+    assert len(hourly) == 24 and {t.astimezone(TZ).minute for t in hourly} == {clock.HOURLY_AT_MINUTE}
+    assert len(minutes) == 24 * 60 and {t.second for t in minutes} == {clock.MINUTE_AT_SECOND}
+    assert new_day == [clock.at(start.date(), clock.NEW_DAY_AT, TZ)]
