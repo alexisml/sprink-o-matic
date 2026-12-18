@@ -198,3 +198,11 @@ def test_estimated_litres_flag_the_month(settings):
 def test_dry_run_runs_never_count(settings):
     runs = [budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 10, 250, "dry_run")]
     assert budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1)).irrigation_l == {}
+
+
+@pytest.mark.parametrize(("rest", "most"), [(0, 16), (1, 8), (2, 6), (3, 4)])
+def test_pacing_asks_at_most_one_watering_per_rest_cycle(settings, rest, most):
+    """F-005, F-064: at most one watering every rest nights + 1, over the days left."""
+    p = budget.pace(settings.zone("lawn"), 200.0, b=settings.budget, care=Care.NORMAL, month=12,
+                    days_left=16, left_l=math.inf, rest_nights=rest)
+    assert p.asked == most

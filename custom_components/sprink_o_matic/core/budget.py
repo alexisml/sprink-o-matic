@@ -167,10 +167,10 @@ def normal_dose_mm(zone: Zone) -> float:
 
 
 def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_left: int,
-         left_l: float, forecast_rain_mm: float = 0.0, forecast_days: int = 2) -> Pace:
+         left_l: float, forecast_rain_mm: float = 0.0, forecast_days: int = 2, rest_nights: int = 1) -> Pace:
     """Compare what the rest of the month asks with what the money pays and,
     if short, raise tonight's due mark so the affordable waterings spread
-    evenly over the days left (never past the floor)."""
+    evenly over the days left (never past the floor). A zone waters at most once every rest nights + 1."""
     dose_mm = normal_dose_mm(zone)
     dose_l = dose_mm * zone.area_m2
     affordable = math.inf if math.isinf(left_l) or dose_l <= 0 else math.floor(left_l / dose_l)
@@ -181,7 +181,7 @@ def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_
         if care is Care.RELAXED and b.rain_normal:
             rain += b.rain_normal[month - 1] / 30 * max(days_left - forecast_days, 0)
     need = deficit + loss * days_left - rain - zone.due_mm
-    asked = min(math.ceil(need / dose_mm), math.ceil(days_left / 2)) if need > 0 else 0
+    asked = min(math.ceil(need / dose_mm), math.ceil(days_left / (rest_nights + 1))) if need > 0 else 0
     if care in (Care.NO_BRAKES, Care.YOLO) or affordable >= asked:
         return Pace(affordable, asked, zone.due_mm, False)
     if affordable == 0:

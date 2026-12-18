@@ -3,6 +3,7 @@ instance, in a made-up world (tests/ha/harness.py). Each test changes only what 
 import datetime as dt
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from custom_components.sprink_o_matic.core import night as night_mod
 
@@ -106,3 +107,158 @@ async def test_a_fault_mid_pass_books_the_pass_as_end_tonight_does(hass: HomeAss
     runs = [r for r in world.rt.state.runs if r.source == "dry_run"]
     assert len(runs) == 1 and runs[0].minutes > 0
     assert last_night(world)["zones"]["lawn"]["passes"] == 1
+
+
+async def test_rest_nights_general_and_per_zone(hass: HomeAssistant, world: World, options):
+    """F-005 (D-37, D-44): both zones watered two nights before; two rest nights in general, the lawn's
+    own 0. Tonight the verge still rests, the lawn waters."""
+    import dataclasses
+
+    from custom_components.sprink_o_matic.core.planner import ZoneMemory
+    options["settings"]["waits"]["rest_nights"] = 2
+    options["settings"]["zones"][0]["rest_nights"] = 0
+    await world.install(options, at=AT)
+    two_ago = dt.date(2027, 1, 19)
+    world.rt.state = dataclasses.replace(world.rt.state, memory={
+        z: ZoneMemory(last_watered=two_ago) for z in ("lawn", "verge")})
+    await world.until(NIGHT_OVER)
+    zones = last_night(world)["zones"]
+    assert (zones["lawn"]["why"], zones["verge"]["why"]) == ("water", "resting")
+
+
+async def test_the_rain_flag_without_measured_rain_is_ignored(hass: HomeAssistant, world: World, options):
+    """F-036 (D-35): the flag on all night while the gauge stays at 0 (the spray): the night waters,
+    and the trace says the flag was ignored. With a rate that can be read and is over the minimum, it waits."""
+    options["entities"] |= {"raining": "binary_sensor.raining", "rain_rate": "sensor.rain_rate"}
+    await world.install(options, at=AT)
+    hass.states.async_set("binary_sensor.raining", "on")
+    for rate in ("0", "0", "0"):
+        hass.states.async_set("sensor.rain_rate", rate, {"unit_of_measurement": "mm/h"})
+    await world.until(NIGHT_OVER, each=lambda: hass.states.async_set(
+        "sensor.rain_rate", "0", {"unit_of_measurement": "mm/h"}, force_update=True))
+    a = last_night(world)
+    assert a["zones"]["lawn"]["why"] == "water" and not a["stopped"]
+    assert "rain" not in world.rt.state.nights[-1].waits_min
+    assert any(s.check == "rain" and "ignored" in s.text for s in world.rt.state.night.trace.run)
+
+
+async def test_the_rain_flag_with_rain_measured_waits(hass: HomeAssistant, world: World, options):
+    options["entities"] |= {"raining": "binary_sensor.raining", "rain_rate": "sensor.rain_rate"}
+    await world.install(options, at=AT)
+    hass.states.async_set("binary_sensor.raining", "on")
+    await world.until(dt.time(1, 0), each=lambda: hass.states.async_set(
+        "sensor.rain_rate", "0.02", {"unit_of_measurement": "in/h"}, force_update=True))   # 0.5 mm/h
+    assert world.rt.state.night.reason == "rain"
+
+
+async def test_light_rain_from_before_the_window_holds_the_night_from_its_start(hass: HomeAssistant, world: World,
+                                                                              options):
+    """D-35 review: the daily total is read all day, so at the window's start the last hour is known. Rain
+    at 0.4 mm/h (twice the minimum) since 23:00 with the flag on: no pass at all, waits from the start."""
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    start = dt.datetime.combine(AT.date(), dt.time(23, 0), world.tz)
+    world.sensors["sensor.rain_today"] = lambda t: round(max((t - start).total_seconds(), 0) / 3600 * 0.4, 3)
+    await world.install(options, at=AT)
+    hass.states.async_set("binary_sensor.raining", "on")
+    await world.until(dt.time(1, 30), each=lambda: hass.states.async_set("binary_sensor.raining", "on"))
+    n = world.rt.state.night
+    assert n.reason == "rain" and not n.passes
+    says = [s.text for s in n.trace.run if s.check == "rain"]
+    assert not any("no rain gauge" in t or "not known yet" in t or "ignored" in t for t in says), says
+
+
+async def test_the_flag_on_and_the_total_flat_never_waits(hass: HomeAssistant, world: World, options):
+    """The flag on all evening and night, the daily total flat: no 15-minute wait at the window's start."""
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    world.sensors["sensor.rain_today"] = 0.0
+    await world.install(options, at=AT)
+    hass.states.async_set("binary_sensor.raining", "on")
+    await world.until(NIGHT_OVER)
+    assert "rain" not in world.rt.state.nights[-1].waits_min
+
+
+async def test_the_samples_survive_a_reload(hass: HomeAssistant, world: World, options):
+    """A settings save (a reload) keeps the last hour of the daily total: no blind 15 minutes after it."""
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    world.sensors["sensor.rain_today"] = 0.0
+    await world.install(options, at=AT)
+    await world.until(dt.time(0, 20))
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    await hass.async_block_till_done()
+    assert world.rt.inputs.snapshot(dt_util.now(world.tz), world.rt.state.tank).rain_rise is not None
+    # (a restart of Home Assistant starts blind: hass.data is new; the 15-minute rule then applies)
+
+
+async def test_a_daily_total_that_stops_reporting_isnt_read_as_no_rain(hass: HomeAssistant, world: World, options):
+    """The gauge freezes (stops reporting) while the flag is on: after its age limit the rain measured is
+    not known, so the flag counts alone and the night waits; the trace says so."""
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    world.sensors["sensor.rain_today"] = 0.0
+    await world.install(options, at=AT)
+    await world.until(dt.time(0, 30))
+    del world.sensors["sensor.rain_today"]                                # frozen from here
+    hass.states.async_set("binary_sensor.raining", "on")
+    await world.minutes(20)
+    n = world.rt.state.night
+    assert n.reason == "rain" or n.watering is not None                   # a running pass isn't cut
+    await world.until(dt.time(1, 30))
+    n = world.rt.state.night
+    assert n.reason == "rain"
+    says = [s.text for s in n.trace.run if s.check == "rain"]
+    assert any("hasn't reported for" in t for t in says), says
+    assert world.rt.inputs.snapshot(dt_util.now(world.tz), world.rt.state.tank).rain_total_silent_min >= 15
+
+
+def _waters_after(night, at: dt.datetime) -> list:
+    return [p for p in night.passes if p.start >= at]
+
+
+async def test_rain_from_the_windows_start_stops_the_passes_as_soon_as_it_can_be_measured(
+        hass: HomeAssistant, world: World, options):
+    """Review of e572f08: 0.4 mm/h from 00:00, the flag on. A gauge that reads to 0.01 mm shows the
+    minimum's 0.2 mm/h over 15 minutes from about 00:08: no pass starts from 00:09 on."""
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    start = dt.datetime.combine(AT.date() + dt.timedelta(days=1), dt.time(0, 0), world.tz)
+    world.sensors["sensor.rain_today"] = lambda t: round(max((t - start).total_seconds(), 0) / 3600 * 0.4, 2)
+    await world.install(options, at=AT)
+    hass.states.async_set("binary_sensor.raining", "on")
+    await world.until(dt.time(1, 30), each=lambda: hass.states.async_set("binary_sensor.raining", "on"))
+    n = world.rt.state.night
+    assert n.reason == "rain"
+    assert not _waters_after(n, start + dt.timedelta(minutes=9)), n.passes
+
+
+async def test_a_tipping_bucket_stops_the_passes_from_its_first_tip(hass: HomeAssistant, world: World, options):
+    """A 0.2 mm bucket at 0.4 mm/h tips first at 00:30: nothing can be measured before (the manual says
+    so). From the tip the night waits, through the quiet minutes between tips."""
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    start = dt.datetime.combine(AT.date() + dt.timedelta(days=1), dt.time(0, 0), world.tz)
+    world.sensors["sensor.rain_today"] = lambda t: 0.2 * int(max((t - start).total_seconds(), 0) // 1800)
+    await world.install(options, at=AT)
+    hass.states.async_set("binary_sensor.raining", "on")
+    await world.until(dt.time(2, 30), each=lambda: hass.states.async_set("binary_sensor.raining", "on"))
+    n = world.rt.state.night
+    assert n.reason == "rain"
+    assert not _waters_after(n, start + dt.timedelta(minutes=31)), n.passes
+
+
+async def test_a_total_near_the_minimum_doesnt_flip_the_night_every_few_minutes(hass: HomeAssistant, world: World,
+                                                                               options):
+    """A total reported every 16 minutes at 0.21 mm/h: once measured, the wait holds a quarter of an hour,
+    so the rain wait starts once and doesn't flicker."""
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    start = dt.datetime.combine(AT.date(), dt.time(22, 0), world.tz)
+    world.sensors["sensor.rain_today"] = lambda t: round(
+        int(max((t - start).total_seconds(), 0) // 960) * 960 / 3600 * 0.21, 2)
+    await world.install(options, at=AT)
+    hass.states.async_set("binary_sensor.raining", "on")
+    reasons: list[str] = []
+
+    def each() -> None:
+        hass.states.async_set("binary_sensor.raining", "on")
+        if world.rt.state.night:
+            reasons.append(world.rt.state.night.reason)
+
+    await world.until(dt.time(3, 0), each=each)
+    flips = sum(a != b and "rain" in (a, b) for a, b in zip(reasons, reasons[1:]))
+    assert flips <= 2, flips

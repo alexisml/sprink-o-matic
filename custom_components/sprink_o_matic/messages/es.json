@@ -7,6 +7,7 @@
   "why.rain_unknown": "sin datos de lluvia",
   "why.not_due": "no hace falta ({deficit} de {due} mm)",
   "why.watered_last_night": "regó anoche",
+  "why.resting": "descansa tras un riego",
   "why.soil_wet": "el suelo sigue húmedo",
   "why.rain_forecast": "se espera lluvia",
   "why.no_budget": "no alcanza el presupuesto ({left} de {litres} L)",

@@ -82,6 +82,8 @@ class Zone:
     watch_extreme: bool = False     # this zone's dryness decides 'extreme'
     overspray_to: str | None = None # zone key this one also wets
     overspray_pct: float = 0.0
+    # Per-zone overrides of general settings (D-50): None follows the general value (OVERRIDES).
+    rest_nights: int | None = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +148,13 @@ def block_max_default(run_min: float) -> float:
     return min(max(BLOCK_MAX_DEFAULT_MIN, low), high)
 
 
+def block_max_pending(minor_version: int, current_minor: int, waits: dict) -> bool:
+    """An install made before the run maximum (an older entry minor version) whose run maximum the update
+    step hasn't stored yet, and the owner hasn't set meanwhile. The runtime waits for the controller's
+    limit while it is; the options forms hide the field meanwhile."""
+    return minor_version < current_minor and "block_max_min" not in waits
+
+
 def block_max_to_store(controller_limit_min: float | None, run_min: float, final: bool) -> float | None:
     """What the update step stores: the controller's value when it gives one; at the end of the wait
     (`final`), the default; None meanwhile (keep waiting)."""
@@ -173,10 +182,12 @@ class Waits:
     pause_hold_min: float = 10.0     # after the last 'pause while on' entity goes off
     forecast_skip_mm: float = 2.0
     forecast_max_holds: int = 2
+    rain_min_mmh: float = 0.2        # measured rain that confirms the 'raining' flag (D-35)
     run_min: float = 3.0             # minutes; shorter runs only start the pump
     # The pause after every pass, any zone: max(soak_min, soak_factor x that pass's minutes).
     # A factor near zone flow / tank refill (40 / 10 = 4) waits about as long as a refill of
     # what the pass drew would take; the tank wait still checks the tank itself.
+    rest_nights: int = 1             # nights a zone rests after a watering (0 = off; D-37, D-44)
     soak_min: float = 30.0           # minutes (0 = no minimum)
     soak_factor: float = 0.0         # x the pass's minutes (0 = off)
     # The longest a valve stays open in one pass. The controller's own limit is information only;
@@ -220,6 +231,11 @@ def per_m2(litres: float, area_m2: float) -> float | None:
     return litres / area_m2 if area_m2 > 0 else None
 
 
+# The general settings a zone may override, by name, and the group holding the general value (D-50). The
+# zone field has the same name and None as its default; the settings table marks the general row.
+OVERRIDES: dict[str, str] = {"rest_nights": "waits"}
+
+
 @dataclass(frozen=True)
 class Settings:
     site: Site
@@ -245,6 +261,11 @@ class Settings:
     def mains_meter(self) -> bool:
         """The house's monthly m3 can be read (any supply meter sees it)."""
         return self.supply_meter is not None
+
+    def zone_setting(self, key: str, name: str):
+        """A setting a zone may override (D-50): the zone's own value, else the general one."""
+        own = getattr(self.zone(key), name)
+        return own if own is not None else getattr(getattr(self, OVERRIDES[name]), name)
 
     def zone(self, key: str) -> Zone:
         for z in self.zones:

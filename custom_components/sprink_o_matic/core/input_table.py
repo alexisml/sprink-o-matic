@@ -54,10 +54,12 @@ GLOBAL: tuple[Input, ...] = (
     Input("gust", ("sensor",), required=True, max_age_min=15, live="speed"),
     Input("solar", ("sensor",), required=True, statistic="mean", live="irradiance"),   # the recorder can't convert it
     Input("pressure", ("sensor",), statistic="mean", units={"pressure": "kPa"}, fallback="from_elevation"),
-    Input("rain_daily", ("sensor",), statistic="change", units={"distance": "mm"}, fallback="rain_gap"),
-    # its age limit is for the night's 'raining now' check (D-35, roadmap step 3)
+    # their age limits are for the night's 'raining now' check (D-35): the daily total's rise checks the
+    # 'raining' flag when no rate; frozen, its rise is unknown rather than 'no rain'
+    Input("rain_daily", ("sensor",), max_age_min=15, statistic="change", units={"distance": "mm"},
+          fallback="rain_gap", live="distance"),
     Input("rain_rate", ("sensor",), max_age_min=15, statistic="mean", units={"speed": "mm/h"},
-          fallback="rain_gap"),
+          fallback="rain_gap", live="rate"),
     Input("raining", ("binary_sensor",), Kind.STATE, fallback="no_rain_wait"),
     Input("forecast", ("weather",), Kind.STATE, fallback="no_forecast"),
     Input("device_online", ("binary_sensor",), Kind.STATE, fallback="counts_online"),

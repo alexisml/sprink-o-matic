@@ -30,7 +30,7 @@ def test_nothing_to_say(quiet, settings):
     assert text(quiet, settings) is None
 
 
-@pytest.mark.parametrize("why", ["device_unreachable", "valve_stuck", "daily_cap"])
+@pytest.mark.parametrize("why", ["device_unreachable", "valve_stuck", "daily_cap", "valve_did_not_open"])
 def test_a_night_stopped_by_the_controller_comes_first(quiet, settings, why):
     s = dataclasses.replace(stopped(quiet, why), rain_gaps=tuple(NOW - i * HOUR for i in range(5)))
     assert text(s, settings).startswith("Tonight's watering stopped: ")

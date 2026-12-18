@@ -126,7 +126,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `::test_without_a_measured_input_the_flag_counts_alone`
   - `::test_rain_never_cuts_a_running_pass`
 - **Note for later (the owner's request, not designed):** a rain sensor may sit inside a zone's spray. The integration could know which zone the sensor belongs to and account for what it detects per zone, telling our own water from rain; where no trustworthy sensor applies, it would use the forecast. Kept as F-229 (parked).
-- **Status:** Shipped ≤ 0.3.0; the change is decided (D-35), not built.
+- **Status:** Shipped ≤ 0.3.0; the change is decided (D-35) and built, not released. Built to the decision: Q-76 is open, so with no flag set there is still no rain wait (`rain.MEASURED_ALONE_WAITS`, one line, would make measured rain wait by itself); Q-77 as proposed: the flag counts alone when no gauge can be read. The daily total is read every minute, all day (`Inputs.sample_rain`), kept for the last hour across a settings save; its rise is compared as a rate: the largest over the trailing 15, 30 and 60 minutes (`rain.RISE_WINDOWS_MIN`), each over the minutes its readings cover, and needs 15 min of readings (`rain.RISE_MIN_SPAN_MIN`): until then, after a restart, the flag counts alone and the trace says the rain measured is not known yet. With no reading for 15 minutes (the input table's age limit) the rise is unknown too, and the trace says the total hasn't reported and must report at least every 15 minutes (`Snapshot.rain_total_silent_min`). Rises count from the running maximum: a drop to under half of it is the midnight reset; a smaller one, and its return, add nothing. Rain measured stays measured for 15 minutes (`rain.HOLD_MIN`, `NightState.rain_measured_at`). A rate at the minimum counts whatever unit it came in. The trace notes each time the flag starts being ignored. Tests: `core/test_rain.py` (the rule), `core/test_night.py::test_the_flag_with_no_rain_measured_doesnt_wait_and_the_trace_says_so`, `::test_the_flag_and_rain_measured_wait`, `::test_the_rain_minimum_is_a_setting`, `::test_rain_never_cuts_a_running_pass`; `ha/test_e2e.py::test_the_rain_flag_without_measured_rain_is_ignored`, `::test_the_rain_flag_with_rain_measured_waits`, `::test_rain_from_the_windows_start_stops_the_passes_as_soon_as_it_can_be_measured`, `::test_a_tipping_bucket_stops_the_passes_from_its_first_tip`, `::test_a_total_near_the_minimum_doesnt_flip_the_night_every_few_minutes`, `::test_a_daily_total_that_stops_reporting_isnt_read_as_no_rain`; `ha/test_dry_run.py::test_a_raining_flag_on_with_the_gauge_still_is_ignored`, `::test_a_raining_flag_with_no_gauge_to_read_counts_alone`.
 - **Settings:** entity map `raining`; proposed `waits.rain_min_mmh`, read with `rain_rate` and `rain_daily`.
 - **Shows in:** trace `rain`; message `wait.rain`
 - **Tests:** `core/test_night.py::test_delays`
@@ -218,8 +218,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When a valve hasn't reported open 2 minutes after we asked, then the night stops and it is asked to close, in case it opens late.
 - **Status:** Built, not wired. The engine does it; it applies only in Live (F-082).
 - **Settings:** none
-- **Shows in:** trace `end`; message `stop.valve_did_not_open`
-- **Tests:** `core/test_night.py::test_valve_that_never_opens_stops_the_night`, `::test_real_night_waits_for_the_valve`
+- **Shows in:** trace `end`; message `stop.valve_did_not_open`. **Not in 2026.12.0 yet:** the alert too, until the next night begins, like a controller stop (F-050).
+- **Tests:** `core/test_night.py::test_valve_that_never_opens_stops_the_night`, `::test_real_night_waits_for_the_valve`; `core/test_alerts.py::test_a_night_stopped_by_the_controller_comes_first`
 
 ### F-052 Our valve closes
 - **Want:** I want our valve closed, even if the controller misses it.

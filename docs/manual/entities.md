@@ -66,7 +66,7 @@ Both `zones` attributes hold one row per zone, by key:
 
 | Key | Meaning |
 |---|---|
-| `why` | The zone's verdict: `water`, `paused`, `skipped`, `no_deficit`, `rain_unknown`, `not_due`, `watered_last_night`, `soil_wet`, `rain_forecast`, `no_budget`, `spaced_out` or `no_flow`. |
+| `why` | The zone's verdict: `water`, `paused`, `skipped`, `no_deficit`, `rain_unknown`, `not_due`, `watered_last_night`, `resting` (**Not in 2026.12.0 yet:** watered on an earlier night, within its rest nights), `soil_wet`, `rain_forecast`, `no_budget`, `spaced_out` or `no_flow`. |
 | `limited_by` | One word for what held the zone back. For a watering: `deficit` (it got what it needed), `dose_max` (its maximum dose), or `money`. For no watering: `deficit`, `money`, `rain`, `spacing`, `user` or `flow`. For a watering left short: the night's stop, or its longest wait. |
 | `passes` | Number of passes. |
 | `minutes` | Total minutes. |

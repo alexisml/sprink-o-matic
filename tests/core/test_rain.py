@@ -149,3 +149,186 @@ def test_the_record_begins_at_the_first_attempt_even_with_nothing_read(settings)
 def test_offers_hourly():
     assert rain.offers_hourly(3) and rain.offers_hourly(2) and not rain.offers_hourly(1)
     assert rain.offers_hourly(None)                       # not loaded yet: can't tell, let it through
+
+
+# ---- raining now (F-036, D-35) ----
+
+T0 = dt.datetime(2026, 12, 17, 2, 0, tzinfo=dt.UTC)
+
+
+def _samples(values, every_min=5):
+    return [(T0 + dt.timedelta(minutes=i * every_min), v) for i, v in enumerate(values)]
+
+
+def test_the_flag_alone_with_no_measured_rain_is_ignored():
+    wait, says = rain.raining_now(True, True, rain.measured(0.2, 0.0, None))
+    assert not wait and "ignored" in says
+
+
+def test_the_flag_and_a_rate_at_the_minimum_wait():
+    assert rain.raining_now(True, True, rain.measured(0.2, 0.2, None))[0]
+    assert not rain.raining_now(True, True, rain.measured(0.2, 0.19, None))[0]
+
+
+def test_a_rise_of_the_daily_total_counts_when_there_is_no_rate():
+    rose = rain.rise(_samples([3.0, 3.0, 3.1, 3.2, 3.2]))                 # 0.2 mm, all in the last 15 min
+    assert rose == (pytest.approx(0.2), 15)
+    assert rain.measured(0.2, None, rose) is True
+    assert rain.measured(0.2, None, rain.rise(_samples([3.0, 3.05, 3.05, 3.05, 3.05]))) is False   # 0.15 mm/h
+
+
+def test_a_midnight_reset_of_the_daily_total_is_not_a_fall():
+    assert rain.rise(_samples([5.0, 5.1, 0.0, 0.1, 0.2]))[0] == pytest.approx(0.3)
+
+
+def test_a_rise_needs_a_quarter_hour_of_readings():
+    assert rain.rise(_samples([3.0, 3.5, 4.0])) is None                   # 10 min
+    assert rain.rise(_samples([3.0])) is None
+    window = rain.rise_window(_samples([1, 2, 3, 4], every_min=30), T0 + dt.timedelta(minutes=90))
+    assert [v for _, v in window] == [2, 3, 4]
+
+
+def test_the_rate_wins_over_the_rise_when_it_can_be_read():
+    rose = (1.0, 60)
+    assert rain.measured(0.2, 0.0, rose) is False
+    assert rain.measured(0.2, None, rose) is True
+
+
+def test_without_a_measured_input_the_flag_counts_alone():
+    """Q-77 (proposed): nothing measured can be read, so the flag isn't checked; the trace says so."""
+    wait, says = rain.raining_now(True, True, None)
+    assert wait and "counts alone" in says
+
+
+def test_flag_unknown_or_off_is_no_wait():
+    assert rain.raining_now(True, None, True) == (False, "rain flag unknown: no wait")
+    assert not rain.raining_now(True, False, True)[0]
+
+
+def test_measured_rain_without_a_flag_set_doesnt_wait(monkeypatch):
+    """Q-76 (open): with no flag set there is no rain wait, as before; the one-line switch makes measured
+    rain wait by itself."""
+    assert not rain.raining_now(False, None, True)[0]
+    monkeypatch.setattr(rain, "MEASURED_ALONE_WAITS", True)
+    assert rain.raining_now(False, None, True)[0]
+    assert not rain.raining_now(False, None, False)[0] and not rain.raining_now(False, None, None)[0]
+
+
+def test_forecast_items_are_parsed_to_rows():
+    T = "2026-12-17T10:00:00+00:00"
+    items = [{"datetime": T, "precipitation": 0.1, "precipitation_probability": 40},
+             {"datetime": T, "precipitation": True},                    # a bool isn't an amount
+             {"datetime": T},                                           # none listed: kept as None
+             {"precipitation": 1.0},                                    # no time: left out
+             {"datetime": "not a time", "precipitation": 1.0},
+             {"datetime": None, "precipitation": 1.0},
+             "not a row"]
+    rows = rain.parse_forecast(items, "in")
+    t = dt.datetime.fromisoformat(T)
+    assert rows == [(t, pytest.approx(2.54), 40), (t, True, None), (t, None, None)]
+    assert rain.parse_forecast([], None) == [] and rain.parse_forecast(None, None) == []
+
+
+# ---- review: the rise as a rate over the minutes it covers; sampled all day ----
+
+def test_the_rise_is_compared_as_a_rate_over_the_minutes_it_covers():
+    """0.1 mm in 15 minutes is 0.4 mm/h: twice a 0.2 minimum, not half an hour's amount."""
+    assert rain.measured(0.2, None, (0.1, 15.0)) is True
+    assert rain.measured(0.2, None, (0.04, 15.0)) is False                 # 0.16 mm/h
+    assert rain.measured(0.2, None, (0.2, 60.0)) is True
+
+
+def test_a_rate_at_the_minimum_counts_whatever_its_unit():
+    from sprink_o_matic.core import units
+    assert rain.measured(0.2, units.convert("rate", 4.8, "mm/d"), None) is True        # 0.19999999999999998
+    assert rain.measured(0.2, 0.19, None) is False
+
+
+def test_a_small_drop_is_jitter_not_a_reset():
+    t0 = dt.datetime(2026, 12, 17, 23, 0, tzinfo=dt.UTC)
+    m = dt.timedelta(minutes=10)
+    assert rain.rise([(t0, 5.3), (t0 + m, 5.2), (t0 + 2 * m, 5.2)]) == (0.0, 20.0)
+    assert rain.rise([(t0, 5.3), (t0 + m, 5.2), (t0 + 2 * m, 5.3)]) == (0.0, 20.0)     # from the running maximum
+    assert rain.rise([(t0, 5.3), (t0 + m, 5.2), (t0 + 2 * m, 5.4)])[0] == pytest.approx(0.1)
+    reset = rain.rise([(t0, 5.0), (t0 + m, 5.3), (t0 + 2 * m, 0.1), (t0 + 3 * m, 0.4)])
+    assert reset is not None and reset[0] == pytest.approx(0.7)
+    assert rain.rise([(t0, 0.3), (t0 + m, 0.0), (t0 + 2 * m, 0.0)]) == (0.0, 20.0)   # a quiet midnight reset
+
+
+def test_samples_are_kept_for_the_last_hour_only():
+    t0 = dt.datetime(2026, 12, 17, 22, 0, tzinfo=dt.UTC)
+    s: list = []
+    for i in range(180):
+        s = rain.sample(s, t0 + dt.timedelta(minutes=i), None if i == 100 else float(i) / 100)
+    assert len(s) == 61 and s[0][0] == t0 + dt.timedelta(minutes=119) and all(v is not None for _, v in s)
+
+
+def test_a_gauge_set_but_not_known_yet_says_so_and_the_flag_counts_alone():
+    wait, says = rain.raining_now(True, True, None, gauge_set=True)
+    assert wait and "not known yet" in says and "no rain gauge" not in says
+    wait, says = rain.raining_now(True, True, None, gauge_set=False)
+    assert wait and "no rain gauge" in says
+
+
+def test_a_frozen_daily_total_is_not_known():
+    """The daily total has the measurements' age limit: no reading within it, and the rise is unknown
+    (the flag then counts alone), not 'no rain'."""
+    from sprink_o_matic.core import input_table
+    assert input_table.spec("rain_daily").max_age_min == 15
+    t0 = dt.datetime(2026, 12, 17, 23, 0, tzinfo=dt.UTC)
+    s = [(t0 + dt.timedelta(minutes=i), 3.0) for i in range(30)]
+    last = s[-1][0]
+    assert rain.rise(s, last + dt.timedelta(minutes=15), 15) == (0.0, 29.0)
+    assert rain.rise(s, last + dt.timedelta(minutes=16), 15) is None
+
+
+# ---- review of e572f08: rain that starts in the hour; a reading near the minimum ----
+
+def _minutes(first: dt.datetime, last: dt.datetime, total):
+    out, t = [], first
+    while t <= last:
+        out.append((t, total(t)))
+        t += dt.timedelta(minutes=1)
+    return out
+
+
+def test_rain_that_starts_in_the_hour_isnt_diluted_by_the_dry_minutes_before():
+    """0.4 mm/h from 00:00 after a dry hour: the last 15 minutes show it at 00:15, where the whole hour
+    reads 0.1 mm/h."""
+    t0 = dt.datetime(2027, 1, 21, 0, 0, tzinfo=dt.UTC)
+    total = lambda t: max((t - t0).total_seconds(), 0) / 3600 * 0.4          # noqa: E731
+    now = t0 + dt.timedelta(minutes=15)
+    got = rain.rise(_minutes(t0 - dt.timedelta(minutes=45), now, total), now)
+    assert got == (pytest.approx(0.1), 15.0)
+    assert rain.measured(0.2, None, got)
+
+
+def test_the_largest_rate_of_the_trailing_windows_counts_each_over_its_own_span():
+    t0 = dt.datetime(2027, 1, 21, 0, 0, tzinfo=dt.UTC)
+    m = dt.timedelta(minutes=1)
+    tips = [(t0 + i * m, 0.0 if i < 31 else 0.2) for i in range(61)]          # one 0.2 mm tip at 00:31
+    assert rain.rise(tips, t0 + 60 * m) == (pytest.approx(0.2), 30.0)         # the last 30 min: 0.4 mm/h
+    assert rain.rise(tips[:45], t0 + 44 * m) == (pytest.approx(0.2), 15.0)    # the last 15: 0.8 mm/h
+    sparse = [(t0, 1.0), (t0 + 16 * m, 1.1), (t0 + 32 * m, 1.2)]              # every 16 minutes
+    assert rain.rise(sparse, t0 + 32 * m) == (pytest.approx(0.2), 32.0)       # 15 has one reading: unknown
+
+
+def test_rain_measured_is_held_for_a_quarter_of_an_hour():
+    now = dt.datetime(2027, 1, 21, 1, 0, tzinfo=dt.UTC)
+    assert rain.HOLD_MIN == 15
+    assert rain.held(True, None, now) is True
+    assert rain.held(False, now - dt.timedelta(minutes=14), now) is True
+    assert rain.held(None, now - dt.timedelta(minutes=14), now) is True
+    assert rain.held(False, now - dt.timedelta(minutes=15), now) is False
+    assert rain.held(None, now - dt.timedelta(minutes=15), now) is None
+    assert rain.held(False, None, now) is False
+
+
+def test_a_total_that_reports_only_when_it_changes_is_named_in_the_trace():
+    """A daily total that reports only on change (MQTT, utility_meter) is silent on a dry day: the flag
+    counts alone, and the trace says why and what the total must do, not 'doesn't cover 15 minutes'."""
+    wait, says = rain.raining_now(True, True, None, gauge_set=True, silent_min=95)
+    assert wait and "hasn't reported for 95 min" in says and "every 15 minutes" in says
+    assert "cover" not in says
+    wait, says = rain.raining_now(True, True, None, gauge_set=True)
+    assert wait and "cover" in says

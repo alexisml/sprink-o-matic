@@ -10,8 +10,9 @@ from .night import Stop
 from .state import State
 
 STATION_GAP_HOURS = 6        # more hours of the last 24 filled from the normal than this: tell the user
-# a night stopped by the controller raises the alert until the next night begins (F-050, D-42)
-CONTROLLER_STOPS = frozenset({Stop.DEVICE_UNREACHABLE, Stop.VALVE_STUCK, Stop.DAILY_CAP})
+# a night stopped by the controller raises the alert until the next night begins (F-050, D-42); so does a
+# valve that never opened (F-051, Live only)
+CONTROLLER_STOPS = frozenset({Stop.DEVICE_UNREACHABLE, Stop.VALVE_STUCK, Stop.DAILY_CAP, Stop.VALVE_DID_NOT_OPEN})
 
 
 def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:

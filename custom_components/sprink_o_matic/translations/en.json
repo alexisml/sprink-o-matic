@@ -162,9 +162,11 @@
         "data": {
           "waits_wind_mean_kmh": "Wind limit",
           "waits_gust_kmh": "Gust limit",
+          "waits_rest_nights": "Rest nights",
           "waits_pause_hold_min": "Pause hold",
           "waits_forecast_skip_mm": "Rain ahead",
           "waits_forecast_max_holds": "Holds in a row",
+          "waits_rain_min_mmh": "Rain that counts",
           "waits_run_min": "Shortest run",
           "waits_soak_min": "Soak",
           "waits_soak_factor": "Soak factor",
@@ -173,9 +175,11 @@
         "data_description": {
           "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
           "waits_gust_kmh": "Optional; empty: the default. A gust at or above which the night waits.",
+          "waits_rest_nights": "Optional; empty: the default. Nights a zone rests after a watering (0: none, it may water every night). A zone may set its own.",
           "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
           "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
           "waits_forecast_max_holds": "Optional; empty: the default. The most nights in a row a zone is held for forecast rain.",
+          "waits_rain_min_mmh": "Optional; empty: the default. Measured rain, per hour, that makes the 'raining' flag count; a flag on with less is taken as spray. Without a rain gauge that can be read, the flag counts alone.",
           "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
           "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
           "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
@@ -217,7 +221,8 @@
           "share_extreme": "Share in extreme",
           "watch_extreme": "Decides extreme",
           "overspray_to": "Also wets",
-          "overspray_pct": "Also wets, part"
+          "overspray_pct": "Also wets, part",
+          "rest_nights": "Rest nights"
         },
         "data_description": {
           "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
@@ -237,7 +242,8 @@
           "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
-          "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone."
+          "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone.",
+          "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering."
         }
       },
       "user": {
@@ -443,9 +449,11 @@
         "data": {
           "waits_wind_mean_kmh": "Wind limit",
           "waits_gust_kmh": "Gust limit",
+          "waits_rest_nights": "Rest nights",
           "waits_pause_hold_min": "Pause hold",
           "waits_forecast_skip_mm": "Rain ahead",
           "waits_forecast_max_holds": "Holds in a row",
+          "waits_rain_min_mmh": "Rain that counts",
           "waits_run_min": "Shortest run",
           "waits_soak_min": "Soak",
           "waits_soak_factor": "Soak factor",
@@ -454,9 +462,11 @@
         "data_description": {
           "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
           "waits_gust_kmh": "Optional; empty: the default. A gust at or above which the night waits.",
+          "waits_rest_nights": "Optional; empty: the default. Nights a zone rests after a watering (0: none, it may water every night). A zone may set its own.",
           "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
           "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
           "waits_forecast_max_holds": "Optional; empty: the default. The most nights in a row a zone is held for forecast rain.",
+          "waits_rain_min_mmh": "Optional; empty: the default. Measured rain, per hour, that makes the 'raining' flag count; a flag on with less is taken as spray. Without a rain gauge that can be read, the flag counts alone.",
           "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
           "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
           "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
@@ -498,7 +508,8 @@
           "share_extreme": "Share in extreme",
           "watch_extreme": "Decides extreme",
           "overspray_to": "Also wets",
-          "overspray_pct": "Also wets, part"
+          "overspray_pct": "Also wets, part",
+          "rest_nights": "Rest nights"
         },
         "data_description": {
           "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
@@ -518,7 +529,8 @@
           "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
-          "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone."
+          "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone.",
+          "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering."
         }
       },
       "zones": {

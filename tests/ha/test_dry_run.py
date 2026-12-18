@@ -93,7 +93,7 @@ async def test_the_plan_shows_before_the_night_and_gives_way_to_it(hass: HomeAss
 
 async def test_a_failing_plan_leaves_the_rest_running(hass: HomeAssistant, options):
     with patch("custom_components.sprink_o_matic.core.state.plan", side_effect=RuntimeError("boom")), \
-            patch("custom_components.sprink_o_matic.runtime.statistics_during_period", return_value={}):
+            patch("custom_components.sprink_o_matic.history.statistics_during_period", return_value={}):
         entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
         entry.add_to_hass(hass)
         assert await hass.config_entries.async_setup(entry.entry_id)
@@ -152,12 +152,27 @@ async def test_a_stuck_valve_on_and_quiet_still_stops_the_night(hass: HomeAssist
     assert n.phase is night_mod.Phase.DONE and n.stopped == "valve_stuck"
 
 
-async def test_a_raining_flag_on_and_quiet_still_holds_the_night(hass: HomeAssistant, house, freezer):
+async def test_a_raining_flag_on_with_the_gauge_still_is_ignored(hass: HomeAssistant, house, freezer):
+    """D-35 (changed by decision): the flag on while the daily total doesn't rise is the spray, not rain.
+    Until 2026.12.0 this held the night."""
     entry, _, _ = house
     entry.runtime_data.entities["raining"] = "binary_sensor.raining"
     hass.states.async_set("binary_sensor.raining", "on")
     await minutes(hass, freezer, 66 + 60)                              # an hour into the window
     n = entry.runtime_data.state.night
+    assert n.reason != "rain" and n.passes
+
+
+async def test_a_raining_flag_with_no_gauge_to_read_counts_alone(hass: HomeAssistant, house, freezer):
+    """Q-77 (proposed): no rain gauge can be read, so the flag can't be checked: it holds the night, as before."""
+    entry, _, _ = house
+    rt = entry.runtime_data
+    rt.entities["raining"] = "binary_sensor.raining"
+    rt.entities.pop("rain_daily")
+    rt.entities["forecast"] = "weather.home"
+    hass.states.async_set("binary_sensor.raining", "on")
+    await minutes(hass, freezer, 66 + 60)
+    n = rt.state.night
     assert n.phase is night_mod.Phase.WAITING and n.reason == "rain" and not n.passes
 
 

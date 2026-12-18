@@ -285,3 +285,23 @@ def test_a_zone_removed_from_the_settings_is_dropped_from_the_state(settings):
     assert out.night.phase is night_mod.Phase.WAITING and "gone" not in out.night.verdicts
     assert any(st.check == "zone_removed" for st in out.night.trace.run)
     assert S.without_removed_zones(out, settings) is out                          # nothing to do: same state
+
+
+def test_missing_names_an_hours_gaps_by_the_balances_rule(settings):
+    """S.missing: what an hour lacks, as the balance counts it: solar missing at night isn't a gap."""
+    tz = dt.timezone.utc
+    full = dict(t_c=20.0, rh_pct=50.0, wind_kmh=5.0, solar_wm2=300.0, rain_mm=0.0)
+    day = dt.datetime(2026, 12, 17, 15, tzinfo=tz)
+    night = _a_dark_hour(settings, tz)
+    assert S.missing(settings, S.Hour(day, **full), tz) == ()
+    assert S.missing(settings, S.Hour(day, **full | {"solar_wm2": None, "rain_mm": None}), tz) == ("solar", "rain")
+    assert S.missing(settings, S.Hour(night, **full | {"solar_wm2": None}), tz) == ()
+    assert S.missing(settings, S.Hour(day), tz) == ("temperature", "humidity", "wind", "solar", "rain")
+
+
+def _a_dark_hour(settings, tz):
+    from sprink_o_matic.core import et0
+    h = dt.datetime(2026, 12, 17, 0, tzinfo=tz)
+    while et0.ra_hour(settings.site, h + dt.timedelta(minutes=30)) != 0:
+        h += dt.timedelta(hours=1)
+    return h

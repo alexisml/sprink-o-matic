@@ -14,17 +14,21 @@ from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 
-from .core import input_table, units
+from .core import input_table, rain, units
 from .core import night as night_mod
 from .core import state as S
 from .core import tank as tank_mod
 from .core.model import Settings
+
+RAIN_SAMPLES = "sprink_o_matic_rain_samples"     # hass.data: the daily totals read, per entity
 
 
 class Inputs:
     def __init__(self, hass: HomeAssistant, settings: Settings, entities: dict[str, Any]) -> None:
         self.hass, self.settings, self.entities = hass, settings, entities
         self._wind: collections.deque[tuple[dt.datetime, float]] = collections.deque()
+        # the daily total over the last hour (D-35), per entity; kept across a reload, not a restart
+        self._rain_total: dict[str, list] = hass.data.setdefault(RAIN_SAMPLES, {})
         self.started_at = dt_util.now()          # the night's start-up grace counts from here
         self.forecast_failed = False             # the last forecast call failed (F-224)
 
@@ -74,10 +78,35 @@ class Inputs:
             controller_limit_min=self.number("device_limit"),
             open_valves=frozenset(z.valve for z in self.settings.zones if self.on("valve", z.key)),
             wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number("gust", now=now),
-            raining=self.on("raining"), pause_on=self.any_on("pause_while_on"),
+            raining=self.on("raining"), raining_set=bool(self.entities.get("raining")),
+            rain_rate_mmh=self.number("rain_rate", now=now), rain_rise=self._rain_rise(now),
+            rain_total_silent_min=self._rain_silent(now),
+            rain_gauge_set=bool(self.entities.get("rain_daily") or self.entities.get("rain_rate")),
+            pause_on=self.any_on("pause_while_on"),
             hold_on=self.any_on("wait_while_on"), controller_down=self._controller_down(),
             started_at=self.started_at,
-            valve_stuck=bool(self.on("valve_stuck")), daily_cap=self.any_on("daily_cap"))
+            valve_stuck=night_mod.fault(self.on("valve_stuck")), daily_cap=self.any_on("daily_cap"))
+
+    def sample_rain(self, now: dt.datetime) -> None:
+        """Read the daily total, every minute whether or not a night runs (the rules are the core's)."""
+        if entity := self.entities.get("rain_daily"):
+            self._rain_total[entity] = rain.sample(self._rain_total.get(entity, []), now,
+                                                   self.number("rain_daily", now=now))
+
+    def _rain_rise(self, now: dt.datetime) -> tuple[float, float] | None:
+        """The daily total's rise over the last hour (mm, minutes covered); None when it can't be told."""
+        entity = self.entities.get("rain_daily")
+        age = input_table.spec("rain_daily").max_age_min
+        return rain.rise(self._rain_total.get(entity, []), now, age) if entity else None
+
+    def _rain_silent(self, now: dt.datetime) -> float | None:
+        """Minutes since the daily total last reported, when past its age limit; None otherwise."""
+        st = self._state(self.entities.get("rain_daily"))
+        limit = input_table.spec("rain_daily").max_age_min
+        if st is None or limit is None:
+            return None
+        silent = (now - st.last_reported).total_seconds() / 60
+        return silent if silent > limit else None
 
     def _wind_mean(self, now: dt.datetime) -> float | None:
         if (v := self.number("wind", now=now)) is not None:
@@ -117,15 +146,6 @@ class Inputs:
         except Exception:                                    # noqa: BLE001 - a failed call is a known case
             self.forecast_failed = True
             return None
-        rows = []
         st = self.hass.states.get(entity)
-        unit = st.attributes.get("precipitation_unit") if st else None
-        for f in got.get(entity, {}).get("forecast", []):
-            try:
-                mm = f.get("precipitation")
-                if isinstance(mm, (int, float)) and not isinstance(mm, bool):
-                    mm = units.convert("distance", float(mm), unit)        # the entity's unit (F-223)
-                rows.append((dt.datetime.fromisoformat(f["datetime"]), mm, f.get("precipitation_probability")))
-            except (KeyError, TypeError, ValueError):            # a row without a usable time is left out
-                continue
-        return rows
+        unit = st.attributes.get("precipitation_unit") if st else None              # the entity's (F-223)
+        return rain.parse_forecast(got.get(entity, {}).get("forecast", []), unit)

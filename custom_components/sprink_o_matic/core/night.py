@@ -23,6 +23,7 @@ import enum
 import math
 from dataclasses import dataclass, field
 
+from . import rain as rain_mod
 from .messages import Message, suffix_estimated
 from .model import Mode, Settings, Waits, Window, shortest_pass
 from .planner import Verdict
@@ -186,6 +187,8 @@ class NightState:
     outages: int = 0                         # outages tonight that lasted OUTAGE_MIN_MIN
     outage_counted: bool = False             # the current outage has been counted
     down: tuple[str, ...] = ()               # every controller input that couldn't be read tonight (the alert)
+    rain_ignored: bool = False               # the rain flag is on but no rain is measured (D-35)
+    rain_measured_at: dt.datetime | None = None   # rain last measured then (held rain.HOLD_MIN minutes)
 
 
 @dataclass(frozen=True)
@@ -199,7 +202,12 @@ class Snapshot:
     open_valves: frozenset[int] = frozenset()
     wind_mean_kmh: float | None = None       # 10-min mean; None = unknown = windy
     gust_kmh: float | None = None
-    raining: bool | None = None              # unknown is not a wait: rain totals and forecast still hold
+    raining: bool | None = None              # the station's flag; unknown is not a wait
+    raining_set: bool = True                 # a 'raining' entity is set
+    rain_gauge_set: bool = False             # a rain rate or daily total is set (D-35)
+    rain_rate_mmh: float | None = None       # measured now (D-35): the rate, None if it can't be read
+    rain_rise: tuple[float, float] | None = None   # the daily total's rise over the last hour (mm, minutes)
+    rain_total_silent_min: float | None = None     # the daily total hasn't reported for this long (past its limit)
     pause_on: bool = False                   # any 'pause while on' entity is on
     hold_on: bool = False                    # any 'wait while on' entity is on
     controller_down: tuple[str, ...] = ()    # the controller inputs saying it can't be reached: offline, or
@@ -267,6 +275,20 @@ def run_minutes(reported: float | None, elapsed: float) -> float:
     """A valve run's minutes: the controller's 'last run minutes', unless it is absent or more than
     LAST_RUN_TRUST_MIN off our own count of the valve's open time (then it is stale: ours)."""
     return elapsed if reported is None or abs(reported - elapsed) > LAST_RUN_TRUST_MIN else reported
+
+
+def needs(state: NightState) -> set[str]:
+    """The zones tonight's night still needs: owed water, or a pass of it under way. Not to be removed from
+    the settings until the night ends. None once it is done, or with no night."""
+    if state.night is None or state.phase is Phase.DONE:
+        return set()
+    return {k for k, v in state.owed_l.items() if v > 0} | ({state.watering.zone} if state.watering else set())
+
+
+def fault(read: bool | None) -> bool:
+    """A controller fault sensor (valve stuck) is a fault only when it reads on. Unknown isn't a fault: it is
+    an outage, which `controller_down` counts."""
+    return read is True
 
 
 def controller_down(read: dict[str, tuple[bool | None, ...]]) -> tuple[str, ...]:
@@ -364,6 +386,8 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         return state, acts + more
     if down:
         return _unreachable(state, snap, acts)
+    state = _rain_measured(state, snap, settings)
+    state = _rain_flag_ignored(state, snap, settings)
     wait = _wait(state, snap, settings)
     if wait is None:
         state, more = _next_watering(state, snap, settings, flows)
@@ -420,7 +444,7 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
          {"pause_on": snap.pause_on, "last_on": last}),
         (Wait.HOLD, snap.hold_on, "no 'wait while on' entity on", "a 'wait while on' entity is on",
          {"hold_on": snap.hold_on}),
-        (Wait.RAIN, bool(snap.raining), "not raining now", "raining", {"raining": snap.raining}),
+        (Wait.RAIN, *_rain(snap, w, state.rain_measured_at)),
         (Wait.WIND, windy, "10-min mean and gust under their limits (unknown = windy)",
          _wind_text(snap, w),
          {"wind_kmh": snap.wind_mean_kmh, "wind_limit_kmh": w.wind_mean_kmh,
@@ -432,6 +456,37 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
     wait, _, rule, text, inputs = on[0]
     also = "; would also wait for: " + ", ".join(c[3] for c in on[1:]) if on[1:] else ""
     return wait, tstep(str(wait), "wait", rule, at=now, text=f"waits: {text}{also}", **inputs)
+
+
+def _rain(snap: Snapshot, w, measured_at: dt.datetime | None = None) -> tuple[bool, str, str, dict]:
+    """The rain wait (F-036, D-35): the flag counts only with rain measured, now or in the last
+    rain.HOLD_MIN minutes."""
+    measured = rain_mod.held(rain_mod.measured(w.rain_min_mmh, snap.rain_rate_mmh, snap.rain_rise),
+                             measured_at, snap.now)
+    wait, says = rain_mod.raining_now(snap.raining_set, snap.raining, measured, snap.rain_gauge_set,
+                                      snap.rain_total_silent_min)
+    return (wait, f"not raining: the rain flag counts only with rain measured at {num(w.rain_min_mmh)} mm/h or more",
+            says, {"raining": snap.raining, "rate_mmh": snap.rain_rate_mmh,
+                   "rise_mm": snap.rain_rise[0] if snap.rain_rise else None,
+                   "rise_min": snap.rain_rise[1] if snap.rain_rise else None, "min_mmh": w.rain_min_mmh,
+                   "measured_at": measured_at})
+
+
+def _rain_measured(state: NightState, snap: Snapshot, s: Settings) -> NightState:
+    """When rain was last measured, for the hold."""
+    if rain_mod.measured(s.waits.rain_min_mmh, snap.rain_rate_mmh, snap.rain_rise):
+        return dataclasses.replace(state, rain_measured_at=snap.now)
+    return state
+
+
+def _rain_flag_ignored(state: NightState, snap: Snapshot, s: Settings) -> NightState:
+    """The trace notes each time the rain flag starts being ignored (on, nothing measured: the spray)."""
+    wait, rule, says, inputs = _rain(snap, s.waits, state.rain_measured_at)
+    ignored = bool(snap.raining) and not wait
+    if ignored == state.rain_ignored:
+        return state
+    trace = state.trace.add(tstep("rain", "info", rule, at=snap.now, text=says, **inputs)) if ignored else state.trace
+    return dataclasses.replace(state, rain_ignored=ignored, trace=trace)
 
 
 def _wind_text(snap: Snapshot, w) -> str:

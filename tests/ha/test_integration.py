@@ -94,17 +94,18 @@ async def test_a_valve_run_is_booked_estimated(hass: HomeAssistant, options, fre
 
 async def test_station_hours_move_the_deficit(hass: HomeAssistant, options):
     def stats(hass_, start, end, ids, period, units, types):
-        (entity,) = ids
-        value = {"sensor.t": 30.0, "sensor.rh": 40.0, "sensor.wind": 10.0, "sensor.solar": 900.0,
-                 "sensor.rain_today": 0.0}[entity]
-        (kind,) = types
-        rows, h = [], start
-        while h < end:
-            rows.append({"start": h.timestamp(), kind: value})
-            h += dt.timedelta(hours=1)
-        return {entity: rows}
+        values = {"sensor.t": 30.0, "sensor.rh": 40.0, "sensor.wind": 10.0, "sensor.solar": 900.0,
+                  "sensor.rain_today": 0.0}
+        out = {}
+        for entity in ids:
+            rows, h = [], start
+            while h < end:
+                rows.append({"start": h.timestamp()} | dict.fromkeys(types, values[entity]))
+                h += dt.timedelta(hours=1)
+            out[entity] = rows
+        return out
 
-    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=stats):
+    with patch("custom_components.sprink_o_matic.history.statistics_during_period", side_effect=stats):
         await _setup(hass, options)
     assert float(hass.states.get("sensor.sprink_o_matic_zone_deficit_lawn").state) == 25     # dry for 30 days: cap
     assert hass.states.get("binary_sensor.sprink_o_matic_alert").state == "off"
@@ -125,7 +126,7 @@ async def test_state_survives_a_reload(hass: HomeAssistant, options):
 async def test_it_calls_no_service_of_its_own(hass: HomeAssistant, options, freezer):
     calls = []
     hass.bus.async_listen("call_service", lambda e: calls.append(e.data))
-    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", return_value={}):
+    with patch("custom_components.sprink_o_matic.history.statistics_during_period", return_value={}):
         entry = await _setup(hass, options)
         for _ in range(3):
             freezer.tick(dt.timedelta(hours=1))
