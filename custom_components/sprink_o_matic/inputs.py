@@ -25,6 +25,7 @@ class Inputs:
     def __init__(self, hass: HomeAssistant, settings: Settings, entities: dict[str, Any]) -> None:
         self.hass, self.settings, self.entities = hass, settings, entities
         self._wind: collections.deque[tuple[dt.datetime, float]] = collections.deque()
+        self.started_at = dt_util.now()          # the night's start-up grace counts from here
 
     # ---- single values ----------------------------------------------------------------------
 
@@ -72,6 +73,7 @@ class Inputs:
             wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number("gust", now=now),
             raining=self.on("raining"), pause_on=self.any_on("pause_while_on"),
             hold_on=self.any_on("wait_while_on"), controller_down=self._controller_down(),
+            started_at=self.started_at,
             valve_stuck=bool(self.on("valve_stuck")), daily_cap=self.any_on("daily_cap"))
 
     def _wind_mean(self, now: dt.datetime) -> float | None:

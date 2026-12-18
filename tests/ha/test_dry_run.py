@@ -252,3 +252,25 @@ async def test_a_controller_away_15_minutes_stops_the_night_with_the_alert(hass:
     await minutes(hass, freezer, 66 + 15)
     assert rt.state.night.phase is night_mod.Phase.DONE and rt.state.night.stopped == "device_unreachable"
     assert "couldn't be reached" in rt.alert()
+
+
+async def test_a_restart_mid_night_doesnt_use_up_the_outage(hass: HomeAssistant, house, freezer):
+    """The controller's entities are unknown for a moment after a start: the night waits, but that isn't
+    its one outage, so a real outage later still waits and resumes."""
+    entry, _, _ = house
+    entry.runtime_data.entities["device_online"] = "binary_sensor.online"
+    hass.states.async_set("binary_sensor.online", "on")
+    await minutes(hass, freezer, 70)                                   # 00:10, into the night
+    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=dry_station):
+        assert await hass.config_entries.async_reload(entry.entry_id)  # a restart, as the night sees it
+        await hass.async_block_till_done()
+    rt = entry.runtime_data
+    rt.entities["device_online"] = "binary_sensor.online"
+    hass.states.async_set("binary_sensor.online", "unknown")
+    await minutes(hass, freezer, 4)
+    assert rt.state.night.outages == 0 and rt.state.night.phase is not night_mod.Phase.DONE
+    hass.states.async_set("binary_sensor.online", "on")
+    await minutes(hass, freezer, 3)
+    hass.states.async_set("binary_sensor.online", "off")
+    await minutes(hass, freezer, 4)
+    assert rt.state.night.outages == 1 and rt.state.night.phase is not night_mod.Phase.DONE

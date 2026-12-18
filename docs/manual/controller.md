@@ -29,9 +29,11 @@ Some controllers also cap the minutes per zone per day, or in total. Sprink-O-Ma
 
 **Not in 2026.12.0 yet:** in 2026.12.0, "Controller online" off for 5 minutes in a row stops the night, "the controller is offline", and an unknown or unavailable state of any of these counts as fine. There is no alert.
 
-- **When the controller can't be reached,** the night waits and goes on when it is back: "Controller online" off, unknown or unavailable, or "A valve didn't close" or a "Daily limits reached" sensor unknown or unavailable. It waits up to **15 minutes, once a night**. Not back in time, or gone a second time, the night stops, "the controller couldn't be reached for 15 minutes, or dropped out twice", and the Alert sensor says so.
+- **When the controller can't be reached,** the night waits and goes on when it is back: "Controller online" off, unknown or unavailable, or "A valve didn't close" or a "Daily limits reached" sensor unknown or unavailable. It waits up to **15 minutes, once a night**. An outage counts once it has lasted 2 minutes: a shorter drop makes the night wait, but isn't its one outage. Not back in time, or gone a second time, the night stops, "the controller couldn't be reached for 15 minutes, or dropped out twice", and the Alert sensor says so.
 - **During a pass,** nothing can be done while the controller is away: the pass runs its course, and that outage is the night's one.
-- **A Home Assistant restart during the night** leaves the controller's entities unavailable for a moment, and that counts as the night's one outage.
+- **Not in 2026.12.0 yet:** **while the controller can't be reached during a pass, only the controller's own timer can close the valve:** Sprink-O-Matic can't send anything, so its run maximum doesn't hold until the controller is back. Keep the controller's own run limit set for that case.
+- **A Home Assistant restart during the night** leaves the controller's entities unknown for a moment. For 5 minutes after a start that isn't an outage: the night waits, and a real outage later is still its one.
+- **At the window's end** the night ends as usual, even while the controller is away: the wait never carries it past its window.
 - **"A valve didn't close"**: when it turns on, the night stops at once, "a valve didn't close", and the Alert sensor says so.
 
 All are optional. Without one, it counts as fine: no wait, no stop.

@@ -109,7 +109,7 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `dose_max_mm` | The largest watering in one night ([F-020](../features/watering.md#f-020-dose)). | mm | 10 |
 | `cap_mm` | The deficit never counts drier than this. | mm | 25 |
 | `surplus_mm` | The deficit never counts wetter than this much above full; the rest drains away. | mm | 3 |
-| `estimate_lpm` | The zone's flow, measured or estimated. **In this release a zone needs this to water.** Above 0: **Not in 2026.12.0 yet:** the form refuses 0 or less, and a zone saved with one before has no flow and never waters (in 2026.12.0, 0 counts as unset, and a negative value books negative litres). | L/min | null |
+| `estimate_lpm` | The zone's flow, measured or estimated. **In this release a zone needs this to water.** Above 0: **Not in 2026.12.0 yet:** the form refuses 0 or less, and a zone saved with one before has no flow and never waters (in 2026.12.0, 0 counts as unset, and a negative value makes the plan loop forever: Home Assistant hangs). | L/min | null |
 | `meter` | `true` if a water meter measures this zone alone. **Leave `false`**: meters are not used yet, and a zone set to `true` never waters. | | false |
 | `wet_mark` | With a soil moisture sensor: at or above this reading, the zone is "still wet" and skipped ([F-006](../features/watering.md#f-006-soil-still-wet)). | % | null (off) |
 | `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.75 and 0.25 give 75 % and 25 %, and so do 3 and 1 ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). | | 0.5 |

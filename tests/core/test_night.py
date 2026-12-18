@@ -420,9 +420,58 @@ def test_an_unreachable_controller_for_15_minutes_stops_the_night(settings):
 
 
 def test_a_second_outage_in_one_night_stops_it(settings):
-    _, acts = run(settings, begin({"lawn": 700}), controller_down=down((0, 3), (20, 21)))
+    """It counts once it has lasted OUTAGE_MIN_MIN; the second one that does stops the night."""
+    _, acts = run(settings, begin({"lawn": 700}), controller_down=down((0, 3), (20, 30)))
     s = summary(acts)
-    assert s.stopped == Stop.DEVICE_UNREACHABLE and [i for i, a in acts if isinstance(a, Finished)] == [20]
+    assert s.stopped == Stop.DEVICE_UNREACHABLE and [i for i, a in acts if isinstance(a, Finished)] == [22]
+
+
+def test_down_14_up_1_down_again_stops_at_the_second(settings):
+    _, acts = run(settings, begin({"lawn": 700}), controller_down=down((0, 14), (15, 60)))
+    assert summary(acts).stopped == Stop.DEVICE_UNREACHABLE
+    assert [i for i, a in acts if isinstance(a, Finished)] == [17]
+
+
+@pytest.mark.parametrize(("blip", "real"), [((0, 1), (15, 25)), ((0, 2), (16, 26))])
+def test_a_blip_doesnt_use_up_the_nights_outage(settings, blip, real):
+    """Back within OUTAGE_MIN_MIN: the night waited, but a later real 10-minute outage (after the first
+    pass) is still its one, so it waits and resumes."""
+    _, acts = run(settings, begin({"lawn": 1000}), controller_down=down(blip, real))
+    s = summary(acts)
+    assert s.stopped is None and s.delivered_l == {"lawn": pytest.approx(1000)}
+    assert s.waits_min["unreachable"] == (blip[1] - blip[0]) + 10
+
+
+def test_an_outage_at_the_windows_end_ends_the_night_as_usual(settings):
+    """A wait never carries a night past its window: it closes as it would have, with no controller stop."""
+    _, acts = run(settings, begin({"lawn": 2000}, end=START + 30 * MIN), controller_down=down((20, 60)))
+    s = summary(acts)
+    assert s.stopped == Stop.WINDOW_CLOSED
+    assert [i for i, a in acts if isinstance(a, Finished)] == [30]
+
+
+def test_an_outage_in_the_last_pass_with_nothing_owed_after_finishes_the_night(settings):
+    _, acts = run(settings, begin({"lawn": 300}), controller_down=down((5, 60)))
+    s = summary(acts)
+    assert s.stopped is None and s.delivered_l == {"lawn": pytest.approx(300)}
+    assert [i for i, a in acts if isinstance(a, Finished)] == [12]
+
+
+def test_unknown_at_start_up_isnt_an_outage(settings):
+    """A restart mid-night leaves the controller's entities unknown for a moment: the night waits, but that
+    isn't the night's outage, so a real one later still waits and resumes."""
+    _, acts = run(settings, begin({"lawn": 700}), controller_down=down((0, 4), (18, 28)), started_at=START)
+    s = summary(acts)
+    assert s.stopped is None and s.delivered_l == {"lawn": pytest.approx(700)}
+    assert s.waits_min == {"unreachable": 14}
+
+
+def test_still_down_after_the_start_up_grace_is_an_outage_from_then(settings):
+    _, acts = run(settings, begin({"lawn": 300}), controller_down=down((0, 60)), started_at=START)
+    s = summary(acts)
+    assert s.stopped == Stop.DEVICE_UNREACHABLE
+    assert [i for i, a in acts if isinstance(a, Finished)] == [night.START_GRACE_MIN + 15]
+    assert s.trace.run[-1].inputs["since"] == "2026-12-17T00:10-03:00"
 
 
 def test_unreadable_valve_stuck_or_daily_limit_waits_like_offline(settings):
@@ -435,7 +484,7 @@ def test_an_outage_during_a_run_is_the_nights_one_and_the_pass_goes_on(settings)
     """Q-97 (proposed): nothing can be done while it can't be reached; the pass runs its course."""
     device = Device()
     _, acts = run(settings, begin({"lawn": 2000}, Mode.LIVE), Mode.LIVE, device=device,
-                  controller_down=down((3, 8), (40, 41)))
+                  controller_down=down((3, 8), (40, 50)))
     s = summary(acts)
     assert s.passes[0].minutes == 14                                   # not ended early by the outage
     assert s.stopped == Stop.DEVICE_UNREACHABLE                       # the second outage stops it
@@ -457,7 +506,8 @@ def test_a_live_pass_cut_by_the_outage_stop_is_asked_to_close(settings):
 def test_a_restart_during_an_outage_keeps_its_start(settings):
     state, _ = run(settings, begin({"lawn": 300}), minutes=10, controller_down=down((0, 60)))
     saved = copy.deepcopy(state)                    # HA down 3 minutes; the controller still away after
-    _, acts = run(settings, saved, at=START + 13 * MIN, minutes=20, controller_down=lambda i: ("device_online",))
+    _, acts = run(settings, saved, at=START + 13 * MIN, minutes=20, controller_down=lambda i: ("device_online",),
+                  started_at=START + 13 * MIN)        # the start-up grace doesn't touch an outage already running
     assert summary(acts).stopped == Stop.DEVICE_UNREACHABLE
     assert [i for i, a in acts if isinstance(a, Finished)] == [2]     # 15 min after 00:05, not after 00:18
 
