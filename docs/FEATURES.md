@@ -121,7 +121,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40), not built |
 | [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50) | Dryness from soil probes | Decided in part (D-26, D-41, D-50), not built |
 | [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location-decided-d-42) | The site defaults to Home Assistant's home location | Decided (D-42), not built |
-| [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-decided-in-part-d-42) | Every input says whether it is needed, and what happens without it | Decided in part (D-42); help texts built, not released |
+| [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-decided-in-part-d-42) | Every input says whether it is needed, and what happens without it | Decided in part (D-42); help texts, the rain refusal and rain from the forecast built, not released |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42) | Clear, safe fallbacks when an input is missing, unavailable or stale | Decided in part (D-42); age limits built, not released |
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed) | Every setting can be changed after adding the integration | Proposed |
 | [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field-decided-d-42) | Every setting has a form field | Decided (D-42), not built |
@@ -163,7 +163,7 @@ Many of the decided features lean on one another, so the order follows those lin
 
 | # | What | Features | Status | Why here |
 |---|---|---|---|---|
-| 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42); help texts, age limits and the run maximum built, not released | Some inputs are silent or unsafe today. Everything after builds on it. |
+| 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42); help texts, age limits, the run maximum, the controller wait and rain from the forecast built, not released | Some inputs are silent or unsafe today. Everything after builds on it. |
 | 2 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Decided: F-222, F-226 (D-42); F-225 Proposed | Every later row adds settings; with the forms first, each arrives with its field. |
 | 3 | Two changes to shipped rules: rest nights a setting, raining now only with measured rain | F-005, F-036 | Decided (D-37, D-35) | Small and independent; the rain rule is needed before Live. |
 | 4 | The panel, first part: a simple view (read-only, with the everyday actions) and a debug view | F-232 (stages 1–3) | Decided in part (D-45) | Reads what the sensors already carry; gives the phone a clear page early, and lets the nights of rows 5–9 be checked by eye. |

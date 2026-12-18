@@ -41,7 +41,7 @@ The balance reads the recorder's **hourly statistics**. Open **Developer tools â
 
 "No rain data", in the alert or as a verdict, means more than 2 of the last 24 hours had no rain figure, so nothing waters automatically ([F-008](../features/watering.md#f-008-rain-totals-unknown)). Check that:
 
-- a **Rain today** or **Rain rate** sensor is set in the Inputs step;
+- a **Rain today** or **Rain rate** sensor is set in the Inputs step (**Not in 2026.12.0 yet:** or, without one, a **Weather forecast** whose service answers; see [Rain from the forecast](setup.md#rain-from-the-forecast));
 - it has statistics (a daily total needs state class `total_increasing` or `total`, a rate needs `measurement`);
 - it reports in mm, or a unit Home Assistant can convert to mm.
 
@@ -50,7 +50,7 @@ It clears by itself once 22 of the last 24 hours have a rain figure.
 ### The deficit rises too fast or too slowly
 
 - `kc` scales the evaporation: lower it for a planting that drinks less.
-- A missing solar radiation statistic counts as dark, which makes the day's evaporation too low.
+- A missing solar radiation statistic counts as dark, which makes the day's evaporation too low. **Not in 2026.12.0 yet:** at night it stays 0 (the sun is down anyway); in daylight it uses the month's normal instead, and the station alert counts it.
 - The wind statistic is read as if measured at 2 m. A station mounted much higher reads windier, which raises the evaporation.
 
 ## The night

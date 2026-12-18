@@ -60,6 +60,8 @@ class Tonight:
     rain_known: bool = True
     forecast_rain_mm: float | None = None  # probability-weighted, next 48 h; None = no forecast
     soil: dict[str, float | None] = field(default_factory=dict)
+    rain_source: str | None = None         # 'gauge', 'forecast' or None (F-223)
+    rain_record_short: bool = False        # the forecast's record is younger than a day
     skip: frozenset[str] = frozenset()
     paused: frozenset[str] = frozenset()
     flows: dict[str, Flow | None] = field(default_factory=dict)
@@ -345,11 +347,18 @@ def inputs(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> tupl
                      "" if m.yolo else f"; {num(allowance, ' L')} of the month's litres stay for later nights"),
                  zones=took, after_l=allowance)
     weather = step("weather", "info", "forecast rain: probability-weighted, next 48 h", text=(
-        f"rain totals {'known' if t.rain_known else 'unknown'}; forecast {num(t.forecast_rain_mm, ' mm')} in 48 h"
-        + ("; an extreme day" if t.extreme else "")),
-        rain_known=t.rain_known, forecast_mm=t.forecast_rain_mm, extreme=t.extreme,
+        f"rain totals {'known' if t.rain_known else 'unknown'}{_rain_from(t)}; "
+        f"forecast {num(t.forecast_rain_mm, ' mm')} in 48 h" + ("; an extreme day" if t.extreme else "")),
+        rain_known=t.rain_known, rain_source=t.rain_source, rain_record_short=t.rain_record_short,
+        forecast_mm=t.forecast_rain_mm, extreme=t.extreme,
         deficits_mm=t.deficits, soil=t.soil)
     return objectives, distribution, split, weather
+
+
+def _rain_from(t: Tonight) -> str:
+    if t.rain_source == "forecast":
+        return " (from the forecast" + (", its record shorter than a day)" if t.rain_record_short else ")")
+    return " (no rain source)" if t.rain_source is None else ""
 
 
 def _advice(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> Advice | None:

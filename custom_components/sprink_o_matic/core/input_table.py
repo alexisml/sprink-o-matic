@@ -37,6 +37,7 @@ class Input:
     statistic: str | None = None         # "mean" or "change": read hourly from the recorder
     units: dict[str, str] | None = None  # unit conversion for the statistic
     fallback: str = ""                   # what happens without it (optional inputs only)
+    live: str | None = None              # its current state is converted as this kind (core/units.py)
 
     def __post_init__(self):
         if self.kind is Kind.STATE and self.max_age_min is not None:
@@ -48,9 +49,10 @@ SWITCHES = ("light", "switch", "binary_sensor", "input_boolean")
 GLOBAL: tuple[Input, ...] = (
     Input("temperature", ("sensor",), required=True, statistic="mean", units={"temperature": "°C"}),
     Input("humidity", ("sensor",), required=True, statistic="mean"),
-    Input("wind", ("sensor",), required=True, max_age_min=15, statistic="mean", units={"speed": "km/h"}),
-    Input("gust", ("sensor",), required=True, max_age_min=15),
-    Input("solar", ("sensor",), required=True, statistic="mean"),
+    Input("wind", ("sensor",), required=True, max_age_min=15, statistic="mean", units={"speed": "km/h"},
+          live="speed"),
+    Input("gust", ("sensor",), required=True, max_age_min=15, live="speed"),
+    Input("solar", ("sensor",), required=True, statistic="mean", live="irradiance"),   # the recorder can't convert it
     Input("pressure", ("sensor",), statistic="mean", units={"pressure": "kPa"}, fallback="from_elevation"),
     Input("rain_daily", ("sensor",), statistic="change", units={"distance": "mm"}, fallback="rain_gap"),
     # its age limit is for the night's 'raining now' check (D-35, roadmap step 3)
