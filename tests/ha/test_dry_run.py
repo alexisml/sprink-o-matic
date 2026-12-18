@@ -4,9 +4,9 @@ import datetime as dt
 from unittest.mock import patch
 
 import pytest
-from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sprink_o_matic import actuator, notifier
 from custom_components.sprink_o_matic.const import DOMAIN
@@ -14,66 +14,7 @@ from custom_components.sprink_o_matic.core import night as night_mod
 from custom_components.sprink_o_matic.core.messages import Message
 from custom_components.sprink_o_matic.core.model import Mode
 
-WORLD = {"sensor.wind": "2", "sensor.gust": "4", "number.limit": "15", "sensor.t": "30", "sensor.rh": "40",
-         "sensor.solar": "900", "sensor.rain_today": "0"}
-
-
-def dry_station(hass_, start, end, ids, period, units, types):
-    (entity,) = ids
-    (kind,) = types
-    value = {"sensor.t": 30.0, "sensor.rh": 40.0, "sensor.wind": 10.0, "sensor.solar": 900.0,
-             "sensor.rain_today": 0.0}[entity]
-    rows, h = [], start
-    while h < end:
-        rows.append({"start": h.timestamp(), kind: value})
-        h += dt.timedelta(hours=1)
-    return {entity: rows}
-
-
-@pytest.fixture
-async def house(hass: HomeAssistant, options, freezer):
-    """Installed at 23:00 local after 30 dry days, tank marked full, a calm night ahead."""
-    freezer.move_to(dt.datetime(2026, 12, 16, 23, 0, tzinfo=dt_util.get_time_zone(hass.config.time_zone)))
-    options["entities"] |= {"device_limit": "number.limit", "forecast": "weather.home"}
-    options["settings"]["tank"] |= {"float_band_l": 900, "fill_lpm": 16}
-    for e, v in WORLD.items() | {"switch.valve_1": "off", "switch.valve_2": "off"}.items():
-        hass.states.async_set(e, v)
-    asked = []
-
-    async def forecast(call):
-        asked.append(call.data)
-        start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
-        return {"weather.home": {"forecast": [{"datetime": (start + dt.timedelta(hours=i)).isoformat(),
-                                               "precipitation": 0.0} for i in range(48)]}}
-
-    hass.services.async_register("weather", "get_forecasts", forecast, supports_response=SupportsResponse.ONLY)
-    calls = []
-    hass.bus.async_listen("call_service", lambda e: calls.append((e.data["domain"], e.data["service"])))
-    entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
-    entry.add_to_hass(hass)
-    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=dry_station):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-        await hass.services.async_call("button", "press", {"entity_id": "button.sprink_o_matic_tank_full"},
-                                       blocking=True)
-        await hass.services.async_call("select", "select_option", {"entity_id": "select.sprink_o_matic_mode",
-                                                                   "option": "dry_run"}, blocking=True)
-        calls.clear()
-        yield entry, calls, asked
-
-
-async def minutes(hass, freezer, n, each=None, station=True):
-    """`n` minutes; the station's measurements report every minute unless `station` is False.
-    On/off and number entities don't: they report only when they change."""
-    for _ in range(n):
-        freezer.tick(dt.timedelta(minutes=1))
-        if station:
-            for e in (e for e in WORLD if e.startswith("sensor.")):
-                hass.states.async_set(e, hass.states.get(e).state)
-        async_fire_time_changed(hass)
-        await hass.async_block_till_done()
-        if each:
-            each()
+from .harness import minutes
 
 
 async def test_a_dry_run_night_plans_logs_and_opens_nothing(hass: HomeAssistant, house, freezer):

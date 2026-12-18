@@ -1,0 +1,193 @@
+"""End-to-end harness: the integration in Home Assistant's test instance, in a made-up world.
+
+The world is the station (its sensors every minute and its hourly statistics), the forecast, and a fake
+controller (valves, its per-run limit, online, a stuck valve, a daily cap, the last run's minutes). Each of
+them is a value or a function of the time, so a scenario changes only what it is about. Time moves with
+the frozen clock one minute at a time, so every timer fires as it would in a house.
+
+    world = World(hass, freezer); await world.install(options)     # or the `world` / `house` fixtures
+    world.sensors["sensor.wind"] = lambda t: 30 if t.hour == 0 else 2
+    await world.until(dt.time(4, 0))
+"""
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Callable
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+from custom_components.sprink_o_matic.const import DOMAIN
+
+Value = float | str | None | Callable[[dt.datetime], Any]
+
+# what the station reports every minute (a measurement goes stale when it stops reporting)
+STATION = {"sensor.wind": 2.0, "sensor.gust": 4.0, "sensor.t": 30.0, "sensor.rh": 40.0, "sensor.solar": 850.0,
+           "sensor.rain_today": 0.0}
+# its hourly statistics, as the recorder gives them (mean, or the change over the hour); None = a gap
+HOURLY = {"sensor.t": 30.0, "sensor.rh": 40.0, "sensor.wind": 10.0, "sensor.solar": 850.0,
+          "sensor.rain_today": 0.0}
+# the fake controller: on/off and number entities report only when they change
+CONTROLLER = {"number.limit": "15", "binary_sensor.online": "on", "binary_sensor.stuck": "off",
+              "binary_sensor.cap": "off", "switch.valve_1": "off", "switch.valve_2": "off"}
+CONTROLLER_INPUTS = {"device_limit": "number.limit", "device_online": "binary_sensor.online",
+                     "valve_stuck": "binary_sensor.stuck", "daily_cap": ["binary_sensor.cap"],
+                     "forecast": "weather.home"}
+WORLD_KEY = "sprink_o_matic_test_world"
+START = dt.datetime(2026, 12, 16, 23, 0)        # local; the first night is the 17th, from 00:05
+
+
+def _at(v: Value, t: dt.datetime):
+    return v(t) if callable(v) else v
+
+
+class World:
+    def __init__(self, hass: HomeAssistant, freezer) -> None:
+        self.hass, self.freezer = hass, freezer
+        self.tz = dt_util.get_time_zone(hass.config.time_zone)
+        self.sensors: dict[str, Value] = dict(STATION)
+        self.hourly: dict[str, Value] = dict(HOURLY)
+        self.forecast_mm: Value = 0.0               # forecast rain per hour, by the hour's start
+        self.asked: list[dict] = []                 # the forecast's calls
+        self.calls: list[tuple[str, str]] = []      # every service call (domain, service)
+        self.log: list[str] = []                    # the logbook
+        self.entry: MockConfigEntry | None = None
+        hass.data[WORLD_KEY] = self                 # for the older tests' `minutes(hass, freezer, n)`
+
+    # ---- what Home Assistant asks of the world ---------------------------------------------------
+
+    def statistics(self, _hass, start, end, ids, _period, _units, types):
+        """The recorder's hourly statistics: one row per hour from the world's hourly values."""
+        (entity,) = ids
+        (kind,) = types
+        rows, h = [], start
+        while h < end:
+            v = _at(self.hourly.get(entity), h)
+            if v is not None:
+                rows.append({"start": h.timestamp(), kind: float(v)})
+            h += dt.timedelta(hours=1)
+        return {entity: rows}
+
+    async def _forecast(self, call):
+        self.asked.append(call.data)
+        start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        hours = [start + dt.timedelta(hours=i) for i in range(48)]
+        return {"weather.home": {"forecast": [{"datetime": h.isoformat(), "precipitation": _at(self.forecast_mm, h)}
+                                              for h in hours]}}
+
+    def report(self) -> None:
+        """The station's measurements report now (None = unavailable)."""
+        now = dt_util.now(self.tz)
+        for e, v in self.sensors.items():
+            x = _at(v, now)
+            self.hass.states.async_set(e, "unavailable" if x is None else str(x))
+
+    # ---- setting up --------------------------------------------------------------------------------
+
+    async def install(self, options: dict, *, at: dt.datetime = START, mode: str = "dry_run") -> MockConfigEntry:
+        """Installed at `at` (local) after 30 days of the hourly weather, the tank marked full."""
+        self.freezer.move_to(at.replace(tzinfo=self.tz))
+        options["entities"] |= CONTROLLER_INPUTS
+        options["settings"]["tank"] |= {"float_band_l": 800, "fill_lpm": 16}
+        self.report()
+        for e, v in CONTROLLER.items():
+            self.hass.states.async_set(e, v)
+        self.hass.services.async_register("weather", "get_forecasts", self._forecast,
+                                          supports_response=SupportsResponse.ONLY)
+        self.hass.bus.async_listen("call_service", lambda e: self.calls.append((e.data["domain"],
+                                                                                 e.data["service"])))
+        self.hass.bus.async_listen("logbook_entry", lambda e: self.log.append(e.data["message"]))
+        self.entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
+        self.entry.add_to_hass(self.hass)
+        assert await self.hass.config_entries.async_setup(self.entry.entry_id)
+        await self.hass.async_block_till_done()
+        await self.press("button.sprink_o_matic_tank_full")
+        await self.select("select.sprink_o_matic_mode", mode)
+        self.calls.clear()
+        return self.entry
+
+    async def press(self, entity: str) -> None:
+        await self.hass.services.async_call("button", "press", {"entity_id": entity}, blocking=True)
+
+    async def select(self, entity: str, option: str) -> None:
+        await self.hass.services.async_call("select", "select_option", {"entity_id": entity, "option": option},
+                                            blocking=True)
+        await self.hass.async_block_till_done()
+
+    async def restart(self) -> None:
+        """Home Assistant restarts: the entry unloads (saving its state) and sets up again."""
+        assert await self.hass.config_entries.async_unload(self.entry.entry_id)
+        await self.hass.async_block_till_done()
+        assert await self.hass.config_entries.async_setup(self.entry.entry_id)
+        await self.hass.async_block_till_done()
+
+    # ---- time ----------------------------------------------------------------------------------------
+
+    async def minutes(self, n: int, each: Callable[[], Any] | None = None, station: bool = True) -> None:
+        """`n` minutes, one at a time; the station reports every minute unless `station` is False."""
+        for _ in range(n):
+            self.freezer.tick(dt.timedelta(minutes=1))
+            if station:
+                self.report()
+            async_fire_time_changed(self.hass)
+            await self.hass.async_block_till_done()
+            if each:
+                each()
+
+    async def until(self, when: dt.time | dt.datetime, **kw) -> None:
+        """Minute by minute until `when`: a local time (the next one) or an aware moment."""
+        now = dt_util.now(self.tz)
+        if isinstance(when, dt.time):
+            when = dt.datetime.combine(now.date(), when, self.tz)
+            when += dt.timedelta(days=1) if when <= now else dt.timedelta()
+        await self.minutes(round((when - now).total_seconds() / 60), **kw)
+
+    # ---- the fake controller ---------------------------------------------------------------------------
+
+    def set(self, entity: str, state: str) -> None:
+        self.hass.states.async_set(entity, state)
+
+    async def water(self, valve: str, minutes: int, last_run: str | None = None, **kw) -> None:
+        """Someone runs `valve` for `minutes` at the controller (its last-run sensor reports after)."""
+        self.set(valve, "on")
+        await self.minutes(minutes, **kw)
+        if last_run:
+            self.set(last_run, str(minutes))
+        self.set(valve, "off")
+
+    # ---- what the integration shows -------------------------------------------------------------------
+
+    @property
+    def rt(self):
+        return self.entry.runtime_data
+
+    def attrs(self, entity: str) -> dict:
+        return dict(self.hass.states.get(entity).attributes)
+
+    def zone(self, zone: str) -> dict:
+        """Last night's row for `zone` on the last-night sensor."""
+        return self.attrs("sensor.sprink_o_matic_last_night")["zones"][zone]
+
+
+@pytest.fixture
+async def world(hass: HomeAssistant, freezer):
+    """A world, its statistics wired; installed by the test (`await world.install(options)`)."""
+    w = World(hass, freezer)
+    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=w.statistics):
+        yield w
+
+
+@pytest.fixture
+async def house(world: World, options):
+    """Installed at 23:00 local after 30 dry days, tank marked full, a calm night ahead, in Dry run."""
+    entry = await world.install(options)
+    yield entry, world.calls, world.asked
+
+
+async def minutes(hass, freezer, n, each=None, station=True):
+    """The older tests' driver: `n` minutes of the world installed by `house`."""
+    await hass.data[WORLD_KEY].minutes(n, each=each, station=station)
