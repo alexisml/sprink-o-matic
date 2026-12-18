@@ -28,6 +28,24 @@
           "device_limit": "Límite por riego del controlador (minutos)",
           "pause_while_on": "Pausar mientras alguna esté prendida",
           "wait_while_on": "Esperar mientras alguna esté prendida"
+        },
+        "data_description": {
+          "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
+          "humidity": "Obligatoria. Humedad relativa, leída cada hora para la evaporación. Una hora que falta usa la evaporación normal del mes.",
+          "wind": "Obligatoria. Velocidad media del viento, leída cada hora para la evaporación y cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
+          "gust": "Obligatoria. Ráfaga, leída cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
+          "solar": "Obligatoria. Radiación solar, leída cada hora para la evaporación. Una hora que falta cuenta como sin sol.",
+          "pressure": "Opcional. Presión del aire, leída cada hora. Sin ella, la presión se calcula a partir de la altitud del sitio en la configuración.",
+          "rain_daily": "Opcional, pero hace falta un sensor de lluvia: sin este y sin intensidad de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente. El total de lluvia del día, leído cada hora.",
+          "rain_rate": "Opcional. Intensidad de lluvia, leída cada hora cuando no hay total diario. Sin ninguno de los dos sensores de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente.",
+          "raining": "Opcional. Prendido mientras llueve: la noche espera antes del próximo riego. Sin él, o si no está disponible, no hay espera por lluvia; los totales de lluvia y el pronóstico siguen contando.",
+          "forecast": "Opcional. Una entidad del clima: la lluvia de su pronóstico por hora retiene una zona. Sin ella, o si el pronóstico no se puede leer, nada se retiene por lluvia prevista.",
+          "device_online": "Opcional. Prendido mientras se puede llegar al controlador: 5 minutos fuera de línea detienen la noche. Sin él, o si no está disponible, el controlador cuenta como en línea.",
+          "valve_stuck": "Opcional. Prendido cuando una válvula no cerró: la noche se detiene. Sin él, o si no está disponible, ninguna válvula cuenta como trabada.",
+          "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene. Sin ellos, o si no están disponibles, ningún límite cuenta como alcanzado.",
+          "device_limit": "Necesario en esta versión: el límite propio del controlador para un riego, en minutos. Cada riego queda 1 minuto por debajo. Sin él, la noche espera y nunca riega.",
+          "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
+          "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene."
         }
       },
       "zone": {
@@ -37,6 +55,11 @@
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
           "soil": "Humedad del suelo"
+        },
+        "data_description": {
+          "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
+          "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+          "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa."
         }
       }
     },
@@ -76,6 +99,24 @@
           "device_limit": "Límite por riego del controlador (minutos)",
           "pause_while_on": "Pausar mientras alguna esté prendida",
           "wait_while_on": "Esperar mientras alguna esté prendida"
+        },
+        "data_description": {
+          "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
+          "humidity": "Obligatoria. Humedad relativa, leída cada hora para la evaporación. Una hora que falta usa la evaporación normal del mes.",
+          "wind": "Obligatoria. Velocidad media del viento, leída cada hora para la evaporación y cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
+          "gust": "Obligatoria. Ráfaga, leída cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
+          "solar": "Obligatoria. Radiación solar, leída cada hora para la evaporación. Una hora que falta cuenta como sin sol.",
+          "pressure": "Opcional. Presión del aire, leída cada hora. Sin ella, la presión se calcula a partir de la altitud del sitio en la configuración.",
+          "rain_daily": "Opcional, pero hace falta un sensor de lluvia: sin este y sin intensidad de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente. El total de lluvia del día, leído cada hora.",
+          "rain_rate": "Opcional. Intensidad de lluvia, leída cada hora cuando no hay total diario. Sin ninguno de los dos sensores de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente.",
+          "raining": "Opcional. Prendido mientras llueve: la noche espera antes del próximo riego. Sin él, o si no está disponible, no hay espera por lluvia; los totales de lluvia y el pronóstico siguen contando.",
+          "forecast": "Opcional. Una entidad del clima: la lluvia de su pronóstico por hora retiene una zona. Sin ella, o si el pronóstico no se puede leer, nada se retiene por lluvia prevista.",
+          "device_online": "Opcional. Prendido mientras se puede llegar al controlador: 5 minutos fuera de línea detienen la noche. Sin él, o si no está disponible, el controlador cuenta como en línea.",
+          "valve_stuck": "Opcional. Prendido cuando una válvula no cerró: la noche se detiene. Sin él, o si no está disponible, ninguna válvula cuenta como trabada.",
+          "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene. Sin ellos, o si no están disponibles, ningún límite cuenta como alcanzado.",
+          "device_limit": "Necesario en esta versión: el límite propio del controlador para un riego, en minutos. Cada riego queda 1 minuto por debajo. Sin él, la noche espera y nunca riega.",
+          "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
+          "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene."
         }
       },
       "zone": {
@@ -85,6 +126,11 @@
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
           "soil": "Humedad del suelo"
+        },
+        "data_description": {
+          "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
+          "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+          "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa."
         }
       }
     },

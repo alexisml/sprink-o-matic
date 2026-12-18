@@ -10,8 +10,8 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
-from .const import DEFAULTS_FILE, DOMAIN, GLOBAL_INPUTS, NAME, ZONE_INPUTS
-from .core import codec
+from .const import DEFAULTS_FILE, DOMAIN, NAME
+from .core import codec, input_table
 from .core.model import Settings
 
 
@@ -38,17 +38,14 @@ async def async_read_defaults(hass: HomeAssistant) -> dict:
     return await hass.async_add_executor_job(read)
 
 
-def _entity_selector(spec: dict) -> selector.EntitySelector:
-    return selector.EntitySelector(selector.EntitySelectorConfig(domain=spec["domain"],
-                                                                 multiple=spec.get("multiple", False)))
-
-
-def _schema(specs: dict[str, dict], current: dict) -> vol.Schema:
+def _schema(specs: tuple[input_table.Input, ...], current: dict) -> vol.Schema:
+    """One entity selector per input of the table; its help text is the translation of the same key."""
     fields = {}
-    for key, spec in specs.items():
-        default = current.get(key)
-        mark = vol.Required if spec.get("required") else vol.Optional
-        fields[mark(key, **({"default": default} if default else {}))] = _entity_selector(spec)
+    for spec in specs:
+        default = current.get(spec.key)
+        mark = vol.Required if spec.required else vol.Optional
+        fields[mark(spec.key, **({"default": default} if default else {}))] = selector.EntitySelector(
+            selector.EntitySelectorConfig(domain=list(spec.domains), multiple=spec.multiple))
     return vol.Schema(fields)
 
 
@@ -83,7 +80,7 @@ class _Steps:
             self.entities = {**user_input, "zones": self.entities.get("zones", {})}
             self.zone_index = 0
             return await self.async_step_zone()
-        return self.async_show_form(step_id="inputs", data_schema=_schema(GLOBAL_INPUTS, self.entities))
+        return self.async_show_form(step_id="inputs", data_schema=_schema(input_table.GLOBAL, self.entities))
 
     async def async_step_zone(self, user_input: dict | None = None) -> ConfigFlowResult:
         zones = self.entities["zones"]
@@ -95,7 +92,7 @@ class _Steps:
             return self._finish()
         key = self.zone_keys[self.zone_index]
         name = next(z["name"] for z in self.settings["zones"] if z["key"] == key)
-        return self.async_show_form(step_id="zone", data_schema=_schema(ZONE_INPUTS, zones.get(key, {})),
+        return self.async_show_form(step_id="zone", data_schema=_schema(input_table.ZONE, zones.get(key, {})),
                                     description_placeholders={"zone": name})
 
     def _finish(self) -> ConfigFlowResult:

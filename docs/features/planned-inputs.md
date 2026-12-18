@@ -14,7 +14,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 
 #### What exists today (2026.12.0)
 - **One soil sensor per zone, as a gate only (F-006).**
-  - The zone step has an optional `soil` entity (`const.ZONE_INPUTS`): one entity, not several.
+  - The zone step has an optional `soil` entity (`core/input_table.py`): one entity, not several.
   - Per zone, `wet_mark` (%, default none) is the reading at or above which the zone is "still wet".
   - The reading is taken at the window's start and for each plan (`runtime.async_outlook`), as a plain number, with no unit or age check. Unavailable or non-numeric reads as "no reading", and the check passes.
   - The planner's `soil` check stops the zone with `soil_wet` (`planner._zone`). The reading never changes the deficit, the dose or anything else.
@@ -156,7 +156,8 @@ zones:
   - **Said where:** the Inputs step's help text says a rain gauge is better, and that without one the weather entity is used; the trace's `balance` and `rain_known` steps give `rain_source` (`gauge` or `forecast`); the summary sensor has a `rain_source` attribute; the manual's setup page says the same.
 - **Shows in:** the Inputs and Zone steps' help texts (`data_description` in `strings.json` and the translations); trace and summary `rain_source`.
 - **Size (estimate):** about 40 lines and three translated help-text tables, plus about 60 lines for the forecast record; 12 tests (each refusal and warning, the help texts present in every language, the forecast hour kept, a missed hour a gap, the source shown, a gauge preferred).
-- **Decided (D-42):** Q-41 and Q-42, both changed by the owner. The forecast's details are proposed (Q-91–Q-94). Not built.
+- **Decided (D-42):** Q-41 and Q-42, both changed by the owner. The forecast's details are proposed (Q-91–Q-94).
+- **Built, not released:** every field's help text, in English and Spanish, from one input table (`core/input_table.py`), saying what the field is for, whether it is required and what happens without it, true for the release it ships in. The rain refusal, rain from the forecast and the run limit's new help text come with those changes.
 
 ### F-224 Clear, safe fallbacks when an input is missing, unavailable or stale (decided in part, D-42)
 - **Want:** I want each input to have one clear fallback for when it isn't set, is unavailable or has stopped reporting, and to be told when a fallback is in use.
@@ -198,7 +199,8 @@ zones:
   - **Repairs.** When a configured entity no longer exists, or a statistics sensor has no state class, then a Home Assistant repair issue names it (Q-45).
 - **Shows in:** new trace inputs `fallback`; `alert.*` keys for each; repair issues `missing_entity` and `no_statistics`.
 - **Size (estimate):** about 120 lines; 18 tests (one per changed fallback, the age limits, each alert, the repairs).
-- **Decided (D-42):** Q-43 (changed by the owner), Q-44 (the age limits, to be checked on real sensors) and Q-45 (repair issues). The other changed fallbacks (solar from the normal, a zone valve that can't be read, a failed forecast call named) are proposed. Not built.
+- **Decided (D-42):** Q-43 (changed by the owner), Q-44 (the age limits, to be checked on real sensors) and Q-45 (repair issues). The other changed fallbacks (solar from the normal, a zone valve that can't be read, a failed forecast call named) are proposed.
+- **Built, not released:** the age limits, kept in the input table with each input's fallback and kind; past its limit (measured from its last report) a measurement reads as unavailable and today's fallback applies. Only measurements that report periodically have one: wind and gust 15 min, soil 180 min (rain rate 15 min, for step 3). **Not applied, against Q-44's list:** raining now (60 min) and the controller's sensors (15 min). They are on/off states, which report only when they change, so a flag that turned on and stays quiet would have been read as off: a stuck valve or a reached daily limit would stop stopping the night. For the controller, "can't be reached" comes from its entities turning unavailable (F-050). Not yet built: the changed fallbacks, the controller wait, the trace's `fallback` steps, the alerts naming the input, the repairs.
 
 ### F-225 Every setting can be changed after adding the integration (proposed)
 - **Want:** I want to change, add and remove any setting or input after the integration is set up, without deleting and re-adding it.

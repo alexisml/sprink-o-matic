@@ -27,7 +27,7 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from . import actuator, const
-from .core import budget, codec, messages, report, water
+from .core import budget, codec, input_table, messages, report, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
@@ -40,16 +40,6 @@ STORE_VERSION = 1
 SAVE_DELAY_S = 10
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
 
-# statistic: (entity map key, statistic type, unit conversion)
-STATISTICS: dict[str, tuple[str, dict[str, str] | None]] = {
-    "temperature": ("mean", {"temperature": "°C"}),
-    "humidity": ("mean", None),
-    "wind": ("mean", {"speed": "km/h"}),
-    "solar": ("mean", None),
-    "pressure": ("mean", {"pressure": "kPa"}),
-    "rain_daily": ("change", {"distance": "mm"}),
-    "rain_rate": ("mean", {"speed": "mm/h"}),
-}
 
 
 class Runtime:
@@ -173,13 +163,13 @@ class Runtime:
         """One row per hour from first to last (inclusive); missing values are None."""
         values: dict[str, dict[float, float]] = {}
         end = last + dt.timedelta(hours=1)
-        for key, (kind, units) in STATISTICS.items():
-            entity = self.entities.get(key)
-            if not entity:
+        for spec in input_table.GLOBAL:
+            entity, kind = self.entities.get(spec.key), spec.statistic
+            if not (entity and kind):
                 continue
             got = await get_instance(self.hass).async_add_executor_job(
-                statistics_during_period, self.hass, first, end, {entity}, "hour", units, {kind})
-            values[key] = {r["start"]: r.get(kind) for r in got.get(entity, []) if r.get(kind) is not None}
+                statistics_during_period, self.hass, first, end, {entity}, "hour", spec.units, {kind})
+            values[spec.key] = {r["start"]: r.get(kind) for r in got.get(entity, []) if r.get(kind) is not None}
         rows, h = [], first
         while h <= last:
             ts = h.timestamp()
@@ -217,7 +207,7 @@ class Runtime:
         now = now.astimezone(self.tz)
         new, _advice = S.begin_night(self.state, self.settings, now.date(), self.window(now.date())[1],
                                      await self.async_outlook(now),
-                                     self.inputs.number(self.entities.get("device_limit")))
+                                     self.inputs.number("device_limit"))
         for z in self.settings.zones:
             if z.key in new.night.reasons:
                 self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
@@ -237,7 +227,7 @@ class Runtime:
             window = self.window(S.next_night(now, self.settings))
             outlook = await self.async_outlook(window[0])
             plan = S.plan(self.state, self.settings, now, window, outlook,
-                          self.inputs.number(self.entities.get("device_limit")))
+                          self.inputs.number("device_limit"))
         except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
             _LOGGER.exception("tonight's plan failed; it is tried again next hour")
             return
@@ -245,7 +235,7 @@ class Runtime:
 
     async def async_outlook(self, now: dt.datetime) -> S.Outlook:
         """The forecast's next 48 h and the soil now."""
-        soil = {z.key: self.inputs.number(self.inputs.zone(z.key, "soil")) for z in self.settings.zones}
+        soil = {z.key: self.inputs.number("soil", z.key) for z in self.settings.zones}
         return S.Outlook(forecast_rain_mm=await self.inputs.rain_ahead(now), soil=soil)
 
     # ---- valve runs -----------------------------------------------------------------------------
@@ -261,7 +251,7 @@ class Runtime:
 
         @callback
         def book(_now=None) -> None:
-            minutes = self.inputs.number(self.inputs.zone(zone, "last_run_minutes"))
+            minutes = self.inputs.number("last_run_minutes", zone)
             if minutes is None or abs(minutes - elapsed) > 2:      # stale or absent: our own count
                 minutes = elapsed
             if minutes > 0:
