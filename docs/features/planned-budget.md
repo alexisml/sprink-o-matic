@@ -9,7 +9,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **Decided (D-28):**
   - The nightly limit is **calculated** by the integration from the budget. It is not a hand-set number.
   - A hand-set ceiling may exist for contingencies, as an optional override. It is **empty by default**.
-  - A night may go over the even night to catch up, by at most **× 1.2** and at most **+ 20 minutes**, whichever is smaller. Making both numbers settings, with those defaults. The owner's example: an even night of 200 minutes gives 220, not 240.
+  - A night may go over the even night to catch up, by at most **× 1.2** and at most **+ 20 minutes**, whichever is smaller. Making both numbers settings, with those defaults, is proposed. The owner's example: an even night of 200 minutes gives 220, not 240.
 - **Decided (D-28):** the *even night* = the budget left this month ÷ the watering nights left, in minutes.
 - **Rules (proposed):**
   - At the window's start, tonight's limit is the smallest of:
