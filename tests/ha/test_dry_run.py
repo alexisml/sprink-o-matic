@@ -63,12 +63,13 @@ async def house(hass: HomeAssistant, options, freezer):
 
 
 async def minutes(hass, freezer, n, each=None, station=True):
-    """`n` minutes; the station reports every minute unless `station` is False."""
+    """`n` minutes; the station's measurements report every minute unless `station` is False.
+    On/off and number entities don't: they report only when they change."""
     for _ in range(n):
         freezer.tick(dt.timedelta(minutes=1))
         if station:
-            for e, v in WORLD.items():
-                hass.states.async_set(e, hass.states.get(e).state if hass.states.get(e) else v)
+            for e in (e for e in WORLD if e.startswith("sensor.")):
+                hass.states.async_set(e, hass.states.get(e).state)
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
         if each:
@@ -198,3 +199,22 @@ async def test_a_station_silent_for_15_minutes_holds_the_night_for_wind(hass: Ho
     assert n.phase is night_mod.Phase.WAITING and n.reason == "wind" and not n.passes
     await minutes(hass, freezer, 2)                                    # the station reports again
     assert entry.runtime_data.state.night.phase is night_mod.Phase.WATERING
+
+
+async def test_a_stuck_valve_on_and_quiet_still_stops_the_night(hass: HomeAssistant, house, freezer):
+    """A 'valve didn't close' that turned on at 23:00 and never reported again still stops the night."""
+    entry, _, _ = house
+    entry.runtime_data.entities["valve_stuck"] = "binary_sensor.stuck"
+    hass.states.async_set("binary_sensor.stuck", "on")
+    await minutes(hass, freezer, 66)                                   # 00:06, the station reporting
+    n = entry.runtime_data.state.night
+    assert n.phase is night_mod.Phase.DONE and n.stopped == "valve_stuck"
+
+
+async def test_a_raining_flag_on_and_quiet_still_holds_the_night(hass: HomeAssistant, house, freezer):
+    entry, _, _ = house
+    entry.runtime_data.entities["raining"] = "binary_sensor.raining"
+    hass.states.async_set("binary_sensor.raining", "on")
+    await minutes(hass, freezer, 66 + 60)                              # an hour into the window
+    n = entry.runtime_data.state.night
+    assert n.phase is night_mod.Phase.WAITING and n.reason == "rain" and not n.passes

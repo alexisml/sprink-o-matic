@@ -35,14 +35,6 @@ async def test_wind_silent_past_15_minutes_is_unknown(hass: HomeAssistant, input
     assert inputs.number("gust") == 9
 
 
-async def test_a_silent_raining_flag_after_an_hour_is_unknown(hass: HomeAssistant, inputs, freezer):
-    _set(hass, binary_sensor__raining="on")
-    freezer.tick(dt.timedelta(minutes=59))
-    assert inputs.on("raining") is True
-    freezer.tick(dt.timedelta(minutes=2))
-    assert inputs.on("raining") is None                                         # unknown is not a wait
-
-
 async def test_soil_counts_for_three_hours(hass: HomeAssistant, inputs, freezer):
     _set(hass, sensor__soil="31")
     freezer.tick(dt.timedelta(minutes=179))
@@ -73,3 +65,13 @@ async def test_the_minute_snapshot_reads_through_the_ages(hass: HomeAssistant, i
     freezer.tick(dt.timedelta(minutes=16))
     snap = inputs.snapshot(now + dt.timedelta(minutes=16), t)
     assert (snap.wind_mean_kmh, snap.gust_kmh) == (None, None)
+
+
+async def test_a_flag_on_and_quiet_stays_on(hass: HomeAssistant, inputs, freezer):
+    """On/off sensors report only when they change: silence means unchanged, not unknown."""
+    inputs.entities |= {"valve_stuck": "binary_sensor.stuck", "daily_cap": ["binary_sensor.cap"]}
+    _set(hass, binary_sensor__raining="on", binary_sensor__stuck="on", binary_sensor__cap="on",
+         binary_sensor__online="off")
+    freezer.tick(dt.timedelta(hours=3))
+    assert inputs.on("raining") is True and inputs.on("valve_stuck") is True
+    assert inputs.any_on("daily_cap") and inputs.on("device_online") is False

@@ -214,7 +214,9 @@ A pass must end 2 minutes before the window does; a pass that would run later is
 
 The entities it reads. **Nothing here is ever switched or written.** Each field's help text in the form says whether it is required and what happens without it.
 
-Some inputs are read as they are now, every minute. Those have an **age limit**: one that has not reported for longer counts as unavailable, the same as when Home Assistant shows it unavailable, and the same fallback applies. Hourly figures come from the recorder's statistics, where a missing hour is already a gap, so they have none.
+Some measurements are read as they are now, every minute: wind, gust and soil moisture. Those have an **age limit**: one that has not reported for longer counts as unavailable, the same as when Home Assistant shows it unavailable, and the same fallback applies. On/off entities and settings have none: they report only when they change, so silence means unchanged. Hourly figures come from the recorder's statistics, where a missing hour is already a gap, so they have none either.
+
+**A wind or gust sensor that reports only when its value changes** (some template sensors, or a device with a change-only or throttle filter) can look silent on a calm night, when the value stays the same; after 15 minutes it counts as unavailable and the night waits for wind. Look at the sensor's history on a calm night: if it is flat with no new reports, make it report periodically (for example a heartbeat or a time-based update on the device), or feed the input from a sensor that does.
 
 | Field | Entity type | Needed | What it does |
 |---|---|---|---|
@@ -226,11 +228,11 @@ Some inputs are read as they are now, every minute. Those have an **age limit**:
 | Pressure | sensor | No | Hourly balance. Without it, worked out from `site.elevation_m`. |
 | Rain today (daily total) | sensor | One of the two rain fields, in practice | The hour's rain is the hour's increase. |
 | Rain rate | sensor | | Used when there is no daily total: the hour's mean mm/h is the hour's rain. |
-| Raining now | binary_sensor | No | The night waits while it is on ([F-036](../features/passes-and-safety.md#f-036-raining-now)). Age limit 60 minutes; unknown is not a wait. |
+| Raining now | binary_sensor | No | The night waits while it is on ([F-036](../features/passes-and-safety.md#f-036-raining-now)). Unknown is not a wait. |
 | Weather forecast | weather | No | Rain in the next 48 hours, from the hourly forecast, each hour weighted by its chance of rain. |
-| Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). Unknown, unavailable or silent for 15 minutes counts as online. |
-| A valve didn't close | binary_sensor | No | On stops the night. Unknown, unavailable or silent for 15 minutes counts as off. |
-| Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown, unavailable or silent for 15 minutes counts as off. |
+| Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). Unknown or unavailable counts as online. |
+| A valve didn't close | binary_sensor | No | On stops the night. Unknown or unavailable counts as off. |
+| Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown or unavailable counts as off. |
 | Controller's run limit (minutes) | number | Yes, to run a night | The longest single run the controller allows. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
