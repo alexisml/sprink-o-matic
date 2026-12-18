@@ -66,6 +66,8 @@ class Minute:
     wind_kmh: float | None = None           # as read; the night waits on its 10-minute mean
     gust_kmh: float | None = None
     raining: bool | None = None
+    rain_mmh: float | None = None           # the rain measured now: the hour's total as a steady rate (D-35)
+    wind_range: tuple[float, float] | None = None   # the hour's lowest and highest wind reading, if recorded
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class Inputs:
     minute: Callable[[dt.datetime], Minute]                     # the weather at a minute
     forecast: Callable[[dt.datetime], float | None]             # rain ahead (mm, 48 h) from a window's start
     sunrise: Callable[[dt.date], dt.datetime | None]            # the morning's sunrise for a night
+    raining_set: bool = True                                    # a 'raining' flag is set (D-35)
     rain_source: rain.Source = rain.Source.GAUGE                # where the hours' rain came from (F-223)
 
 
@@ -96,6 +99,7 @@ class Day:
     cost: float                             # what that night's water adds to the bill
     night: night_mod.Summary | None         # that night: verdicts, reasons, passes, waits, stop, trace
     gaps: Gaps = Gaps()
+    assumed: frozenset[str] = frozenset()   # what its night decided inside an hour, which hours don't keep
 
 
 @dataclass(frozen=True)
@@ -128,20 +132,49 @@ def _key(t: dt.datetime) -> int:
     return int(t.timestamp()) // 3600
 
 
-def minutes_from_hours(hours: list[S.Hour] | tuple[S.Hour, ...],
-                       gusts: dict[dt.datetime, float] | None = None) -> Callable[[dt.datetime], Minute]:
+def minutes_from_hours(hours: list[S.Hour] | tuple[S.Hour, ...], gusts: dict[dt.datetime, float] | None = None,
+                       winds: dict[dt.datetime, tuple[float, float]] | None = None
+                       ) -> Callable[[dt.datetime], Minute]:
     """Each minute reads its hour: the hour's mean wind as read each minute; the gust is the hour's
     recorded maximum (`gusts`, by the hour's start) or, without one, the mean wind (S-2, C-4); an hour
-    with rain is raining (S-3). A missing hour is unknown, which the night reads as windy."""
+    with rain is raining (S-3), its total the rain measured as a steady rate (D-35); `winds`, the hour's
+    lowest and highest wind reading, only say how sure that is (`assumed`). A missing hour is unknown,
+    which the night reads as windy."""
     by = {_key(h.start): h for h in hours}
     peak = {_key(t): v for t, v in (gusts or {}).items()}
+    span = {_key(t): v for t, v in (winds or {}).items()}
 
     def minute(now: dt.datetime) -> Minute:
         h = by.get(_key(now))
         if h is None:
             return Minute()
-        return Minute(h.wind_kmh, peak.get(_key(now), h.wind_kmh), None if h.rain_mm is None else h.rain_mm > 0)
+        return Minute(h.wind_kmh, peak.get(_key(now), h.wind_kmh), None if h.rain_mm is None else h.rain_mm > 0,
+                      h.rain_mm, span.get(_key(now)))
     return minute
+
+
+def snapshot(inputs: Inputs, settings: Settings, st: S.State, at: dt.datetime,
+             wind: list[tuple[dt.datetime, float]]) -> night_mod.Snapshot:
+    """What the night reads at `at`: that instant's weather (as Home Assistant reads its sensors when a step
+    fires, on the minute's tick or between ticks), the wind's mean over its window, and the tank."""
+    w, tank = inputs.minute(at), S.night_tank(st)
+    return night_mod.Snapshot(
+        now=at, tank_available_l=tank_mod.available_l(tank, at, settings.tank), tank_filling=tank.filling,
+        wind_mean_kmh=night_mod.wind_mean(wind), gust_kmh=w.gust_kmh, raining=w.raining,
+        raining_set=inputs.raining_set, rain_rate_mmh=w.rain_mmh,
+        rain_gauge_set=inputs.rain_source is rain.Source.GAUGE)
+
+
+def assumed(w: Minute, before: Minute, settings: Settings, raining_set: bool) -> frozenset[str]:
+    """What a night's minute decides inside an hour that hours don't keep, so the replay assumed it.
+    - rain: the flag set and rain in this hour or the one before (the real rule reads the flag and the
+      rain of the last minutes; a replay has the hour's total, and the flag as on whenever it rained);
+    - wind: the hour's recorded lowest and highest readings straddle the limit, or aren't known (every
+      10-minute mean lies between them, so on one side the replay decided as the night would)."""
+    w_ = settings.waits
+    rain = raining_set and any(m.rain_mmh for m in (w, before))
+    wind = w.wind_kmh is not None and (w.wind_range is None or w.wind_range[0] <= w_.wind_mean_kmh < w.wind_range[1])
+    return frozenset(k for k, on in (("rain", rain), ("wind", wind)) if on)
 
 
 def no_forecast(_start: dt.datetime) -> float | None:
@@ -225,6 +258,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
     litres: dict[dt.date, dict[str, float]] = {}
     cost: dict[dt.date, float] = {}
     nights: dict[dt.date, night_mod.Summary] = {}
+    guessed: dict[dt.date, frozenset[str]] = {}
     ends: list[tuple[dt.date, S.State]] = []
     source = SIM if accounting is Accounting.AS_IF_WATERED else "dry_run"
     wind: list[tuple[dt.datetime, float]] = []      # the night's readings, as the integration keeps them
@@ -253,11 +287,10 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                     continue
                 w = inputs.minute(now)
                 wind = night_mod.wind_window(wind + ([(now, w.wind_kmh)] if w.wind_kmh is not None else []), now)
-                tank = S.night_tank(st)
-                snap = night_mod.Snapshot(
-                    now=now, tank_available_l=tank_mod.available_l(tank, now, settings.tank),
-                    tank_filling=tank.filling, wind_mean_kmh=night_mod.wind_mean(wind), gust_kmh=w.gust_kmh,
-                    raining=w.raining)
+                snap = snapshot(inputs, settings, st, now, wind)
+                if any(v > n.delivered_l.get(z, 0.0) for z, v in n.owed_l.items()):     # water left to decide
+                    guessed[n.night] = guessed.get(n.night, frozenset()) | assumed(
+                        w, inputs.minute(now - HOUR), settings, inputs.raining_set)
                 night, actions = night_mod.step(n, snap, settings, st.mode, water.flows(settings, st.learned))
                 for x in actions:
                     if isinstance(x, night_mod.Book):
@@ -273,7 +306,8 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                 if not traces and st.nights and st.nights[-1].trace != night_mod.NightTrace():
                     st = dataclasses.replace(st, nights=st.nights[:-1] + (_untraced(st.nights[-1]),))
         ends.append((day, st))
-    return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz) for d, s in ends), st)
+    return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz, guessed.get(d, frozenset()))
+                        for d, s in ends), st)
 
 
 def _hourly(st: S.State, settings: Settings, by_hour: dict[int, S.Hour], now: dt.datetime,
@@ -293,8 +327,8 @@ def _untraced(s: night_mod.Summary) -> night_mod.Summary:
 
 
 def _day(day: dt.date, st: S.State, settings: Settings, litres, cost, nights, by_hour: dict[int, S.Hour],
-         tz: dt.tzinfo) -> Day:
+         tz: dt.tzinfo, guessed: frozenset[str]) -> Day:
     deficits = {z.key: st.deficits.get(z.key, 0.0) for z in settings.zones}
     due = frozenset(z.key for z in settings.zones if deficits[z.key] >= z.due_mm)
     return Day(day, deficits, due, dict(litres.get(day, {})), cost.get(day, 0.0), nights.get(day),
-               gaps(by_hour, day, tz, settings))
+               gaps(by_hour, day, tz, settings), guessed)

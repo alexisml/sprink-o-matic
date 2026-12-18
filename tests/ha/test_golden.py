@@ -54,6 +54,11 @@ def short_tank(_world: World, options):
     options["settings"]["tank"]["fill_lpm"] = 4
 
 
+def month_end(_world: World, options):
+    """A tank that starts low and refills by its float, night after night, across the billing month's turn."""
+    options["settings"]["tank"]["fill_lpm"] = 8
+
+
 def weather(night) -> tuple:
     """The night's weather step: its words and every input, the rain's source included."""
     return tuple((s.text, s.inputs) for s in night.trace.inputs if s.check == "weather")
@@ -86,7 +91,13 @@ SCENARIOS = {
                    None),
     "short_tank": (short_tank, 1, lambda n: n.passes and n.waits_min.get("tank", 0) > 200, None),
     "two_nights": (showers, 2, lambda n: n.passes, counted_its_rain),
+    "month_end": (month_end, 4, lambda n: n.passes or set(n.verdicts.values()) <= {"watered_last_night"}, None),
 }
+# a scenario's install, when not the default: four nights from 27 February, the tank not full at the start
+INSTALL = {"month_end": {"at": dt.datetime(2027, 2, 26, 23, 0), "tank_full": False}}
+# what a scenario's whole run must show in Home Assistant, so it can't pass by doing nothing
+RUN_SHOWS = {"month_end": lambda st: [c.start.month for c in st.closed][-1:] == [2]       # February closed
+             and sum(n.waits_min.get("tank", 0) for n in st.nights[-4:]) > 0}              # waited to refill
 
 # Not covered here (the simulator has no input for them; the night tests and tests/ha cover each):
 # a controller fault or outage, a valve that is open (someone else watering), pause and 'wait while on'
@@ -98,23 +109,26 @@ async def test_nights_give_the_same_passes_in_both(hass: HomeAssistant, world: W
     scenario, nights, shows, against_no_rain = SCENARIOS[name]
     if scenario:
         scenario(world, options)
-    await world.install(options, at=AT)
+    install = {"at": AT} | INSTALL.get(name, {})
+    first = install["at"].date() + dt.timedelta(days=1)
+    await world.install(options, **install)
     await world.until(dt.time(0, 0))                    # midnight: the simulator starts from this state
     start = world.rt.state
     for _ in range(nights):
         await world.until(dt.time(7, 30))
     await world.until(dt.time(0, 0))                    # the last day's new-day step done in both
     def replay(inputs: sim.Inputs) -> sim.Result:
-        return sim.run(world.rt.settings, inputs, first=NIGHT, days=nights, tz=world.tz, state=start,
+        return sim.run(world.rt.settings, inputs, first=first, days=nights, tz=world.tz, state=start,
                        accounting=sim.Accounting.DRY_RUN)
 
-    r = replay(world.sim_inputs())
+    r = replay(await world.sim_inputs())
     if against_no_rain:
-        assert against_no_rain(r, replay(no_rain(world.sim_inputs())))
+        assert against_no_rain(r, replay(no_rain(await world.sim_inputs())))
 
+    assert RUN_SHOWS.get(name, lambda _st: True)(world.rt.state)
     ha_nights = world.rt.state.nights[-nights:]
     assert [n.night for n in ha_nights] == [d.night.night for d in r.days] == \
-        [NIGHT + dt.timedelta(days=i) for i in range(nights)]
+        [first + dt.timedelta(days=i) for i in range(nights)]
     for ha, got in zip(ha_nights, (d.night for d in r.days), strict=True):
         assert shows(ha)
         assert [to_second(p) for p in got.passes] == [to_second(p) for p in ha.passes]
@@ -126,3 +140,5 @@ async def test_nights_give_the_same_passes_in_both(hass: HomeAssistant, world: W
     assert weather(r.days[-1].night)                                           # (only the last night keeps it)
     assert [to_second(x) for x in r.state.runs] == [to_second(x) for x in world.rt.state.runs]
     assert r.state.deficits == world.rt.state.deficits and r.state.last_hour == world.rt.state.last_hour
+    for f in ("closed", "water_l", "tank", "extreme"):                    # the month's turn, the tank, …
+        assert to_second(getattr(r.state, f)) == to_second(getattr(world.rt.state, f)), f

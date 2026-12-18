@@ -11,11 +11,11 @@ import datetime as dt
 import typing
 from dataclasses import dataclass, field, fields
 
-from . import budget, sim
+from . import budget, rain, sim
 from . import fields as F
 from . import state as S
 from .budget import Run
-from .messages import Message
+from .messages import Join, Message
 from .model import Settings
 
 DAYS_MAX = 400               # the ledger's span (C-3)
@@ -52,6 +52,8 @@ class Totals:
     days_past_due: dict[str, int]
     nights_watered: int
     stops: dict[str, int]                    # nights stopped early, by reason
+    nights_assumed: dict[str, int] = field(default_factory=dict)   # 'rain'/'wind': decided inside an hour
+    verdicts: dict[str, dict[str, int]] = field(default_factory=dict)   # zone -> verdict (planner.Why) -> nights
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,7 @@ class Row:
     stopped: str | None
     gaps: sim.Gaps
     trace: dict[str, typing.Any] | None = None
+    assumed: tuple[str, ...] = ()            # what its night decided inside an hour (sim.assumed)
 
 
 @dataclass(frozen=True)
@@ -142,6 +145,55 @@ def changed(base: dict, paths: dict[str, typing.Any]) -> tuple[str, ...]:
     return tuple(sorted(p for p, raw in paths.items() if value(p, raw) != value(p, stored(p))))
 
 
+# ---- what a run reads (the Home Assistant layer only fetches it) ---------------------------------------
+
+def history_span(request: Request, tz: dt.tzinfo) -> tuple[dt.datetime, dt.datetime]:
+    """The station hours a run reads, as instants: from midnight SPIN_UP_DAYS + 1 days before its start (the
+    balance's spin-up, and the hour before it) to the midnight after its last day."""
+    def midnight(d: dt.date) -> dt.datetime:
+        return dt.datetime.combine(d, dt.time(), tz).astimezone(dt.UTC)
+    return (midnight(request.start - dt.timedelta(days=S.SPIN_UP_DAYS + 1)),
+            midnight(request.start + dt.timedelta(days=request.days)))
+
+
+def replayable(entities: dict) -> None:
+    """Only a rain gauge keeps a past: with a forecast alone (or nothing) every past hour would be dry (C-9)."""
+    if rain.source(entities) is not rain.Source.GAUGE:
+        raise Refused("sim_no_rain_history")
+
+
+def inputs(hours: list[S.Hour], gusts: dict[dt.datetime, float], winds: dict[dt.datetime, tuple[float, float]], *,
+           entities: dict, request: Request, sunrise: dict[dt.date, dt.datetime]) -> tuple[sim.Inputs, str]:
+    """A run's inputs from what the recorder gave, and how the gust was taken ('recorded': the gust entity's
+    hourly maximum; 'estimated': the hour's mean wind, C-4). The raining flag counts as set when the install
+    has one (D-35); the forecast is none or perfect (S-4)."""
+    forecast = sim.perfect_forecast(hours) if request.forecast == "perfect" else sim.no_forecast
+    return (sim.Inputs(hours=tuple(hours), minute=sim.minutes_from_hours(hours, gusts, winds), forecast=forecast,
+                       sunrise=sunrise.get, raining_set=bool(entities.get("raining"))),
+            "recorded" if gusts else "estimated")
+
+
+def refusal(problems: list[F.Problem]) -> Join:
+    """Refused settings in words, in any language: each path with its reason (messages `problem.<code>`),
+    a number's range from its row."""
+    def reason(p: F.Problem) -> Message:
+        try:
+            f = F.field(p.path)
+        except ValueError:
+            f = None
+        if p.code == "out_of_range" and f is not None:
+            return Message("problem.out_of_range", {"low": "−∞" if f.low is None else f"{f.low:g}",
+                                                    "high": "∞" if f.high is None else f"{f.high:g}",
+                                                    "unit": f" {f.unit}" if f.unit else ""})
+        if p.code == "bad_value" and f is not None and f.choices:
+            return Message("problem.bad_choice", {"choices": ", ".join(f.choices)})
+        return Message(f"problem.{p.code}")
+    return Join(tuple(Message("problem", {"path": p.path or "settings", "reason": reason(p)}) for p in problems))
+
+
+ASSUMED = ("rain", "wind")               # what a night may decide inside an hour (sim.assumed)
+
+
 # ---- the report -----------------------------------------------------------------------------
 
 def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt.datetime,
@@ -155,7 +207,8 @@ def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt
     for d in days:
         if d.night and d.night.stopped:
             stops[d.night.stopped] = stops.get(d.night.stopped, 0) + 1
-    totals = Totals(t.litres, t.cost, t.days_past_due, sum(1 for d in days if sum(d.litres.values()) > 0), stops)
+    totals = Totals(t.litres, t.cost, t.days_past_due, sum(1 for d in days if sum(d.litres.values()) > 0), stops,
+                    {k: sum(k in d.assumed for d in days) for k in ASSUMED}, _tally(days))
     gappy = [d for d in days if d.gaps != sim.Gaps()]
     months: dict[str, list[sim.Gaps]] = {}
     for d in gappy:
@@ -167,7 +220,7 @@ def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt
     names = changed(base, request.settings) if base is not None else tuple(sorted(request.settings))
     return Report(as_of, request, names, (first, last, len(days)),
                   first - dt.timedelta(days=S.SPIN_UP_DAYS) if fresh else None, totals, real, gaps,
-                  _notes(request, gaps, real), tuple(_row(d, request.traces) for d in days))
+                  _notes(request, gaps, real, totals), tuple(_row(d, request.traces) for d in days))
 
 
 def response(report: Report) -> Report:
@@ -198,7 +251,7 @@ def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settin
     return Real(kind, dict(sorted(litres.items())), cost, len(dates), dict(sorted(dry.items())))
 
 
-def _notes(request: Request, gaps: Gaps, real: Real | None) -> tuple[str, ...]:
+def _notes(request: Request, gaps: Gaps, real: Real | None, totals: Totals) -> tuple[str, ...]:
     """What the run assumed, so a replay isn't read as the past: keys the HA layer puts in words."""
     notes = ["settings_now",                                   # today's settings and tariff, all the way back
              "wind_hour_mean",                                 # short wind waits missed: it waters more
@@ -210,19 +263,32 @@ def _notes(request: Request, gaps: Gaps, real: Real | None) -> tuple[str, ...]:
         notes.append("station_gaps")
     if gaps.solar_missing:
         notes.append("solar_by_normal")
+    if totals.nights_assumed.get("rain"):
+        notes.append("rain_in_hour")                          # the flag and the last minutes' rain, assumed
     if real and real.kind in ("dry_run", "mixed"):
         notes.append(f"ledger_{real.kind}")
     return tuple(notes)
+
+
+def _tally(days: tuple[sim.Day, ...]) -> dict[str, dict[str, int]]:
+    """Each zone's nights by verdict: watered, resting, not due, held for rain ahead, …"""
+    out: dict[str, dict[str, int]] = {}
+    for d in days:
+        for zone, why in (d.night.verdicts if d.night else {}).items():
+            out.setdefault(zone, {})[why] = out.get(zone, {}).get(why, 0) + 1
+    return {z: dict(sorted(v.items())) for z, v in sorted(out.items())}
 
 
 def _row(d: sim.Day, traces: bool) -> Row:
     n = d.night
     return Row(d.date, d.deficits_mm, tuple(sorted(d.past_due)), d.litres, d.cost,
                dict(n.verdicts) if n else {}, dict(n.waits_min) if n else {}, n.stopped if n else None, d.gaps,
-               n.trace.compact() if traces and n else None)
+               n.trace.compact() if traces and n else None, tuple(sorted(d.assumed)))
 
 
 def note_messages(report: Report) -> tuple[Message, ...]:
     """The notes as sentences (messages `sim.note.<key>`), for the response and the sensor."""
-    params = {"start_fresh": {"spin_up_from": str(report.spin_up_from)}}
+    guessed = report.totals.nights_assumed
+    params = {"start_fresh": {"spin_up_from": str(report.spin_up_from)},
+              "wind_hour_mean": {"nights": guessed.get("wind", 0)}, "rain_in_hour": {"nights": guessed.get("rain", 0)}}
     return tuple(Message(f"sim.note.{k}", params.get(k, {})) for k in report.notes)

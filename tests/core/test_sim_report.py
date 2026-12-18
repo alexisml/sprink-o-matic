@@ -142,7 +142,7 @@ def test_every_note_reads_in_both_languages(settings):
     es = json.loads((pathlib.Path(sim_report.__file__).parents[1] / "messages" / "es.json").read_text())
     keys = {"settings_now", "wind_hour_mean", "cost_estimated", "gust_recorded", "gust_estimated", "forecast_none",
             "forecast_perfect", "start_fresh", "dry_run_books_nothing", "station_gaps", "solar_by_normal",
-            "ledger_dry_run", "ledger_mixed"}
+            "ledger_dry_run", "ledger_mixed", "rain_in_hour"}
     for k in keys:
         assert messages.placeholders(messages.EN[f"sim.note.{k}"]) == messages.placeholders(es[f"sim.note.{k}"])
     rep = sim_report.build(run(settings, FIRST, 1), request(days=1), settings=settings, as_of=AS_OF)
@@ -203,3 +203,80 @@ def test_rest_nights_by_zone_flow_through_the_replay_and_its_counts():
     assert rep.totals.litres == {z: pytest.approx(sum(r.litres.get(z, 0.0) for r in rep.days))
                                  for z in ("lawn", "verge")}
     assert rep.totals.days_past_due == {z: sum(z in r.past_due for r in rep.days) for z in ("lawn", "verge")}
+    assert rep.totals.verdicts["lawn"]["resting"] == lawn.count("resting") >= 2          # the tally per verdict
+    assert rep.totals.verdicts == {z: {v: [r.verdicts.get(z) for r in rep.days].count(v)
+                                       for v in {r.verdicts[z] for r in rep.days if z in r.verdicts}}
+                                   for z in ("lawn", "verge")}
+
+
+def test_what_a_replay_assumed_inside_an_hour_is_counted_and_said(settings):
+    """The report doesn't read as measured where it assumed: per night (rows) and in all (totals), the nights
+    whose rain or wind was decided inside an hour the station's history doesn't keep, and notes that say how
+    many. Without the wind's recorded range every watering night counts for the wind."""
+    wet = dt.datetime.combine(FIRST + dt.timedelta(days=2), dt.time(1), TZ).astimezone(dt.UTC)
+    rows = weather(FIRST, 3, rain=lambda h: 0.05 if h == wet else 0.0)
+    rep = sim_report.build(run(settings, FIRST, 3, rows=rows), request(days=3), settings=settings, as_of=AS_OF)
+    assert [r.assumed for r in rep.days] == [("wind",), (), ("rain", "wind")]           # night 2 rests
+    assert rep.totals.nights_assumed == {"rain": 1, "wind": 2}
+    assert "rain_in_hour" in rep.notes and "wind_hour_mean" in rep.notes
+    said = {m.key: messages.render(m) for m in sim_report.note_messages(rep)}
+    assert "1" in said["sim.note.rain_in_hour"] and "2" in said["sim.note.wind_hour_mean"]
+    dry = sim_report.build(run(settings, FIRST, 3), request(days=3), settings=settings, as_of=AS_OF)
+    assert "rain_in_hour" not in dry.notes and dry.totals.nights_assumed == {"rain": 0, "wind": 2}
+
+
+def test_every_refusal_of_the_settings_reads_in_both_languages():
+    """Every problem code the settings table can give (fields.py) has its sentence in English and Spanish,
+    with the same blanks; the refusal names each path with its reason, the range from the row."""
+    import pathlib
+    import re
+
+    from sprink_o_matic.core import fields as F
+    src = pathlib.Path(F.__file__).read_text()
+    codes = set(re.findall(r'Problem\([^,]+,\s*"(\w+)"', src))
+    es = json.loads((pathlib.Path(sim_report.__file__).parents[1] / "messages" / "es.json").read_text())
+    assert codes >= {"out_of_range", "bad_key", "unknown"}
+    for c in codes | {"bad_choice"}:
+        assert messages.placeholders(messages.EN[f"problem.{c}"]) == messages.placeholders(es[f"problem.{c}"]), c
+    said = messages.render(sim_report.refusal([F.Problem("waits.gust_kmh", "out_of_range", "at most 200 km/h"),
+                                               F.Problem("zones.lawn.key", "bad_key", "x")]), es)
+    assert said.startswith("waits.gust_kmh: ") and "200 km/h" in said and "; zones.lawn.key: " in said
+
+
+# ---- what a run reads (the Home Assistant layer only fetches it) ---------------------------------------
+
+def test_a_run_reads_its_days_and_the_spin_up_before_them():
+    """From midnight SPIN_UP_DAYS + 1 days before the start (the balance's spin-up and the hour before it)
+    to the midnight after the last day, local, as instants."""
+    first, last = sim_report.history_span(request(days=6), TZ)
+    assert first == dt.datetime.combine(FIRST - dt.timedelta(days=31), dt.time(), TZ).astimezone(dt.UTC)
+    assert last == dt.datetime.combine(FIRST + dt.timedelta(days=6), dt.time(), TZ).astimezone(dt.UTC)
+
+
+@pytest.mark.parametrize(("entities", "refused"), [
+    ({"rain_daily": "sensor.rain_today"}, False),
+    ({"rain_rate": "sensor.rain_rate"}, False),
+    ({"forecast": "weather.home"}, True),                         # a forecast keeps no past
+    ({}, True),
+])
+def test_only_a_rain_gauge_can_be_replayed(entities, refused):
+    if refused:
+        with pytest.raises(sim_report.Refused) as err:
+            sim_report.replayable(entities)
+        assert err.value.key == "sim_no_rain_history"
+    else:
+        sim_report.replayable(entities)
+
+
+def test_the_inputs_from_the_recorder():
+    """The flag set or not (D-35), the gust recorded or estimated from the hour's mean (C-4), the forecast
+    none or perfect (S-4): each from what the install has and the request asks."""
+    rows = weather(FIRST, 1)
+    sunrise = {FIRST: dt.datetime.combine(FIRST, dt.time(6), TZ)}
+    plain, gust = sim_report.inputs(rows, {}, {}, entities={"rain_daily": "s"}, request=request(), sunrise=sunrise)
+    assert (plain.raining_set, gust, plain.forecast(rows[0].start)) == (False, "estimated", None)
+    assert plain.sunrise(FIRST) == sunrise[FIRST] and plain.hours == tuple(rows)
+    full, gust = sim_report.inputs(rows, {rows[3].start: 31.0}, {}, entities={"rain_daily": "s", "raining": "b"},
+                                   request=request(forecast="perfect"), sunrise=sunrise)
+    assert (full.raining_set, gust, full.minute(rows[3].start).gust_kmh) == (True, "recorded", 31.0)
+    assert full.forecast(rows[0].start) == sim.perfect_forecast(rows)(rows[0].start)

@@ -110,6 +110,28 @@ async def test_the_simulator_reads_the_station_as_the_hourly_balance_does(hass: 
     assert {round(h.solar_wm2) for h in inputs.hours} == {757}                   # 240 BTU/(h⋅ft²) in W/m²
 
 
+@pytest.mark.parametrize("flag", [None, "binary_sensor.raining"])
+async def test_the_simulator_knows_the_rain_flag_and_the_winds_recorded_range(hass: HomeAssistant, world: World,
+                                                                               options, flag):
+    """The rain rule (D-35) needs to know whether a raining flag is set; the wind's hourly lowest and highest
+    readings say where the hour's mean decided as a night would (sim.assumed). One recorder call reads the
+    gust's maximum and the wind's range."""
+    if flag:
+        options["entities"] |= {"raining": flag}
+    world.hourly["sensor.gust"] = 14.0
+    await world.install(options, at=AT)
+    req = sim_report.Request(start=TODAY - dt.timedelta(days=3), days=2)
+    inputs, gust = await simulate._inputs(hass, world.entry.options["entities"], req, world.tz)
+    assert inputs.raining_set is bool(flag) and gust == "recorded"
+    m = inputs.minute(inputs.hours[5].start + dt.timedelta(minutes=20))
+    wind = world.hourly["sensor.wind"]
+    assert (m.gust_kmh, m.wind_range) == (world.hourly["sensor.gust"], (wind, wind))
+    calls = world.statistics_calls
+    await simulate.history.extremes(hass, world.entry.options["entities"], inputs.hours[0].start,
+                                    inputs.hours[-1].start)
+    assert world.statistics_calls - calls == 1                              # both entities, one recorder call
+
+
 @pytest.mark.parametrize(("data", "key"), [
     ({"days": 0}, None),                                                   # the schema refuses it
     ({"days": 10, "start": str(TODAY - dt.timedelta(days=5))}, "sim_future"),
@@ -128,6 +150,31 @@ async def test_a_request_out_of_bounds_is_refused_in_words(hass: HomeAssistant, 
     if key:
         assert isinstance(err.value, ServiceValidationError) and err.value.translation_key == key
     assert hass.states.get(SENSOR).state == "unknown"
+
+
+async def test_a_refused_override_says_why_in_home_assistants_language(hass: HomeAssistant, world: World,
+                                                                        options):
+    """The refusal names each path and its reason in the installation's language, with the row's range."""
+    await world.install(options, at=AT, language="es")
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, world, days=3, settings={"waits.gust_kmh": 999, "zones.lawn.key": "pond"})
+    said = err.value.translation_placeholders["error"]
+    assert "waits.gust_kmh" in said and "zones.lawn.key" in said and "200 km/h" in said
+    assert "fuera de rango" in said and "at most" not in said and "can't" not in said
+
+
+async def test_a_stored_setting_refused_since_doesnt_refuse_every_override(hass: HomeAssistant, world: World,
+                                                                            options):
+    """As the forms do (F.new_problems): an override is refused only for the problems it adds. A stored value
+    a newer check refuses still runs, and an override that adds a problem is still refused."""
+    options["settings"]["waits"]["gust_kmh"] = 250                      # loads, but the form refuses it now
+    await world.install(options, at=AT)
+    got = await act(hass, world, days=3, settings={"budget.summer": 50})
+    assert got["settings_changed"] == ["budget.summer"]
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, world, days=3, settings={"waits.wind_mean_kmh": -1})
+    assert "waits.wind_mean_kmh" in err.value.translation_placeholders["error"]
+    assert "waits.gust_kmh" not in err.value.translation_placeholders["error"]
 
 
 async def test_without_a_rain_gauge_there_is_nothing_to_replay(hass: HomeAssistant, world: World, options):

@@ -6,7 +6,7 @@ import time
 import zoneinfo
 
 import pytest
-from sprink_o_matic.core import budget, clock, sim, tariff
+from sprink_o_matic.core import budget, clock, rain, sim, tariff
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.model import Care, Mode
@@ -136,7 +136,7 @@ def test_no_weather_at_all_waits_for_wind_and_says_so(settings):
 def test_gust_from_the_hour_is_an_estimate(settings):
     rows = weather(FIRST, 1)
     m = sim.minutes_from_hours(rows)(rows[-5].start + dt.timedelta(minutes=17))
-    assert m == sim.Minute(wind_kmh=10.0, gust_kmh=10.0, raining=False)
+    assert m == sim.Minute(wind_kmh=10.0, gust_kmh=10.0, raining=False, rain_mmh=0.0)
     assert sim.minutes_from_hours([])(rows[0].start) == sim.Minute()
 
 
@@ -146,8 +146,8 @@ def test_a_recorded_gust_is_the_hours_maximum(settings):
     rows = weather(FIRST, 1)
     gusts = {rows[-5].start: 31.0}
     minute = sim.minutes_from_hours(rows, gusts)
-    assert minute(rows[-5].start + dt.timedelta(minutes=17)) == sim.Minute(10.0, 31.0, False)
-    assert minute(rows[-4].start) == sim.Minute(10.0, 10.0, False)
+    assert minute(rows[-5].start + dt.timedelta(minutes=17)) == sim.Minute(10.0, 31.0, False, 0.0)
+    assert minute(rows[-4].start) == sim.Minute(10.0, 10.0, False, 0.0)
 
 
 def test_a_run_can_start_in_any_care(settings):
@@ -159,6 +159,92 @@ def test_a_rainy_hour_is_raining_every_minute(settings):
     rows = weather(FIRST, 1, rain=lambda h: 1.0 if h.astimezone(TZ).hour == 1 else 0.0)
     at = dt.datetime.combine(FIRST, dt.time(1, 40), TZ)
     assert sim.minutes_from_hours(rows)(at).raining is True
+
+
+# ---- the rain rule (D-35) and the wind inside the hour: modelled where the hours allow, counted where not --
+
+def rain_night(settings, rain_mmh: float, *, raining_set: bool = True):
+    """Dry hours (the zones are due); the window's minutes read the flag on and `rain_mmh` measured."""
+    rows = weather(FIRST, 1)
+    hourly = sim.minutes_from_hours(rows)
+    minute = lambda t: dataclasses.replace(hourly(t), raining=True, rain_mmh=rain_mmh)      # noqa: E731
+    i = dataclasses.replace(inputs(rows), minute=minute, raining_set=raining_set)
+    return sim.run(settings, i, first=FIRST, days=1, tz=TZ, traces=True).days[0]
+
+
+def rain_says(day) -> list[str]:
+    return [s.text for s in day.night.trace.run if s.check == "rain"]
+
+
+def test_an_hour_with_rain_at_the_minimum_holds_the_night_as_measured(settings):
+    """The hour's rain, as a steady rate, is the rain measured: at or above `rain_min_mmh` with the flag on,
+    the night waits, and the trace says rain was measured (not that no gauge could be read)."""
+    day = rain_night(settings, settings.waits.rain_min_mmh)
+    assert not day.night.passes and day.night.waits_min["rain"] > 0
+    assert rain_says(day) and all("rain measured" in t and "no rain gauge" not in t for t in rain_says(day))
+
+
+def test_an_hour_with_less_rain_than_the_minimum_is_spray_and_waters(settings):
+    """Under the minimum the flag is ignored, as the integration ignores a sprinkler's spray (D-35)."""
+    day = rain_night(settings, settings.waits.rain_min_mmh / 2)
+    assert day.night.passes and "rain" not in day.night.waits_min
+    assert any("ignored" in t for t in rain_says(day))
+
+
+def test_without_a_raining_flag_rain_never_holds_the_night(settings):
+    """No flag set: measured rain alone doesn't wait (rain.MEASURED_ALONE_WAITS, Q-76), in the replay too."""
+    day = rain_night(settings, 5.0, raining_set=False)
+    assert day.night.passes and "rain" not in day.night.waits_min
+
+
+def test_rain_measured_holds_the_night_its_minutes_after_the_hour_ends(settings):
+    """The 15-minute hold (rain.HOLD_MIN) lives in the night's state, so the replay keeps it too: rain at the
+    minimum until 02:00, then the flag still on and nothing measured: the first pass waits for the hold."""
+    rows = weather(FIRST, 1)
+    hourly = sim.minutes_from_hours(rows)
+    dry_from = dt.datetime.combine(FIRST, dt.time(2), TZ)
+    minute = lambda t: dataclasses.replace(                                              # noqa: E731
+        hourly(t), raining=True, rain_mmh=settings.waits.rain_min_mmh if t < dry_from else 0.0)
+    day = sim.run(settings, dataclasses.replace(inputs(rows), minute=minute), first=FIRST, days=1, tz=TZ).days[0]
+    first = day.night.passes[0].start.astimezone(TZ)
+    last_measured = dry_from - dt.timedelta(seconds=60 - clock.MINUTE_AT_SECOND)        # the 01:59 step
+    assert first == last_measured + dt.timedelta(minutes=rain.HOLD_MIN)
+
+
+def test_a_rainy_hour_reads_its_total_as_the_rate(settings):
+    rows = weather(FIRST, 1, rain=lambda h: 1.3 if h.astimezone(TZ).hour == 1 else 0.0)
+    minute = sim.minutes_from_hours(rows)
+    assert minute(dt.datetime.combine(FIRST, dt.time(1, 40), TZ)).rain_mmh == pytest.approx(1.3)
+    assert minute(dt.datetime.combine(FIRST, dt.time(2, 40), TZ)).rain_mmh == 0.0
+
+
+def test_nights_whose_rain_was_decided_inside_an_hour_are_counted(settings):
+    """Inside an hour the real rule reads the flag and the rain of the last minutes, which hours don't keep:
+    a night that met rain in its window, or in the hour before, is marked as assumed; dry nights aren't."""
+    wet = dt.datetime.combine(FIRST + dt.timedelta(days=2), dt.time(1), TZ).astimezone(dt.UTC)   # night 2 rests
+    rows = weather(FIRST, 3, rain=lambda h: 0.05 if h == wet else 0.0)
+    r = run(settings, FIRST, 3, rows=rows)
+    assert [("rain" in d.assumed) for d in r.days] == [False, False, True]
+    before = wet - 2 * H                                                       # 23:00, before the 00:05 start
+    r = run(settings, FIRST, 3, rows=weather(FIRST, 3, rain=lambda h: 0.05 if h == before else 0.0))
+    assert [("rain" in d.assumed) for d in r.days] == [False, False, True]
+    no_flag = sim.run(settings, dataclasses.replace(inputs(rows), raining_set=False), first=FIRST, days=3, tz=TZ)
+    assert not any("rain" in d.assumed for d in no_flag.days)                  # no flag: the rule is certain
+
+
+def test_nights_whose_wind_was_decided_inside_an_hour_are_counted(settings):
+    """The hour's mean stands for every minute. When the hour's recorded lowest and highest readings both
+    fall on one side of the limit, every 10-minute mean did too and the replay decided as the night would;
+    when they straddle it, or aren't known, the night is marked as assumed."""
+    rows = weather(FIRST, 3)
+    limit = settings.waits.wind_mean_kmh
+    straddle = dt.datetime.combine(FIRST + dt.timedelta(days=2), dt.time(1), TZ).astimezone(dt.UTC)
+    ranges = {h.start: (limit - 4, limit + 4) if h.start == straddle else (limit - 6, limit - 1) for h in rows}
+    r = sim.run(settings, dataclasses.replace(inputs(rows), minute=sim.minutes_from_hours(rows, winds=ranges)),
+                first=FIRST, days=3, tz=TZ)
+    assert [("wind" in d.assumed) for d in r.days] == [False, False, True]
+    unknown = run(settings, FIRST, 3, rows=rows)
+    assert [("wind" in d.assumed) for d in unknown.days] == [True, False, True]      # night 2 waters nothing
 
 
 def test_perfect_forecast_reads_the_rain_ahead():
@@ -354,3 +440,16 @@ def test_the_simulator_keeps_the_runtimes_timers():
     assert len(hourly) == 24 and {t.astimezone(TZ).minute for t in hourly} == {clock.HOURLY_AT_MINUTE}
     assert len(minutes) == 24 * 60 and {t.second for t in minutes} == {clock.MINUTE_AT_SECOND}
     assert new_day == [clock.at(start.date(), clock.NEW_DAY_AT, TZ)]
+
+
+def test_a_snapshot_reads_the_weather_of_its_own_instant(settings):
+    """A step between the minute's ticks (a zone gap's end, on the hour) reads that instant's weather, as Home
+    Assistant does, not the tick's before it."""
+    rows = weather(FIRST, 1)
+    hour = dt.datetime.combine(FIRST, dt.time(3), TZ)
+    gust = lambda t: sim.Minute(5.0, 80.0 if t >= hour else 6.0, False)           # noqa: E731
+    st = S.new(settings, hour - dt.timedelta(hours=1))
+    snap = sim.snapshot(dataclasses.replace(inputs(rows), minute=gust), settings, st, hour, [])
+    assert (snap.now, snap.gust_kmh) == (hour, 80.0)
+    assert sim.snapshot(dataclasses.replace(inputs(rows), minute=gust), settings, st,
+                        hour - dt.timedelta(seconds=30), []).gust_kmh == 6.0
