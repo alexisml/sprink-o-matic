@@ -77,11 +77,18 @@ EN: dict[str, str] = {
     "budget.tail": "Care: {care}. Last 12 months: {spent_12} of {year}.",
     "advice.pause": "At {split} the budget doesn't reach for {zone}. Pause {pause}? It frees about {litres} L.",
     # alerts
-    "alert.rain_unknown": "No rain data for more than 2 of the last 24 hours: no automatic watering tonight.",
+    "alert.rain_unknown": ("No rain data from {input} for more than 2 of the last 24 hours: no automatic watering "
+                           "tonight."),
+    "alert.no_rain_input": "no rain sensor or forecast set",
     "alert.night_stopped": "Tonight's watering stopped: {reason}.",
+    "alert.night_unreachable": ("Tonight's watering stopped: {inputs} couldn't be read for 15 minutes, or dropped "
+                                "out twice."),
     "alert.controller_limit": ("The controller stops a run after {limit} min, too soon for passes of up to "
                                "{block_max} min: keep waits.block_max_min at least a minute under its limit."),
-    "alert.station_gaps": "The weather station is missing data: {hours} of the last 24 hours use the month's normal.",
+    "alert.station_gaps_unnamed": ("The weather station is missing data: {hours} of the last 24 hours use the "
+                                   "month's normal."),
+    "alert.station_gaps": ("The weather station is missing data: {hours} of the last 24 hours use the month's normal "
+                           "(missing: {inputs})."),
     # restart
     "restart.live": "Sprink-O-Matic restarted in Live mode: tonight's watering will run as planned.",
     # names

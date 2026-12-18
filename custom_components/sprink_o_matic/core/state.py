@@ -55,6 +55,7 @@ class State:
     last_hour: dt.datetime | None = None          # start of the last hour applied
     filled_hours: tuple[dt.datetime, ...] = ()     # last 24 h: ET0 from the normal table
     rain_gaps: tuple[dt.datetime, ...] = ()        # last 24 h: rain unknown
+    gaps: tuple[tuple[dt.datetime, str], ...] = ()  # last 24 h: (hour, input) missing, for the alerts (F-224)
     water_l: dict[str, float] = field(default_factory=dict)   # all-time litres per zone
     runs: tuple[Run, ...] = ()
     closed: tuple[ClosedMonth, ...] = ()
@@ -115,7 +116,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     the hour from the month's normal; missing rain counts as no rain and marks
     the hour as a gap."""
     deficits, last = dict(state.deficits), state.last_hour
-    filled, gaps = list(state.filled_hours), list(state.rain_gaps)
+    filled, gaps, missing = list(state.filled_hours), list(state.rain_gaps), list(state.gaps)
     for h in sorted(rows, key=lambda r: r.start):
         if last is not None and h.start <= last:
             continue
@@ -125,6 +126,9 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
             filled.append(h.start)
         if h.rain_mm is None:
             gaps.append(h.start)
+        solar = _solar(settings, h, tz)
+        missing += [(h.start, key) for key, v in (("temperature", h.t_c), ("humidity", h.rh_pct), ("wind", h.wind_kmh),
+                                                  ("solar", solar), ("rain", h.rain_mm)) if v is None]
         for z in settings.zones:
             deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e,
                                            rain_mm=rain.effective(h.rain_mm or 0.0, et0_mm=e))
@@ -135,7 +139,15 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     return dataclasses.replace(state, deficits=deficits, last_hour=last,
                                forecast_rain=tuple((t, mm) for t, mm in state.forecast_rain if t > last),
                                filled_hours=tuple(x for x in filled if x >= since),
-                               rain_gaps=tuple(x for x in gaps if x >= since))
+                               rain_gaps=tuple(x for x in gaps if x >= since),
+                               gaps=tuple(x for x in missing if x[0] >= since))
+
+
+def gap_inputs(state: State, rain: bool = False) -> tuple[str, ...]:
+    """The station inputs missing in the last 24 h, most often first (`rain`: the rain instead)."""
+    keys = [k for _, k in state.gaps if (k == "rain") is rain]
+    order = ("temperature", "humidity", "wind", "solar", "rain")
+    return tuple(sorted(set(keys), key=lambda k: (-keys.count(k), order.index(k))))
 
 
 def record_forecast(state: State, hours: dict[dt.datetime, float | None],
@@ -166,13 +178,18 @@ def forecast_record_short(state: State, now: dt.datetime) -> bool:
     return state.forecast_since is None or now - state.forecast_since < dt.timedelta(hours=FORECAST_RECORD_SHORT_H)
 
 
+def _solar(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
+    """The hour's solar reading; a missing one with the sun down is 0 (F-224)."""
+    if h.solar_wm2 is None and et0.ra_hour(settings.site, (h.start + dt.timedelta(minutes=30)).astimezone(tz)) == 0:
+        return 0.0
+    return h.solar_wm2
+
+
 def _et0(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
     """The hour's ET0, or None when an input is missing (then the month's normal fills it). A missing solar
     reading in daylight isn't a dark hour (F-224); with the sun down it is 0 anyway, so it isn't a gap."""
     mid = (h.start + dt.timedelta(minutes=30)).astimezone(tz)
-    solar = h.solar_wm2
-    if solar is None and et0.ra_hour(settings.site, mid) == 0:
-        solar = 0.0
+    solar = _solar(settings, h, tz)
     if None in (h.t_c, h.rh_pct, h.wind_kmh, solar):
         return None
     return et0.et0_hour(site=settings.site, when_mid=mid, t_c=h.t_c, rh_pct=h.rh_pct, wind_ms=h.wind_kmh / 3.6,
@@ -264,13 +281,27 @@ class Outlook:
     soil: dict[str, float | None] = field(default_factory=dict)
     rain_source: rain.Source | None = None
     rain_record_short: bool = False
+    forecast_failed: bool = False      # set, but its call failed (F-224)
+
+
+def fallbacks(state: State, outlook: Outlook) -> dict[str, str]:
+    """Each input on its fallback now, and which (F-224), for the trace."""
+    keys = [k for _, k in state.gaps]
+    count = {k: keys.count(k) for k in set(keys) | {"rain"}}
+    out = {k: f"{count[k]} h of the last 24 from the month's normal" for k in gap_inputs(state)}
+    if count["rain"]:
+        out["rain"] = f"{count['rain']} h of the last 24 unknown (counted as no rain)"
+    if outlook.forecast_failed:
+        out["forecast"] = "unavailable: no rain hold"
+    return out
 
 
 def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook) -> planner.Tonight:
     return planner.Tonight(night, dict(state.deficits), money(state, settings, night), care=state.care,
                            rain_known=state.rain_known, forecast_rain_mm=outlook.forecast_rain_mm,
                            soil=outlook.soil, rain_source=outlook.rain_source,
-                           rain_record_short=outlook.rain_record_short, skip=state.skip, paused=state.paused,
+                           rain_record_short=outlook.rain_record_short, forecast_failed=outlook.forecast_failed,
+                           fallbacks=fallbacks(state, outlook), skip=state.skip, paused=state.paused,
                            flows=water.flows(settings, state.learned), extreme=state.extreme.on)
 
 

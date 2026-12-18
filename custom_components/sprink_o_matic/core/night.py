@@ -185,6 +185,7 @@ class NightState:
     outage_since: dt.datetime | None = None  # the controller can't be reached since then
     outages: int = 0                         # outages tonight that lasted OUTAGE_MIN_MIN
     outage_counted: bool = False             # the current outage has been counted
+    down: tuple[str, ...] = ()               # every controller input that couldn't be read tonight (the alert)
 
 
 @dataclass(frozen=True)
@@ -272,12 +273,11 @@ def controller_down(read: dict[str, tuple[bool | None, ...]]) -> tuple[str, ...]
     """Which controller inputs say it can't be reached (F-050, D-42), from what each *set* input reads
     (None: unknown, unavailable or missing; unset inputs are left out and count as fine):
     'online' anything but on, or a fault sensor that can't be read. A fault sensor that is on is a
-    fault (a stop), not an outage."""
-    online = read.get("device_online")
-    down = (("device_online", online is not None and any(v is not True for v in online)),
-            ("valve_stuck", None in read.get("valve_stuck", ())),
-            ("daily_cap", None in read.get("daily_cap", ())))
-    return tuple(key for key, is_down in down if is_down)
+    fault (a stop), not an outage.
+    A zone's valve ('valve.<zone>') that can't be read counts the same (F-224): when the controller drops,
+    its valves turn unavailable with it."""
+    return tuple(key for key, values in read.items()
+                 if (any(v is not True for v in values) if key == "device_online" else None in values))
 
 
 def _reach(state: NightState, snap: Snapshot) -> tuple[NightState, bool]:
@@ -297,6 +297,9 @@ def _reach(state: NightState, snap: Snapshot) -> tuple[NightState, bool]:
     if state.outage_since is None:
         if starting_up(snap):
             return state, False
+    if new := tuple(k for k in snap.controller_down if k not in state.down):
+        state = dataclasses.replace(state, down=state.down + new)
+    if state.outage_since is None:
         state = dataclasses.replace(state, outage_since=now, outage_counted=False)
     if not state.outage_counted and now - state.outage_since >= dt.timedelta(minutes=OUTAGE_MIN_MIN):
         state = dataclasses.replace(state, outage_counted=True, outages=state.outages + 1)
@@ -419,8 +422,7 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
          {"hold_on": snap.hold_on}),
         (Wait.RAIN, bool(snap.raining), "not raining now", "raining", {"raining": snap.raining}),
         (Wait.WIND, windy, "10-min mean and gust under their limits (unknown = windy)",
-         f"wind {num(snap.wind_mean_kmh)} km/h (limit {num(w.wind_mean_kmh)}), gust {num(snap.gust_kmh)} "
-         f"(limit {num(w.gust_kmh)})",
+         _wind_text(snap, w),
          {"wind_kmh": snap.wind_mean_kmh, "wind_limit_kmh": w.wind_mean_kmh,
           "gust_kmh": snap.gust_kmh, "gust_limit_kmh": w.gust_kmh}),
     )
@@ -430,6 +432,15 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
     wait, _, rule, text, inputs = on[0]
     also = "; would also wait for: " + ", ".join(c[3] for c in on[1:]) if on[1:] else ""
     return wait, tstep(str(wait), "wait", rule, at=now, text=f"waits: {text}{also}", **inputs)
+
+
+def _wind_text(snap: Snapshot, w) -> str:
+    """The wind wait's text; a reading that can't be had is named (F-224)."""
+    unknown = [n for n, v in (("wind", snap.wind_mean_kmh), ("gust", snap.gust_kmh)) if v is None]
+    if unknown:
+        return f"{' and '.join(unknown)} unknown (no reading counts as windy)"
+    return (f"wind {num(snap.wind_mean_kmh)} km/h (limit {num(w.wind_mean_kmh)}), gust {num(snap.gust_kmh)} "
+            f"(limit {num(w.gust_kmh)})")
 
 
 def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[str, Flow | None]

@@ -42,6 +42,29 @@ def test_gaps_fill_and_flag(settings):
     assert s.filled_hours == () and s.rain_known                # only the last 24 h count
 
 
+def test_gaps_keep_which_input_was_missing(settings):
+    """For the alerts (F-224): each gap hour keeps its missing inputs; most often missing first."""
+    s = S.new(settings, NOW)
+    t0 = s.last_hour + H
+    rows = [hour(t0, solar_wm2=None), hour(t0 + H, solar_wm2=None, t_c=None), hour(t0 + 2 * H, rain=None)]
+    s = S.hours(s, settings, rows, TZ)
+    assert S.gap_inputs(s) == ("solar", "temperature") and S.gap_inputs(s, rain=True) == ("rain",)
+    s = S.hours(s, settings, [hour(t0 + (3 + i) * H) for i in range(24)], TZ)
+    assert S.gap_inputs(s) == () and s.gaps == ()                # only the last 24 h count
+
+
+def test_tonight_lists_the_inputs_on_their_fallback(settings):
+    s = S.new(settings, NOW)
+    t0 = s.last_hour + H
+    s = S.hours(s, settings, [hour(t0 + i * H, solar_wm2=None, rain=None if i < 2 else 0.0) for i in range(3)], TZ)
+    t = S.tonight(s, settings, NOW.date(), S.Outlook(forecast_failed=True))
+    assert t.fallbacks == {"solar": "3 h of the last 24 from the month's normal",
+                           "rain": "2 h of the last 24 unknown (counted as no rain)",
+                           "forecast": "unavailable: no rain hold"}
+    assert t.forecast_failed
+    assert S.tonight(S.new(settings, NOW), settings, NOW.date(), S.Outlook()).fallbacks == {}
+
+
 def test_a_run_books_estimated_water(settings):
     s = S.tank_full(S.new(settings, NOW), settings, NOW - 3 * H)
     s = dataclasses.replace(s, deficits={"lawn": 10.0, "verge": 0.0})
@@ -221,7 +244,7 @@ def test_a_missing_solar_reading_at_night_is_dark_not_a_gap(settings):
     night = [hour(dt.datetime(2026, 12, 16, 1 + i, 0, tzinfo=TZ), solar_wm2=None) for i in range(3)]
     dark = [hour(dt.datetime(2026, 12, 16, 1 + i, 0, tzinfo=TZ), solar_wm2=0.0) for i in range(3)]
     missing, zero = S.hours(s, settings, night, TZ), S.hours(s, settings, dark, TZ)
-    assert missing.filled_hours == ()
+    assert missing.filled_hours == () and missing.gaps == ()
     assert missing.deficits == zero.deficits
 
 

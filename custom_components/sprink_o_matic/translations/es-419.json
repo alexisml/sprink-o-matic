@@ -223,5 +223,23 @@
         "name": "YOLO activado"
       }
     }
+  },
+  "issues": {
+    "disabled_entity": {
+      "title": "Sprink-O-Matic: {entity} está deshabilitada",
+      "description": "La entrada {input} apunta a {entity}, que está deshabilitada, así que nunca se lee. Habilitala, o elegí otra entidad en Configurar."
+    },
+    "missing_entity": {
+      "title": "Sprink-O-Matic: {entity} no existe",
+      "description": "La entrada {input} apunta a {entity}, que Home Assistant no conoce (se quitó o se renombró). Hasta que se arregle, esa entrada usa su valor de respaldo. Volvé a elegirla en las opciones de Sprink-O-Matic, o recuperá la entidad."
+    },
+    "no_hourly_forecast": {
+      "title": "Sprink-O-Matic: {entity} no tiene pronóstico por hora",
+      "description": "La entrada {input} apunta a {entity}, que no da pronóstico por hora. La lluvia (sin sensor de lluvia) y la espera por lluvia pronosticada se leen del pronóstico por hora, así que no pueden funcionar. Elegí una entidad del tiempo que dé pronóstico por hora."
+    },
+    "no_statistics": {
+      "title": "Sprink-O-Matic: {entity} no guarda estadísticas",
+      "description": "La entrada {input} se lee cada hora de las estadísticas de Home Assistant, pero {entity} no tiene clase de estado, así que no guarda ninguna y le faltan todas las horas (se usa el valor normal del mes, o la lluvia queda desconocida). Elegí un sensor con clase de estado (measurement o total), o dale una a este."
+    }
   }
 }

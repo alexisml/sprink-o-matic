@@ -62,3 +62,44 @@ def test_each_optional_input_names_its_fallback():
 def test_an_unknown_key_is_an_error():
     with pytest.raises(KeyError):
         T.spec("nope")
+
+
+ENTITIES = {"temperature": "sensor.t", "solar": "sensor.solar", "rain_daily": "sensor.rain", "forecast": None,
+            "daily_cap": ["binary_sensor.cap_1", "binary_sensor.cap_2"],
+            "zones": {"lawn": {"valve": "switch.valve_1", "soil": "sensor.soil"}}}
+
+
+def test_repairs_name_a_missing_entity_and_a_sensor_without_statistics():
+    """F-224 (Q-45): an entity that no longer exists, and an hourly input whose sensor keeps no statistics."""
+    present = {"sensor.t", "sensor.solar", "sensor.rain", "binary_sensor.cap_1", "switch.valve_1"}
+    with_stats = {"sensor.t", "sensor.rain"}
+    assert T.issues(ENTITIES, present, with_stats) == [
+        T.Issue("no_statistics", "solar", "sensor.solar"),
+        T.Issue("missing_entity", "daily_cap", "binary_sensor.cap_2"),
+        T.Issue("missing_entity", "lawn.soil", "sensor.soil"),
+    ]
+
+
+def test_no_repairs_when_all_is_there():
+    every = {"sensor.t", "sensor.solar", "sensor.rain", "binary_sensor.cap_1", "binary_sensor.cap_2",
+             "switch.valve_1", "sensor.soil"}
+    assert T.issues(ENTITIES, every, every) == []
+    assert T.issues({}, set(), set()) == []
+
+
+def test_a_weather_entity_without_an_hourly_forecast_raises_a_repair():
+    """F-223: the form refuses one; an install made before the check gets a repair."""
+    entities = {"forecast": "weather.daily"}
+    assert T.issues(entities, {"weather.daily"}, set(), no_hourly={"weather.daily"}) == [
+        T.Issue("no_hourly_forecast", "forecast", "weather.daily")]
+    assert T.issues(entities, {"weather.daily"}, set()) == []
+
+
+def test_a_disabled_entity_is_its_own_repair_and_one_still_loading_none():
+    """A disabled entity has no state, so no statistics: saying so would send the owner to the wrong fix.
+    One in the registry with no state yet (its integration still loading) raises nothing until it has one."""
+    every = {"sensor.t", "sensor.solar", "sensor.rain", "binary_sensor.cap_1", "binary_sensor.cap_2",
+             "switch.valve_1", "sensor.soil"}
+    stateless = {"sensor.solar", "sensor.t"}
+    assert T.issues(ENTITIES, every, every - stateless, stateless=stateless, disabled={"sensor.solar"}) == [
+        T.Issue("disabled_entity", "solar", "sensor.solar")]

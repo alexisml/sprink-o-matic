@@ -185,7 +185,10 @@ The `trace` attribute is excluded from the recorder (`_unrecorded_attributes`) a
 |---|---|
 | The hourly balance fails | Logged. The next hour catches up (at most 30 days back; older hours use the month's normal). |
 | The plan fails | Logged ("tried again next hour"). Everything else keeps running. |
-| No forecast (service error or none set) | Counts as "no forecast"; the forecast check passes. |
+| No forecast (none set, or too short) | Counts as "no forecast"; the forecast check passes. |
+| The forecast call fails | "forecast unavailable" in the trace and its `fallback` step; the forecast check passes (F-224). |
+| An input entity is gone, or an hourly sensor has no state class | A Home Assistant repair issue names it (`input_table.issues`); checked once Home Assistant has started, again 5 minutes later, and hourly; a disabled entity is named as such (F-224). |
+| A zone valve can't be read during a night | Counts as the controller not being reachable: the night waits up to 15 minutes, once, then stops; the alert names it (F-224, D-42). |
 | Restart, including mid-night | State reloads. The night continues from its stored `NightState` on the next minute. The mode stays as it was, unless this build doesn't offer it (then Off). |
 | Controller offline 5 min, valve stuck, daily limit reached | The night stops with that reason; our valve is asked to close. |
 | A valve doesn't report open within 2 min (Live) | The night stops; the valve is asked to close in case it opens late. |
