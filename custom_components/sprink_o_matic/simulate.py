@@ -79,9 +79,12 @@ async def async_load(hass: HomeAssistant, entry_id: str) -> None:
 
 
 async def async_remove(hass: HomeAssistant, entry_id: str) -> None:
-    """The entry's last report, from memory and its store."""
-    simulations(hass).reports.pop(entry_id, None)
-    await Store(hass, STORE_VERSION, store_key(entry_id)).async_remove()
+    """The entry's last report, from memory and its store. After any run still ending (the unload before
+    this stopped it), so no run writes the store once it is gone."""
+    sims = simulations(hass)
+    async with sims.lock:
+        sims.reports.pop(entry_id, None)
+        await Store(hass, STORE_VERSION, store_key(entry_id)).async_remove()
 
 
 # ---- a run ------------------------------------------------------------------------------------
@@ -136,17 +139,21 @@ async def async_simulate(hass: HomeAssistant, entry_id: str, data: dict) -> sim_
             sim_report.replayable(entities)
         except sim_report.Refused as err:
             raise _invalid(err.key, **err.placeholders) from err
-        inputs, gust = await _inputs(hass, entities, req, tz)
-        stop = sims.running[entry_id] = threading.Event()
+        stop = sims.running[entry_id] = threading.Event()   # before the read: an unload during it stops the run
         late = []
 
         def deadline(_now) -> None:
             late.append(True)
             stop.set()
-        cancel = async_call_later(hass, DEADLINE_S, deadline)
+        cancel = async_call_later(hass, DEADLINE_S, deadline)    # the limit counts the read too
         try:
+            inputs, gust = await _inputs(hass, entities, req, tz)
+            if stop.is_set():
+                raise sim.Stopped
             report = await hass.async_add_executor_job(_run, settings, own, inputs, req, gust, live.runs, tz, stop,
                                                        dt_util.now(tz), base)
+            if entry.state is not ConfigEntryState.LOADED:    # unloaded or removed after the last day
+                raise sim.Stopped
         except sim.Stopped:
             raise _failed("sim_too_long", seconds=int(DEADLINE_S)) if late else _failed("sim_stopped") from None
         finally:
