@@ -43,7 +43,7 @@
           "device_online": "Optional. On while the controller can be reached: offline for 5 minutes stops the night. Without it, or when unavailable, the controller counts as online.",
           "valve_stuck": "Optional. On when a valve didn't close: the night stops. Without it, or when unavailable, no valve counts as stuck.",
           "daily_cap": "Optional. On when one of the controller's daily limits is reached: the night stops. Without them, or when unavailable, no limit counts as reached.",
-          "device_limit": "Needed in this version: the controller's own limit for one run, in minutes. Each run stays 1 minute under it. Without it, the night waits and never waters.",
+          "device_limit": "Optional, information only: the controller's own limit for one run, in minutes. Each pass is at most the run maximum (waits.block_max_min in the settings). Set the controller's limit at least 1 minute above it; if it isn't, an alert warns you that the controller may cut a pass short.",
           "pause_while_on": "Optional. While any is on, a running watering is cut and the night waits. Without them, nothing pauses it.",
           "wait_while_on": "Optional. While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it."
         }
@@ -114,7 +114,7 @@
           "device_online": "Optional. On while the controller can be reached: offline for 5 minutes stops the night. Without it, or when unavailable, the controller counts as online.",
           "valve_stuck": "Optional. On when a valve didn't close: the night stops. Without it, or when unavailable, no valve counts as stuck.",
           "daily_cap": "Optional. On when one of the controller's daily limits is reached: the night stops. Without them, or when unavailable, no limit counts as reached.",
-          "device_limit": "Needed in this version: the controller's own limit for one run, in minutes. Each run stays 1 minute under it. Without it, the night waits and never waters.",
+          "device_limit": "Optional, information only: the controller's own limit for one run, in minutes. Each pass is at most the run maximum (waits.block_max_min in the settings). Set the controller's limit at least 1 minute above it; if it isn't, an alert warns you that the controller may cut a pass short.",
           "pause_while_on": "Optional. While any is on, a running watering is cut and the night waits. Without them, nothing pauses it.",
           "wait_while_on": "Optional. While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it."
         }

@@ -57,7 +57,7 @@ def run(settings, state, mode=Mode.DRY_RUN, minutes=330, at=START, device=None, 
     for i in range(minutes):
         now = at + i * MIN
         kw = {k: (v(i) if callable(v) else v) for k, v in world.items()}
-        snap = Snapshot(now=now, tank_available_l=kw.pop("tank", 5000.0), limit_min=kw.pop("limit", 15),
+        snap = Snapshot(now=now, tank_available_l=kw.pop("tank", 5000.0), controller_limit_min=kw.pop("limit", 15),
                         open_valves=device.valves(now), wind_mean_kmh=kw.pop("wind", 3.0),
                         gust_kmh=kw.pop("gust", 8.0), **kw)
         state, acts = night.step(state, snap, settings, mode, flows)
@@ -137,10 +137,9 @@ def test_no_water_ends_short(settings):
     (dict(gust=30.0), "wind"),
     (dict(hold_on=True), "hold"),
     (dict(raining=True), "rain"),
-    (dict(limit=None), "no_limit"),
 ])
 def test_delays(settings, world, wait):
-    clear = {"wind": 3.0, "gust": 8.0, "limit": 15, "hold_on": False, "raining": False}
+    clear = {"wind": 3.0, "gust": 8.0, "hold_on": False, "raining": False}
     world = {k: (lambda i, k=k, v=v: v if i < 20 else clear[k]) for k, v in world.items()}
     state, acts = run(settings, begin({"lawn": 300}), **world)
     assert summary(acts).waits_min == {wait: 20}
@@ -307,15 +306,16 @@ def test_the_trace_follows_the_night(settings):
                   tank=lambda i: 200 if 40 <= i < 70 else 5000, tank_filling=lambda i: 40 <= i < 70)
     run_ = summary(acts).trace.run
     assert [(s.at.strftime("%H:%M"), s.check, s.outcome, s.effect) for s in run_] == [
-        ("00:05", "pass", "run", "lawn 14 min, 350 L (set by device_limit)"),
+        ("00:05", "pass", "run", "lawn 14 min, 350 L (set by block_max)"),
         ("00:19", "wind", "wait", ""),                                   # one step per stretch, not per minute
         ("00:45", "tank", "wait", ""),
-        ("01:15", "pass", "run", "lawn 14 min, 350 L (set by device_limit)"),
+        ("01:15", "pass", "run", "lawn 14 min, 350 L (set by block_max)"),
         ("01:29", "pass", "run", "lawn 12 min, 300 L (set by owed)"),
         ("01:41", "end", "pass", "done")]
     assert run_[1].inputs == {"wind_kmh": 3.0, "wind_limit_kmh": 12.0, "gust_kmh": 30.0, "gust_limit_kmh": 25.0}
     assert run_[2].inputs == {"need_l": 350.0, "min_pass_l": 75.0, "tank_l": 200, "filling": True}
-    assert run_[0].inputs["source"] == "meter" and run_[0].inputs["limit_min"] == 15
+    assert run_[0].inputs["source"] == "meter" and run_[0].inputs["block_max_min"] == 14
+    assert run_[0].inputs["controller_limit_min"] == 15
 
 
 def test_the_trace_keeps_a_bounded_run(settings):
@@ -367,3 +367,27 @@ def test_the_soak_is_an_option_from_0_to_120_minutes():
     for bad in (-1, 121):
         with pytest.raises(ValueError, match="soak_min"):
             Waits(soak_min=bad)
+
+
+# ---- our own run maximum (F-204's block maximum, D-42) ---------------------------------------
+
+def test_an_unknown_controller_limit_no_longer_holds_the_night(settings):
+    """D-42: the controller's limit is information only; an unset or unreadable one changes nothing."""
+    _, acts = run(settings, begin({"lawn": 300}), limit=None, minutes=20)
+    assert [(i, a.minutes) for i, a in acts if isinstance(a, Open)] == [(0, 12)]
+    assert "no_limit" not in summary(run(settings, begin({"lawn": 300}), limit=None)[1]).waits_min
+
+
+def test_each_pass_is_bounded_by_our_own_maximum_not_the_controllers(settings):
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, block_max_min=10))
+    _, acts = run(s, begin({"lawn": 1000}), limit=40)
+    assert [a.minutes for a in of(acts, Open)][:3] == [10, 10, 10]
+    assert summary(acts).trace.run[0].effect == "lawn 10 min, 250 L (set by block_max)"
+
+
+def test_with_no_shortest_run_no_pass_is_under_a_minute(settings):
+    """run_min 0: the 10 L left after a 12-minute pass at 25 L/min is under a minute; that zone is done."""
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, run_min=0))
+    _, acts = run(s, begin({"lawn": 310}), minutes=60)
+    assert [a.minutes for a in of(acts, Open)] == [12]
+    assert [s.check for s in summary(acts).trace.run][-2:] == ["remainder", "end"]      # done, not reopened

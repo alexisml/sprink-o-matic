@@ -110,9 +110,7 @@ flowchart TD
   W5 -- yes --> R5[Wait: raining]
   W5 -- no --> W6{Is the wind or gust over its limit, or unknown?<br/>‹wind · F-035›}
   W6 -- yes --> R6[Wait: wind]
-  W6 -- no --> W7{Is the controller's per-run limit unknown?<br/>‹no_limit · F-040›}
-  W7 -- yes --> R7[Wait: controller limit unknown]
-  W7 -- no --> GO([No reason: go to the next pass])
+  W6 -- no --> GO([No reason: go to the next pass])
 ```
 
 The tank is checked as part of the pass itself (tree 5), so it comes last.
@@ -124,7 +122,7 @@ flowchart TD
   N([Next pass]) --> Z1[Zone = the first zone in the list that still owes water ‹F-031›]
   Z1 --> FL{Is its flow known?}
   FL -- no --> DR[That zone is done for tonight ‹no_flow · F-021›]
-  FL -- yes --> FP[A full pass = what it owes,<br/>at most the controller's per-run limit minus 1 minute ‹F-030›]
+  FL -- yes --> FP[A full pass = what it owes,<br/>at most the run maximum ‹F-030›]
   FP --> TK{Does the tank above its reserve hold a full pass?<br/>‹tank · F-034›}
   TK -- yes --> MN
   TK -- no --> TF{Is it refilling, or is there less than a minimum pass?}
@@ -139,7 +137,7 @@ flowchart TD
   PZ --> BK[Book it, it counts toward what is owed ‹F-024›]
 ```
 
-The trace's `pass` step names what limited each pass: what was owed, the controller's limit, the tank, or the window.
+The trace's `pass` step names what limited each pass: what was owed, the run maximum, the tank, or the window.
 
 In Live only (F-051, F-052):
 - if the valve hasn't reported open within 2 minutes, the night stops;

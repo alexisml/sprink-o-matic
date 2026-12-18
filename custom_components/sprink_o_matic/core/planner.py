@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from . import budget, tariff
 from .budget import Money, Pace
 from .messages import Message, mm, suffix_estimated
-from .model import Care, Settings, Zone
+from .model import Care, Settings, Zone, shortest_pass
 from .trace import Checks, Step, num, step
 from .water import Flow
 
@@ -64,7 +64,6 @@ class Tonight:
     paused: frozenset[str] = frozenset()
     flows: dict[str, Flow | None] = field(default_factory=dict)
     extreme: bool = False
-    limit_min: float | None = None         # the controller's per-run limit, for the trace's pass count
 
 
 @dataclass(frozen=True)
@@ -257,12 +256,12 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
         return (tariff.extra(used + litres / 1000, m.irrigation_m3 + litres / 1000, settings.tariff)
                 - tariff.extra(used, m.irrigation_m3, settings.tariff))
 
-    if flow is None or not t.limit_min:
-        c.info("if_watered", f"{num(litres, ' L')}, ~${num(cost(litres))}; passes unknown without "
-               + ("a flow" if flow is None else "the controller's limit"), litres_l=litres, cost=cost(litres))
+    if flow is None:
+        c.info("if_watered", f"{num(litres, ' L')}, ~${num(cost(litres))}; passes unknown without a flow",
+               litres_l=litres, cost=cost(litres))
         return
     w = settings.waits
-    passes = _passes(litres, flow.lpm, t.limit_min - 1, w.run_min)
+    passes = _passes(litres, flow.lpm, w.block_max_min, w.run_min)
     got = sum(passes) * flow.lpm
     span = sum(passes) + sum(w.pause_after(p)[0] for p in passes[:-1])
     dropped = litres - got
@@ -270,17 +269,23 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
            f"about {num(span, ' min')} of night with the pauses, ~${num(cost(got))}"
            + (f"; the last {num(dropped, ' L')} is under a {num(w.run_min)}-min pass and is dropped" if dropped > 0.5
               else "") + " (calm and the tank allowing: the night decides those per pass)",
-           "passes as the night sizes them (up to the controller's limit - 1, a remainder under a minimum "
+           "passes as the night sizes them (up to the run maximum, a remainder under a minimum "
            "pass dropped); a pause after each",
            litres_l=got, dropped_l=dropped, passes=len(passes), pass_min=passes, night_min=span, cost=cost(got))
 
 
 def _passes(litres: float, lpm: float, per_pass: float, run_min: float) -> list[float]:
     """Pass minutes as night.py sizes them: whole minutes up to `per_pass`, until what is left is
-    under one minimum pass."""
+    under one minimum pass (never under a minute). Ends whatever it is given: each pass takes at least
+    a minute's water, and nothing is sized without a flow."""
+    shortest = shortest_pass(run_min)
     out: list[float] = []
-    while per_pass >= run_min and litres >= run_min * lpm:
+    if lpm <= 0:
+        return out
+    while per_pass >= shortest and litres >= shortest * lpm:
         minutes = math.floor(min(litres, per_pass * lpm) / lpm + 1e-9)
+        if minutes < 1:
+            break
         out.append(minutes)
         litres -= minutes * lpm
     return out

@@ -45,7 +45,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0 |
 | [F-024](features/watering.md#f-024-every-real-run-counts) | Count every real valve run, whoever opened it | Shipped ≤ 0.3.0 |
 | **Passes and waits** | | |
-| [F-030](features/passes-and-safety.md#f-030-passes) | Water in short passes the controller allows | Shipped ≤ 0.3.0; bounded by the integration's own maximum, decided (D-42) |
+| [F-030](features/passes-and-safety.md#f-030-passes) | Water in short passes the controller allows | Shipped ≤ 0.3.0; bounded by the integration's own maximum, built, not released (D-42) |
 | [F-031](features/passes-and-safety.md#f-031-one-zone-at-a-time-in-order) | Water zones one at a time, in order | Shipped ≤ 0.3.0 |
 | [F-032](features/passes-and-safety.md#f-032-no-tiny-leftovers) | Don't start the pump for a tiny leftover | Shipped ≤ 0.3.0 |
 | [F-033](features/passes-and-safety.md#f-033-soak-after-every-pass) | Wait after every pass so the water soaks in | Shipped 0.5.0; factor 0.6.0 |
@@ -55,7 +55,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-037](features/passes-and-safety.md#f-037-pause-while-in-use) | Stop and hold while the house needs the water | Shipped ≤ 0.3.0 |
 | [F-038](features/passes-and-safety.md#f-038-wait-while-in-use) | Wait while something else is going on | Shipped ≤ 0.3.0 |
 | [F-039](features/passes-and-safety.md#f-039-someone-else-is-watering) | Never water over someone else's watering | Shipped ≤ 0.3.0 |
-| [F-040](features/passes-and-safety.md#f-040-controller-limit-unknown) | Wait until the controller's limit is known | Shipped ≤ 0.3.0; removal decided (D-42) |
+| [F-040](features/passes-and-safety.md#f-040-controller-limit-unknown) | Wait until the controller's limit is known | Shipped ≤ 0.3.0; removed, not released (D-42) |
 | [F-041](features/passes-and-safety.md#f-041-waits-counted-once) | Count each waiting minute once, under its first reason | Shipped ≤ 0.3.0 |
 | **Limits and safety** | | |
 | [F-050](features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) | Stop the night when the controller is in trouble | Shipped ≤ 0.3.0; a 15-minute wait first, decided (D-42) |
@@ -145,7 +145,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Dropped | 1 | F-216 |
 | Placeholder | 1 | F-217 |
 
-F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230 and F-231 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built. F-062 counts as shipped until F-202 removes it.
+F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230 and F-231 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum and F-040's removal, built, not released. F-062 counts as shipped until F-202 removes it.
 
 ### Roadmap: what is not built yet
 
@@ -164,7 +164,7 @@ Many of the decided features lean on one another, so the order follows those lin
 
 | # | What | Features | Status | Why here |
 |---|---|---|---|---|
-| 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42) | Some inputs are silent or unsafe today, and an install without the controller's limit never waters. Everything after builds on it. |
+| 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42); help texts, age limits and the run maximum built, not released | Some inputs are silent or unsafe today. Everything after builds on it. |
 | 2 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Decided: F-222, F-226 (D-42); F-225 Proposed | Every later row adds settings; with the forms first, each arrives with its field. |
 | 3 | Two changes to shipped rules: rest nights a setting, raining now only with measured rain | F-005, F-036 | Decided (D-37, D-35) | Small and independent; the rain rule is needed before Live. |
 | 4 | The panel, first part: a simple view (read-only, with the everyday actions) and a debug view | F-232 (stages 1–3) | Decided in part (D-45) | Reads what the sensors already carry; gives the phone a clear page early, and lets the nights of rows 5–9 be checked by eye. |

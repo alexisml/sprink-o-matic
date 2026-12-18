@@ -35,8 +35,8 @@ Each night it decides whether each zone needs water, and how much:
 - **A money budget.** The water bill is reckoned from your tariff, and
   watering stays under monthly and 12-month ceilings. When money runs short,
   waterings are spaced out rather than stopped.
-- **Short passes with a pause after each**, sized to the controller's
-  per-run limit, so the water soaks in and a tank can refill.
+- **Short passes with a pause after each**, up to a run maximum you
+  set, so the water soaks in and a tank can refill.
 - **Waits** for wind, rain, a rain forecast, the tank, and any entity you
   list (a light, say) that should pause or delay watering.
 - **A plan before the night**, refreshed every hour, and a decision trace

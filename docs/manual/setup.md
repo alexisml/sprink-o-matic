@@ -186,7 +186,8 @@ Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you 
 | `pause_hold_min` | After the last "pause while on" entity turns off, wait this long more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). | min | 10 |
 | `forecast_skip_mm` | A zone waits for forecast rain of at least this much in the next 48 hours (and at least half its deficit) ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | mm | 2 |
 | `forecast_max_holds` | …but waits at most this many nights in a row. | nights | 2 |
-| `run_min` | The shortest pass worth running. A remainder shorter than this is dropped, rather than starting the pump for it ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). | min | 3 |
+| `block_max_min` | **Not in 2026.12.0 yet:** the longest a valve stays open in one pass (in 2026.12.0 there is no such setting, and 2026.12.0 refuses it). Between `run_min` (at least 1) and 120. Empty it to go back to the default. Keep your controller's own limit at least a minute above it ([F-030](../features/passes-and-safety.md#f-030-passes), [Your controller's limits](controller.md)). An install updated from an earlier version gets its controller's limit less a minute. | min | 15 |
+| `run_min` | The shortest pass worth running. A remainder shorter than this is dropped, rather than starting the pump for it ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). Passes are whole minutes, so below 1 it works as 1 (**Not in 2026.12.0 yet:** in 2026.12.0, keep it at 1 or more: below 1, working out the passes can loop forever and hang Home Assistant). | min | 3 |
 | `soak_min` | The pause after every pass, so the water soaks in. Between 0 and 120. | min | 30 |
 | `soak_factor` | Or a pause this many times the pass's length, if longer. Between 0 and 10; 0 = off ([F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass)). | × | 0 |
 
@@ -212,18 +213,18 @@ A pass must end 2 minutes before the window does; a pass that would run later is
 
 ## Step 2: Inputs
 
-The entities it reads. **Nothing here is ever switched or written.** Each field's help text in the form says whether it is required and what happens without it.
+The entities it reads. **Nothing here is ever switched or written.** **Not in 2026.12.0 yet:** each field's help text in the form says whether it is required and what happens without it.
 
-Some measurements are read as they are now, every minute: wind, gust and soil moisture. Those have an **age limit**: one that has not reported for longer counts as unavailable, the same as when Home Assistant shows it unavailable, and the same fallback applies. On/off entities and settings have none: they report only when they change, so silence means unchanged. Hourly figures come from the recorder's statistics, where a missing hour is already a gap, so they have none either.
+**Not in 2026.12.0 yet:** some measurements are read as they are now, every minute: wind, gust and soil moisture. Those have an **age limit** (in 2026.12.0, none has): one that has not reported for longer counts as unavailable, the same as when Home Assistant shows it unavailable, and the same fallback applies. On/off entities and settings have none: they report only when they change, so silence means unchanged. Hourly figures come from the recorder's statistics, where a missing hour is already a gap, so they have none either.
 
-**A wind or gust sensor that reports only when its value changes** (some template sensors, or a device with a change-only or throttle filter) can look silent on a calm night, when the value stays the same; after 15 minutes it counts as unavailable and the night waits for wind. Look at the sensor's history on a calm night: if it is flat with no new reports, make it report periodically (for example a heartbeat or a time-based update on the device), or feed the input from a sensor that does.
+**Not in 2026.12.0 yet:** **a wind or gust sensor that reports only when its value changes** (some template sensors, or a device with a change-only or throttle filter) can look silent on a calm night, when the value stays the same; after 15 minutes it counts as unavailable and the night waits for wind. Look at the sensor's history on a calm night: if it is flat with no new reports, make it report periodically (for example a heartbeat or a time-based update on the device), or feed the input from a sensor that does.
 
 | Field | Entity type | Needed | What it does |
 |---|---|---|---|
 | Temperature | sensor | Yes | Hourly balance. |
 | Humidity | sensor | Yes | Hourly balance. |
-| Wind speed | sensor | Yes | Hourly balance, and the wind wait (10-minute mean). Age limit 15 minutes: silent longer, it counts as windy and the night waits. |
-| Wind gust | sensor | Yes | The wind wait. Age limit 15 minutes, as wind speed. |
+| Wind speed | sensor | Yes | Hourly balance, and the wind wait (10-minute mean). **Not in 2026.12.0 yet:** age limit 15 minutes: silent longer, it counts as windy and the night waits. |
+| Wind gust | sensor | Yes | The wind wait. **Not in 2026.12.0 yet:** age limit 15 minutes, as wind speed. |
 | Solar radiation | sensor | Yes | Hourly balance. An hour without a solar figure counts as dark. |
 | Pressure | sensor | No | Hourly balance. Without it, worked out from `site.elevation_m`. |
 | Rain today (daily total) | sensor | One of the two rain fields, in practice | The hour's rain is the hour's increase. |
@@ -233,7 +234,7 @@ Some measurements are read as they are now, every minute: wind, gust and soil mo
 | Controller online | binary_sensor | No | Off for 5 minutes stops the night ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). Unknown or unavailable counts as online. |
 | A valve didn't close | binary_sensor | No | On stops the night. Unknown or unavailable counts as off. |
 | Daily limits reached | binary_sensor, several | No | Any one on stops the night. Unknown or unavailable counts as off. |
-| Controller's run limit (minutes) | number | Yes, to run a night | The longest single run the controller allows. See [Your controller's limits](controller.md). |
+| Controller's run limit (minutes) | number | No | **Not in 2026.12.0 yet:** information only. In 2026.12.0 it is needed: without it the night waits all night, and each pass is at most the limit less a minute. Here: the longest single run the controller allows. When it isn't at least a minute above `waits.block_max_min`, an alert warns that the controller may cut a pass short. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
 
@@ -247,7 +248,7 @@ One page per zone, in the order of your settings.
 |---|---|---|---|
 | Valve | switch | Yes | On while the zone's valve is open. Every run is booked when it turns off, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)). |
 | Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
-| Soil moisture | sensor | No | Compared with the zone's `wet_mark`. Age limit 3 hours: silent longer, the soil check passes. |
+| Soil moisture | sensor | No | Compared with the zone's `wet_mark`. **Not in 2026.12.0 yet:** age limit 3 hours: silent longer, the soil check passes. |
 
 Removing a zone from the settings removes its entities from this list too.
 

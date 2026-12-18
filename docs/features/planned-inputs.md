@@ -140,12 +140,12 @@ zones:
   - The Inputs step marks five fields required (temperature, humidity, wind, gust, solar) and every zone's valve. Every other field is optional, with no help text: the form shows only the field names.
   - Two optional fields are needed in practice:
     - Without a rain sensor (daily total or rate), every hour is "rain unknown": the alert turns on and every zone is skipped "rain unknown", every night.
-    - Without the controller's run limit, a night waits "controller limit unknown" until the window closes, and never waters.
+    - Without the controller's run limit, a night waits "controller limit unknown" until the window closes, and never waters. **Gone, not released (D-42):** passes are bounded by `waits.block_max_min`.
   - Only the manual says this (setup step 2, troubleshooting).
 - **Rules:**
   - When the form shows an input, then the field's help text says what it is for, and for an optional field what happens without it (the "If not provided" column of F-224's table).
   - **Rain (decided, D-42, changing Q-41):** "Rain sensor or forecast". When neither a rain sensor (daily total or rate) nor a weather entity is set, then the Inputs step refuses with "set a rain sensor, or a weather service for rain".
-  - **The run limit (decided, D-42, changing Q-42):** not needed and not refused. Runs are bounded by the integration's own block maximum (F-204). `device_limit` stays optional, information only. Proposed help text: "Your controller's own per-run limit, if it has one. Set it at least 1 minute above the block maximum; it is used only to warn you."
+  - **The run limit (decided, D-42, changing Q-42):** not needed and not refused. Runs are bounded by the integration's own block maximum (F-204). `device_limit` stays optional, information only. **Built, not released:** its help text says it is optional and information only, to be set at least 1 minute above `waits.block_max_min`, and that an alert warns otherwise.
   - When an input is saved, then its entity must exist, and a sensor read through the recorder (temperature, humidity, wind, solar, pressure, rain) must have a state class, or the step warns "this sensor keeps no hourly statistics; the balance can't read it".
 - **Rain from the forecast (proposed with D-42):**
   - **The order:** a rain sensor when one is set; the weather entity only when there is none. One source at a time, never mixed (Q-92). The weather entity is the same input that already gives the rain ahead (F-200).
@@ -177,7 +177,7 @@ zones:
 | Controller online | no | Always online. | **Unknown or unavailable counts as online.** | Nowhere. |
 | A valve didn't close | no | Never stuck. | **Unknown counts as not stuck.** | Nowhere. |
 | Daily limits reached | no | Never reached. | **Unknown counts as not reached.** | Nowhere. |
-| Controller's run limit | no, but **needed** | **The night waits "controller limit unknown" until the window closes.** | The same. | Trace `no_limit` wait; the night's stop "window closed". **No alert.** |
+| Controller's run limit | no | Nothing changes: information only (D-42, built, not released). | The same. | The alert, when set and not a minute above `waits.block_max_min`. |
 | Pause / wait while on | no | No pause or wait. | Unknown counts as off. | Trace `pause` / `hold`. |
 | Zone valve | yes | (can't save) | Unknown counts as closed (not "someone else watering"); a run is booked only on a change from on. | Nowhere. |
 | Zone last run (minutes) | no | The own count of minutes. | The own count. | Nowhere (harmless). |

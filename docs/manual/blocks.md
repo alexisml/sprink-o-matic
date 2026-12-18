@@ -35,11 +35,12 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes. The block maximum is 15 minu
 ## What the maximum is not
 
 - **It isn't per valve.** Two zones can share a block. Each zone runs only once in a block, though.
-- **It is the only limit on a run.** Sprink-O-Matic won't read your controller's own per-run limit. If your controller has one, that is yours to set: keep it above the block maximum, or the controller may close a valve early.
+- **It is the only limit on a run.** Your controller's own per-run limit doesn't shorten it. If your controller has one, that is yours to set: keep it at least a minute above the block maximum, or the controller may close a valve early (an alert says so).
+- **Not in 2026.12.0 yet:** **the setting already exists:** `waits.block_max_min` bounds each pass, though blocks aren't built yet ([setup](setup.md#waits-when-the-night-waits)).
 
 ## Choosing the numbers
 
-- **Block maximum:** what your pump and tank handle in one go. With a tank, the block's water should fit in what the tank holds above its reserve; otherwise each block waits for the tank. The proposed default is 15 minutes; set your own.
+- **Block maximum:** what your pump and tank handle in one go. With a tank, the block's water should fit in what the tank holds above its reserve; otherwise each block waits for the tank. A new install starts at 15 minutes (proposed); set your own.
 - **Gap:** at least your controller's own delay between zones, or its pump or master-valve delay, if it has one. Otherwise the controller may hold back or refuse the next zone.
 - **Soak pause:** as today ([setup](setup.md)). It now comes after a block instead of after every run.
 

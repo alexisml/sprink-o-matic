@@ -122,6 +122,40 @@ class TankSettings:
     fill_lpm: float | None = None
 
 
+# Our own run maximum (D-42, F-204's block maximum). Its range, the default for a new install
+# (Q-58) and the value an install made before it gets on update (Q-95) live here and nowhere else;
+# the default and the update rule are proposed, not decided.
+BLOCK_MAX_DEFAULT_MIN = 15.0
+BLOCK_MAX_MOST_MIN = 120.0
+
+
+def shortest_pass(run_min: float) -> float:
+    """Passes are whole minutes, so none is under one, whatever `waits.run_min` says (0 = no minimum)."""
+    return max(run_min, 1.0)
+
+
+def block_max_range(run_min: float) -> tuple[float, float]:
+    """A pass is at least the shortest pass, and at most two hours (or that shortest pass)."""
+    low = shortest_pass(run_min)
+    return low, max(BLOCK_MAX_MOST_MIN, low)
+
+
+def block_max_default(run_min: float) -> float:
+    """The default, kept in range: an install whose shortest run is longer than 15 minutes gets that."""
+    low, high = block_max_range(run_min)
+    return min(max(BLOCK_MAX_DEFAULT_MIN, low), high)
+
+
+def block_max_from_controller(controller_limit_min: float | None, run_min: float) -> float | None:
+    """An install made before the run maximum keeps its passes: the controller's limit less a minute,
+    as each pass was until now, at most the range's top. None while that limit can't give a valid
+    maximum: unknown, or at or below the shortest run (a number reading 0 before the device reports)."""
+    low, high = block_max_range(run_min)
+    if controller_limit_min is None or controller_limit_min - 1 < low:
+        return None
+    return min(controller_limit_min - 1, high)
+
+
 @dataclass(frozen=True)
 class Waits:
     """Night delays and skips. Wind is on the station's own scale (km/h).
@@ -138,12 +172,25 @@ class Waits:
     # what the pass drew would take; the tank wait still checks the tank itself.
     soak_min: float = 30.0           # minutes (0 = no minimum)
     soak_factor: float = 0.0         # x the pass's minutes (0 = off)
+    # The longest a valve stays open in one pass. The controller's own limit is information only;
+    # set this under it, or the controller may cut a pass short.
+    block_max_min: float | None = None   # None: block_max_default(run_min)
 
     def __post_init__(self):
+        if self.block_max_min is None:
+            object.__setattr__(self, "block_max_min", block_max_default(self.run_min))
+        low, high = block_max_range(self.run_min)
+        if not low <= self.block_max_min <= high:
+            raise ValueError(f"waits.block_max_min: {self.block_max_min} is not between {low:g} (waits.run_min, "
+                             f"at least 1) and {high:g} minutes")
         if not 0 <= self.soak_min <= 120:
             raise ValueError(f"waits.soak_min: {self.soak_min} is not between 0 and 120 minutes")
         if not 0 <= self.soak_factor <= 10:
             raise ValueError(f"waits.soak_factor: {self.soak_factor} is not between 0 and 10")
+
+    def cut_short_by(self, controller_limit_min: float | None) -> bool:
+        """The controller stops a run before one of our passes would end (a minute's margin)."""
+        return controller_limit_min is not None and self.block_max_min > controller_limit_min - 1
 
     def pause_after(self, minutes: float) -> tuple[float, str]:
         """The pause after a pass of `minutes`, and what set it."""

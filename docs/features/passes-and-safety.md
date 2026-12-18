@@ -8,17 +8,23 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want a night watered in short passes that the controller allows.
 - **Rules:**
   - A pass is one valve for a whole number of minutes.
-  - A pass is at most the controller's per-run limit minus one minute, and at most what is still owed.
+  - A pass is at most the run maximum (`waits.block_max_min`), and at most what is still owed.
   - It is also limited by what the tank holds above its reserve and by the time left in the window.
   - Blocks of continuous watering, with a short gap between zones and the soak only after a block, are decided (F-204).
   - The trace says which of these set each pass.
-- **Decided (D-42), not built:** the controller's per-run limit no longer bounds a run. The integration's own block maximum does (F-204); the controller's limit, if it has one, is the owner's to set at or above it. `device_limit` stays an optional input, for information only.
-- **Status:** Shipped ≤ 0.3.0; the change is decided (D-42), not built.
-- **Settings:** entity map `device_limit` (the controller's per-run limit)
-- **Shows in:** trace `pass` ("set by owed / device_limit / tank / window"); message `night.open_dry_run`
+- **Built, not released (D-42):** the controller's per-run limit no longer bounds a pass. The integration's own run maximum does: the block maximum of F-204, which bounds each pass until blocks are built. The controller's limit, if it has one, is the owner's to set at least a minute above it; `device_limit` stays an optional input, for information only: when it is set and would cut a pass short, an alert says so.
+  - A new install gets 15 minutes, or `run_min` if that is longer (Q-58, proposed).
+  - An install made before the run maximum gets, once, the controller's limit less a minute, at most 120, so its passes keep their length (Q-95, proposed). A limit that can't give a valid maximum (unknown, or at or below `run_min`, such as a 0 read before the device reports) counts as not readable yet: it waits up to 15 minutes after start-up, then takes the default. Meanwhile a night uses the default and the controller-limit alert stays off; the Configure form doesn't write the run maximum, so saving it doesn't end the wait, unless the owner types one.
+  - The range, the default and the update rule are kept in one place, `core/model.py`.
+- **Status:** Shipped ≤ 0.3.0; the run maximum (D-42) built, not released.
+- **Settings:** `waits.block_max_min` (minutes, from `waits.run_min`, at least 1, to 120; 15 for a new install; emptied in the form, the default); entity map `device_limit` (information only)
+- **Shows in:** trace `pass` ("set by owed / block_max / tank / window", with `block_max_min` and `controller_limit_min` in its inputs); message `night.open_dry_run`; alert `alert.controller_limit`
 - **Tests:**
   - `core/test_night.py::test_dry_run_night_in_waterings`
   - `::test_the_summary_keeps_each_pass_and_a_row_per_zone`
+  - `core/test_night.py::test_each_pass_is_bounded_by_our_own_maximum_not_the_controllers`
+  - `core/test_run_limit.py` (the default, the range, the value on update, the warning rule)
+  - `ha/test_run_limit.py` (an updated install, a controller that reports late or never, the alert)
 
 ### F-031 One zone at a time, in order
 - **Want:** I want zones watered one after the other.
@@ -34,12 +40,14 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want the pump not started just for a minute or two.
 - **Rules:**
   - When what is left for a zone is less than a minimum pass, then that zone is done for tonight.
-- **Status:** Shipped ≤ 0.3.0
-- **Settings:** `waits.run_min` 3
+  - Passes are whole minutes, so a minimum pass is never under 1 minute, whatever `run_min` says.
+- **Status:** Shipped ≤ 0.3.0. The 1-minute floor built, not released: before it, `run_min` below 1 could make the pass sizing loop forever.
+- **Settings:** `waits.run_min` 3 (not validated: a stored value below 1, 0 included, still loads and works as 1)
 - **Shows in:** trace `remainder`, `if_watered` ("the last N L is under a 3-min pass and is dropped"); message `night.drop_remainder`
 - **Tests:**
   - `core/test_planner.py::test_every_check_is_shown_and_the_deciding_one_marked`
   - `core/test_state.py::test_if_watered_says_what_the_night_then_does`
+  - `core/test_run_limit.py::test_pass_sizing_always_ends`, `core/test_night.py::test_with_no_shortest_run_no_pass_is_under_a_minute`
 
 ### F-033 Soak after every pass
 - **Want:** I want a wait after every pass, always, so the water soaks in.
@@ -156,16 +164,16 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want no pass started without knowing the controller's own limit.
 - **Rules:**
   - When the controller's per-run limit can't be read, then the night waits.
-- **Decided (D-42), not built: this wait goes.** No controller limit is needed: runs are bounded by the integration's own block maximum (F-204), so an unset or unavailable limit changes nothing. Today, an install without the input never waters (F-223). Disagreement X-6 goes with it.
-- **Status:** Shipped ≤ 0.3.0. The hourly plan assumes 15 min in that case (see DESIGN.md, disagreement X-6). To be removed (D-42).
-- **Settings:** entity map `device_limit`
-- **Shows in:** trace `no_limit`; message `wait.no_limit`
-- **Tests:** `core/test_night.py::test_delays` (`limit=None`)
+- **Removed, not released (D-42): this wait is gone.** No controller limit is needed: passes are bounded by the integration's own run maximum (F-030), so an unset or unavailable limit changes nothing. Disagreement X-6 went with it.
+- **Status:** Shipped ≤ 0.3.0; removed, not released (D-42).
+- **Settings:** none
+- **Shows in:** nothing. The message `wait.no_limit` stays only to word nights kept from an earlier version.
+- **Tests:** `core/test_night.py::test_an_unknown_controller_limit_no_longer_holds_the_night`
 
 ### F-041 Waits counted once
 - **Want:** I want to see how long the night waited, and for what, without double counting.
 - **Rules:**
-  - Each waiting minute is counted under the first reason that applies, in this order: soak, someone else watering, pause, wait while on, rain, wind, controller limit unknown, then tank. With D-42 built, "controller limit unknown" is replaced by "controller unreachable" (F-050).
+  - Each waiting minute is counted under the first reason that applies, in this order: soak, someone else watering, pause, wait while on, rain, wind, then tank. "Controller limit unknown" is gone (D-42); "controller unreachable" (F-050) joins the list with the controller wait.
   - The trace also lists the other reasons that were true at the same time.
 - **Status:** Shipped ≤ 0.3.0; soak added 0.5.0
 - **Settings:** none

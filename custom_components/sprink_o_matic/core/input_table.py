@@ -61,7 +61,7 @@ GLOBAL: tuple[Input, ...] = (
     Input("device_online", ("binary_sensor",), Kind.STATE, fallback="counts_online"),
     Input("valve_stuck", ("binary_sensor",), Kind.STATE, fallback="counts_not_stuck"),
     Input("daily_cap", ("binary_sensor",), Kind.STATE, multiple=True, fallback="counts_not_reached"),
-    Input("device_limit", ("number",), Kind.STATE, fallback="night_waits"),
+    Input("device_limit", ("number",), Kind.STATE, fallback="information_only"),
     Input("pause_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
     Input("wait_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
 )
