@@ -2,12 +2,12 @@
 
 Part of [the feature list](../FEATURES.md), which has the index of every feature, the status legend and the roadmap.
 
-### F-232 A panel of its own: simple, advanced and debug views (proposed)
+### F-232 A panel of its own: simple, advanced and debug views (decided, D-45)
 - **Want:** the owner's words: "We probably want to implement a custom dashboard, like alarm does or the other irrigation integration does. I think we can move the configuration there as well, and make all usage more comprehensible. With a simple view and an advanced one (at least). Maybe and a debug view."
-- **Status:** Proposed 2026-12-17. Nothing is decided; the owner's decisions are Q-98–Q-110 in DESIGN.md.
+- **Status:** Decided 2026-12-17 (D-45): the owner accepted this proposal as written, "yes, build the panel, read-only first", and every choice below. Not built.
 - **What it means, read from those words and checked against the two integrations he names:**
   - **"Like alarm does or the other irrigation integration does":** Alarmo and Smart Irrigation each ship a **panel**: an entry in Home Assistant's sidebar that opens a page the integration draws itself, not a dashboard the user builds from cards (see [How the two named integrations do it](#how-the-two-named-integrations-do-it)).
-  - **"Move the configuration there":** the settings are edited in the panel. That overlaps F-226 (a form per settings group in Configure, decided by D-42), so the two must be planned together (Q-99).
+  - **"Move the configuration there":** the settings are edited in the panel. That overlaps F-226 (a form per settings group in Configure, decided by D-42), so the two must be planned together (D-45).
   - **"Simple view and an advanced one (at least). Maybe and a debug view":** three views of one panel, not three panels.
   - **What it costs:** a second kind of code, a small web app in TypeScript with its own build, tests and release step, kept in step with Home Assistant's frontend.
   - **Order matters:** a simple view that only reads and offers the few everyday actions can come early; settings in the panel only once the settings stop moving (design E, blocks, the window, the supply).
@@ -26,7 +26,7 @@ Both have the same shape: a web component in TypeScript with Lit, built with Rol
 | Translations | its own files, 22 languages, bundled into the script ([localize.ts](https://github.com/nielsfaber/alarmo/blob/main/custom_components/alarmo/frontend/localize/localize.ts)) | English bundled, 20 more fetched at run time from a static path ([localize.ts](https://github.com/altmenorg/HAsmartirrigation/blob/master/custom_components/smart_irrigation/frontend/localize/localize.ts)) |
 | Frontend tests | none found | Vitest unit tests, run in CI |
 
-What this proposal keeps from them: the shape (Lit, TypeScript, Rollup, a panel registered by the integration, websocket commands, a live-update subscription, `config_panel_domain` so the integration's page links to the panel). What it does differently, each a decision for the owner: the settings stay in the config entry (Q-100); the panel is open to every user, settings and debug to administrators only (Q-104); the built file is made in the release workflow rather than committed (Q-105); the panel's words come from Home Assistant's `config_panel` translations (Q-106).
+What this design keeps from them: the shape (Lit, TypeScript, Rollup, a panel registered by the integration, websocket commands, a live-update subscription, `config_panel_domain` so the integration's page links to the panel). What it does differently, each decided by D-45: the settings stay in the config entry (D-45); the panel is open to every user, settings and debug to administrators only (D-45); the built file is made in the release workflow rather than committed (D-45); the panel's words come from Home Assistant's `config_panel` translations (D-45).
 
 Home Assistant's side: `panel_custom.async_register_panel` ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/panel_custom/__init__.py)); static files through `hass.http.async_register_static_paths` (since 2024.7; the older call was removed in 2025.8, [notice](https://developers.home-assistant.io/blog/2024/06/18/async_register_static_paths)); websocket commands ([docs](https://developers.home-assistant.io/docs/frontend/extending/websocket-api)) with the `require_admin` decorator ([source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/websocket_api/decorators.py)). All are available from this integration's minimum Home Assistant version (2026.10).
 
@@ -41,11 +41,11 @@ Home Assistant's side: `panel_custom.async_register_panel` ([source](https://git
 | **E. A panel with the settings in it** (the owner's words) | One page for everything: simple, advanced and debug | In the panel, with live values and a preview; Configure keeps setup and YAML | A web app | ~540 Python + ~2,600 TypeScript | Highest |
 
 - A is enough to configure, but it can't show "tonight with these settings", an input's age, or the trace as a tree; those need a web app, so B and C buy little over A for their cost.
-- **Proposed:** E, reached through D. The read-only panel (D) comes early and is useful at once; the settings move in (E) once they stop changing. F-226 then shrinks: its forms are generated from the same field list as the panel's (Q-99), so the work is done once.
+- **Decided (D-45):** E, reached through D. The read-only panel (D) comes early and is useful at once; the settings move in (E) once they stop changing. F-226 then shrinks: its forms are generated from the same field list as the panel's (D-45), so the work is done once.
 
 #### The views
 
-All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant's own components and theme, so it looks like the rest of Home Assistant in light and dark. A tab bar switches views; the simple view is the default and the only one a user who is not an administrator sees (Q-104).
+All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant's own components and theme, so it looks like the rest of Home Assistant in light and dark. A tab bar switches views; the simple view is the default and the only one a user who is not an administrator sees (D-45).
 
 **Simple: what is happening, and the few things a person does.** One column, made for a phone first; on a wide screen the cards sit side by side.
 
@@ -142,7 +142,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 - **One set of rules:** every field's unit, range, default, group and help-text key moves into the settings model itself (`core/model.py`, as `dataclasses.field(metadata=…)`). From that one list:
   - the model checks values, replacing the hand-written range checks in `__post_init__`;
   - the panel draws its fields, sent to it by the integration;
-  - Configure's forms (F-226), if kept, are generated, not written by hand (Q-99).
+  - Configure's forms (F-226) are kept and generated, not written by hand (D-45).
   Rules that tie fields together (unique zone keys, a meter or an estimate, a tariff ending in `inf`, the window resolving) stay in the model and come back as errors on named fields.
 - **A small websocket API** in the integration, the panel's only door:
 
@@ -159,10 +159,10 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 
 #### Permissions, phones, languages
 
-- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (Q-104). Home Assistant's own entity permissions still apply to every action.
+- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant's own entity permissions still apply to every action.
 - **Phones:** one column below 600 px; touch targets at least 44 px; no hover-only information; it works in the companion app, which shows the sidebar's panels.
 - **Accessibility:** Home Assistant's components and theme colours; every bar has its numbers in text; labels on every control; keyboard order follows the page.
-- **Languages:** English and Spanish (`es` and `es-419`), like the integration. The panel's own strings live with the integration's translations and are checked by the same test that checks the sentences exist in every language (Q-106).
+- **Languages:** English and Spanish (`es` and `es-419`), like the integration. The panel's own strings live with the integration's translations and are checked by the same test that checks the sentences exist in every language (D-45).
 
 #### The owner's trial dashboard, mapped
 
@@ -195,14 +195,14 @@ The owner tried a dashboard tab of built-in cards with seven sections: tonight w
 | Advanced view (fields drawn from the list, preview, save) | ~1,200 lines TypeScript | 25 |
 | Build, lint and test tooling, CI, release zip | config | CI |
 
-#### Build order (proposed)
+#### Build order (decided, D-45)
 
 1. **Field metadata in the model**, with the checks moved there. Useful on its own: it is what F-226's forms would need anyway.
 2. **The websocket API, read side, and a read-only simple view with the everyday actions.** Can come early: it reads what the sensors already carry. It gives the owner's phone a clear page before Live.
 3. **The debug view.** Before design E and blocks are built, so their nights can be checked by eye.
 4. **The advanced view (settings)**, once the settings stop moving: after blocks, the window, design E and the supply are built (roadmap rows 5, 6, 8 and 10). Until then settings are edited as YAML or by F-226's forms.
 
-- **Shows in (proposed):** the sidebar panel `Irrigation`; websocket commands `sprink_o_matic/*`; a manual page.
+- **Shows in:** the sidebar panel `Irrigation` (decided); websocket commands `sprink_o_matic/*` (proposed names); a manual page.
 - **Tests (proposed):** Python: `ha/test_panel_api.py` (each command, admin checks, save errors by field, preview without saving); `core/test_model_fields.py` (every field has metadata, ranges enforced, defaults match). Frontend: unit tests of each view against recorded `state` and `debug` payloads, in English and Spanish, at phone and desktop widths.
 
 #### Risks
@@ -210,7 +210,7 @@ The owner tried a dashboard tab of built-in cards with seven sections: tonight w
 - **Home Assistant's frontend moves.** The panel uses Home Assistant's own components (`ha-card`, `ha-form` and others), which are not a stable public interface; an update can break them. Both named integrations live with this. Mitigation: use as few as possible, pin the minimum version, and test the built panel against the lowest and the newest supported Home Assistant in CI.
 - **Caching.** Browsers and the companion app keep old scripts; a new release must load the new one. Mitigation: the version and file time in the script's address, as both named integrations do.
 - **A second toolchain.** Contributors need Node.js for the panel. Mitigation: the Python side never needs it; the release workflow builds the script.
-- **Two ways to change a setting** (panel and Configure) could drift. Mitigation: one field list and one set of checks in the model; Configure's forms generated from it (Q-99).
-- **An undocumented translation category.** `config_panel` exists in Home Assistant's code ([hassfest](https://github.com/home-assistant/core/blob/dev/script/hassfest/translations.py), [frontend](https://github.com/home-assistant/frontend/blob/dev/src/data/translation.ts)) but not in its developer docs, and no custom integration was found using it. Fallback: the panel bundles its own English and Spanish files, as Alarmo does (Q-106).
+- **Two ways to change a setting** (panel and Configure) could drift. Mitigation: one field list and one set of checks in the model; Configure's forms generated from it (D-45).
+- **An undocumented translation category.** `config_panel` exists in Home Assistant's code ([hassfest](https://github.com/home-assistant/core/blob/dev/script/hassfest/translations.py), [frontend](https://github.com/home-assistant/frontend/blob/dev/src/data/translation.ts)) but not in its developer docs, and no custom integration was found using it. Fallback: the panel bundles its own English and Spanish files, as Alarmo does (D-45).
 - **Settings while a night runs.** Saving reloads the integration, as Configure does. Mitigation: the save button says so while a night is running, and asks to confirm.
 - **Scope creep.** A panel invites features. Mitigation: each view has the list above and nothing more until the owner adds to it.
