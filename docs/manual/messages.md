@@ -125,7 +125,7 @@ The Alert sensor shows the first that applies:
 |---|---|---|
 | No rain data for more than 2 of the last 24 hours: no automatic watering tonight. | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
 | **Not in 2026.12.0 yet:** Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, or a daily limit was reached. Shown first, until the next night begins. | See the stop reasons above and [Your controller's limits](controller.md). |
-| The weather station is missing data: *N* of the last 24 hours use the month's normal. | More than 6 of the last 24 hours had no temperature, humidity or wind statistic ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
+| The weather station is missing data: *N* of the last 24 hours use the month's normal. | More than 6 of the last 24 hours had no temperature, humidity or wind statistic (**Not in 2026.12.0 yet:** or solar) ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
 | **Not in 2026.12.0 yet:** The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
 
 ## In Home Assistant's log

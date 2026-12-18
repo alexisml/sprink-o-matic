@@ -9,7 +9,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import UnitOfLength, UnitOfVolume
 from homeassistant.util import dt as dt_util
 
-from .core import report
+from .core import rain, report
 from .core import state as S
 from .core import tank as tank_mod
 from .core.messages import Join, Message
@@ -110,7 +110,7 @@ def _tank_attrs(rt: Runtime, _z) -> dict:
 
 def _deficit_attrs(rt: Runtime, z) -> dict:
     zone = rt.settings.zone(z)
-    return {"due_mm": zone.due_mm, "rain_known": rt.state.rain_known,
+    return {"due_mm": zone.due_mm, "rain_known": rt.state.rain_known, "rain_source": rain.source(rt.entities),
             "filled_hours": len(rt.state.filled_hours), "extreme": rt.state.extreme.on,
             "last_hour": rt.state.last_hour.isoformat() if rt.state.last_hour else None}
 

@@ -1,5 +1,6 @@
 """HA-side tests: need the `ha` dependency group (uv run --group ha pytest tests/ha)."""
 import copy
+import pathlib
 
 import pytest
 
@@ -18,6 +19,16 @@ ENTITIES = {
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(recorder_mock, enable_custom_integrations):
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_defaults_file(hass):
+    """The defaults file lives in the shared test config folder: no test may see another's."""
+    from custom_components.sprink_o_matic.const import DEFAULTS_FILE
+    path = pathlib.Path(hass.config.path(DEFAULTS_FILE))
+    path.unlink(missing_ok=True)
+    yield
+    path.unlink(missing_ok=True)
 
 
 @pytest.fixture

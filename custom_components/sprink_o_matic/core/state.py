@@ -15,7 +15,7 @@ import dataclasses
 import datetime as dt
 from dataclasses import dataclass, field
 
-from . import balance, budget, et0, planner, tariff, water
+from . import balance, budget, et0, planner, rain, tariff, water
 from . import night as night_mod
 from . import tank as tank_mod
 from .budget import ClosedMonth, ExtremeState, Run
@@ -27,6 +27,7 @@ from .trace import NightTrace
 RAIN_GAP_HOURS = 2          # more unknown-rain hours than this in the last 24: rain unknown
 LEDGER_DAYS = 400           # runs kept: 13 months
 NIGHTS_KEPT = 30
+FORECAST_RECORD_SHORT_H = 24    # a forecast record younger than this: the trace says it is short
 SPIN_UP_DAYS = 30           # a new install runs the balance over this many days of history
 
 
@@ -66,6 +67,9 @@ class State:
     nights: tuple[Summary, ...] = ()
     dry_tank: tank_mod.Tank | None = None       # a dry-run night's own tank: what it would have drawn
     plan: Plan | None = None                    # the next night as it looks now (until it begins)
+    # rain from the forecast (F-223): the latest forecast figure for each hour the balance hasn't used yet
+    forecast_rain: tuple[tuple[dt.datetime, float], ...] = ()
+    forecast_since: dt.datetime | None = None   # the first hour recorded; earlier hours aren't counted
 
     @property
     def rain_known(self) -> bool:
@@ -101,7 +105,7 @@ def rain_ahead(hours: list[tuple[dt.datetime, float | None, float | None]], star
     rows = [(t, mm or 0.0, 100.0 if p is None else p) for t, mm, p in hours if start <= t < end]
     if not rows or max(t for t, _, _ in rows) < end - dt.timedelta(hours=span_h // 2):
         return None
-    return sum(mm * p / 100 for _, mm, p in rows)
+    return sum(rain.effective(mm * p / 100) for _, mm, p in rows)
 
 
 # ---- the hourly balance -----------------------------------------------------------------------
@@ -122,22 +126,57 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
         if h.rain_mm is None:
             gaps.append(h.start)
         for z in settings.zones:
-            deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e, rain_mm=h.rain_mm or 0.0)
+            deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e,
+                                           rain_mm=rain.effective(h.rain_mm or 0.0, et0_mm=e))
         last = h.start
     if last is None:
         return state
     since = last - dt.timedelta(hours=23)
     return dataclasses.replace(state, deficits=deficits, last_hour=last,
+                               forecast_rain=tuple((t, mm) for t, mm in state.forecast_rain if t > last),
                                filled_hours=tuple(x for x in filled if x >= since),
                                rain_gaps=tuple(x for x in gaps if x >= since))
 
 
+def record_forecast(state: State, hours: dict[dt.datetime, float | None],
+                    attempt: dt.datetime | None = None) -> State:
+    """Keep the forecast's rain for these hours, a fresher figure replacing an older one; an unknown one
+    isn't kept. Hours the balance has already used are dropped. The record begins at the first `attempt`
+    (the hour it was tried), read or not: a forecast never read leaves gaps from then on, not 0 mm."""
+    kept = dict(state.forecast_rain) | {t: mm for t, mm in hours.items() if mm is not None}
+    if state.last_hour is not None:
+        kept = {t: mm for t, mm in kept.items() if t > state.last_hour}
+    since = state.forecast_since
+    if since is None and (kept or attempt):
+        since = min([*kept, *([attempt] if attempt else [])])
+    return dataclasses.replace(state, forecast_rain=tuple(sorted(kept.items())), forecast_since=since)
+
+
+def forecast_rain(state: State, start: dt.datetime) -> float | None:
+    """The rain of the hour starting at `start` with the forecast as the source: the recorded figure;
+    None (a gap, F-008) when it is missing; 0 before the record began, so a new record doesn't hold
+    the first night (Q-93)."""
+    if state.forecast_since is None or start < state.forecast_since:
+        return 0.0
+    return dict(state.forecast_rain).get(start)
+
+
+def forecast_record_short(state: State, now: dt.datetime) -> bool:
+    """Less than a day of the forecast's record: the balance's rain is partly not counted."""
+    return state.forecast_since is None or now - state.forecast_since < dt.timedelta(hours=FORECAST_RECORD_SHORT_H)
+
+
 def _et0(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
-    if None in (h.t_c, h.rh_pct, h.wind_kmh):
+    """The hour's ET0, or None when an input is missing (then the month's normal fills it). A missing solar
+    reading in daylight isn't a dark hour (F-224); with the sun down it is 0 anyway, so it isn't a gap."""
+    mid = (h.start + dt.timedelta(minutes=30)).astimezone(tz)
+    solar = h.solar_wm2
+    if solar is None and et0.ra_hour(settings.site, mid) == 0:
+        solar = 0.0
+    if None in (h.t_c, h.rh_pct, h.wind_kmh, solar):
         return None
-    return et0.et0_hour(site=settings.site, when_mid=(h.start + dt.timedelta(minutes=30)).astimezone(tz),
-                        t_c=h.t_c, rh_pct=h.rh_pct, wind_ms=h.wind_kmh / 3.6,
-                        solar_wm2=h.solar_wm2 or 0.0, p_kpa=h.p_kpa)
+    return et0.et0_hour(site=settings.site, when_mid=mid, t_c=h.t_c, rh_pct=h.rh_pct, wind_ms=h.wind_kmh / 3.6,
+                        solar_wm2=solar, p_kpa=h.p_kpa)
 
 
 # ---- valve runs --------------------------------------------------------------------------------
@@ -223,12 +262,15 @@ class Outlook:
 
     forecast_rain_mm: float | None = None
     soil: dict[str, float | None] = field(default_factory=dict)
+    rain_source: rain.Source | None = None
+    rain_record_short: bool = False
 
 
 def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook) -> planner.Tonight:
     return planner.Tonight(night, dict(state.deficits), money(state, settings, night), care=state.care,
                            rain_known=state.rain_known, forecast_rain_mm=outlook.forecast_rain_mm,
-                           soil=outlook.soil, skip=state.skip, paused=state.paused,
+                           soil=outlook.soil, rain_source=outlook.rain_source,
+                           rain_record_short=outlook.rain_record_short, skip=state.skip, paused=state.paused,
                            flows=water.flows(settings, state.learned), extreme=state.extreme.on)
 
 

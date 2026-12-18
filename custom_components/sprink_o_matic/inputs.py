@@ -14,7 +14,7 @@ from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 
-from .core import input_table
+from .core import input_table, units
 from .core import night as night_mod
 from .core import state as S
 from .core import tank as tank_mod
@@ -37,6 +37,8 @@ class Inputs:
             v = float(st.state)
         except ValueError:
             return None
+        if math.isfinite(v) and (kind := input_table.spec(key, zone is not None).live):
+            return units.convert(kind, v, st.attributes.get("unit_of_measurement"))
         return v if math.isfinite(v) else None
 
     def on(self, key: str, zone: str | None = None) -> bool | None:
@@ -95,6 +97,11 @@ class Inputs:
 
     async def rain_ahead(self, start: dt.datetime) -> float | None:
         """Probability-weighted forecast rain for the next 48 h; None if there is none."""
+        rows = await self.forecast_rows()
+        return None if rows is None else S.rain_ahead(rows, start)
+
+    async def forecast_rows(self) -> list[tuple[dt.datetime, float | None, float | None]] | None:
+        """The weather entity's hourly forecast as (time, mm, probability %) rows; None if there is none."""
         entity = self.entities.get("forecast")
         if not entity:
             return None
@@ -104,6 +111,15 @@ class Inputs:
                                                       return_response=True)
         except Exception:                                    # noqa: BLE001 - no forecast is a known case
             return None
-        rows = [(dt.datetime.fromisoformat(f["datetime"]), f.get("precipitation"), f.get("precipitation_probability"))
-                for f in got.get(entity, {}).get("forecast", [])]
-        return S.rain_ahead(rows, start)
+        rows = []
+        st = self.hass.states.get(entity)
+        unit = st.attributes.get("precipitation_unit") if st else None
+        for f in got.get(entity, {}).get("forecast", []):
+            try:
+                mm = f.get("precipitation")
+                if isinstance(mm, (int, float)) and not isinstance(mm, bool):
+                    mm = units.convert("distance", float(mm), unit)        # the entity's unit (F-223)
+                rows.append((dt.datetime.fromisoformat(f["datetime"]), mm, f.get("precipitation_probability")))
+            except (KeyError, TypeError, ValueError):            # a row without a usable time is left out
+                continue
+        return rows

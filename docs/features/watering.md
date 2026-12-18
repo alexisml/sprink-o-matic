@@ -50,7 +50,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-003 Missing station hours
 - **Want:** I want the count to keep going when the station drops out.
 - **Rules:**
-  - When an hour has no temperature, humidity or wind, then it uses the month's normal evaporation.
+  - When an hour has no temperature, humidity or wind, then it uses the month's normal evaporation. Built, not released: no solar figure too (F-224); before, the hour counted as dark.
   - When an hour has no rain figure, then it counts as no rain and is marked as a gap.
   - When more than 6 of the last 24 hours used the normal, then an alert says the station is missing data.
   - When hours were missed (a restart), then they are caught up from the recorder, at most 30 days back. Older ones use the normal.
@@ -58,7 +58,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Settings:** `budget.et0_normal` (12 values, no default)
 - **Shows in:** `binary_sensor.sprink_o_matic_alert` (text `alert.station_gaps`); deficit attribute `filled_hours`
 - **Tests:**
-  - `core/test_state.py::test_gaps_fill_and_flag`
+  - `core/test_state.py::test_gaps_fill_and_flag`, `::test_a_missing_solar_reading_fills_the_hour_from_the_normal`
   - `core/test_et0.py::test_normal_hour`
   - The station-gaps alert threshold is not covered.
 

@@ -212,3 +212,28 @@ def test_settings_with_no_zones_load_and_are_safe(settings):
 
 def test_good_settings_have_no_form_errors(settings):
     assert settings.form_errors() == []
+
+
+def test_a_missing_solar_reading_at_night_is_dark_not_a_gap(settings):
+    """F-224: with the sun down a solar reading is 0 anyway: a sensor unavailable overnight isn't filled
+    from the normal and doesn't count towards the station alert."""
+    s = dataclasses.replace(S.new(settings, NOW), last_hour=dt.datetime(2026, 12, 16, 0, 0, tzinfo=TZ))
+    night = [hour(dt.datetime(2026, 12, 16, 1 + i, 0, tzinfo=TZ), solar_wm2=None) for i in range(3)]
+    dark = [hour(dt.datetime(2026, 12, 16, 1 + i, 0, tzinfo=TZ), solar_wm2=0.0) for i in range(3)]
+    missing, zero = S.hours(s, settings, night, TZ), S.hours(s, settings, dark, TZ)
+    assert missing.filled_hours == ()
+    assert missing.deficits == zero.deficits
+
+
+def test_a_missing_solar_reading_fills_the_hour_from_the_normal(settings):
+    """F-224: a daytime hour with no solar reading isn't dark; it is filled from the month's normal
+    like any missing station input, and counts as a filled hour."""
+    from sprink_o_matic.core import et0
+    s = S.new(settings, NOW)
+    t0 = s.last_hour + H
+    noon = [hour(t0 + i * H, solar_wm2=None) for i in range(3)]
+    filled = S.hours(s, settings, noon, TZ)
+    normal = 3 * et0.normal_hour(settings.budget.et0_normal, (t0 + H).astimezone(TZ).month)
+    lawn = settings.zone("lawn")
+    assert len(filled.filled_hours) == 3 and filled.rain_known
+    assert filled.deficits["lawn"] == pytest.approx(normal * lawn.kc)

@@ -227,18 +227,31 @@ The entities it reads. **Nothing here is ever switched or written.** **Not in 20
 | Humidity | sensor | Yes | Hourly balance. |
 | Wind speed | sensor | Yes | Hourly balance, and the wind wait (10-minute mean). **Not in 2026.12.0 yet:** age limit 15 minutes: silent longer, it counts as windy and the night waits. |
 | Wind gust | sensor | Yes | The wind wait. **Not in 2026.12.0 yet:** age limit 15 minutes, as wind speed. |
-| Solar radiation | sensor | Yes | Hourly balance. An hour without a solar figure counts as dark. |
+| Solar radiation | sensor | Yes | Hourly balance. An hour without a solar figure counts as dark. **Not in 2026.12.0 yet:** it uses the month's normal, like a missing temperature, and counts as a filled hour. |
 | Pressure | sensor | No | Hourly balance. Without it, worked out from `site.elevation_m`. |
-| Rain today (daily total) | sensor | One of the two rain fields, in practice | The hour's rain is the hour's increase. |
+| Rain today (daily total) | sensor | One of the two rain fields, in practice. **Not in 2026.12.0 yet:** a rain field or the weather forecast is required, and the form refuses neither. | The hour's rain is the hour's increase. |
 | Rain rate | sensor | | Used when there is no daily total: the hour's mean mm/h is the hour's rain. |
 | Raining now | binary_sensor | No | The night waits while it is on ([F-036](../features/passes-and-safety.md#f-036-raining-now)). Unknown is not a wait. |
-| Weather forecast | weather | No | Rain in the next 48 hours, from the hourly forecast, each hour weighted by its chance of rain. |
+| Weather forecast | weather | No. **Not in 2026.12.0 yet:** yes, when there is no rain field. | Rain in the next 48 hours, from the hourly forecast, each hour weighted by its chance of rain. **Not in 2026.12.0 yet:** with no rain field, also the rain that fell: see [Rain from the forecast](#rain-from-the-forecast). |
 | Controller online | binary_sensor | No | **Not in 2026.12.0 yet:** off, unknown or unavailable: the night waits up to 15 minutes, once a night, then stops with an alert ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). In 2026.12.0, off for 5 minutes stops the night, and unknown or unavailable counts as online. |
 | A valve didn't close | binary_sensor | No | On stops the night. **Not in 2026.12.0 yet:** unknown or unavailable waits as for a controller that can't be reached (in 2026.12.0 it counts as off). |
 | Daily limits reached | binary_sensor, several | No | Any one on stops the night. **Not in 2026.12.0 yet:** any one unknown or unavailable waits as for a controller that can't be reached (in 2026.12.0 it counts as off). |
 | Controller's run limit (minutes) | number | No | **Not in 2026.12.0 yet:** information only. In 2026.12.0 it is needed: without it the night waits all night, and each pass is at most the limit less a minute. Here: the longest single run the controller allows. When it isn't at least a minute above `waits.block_max_min`, an alert warns that the controller may cut a pass short. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
+
+### Rain from the forecast
+
+**Not in 2026.12.0 yet:** without a rain sensor, the integration takes each hour's rain from the weather entity's hourly forecast:
+
+- Once an hour it asks the entity for its forecast and keeps the figure for this hour and the next, as given (not weighted by the chance of rain). When the hour is over, that figure is the hour's rain in the balance.
+- Home Assistant keeps no history of forecasts, so the integration keeps its own. **Hours before it began aren't counted** as rain, and the first day's trace says the record is short. A new install starts as if those 30 days had been dry.
+- An hour whose forecast couldn't be read, and that the hour before didn't cover, is a rain gap, as for a gauge ([No rain data](troubleshooting.md#no-rain-data)). The record begins at the first try, read or not, so a forecast that never answers shows as gaps, not as a dry garden.
+- **The weather entity must offer an hourly forecast:** the form refuses one that only gives a daily forecast. One that hasn't loaded yet is let through.
+- The forecast's rain is in the weather entity's unit (`precipitation_unit`: mm, cm or in) and is converted to mm.
+- A forecast is a model's estimate for the area, not a measurement in your garden: it misses local showers and counts some that never fell. **A rain gauge is better.** A gauge, when one is set, is always used instead.
+- The deficit sensors' `rain_source` attribute and the trace's `weather` step say which source is in use.
+
 
 "Pause while any is on" suits things that need the water pressure or the tank, such as a house pump or a washing machine. "Wait while any is on" suits things that only make watering a bad idea for now, such as a garden light that means people are outside.
 

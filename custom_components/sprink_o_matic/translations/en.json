@@ -34,12 +34,12 @@
           "humidity": "Required. Relative humidity, read hourly for the evaporation. A missing hour uses the month's normal evaporation.",
           "wind": "Required. Mean wind speed, read hourly for the evaporation and every minute during the night. Unavailable, or silent for 15 minutes, it counts as windy and the night waits.",
           "gust": "Required. Wind gust, read every minute during the night. Unavailable, or silent for 15 minutes, it counts as windy and the night waits.",
-          "solar": "Required. Solar radiation, read hourly for the evaporation. A missing hour counts as no sun.",
+          "solar": "Required. Solar radiation, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
           "pressure": "Optional. Air pressure, read hourly. Without it, the pressure is worked out from the site's elevation in the settings.",
-          "rain_daily": "Optional, but a rain sensor is needed: without this and without a rain rate, every hour's rain is unknown and nothing waters automatically. The day's rain total, read hourly.",
-          "rain_rate": "Optional. Rain rate, read hourly when there is no daily total. Without either rain sensor, every hour's rain is unknown and nothing waters automatically.",
+          "rain_daily": "A rain sensor or the weather entity below is required; a rain sensor is better. The day's rain total, read hourly. Without a rain sensor, the weather entity's forecast gives each hour's rain.",
+          "rain_rate": "Optional. Rain rate, read hourly when there is no daily total. Without either rain sensor, the weather entity's forecast gives each hour's rain.",
           "raining": "Optional. On while it rains: the night waits before the next run. Without it, or when unavailable, there is no rain wait; the rain totals and the forecast still count.",
-          "forecast": "Optional. A weather entity: rain in its hourly forecast holds a zone. Without it, or when the forecast can't be read, nothing is held for rain ahead.",
+          "forecast": "Required when there is no rain sensor. A weather entity: rain in its hourly forecast holds a zone. Without a rain sensor, its forecast for each hour also counts as that hour's rain: an estimate for the area, not a measurement in the garden. Without it, or when the forecast can't be read, nothing is held for rain ahead.",
           "device_online": "Optional. On while the controller can be reached. Off, unknown or unavailable: the night waits and resumes when it is back, up to 15 minutes, once a night; then the night stops with an alert. Without it, the controller counts as online.",
           "valve_stuck": "Optional. On when a valve didn't close: the night stops, with an alert. Unknown or unavailable: the night waits as for a controller that can't be reached. Without it, no valve counts as stuck.",
           "daily_cap": "Optional. On when one of the controller's daily limits is reached: the night stops, with an alert. Any unknown or unavailable: the night waits as for a controller that can't be reached. Without them, no limit counts as reached.",
@@ -64,7 +64,9 @@
       }
     },
     "error": {
-      "invalid_settings": "The settings are not valid: see the message above."
+      "invalid_settings": "The settings are not valid: see the message above.",
+      "no_rain_source": "Set a rain sensor, or a weather service for rain.",
+      "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does."
     },
     "abort": {
       "single_instance_allowed": "Sprink-O-Matic is already set up."
@@ -105,12 +107,12 @@
           "humidity": "Required. Relative humidity, read hourly for the evaporation. A missing hour uses the month's normal evaporation.",
           "wind": "Required. Mean wind speed, read hourly for the evaporation and every minute during the night. Unavailable, or silent for 15 minutes, it counts as windy and the night waits.",
           "gust": "Required. Wind gust, read every minute during the night. Unavailable, or silent for 15 minutes, it counts as windy and the night waits.",
-          "solar": "Required. Solar radiation, read hourly for the evaporation. A missing hour counts as no sun.",
+          "solar": "Required. Solar radiation, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
           "pressure": "Optional. Air pressure, read hourly. Without it, the pressure is worked out from the site's elevation in the settings.",
-          "rain_daily": "Optional, but a rain sensor is needed: without this and without a rain rate, every hour's rain is unknown and nothing waters automatically. The day's rain total, read hourly.",
-          "rain_rate": "Optional. Rain rate, read hourly when there is no daily total. Without either rain sensor, every hour's rain is unknown and nothing waters automatically.",
+          "rain_daily": "A rain sensor or the weather entity below is required; a rain sensor is better. The day's rain total, read hourly. Without a rain sensor, the weather entity's forecast gives each hour's rain.",
+          "rain_rate": "Optional. Rain rate, read hourly when there is no daily total. Without either rain sensor, the weather entity's forecast gives each hour's rain.",
           "raining": "Optional. On while it rains: the night waits before the next run. Without it, or when unavailable, there is no rain wait; the rain totals and the forecast still count.",
-          "forecast": "Optional. A weather entity: rain in its hourly forecast holds a zone. Without it, or when the forecast can't be read, nothing is held for rain ahead.",
+          "forecast": "Required when there is no rain sensor. A weather entity: rain in its hourly forecast holds a zone. Without a rain sensor, its forecast for each hour also counts as that hour's rain: an estimate for the area, not a measurement in the garden. Without it, or when the forecast can't be read, nothing is held for rain ahead.",
           "device_online": "Optional. On while the controller can be reached. Off, unknown or unavailable: the night waits and resumes when it is back, up to 15 minutes, once a night; then the night stops with an alert. Without it, the controller counts as online.",
           "valve_stuck": "Optional. On when a valve didn't close: the night stops, with an alert. Unknown or unavailable: the night waits as for a controller that can't be reached. Without it, no valve counts as stuck.",
           "daily_cap": "Optional. On when one of the controller's daily limits is reached: the night stops, with an alert. Any unknown or unavailable: the night waits as for a controller that can't be reached. Without them, no limit counts as reached.",
@@ -135,7 +137,9 @@
       }
     },
     "error": {
-      "invalid_settings": "The settings are not valid: see the message above."
+      "invalid_settings": "The settings are not valid: see the message above.",
+      "no_rain_source": "Set a rain sensor, or a weather service for rain.",
+      "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does."
     }
   },
   "entity": {

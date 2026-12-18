@@ -16,17 +16,17 @@
 |---|---|---|
 | Temperature | Yes | Any temperature unit; it is converted. |
 | Humidity | Yes | Percent. |
-| Wind speed | Yes | **km/h** for the wind wait (see note below). |
-| Wind gust | Yes | **km/h**, read as it is. |
-| Solar radiation | Yes | W/m². |
+| Wind speed | Yes | **km/h** for the wind wait (see note below). **Not in 2026.12.0 yet:** any speed unit but Beaufort; it is converted. |
+| Wind gust | Yes | **km/h**, read as it is. **Not in 2026.12.0 yet:** any speed unit but Beaufort; it is converted. |
+| Solar radiation | Yes | W/m². **Not in 2026.12.0 yet:** or BTU/(h⋅ft²); it is converted. |
 | Pressure | No | Without it, pressure is worked out from your elevation. |
 | Rain: a daily total, or a rain rate | **In practice, yes** | Without either, every hour counts as "rain unknown" and nothing ever waters ([F-008](../features/watering.md#f-008-rain-totals-unknown)). |
 | Raining now (on/off) | No | Makes the night wait while it rains. |
-| A weather entity with an **hourly** forecast | No | For "rain is coming, wait for it" ([F-007](../features/watering.md#f-007-rain-forecast-hold)). |
+| A weather entity with an **hourly** forecast | No | For "rain is coming, wait for it" ([F-007](../features/watering.md#f-007-rain-forecast-hold)). **Not in 2026.12.0 yet:** its rain is converted from the entity's unit, and the form refuses one without an hourly forecast. |
 
 The hourly balance reads the recorder's **hourly statistics**, not the live states. A sensor only has statistics if it has a *state class*: temperature, humidity, wind, solar, pressure and rain rate need `measurement`, and a daily rain total needs `total_increasing` (or `total`). Most weather integrations set these already. You can check in **Developer tools → Statistics**: the sensor must be listed there.
 
-> **Note on wind units:** the hourly balance converts wind to km/h itself. The *wind wait* during the night compares the wind and gust entities' current states with your limits as plain numbers, so those two entities should report km/h.
+> **Note on wind units:** the hourly balance converts wind to km/h itself. The *wind wait* during the night compares the wind and gust entities' current states with your limits as plain numbers, so those two entities should report km/h. **Not in 2026.12.0 yet:** the wind wait converts them from the unit they report too; a reading in Beaufort can't be converted and counts as unknown (windy).
 
 **An irrigation controller in Home Assistant**, with:
 

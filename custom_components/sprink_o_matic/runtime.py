@@ -32,7 +32,7 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from . import actuator, const
-from .core import alerts, budget, clock, codec, input_table, messages, report, water
+from .core import alerts, budget, clock, codec, input_table, messages, rain, report, units, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
@@ -162,7 +162,10 @@ class Runtime:
 
     async def _apply_hours(self) -> None:
         hour = dt.timedelta(hours=1)
-        last_complete = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - hour
+        this_hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        if rain.source(self.entities) is rain.Source.FORECAST:
+            await self._record_forecast(this_hour)
+        last_complete = this_hour - hour
         first = self.state.last_hour.astimezone(dt.UTC) + hour
         if first > last_complete:
             return
@@ -170,6 +173,14 @@ class Runtime:
         older = [S.Hour(first + i * hour) for i in range(round((start - first) / hour))]   # no data: normal ET0
         rows = await self._hours(start, last_complete)
         self.update(S.hours(self.state, self.settings, older + rows, self.tz))
+
+    async def _record_forecast(self, this_hour: dt.datetime) -> None:
+        """Rain from the forecast (F-223): keep its figure for this hour and the next, so one missed hour
+        still has the figure from the hour before. The balance uses it once the hour is over."""
+        rows = await self.inputs.forecast_rows()
+        hours = (this_hour, this_hour + dt.timedelta(hours=1))
+        read = {} if rows is None else {h: rain.forecast_hour(rows, h) for h in hours}
+        self.update(S.record_forecast(self.state, read, attempt=this_hour))
 
     async def _hours(self, first: dt.datetime, last: dt.datetime) -> list[S.Hour]:
         """One row per hour from first to last (inclusive); missing values are None."""
@@ -181,7 +192,11 @@ class Runtime:
                 continue
             got = await get_instance(self.hass).async_add_executor_job(
                 statistics_during_period, self.hass, first, end, {entity}, "hour", spec.units, {kind})
-            values[spec.key] = {r["start"]: r.get(kind) for r in got.get(entity, []) if r.get(kind) is not None}
+            unit = (st.attributes.get("unit_of_measurement") if (st := self.hass.states.get(entity)) else None)
+            values[spec.key] = {r["start"]: x for r in got.get(entity, []) if r.get(kind) is not None
+                                and (x := units.convert(spec.live, r[kind], unit) if spec.live == "irradiance"
+                                     else r[kind]) is not None}
+        src = rain.source(self.entities)
         rows, h = [], first
         while h <= last:
             ts = h.timestamp()
@@ -189,12 +204,10 @@ class Runtime:
             def v(key):
                 return values.get(key, {}).get(ts)
 
-            rain = v("rain_daily")
-            if rain is None and v("rain_rate") is not None:
-                rain = v("rain_rate")                # mm/h over one hour = mm
+            mm = (rain.gauge_hour(v("rain_daily"), v("rain_rate")) if src is rain.Source.GAUGE
+                  else S.forecast_rain(self.state, h) if src is rain.Source.FORECAST else None)
             rows.append(S.Hour(h, t_c=v("temperature"), rh_pct=v("humidity"), wind_kmh=v("wind"),
-                               solar_wm2=v("solar"), p_kpa=v("pressure"),
-                               rain_mm=max(rain, 0.0) if rain is not None else None))
+                               solar_wm2=v("solar"), p_kpa=v("pressure"), rain_mm=mm))
             h += dt.timedelta(hours=1)
         return rows
 
@@ -262,7 +275,9 @@ class Runtime:
         """The forecast's 48 h from the night's `start`, and the soil as it is `now` (its age counts
         from now, not from a night that hasn't begun)."""
         soil = {z.key: self.inputs.number("soil", z.key, now=now) for z in self.settings.zones}
-        return S.Outlook(forecast_rain_mm=await self.inputs.rain_ahead(start), soil=soil)
+        src = rain.source(self.entities)
+        return S.Outlook(forecast_rain_mm=await self.inputs.rain_ahead(start), soil=soil, rain_source=src,
+                         rain_record_short=src is rain.Source.FORECAST and S.forecast_record_short(self.state, now))
 
     # ---- valve runs -----------------------------------------------------------------------------
 

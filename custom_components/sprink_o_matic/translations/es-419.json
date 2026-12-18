@@ -34,12 +34,12 @@
           "humidity": "Obligatoria. Humedad relativa, leída cada hora para la evaporación. Una hora que falta usa la evaporación normal del mes.",
           "wind": "Obligatoria. Velocidad media del viento, leída cada hora para la evaporación y cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
           "gust": "Obligatoria. Ráfaga, leída cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
-          "solar": "Obligatoria. Radiación solar, leída cada hora para la evaporación. Una hora que falta cuenta como sin sol.",
+          "solar": "Obligatoria. Radiación solar, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
           "pressure": "Opcional. Presión del aire, leída cada hora. Sin ella, la presión se calcula a partir de la altitud del sitio en la configuración.",
-          "rain_daily": "Opcional, pero hace falta un sensor de lluvia: sin este y sin intensidad de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente. El total de lluvia del día, leído cada hora.",
-          "rain_rate": "Opcional. Intensidad de lluvia, leída cada hora cuando no hay total diario. Sin ninguno de los dos sensores de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente.",
+          "rain_daily": "Hace falta un sensor de lluvia o la entidad del clima de abajo; mejor un sensor de lluvia. El total de lluvia del día, leído cada hora. Sin sensor de lluvia, el pronóstico de la entidad del clima da la lluvia de cada hora.",
+          "rain_rate": "Opcional. Intensidad de lluvia, leída cada hora cuando no hay total diario. Sin ninguno de los dos sensores de lluvia, el pronóstico de la entidad del clima da la lluvia de cada hora.",
           "raining": "Opcional. Prendido mientras llueve: la noche espera antes del próximo riego. Sin él, o si no está disponible, no hay espera por lluvia; los totales de lluvia y el pronóstico siguen contando.",
-          "forecast": "Opcional. Una entidad del clima: la lluvia de su pronóstico por hora retiene una zona. Sin ella, o si el pronóstico no se puede leer, nada se retiene por lluvia prevista.",
+          "forecast": "Obligatoria si no hay sensor de lluvia. Una entidad del clima: la lluvia de su pronóstico por hora retiene una zona. Sin sensor de lluvia, su pronóstico para cada hora cuenta además como la lluvia de esa hora: una estimación para la zona, no una medida en el lugar. Sin ella, o si el pronóstico no se puede leer, nada se retiene por lluvia prevista.",
           "device_online": "Opcional. Prendido mientras se puede llegar al controlador. Apagado, desconocido o no disponible: la noche espera y sigue cuando vuelve, hasta 15 minutos, una vez por noche; después la noche se detiene con una alerta. Sin él, el controlador cuenta como en línea.",
           "valve_stuck": "Opcional. Prendido cuando una válvula no cerró: la noche se detiene, con una alerta. Desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin él, ninguna válvula cuenta como trabada.",
           "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene, con una alerta. Alguno desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin ellos, ningún límite cuenta como alcanzado.",
@@ -64,7 +64,9 @@
       }
     },
     "error": {
-      "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba."
+      "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
+      "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
+      "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé."
     },
     "abort": {
       "single_instance_allowed": "Sprink-O-Matic ya está configurado."
@@ -105,12 +107,12 @@
           "humidity": "Obligatoria. Humedad relativa, leída cada hora para la evaporación. Una hora que falta usa la evaporación normal del mes.",
           "wind": "Obligatoria. Velocidad media del viento, leída cada hora para la evaporación y cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
           "gust": "Obligatoria. Ráfaga, leída cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
-          "solar": "Obligatoria. Radiación solar, leída cada hora para la evaporación. Una hora que falta cuenta como sin sol.",
+          "solar": "Obligatoria. Radiación solar, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
           "pressure": "Opcional. Presión del aire, leída cada hora. Sin ella, la presión se calcula a partir de la altitud del sitio en la configuración.",
-          "rain_daily": "Opcional, pero hace falta un sensor de lluvia: sin este y sin intensidad de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente. El total de lluvia del día, leído cada hora.",
-          "rain_rate": "Opcional. Intensidad de lluvia, leída cada hora cuando no hay total diario. Sin ninguno de los dos sensores de lluvia, la lluvia de cada hora es desconocida y nada se riega automáticamente.",
+          "rain_daily": "Hace falta un sensor de lluvia o la entidad del clima de abajo; mejor un sensor de lluvia. El total de lluvia del día, leído cada hora. Sin sensor de lluvia, el pronóstico de la entidad del clima da la lluvia de cada hora.",
+          "rain_rate": "Opcional. Intensidad de lluvia, leída cada hora cuando no hay total diario. Sin ninguno de los dos sensores de lluvia, el pronóstico de la entidad del clima da la lluvia de cada hora.",
           "raining": "Opcional. Prendido mientras llueve: la noche espera antes del próximo riego. Sin él, o si no está disponible, no hay espera por lluvia; los totales de lluvia y el pronóstico siguen contando.",
-          "forecast": "Opcional. Una entidad del clima: la lluvia de su pronóstico por hora retiene una zona. Sin ella, o si el pronóstico no se puede leer, nada se retiene por lluvia prevista.",
+          "forecast": "Obligatoria si no hay sensor de lluvia. Una entidad del clima: la lluvia de su pronóstico por hora retiene una zona. Sin sensor de lluvia, su pronóstico para cada hora cuenta además como la lluvia de esa hora: una estimación para la zona, no una medida en el lugar. Sin ella, o si el pronóstico no se puede leer, nada se retiene por lluvia prevista.",
           "device_online": "Opcional. Prendido mientras se puede llegar al controlador. Apagado, desconocido o no disponible: la noche espera y sigue cuando vuelve, hasta 15 minutos, una vez por noche; después la noche se detiene con una alerta. Sin él, el controlador cuenta como en línea.",
           "valve_stuck": "Opcional. Prendido cuando una válvula no cerró: la noche se detiene, con una alerta. Desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin él, ninguna válvula cuenta como trabada.",
           "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene, con una alerta. Alguno desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin ellos, ningún límite cuenta como alcanzado.",
@@ -135,7 +137,9 @@
       }
     },
     "error": {
-      "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba."
+      "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
+      "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
+      "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé."
     }
   },
   "entity": {

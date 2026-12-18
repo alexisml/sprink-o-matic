@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
-from .core import codec, input_table
+from .core import codec, input_table, rain
 from .core.model import Settings
 
 
@@ -78,11 +78,19 @@ class _Steps:
                                     description_placeholders=placeholders)
 
     async def async_step_inputs(self, user_input: dict | None = None) -> ConfigFlowResult:
+        errors = {}
         if user_input is not None:
             self.entities = {**user_input, "zones": self.entities.get("zones", {})}
-            self.zone_index = 0
-            return await self.async_step_zone()
-        return self.async_show_form(step_id="inputs", data_schema=_schema(input_table.GLOBAL, self.entities))
+            weather = self.hass.states.get(user_input.get("forecast") or "")
+            if rain.source(user_input) is None:                     # a gauge or the forecast (F-223, D-42)
+                errors["base"] = "no_rain_source"
+            elif weather and not rain.offers_hourly(weather.attributes.get("supported_features")):
+                errors["forecast"] = "no_hourly_forecast"
+            else:
+                self.zone_index = 0
+                return await self.async_step_zone()
+        return self.async_show_form(step_id="inputs", data_schema=_schema(input_table.GLOBAL, self.entities),
+                                    errors=errors)
 
     async def async_step_zone(self, user_input: dict | None = None) -> ConfigFlowResult:
         zones = self.entities["zones"]
