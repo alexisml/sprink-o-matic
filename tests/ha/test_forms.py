@@ -94,7 +94,7 @@ async def test_an_emptied_field_goes_back_to_its_default(hass: HomeAssistant, op
 
 
 @pytest.mark.parametrize(("step", "change", "errors"), [
-    ("window", {"window_start": "08:00:00"}, {"window_start": "window_order"}),
+    ("window", {"window_start_sun": "sunset"}, {"window_start_at": "window_edge"}),     # a time and the sun
     ("tariff", {"tariff_blocks": "15 10\n50 60"}, {"tariff_blocks": "last_block_inf"}),
     ("tariff", {"tariff_blocks": "15 10\n5 60\ninf 70"}, {"tariff_blocks": "bad_rows"}),
     ("budget", {"budget_et0_normal": "1, 2, 3"}, {"budget_et0_normal": "twelve_numbers"}),
@@ -340,7 +340,7 @@ async def test_a_stored_refused_value_doesnt_lock_the_other_forms(hass: HomeAssi
     r = await _go(hass, r, shown(r))
     assert r["type"] is FlowResultType.MENU                              # adds nothing: saved
     r = await _go(hass, r, {"next_step_id": "window"})
-    r = await _go(hass, r, {**shown(r), "window_start": "00:05:00"})
+    r = await _go(hass, r, {**shown(r), "window_start_at": "00:05:00"})
     assert r["type"] is FlowResultType.MENU
     r = await _go(hass, r, {"next_step_id": "save"})
     assert r["step_id"] == "save" and r["errors"] == {"base": "invalid_settings"}

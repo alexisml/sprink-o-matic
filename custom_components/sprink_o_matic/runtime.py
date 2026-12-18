@@ -29,10 +29,9 @@ from homeassistant.helpers.event import (
     async_track_time_change,
 )
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
-from . import actuator, const, history
+from . import actuator, const, history, sun
 from .config_flow import home_site
 from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, water
 from .core import night as night_mod
@@ -68,6 +67,10 @@ class Runtime:
         self._daily: dict[str, Callable[[], None]] = {}       # the next of each daily step
         self._issues: set[str] = set()          # the repair issues raised now (F-224)
         self._on_started: Callable[[], None] | None = None
+        self.sun = sun.table(hass)              # Home Assistant's sunrise and sunset (F-220)
+        self._beginning: dt.date | None = None  # a night being begun (its outlook awaited)
+        self._open_unsub: Callable[[], None] | None = None  # the timer at the next window's start (F-220)
+        self._open_at: dt.datetime | None = None
         self._gap_unsub: Callable[[], None] | None = None   # the wake at a zone gap's end (F-204)
         self._lock = asyncio.Lock()
         self.inputs = Inputs(hass, self.settings, self.entities)
@@ -91,17 +94,16 @@ class Runtime:
         self._watch_block_max()
         await self.async_hourly()
         await self.async_refresh_plan()
-        w = self.settings.window.start
         self._unsub += [
             async_track_time_change(self.hass, self._hourly, minute=clock.HOURLY_AT_MINUTE, second=0),
             async_track_time_change(self.hass, self._minute, second=clock.MINUTE_AT_SECOND),
         ]
         self._every_day("new_day", clock.NEW_DAY_AT, self._new_day)
-        self._every_day("window", dt.time(w.hour, w.minute), self._window_start)
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
             self._unsub.append(async_track_state_change_event(self.hass, valves, self._valve_changed))
         self._arm_gap()                                      # a gap under way when it stopped
+        self._arm_window(dt_util.utcnow())
         if self.hass.is_running:
             self.check_repairs()
         else:                                                # other integrations' entities load first
@@ -111,6 +113,9 @@ class Runtime:
         if self._gap_unsub:
             self._gap_unsub()
             self._gap_unsub = None
+        if self._open_unsub:
+            self._open_unsub()
+            self._open_unsub = self._open_at = None
         for unsub in [*self._unsub, *self._daily.values()]:
             unsub()
         self._unsub.clear()
@@ -264,6 +269,11 @@ class Runtime:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
         self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
         state = S.tank_minute(self.state, self.settings, now)
+        if self._beginning is None and (due := S.night_due(state, self.settings, now, self.tz, self.sun)):
+            self.update(state)                          # a start missed (a restart inside the window): late
+            self._start_night(due, now)
+            return
+        self._arm_window(now, state)
         n = state.night
         if n.night is None or n.phase in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
             self.update(state)
@@ -291,23 +301,54 @@ class Runtime:
     def _new_day(self, now: dt.datetime) -> None:
         self.update(S.new_day(self.state, self.settings, now.astimezone(self.tz).date()), now=True)
 
-    async def _window_start(self, now: dt.datetime) -> None:
-        """Tonight's verdicts, in the logbook. In Off they are shown and nothing is owed."""
-        now = now.astimezone(self.tz)
-        new, _advice = S.begin_night(self.state, self.settings, now.date(), self.window(now.date())[1],
-                                     await self.async_outlook(now, now))
-        for z in self.settings.zones:
-            if z.key in new.night.reasons:
-                self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
-        self.update(new, now=True)
+    def _arm_window(self, now: dt.datetime, state: S.State | None = None) -> None:
+        """A timer at the next window's start when it comes within the minute (F-220): the night begins at
+        its instant, as 2026.12.0's 00:05 did, and its first step comes at the next minute's step."""
+        w = S.next_night(now, self.settings, self.tz, self.sun, state or self.state)
+        if w.start is None or not now < w.start <= now + dt.timedelta(seconds=61) or w.start == self._open_at:
+            return
+        if self._open_unsub:
+            self._open_unsub()
+        self._open_at = w.start
+        self._open_unsub = async_track_point_in_utc_time(self.hass, self._window_opens, w.start)
+
+    @callback
+    def _window_opens(self, now: dt.datetime) -> None:
+        self._open_unsub = self._open_at = None
+        if self._beginning is None and (due := S.night_due(self.state, self.settings, now, self.tz, self.sun)):
+            self._start_night(due, now)
+
+    def _start_night(self, due: night_mod.NightWindow, now: dt.datetime) -> None:
+        self._beginning = due.night
+        self.hass.async_create_task(self._begin(due, now.astimezone(self.tz)), eager_start=False)
+
+    async def _begin(self, due: night_mod.NightWindow, now: dt.datetime) -> None:
+        """The night begins (F-220: at its window's start, or at the first minute step inside the window
+        after a restart): tonight's verdicts, in the logbook. In Off they are shown and nothing is owed."""
+        try:
+            outlook = await self.async_outlook(due.start or now, now)
+            new, _advice = S.begin_night(self.state, self.settings, due.night, due.end, outlook, window=due,
+                                         tz=self.tz)
+            for z in self.settings.zones:
+                if z.key in new.night.reasons:
+                    self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
+            self.update(new, now=True)
+        finally:
+            self._beginning = None
 
     def home(self) -> Site:
         """Home Assistant's own location: each site value left out of the settings (F-222)."""
         return home_site(self.hass)
 
-    def window(self, night: dt.date) -> tuple[dt.datetime, dt.datetime]:
-        sunrise = get_astral_event_date(self.hass, "sunrise", night)
-        return night_mod.window(night, self.settings.window, self.tz, sunrise)
+    def window(self, night: dt.date) -> night_mod.NightWindow:
+        return night_mod.window(night, self.settings.window, self.tz, self.sun)
+
+    def shown_window(self, now: dt.datetime | None = None) -> night_mod.NightWindow:
+        """The window of the night under way, else of the next night (F-220's sensors)."""
+        n = self.state.night
+        if n.night is not None and n.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+            return self.window(n.night)
+        return S.next_night(now or dt_util.now(self.tz), self.settings, self.tz, self.sun, self.state)
 
     async def async_refresh_plan(self) -> None:
         """The next night as it looks now, on the summary until it begins. Not
@@ -316,9 +357,9 @@ class Runtime:
             return
         try:
             now = dt_util.now(self.tz)
-            window = self.window(S.next_night(now, self.settings))
-            outlook = await self.async_outlook(window[0], now)
-            plan = S.plan(self.state, self.settings, now, window, outlook)
+            window = S.next_night(now, self.settings, self.tz, self.sun, self.state)
+            outlook = await self.async_outlook(window.start or now, now)
+            plan = S.plan(self.state, self.settings, now, window, outlook, tz=self.tz)
         except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
             _LOGGER.exception("tonight's plan failed; it is tried again next hour")
             return
@@ -349,7 +390,8 @@ class Runtime:
         def book(_now=None) -> None:
             minutes = night_mod.run_minutes(self.inputs.number("last_run_minutes", zone), elapsed)
             if minutes > 0:
-                self.update(S.book(self.state, self.settings, zone, end, minutes, "manual"), now=True)
+                night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
+                self.update(S.book(self.state, self.settings, zone, end, minutes, "manual", night=night), now=True)
 
         async_call_later(self.hass, LAST_RUN_WAIT_S, book)
 

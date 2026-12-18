@@ -108,7 +108,9 @@ After "night stopped:" in the logbook, after "Stopped:" in the last-night senten
 | Reason | Message | What to do |
 |---|---|---|
 | `window_closed` | the window closed with water still owed | Often wind or the tank held it back all night: look at the waits. The zone is still dry and the next night tries again. |
-| `no_time` | no time left before sunrise | Not even a minimum pass fits before the window ends, whether the end was set by sunrise or by `latest_end`. Usually long waits earlier in the night. |
+| `no_time` | no time left before sunrise | Not even a minimum pass fits before the window ends, whether the end was set by sunrise or by `latest_end`. Usually long waits earlier in the night. **Not in 2026.12.0 yet:** worded "no time left in the window". |
+| `window_empty` | **Not in 2026.12.0 yet:** the window is empty tonight | The window's end comes at or before its start that night (a short summer night far from the equator, or edges set so). Nothing waters; the next night tries again. |
+| `no_sun_times` | **Not in 2026.12.0 yet:** no sunrise or sunset today | An edge set by the sun, with no clock limit, on a day the sun doesn't rise or set. The alert stays on until the next night begins. Give the edge a limit (`earliest` or `latest`) to water on such days. |
 | `device_offline` | the controller is offline | The "controller online" sensor was off for 5 minutes. Check the controller ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). **Not in 2026.12.0 yet:** replaced by `device_unreachable`; it shows only in a night kept from 2026.12.0. |
 | `device_unreachable` | the controller couldn't be reached for 15 minutes, or dropped out twice | **Not in 2026.12.0 yet.** Check the controller and its connection to Home Assistant. |
 | `valve_stuck` | a valve didn't close | The "valve stuck" sensor turned on. Check the valve. |

@@ -54,7 +54,7 @@ class Event(enum.IntEnum):
     """What Home Assistant's timers do, in the order they fire within a minute."""
 
     HOURLY = 0                  # hh:12:00 the hours up to the last complete one
-    WINDOW = 1                  # the window's start: decide and begin the night
+    WINDOW = 1                  # a night's window starts: the night begins (its instant, F-220)
     NEW_DAY = 2                 # 00:00:10 the extreme counter, the billing month
     MINUTE = 3                  # hh:mm:30 the tank's minute, then the night's step
 
@@ -75,7 +75,7 @@ class Inputs:
     hours: tuple[S.Hour, ...]                                   # station hours, any order; gaps allowed
     minute: Callable[[dt.datetime], Minute]                     # the weather at a minute
     forecast: Callable[[dt.datetime], float | None]             # rain ahead (mm, 48 h) from a window's start
-    sunrise: Callable[[dt.date], dt.datetime | None]            # the morning's sunrise for a night
+    sun: Callable[[dt.date], night_mod.Sun]                     # a date's sunrise and sunset (F-220)
     raining_set: bool = True                                    # a 'raining' flag is set (D-35)
     rain_source: rain.Source = rain.Source.GAUGE                # where the hours' rain came from (F-223)
 
@@ -95,8 +95,8 @@ class Day:
     date: dt.date
     deficits_mm: dict[str, float]           # at the day's end
     past_due: frozenset[str]                # zones at or past their due mark at the day's end
-    litres: dict[str, float]                # that night's passes
-    cost: float                             # what that night's water adds to the bill
+    litres: dict[str, float]                # the runs that started that day (a run belongs to its start's date)
+    cost: float                             # what those runs add to the bill, as the money counts them
     night: night_mod.Summary | None         # that night: verdicts, reasons, passes, waits, stop, trace
     gaps: Gaps = Gaps()
     assumed: frozenset[str] = frozenset()   # what its night decided inside an hour, which hours don't keep
@@ -202,33 +202,37 @@ def gaps(by: dict[int, S.Hour], day: dt.date, tz: dt.tzinfo, settings: Settings)
 
 # ---- the clock -----------------------------------------------------------------------------------
 
-def events(start: dt.datetime, end: dt.datetime, window_start: dt.time):
+def events(start: dt.datetime, end: dt.datetime, starts=()):
     """The integration's timers from `start` to `end` (aware), in order, in `start`'s zone (S-6).
 
-    - The per-minute step runs every real minute, at :30.
+    - A night begins at its window's start, an instant of `starts` (F-220: the runtime's timer at it).
+    - The per-minute step runs every real minute, at :30; it also begins a night whose window is open
+      and whose start was missed (F-220: `state.night_due`; in a simulation, never).
     - The hourly step follows the wall clock, at :12 (clock.HOURLY_AT_MINUTE): in a repeated hour it comes
       twice (it is idempotent: the second finds the hour already counted), in a skipped hour not at all.
-    - The window's start and the new day (00:00:10) come once a day at core/clock.py's instants, as the
-      integration schedules them: a time the clock skips moves forward by the change, a repeated one comes
-      once, at its first occurrence. The instants of every local date the range touches are collected
-      first, so one that moved forward past midnight is still found."""
+    - The new day (00:00:10) comes once a day at core/clock.py's instant, as the integration schedules
+      it: a time the clock skips moves forward by the change, a repeated one comes once, at its first
+      occurrence. The instants of every local date the range touches are collected first, so one that
+      moved forward past midnight is still found."""
     tz = start.tzinfo
     m = start.astimezone(dt.UTC).replace(second=0, microsecond=0)
     last = end.astimezone(dt.UTC)
     first_day = m.astimezone(tz).date() - dt.timedelta(days=1)
     days = [first_day + dt.timedelta(days=i) for i in range((last.astimezone(tz).date() - first_day).days + 2)]
-    window = {clock.at(d, dt.time(window_start.hour, window_start.minute), tz) for d in days}
     new_day = {clock.at(d, clock.NEW_DAY_AT, tz) for d in days}
     second = dt.timedelta(seconds=clock.MINUTE_AT_SECOND)
     late = dt.timedelta(seconds=clock.NEW_DAY_AT.second)                # the new day's seconds past its minute
+    opens: dict[dt.datetime, list[dt.datetime]] = {}
+    for s in starts:
+        u = s.astimezone(dt.UTC)
+        opens.setdefault(u.replace(second=0, microsecond=0), []).append(u)
     while m < last:
-        if m.astimezone(tz).minute == clock.HOURLY_AT_MINUTE:
-            yield m, Event.HOURLY
-        if m in window:
-            yield m, Event.WINDOW
+        now = [(m, Event.HOURLY)] if m.astimezone(tz).minute == clock.HOURLY_AT_MINUTE else []
+        now += [(s, Event.WINDOW) for s in opens.get(m, ()) if start <= s < end]
         if m + late in new_day:
-            yield m + late, Event.NEW_DAY
-        yield m + second, Event.MINUTE
+            now.append((m + late, Event.NEW_DAY))
+        now.append((m + second, Event.MINUTE))
+        yield from sorted(now)
         m += MINUTE
 
 
@@ -255,33 +259,51 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
     st = state
     if st is None:                                                # Home Assistant starting: it catches up at once
         st = _hourly(start(settings, first, tz, care), settings, by_hour, dt.datetime.combine(first, dt.time(), tz), tz)
+        st = _before_the_range(st, settings, dt.datetime.combine(first, dt.time(), tz), tz, inputs)
+    elif (w := st.night.watering) is not None and w.start.microsecond:
+        # a night under way (one across midnight, F-220), taken from Home Assistant, whose timers fire a few ms
+        # after their second: its running pass is put on the second, as the simulator's own ticks are, or
+        # it would end a tick late
+        st = dataclasses.replace(st, night=dataclasses.replace(
+            st.night, watering=dataclasses.replace(w, start=w.start.replace(microsecond=0))))
     litres: dict[dt.date, dict[str, float]] = {}
     cost: dict[dt.date, float] = {}
     nights: dict[dt.date, night_mod.Summary] = {}
     guessed: dict[dt.date, frozenset[str]] = {}
     ends: list[tuple[dt.date, S.State]] = []
     source = SIM if accounting is Accounting.AS_IF_WATERED else "dry_run"
-    wind: list[tuple[dt.datetime, float]] = []      # the night's readings, as the integration keeps them
+    wind = _wind_before(inputs, st, dt.datetime.combine(first, dt.time(), tz))   # as the integration keeps them
     for i in range(days):
         if stop():
             raise Stopped
         day = first + dt.timedelta(days=i)
         a, b = dt.datetime.combine(day, dt.time(), tz), dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz)
-        for t, kind in events(a, b, settings.window.start):
+        starts = {w.start for d in (day - dt.timedelta(days=1), day, day + dt.timedelta(days=1))
+                  if (w := night_mod.window(d, settings.window, tz, inputs.sun)).start is not None}
+
+        def begin(due: night_mod.NightWindow, now: dt.datetime) -> None:
+            nonlocal st
+            at = due.start or now
+            st, _ = S.begin_night(st, settings, due.night, due.end, S.Outlook(
+                forecast_rain_mm=inputs.forecast(at), rain_source=inputs.rain_source,
+                soil={z.key: None for z in settings.zones}), window=due, tz=tz)    # no probe history
+            if accounting is Accounting.AS_IF_WATERED:
+                st = dataclasses.replace(st, dry_tank=None)         # booked as real: the real tank
+
+        for t, kind in events(a, b, starts):
             now = t.astimezone(tz)
             if kind is Event.HOURLY:
                 st = _hourly(st, settings, by_hour, now, tz)
             elif kind is Event.NEW_DAY:
                 st = S.new_day(st, settings, now.date())
             elif kind is Event.WINDOW:
-                window = night_mod.window(now.date(), settings.window, tz, inputs.sunrise(now.date()))
-                st, _ = S.begin_night(st, settings, now.date(), window[1],
-                                      S.Outlook(forecast_rain_mm=inputs.forecast(now), rain_source=inputs.rain_source,
-                                                soil={z.key: None for z in settings.zones}))   # no probe history
-                if accounting is Accounting.AS_IF_WATERED:
-                    st = dataclasses.replace(st, dry_tank=None)         # booked as real: the real tank
+                if (due := S.night_due(st, settings, now, tz, inputs.sun)) is not None:
+                    begin(due, now)
             else:
                 st = S.tank_minute(st, settings, now)
+                if (due := S.night_due(st, settings, now, tz, inputs.sun)) is not None:   # a start missed
+                    begin(due, now)
+                    continue                                    # its first step comes at the next minute
                 n = st.night
                 if n.night is None or n.phase in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
                     continue
@@ -299,10 +321,10 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                         if isinstance(x, night_mod.Book):
                             before = st
                             st = S.apply_night(st, settings, night, [x], source)
-                            litres.setdefault(n.night, {})
-                            litres[n.night][x.zone] = litres[n.night].get(x.zone, 0.0) + x.litres
-                            cost[n.night] = cost.get(n.night, 0.0) + budget.booking_cost(before.runs, st.runs[-1],
-                                                                                         settings)
+                            on = x.when.astimezone(tz).date()       # a run belongs to its start's date
+                            litres.setdefault(on, {})
+                            litres[on][x.zone] = litres[on].get(x.zone, 0.0) + x.litres
+                            cost[on] = cost.get(on, 0.0) + budget.booking_cost(before.runs, st.runs[-1], settings)
                         elif isinstance(x, night_mod.Finished):
                             nights[n.night] = x.summary if traces else _untraced(x.summary)
                     st = S.apply_night(st, settings, night,
@@ -318,6 +340,30 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
         ends.append((day, st))
     return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz, guessed.get(d, frozenset()))
                         for d, s in ends), st)
+
+
+def _before_the_range(st: S.State, settings: Settings, at: dt.datetime, tz: dt.tzinfo,
+                      inputs: Inputs) -> S.State:
+    """A fresh run starts at the first day's midnight, where last night's window may still be open (one
+    across midnight, F-220). Home Assistant ran that night, or not, before the range: the run doesn't
+    begin it, so it waters nothing the report doesn't show (Q-119). A night of the range already under
+    way (a start moved to the evening before) is the range's: it is begun at once, late, and shown."""
+    prev = S.watering_night(at, settings, tz, inputs.sun)
+    w = night_mod.window(prev, settings.window, tz, inputs.sun)
+    if w.start is None or w.start >= at or prev >= at.astimezone(tz).date():
+        return st
+    return dataclasses.replace(st, night=dataclasses.replace(st.night, night=prev, phase=night_mod.Phase.DONE))
+
+
+def _wind_before(inputs: Inputs, st: S.State, at: dt.datetime) -> list[tuple[dt.datetime, float]]:
+    """The wind readings the integration holds at `at`: with a night under way (one across midnight, F-220),
+    those of its steps in the last WIND_MEAN_MIN minutes; none otherwise."""
+    n = st.night
+    if n.night is None or n.phase in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+        return []
+    second = dt.timedelta(seconds=clock.MINUTE_AT_SECOND)
+    ticks = (at - dt.timedelta(minutes=k) + second for k in range(night_mod.WIND_MEAN_MIN, 0, -1))
+    return night_mod.wind_window([(t, w) for t in ticks if (w := inputs.minute(t).wind_kmh) is not None], at)
 
 
 def _hourly(st: S.State, settings: Settings, by_hour: dict[int, S.Hour], now: dt.datetime,

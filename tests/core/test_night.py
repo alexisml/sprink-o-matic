@@ -313,7 +313,7 @@ def test_an_estimated_flow_waters_and_says_so(settings):
 
 def test_a_stop_is_logged_in_words(settings):
     _, acts = run(settings, begin({"lawn": 700}), at=END - 4 * MIN, minutes=10)
-    assert render(of(acts, Log)[0].message) == "night stopped: no time left before sunrise"
+    assert render(of(acts, Log)[0].message) == "night stopped: no time left in the window"
 
 
 def test_windy_all_night_ends_with_the_reason(settings):

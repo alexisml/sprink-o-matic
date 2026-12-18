@@ -22,8 +22,10 @@ import datetime as dt
 import enum
 import math
 from dataclasses import dataclass, field
+from typing import Callable
 
 from . import blocks as blocks_mod
+from . import clock
 from . import rain as rain_mod
 from .messages import Message, suffix_estimated
 from .model import Mode, Settings, Waits, Window, shortest_pass
@@ -71,6 +73,8 @@ class Stop(enum.StrEnum):
     DAILY_CAP = "daily_cap"
     VALVE_DID_NOT_OPEN = "valve_did_not_open"
     NO_TIME = "no_time"
+    WINDOW_EMPTY = "window_empty"            # the window is empty tonight (F-220)
+    NO_SUN_TIMES = "no_sun_times"            # no sunrise or sunset today, and no limit for that edge (F-220)
     WINDOW_CLOSED = "window_closed"          # still owed when the window ended (e.g. windy all night)
     CUT = "cut"
     MODE_CHANGED = "mode_changed"
@@ -199,6 +203,7 @@ class NightState:
     gap_until: dt.datetime | None = None     # a block goes on: the next zone may open from then
     last_close: dt.datetime | None = None    # our last valve closed then (the soak counts from it, Q-64)
     watering_pause: Waits = Waits(soak_min=0.0)   # the last run's wait rules (settings when it opened)
+    no_window: str = ""                      # F-220: no time tonight (a NoWindow); its first step stops it
 
 
 @dataclass(frozen=True)
@@ -229,26 +234,197 @@ class Snapshot:
 
 # ---- the window -----------------------------------------------------------------------------
 
-def window(night: dt.date, w: Window, tz: dt.tzinfo, sunrise: dt.datetime | None) -> tuple[dt.datetime, dt.datetime]:
-    """(start, end): end = min(latest end, sunrise - margin). Sunrise is that morning's."""
-    start = dt.datetime.combine(night, w.start, tz)
-    end = dt.datetime.combine(night, w.latest_end, tz)
-    if sunrise is not None:
-        end = min(end, sunrise - dt.timedelta(minutes=w.before_sunrise_min))
-    return start, end
+@dataclass(frozen=True)
+class Sun:
+    """A date's sunrise and sunset (aware), each None when the sun doesn't rise or set that day."""
+
+    sunrise: dt.datetime | None = None
+    sunset: dt.datetime | None = None
+
+
+SunTable = Callable[[dt.date], Sun]          # the HA layer reads Home Assistant's; the core imports nothing
+
+
+class NoWindow(enum.StrEnum):
+    """Why a night has no time to water at all (F-220)."""
+
+    EMPTY = "window_empty"                   # the end is at or before the start
+    NO_SUN = "no_sun_times"                  # an edge's sun event doesn't happen that day and it has no limit
+
+
+@dataclass(frozen=True)
+class NightWindow:
+    """Night `night`'s window, resolved (F-220): the night is named by the date of its start event.
+    Instants are in UTC, so they compare safely in an hour the clocks repeat (core/clock.py).
+    `start_by` and `end_by` say what set each edge: event, earliest, latest, next_night, or limit (no sun
+    times that day: the limit alone). `events` are the sun times used, for the trace."""
+
+    night: dt.date
+    start: dt.datetime | None
+    end: dt.datetime | None
+    start_by: str = "event"
+    end_by: str = "event"
+    events: tuple[tuple[str, dt.datetime], ...] = ()
+
+    @property
+    def problem(self) -> NoWindow | None:
+        if self.start is None or self.end is None:
+            return NoWindow.NO_SUN
+        return NoWindow.EMPTY if self.end <= self.start else None
+
+    @property
+    def minutes(self) -> float:
+        return 0.0 if self.problem else (self.end - self.start).total_seconds() / 60
+
+
+LONG_NIGHT = dt.timedelta(hours=16)         # a window longer than this is more a day than a night (C4)
+LIMIT_NEAR = dt.timedelta(hours=12)          # a limit is the occurrence of its clock time nearest its edge
+
+
+def _near(t: dt.datetime, time: dt.time, tz: dt.tzinfo) -> dt.datetime:
+    """The occurrence of clock `time` nearest `t` (within 12 hours of it)."""
+    day = t.astimezone(tz).date()
+    return min((clock.at(day + dt.timedelta(days=i), time, tz) for i in (-1, 0, 1)), key=lambda x: abs(x - t))
+
+
+def _start(night: dt.date, w: Window, tz: dt.tzinfo, sun: SunTable) -> tuple[dt.datetime | None, dt.datetime | None,
+                                                                           str, tuple]:
+    """(the start event, the start, what set it, the sun times used)."""
+    e = w.start
+    event, events = None, ()
+    if e.at is not None and e.sun is None:
+        event = clock.at(night, e.at, tz)
+        # a time the clocks skip moves forward (clock.at); the end is looked for from its earlier reading,
+        # or a window inside the skipped hour would run to the next day's end (an empty night instead)
+        event = min(event, dt.datetime.combine(night, e.at, tzinfo=tz).replace(fold=1).astimezone(dt.UTC))
+    elif e.sun in ("sunrise", "sunset") and e.at is None:
+        event = getattr(sun(night), e.sun)
+        events = ((e.sun, event),) if event is not None else ()
+    if event is None:                                         # no sun that day (or an invalid edge)
+        if e.earliest is None:
+            return None, None, "limit", events
+        start = clock.at(night, e.earliest, tz)
+        return None, start, "limit", events
+    start, by = clock.at(night, e.at, tz) if e.at is not None else event, "event"
+    start += dt.timedelta(minutes=e.offset_min)
+    if e.earliest is not None and start < (limit := _near(start, e.earliest, tz)):
+        start, by = limit, "earliest"
+    return event, start, by, events
+
+
+def _end_event(anchor: dt.datetime, night: dt.date, e, tz: dt.tzinfo, sun: SunTable
+               ) -> tuple[dt.datetime | None, tuple]:
+    """The first end event after `anchor` (the start event): a clock time's next occurrence, or the next
+    sunrise or sunset, day by day from the night's date. A sun event missing on a day before one is found
+    is no sun: None."""
+    if e.at is not None and e.sun is None:
+        return clock.next_at(anchor, e.at, tz), ()
+    if e.sun not in ("sunrise", "sunset") or e.at is not None:
+        return None, ()
+    for i in range(3):
+        x = getattr(sun(night + dt.timedelta(days=i)), e.sun)
+        if x is None:
+            return None, ()
+        if x > anchor:
+            return x, ((e.sun, x),)
+    return None, ()
+
+
+def window(night: dt.date, w: Window, tz: dt.tzinfo, sun: SunTable) -> NightWindow:
+    """Night `night`'s window by F-220's rules (D-25, D-40):
+    - the start is its event plus the offset, moved forward to `earliest` if before it;
+    - the end is the first end event after the start event, plus its offset, moved back to `latest` if
+      after it; a limit is the occurrence of that clock time nearest the edge;
+    - the end never runs into the next night's start;
+    - no sun that day: an edge uses its limit alone (the start's `earliest` on the night's date, the end's
+      first `latest` after the start); without a limit the night has no window (NoWindow.NO_SUN)."""
+    event, start, start_by, events = _start(night, w, tz, sun)
+    if start is None:
+        return NightWindow(night, None, None, start_by, "limit", events)
+    e = w.end
+    end_event, more = _end_event(event or start, night, e, tz, sun)
+    events += more
+    if end_event is None:
+        if e.latest is None:
+            return NightWindow(night, start.astimezone(dt.UTC), None, start_by, "limit", events)
+        end, end_by = clock.next_at(start, e.latest, tz), "limit"
+    else:
+        end, end_by = end_event + dt.timedelta(minutes=e.offset_min), "event"
+        if e.latest is not None and end > (limit := _near(end, e.latest, tz)):
+            end, end_by = limit, "latest"
+    _, following, _, _ = _start(night + dt.timedelta(days=1), w, tz, sun)
+    if following is not None and end > following > start:
+        end, end_by = following, "next_night"
+    return NightWindow(night, start.astimezone(dt.UTC), end.astimezone(dt.UTC), start_by, end_by, events)
+
+
+def window_text(w: NightWindow, settings_window: Window, tz: dt.tzinfo) -> str:
+    """How each edge was resolved, in words: "from 22:00 (sunset 20:00 + 120) to 05:26 (sunrise 05:56 - 30)"."""
+    if w.problem is NoWindow.NO_SUN:
+        return "no window tonight: no sunrise or sunset today, and no clock limit for that edge"
+
+    def edge(t: dt.datetime, e, by: str, limit: dt.time | None) -> str:
+        t_ = f"{t.astimezone(tz):%H:%M}"
+        if by in ("earliest", "latest"):
+            return f"{t_} ({by} {limit:%H:%M})"
+        if by == "next_night":
+            return f"{t_} (the next night's start)"
+        if by == "limit":
+            return f"{t_} (its limit: no {e.sun} today)"
+        if e.sun is not None:
+            ev = t - dt.timedelta(minutes=e.offset_min)
+            off = f" {'+' if e.offset_min >= 0 else '-'} {abs(e.offset_min):g}" if e.offset_min else ""
+            return f"{t_} ({e.sun} {ev.astimezone(tz):%H:%M}{off})"
+        if e.offset_min:
+            return f"{t_} ({e.at:%H:%M} {'+' if e.offset_min >= 0 else '-'} {abs(e.offset_min):g})"
+        return t_
+    text = (f"waters from {edge(w.start, settings_window.start, w.start_by, settings_window.start.earliest)} "
+            f"to {edge(w.end, settings_window.end, w.end_by, settings_window.end.latest)}")
+    return text + (": the window is empty tonight" if w.problem is NoWindow.EMPTY else "")
+
+
+@dataclass(frozen=True)
+class Year:
+    """A window over a year of nights (the options flow's check, F-220)."""
+
+    nights: int = 0
+    empty: int = 0                  # no time at all (empty, or no sun times)
+    short: int = 0                  # shorter than a minimum pass
+    into_next: int = 0              # would run into the next night (cut back to its start)
+    long: int = 0                   # longer than LONG_NIGHT: more a day than a night (the form warns)
+
+
+def year(w: Window, tz: dt.tzinfo, sun: SunTable, first: dt.date, run_min: float, days: int = 366) -> Year:
+    """Every night from `first` for `days` days."""
+    empty = short = into = long = 0
+    for i in range(days):
+        r = window(first + dt.timedelta(days=i), w, tz, sun)
+        if r.problem:
+            empty += 1
+        elif r.minutes < run_min + WINDOW_MARGIN_MIN:
+            short += 1
+        into += r.end_by == "next_night"
+        long += r.minutes > LONG_NIGHT.total_seconds() / 60
+    return Year(days, empty, short, into, long)
 
 
 # ---- the machine ---------------------------------------------------------------------------
 
-def begin(night: dt.date, window_end: dt.datetime, verdicts: dict[str, Verdict], mode: Mode,
+def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Verdict], mode: Mode,
           inputs: tuple[Step, ...] = (), *, flows: dict[str, Flow | None] | None = None,
-          waits: Waits | None = None) -> NightState:
+          waits: Waits | None = None, window: NightWindow | None = None,
+          window_text: str | None = None) -> NightState:
     """The window opens. In OFF the verdicts are kept for show and nothing is owed. With `flows` and
-    `waits`, the trace's order step also lays out the night's blocks, calm and the tank allowing."""
-    runs = mode is not Mode.OFF
+    `waits`, the trace's order step also lays out the night's blocks, calm and the tank allowing. With the
+    resolved `window` (F-220) the window step says how each edge was set (`window_text`)."""
+    problem = window.problem if window is not None else None
+    runs = mode is not Mode.OFF and problem is None
+    until = f"until {window_end:%H:%M}" if window_end is not None else "no time tonight"
+    extra = {} if window is None else {"start": window.start, "start_by": window.start_by,
+                                       "end_by": window.end_by, **{k: v for k, v in window.events}}
     window = tstep("window", "info", f"a watering ends {WINDOW_MARGIN_MIN} min before the window does",
-                   text=f"the night may water until {window_end:%H:%M} ({mode})",
-                   end=window_end, mode=mode)
+                   text=(f"{window_text} ({mode})" if window_text else f"the night may water {until} ({mode})"),
+                   end=window_end, mode=mode, **extra)
     owed = {k: v.litres for k, v in verdicts.items() if v.owes and runs}
     order = blocks_mod.order({k: verdicts[k].deficit for k in owed})
     steps = inputs + (window,)
@@ -269,7 +445,8 @@ def begin(night: dt.date, window_end: dt.datetime, verdicts: dict[str, Verdict],
                       verdicts={k: str(v.why) for k, v in verdicts.items()},
                       reasons={k: v.text for k, v in verdicts.items()}, owed_l=owed,
                       limits={k: v.limit for k, v in verdicts.items()}, trace=trace,
-                      phase=Phase.WAITING if runs else Phase.IDLE)
+                      phase=Phase.WAITING if runs or problem else Phase.IDLE,
+                      no_window=problem.value if problem else "")
 
 
 def _blocks_text(laid) -> str:
@@ -377,6 +554,8 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
     if state.night is None or state.phase is Phase.DONE:
         return state, []
     now = snap.now
+    if state.no_window:                          # F-220: no time tonight, in any mode
+        return _finish(state, Stop(state.no_window), now, "a window with time in it (F-220)")
     if mode is Mode.OFF and state.phase is Phase.IDLE:
         return state, []                         # a night begun in OFF only shows its verdicts
     if mode is Mode.OFF or (mode is Mode.DRY_RUN) != state.dry_run:

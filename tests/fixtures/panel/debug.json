@@ -183,11 +183,15 @@
      "effect": "",
      "inputs": {
       "end": "2026-01-11T06:15-03:00",
-      "mode": "dry_run"
+      "end_by": "event",
+      "mode": "dry_run",
+      "start": "2026-01-11T00:05-03:00",
+      "start_by": "event",
+      "sunrise": "2026-01-11T06:30-03:00"
      },
      "outcome": "info",
      "rule": "a watering ends 2 min before the window does",
-     "text": "the night may water until 06:15 (dry_run)"
+     "text": "waters from 00:05 to 06:15 (sunrise 06:30 - 15) (dry_run)"
     }
    ],
    "run": [
@@ -656,6 +660,7 @@
     "verge": "spacing"
    },
    "night": "2026-01-11",
+   "no_window": "",
    "order": [],
    "outage_counted": false,
    "outage_since": null,
@@ -1024,11 +1029,15 @@
      "effect": "",
      "inputs": {
       "end": "2026-01-11T06:15-03:00",
-      "mode": "dry_run"
+      "end_by": "event",
+      "mode": "dry_run",
+      "start": "2026-01-11T00:05-03:00",
+      "start_by": "event",
+      "sunrise": "2026-01-11T06:30-03:00"
      },
      "outcome": "info",
      "rule": "a watering ends 2 min before the window does",
-     "text": "the night may water until 06:15 (dry_run)"
+     "text": "waters from 00:05 to 06:15 (sunrise 06:30 - 15) (dry_run)"
     }
    ],
    "run": [

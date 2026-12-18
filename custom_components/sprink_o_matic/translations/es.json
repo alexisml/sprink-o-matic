@@ -190,16 +190,26 @@
       },
       "window": {
         "title": "Ventana",
-        "description": "Cuándo puede regar la noche. {error}",
+        "description": "Cuándo puede regar la noche: cada borde es una hora o un amanecer o atardecer, más un desfase, con un límite de hora. Una noche lleva la fecha de su inicio, y termina en el primer fin después de su inicio. {window_year} {error}",
         "data": {
-          "window_start": "Inicio",
-          "window_latest_end": "Fin más tardío",
-          "window_before_sunrise_min": "Antes del amanecer"
+          "window_start_at": "Inicio: hora",
+          "window_start_sun": "Inicio: o el sol",
+          "window_start_offset_min": "Inicio: desfase",
+          "window_start_earliest": "Inicio: no antes de",
+          "window_end_at": "Fin: hora",
+          "window_end_sun": "Fin: o el sol",
+          "window_end_offset_min": "Fin: desfase",
+          "window_end_latest": "Fin: no después de"
         },
         "data_description": {
-          "window_start": "Opcional; vacío: el valor por defecto. El inicio más temprano de la noche, después de medianoche.",
-          "window_latest_end": "Opcional; vacío: el valor por defecto. El riego termina para entonces, o antes por el amanecer.",
-          "window_before_sunrise_min": "Opcional; vacío: el valor por defecto. El riego termina esto antes del amanecer."
+          "window_start_at": "Opcional; vacío: el valor por defecto. Una hora; o dejala vacía y elegí el sol abajo.",
+          "window_start_sun": "Opcional; vacío: el valor por defecto. Amanecer o atardecer, en lugar de una hora.",
+          "window_start_offset_min": "Opcional; vacío: el valor por defecto. Minutos después de la hora o del sol; negativo: antes. −720 a 720.",
+          "window_start_earliest": "Opcional; vacío: el valor por defecto. Un inicio más temprano que esto lo espera.",
+          "window_end_at": "Opcional; vacío: el valor por defecto. Una hora; o dejala vacía y elegí el sol abajo.",
+          "window_end_sun": "Opcional; vacío: el valor por defecto. Amanecer o atardecer, en lugar de una hora.",
+          "window_end_offset_min": "Opcional; vacío: el valor por defecto. Minutos después de la hora o del sol; negativo: antes. −720 a 720.",
+          "window_end_latest": "Opcional; vacío: el valor por defecto. Un fin más tarde que esto termina acá."
         }
       },
       "zone_settings": {
@@ -280,7 +290,9 @@
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
       "unknown_zone": "No es la clave de otra zona.",
-      "window_order": "El inicio tiene que ser antes del fin más tardío, la misma noche después de medianoche.",
+      "window_edge": "Cada borde: una hora o un amanecer o atardecer, exactamente uno de los dos.",
+      "window_empty_all_year": "La ventana está vacía todas las noches del año.",
+      "window_into_next_night": "La ventana llega al inicio de la noche siguiente en algunas noches del año.",
       "site_far": "El lugar está lejos de la ubicación de Home Assistant: ver el mensaje arriba. Enviar de nuevo para conservarlo.",
       "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche."
     },
@@ -479,16 +491,26 @@
       },
       "window": {
         "title": "Ventana",
-        "description": "Cuándo puede regar la noche. {error}",
+        "description": "Cuándo puede regar la noche: cada borde es una hora o un amanecer o atardecer, más un desfase, con un límite de hora. Una noche lleva la fecha de su inicio, y termina en el primer fin después de su inicio. {window_year} {error}",
         "data": {
-          "window_start": "Inicio",
-          "window_latest_end": "Fin más tardío",
-          "window_before_sunrise_min": "Antes del amanecer"
+          "window_start_at": "Inicio: hora",
+          "window_start_sun": "Inicio: o el sol",
+          "window_start_offset_min": "Inicio: desfase",
+          "window_start_earliest": "Inicio: no antes de",
+          "window_end_at": "Fin: hora",
+          "window_end_sun": "Fin: o el sol",
+          "window_end_offset_min": "Fin: desfase",
+          "window_end_latest": "Fin: no después de"
         },
         "data_description": {
-          "window_start": "Opcional; vacío: el valor por defecto. El inicio más temprano de la noche, después de medianoche.",
-          "window_latest_end": "Opcional; vacío: el valor por defecto. El riego termina para entonces, o antes por el amanecer.",
-          "window_before_sunrise_min": "Opcional; vacío: el valor por defecto. El riego termina esto antes del amanecer."
+          "window_start_at": "Opcional; vacío: el valor por defecto. Una hora; o dejala vacía y elegí el sol abajo.",
+          "window_start_sun": "Opcional; vacío: el valor por defecto. Amanecer o atardecer, en lugar de una hora.",
+          "window_start_offset_min": "Opcional; vacío: el valor por defecto. Minutos después de la hora o del sol; negativo: antes. −720 a 720.",
+          "window_start_earliest": "Opcional; vacío: el valor por defecto. Un inicio más temprano que esto lo espera.",
+          "window_end_at": "Opcional; vacío: el valor por defecto. Una hora; o dejala vacía y elegí el sol abajo.",
+          "window_end_sun": "Opcional; vacío: el valor por defecto. Amanecer o atardecer, en lugar de una hora.",
+          "window_end_offset_min": "Opcional; vacío: el valor por defecto. Minutos después de la hora o del sol; negativo: antes. −720 a 720.",
+          "window_end_latest": "Opcional; vacío: el valor por defecto. Un fin más tarde que esto termina acá."
         }
       },
       "zone_settings": {
@@ -581,7 +603,9 @@
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
       "unknown_zone": "No es la clave de otra zona.",
-      "window_order": "El inicio tiene que ser antes del fin más tardío, la misma noche después de medianoche.",
+      "window_edge": "Cada borde: una hora o un amanecer o atardecer, exactamente uno de los dos.",
+      "window_empty_all_year": "La ventana está vacía todas las noches del año.",
+      "window_into_next_night": "La ventana llega al inicio de la noche siguiente en algunas noches del año.",
       "site_far": "El lugar está lejos de la ubicación de Home Assistant: ver el mensaje arriba. Enviar de nuevo para conservarlo.",
       "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche."
     }
@@ -660,6 +684,12 @@
       },
       "simulation": {
         "name": "Simulación"
+      },
+      "window_start": {
+        "name": "Inicio de la ventana"
+      },
+      "window_end": {
+        "name": "Fin de la ventana"
       }
     },
     "binary_sensor": {
@@ -745,6 +775,20 @@
       "options": {
         "none": "Ninguno",
         "perfect": "Perfecto"
+      }
+    },
+    "window_start_sun": {
+      "options": {
+        "none": "Ninguno (una hora)",
+        "sunrise": "Amanecer",
+        "sunset": "Atardecer"
+      }
+    },
+    "window_end_sun": {
+      "options": {
+        "none": "Ninguno (una hora)",
+        "sunrise": "Amanecer",
+        "sunset": "Atardecer"
       }
     }
   },

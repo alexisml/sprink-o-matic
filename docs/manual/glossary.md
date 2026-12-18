@@ -70,7 +70,7 @@
 
 **Wait.** A reason the night holds off for now: soak, busy, pause, hold, rain, wind, no limit, or tank.
 
-**Window.** The hours the night may water: from `window.start` until `window.latest_end` or a set time before sunrise, whichever is earlier.
+**Window.** The hours the night may water: from `window.start` until `window.latest_end` or a set time before sunrise, whichever is earlier. **Not in 2026.12.0 yet:** from `window.start` to `window.end`, each a clock time or a sunrise or sunset with an offset and a clock limit; the night is named by its start's date.
 
 **YOLO.** The budget care that lifts every money limit.
 

@@ -1,6 +1,7 @@
 """What it is doing, the water need, the money, the water used, the tank."""
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -51,6 +52,28 @@ def _tonight(rt: Runtime, _z) -> str | None:
     return rt.text(Join(zones, "joiner"))[:MAX_STATE]
 
 
+def _window_attr(rt: Runtime) -> dict:
+    """The window of tonight or the next night (F-220): its edges, local, and what set each."""
+    w = rt.shown_window()
+    edge = lambda t: t.astimezone(rt.tz).isoformat(timespec="minutes") if t else None  # noqa: E731
+    return {"window": {"night": w.night.isoformat(), "start": edge(w.start), "end": edge(w.end),
+                       "set_by": {"start": w.start_by, "end": w.end_by},
+                       "problem": w.problem.value if w.problem else None}}
+
+
+def _window_edge(which: str) -> Callable[[Runtime, str | None], dt.datetime | None]:
+    def value(rt: Runtime, _z) -> dt.datetime | None:
+        w = rt.shown_window()
+        return None if w.problem else getattr(w, which)
+    return value
+
+
+def _window_edge_attrs(rt: Runtime, _z) -> dict:
+    w = rt.shown_window()
+    return {"night": w.night.isoformat(), "set_by": {"start": w.start_by, "end": w.end_by},
+            "problem": w.problem.value if w.problem else None}
+
+
 def _last_night(rt: Runtime, _z) -> str | None:
     return rt.text(report.last_night(rt.settings, rt.state.nights[-1]))[:MAX_STATE] if rt.state.nights else None
 
@@ -63,8 +86,9 @@ def _summary_attrs(rt: Runtime, _z) -> dict:
     if not (p := _plan(rt)):
         n = rt.state.night
         last = {"night": n.night.isoformat(), "trace": n.trace.compact()} if n.night else {}
-        return {"plan": False, **pause} | last
-    return {"plan": True, **pause, "as_of": p.at.isoformat(timespec="minutes"), "night": p.summary.night.isoformat(),
+        return {"plan": False, **pause} | last | _window_attr(rt)
+    return _window_attr(rt) | {
+        "plan": True, **pause, "as_of": p.at.isoformat(timespec="minutes"), "night": p.summary.night.isoformat(),
             "cost": round(p.cost, 2), "assumes": "calm, the tank as reckoned now",
             "zones": report.zone_rows(rt.settings, p.summary), "trace": p.summary.trace.compact()}
 
@@ -138,6 +162,8 @@ SPECS: dict[str, Spec] = {
     "tank": Spec(_tank, _tank_attrs, unit=UnitOfVolume.LITERS, device_class=SensorDeviceClass.VOLUME_STORAGE,
                  state_class=SensorStateClass.MEASUREMENT, precision=0),
     "last_night": Spec(_last_night, _last_night_attrs),
+    "window_start": Spec(_window_edge("start"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
+    "window_end": Spec(_window_edge("end"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
 }
 
 

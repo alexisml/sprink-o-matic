@@ -224,11 +224,75 @@ class Waits:
         return self.soak_min, f"the {self.soak_min:g}-min minimum"
 
 
+SUN_EVENTS = ("sunrise", "sunset")
+EDGE_OFFSET_MOST_MIN = 720
+
+
+@dataclass(frozen=True)
+class Edge:
+    """One edge of the watering window (F-220): a clock time (`at`) or a sun event (`sun`), plus a signed
+    offset in minutes. An edge given in the settings is whole: what it leaves out is empty, not a default."""
+
+    at: dt.time | None = None
+    sun: str | None = None                   # "sunrise" or "sunset"
+    offset_min: float = 0.0
+
+    def edge_errors(self, path: str) -> list[str]:
+        errors = []
+        if (self.at is None) == (self.sun is None):
+            errors.append(f"{path}: exactly one of a clock time (at) and a sun event (sun)")
+        if self.sun is not None and self.sun not in SUN_EVENTS:
+            errors.append(f"{path}.sun: sunrise or sunset")
+        if not -EDGE_OFFSET_MOST_MIN <= self.offset_min <= EDGE_OFFSET_MOST_MIN:
+            errors.append(f"{path}.offset_min: between -{EDGE_OFFSET_MOST_MIN} and {EDGE_OFFSET_MOST_MIN} min")
+        return errors
+
+
+@dataclass(frozen=True)
+class WindowStart(Edge):
+    earliest: dt.time | None = None          # the start is never before this clock time
+
+
+@dataclass(frozen=True)
+class WindowEnd(Edge):
+    latest: dt.time | None = None            # the end is never after this clock time
+
+
 @dataclass(frozen=True)
 class Window:
-    start: dt.time = dt.time(0, 5)
-    latest_end: dt.time = dt.time(7, 0)
-    before_sunrise_min: float = 15.0
+    """When watering may happen (F-220, D-25, D-40). The defaults are the window of 2026.12.0: from 00:05
+    to 15 minutes before sunrise, never after 07:00."""
+
+    start: WindowStart = WindowStart(at=dt.time(0, 5))
+    end: WindowEnd = WindowEnd(sun="sunrise", offset_min=-15.0, latest=dt.time(7, 0))
+
+    def form_errors(self) -> list[str]:
+        return self.start.edge_errors("window.start") + self.end.edge_errors("window.end")
+
+
+OLD_WINDOW_KEYS = ("latest_end", "before_sunrise_min")
+
+
+def upgrade(data: dict) -> dict:
+    """Settings as stored by any version, in today's shape (a copy when it changes anything):
+    - a window edge given as "HH:MM" is short for {at: "HH:MM"};
+    - the window of 2026.12.0 (`start` a clock time, `latest_end`, `before_sunrise_min`) becomes
+      start {at: start} and end {sun: sunrise, offset_min: -before_sunrise_min, latest: latest_end},
+      the same window (F-220's migration, done when the settings are read)."""
+    window = data.get("window")
+    if not isinstance(window, dict):
+        return data
+    w = dict(window)
+    old = {k: w.pop(k) for k in OLD_WINDOW_KEYS if k in w}
+    if old and "end" not in w:
+        d = Window().end
+        w["end"] = {"sun": "sunrise",
+                    "offset_min": -float(old.get("before_sunrise_min", -d.offset_min)),
+                    "latest": old.get("latest_end", d.latest.isoformat())}
+    for k in ("start", "end"):
+        if isinstance(w.get(k), (str, dt.time)):
+            w[k] = {"at": w[k]}
+    return data if w == window else {**data, "window": w}
 
 
 def per_m2(litres: float, area_m2: float) -> float | None:
@@ -281,12 +345,12 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Settings":
-        return codec.load(cls, data)
+        return codec.load(cls, upgrade(data))
 
     def form_errors(self) -> list[str]:
         """What the settings form refuses, though stored settings with it still load (an install that
         saved it before the check existed must keep working: the core treats it safely)."""
-        errors = [] if self.zones else ["zones: at least one zone"]
+        errors = ([] if self.zones else ["zones: at least one zone"]) + self.window.form_errors()
         errors += [f"zones.{z.key}.area_m2: must be above 0 m²" for z in self.zones if z.area_m2 <= 0]
         return errors + [f"zones.{z.key}.estimate_lpm: must be above 0 L/min" for z in self.zones
                          if z.estimate_lpm is not None and z.estimate_lpm <= 0]

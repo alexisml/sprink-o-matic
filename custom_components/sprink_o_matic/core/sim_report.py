@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, fields
 
 from . import budget, rain, sim
 from . import fields as F
+from . import night as night_mod
 from . import state as S
 from .budget import Run
 from .messages import Join, Message
@@ -163,13 +164,13 @@ def replayable(entities: dict) -> None:
 
 
 def inputs(hours: list[S.Hour], gusts: dict[dt.datetime, float], winds: dict[dt.datetime, tuple[float, float]], *,
-           entities: dict, request: Request, sunrise: dict[dt.date, dt.datetime]) -> tuple[sim.Inputs, str]:
+           entities: dict, request: Request, sun: dict[dt.date, night_mod.Sun]) -> tuple[sim.Inputs, str]:
     """A run's inputs from what the recorder gave, and how the gust was taken ('recorded': the gust entity's
     hourly maximum; 'estimated': the hour's mean wind, C-4). The raining flag counts as set when the install
     has one (D-35); the forecast is none or perfect (S-4)."""
     forecast = sim.perfect_forecast(hours) if request.forecast == "perfect" else sim.no_forecast
     return (sim.Inputs(hours=tuple(hours), minute=sim.minutes_from_hours(hours, gusts, winds), forecast=forecast,
-                       sunrise=sunrise.get, raining_set=bool(entities.get("raining"))),
+                       sun=lambda d: sun.get(d, night_mod.Sun()), raining_set=bool(entities.get("raining"))),
             "recorded" if gusts else "estimated")
 
 
