@@ -96,7 +96,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** HA language
 - **Shows in:** logbook (name "Sprink-O-Matic")
-- **Tests:** `core/test_report.py::test_translations_match_the_english_table`, `::test_every_message_key_used_exists`, `::test_join_and_fallback`
+- **Tests:**
+  - `core/test_report.py::test_translations_match_the_english_table`, `::test_every_message_key_used_exists`, `::test_join_and_fallback`
+  - `ha/test_e2e_risks.py::test_the_nights_lines_are_in_spanish_when_home_assistant_is`
 
 ### F-094 Alerts
 - **Want:** I want one alert when weather data is missing.
@@ -127,7 +129,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none
 - **Shows in:** `sensor.sprink_o_matic_zone_deficit_<zone>`, `_zone_water_<zone>`, `_month_cost`, `_year_cost`, `_budget_left`, `_tank`
-- **Tests:** `ha/test_integration.py::test_entities_land_off_with_english_ids`
+- **Tests:**
+  - `ha/test_integration.py::test_entities_land_off_with_english_ids`
+  - `ha/test_e2e_risks.py::test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank`
 
 ### F-097 Entity ids and names
 - **Want:** I want entity ids that never change with the language, and names in my language.

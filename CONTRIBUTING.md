@@ -43,6 +43,8 @@ Whole nights and runs of nights are tested end to end in `tests/ha/test_e2e.py`.
 
 Each part is a value or a function of the time, so a scenario sets only what it is about. The `world` fixture gives an uninstalled world (`await world.install(options)`), and `house` gives one installed in Dry run at 23:00, before a night.
 
+`install` also takes what a house may differ in: `limit=` the controller's run limit (`None`: it never reports one), `tank_full=False` (Tank full never pressed), `language=` Home Assistant's language. `world.go_live(disobeys)` offers Live for one test, with a stand-in for the valve driver, which isn't built yet: each valve opens for the asked minutes and the controller's timer closes it, unless `disobeys` says that zone's valve ignores `"open"` or `"close"`. `tests/ha/test_e2e_risks.py` uses these for the behaviours with the most at stake (valves, soak, tank, window end, money, language).
+
 `world.restart(down_min)` restarts Home Assistant with a time down. `world.sim_inputs()` gives the same world to the simulator. `tests/ha/test_golden.py` uses it to check that a night through Home Assistant and through `core/sim` gives the same passes. If you change the order of the day or what the HA layer reads, that test tells you whether the simulator still follows.
 
 ---

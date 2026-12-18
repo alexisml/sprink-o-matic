@@ -18,6 +18,17 @@ from .budget import Run
 from .messages import Message
 from .model import Settings
 
+DAYS_MAX = 400               # the ledger's span (C-3)
+TRACES_DAYS_MAX = 3          # night traces only for short runs: 400 days of them are about 4 MB
+
+
+class Refused(ValueError):
+    """A request the simulator won't run: `key` names the reason (a translation key), with its words."""
+
+    def __init__(self, key: str, **placeholders: typing.Any) -> None:
+        super().__init__(key)
+        self.key, self.placeholders = key, {k: str(v) for k, v in placeholders.items()}
+
 
 @dataclass(frozen=True)
 class Request:
@@ -98,6 +109,25 @@ class Report:
 
 
 # ---- settings overrides ---------------------------------------------------------------------
+
+def request(data: typing.Mapping[str, typing.Any], today: dt.date, care: str) -> Request:
+    """The action's fields as a request: by default the 30 days that end yesterday, at the current care.
+    Refused: no days or more than DAYS_MAX, a day from `today` on, traces over more than TRACES_DAYS_MAX."""
+    days = int(data.get("days", 30))
+    start = data.get("start") or today - dt.timedelta(days=days)
+    if isinstance(start, str):
+        start = dt.date.fromisoformat(start)
+    if not 1 <= days <= DAYS_MAX:
+        raise Refused("sim_days", max=DAYS_MAX)
+    if (last := start + dt.timedelta(days=days - 1)) >= today:
+        raise Refused("sim_future", last=last, today=today)
+    traces = bool(data.get("traces", False))
+    if traces and days > TRACES_DAYS_MAX:
+        raise Refused("sim_traces", max=TRACES_DAYS_MAX)
+    return Request(start=start, days=days, settings=F.copy(dict(data.get("settings") or {})),
+                   care=data.get("care") or care, accounting=sim.Accounting(data.get("accounting", "as_if_watered")),
+                   forecast=data.get("forecast", "none"), traces=traces)
+
 
 def changed(base: dict, paths: dict[str, typing.Any]) -> tuple[str, ...]:
     """The override paths whose value differs from `base`'s, as the settings table parses them (fields.py);

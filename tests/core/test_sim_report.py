@@ -1,4 +1,5 @@
 """The simulator's report: what a run says, as plain data for the action, the sensor and the panel."""
+import copy
 import dataclasses
 import datetime as dt
 import json
@@ -6,6 +7,9 @@ import json
 import pytest
 from sprink_o_matic.core import budget, codec, messages, sim, sim_report, tariff
 from sprink_o_matic.core.budget import Run
+from sprink_o_matic.core.model import Settings
+
+from tests.conftest import GENERIC
 
 from .test_sim import FIRST, TZ, run, weather
 
@@ -144,3 +148,58 @@ def test_every_note_reads_in_both_languages(settings):
     rep = sim_report.build(run(settings, FIRST, 1), request(days=1), settings=settings, as_of=AS_OF)
     said = [messages.render(m) for m in sim_report.note_messages(rep)]
     assert len(said) == len(rep.notes) and f"from {FIRST - dt.timedelta(days=30)}" in " ".join(said)
+
+
+TODAY = dt.date(2027, 3, 10)
+
+
+def test_a_request_defaults_to_the_last_30_days_ending_yesterday():
+    r = sim_report.request({}, TODAY, "normal")
+    assert (r.start, r.days, r.care, r.accounting, r.forecast, r.traces, r.settings) == \
+        (TODAY - dt.timedelta(days=30), 30, "normal", sim.Accounting.AS_IF_WATERED, "none", False, {})
+    r = sim_report.request({"start": "2027-03-06", "days": 3, "traces": True, "care": "tight",
+                            "accounting": "dry_run", "settings": {"budget.summer": 1}}, TODAY, "normal")
+    assert (r.start, r.days, r.traces, r.care, r.accounting, r.settings) == \
+        (dt.date(2027, 3, 6), 3, True, "tight", sim.Accounting.DRY_RUN, {"budget.summer": 1})
+
+
+@pytest.mark.parametrize(("data", "key", "says"), [
+    ({"days": 0}, "sim_days", {"max": "400"}),
+    ({"days": sim_report.DAYS_MAX + 1}, "sim_days", {"max": "400"}),
+    ({"start": "2027-03-06", "days": 5}, "sim_future", {"last": "2027-03-10", "today": "2027-03-10"}),
+    ({"start": "2027-03-12", "days": 1}, "sim_future", {"last": "2027-03-12", "today": "2027-03-10"}),
+    ({"days": sim_report.TRACES_DAYS_MAX + 1, "traces": True}, "sim_traces", {"max": "3"}),
+])
+def test_a_request_out_of_bounds_is_refused_by_name(data, key, says):
+    with pytest.raises(sim_report.Refused) as err:
+        sim_report.request(data, TODAY, "normal")
+    assert (err.value.key, err.value.placeholders) == (key, says)
+
+
+def test_the_longest_request_and_the_last_day_are_accepted():
+    assert sim_report.request({"days": sim_report.DAYS_MAX}, TODAY, "normal").days == 400
+    assert sim_report.request({"start": "2027-03-06", "days": 4}, TODAY, "normal").days == 4      # to yesterday
+    assert sim_report.request({"days": 3, "traces": True}, TODAY, "normal").traces
+
+
+def test_rest_nights_by_zone_flow_through_the_replay_and_its_counts():
+    """D-37/D-50: rest nights set per zone (the lawn rests 3, the verge none, the general 1) reach the replay's
+    nights: after each watering the lawn shows `watered_last_night` then `resting`, the verge may water the
+    next night. The report's rows say so, and its counts add up from the rows."""
+    data = copy.deepcopy(GENERIC)
+    data["waits"]["rest_nights"] = 1
+    data["zones"][0]["rest_nights"], data["zones"][1]["rest_nights"] = 3, 0
+    s = Settings.from_dict(data)
+    s = dataclasses.replace(s, tank=dataclasses.replace(s.tank, float_band_l=250, fill_lpm=40))
+    rep = sim_report.build(run(s, FIRST, 12), request(days=12), settings=s, as_of=AS_OF)
+    lawn = [r.verdicts["lawn"] for r in rep.days]
+    verge = [r.verdicts["verge"] for r in rep.days]
+    for i in (i for i, v in enumerate(lawn) if v == "water"):
+        assert lawn[i + 1:i + 4] == ["watered_last_night", "resting", "resting"][:len(lawn) - i - 1]
+    assert lawn.count("resting") >= 2
+    assert any(a == b == "water" for a, b in zip(verge, verge[1:], strict=False))    # no rest for the verge
+    assert "resting" not in verge and "watered_last_night" not in verge
+    assert rep.totals.nights_watered == sum(1 for r in rep.days if sum(r.litres.values()) > 0)
+    assert rep.totals.litres == {z: pytest.approx(sum(r.litres.get(z, 0.0) for r in rep.days))
+                                 for z in ("lawn", "verge")}
+    assert rep.totals.days_past_due == {z: sum(z in r.past_due for r in rep.days) for z in ("lawn", "verge")}

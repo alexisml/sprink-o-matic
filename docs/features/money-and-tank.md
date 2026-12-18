@@ -23,6 +23,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Tests:**
   - `core/test_budget.py::test_billing_month_calendar`, `::test_billing_month_from_a_reading_day`, `::test_reading_day_must_exist_every_month`, `::test_ceiling_by_season`, `::test_month_allowance_is_the_tariff_edge_under_the_margin`, `::test_spent_is_irrigations_extra`, `::test_twelve_months_can_be_the_limit`, `::test_only_the_last_eleven_closed_months_count`, `::test_mains_meter_plans_against_at_least_the_usual_house`
   - `core/test_state.py::test_new_day_closes_the_billing_month`
+  - `ha/test_e2e_risks.py::test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank`
 
 ### F-061 Tariff
 - **Want:** I want water priced the way the utility bills it.
@@ -142,6 +143,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Tests:**
   - `core/test_tank.py::test_never_seen_full_is_empty`, `::test_available_leaves_reserve_and_house_draw`, `::test_irrigation_only_tank`, `::test_book_and_inflow`
   - `core/test_state.py` (tank_full)
+  - `ha/test_e2e_risks.py::test_a_tank_never_seen_full_without_a_refill_is_empty_and_waters_nothing`
 
 ### F-071 Assumed float refill
 - **Want:** I want the tank's float refill assumed when no meter sees it.
@@ -152,7 +154,10 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** `tank.float_band_l` none, `tank.fill_lpm` none
 - **Shows in:** tank attribute `filling`
-- **Tests:** `core/test_tank.py::test_assumed_fill_follows_the_float`, `::test_no_assumption_without_its_settings`
+- **Tests:**
+  - `core/test_tank.py::test_assumed_fill_follows_the_float`, `::test_no_assumption_without_its_settings`
+  - `ha/test_e2e_risks.py::test_a_new_install_with_a_refill_rate_starts_full`
+  - `ha/test_e2e_risks.py::test_a_tank_never_seen_full_without_a_refill_is_empty_and_waters_nothing`
 
 ### F-072 Dry run's own tank
 - **Want:** I want a dry run to show what the tank would have done, without changing the real count.
