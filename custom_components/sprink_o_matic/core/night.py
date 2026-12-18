@@ -33,6 +33,8 @@ from .water import Flow, usable
 OPEN_TIMEOUT = dt.timedelta(minutes=2)   # a valve that hasn't reported open by then didn't open
 CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is closed by us
 WINDOW_MARGIN_MIN = 2                    # a watering must end this long before the window does
+WIND_MEAN_MIN = 10                       # the wind wait looks at a 10-minute mean
+LAST_RUN_TRUST_MIN = 2                   # the controller's 'last run' further off our own count: stale
 UNREACHABLE_WAIT_MIN = 15       # built in, not a setting (D-42): the owner gave one number
 OUTAGES_PER_NIGHT = 1           # a second outage stops the night (D-42)
 
@@ -244,6 +246,34 @@ def cut(state: NightState, now: dt.datetime, why: Stop = Stop.CUT, rule: str = "
         acts += booked
     state, more = _finish(state, why, now, rule, **inputs)
     return state, acts + more
+
+
+def wind_window(samples, now: dt.datetime) -> list[tuple[dt.datetime, float]]:
+    """The wind samples of the last WIND_MEAN_MIN minutes."""
+    return [(t, v) for t, v in samples if now - t < dt.timedelta(minutes=WIND_MEAN_MIN)]
+
+
+def wind_mean(samples) -> float | None:
+    """Their mean; None (unknown = windy) when there are none."""
+    return sum(v for _, v in samples) / len(samples) if samples else None
+
+
+def run_minutes(reported: float | None, elapsed: float) -> float:
+    """A valve run's minutes: the controller's 'last run minutes', unless it is absent or more than
+    LAST_RUN_TRUST_MIN off our own count of the valve's open time (then it is stale: ours)."""
+    return elapsed if reported is None or abs(reported - elapsed) > LAST_RUN_TRUST_MIN else reported
+
+
+def controller_down(read: dict[str, tuple[bool | None, ...]]) -> tuple[str, ...]:
+    """Which controller inputs say it can't be reached (F-050, D-42), from what each *set* input reads
+    (None: unknown, unavailable or missing; unset inputs are left out and count as fine):
+    'online' anything but on, or a fault sensor that can't be read. A fault sensor that is on is a
+    fault (a stop), not an outage."""
+    online = read.get("device_online")
+    down = (("device_online", online is not None and any(v is not True for v in online)),
+            ("valve_stuck", None in read.get("valve_stuck", ())),
+            ("daily_cap", None in read.get("daily_cap", ())))
+    return tuple(key for key, is_down in down if is_down)
 
 
 def _reach(state: NightState, snap: Snapshot) -> tuple[NightState, bool]:

@@ -146,6 +146,13 @@ def block_max_default(run_min: float) -> float:
     return min(max(BLOCK_MAX_DEFAULT_MIN, low), high)
 
 
+def block_max_to_store(controller_limit_min: float | None, run_min: float, final: bool) -> float | None:
+    """What the update step stores: the controller's value when it gives one; at the end of the wait
+    (`final`), the default; None meanwhile (keep waiting)."""
+    value = block_max_from_controller(controller_limit_min, run_min)
+    return block_max_default(run_min) if value is None and final else value
+
+
 def block_max_from_controller(controller_limit_min: float | None, run_min: float) -> float | None:
     """An install made before the run maximum keeps its passes: the controller's limit less a minute,
     as each pass was until now, at most the range's top. None while that limit can't give a valid

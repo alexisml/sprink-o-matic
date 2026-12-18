@@ -475,3 +475,37 @@ def test_a_flow_of_zero_or_less_drops_the_zone_and_never_divides_by_it(settings,
     flows = {**FLOWS, "lawn": Flow(lpm, Source.ESTIMATE)}
     _, acts = run(settings, begin({"lawn": 300}), flows=flows, minutes=5)
     assert of(acts, Open) == [] and summary(acts).trace.run[-2].check == "no_flow"
+
+
+
+@pytest.mark.parametrize(("read", "down"), [
+    ({}, ()),                                                                  # nothing set: fine
+    ({"device_online": (True,), "valve_stuck": (False,), "daily_cap": (False, False)}, ()),
+    ({"device_online": (False,)}, ("device_online",)),
+    ({"device_online": (None,)}, ("device_online",)),                          # unknown, unavailable, missing
+    ({"valve_stuck": (True,)}, ()),                                            # on is a fault, not an outage
+    ({"valve_stuck": (None,)}, ("valve_stuck",)),
+    ({"daily_cap": (False, None)}, ("daily_cap",)),
+    ({"daily_cap": ()}, ()),
+    ({"device_online": (None,), "valve_stuck": (None,), "daily_cap": (None,)},
+     ("device_online", "valve_stuck", "daily_cap")),
+])
+def test_what_says_the_controller_cant_be_reached(read, down):
+    """The rule, from what each set input reads (None = can't be read); unset inputs are left out."""
+    assert night.controller_down(read) == down
+
+
+def test_the_wind_mean_keeps_the_last_ten_minutes():
+    samples = [(START + i * MIN, float(i)) for i in range(15)]
+    now = START + 14 * MIN
+    kept = night.wind_window(samples, now)
+    assert [v for _, v in kept] == [5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0]
+    assert night.wind_mean(kept) == 9.5
+    assert night.wind_mean([]) is None
+
+
+@pytest.mark.parametrize(("reported", "elapsed", "booked"), [(12.0, 12.4, 12.0), (12.0, 15.0, 15.0),
+                                                              (None, 7.5, 7.5), (0.0, 0.0, 0.0)])
+def test_a_valve_run_takes_the_controllers_count_unless_it_is_stale(reported, elapsed, booked):
+    """The controller's 'last run minutes', unless it is absent or more than 2 minutes off our own count."""
+    assert night.run_minutes(reported, elapsed) == booked

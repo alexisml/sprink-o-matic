@@ -10,6 +10,7 @@ from custom_components.sprink_o_matic.core.model import (
     block_max_default,
     block_max_from_controller,
     block_max_range,
+    block_max_to_store,
 )
 from custom_components.sprink_o_matic.core.planner import _passes
 from tests.conftest import GENERIC
@@ -94,3 +95,11 @@ def test_an_install_with_no_shortest_run_still_loads():
 ])
 def test_pass_sizing_always_ends(ends_quickly, litres, lpm, per_pass, run_min, passes):
     assert _passes(litres, lpm, per_pass, run_min) == passes
+
+
+
+@pytest.mark.parametrize(("limit", "final", "stored"), [(20, False, 19), (None, False, None), (0, False, None),
+                                                          (None, True, 15), (0, True, 15), (20, True, 19)])
+def test_what_the_update_step_stores(limit, final, stored):
+    """None: keep waiting. At the end of the wait (final), the default."""
+    assert block_max_to_store(limit, run_min=3, final=final) == stored

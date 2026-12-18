@@ -20,8 +20,6 @@ from .core import state as S
 from .core import tank as tank_mod
 from .core.model import Settings
 
-WIND_MEAN_MIN = 10            # the wind wait looks at a 10-minute mean
-
 
 class Inputs:
     def __init__(self, hass: HomeAssistant, settings: Settings, entities: dict[str, Any]) -> None:
@@ -79,20 +77,17 @@ class Inputs:
     def _wind_mean(self, now: dt.datetime) -> float | None:
         if (v := self.number("wind", now=now)) is not None:
             self._wind.append((now, v))
-        while self._wind and now - self._wind[0][0] >= dt.timedelta(minutes=WIND_MEAN_MIN):
-            self._wind.popleft()
-        return sum(v for _, v in self._wind) / len(self._wind) if self._wind else None
+        self._wind = collections.deque(night_mod.wind_window(self._wind, now))
+        return night_mod.wind_mean(self._wind)
 
     def _controller_down(self) -> tuple[str, ...]:
-        """The set controller inputs saying it can't be reached: 'online' not on, or a fault sensor that
-        can't be read (missing, unknown, unavailable). Unset ones keep their fallback: fine (F-050, D-42)."""
-        caps = self.entities.get("daily_cap") or ()
-        down = (
-            ("device_online", bool(self.entities.get("device_online")) and self.on("device_online") is not True),
-            ("valve_stuck", bool(self.entities.get("valve_stuck")) and self.on("valve_stuck") is None),
-            ("daily_cap", any(self._state(e) is None for e in ([caps] if isinstance(caps, str) else caps))),
-        )
-        return tuple(key for key, is_down in down if is_down)
+        """What each set controller input reads (None: can't be read); the rule is the core's."""
+        read = {}
+        for key in ("device_online", "valve_stuck", "daily_cap"):
+            if ids := self.entities.get(key):
+                read[key] = tuple(None if (st := self._state(e)) is None else st.state == STATE_ON
+                                  for e in ([ids] if isinstance(ids, str) else ids))
+        return night_mod.controller_down(read)
 
     # ---- the forecast -------------------------------------------------------------------------
 

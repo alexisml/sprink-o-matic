@@ -27,11 +27,11 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from . import actuator, const
-from .core import budget, codec, input_table, messages, report, water
+from .core import alerts, budget, codec, input_table, messages, report, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
-from .core.model import Mode, Settings, block_max_default, block_max_from_controller
+from .core.model import Mode, Settings, block_max_to_store
 from .inputs import Inputs
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,9 +39,6 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 SAVE_DELAY_S = 10
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
-# a night stopped by the controller raises the alert until the next night begins (F-050, D-42)
-CONTROLLER_STOPS = frozenset({night_mod.Stop.DEVICE_UNREACHABLE, night_mod.Stop.VALVE_STUCK,
-                              night_mod.Stop.DAILY_CAP})
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
 
 
@@ -257,9 +254,7 @@ class Runtime:
 
         @callback
         def book(_now=None) -> None:
-            minutes = self.inputs.number("last_run_minutes", zone)
-            if minutes is None or abs(minutes - elapsed) > 2:      # stale or absent: our own count
-                minutes = elapsed
+            minutes = night_mod.run_minutes(self.inputs.number("last_run_minutes", zone), elapsed)
             if minutes > 0:
                 self.update(S.book(self.state, self.settings, zone, end, minutes, "manual"), now=True)
 
@@ -274,18 +269,9 @@ class Runtime:
         return messages.render(msg, self.table)
 
     def alert(self) -> str | None:
-        """The one alert, by priority, or None."""
-        if (stopped := self.state.night.stopped) in CONTROLLER_STOPS:
-            return self.text(Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")}))
-        if not self.state.rain_known:
-            return self.text(Message("alert.rain_unknown"))
-        if len(self.state.filled_hours) > 6:
-            return self.text(Message("alert.station_gaps", {"hours": len(self.state.filled_hours)}))
-        if not self._block_max_pending and self.settings.waits.cut_short_by(
-                limit := self.inputs.number("device_limit")):
-            return self.text(Message("alert.controller_limit", {
-                "limit": f"{limit:g}", "block_max": f"{self.settings.waits.block_max_min:g}"}))
-        return None
+        """The one alert, by priority (core/alerts.py), in HA's language, or None."""
+        msg = alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending)
+        return self.text(msg) if msg else None
 
     # ---- an install made before the run maximum (D-42, Q-95) ------------------------------------
 
@@ -319,11 +305,10 @@ class Runtime:
         settings = dict(entry.options["settings"])
         waits = dict(settings.get("waits") or {})
         if "block_max_min" not in waits:                 # present: the owner set it in the form meanwhile
-            run_min = self.settings.waits.run_min
-            value = block_max_from_controller(limit := self.inputs.number("device_limit"), run_min)
-            if value is None and not final:
+            limit = self.inputs.number("device_limit")
+            if (value := block_max_to_store(limit, self.settings.waits.run_min, final)) is None:
                 return False
-            waits["block_max_min"] = block_max_default(run_min) if value is None else value
+            waits["block_max_min"] = value
             _LOGGER.info("run maximum set to %g min (controller limit %s)", waits["block_max_min"], limit)
         settings["waits"] = waits
         self.hass.config_entries.async_update_entry(entry, options={**entry.options, "settings": settings},
