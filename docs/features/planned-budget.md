@@ -208,8 +208,24 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Want:** I want to see F-067's suggestion on the dashboard or in a notification.
 - **Note:** F-202 (decided) removes the shares this advice is about; see Q-13.
 
-### F-217 Simulator (placeholder)
-- **Want:** not written yet. Kept here so it has an id.
+### F-217 Simulator (proposed; engine built, not released)
+- **Want:** the owner's words: "the simulator, which should work in home assistant and use the same logic as everything else (then everything should be done unit testable, and you shall implement integration/e2e tests as well)".
+- **Status:** Proposed. The engine is built in the core (`core/sim.py`), not released and not reachable from Home Assistant yet. Running it from Home Assistant is the next part.
+- **Rules (built):**
+  - **One engine.** A simulated day calls the same core functions as the integration, in Home Assistant's order: the hourly balance at :12, the new day at 00:00:10, the window's start, and every minute at :30 the tank's minute and the night's step. No rule is written twice; what a night's actions change in the state (`state.apply_night`) is one function for both.
+  - **Inputs:** station hours (gaps allowed), the weather each minute of a night (wind mean, gust, raining), the forecast rain at each window's start, the sunrise of each night. The settings and tariff are the integration's own.
+  - **Per day:** the dryness of each zone at the day's end and whether it is at or past its due mark; the litres and cost of that night; the night's summary (verdicts, reasons, passes, waits, stop, trace); the day's input gaps (hours missing, ET0 filled from the normal, rain unknown, solar missing). Gaps are shown, never filled quietly: a missing solar value counts as darkness in the balance today (to be fixed in roadmap row 1), and the gap count shows where that happened.
+  - **Totals:** litres per zone, cost, days past the due mark per zone.
+  - **Clock:** wall-clock times as Home Assistant's time triggers: a time that doesn't exist that day (clocks jump forward) doesn't fire, a repeated one fires twice. So on a day whose clocks jump over the window's start, the integration doesn't water and nor does the simulator.
+- **Open (proposed answers, each in one place in `core/sim.py`):**
+  - S-1 accounting: a simulated night ends its passes by the clock, no valve, and books them as real so the dryness, memory and money follow as in Live (`Accounting.LIVE`); `Accounting.DRY_RUN` books as the integration's dry run does, to compare with a recorded dry-run night.
+  - S-2 gust: history rarely keeps gusts, and an unknown gust means "windy"; the hour's mean wind is used as both the 10-minute mean and the gust.
+  - S-3 raining now: an hour with measured rain counts as raining for every minute of it.
+  - S-4 forecast: Home Assistant keeps no past forecasts; a replay has none unless it asks for a perfect one (the rain that fell, through the integration's own 48-hour rule).
+  - S-5 start: a new install on the first day, in Dry run; the balance spins up over the 30 days before. A run can also start from a given state.
+  - S-6 the clock, as above.
+  - S-7 "past the due mark" is read at each day's end.
+- **Tests:** `core/test_sim.py` (water and money conserved, the run maximum and the window never exceeded, always ends, gaps per day, a skipped and a repeated hour, the year's turn, a year in about a second); `core/test_state.py::test_a_nights_actions_change_the_state_the_same_way_everywhere`.
 
 ### F-218 Other dose policies (parked)
 - **Want:** I want other ways to size waterings than "follow the deficit".
