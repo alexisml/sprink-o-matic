@@ -1,0 +1,175 @@
+# Sprink-O-Matic features: Money and the tank
+
+Part of [the feature list](../FEATURES.md), which has the index of every feature, the status legend and the roadmap.
+
+## Money
+
+### F-060 Monthly and yearly budget
+- **Want:** I want irrigation to cost no more than a set amount a month, and a set amount over 12 months.
+- **Rules:**
+  - The month follows the meter's reading day.
+  - Summer months have one ceiling and the rest another.
+  - It plans to the ceiling less a safety margin.
+  - When the 12-month total would pass its own ceiling (less the margin), then that becomes the month's limit.
+  - What irrigation costs is only what it adds to the bill on top of the house's own use.
+- **Status:** Shipped ≤ 0.3.0
+- **Settings:**
+  - `budget.summer`, `budget.winter`, `budget.year` (no default)
+  - `budget.margin` 0.15, `budget.summer_months` {11, 12, 1, 2, 3}, `budget.reading_day` 1, `budget.expected_house_m3` 10
+- **Shows in:**
+  - `sensor.sprink_o_matic_month_cost`, `_year_cost`, `_budget_left`
+  - trace `objectives`
+- **Tests:**
+  - `core/test_budget.py::test_billing_month_calendar`, `::test_billing_month_from_a_reading_day`, `::test_reading_day_must_exist_every_month`, `::test_ceiling_by_season`, `::test_month_allowance_is_the_tariff_edge_under_the_margin`, `::test_spent_is_irrigations_extra`, `::test_twelve_months_can_be_the_limit`, `::test_only_the_last_eleven_closed_months_count`, `::test_mains_meter_plans_against_at_least_the_usual_house`
+  - `core/test_state.py::test_new_day_closes_the_billing_month`
+
+### F-061 Tariff
+- **Want:** I want water priced the way the utility bills it.
+- **Rules:**
+  - The bill is a fixed charge, then flat steps, then per-m³ blocks.
+  - Optionally, once the month passes a set volume, every m³ above it is billed at the price of the block the total reached.
+- **Status:** Shipped ≤ 0.3.0
+- **Settings:** `tariff.fixed`, `tariff.flat`, `tariff.blocks`, `tariff.whole_block_from` (no defaults)
+- **Shows in:** costs everywhere
+- **Tests:** `core/test_balance_tariff.py` (tariff tests, 9)
+
+### F-062 Money shares between zones
+- **Want:** I want the month's money split between zones.
+- **Rules:**
+  - Each zone gets its share of the month's litres, as a ceiling.
+  - On an extreme dry spell, then the extreme shares apply.
+  - A paused zone's share goes to the others.
+  - A share not used tonight stays the zone's own.
+  - In the last 7 days of the month, the first zone may use what the others left.
+- **Status:** Shipped ≤ 0.3.0. **Removal decided** (D-27, F-202): one money pool for all zones; not built yet.
+- **Settings:** per zone `share` 0.5, `share_extreme` none
+- **Shows in:** `budget_left` attributes `shares`, `zone_litres`; trace `distribution`, `split`
+- **Tests:**
+  - `core/test_budget.py::test_shares_are_ceilings_in_litres`, `::test_extreme_and_paused_shares`, `::test_last_week_the_first_zone_takes_what_is_left`
+  - `core/test_planner.py::test_the_first_zone_spends_from_the_same_allowance`
+
+### F-063 Money pays a minimum dose
+- **Want:** I want no watering a zone's money can't pay for.
+- **Rules:**
+  - When what is left for a zone is less than one minimum dose, then it doesn't water.
+  - When it is less than the full dose, then the dose is cut to the money.
+- **Status:** Shipped ≤ 0.3.0
+- **Settings:** see F-060, F-062
+- **Shows in:** trace `money`, `size`; message `why.no_budget`
+- **Tests:** `core/test_planner.py::test_no_money`
+
+### F-064 Spacing out when money is tight (care)
+- **Want:** I want waterings spread out over the month when the money won't cover them all, never leaving a zone too dry.
+- **Rules:**
+  - Each night, it compares the waterings the rest of the month asks for with the waterings the zone's money pays.
+  - When the money pays fewer, then tonight's due mark is raised so they spread evenly, but never above the floor.
+  - At most one watering every other night is asked for (with D-37: one per `waits.rest_nights` + 1 nights).
+  - The care level sets how cautious it is:
+    - Strict assumes 20% more evaporation and ignores the forecast.
+    - Normal uses the forecast.
+    - Relaxed also counts normal rain, if monthly normals are set.
+    - No brakes never spaces out.
+    - YOLO drops money limits (F-065).
+- **Status:** Shipped ≤ 0.3.0
+- **Decided (D-39): one of three ways to make the month's money last, never on top of the nightly limit.** Making the month's money last is one selection by the user, `budget.spread` (F-200): `expected`, `calendar` or `pacing`. This feature is what `pacing` means:
+  - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the contingency ceiling and the controller's limits.
+  - Under `expected` or `calendar`, this rule does nothing; the nightly limit (F-200) does the spreading.
+  - **Why they never stack:** an offline replay found that the raised due mark and the nightly limit together brake twice: in a hot month they left part of the month's money unspent and the turf drier than either one alone.
+  - **Not `calendar`:** pacing decides *how often* a zone waters (it waits longer between proper waterings); `calendar` decides *how much* a night gives (thin waterings every night). They behave differently, so pacing is its own option.
+  - **Care levels** keep their meaning for the assumptions (Strict: +20% evaporation and no forecast; Normal: the forecast; Relaxed: also normal rain), under all three options. No brakes and YOLO: Q-88.
+- **Settings:** `budget.floor_mm` 18, `budget.rain_normal` none; care via `select.sprink_o_matic_budget_care` (Normal)
+- **Shows in:** trace `pace`, `spacing`; message `why.spaced_out`
+- **Tests:**
+  - `core/test_budget.py` pace tests (8)
+  - `core/test_planner.py::test_backing_off_spaces_waterings`
+
+### F-065 YOLO
+- **Want:** I want to be able to switch every money limit off.
+- **Rules:**
+  - When care is YOLO, then no money check, no spacing and no shares apply.
+  - Everything else (weather, tank, waits) still does.
+- **Status:** Shipped ≤ 0.3.0
+- **Settings:** care select
+- **Shows in:** `binary_sensor.sprink_o_matic_yolo`
+- **Tests:** `core/test_budget.py::test_yolo_lifts_every_money_limit`, `core/test_planner.py::test_yolo_waters_past_the_money`
+
+### F-066 Extreme dry spell
+- **Want:** I want a long dry spell noticed, so the zone I care most about is protected.
+- **Rules:**
+  - When the watched zone's deficit has been at or over the extreme mark for 5 days, then "extreme" turns on.
+  - After 3 days under it, it turns off.
+  - While on, extreme shares apply (F-062) and missing rain figures don't stop the watched zone (F-008).
+- **Status:** Shipped ≤ 0.3.0
+- **Changes with one pool (proposed, Q-53):** extreme shares go with the shares (F-202, decided). "Extreme" then keeps only its F-008 role, unless it is given a new one (for example a higher weight for the watched zone while it is on).
+- **Settings:** `extreme.mm` 15, `extreme.days_in` 5, `extreme.days_out` 3; per zone `watch_extreme` false (none set = the first zone)
+- **Shows in:** deficit attribute `extreme`; trace `weather.extreme`
+- **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`
+
+### F-067 Advice to pause a zone
+- **Want:** I want to be told when, in a dry spell, pausing the other zones would let the watched one get what it needs.
+- **Rules:**
+  - When it is extreme and the watched zone's money pays fewer waterings than asked, then it suggests pausing the others and says how many litres that frees.
+  - It never pauses a zone itself.
+- **Status:** Built, not wired. `planner.decide` returns it and `report.advice` words it, but the runtime drops it (`_advice` is unused). Its premise, the other zones' shares, goes with F-202 (decided); see Q-13.
+- **Settings:** none
+- **Shows in:** nothing yet (message `advice.pause`)
+- **Tests:** `core/test_planner.py::test_advice_to_pause_the_other_zone`
+
+### F-068 Plan cost
+- **Want:** I want to see what tonight's plan would add to the bill.
+- **Rules:**
+  - When there is a plan, then its cost is what its litres would add to this month's bill.
+- **Status:** Shipped 0.4.0
+- **Settings:** none
+- **Shows in:** summary attribute `cost`, text "~$ …"; trace `if_watered.cost`
+- **Tests:** `core/test_state.py::test_a_plan_is_the_next_night_simulated_and_saves_nothing`
+
+## Tank
+
+### F-070 Reckoned tank
+- **Want:** I want to know roughly how much water is in the tank without a level sensor.
+- **Rules:**
+  - When "Tank full" is pressed, then it counts as full.
+  - Every booked run takes its litres off.
+  - The house's assumed use since it was last full is taken off too.
+  - Never seen full counts as empty.
+- **Status:** Shipped ≤ 0.3.0
+- **Settings:** `tank.*`
+- **Shows in:**
+  - `sensor.sprink_o_matic_tank` (attributes `available`, `reserve`, `full_at`, `filling`, `assumed_refill`)
+  - `button.sprink_o_matic_tank_full`
+- **Tests:**
+  - `core/test_tank.py::test_never_seen_full_is_empty`, `::test_available_leaves_reserve_and_house_draw`, `::test_irrigation_only_tank`, `::test_book_and_inflow`
+  - `core/test_state.py` (tank_full)
+
+### F-071 Assumed float refill
+- **Want:** I want the tank's float refill assumed when no meter sees it.
+- **Rules:**
+  - When the tank is down by the float's band, then it starts refilling at the set rate until full.
+  - Without those two settings, it only refills by the button.
+  - A new install with a refill rate (and no supply meter) starts full.
+- **Status:** Shipped ≤ 0.3.0
+- **Settings:** `tank.float_band_l` none, `tank.fill_lpm` none
+- **Shows in:** tank attribute `filling`
+- **Tests:** `core/test_tank.py::test_assumed_fill_follows_the_float`, `::test_no_assumption_without_its_settings`
+
+### F-072 Dry run's own tank
+- **Want:** I want a dry run to show what the tank would have done, without changing the real count.
+- **Rules:**
+  - When a dry-run night begins, then it copies the real tank and draws on the copy.
+  - The real tank only sees real runs.
+- **Status:** Shipped 0.3.0
+- **Settings:** none
+- **Shows in:** trace `tank` inputs
+- **Tests:** `core/test_state.py::test_dry_run_runs_are_ledger_only`
+
+### F-073 Refills and flows from a supply meter
+- **Want:** I want a supply meter to tell when the tank refilled and what each zone really draws.
+- **Rules:**
+  - When the meter shows inflow at or over the refill rate for some minutes, then a refill has started. It ends at the first minute under the rate.
+  - When a refill ends after a cycle where only one zone ran, then that zone's flow is learned.
+  - When far more came in than was booked, then the cycle is suspicious.
+- **Status:** Built, not wired (B5, F-214)
+- **Settings:** `tank.refill_lpm` 12, `tank.refill_min_minutes` 5, `tank.pump_max_lpm` 80, `tank.flow_samples` 7; `supply_meter`
+- **Shows in:** nothing yet
+- **Tests:** `core/test_tank.py` (cycle and refill tests, 6); `core/test_water.py` (meter learning)

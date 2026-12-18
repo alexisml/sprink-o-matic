@@ -1,0 +1,292 @@
+# Sprink-O-Matic features, not shipped: inputs, probes, setup and supply
+
+Part of [the feature list](../FEATURES.md), which has the index of every feature, the status legend and the roadmap.
+
+Statuses, design E and the example zones are explained under [Proposed, decided and parked](../FEATURES.md#proposed-decided-and-parked-not-shipped).
+
+### F-216 Rename before public (dropped)
+- **Want:** I wanted a final public name before publishing.
+- **Dropped 2026-12-17:** the name Sprink-O-Matic and the domain `sprink_o_matic` stay.
+
+### F-221 Dryness from soil probes (decided in part, D-26, D-41)
+- **Want:** I want soil moisture probes in the ground (any probe that reports soil moisture as a percentage) to make the integration's own calculation better.
+- **Status:** Decided in part, not built. D-26: the own engine stays, and probes enhance it. D-41: one setting, probe trust, default 80%. The details below that are not the owner's words are proposals, marked so.
+
+#### What exists today (2026.12.0)
+- **One soil sensor per zone, as a gate only (F-006).**
+  - The zone step has an optional `soil` entity (`const.ZONE_INPUTS`): one entity, not several.
+  - Per zone, `wet_mark` (%, default none) is the reading at or above which the zone is "still wet".
+  - The reading is taken at the window's start and for each plan (`runtime.async_outlook`), as a plain number, with no unit or age check. Unavailable or non-numeric reads as "no reading", and the check passes.
+  - The planner's `soil` check stops the zone with `soil_wet` (`planner._zone`). The reading never changes the deficit, the dose or anything else.
+- **Tests:** only `core/test_planner.py::test_skips` (a reading of 55 over a mark of 50). No HA-side test reads a soil entity.
+- **The deficit comes only from the own balance:**
+  - The balance is `deficit += ET0 × kc − rain − watering`, hourly (`balance.hour`, `balance.credit`, `state.hours`), kept in `State.deficits`.
+  - Positive means mm short of full. It is clamped to [−`surplus_mm`, `cap_mm`].
+  - Everything downstream reads it: the planner's checks, the dose, the dry-spell count and the deficit sensors.
+- **What the balance does not have:**
+  - It has no measure of how much rain or watering actually reached the roots. Every mm counts fully.
+  - Nothing tunes `kc`.
+- Smart Irrigation is used only as a test oracle (D-02).
+
+#### Decided: one setting, probe trust (D-41)
+- **The owner's words:** "I think you should trust the sensors 80% and 20% the rain things. But will this be configurable? Looks cumbersome", then: "yes, one setting, probe trust 80%".
+- **The rule:** whenever a zone has usable probe readings,
+
+  `dryness used = trust × what the probes say + (1 − trust) × the own balance`
+
+  and the own balance alone otherwise.
+- **The setting:** `probes.trust`, 0–100 %, default **80**. One setting for the installation, shown in the options and as `number.sprink_o_matic_probe_trust`.
+  - **0 %** = observe only: the probes are read, converted and shown next to the balance; nothing they say is used. There is no separate observe-only stage or mode: it is trust at 0, raised when the owner likes what he sees.
+  - **100 %** = the probes alone, whenever they are usable.
+- **Why the balance keeps a share:** a probe sees one spot; the balance covers the whole zone and catches a probe gone wrong.
+- **Everything else is built in, not a setting** (below): how a probe's reading becomes mm, which readings are usable, several probes, telling the user when something is off.
+
+#### How the blend works over time (proposed)
+- **The own balance runs on its own, exactly as today,** and is never corrected by the probes. Rain, evaporation and waterings go into it once, as now.
+- **The blend is made where the dryness is read,** not stored: at the window's start, for each plan, and each hour for the sensor, the used dryness is worked out afresh from the balance at that moment and the probes' current value.
+- **Why not blend into the balance once a day** (the state itself, as the earlier "nudge" design did):
+  - Each day's blend would feed the next day's balance, so the balance would soon be the probe's copy: after a few days its own share would be far under 20%, and it could no longer catch a probe gone wrong. The owner's 80/20 would not hold.
+  - The used value would depend on when the blend last ran, not only on the two estimates now.
+- **No double counting:** the used dryness is a weighted average of two estimates of the same thing, not a sum. A watering is credited once, to the balance; the probe sees the same water in the soil. Both estimates fall, and so does their average.
+- **The cost:** the balance alone can drift (a rain gauge under a tree, missed rain). That error now weighs only (1 − trust) of the used value, and the trace and the sensor show both values side by side.
+- **Everything downstream reads the used dryness:** due marks, the join rule, the dose, the water-filling, the dry-spell count (F-066), the plan. Money, the tank and the limits apply to it as to any other dryness. A probe never waters a zone by itself.
+
+#### From a probe reading to mm: two reference points
+A probe reports a percentage (θ) on its own scale. Each probe needs **two reference points**, and this can't be left out:
+- **Soaked** (`soaked_pct`): its reading when the soil is full, a day after a soaking. This is 0 mm of dryness.
+- **Dry** (`dry_pct`): its reading when the zone has dried to its due mark. This is `due_mm` of dryness.
+- **Conversion:** `probe_mm = due_mm × (soaked_pct − θ) / (soaked_pct − dry_pct)`, never below 0 (wetter than soaked is drainage, not storage). Readings drier than `dry_pct` are extrapolated on the same line, up to the balance's cap.
+- **Learned automatically,** or typed in:
+  - `soaked_pct`: the settled reading (at least 12 h later, no rain or watering since) after the first heavy rain (more than 20 mm) or a watering that fills the zone; updated with later soakings (the median of the last 5).
+  - `dry_pct`: the reading on the dry days after that soaking, when the balance's dryness since the soaking reaches the zone's due mark, with no rain or watering in between.
+  - Typed values win until the owner clears them.
+- **Until a probe has both points,** it is shown with its reading but not counted, and the sensor says "learning". So a fresh install counts nothing from a probe until a soaking and the dry days after have happened.
+- Each probe has its own two points, because two probes in one lawn rarely read alike.
+
+#### Built in (not settings; starting values, to be checked at trust 0)
+- **Usable reading:** younger than 180 min (from its last report); not stuck (unchanged for 24 h while the balance moved more than 3 mm, or exactly 0 or 100); not a spike (more than 10 points in one step with no rain or watering); not on a low battery, when the probe's integration exposes one. The value used is the median of the probe's readings over the last hour.
+- **Several probes in a zone:** each converted with its own points, then the **median** of the usable ones (two: their mean).
+- **A silent, stale or dead probe** is left out; with none left the zone runs on the balance alone. After 24 h without a usable probe, the user is told (alert `alert.probes_lost`).
+- **Probe and balance far apart:** more than 8 mm for 3 days in a row tells the user (`alert.probe_disagrees`, naming the zone and both values). **Nothing stops**: the trust stands until the owner changes it.
+- **Nothing jumps** when probes come back: the used value moves to the blend at once, which is the decided rule.
+
+#### How the earlier modes map (proposed)
+| Earlier mode | Now |
+|---|---|
+| `model` | trust 0, or no probes set |
+| `enhance` | any trust above 0 |
+| `gate` | kept as shipped: F-006's optional `wet_mark` skips a zone that is still wet, on the raw reading, whatever the trust. It is a shipped feature and costs nothing. |
+| `external` (another integration's water-balance sensor) | proposed: treated like a probe already in mm, with no reference points, weighed by the same trust (Q-37) |
+
+#### Where it shows
+- **Deficit sensor** (`sensor.sprink_o_matic_zone_deficit_<zone>`): the state is the dryness used. Attributes:
+  - `model_mm`: the own balance;
+  - `probe_mm`: the probes' value (none when not usable or not calibrated);
+  - `trust`: the setting, and `trust_used`: what was applied (0 when no usable probe);
+  - `probes`: each probe's reading, age, mm, `soaked_pct`, `dry_pct`, and "used", "learning" or why not.
+- **Trace:** a `dryness` step per zone, before `deficit`: each probe, the median, the balance, the trust, the used value, and why a probe wasn't counted.
+- **Messages:** `alert.probes_lost`, `alert.probe_disagrees`, `log.probe_point_learned` (a reference point learned or updated).
+
+#### Effects elsewhere
+- **"Rain totals unknown" (F-008):** still applies: the balance needs rain, at any trust below 100%. At 100% with usable probes, Q-90.
+- **Dry run:** paper waterings are credited to the balance only; the probe shows the soil still dry, which is the truth, and the used value is between the two. Paper waterings are never used to learn a reference point.
+- **Budget versus need (F-228) and the simulator (F-217):** they replay the balance alone; probe history is shown beside it when the recorder has it (it needs a state class on the probe entity: the options flow warns, doesn't require).
+
+#### Settings
+```yaml
+probes:
+  trust: 80                  # %, 0 = observe only, 100 = probes alone
+zones:
+  - key: lawn
+    probes:
+      - sensor: sensor.lawn_moisture_1
+        battery: binary_sensor.lawn_moisture_1_battery   # optional
+        soaked_pct: 42       # optional; learned from the first soaking
+        dry_pct: 28          # optional; learned from the dry days after
+    wet_mark: null           # F-006, unchanged
+```
+
+#### Rejected: the earlier, more elaborate design
+- **What it was:** per-zone modes (`model`, `gate`, `enhance`, `external`); daily resets to full and nudges with a gain and a daily limit; a confidence from calibration, agreement and freshness; a disagreement stop; learning `mm_per_point`, `kc` and a `rain_factor` with "apply suggestions"; placement offsets; an observe-only phase before any correction; about a dozen settings and thirteen open questions (Q-27–Q-39).
+- **Why rejected:** the owner's word, "cumbersome". One weight he understands replaces the gain, the limits, the confidence and the stop; trust 0 replaces the observe-only phase. Tuning `kc` and `rain_factor` from probes is dropped for now; it could come back as its own feature.
+
+#### Size (estimate)
+- **Code:** about 260 lines: a pure `core/dryness.py` (reading, checks, median, conversion, blend, ~110); learning the two points (~60); HA reads with ages, the trust number and the options (~50); trace and sensor attributes (~40).
+- **Tests:** about 20: the blend at 0, 80 and 100%; no double counting after a watering; a probe without both points not counted; learning soaked and dry from a synthetic soaking and dry-down; typed points win; median of three; stale, stuck, spike and battery; the two alerts, and that disagreement stops nothing; the dry run never learning; the external sensor as a probe in mm.
+- **Decisions:** DESIGN.md D-26 and D-41 (decided); Q-37 and Q-90 open.
+
+### F-222 The site defaults to Home Assistant's home location (decided, D-42)
+- **Want:** I want the garden's location filled in from Home Assistant's own home location when I leave it empty.
+- **Today (2026.12.0):**
+  - `site.latitude` and `site.longitude` are required in the settings, with no default. `site.elevation_m` defaults to 0, not to Home Assistant's elevation.
+  - The time zone already comes from Home Assistant (`hass.config.time_zone`).
+  - Sunrise for the window already comes from Home Assistant's home location (`runtime.window`, `get_astral_event_date`), not from `site`.
+  - So one install can use two locations, the site's for evaporation and Home Assistant's for sunrise, and nothing warns when they differ.
+- **Rules:**
+  - When `site` (or any of its values) is left out, then it is taken from Home Assistant's home location: latitude, longitude and elevation.
+  - When `site` is given, then it is used for evaporation, as today.
+  - When a given `site` is more than about 10 km from Home Assistant's home location, then the settings step says so, without refusing (sunrise still comes from Home Assistant).
+  - When Home Assistant's elevation is unset (0) and there is no pressure sensor, then nothing changes: pressure from 0 m, as today.
+  - The options flow shows the values in use, and where they came from.
+  - The manual's example leaves `site` out.
+- **Settings:** `site` becomes optional; each of `latitude`, `longitude` and `elevation_m` defaults to Home Assistant's.
+- **Shows in:** the trace's `balance` step gives the site used and its source; the options form shows it.
+- **Size (estimate):** about 30 lines; 5 tests (empty site, partial site, given site, the distance warning, the dump showing the source).
+- **Decided (D-42):** Q-40 accepted as proposed: `site` stays an optional override, defaulting to Home Assistant's home location. Not built.
+
+### F-223 Every input says whether it is needed, and what happens without it (decided in part, D-42)
+- **Want:** I want each input field to say whether it is required, and, if it is optional, what Sprink-O-Matic does without it.
+- **Today (2026.12.0):**
+  - The Inputs step marks five fields required (temperature, humidity, wind, gust, solar) and every zone's valve. Every other field is optional, with no help text: the form shows only the field names.
+  - Two optional fields are needed in practice:
+    - Without a rain sensor (daily total or rate), every hour is "rain unknown": the alert turns on and every zone is skipped "rain unknown", every night.
+    - Without the controller's run limit, a night waits "controller limit unknown" until the window closes, and never waters.
+  - Only the manual says this (setup step 2, troubleshooting).
+- **Rules:**
+  - When the form shows an input, then the field's help text says what it is for, and for an optional field what happens without it (the "If not provided" column of F-224's table).
+  - **Rain (decided, D-42, changing Q-41):** "Rain sensor or forecast". When neither a rain sensor (daily total or rate) nor a weather entity is set, then the Inputs step refuses with "set a rain sensor, or a weather service for rain".
+  - **The run limit (decided, D-42, changing Q-42):** not needed and not refused. Runs are bounded by the integration's own block maximum (F-204). `device_limit` stays optional, information only. Proposed help text: "Your controller's own per-run limit, if it has one. Set it at least 1 minute above the block maximum; it is used only to warn you."
+  - When an input is saved, then its entity must exist, and a sensor read through the recorder (temperature, humidity, wind, solar, pressure, rain) must have a state class, or the step warns "this sensor keeps no hourly statistics; the balance can't read it".
+- **Rain from the forecast (proposed with D-42):**
+  - **The order:** a rain sensor when one is set; the weather entity only when there is none. One source at a time, never mixed (Q-92). The weather entity is the same input that already gives the rain ahead (F-200).
+  - **What it is:** Home Assistant's weather entities give no rain that fell, only forecasts. So once an hour the integration asks the entity for its hourly forecast (`weather.get_forecasts`, as `inputs.rain_ahead` does) and keeps the amount for the hour just ending as that hour's rain (Q-91). The recorder keeps no such history, so the integration keeps its own hourly record, as long as the balance looks back.
+  - **Its quality:** a forecast's rain is a model's estimate for an area, not a measurement in the garden. It misses local showers and counts some that never fell, most in summer storms. The balance, and anything that reads it, is less sure. Soil probes (F-221) help most here.
+  - **Gaps:** an hour whose forecast can't be read, or missed while Home Assistant was down, is a rain gap (F-008), the same as a gauge's. Past hours can't be fetched later.
+  - **Raining now:** the forecast doesn't make a night wait; the rain ahead already holds zones (F-200). A "raining" flag, if one is set, counts alone, as D-35 says for a flag without a measured input (Q-94).
+  - **Said where:** the Inputs step's help text says a rain gauge is better, and that without one the weather entity is used; the trace's `balance` and `rain_known` steps give `rain_source` (`gauge` or `forecast`); the summary sensor has a `rain_source` attribute; the manual's setup page says the same.
+- **Shows in:** the Inputs and Zone steps' help texts (`data_description` in `strings.json` and the translations); trace and summary `rain_source`.
+- **Size (estimate):** about 40 lines and three translated help-text tables, plus about 60 lines for the forecast record; 12 tests (each refusal and warning, the help texts present in every language, the forecast hour kept, a missed hour a gap, the source shown, a gauge preferred).
+- **Decided (D-42):** Q-41 and Q-42, both changed by the owner. The forecast's details are proposed (Q-91–Q-94). Not built.
+
+### F-224 Clear, safe fallbacks when an input is missing, unavailable or stale (decided in part, D-42)
+- **Want:** I want each input to have one clear fallback for when it isn't set, is unavailable or has stopped reporting, and to be told when a fallback is in use.
+- **Today (2026.12.0),** read from `config_flow.py`, `const.py`, `inputs.py`, `runtime.py`, `core/state.py`, `core/night.py` and `core/planner.py`. Nothing checks an input's age except "Last run" (within 2 minutes of the own count). A cell in **bold** is silent or surprising.
+
+| Input | Required? | If not provided | If unavailable or unknown | Where you are told |
+|---|---|---|---|---|
+| Temperature, humidity, wind (hourly) | yes | (can't save) | The hour's ET0 comes from the month's normal (`budget.et0_normal`). | The alert after more than 6 such hours in 24 (`alert.station_gaps`); `filled_hours` on the summary sensor. |
+| Solar radiation (hourly) | yes | (can't save) | **The hour counts as dark (0 W/m²): evaporation too low, with no gap counted.** | **Nowhere.** |
+| Any hourly sensor without a state class | n/a | n/a | **No statistics, so every hour is missing (normal ET0, or rain unknown).** | The alerts above, which don't name the cause. |
+| Pressure | no | Worked out from `site.elevation_m` (default 0, **not Home Assistant's elevation**). | The same. | Nowhere (minor). |
+| Rain today / rain rate | no, but **needed** | **Every hour is a rain gap: no automatic watering at all.** | The hour is a rain gap; more than 2 in 24 h: no automatic watering. | `alert.rain_unknown`; trace `rain_known`; zone verdict "rain unknown". |
+| Wind (night wait) | yes | (can't save) | Counts as windy: the night waits. | Trace `wind` wait. **If it lasts, the night ends "window closed".** |
+| Gust | yes | (can't save) | Counts as windy: the night waits. | The same. |
+| Raining now | no | No rain wait. | Unknown is not a wait. **On with no rain measured: a wait today; ignored once D-35 is built** (F-036). | Trace `rain` wait. |
+| Weather forecast | no | No forecast hold. | **A failed forecast call is treated as "no forecast".** | Trace `rain_forecast`: "no forecast". |
+| Controller online | no | Always online. | **Unknown or unavailable counts as online.** | Nowhere. |
+| A valve didn't close | no | Never stuck. | **Unknown counts as not stuck.** | Nowhere. |
+| Daily limits reached | no | Never reached. | **Unknown counts as not reached.** | Nowhere. |
+| Controller's run limit | no, but **needed** | **The night waits "controller limit unknown" until the window closes.** | The same. | Trace `no_limit` wait; the night's stop "window closed". **No alert.** |
+| Pause / wait while on | no | No pause or wait. | Unknown counts as off. | Trace `pause` / `hold`. |
+| Zone valve | yes | (can't save) | Unknown counts as closed (not "someone else watering"); a run is booked only on a change from on. | Nowhere. |
+| Zone last run (minutes) | no | The own count of minutes. | The own count. | Nowhere (harmless). |
+| Zone soil moisture | no | The soil check passes. | The soil check passes. | Trace `soil`: "no soil reading". (F-221 proposes several probes per zone, with age limits and fallback.) |
+
+- **Rules (Q-43–Q-45 decided, D-42; the other fallbacks below stay proposed, not objected to):**
+  - Each input has one fallback, written in the table the form's help text uses (F-223). The cases in bold change as follows:
+    - A missing solar figure fills the hour from the month's normal, like a missing temperature, and counts in `filled_hours`.
+    - "Controller online" off, unknown, unavailable or stale, and "A valve didn't close" or "Daily limits reached" unreadable: the night waits up to 15 minutes, once a night, then stops with an alert (D-42, changing Q-43; F-050).
+    - Rain: a rain sensor, or the weather entity's forecast when there is no gauge; one of the two is required (D-42, F-223).
+    - The controller's run limit: no longer needed; unset or unavailable changes nothing (D-42, F-040).
+    - A zone valve unavailable during a night stops the night with a new reason "the valve can't be read".
+    - A forecast call that fails is "forecast unavailable" in the trace, not "no forecast".
+  - **Stale.** When an input's last report (`last_reported`) is older than its age limit, then it counts as unavailable. Proposed limits, to be validated: wind and gust 15 min; raining now 60 min; rain rate 15 min (D-35); controller entities 15 min; soil 180 min, as in F-221 (Q-44). Hourly inputs are already covered by the recorder's statistics.
+  - **Told.** When a fallback is in use, then the trace says which input and which fallback. When it lasts longer than its alert time, then the alert sensor names it:
+    - rain unknown at the window's start;
+    - the controller unreadable;
+    - more than 6 hours of station gaps, now naming the sensor.
+  - **Repairs.** When a configured entity no longer exists, or a statistics sensor has no state class, then a Home Assistant repair issue names it (Q-45).
+- **Shows in:** new trace inputs `fallback`; `alert.*` keys for each; repair issues `missing_entity` and `no_statistics`.
+- **Size (estimate):** about 120 lines; 18 tests (one per changed fallback, the age limits, each alert, the repairs).
+- **Decided (D-42):** Q-43 (changed by the owner), Q-44 (the age limits, to be checked on real sensors) and Q-45 (repair issues). The other changed fallbacks (solar from the normal, a zone valve that can't be read, a failed forecast call named) are proposed. Not built.
+
+### F-225 Every setting can be changed after adding the integration (proposed)
+- **Want:** I want to change, add and remove any setting or input after the integration is set up, without deleting and re-adding it.
+- **Today (2026.12.0):**
+  - **Configure** (the options flow) opens the same three steps, prefilled with every setting, those left at their defaults included. Saving reloads the integration. So every setting can already be edited after creation.
+  - Only the prefill file (`/config/sprink_o_matic/defaults.json`) is read at creation alone.
+  - The mode and budget care are select entities, not settings.
+  - **An optional input, once set, can't be removed.** The options form prefills each input as the field's default. Home Assistant puts a cleared field's default back, so clearing it and saving keeps the old entity.
+  - **A zone's `key` can be changed in the settings, which makes a new zone.** The old key's deficit, water and memory stay stored under it, unused, and the new zone starts at 0, without a word.
+- **Rules:**
+  - When an optional input is cleared and saved, then it is removed (prefill as a suggested value, not a default).
+  - When the settings rename a zone key, then the step asks whether it is the same zone with a new key (keep its deficit, water and memory) or a new zone.
+  - When a zone is removed, then its stored state is dropped after saving, and its entities are removed (as today for the zone's inputs).
+- **Size (estimate):** about 50 lines; 6 tests (clear an optional input, rename a key both ways, remove a zone, add a zone).
+- **Owner's decision:** none; this fixes behaviour nobody chose.
+
+### F-226 Every setting has a form field (decided, D-42)
+- **Want:** I want to set everything through normal form fields, not by writing YAML.
+- **Today (2026.12.0):** the settings are one YAML object (`ObjectSelector`); only the inputs are form fields. A typo is caught only as "unknown settings", and a time typed without quotes fails (X-13).
+- **Rules:**
+  - When Configure opens, then a menu shows the groups:
+    - site;
+    - tariff;
+    - zones (add, edit, remove, reorder);
+    - budget;
+    - tank;
+    - waits;
+    - window;
+    - inputs.
+  - Each group is a form of typed fields: numbers with units and ranges, times as time fields, months as a multi-select, the tariff steps as rows.
+  - When a field is saved, then it is checked at once and the reason shown under the field. The checks include those X-13 lists as missing today: `reading_day` 1–28, a tariff whose last block is `inf`, unique zone keys, the window resolving.
+  - When I want to paste or copy all settings, then an "Advanced: edit as YAML" step keeps today's editor, with the same checks.
+  - The prefill file stays, for first setup.
+- **Size (estimate):** the largest of these: about 350 lines (one schema per group, the zone list, the tariff rows, the checks) and translated labels and help texts for about 60 fields in three languages; 25 tests (each group's round trip, each check, YAML and forms agreeing).
+- **Decided (D-42):** Q-46 accepted as proposed: a menu per group, with YAML kept as an advanced step. Not built.
+
+### F-227 Water supply: a tank or unlimited (proposed)
+- **Want:** the owner's words: "we should have it, like a tank option and a no limit option, if tank, then support a size and a filling flow rate, with a sensor or hardcoded, and also a tank sensor".
+- **Status:** Proposed 2026-12-17. The want is the owner's; the rules below are a proposal.
+
+#### What exists today (2026.12.0)
+- **There is always a tank.** `tank.capacity_l` is required: settings without it don't load. No setting says "no tank", and leaving the size empty doesn't mean "no tank":
+  - with no `capacity_l` at all, the settings don't load (a required argument is missing);
+  - with `capacity_l: null`, the settings load, and the tank's arithmetic then fails as soon as the tank has been counted full: after the Tank full button or, with `fill_lpm` set, from install (X-14).
+- **No tank at all:** the manual gives a workaround, untested: a very large `capacity_l`, `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` ([setup](../manual/setup.md)).
+- **Size:** `capacity_l`, with `reserve_l`, `house_on_tank` and `house_lph` (F-034).
+- **Fill rate:** a fixed number only, `fill_lpm`, used with `float_band_l` to assume the float's refill (F-071). No sensor.
+- **Level:** no sensor. The tank is reckoned (F-070, D-11): full by the Tank full button, minus every booked run and the house's assumed use.
+- **Refills from a meter:** a supply meter can tell refills (F-073). Built, not wired (F-214).
+
+#### Rules (proposed)
+- **Supply type**, one setting: `tank` or `unlimited`.
+- **Unlimited:**
+  - no tank count, no tank wait and no reserve;
+  - runs are bounded by what is owed, the window and the block maximum (F-204, D-42);
+  - the long wait after each block stays (F-033, F-204);
+  - the Tank sensor and the Tank full button are not created; the trace's `tank` step reads "no tank".
+- **Tank:**
+  - the size, `capacity_l`, is required and above 0;
+  - `reserve_l`, `house_on_tank` and `house_lph` as today;
+  - the fill rate is a fixed number (`fill_lpm`, as today) **or** a flow sensor in L/min (`fill_entity`);
+  - `float_band_l` as today, for the assumed refill.
+- **Fill flow sensor:**
+  - while it reads at or over the refill rate (`refill_lpm`, F-073), the tank is filling, and the litres it reports are added to the count;
+  - the waits use its reading in place of the fixed rate;
+  - unavailable or stale: back to the fixed rate, if set, else to the float assumption (F-224).
+- **Tank level sensor** (`level_entity`, optional):
+  - in litres, or in % of `capacity_l` (read from the sensor's unit);
+  - while it is fresh, the tank's level is the sensor's reading; the reckoned count is set to it at every reading, and booked runs are still taken off between readings;
+  - stale or unavailable: the count carries on from the last good reading, as the reckoned tank does today, and the tank is marked as reckoned (F-224);
+  - with it, the Tank full button is a fallback only, and no float assumption is needed.
+- **Migration:** an existing entry becomes `tank` with its values. A new entry asks for the supply type.
+- **Settings (proposed names):** `supply.type` (`tank` / `unlimited`; no default for a new entry); `tank.fill_entity` none; `tank.level_entity` none; the rest of `tank.*` as today.
+- **Shows in (proposed):** tank sensor attributes `source` (`sensor` / `reckoned`), `fill_lpm` (the rate in use, and from where); trace `tank`.
+- **Overlap:** a fill flow sensor is a supply meter before the tank, in L/min instead of a running total. It should reuse F-073's refill code (Q-56).
+- **Tests (proposed):**
+  - `core/test_tank.py::test_unlimited_supply_never_waits_for_the_tank`
+  - `::test_the_fill_sensor_marks_a_refill_and_adds_its_litres`
+  - `::test_a_stale_fill_sensor_falls_back_to_the_fixed_rate`
+  - `::test_the_level_sensor_sets_the_count`
+  - `::test_level_in_percent_uses_the_capacity`
+  - `::test_a_stale_level_sensor_falls_back_to_the_reckoned_count`
+  - `ha/test_integration.py::test_an_entry_with_a_tank_migrates_to_supply_tank`
+  - `ha/test_integration.py::test_unlimited_creates_no_tank_entities`
+  - `core/test_settings.py::test_a_tank_without_a_size_is_refused` (a new file)
+- **Owner's decisions:** Q-54–Q-56.
+
+### F-229 Rain detected per zone (parked, a note)
+- **Want:** the owner's words: "leave a note for maybe accounting for rain detected by zone, if the sensor is part of a zone (else use forecast)."
+- **The note:** a rain sensor may sit inside a zone's spray. The integration could know which zone the sensor belongs to and account for what it detects per zone, telling our own water from rain. Where no trustworthy sensor applies, it would use the forecast.
+- **Status:** Parked 2026-12-17: kept as a note, not designed. D-35 (F-036) already stops the spray from making a night wait.

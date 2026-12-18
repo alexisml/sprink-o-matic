@@ -25,10 +25,10 @@ There is no "no tank" setting. See the workaround under [`tank`](setup.md#tank-t
 It isn't used yet. Give each zone an `estimate_lpm` instead (a meter reading over a few minutes of one zone is a good way to get it).
 
 **Can it water in the evening, or by day?**
-Not in this release. The window must start and end on the same calendar day, and it always ends before that day's sunrise (less `before_sunrise_min`). A window that starts after sunrise, or crosses midnight, never waters. Making the window fully configurable is proposed ([F-220](../FEATURES.md#f-220-the-irrigation-window-of-my-choice-proposed)).
+Not in this release. The window must start and end on the same calendar day, and it always ends before that day's sunrise (less `before_sunrise_min`). A window that starts after sunrise, or crosses midnight, never waters. Making the window fully configurable is decided, not built ([F-220](../features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40)).
 
 **Can it water twice a day?**
-No. There is one window a day, and a zone that got a minimum dose one day is skipped the next night ([F-005](../FEATURES.md#f-005-not-two-nights-running)).
+No. There is one window a day, and a zone that got a minimum dose one day is skipped the next night ([F-005](../features/watering.md#f-005-not-two-nights-running)).
 
 **Why didn't a zone water last night?**
 Its verdict is in the Last night sensor, and the reasoning in its `trace` ([The debug trace](trace.md)).
@@ -46,4 +46,4 @@ English and Spanish, for entity names and sentences. Other languages show Englis
 In `config/.storage/sprink_o_matic.<entry id>`, as JSON. Settings live in the integration's options. **Download diagnostics** gives you both.
 
 **I just installed it. Why do the zones already show a deficit?**
-A new install starts the soil full 30 days ago and replays the recorder's history from then ([F-010](../FEATURES.md#f-010-new-install-spin-up)).
+A new install starts the soil full 30 days ago and replays the recorder's history from then ([F-010](../features/watering.md#f-010-new-install-spin-up)).

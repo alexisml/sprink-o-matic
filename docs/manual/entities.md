@@ -1,6 +1,6 @@
 # Entities
 
-All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../FEATURES.md#f-097-entity-ids-and-names)).
+All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
 In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). With two zones there are 21 entities.
 
@@ -10,10 +10,10 @@ In the ids below, `<zone>` is the zone's `key` from the settings (for example `l
 |---|---|---|
 | `select.sprink_o_matic_mode` | Mode | Off or Dry run. See [Modes](modes.md). |
 | `select.sprink_o_matic_budget_care` | Budget care | Strict, Normal, Relaxed, No brakes or YOLO. See [Budget care](modes.md#budget-care). |
-| `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. Its money share goes to the other zones ([F-009](../FEATURES.md#f-009-pause-a-zone-skip-it-tonight)). |
+| `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. Its money share goes to the other zones ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
-| `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../FEATURES.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
-| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../FEATURES.md#f-070-reckoned-tank)). |
+| `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
+| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). |
 
 ## What it is doing
 
@@ -79,7 +79,7 @@ Both `zones` attributes hold one row per zone, by key:
 
 ### `sensor.sprink_o_matic_zone_deficit_<zone>` (*Zone* deficit)
 
-How many millimetres of water the zone's soil is short of full ([F-002](../FEATURES.md#f-002-soil-water-balance-the-deficit)). It rises with evaporation and falls with rain and watering. 0 or below means full. It moves once an hour.
+How many millimetres of water the zone's soil is short of full ([F-002](../features/watering.md#f-002-soil-water-balance-the-deficit)). It rises with evaporation and falls with rain and watering. 0 or below means full. It moves once an hour.
 
 | Attribute | Meaning |
 |---|---|
@@ -95,7 +95,7 @@ All the litres the zone has had from real runs, since install, in litres. It onl
 
 ## Money
 
-All amounts are in your Home Assistant currency, and are irrigation's **extra** on the bill ([F-060](../FEATURES.md#f-060-monthly-and-yearly-budget)).
+All amounts are in your Home Assistant currency, and are irrigation's **extra** on the bill ([F-060](../features/money-and-tank.md#f-060-monthly-and-yearly-budget)).
 
 ### `sensor.sprink_o_matic_month_cost` (Month cost)
 
@@ -131,7 +131,7 @@ What is left of `cap` this month. Unknown under YOLO.
 
 ### `sensor.sprink_o_matic_tank` (Tank estimate)
 
-The reckoned water in the tank, in litres, less the house's assumed use since it was last full ([F-070](../FEATURES.md#f-070-reckoned-tank)). It is a count, not a measurement.
+The reckoned water in the tank, in litres, less the house's assumed use since it was last full ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). It is a count, not a measurement.
 
 | Attribute | Meaning |
 |---|---|
@@ -147,7 +147,7 @@ During a dry run the night draws on its own copy of the tank, so this sensor doe
 
 ### `binary_sensor.sprink_o_matic_alert` (Alert)
 
-On when something needs your attention; it shows one alert at a time ([F-094](../FEATURES.md#f-094-alerts)). Attribute `text` holds the alert, or is empty. The alerts are listed in [Plans, summaries and messages](messages.md#alerts).
+On when something needs your attention; it shows one alert at a time ([F-094](../features/modes-and-reporting.md#f-094-alerts)). Attribute `text` holds the alert, or is empty. The alerts are listed in [Plans, summaries and messages](messages.md#alerts).
 
 ### `binary_sensor.sprink_o_matic_yolo` (YOLO on)
 
@@ -155,4 +155,4 @@ On while Budget care is YOLO, so a dashboard can warn that money limits are off.
 
 ## Diagnostics
 
-From the device page, **⋮ → Download diagnostics** saves the settings, the entity map and everything the integration has stored ([F-098](../FEATURES.md#f-098-diagnostics)). **It contains your location, tariff and entity ids.** Remove them before sharing it.
+From the device page, **⋮ → Download diagnostics** saves the settings, the entity map and everything the integration has stored ([F-098](../features/modes-and-reporting.md#f-098-diagnostics)). **It contains your location, tariff and entity ids.** Remove them before sharing it.
