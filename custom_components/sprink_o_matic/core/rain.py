@@ -6,6 +6,8 @@ import datetime as dt
 import math
 from enum import StrEnum
 
+from . import units
+
 
 class Source(StrEnum):
     GAUGE = "gauge"         # a rain sensor: a daily total or a rate
@@ -27,6 +29,22 @@ def gauge_hour(daily_change: float | None, rate_mean: float | None) -> float | N
     mm). Never negative: a daily total resets at midnight. None: unknown."""
     mm = daily_change if daily_change is not None else rate_mean
     return None if mm is None else max(mm, 0.0)
+
+
+def parse_forecast(items, unit: str | None) -> list[tuple[dt.datetime, float | None, float | None]]:
+    """A weather entity's hourly forecast items as (time, mm, probability %) rows. An amount that is a
+    number (a bool isn't) is converted out of the entity's `unit`; anything else is kept as given, and
+    `forecast_hour` takes it as unknown. A row without a usable time is left out."""
+    rows = []
+    for f in items or []:
+        try:
+            mm = f.get("precipitation")
+            if isinstance(mm, (int, float)) and not isinstance(mm, bool):
+                mm = units.convert("distance", float(mm), unit)
+            rows.append((dt.datetime.fromisoformat(f["datetime"]), mm, f.get("precipitation_probability")))
+        except (AttributeError, KeyError, TypeError, ValueError):
+            continue
+    return rows
 
 
 def forecast_hour(rows: list[tuple[dt.datetime, float | None, float | None]], start: dt.datetime) -> float | None:
@@ -57,3 +75,113 @@ def offers_hourly(features: int | None) -> bool:
     """Whether a weather entity can give the hourly forecast rain is read from. Unknown (not loaded
     yet): let it through; the record then shows gaps if it never answers."""
     return features is None or bool(features & FORECAST_HOURLY)
+
+
+# ---- raining now (F-036, D-35) ---------------------------------------------------------------------
+# The station's "raining" flag makes the night wait only when rain is also measured: a sprinkler's spray
+# can fool the flag, not the gauge. Measured: the rain rate's current value at or above the minimum, or,
+# when no rate can be read, the daily total's rise as a rate, at or above the minimum: the largest rate
+# over the trailing 15, 30 and 60 minutes, each over the minutes its readings cover, so rain that has
+# just started isn't diluted by the dry minutes before it. The daily total is read every minute, all
+# day, so the hour is known when the window opens. Once measured, rain stays measured for HOLD_MIN
+# minutes, so a gauge that reports seldom near the minimum doesn't flip the night every few minutes.
+# A gauge measures nothing between its steps: a 0.2 mm tipping bucket at 0.4 mm/h tips first after 30
+# minutes, and until then the flag is ignored and the night may water.
+
+RISE_WINDOW_MIN = 60          # the daily total's readings are kept for the last hour
+RISE_WINDOWS_MIN = (15, 30, 60)   # the trailing windows its rise is taken over; the largest rate counts
+RISE_MIN_SPAN_MIN = 15        # a window with less than this of readings tells nothing (just started)
+HOLD_MIN = 15                 # rain measured stays measured this long
+RATE_TOLERANCE = 1e-9         # a rate at the minimum counts, whatever unit it was converted from
+MEASURED_ALONE_WAITS = False  # Q-76 (open): True makes measured rain wait by itself when no flag is set
+
+
+def rise_window(samples, now: dt.datetime) -> list[tuple[dt.datetime, float]]:
+    """The daily-total readings still inside the last hour."""
+    start = now - dt.timedelta(minutes=RISE_WINDOW_MIN)
+    return [(t, v) for t, v in samples if t >= start]
+
+
+def sample(samples, now: dt.datetime, value: float | None) -> list[tuple[dt.datetime, float]]:
+    """The readings with this minute's added (an unknown one is skipped), kept for the last hour only."""
+    return rise_window([*samples, (now, value)] if value is not None else list(samples), now)
+
+
+def rise(samples, now: dt.datetime | None = None,
+         max_age_min: float | None = None) -> tuple[float, float] | None:
+    """(mm, minutes covered) the daily total rose over the trailing window (RISE_WINDOWS_MIN, back from the
+    last reading) whose rate is largest, the longest of equal ones. None when no window covers
+    RISE_MIN_SPAN_MIN, or (given `now`) when the last reading is older than `max_age_min` (the input table's
+    age limit): a frozen gauge isn't 'no rain'."""
+    if len(samples) < 2:
+        return None
+    if now is not None and max_age_min is not None and now - samples[-1][0] > dt.timedelta(minutes=max_age_min):
+        return None
+    last = samples[-1][0]
+    best = None
+    for minutes in RISE_WINDOWS_MIN:
+        inside = [(t, v) for t, v in samples if t >= last - dt.timedelta(minutes=minutes)]
+        span = (last - inside[0][0]).total_seconds() / 60
+        if span < RISE_MIN_SPAN_MIN:
+            continue
+        got = (_risen(inside), span)
+        if best is None or got[0] / got[1] >= best[0] / best[1]:          # a tie: the longer window
+            best = got
+    return best
+
+
+def _risen(samples) -> float:
+    """mm the daily total rose, from its running maximum: a drop and its return (5.3, 5.2, 5.3) add
+    nothing. A drop to under half the maximum is the midnight reset, and its new total counts."""
+    mm, top = 0.0, samples[0][1]
+    for _, v in samples[1:]:
+        if v < top / 2:
+            mm, top = mm + v, v
+        elif v > top:
+            mm, top = mm + v - top, v
+    return mm
+
+
+def held(measured_now: bool | None, measured_at: dt.datetime | None, now: dt.datetime) -> bool | None:
+    """Rain measured now, or within the last HOLD_MIN minutes (`measured_at`: when it last was)."""
+    if measured_now:
+        return True
+    if measured_at is not None and now - measured_at < dt.timedelta(minutes=HOLD_MIN):
+        return True
+    return measured_now
+
+
+def measured(min_mmh: float, rate_mmh: float | None, rose: tuple[float, float] | None) -> bool | None:
+    """Rain measured now: the rate when it can be read, else the rise as a rate over the minutes it covers;
+    None when neither can be had."""
+    if rate_mmh is not None:
+        return rate_mmh >= min_mmh - RATE_TOLERANCE
+    if rose is not None:
+        return rose[0] * 60 / rose[1] >= min_mmh - RATE_TOLERANCE
+    return None
+
+
+def raining_now(flag_set: bool, flag: bool | None, measured_now: bool | None,
+                gauge_set: bool = False, silent_min: float | None = None) -> tuple[bool, str]:
+    """Whether the night waits for rain, and why, in words for the trace. `gauge_set`: a rain rate or daily
+    total is set, so unmeasured means not known yet (just started, or the gauge can't be read now).
+    `silent_min`: the daily total hasn't reported for this long, past its age limit (one that reports only
+    when it changes is silent all through a dry day)."""
+    if flag_set:
+        if not flag:
+            return False, "rain flag unknown: no wait" if flag is None else "not raining now"
+        if measured_now is None and silent_min is not None:
+            return True, (f"rain flag on; the daily total hasn't reported for {silent_min:.0f} min, so the rain "
+                          "measured is not known and the flag counts alone (the total must report at least "
+                          f"every {RISE_MIN_SPAN_MIN} minutes, also when it doesn't change)")
+        if measured_now is None and gauge_set:
+            return True, ("rain flag on; the rain measured is not known yet (the gauge's readings don't cover "
+                          f"{RISE_MIN_SPAN_MIN} minutes), so the flag counts alone")
+        if measured_now is None:
+            return True, "rain flag on; no rain gauge can be read to check it, so the flag counts alone"
+        if measured_now:
+            return True, "raining: rain flag on, and rain measured"
+        return False, "rain flag on, but no rain measured: ignored (spray, not rain)"
+    if measured_now and MEASURED_ALONE_WAITS:
+        return True, "raining: rain measured (no rain flag set)"
+    return False, "not raining now"

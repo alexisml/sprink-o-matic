@@ -103,3 +103,10 @@ def test_pass_sizing_always_ends(ends_quickly, litres, lpm, per_pass, run_min, p
 def test_what_the_update_step_stores(limit, final, stored):
     """None: keep waiting. At the end of the wait (final), the default."""
     assert block_max_to_store(limit, run_min=3, final=final) == stored
+
+
+def test_the_run_maximum_is_pending_only_before_the_update_and_while_unset():
+    from sprink_o_matic.core.model import block_max_pending
+    assert block_max_pending(1, 2, {})
+    assert not block_max_pending(1, 2, {"block_max_min": 14})          # the owner set it meanwhile
+    assert not block_max_pending(2, 2, {}) and not block_max_pending(3, 2, {})

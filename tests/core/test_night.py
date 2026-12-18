@@ -601,3 +601,58 @@ def test_a_wind_reading_that_cant_be_read_says_so(settings):
     state, _ = run(settings, begin({"lawn": 300}), minutes=2, wind=None)
     assert state.reason == "wind"
     assert state.trace.run[-1].text.startswith("waits: wind unknown (no reading counts as windy)")
+
+
+
+# ---- the rain flag needs rain measured (F-036, D-35) ----
+
+def test_the_flag_with_no_rain_measured_doesnt_wait_and_the_trace_says_so(settings):
+    state, acts = run(settings, begin({"lawn": 300}), raining=True, rain_rate_mmh=0.0, minutes=30)
+    assert of(acts, Open) and "rain" not in state.waits_min
+    (note,) = [s for s in state.trace.run if s.check == "rain"]          # once, when it began
+    assert "ignored" in note.text and note.inputs["rate_mmh"] == 0.0
+
+
+def test_the_flag_and_rain_measured_wait(settings):
+    measured = {"raining": True, "rain_rise": (0.4, 60.0)}
+    world = {k: (lambda i, v=v: v if i < 20 else None) for k, v in measured.items()}
+    _, acts = run(settings, begin({"lawn": 300}), **world)
+    assert summary(acts).waits_min == {"rain": 20}
+
+
+def test_with_no_rain_flag_set_measured_rain_doesnt_wait(settings):
+    """Q-76 open: an install with a gauge and no flag has no rain wait, as before."""
+    _, acts = run(settings, begin({"lawn": 300}), raining_set=False, raining=None, rain_rate_mmh=5.0, minutes=30)
+    assert of(acts, Open) and "rain" not in summary(acts).waits_min
+
+
+def test_the_rain_minimum_is_a_setting(settings):
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, rain_min_mmh=1.0))
+    _, acts = run(s, begin({"lawn": 300}), raining=True, rain_rate_mmh=0.5, minutes=30)
+    assert of(acts, Open)
+
+
+def test_rain_never_cuts_a_running_pass(settings):
+    _, acts = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE, raining=lambda i: 5 <= i < 8,
+                  rain_rate_mmh=2.0, minutes=60)
+    assert not [a for i, a in acts if 5 <= i < 8 and isinstance(a, Close)]
+
+
+# ---- rules moved out of the Home Assistant layer ----
+
+def test_needs_names_the_zones_tonight_still_waters_or_owes():
+    T = dt.datetime(2026, 12, 17, 0, 5, tzinfo=dt.UTC)
+    n = night.NightState(night=T.date(), phase=Phase.WAITING, owed_l={"lawn": 100.0, "verge": 0.0})
+    assert night.needs(n) == {"lawn"}
+    w = night.Watering("verge", 2, T, 5, 10.0)
+    assert night.needs(dataclasses.replace(n, phase=Phase.WATERING, watering=w)) == {"lawn", "verge"}
+    assert night.needs(dataclasses.replace(n, phase=Phase.DONE)) == set()
+    assert night.needs(night.NightState()) == set()
+
+
+@pytest.mark.parametrize(("read", "fault"), [(True, True), (False, False), (None, False)])
+def test_a_fault_sensor_is_a_fault_only_when_on(read, fault):
+    """Unknown isn't a fault: it is an outage, which controller_down counts."""
+    assert night.fault(read) is fault
+    if read is None:
+        assert night.controller_down({"valve_stuck": (read,)}) == ("valve_stuck",)

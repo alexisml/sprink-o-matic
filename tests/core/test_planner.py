@@ -231,3 +231,25 @@ def test_inputs_on_their_fallback_get_a_step(settings):
     assert fallback.check == "fallback" and fallback.inputs == t.fallbacks
     assert fallback.text == "solar: 3 h of the last 24 from the month's normal; forecast: unavailable: no rain hold"
     assert planner.inputs(settings, tonight(settings, {"lawn": 1.0, "verge": 1.0}), v)[-1].check == "weather"
+
+
+@pytest.mark.parametrize(("rest", "ago", "rests"), [
+    (1, 1, True), (1, 2, False),                       # today: water, skip one, water
+    (2, 1, True), (2, 2, True), (2, 3, False),
+    (0, 1, False),                                     # off: a zone due every night waters every night
+])
+def test_rest_nights(settings, rest, ago, rests):
+    """F-005 (D-37, D-44): after a watering, a zone rests `waits.rest_nights` nights."""
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, rest_nights=rest))
+    mem = {"lawn": ZoneMemory(last_watered=NIGHT - dt.timedelta(days=ago))}
+    v, _, _ = decide(s, {"lawn": 12.0, "verge": 0.0}, mem)
+    assert v["lawn"].why is (Why.WATERED_LAST_NIGHT if ago == 1 else Why.RESTING) if rests else Why.WATER
+
+
+def test_a_zone_overrides_the_rest_nights(settings):
+    """D-44, D-50: a zone's own number wins; a zone left empty follows the general one."""
+    s = settings.with_zone("lawn", rest_nights=0)
+    mem = {z: ZoneMemory(last_watered=NIGHT - dt.timedelta(days=1)) for z in ("lawn", "verge")}
+    v, _, _ = decide(s, {"lawn": 12.0, "verge": 12.0}, mem)
+    assert v["lawn"].why is Why.WATER and v["verge"].why is Why.WATERED_LAST_NIGHT
+    assert s.zone_setting("lawn", "rest_nights") == 0 and s.zone_setting("verge", "rest_nights") == 1

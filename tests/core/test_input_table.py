@@ -26,9 +26,10 @@ def test_soil_may_be_three_hours_old():
     assert T.spec("soil", zone=True).max_age_min == 180
 
 
-@pytest.mark.parametrize("key", ["temperature", "humidity", "solar", "pressure", "rain_daily"])
+@pytest.mark.parametrize("key", ["temperature", "humidity", "solar", "pressure"])
 def test_hourly_figures_have_no_age_limit(key):
-    """They come from the recorder's statistics, where a missing hour is already a gap."""
+    """They come from the recorder's statistics, where a missing hour is already a gap. The rain rate and
+    the daily total have one for the night's live 'raining now' check only (D-35)."""
     assert T.spec(key).max_age_min is None
 
 

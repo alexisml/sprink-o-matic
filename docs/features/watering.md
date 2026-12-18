@@ -89,7 +89,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Each zone still rests on its own count, as today; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18). **Decided (D-44):** one general number with an optional per-zone override; a zone left empty follows the general number.
   - Pacing's "at most one every other night" and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
   - F-207 still applies on top: a zone cut short by the nightly limit or a shortage may water the next night whatever the setting. With 0 it has nothing to do.
-- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37), not built.
+- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37, D-44) and built, not released. `waits.rest_nights` (0–14, default 1) and per zone `rest_nights` (empty: the general one), resolved by `Settings.zone_setting`, the one override mechanism (D-50). A zone resting past last night shows `resting`. Pacing asks at most one watering every rest nights + 1. F-207 isn't built, so a zone cut short has no exception yet. Tests: `core/test_planner.py::test_rest_nights`, `::test_a_zone_overrides_the_rest_nights`; `core/test_budget.py::test_pacing_asks_at_most_one_watering_per_rest_cycle`; `ha/test_e2e.py::test_rest_nights_general_and_per_zone`.
 - **Settings:** per zone `dose_min_mm` 5 (the threshold); decided: a general number, default 1, 0 = off, with an optional per-zone override (D-37, D-44); proposed names `waits.rest_nights` and per zone `rest_nights`
 - **Shows in:** trace `last_night` (proposed: with `rest_nights` and the last watered night); message `why.watered_last_night`
 - **Tests:**

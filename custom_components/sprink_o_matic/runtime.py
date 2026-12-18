@@ -16,8 +16,6 @@ import pathlib
 from collections.abc import Callable
 from typing import Any
 
-from homeassistant.components.recorder import get_instance
-from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_ON
 from homeassistant.core import Event, EventStateChangedData, HassJob, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -33,13 +31,13 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
-from . import actuator, const
+from . import actuator, const, history
 from .config_flow import home_site
-from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, units, water
+from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, water
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
-from .core.model import Mode, Settings, Site, block_max_to_store
+from .core.model import Mode, Settings, Site, block_max_pending, block_max_to_store
 from .inputs import Inputs
 
 _LOGGER = logging.getLogger(__name__)
@@ -239,36 +237,14 @@ class Runtime:
 
     async def _hours(self, first: dt.datetime, last: dt.datetime) -> list[S.Hour]:
         """One row per hour from first to last (inclusive); missing values are None."""
-        values: dict[str, dict[float, float]] = {}
-        end = last + dt.timedelta(hours=1)
-        for spec in input_table.GLOBAL:
-            entity, kind = self.entities.get(spec.key), spec.statistic
-            if not (entity and kind):
-                continue
-            got = await get_instance(self.hass).async_add_executor_job(
-                statistics_during_period, self.hass, first, end, {entity}, "hour", spec.units, {kind})
-            unit = (st.attributes.get("unit_of_measurement") if (st := self.hass.states.get(entity)) else None)
-            values[spec.key] = {r["start"]: x for r in got.get(entity, []) if r.get(kind) is not None
-                                and (x := units.convert(spec.live, r[kind], unit) if spec.live == "irradiance"
-                                     else r[kind]) is not None}
-        src = rain.source(self.entities)
-        rows, h = [], first
-        while h <= last:
-            ts = h.timestamp()
-
-            def v(key):
-                return values.get(key, {}).get(ts)
-
-            mm = (rain.gauge_hour(v("rain_daily"), v("rain_rate")) if src is rain.Source.GAUGE
-                  else S.forecast_rain(self.state, h) if src is rain.Source.FORECAST else None)
-            rows.append(S.Hour(h, t_c=v("temperature"), rh_pct=v("humidity"), wind_kmh=v("wind"),
-                               solar_wm2=v("solar"), p_kpa=v("pressure"), rain_mm=mm))
-            h += dt.timedelta(hours=1)
-        return rows
+        v = await history.values(self.hass, self.entities, first, last)
+        return history.hour_rows(v, first, last, source=rain.source(self.entities),
+                                 forecast_mm=lambda h: S.forecast_rain(self.state, h))
 
     @callback
     def _minute(self, now: dt.datetime) -> None:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
+        self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
         state = S.tank_minute(self.state, self.settings, now)
         n = state.night
         if n.night is None or n.phase in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
@@ -407,7 +383,7 @@ class Runtime:
             return True
         settings = dict(entry.options["settings"])
         waits = dict(settings.get("waits") or {})
-        if "block_max_min" not in waits:                 # present: the owner set it in the form meanwhile
+        if block_max_pending(entry.minor_version, const.ENTRY_MINOR_VERSION, waits):   # else the owner set it
             limit = self.inputs.number("device_limit")
             if (value := block_max_to_store(limit, self.settings.waits.run_min, final)) is None:
                 return False

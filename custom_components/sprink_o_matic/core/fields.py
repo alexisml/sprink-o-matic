@@ -39,7 +39,7 @@ class Field:
     unit: str = ""
     required: bool = False           # no default: must be given (site: Home Assistant's location instead)
     nullable: bool = False           # empty is a value of its own (None), not the default
-    zone_override: bool = False      # D-50: a zone may override it (the override itself isn't built yet)
+    zone_override: bool = False      # D-50: a zone may override it; its zone row is made from this one
     above_low: bool = False          # the range's low end is excluded (> low)
     choices: tuple[str, ...] = ()
 
@@ -121,11 +121,13 @@ FIELDS: tuple[Field, ...] = (
     _n("tank.fill_lpm", "tank", 0, 1000, "L/min", nullable=True, above_low=True),
     Field("supply_meter", "tank", "choice", nullable=True, choices=("mains", "pump")),
     # waits
-    _n("waits.wind_mean_kmh", "waits", 0, 200, "km/h", zone_override=True),
-    _n("waits.gust_kmh", "waits", 0, 200, "km/h", zone_override=True),
+    _n("waits.wind_mean_kmh", "waits", 0, 200, "km/h"),
+    _n("waits.gust_kmh", "waits", 0, 200, "km/h"),
+    _i("waits.rest_nights", "waits", 0, 14, "nights", zone_override=True),
     _n("waits.pause_hold_min", "waits", 0, 240, "min"),
     _n("waits.forecast_skip_mm", "waits", 0, 100, "mm"),
     _i("waits.forecast_max_holds", "waits", 0, 10),
+    _n("waits.rain_min_mmh", "waits", 0, 50, "mm/h"),
     _n("waits.run_min", "waits", 0, 60, "min"),
     _n("waits.soak_min", "waits", 0, 120, "min"),
     _n("waits.soak_factor", "waits", 0, 10),
@@ -136,6 +138,18 @@ FIELDS: tuple[Field, ...] = (
     _n("window.before_sunrise_min", "window", 0, 240, "min"),
 )
 
+
+
+def _with_overrides(rows: tuple[Field, ...]) -> tuple[Field, ...]:
+    """Each row a zone may override (D-50) gets a zone row of the same name, kind and range, empty by
+    default (empty: the general value), placed after the zone's own settings."""
+    derived = [Field(f"zones.*.{f.name}", "zones", f.kind, f.low, f.high, f.unit, nullable=True,
+                     above_low=f.above_low, choices=f.choices) for f in rows if f.zone_override]
+    last = max(i for i, f in enumerate(rows) if f.per_zone)
+    return (*rows[:last + 1], *derived, *rows[last + 1:])
+
+
+FIELDS = _with_overrides(FIELDS)
 _BY_PATH = {f.path: f for f in FIELDS}
 
 

@@ -28,6 +28,7 @@ class Why(enum.StrEnum):
     RAIN_UNKNOWN = "rain_unknown"
     NOT_DUE = "not_due"
     WATERED_LAST_NIGHT = "watered_last_night"
+    RESTING = "resting"                    # watered on an earlier night, within its rest nights
     SOIL_WET = "soil_wet"
     RAIN_FORECAST = "rain_forecast"
     NO_BUDGET = "no_budget"
@@ -41,7 +42,8 @@ LIMITS: dict[Why, str] = {
     Why.WATER: "deficit", Why.NOT_DUE: "deficit", Why.NO_DEFICIT: "deficit",
     Why.NO_BUDGET: "money", Why.SPACED_OUT: "money",
     Why.RAIN_FORECAST: "rain", Why.RAIN_UNKNOWN: "rain", Why.SOIL_WET: "rain",
-    Why.WATERED_LAST_NIGHT: "spacing", Why.PAUSED: "user", Why.SKIPPED: "user", Why.NO_FLOW: "flow",
+    Why.WATERED_LAST_NIGHT: "spacing", Why.RESTING: "spacing",
+    Why.PAUSED: "user", Why.SKIPPED: "user", Why.NO_FLOW: "flow",
 }
 
 
@@ -165,6 +167,7 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
         return Verdict(z.key, c.decided, trace=c.steps())
 
     p = budget.pace(z, d, b=settings.budget, care=t.care, month=t.night.month, days_left=t.money.days_left,
+                    rest_nights=max(0, int(settings.zone_setting(z.key, "rest_nights"))),
                     left_l=left, forecast_rain_mm=t.forecast_rain_mm or 0.0)
     c.info("pace", f"the money left pays {num(p.affordable)} of the {p.asked} waterings the month asks"
            + (f"; due mark raised {num(z.due_mm)} -> {num(p.threshold)} mm" if p.stretched else "; due mark stays"),
@@ -179,10 +182,16 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
            f"{_days(to_go / rate if rate else math.inf)} at {num(rate, ' mm')}/day (the month's normal ET x kc)"
            if d < z.due_mm else f"deficit {num(d)} mm reached the due {num(z.due_mm, ' mm')}",
            deficit_mm=d, due_mm=z.due_mm, to_go_mm=max(to_go, 0.0), et_mm_day=rate)
-    watered = mem.last_watered == yesterday
-    c.gate("last_night", watered, Why.WATERED_LAST_NIGHT, "not watered last night (to a minimum dose)",
-           "watered last night" if watered else f"last watered {mem.last_watered or 'never (that it knows)'}",
-           last_watered=mem.last_watered)
+    rest = max(0, int(settings.zone_setting(z.key, "rest_nights")))
+    ago = (yesterday - mem.last_watered).days + 1 if mem.last_watered else None
+    resting = ago is not None and 0 < ago <= rest
+    c.gate("last_night", resting, Why.WATERED_LAST_NIGHT if ago == 1 else Why.RESTING,
+           ("not watered (to a minimum dose) last night" if rest == 1 else
+            f"not watered (to a minimum dose) in the last {rest} nights")
+           if rest else "no rest nights (rest_nights 0)",
+           ("watered last night" if ago == 1 else f"watered {ago} nights ago") + f", rests {rest}"
+           if resting else f"last watered {mem.last_watered or 'never (that it knows)'}",
+           last_watered=mem.last_watered, rest_nights=rest)
     soil = t.soil.get(z.key)
     wet = bool(z.wet_mark) and soil is not None and soil >= z.wet_mark
     c.gate("soil", wet, Why.SOIL_WET, "soil moisture under the wet mark (no sensor or mark: passes)",
@@ -237,7 +246,7 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
     base = dict(deficit=d, threshold=p.threshold, left_l=left, pace=p, due_mm=z.due_mm, trace=c.steps())
     if why in (Why.PAUSED, Why.SKIPPED, Why.RAIN_UNKNOWN):
         return Verdict(z.key, why, d, trace=base["trace"])
-    if why in (Why.NOT_DUE, Why.WATERED_LAST_NIGHT, Why.SOIL_WET, Why.RAIN_FORECAST):
+    if why in (Why.NOT_DUE, Why.WATERED_LAST_NIGHT, Why.RESTING, Why.SOIL_WET, Why.RAIN_FORECAST):
         return Verdict(z.key, why, **base)
     if why in (Why.NO_BUDGET, Why.SPACED_OUT):
         return Verdict(z.key, why, dose_mm=dose, litres=litres, **base)

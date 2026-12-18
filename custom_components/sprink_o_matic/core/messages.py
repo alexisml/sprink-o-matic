@@ -22,6 +22,7 @@ EN: dict[str, str] = {
     "why.rain_unknown": "no rain data",
     "why.not_due": "not needed ({deficit} of {due} mm)",
     "why.watered_last_night": "watered last night",
+    "why.resting": "resting after a watering",
     "why.soil_wet": "the soil is still wet",
     "why.rain_forecast": "rain expected",
     "why.no_budget": "the budget doesn't reach ({left} of {litres} L)",

@@ -20,3 +20,9 @@ from sprink_o_matic.core import units
 def test_converts_to_the_cores_units(kind, value, unit, expected):
     got = units.convert(kind, value, unit)
     assert got == pytest.approx(expected) if expected is not None else got is None
+
+
+def test_rain_rates():
+    assert units.convert("rate", 0.1, "in/h") == pytest.approx(2.54)
+    assert units.convert("rate", 24, "mm/d") == pytest.approx(1.0)
+    assert units.convert("rate", 1, "km/h") is None

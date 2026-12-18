@@ -1,4 +1,4 @@
-"""The core's units: km/h, mm and W/m². A reading in another unit Home Assistant reports is converted
+"""The core's units: km/h, mm, mm/h and W/m². A reading in another unit Home Assistant reports is converted
 here; one in a unit that can't be converted reads as unknown (its fallback applies).
 
 The hourly statistics are converted by the recorder (the input table's `units`), except irradiance,
@@ -11,6 +11,7 @@ TO_CORE: dict[str, dict[str, float]] = {
               "mm/s": 0.0036, "in/s": 0.09144},
     "distance": {"mm": 1.0, "cm": 10.0, "in": 25.4, "m": 1000.0},
     "irradiance": {"W/m²": 1.0, "BTU/(h⋅ft²)": 3.15459},
+    "rate": {"mm/h": 1.0, "in/h": 25.4, "mm/d": 1 / 24, "in/d": 25.4 / 24},     # rain rate, mm/h
 }
 
 

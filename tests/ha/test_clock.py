@@ -20,7 +20,7 @@ async def test_a_window_start_the_clock_skips_moves_forward_by_the_change(hass, 
     """00:05 doesn't exist on 6 September 2026 in Santiago: the window opens at 01:05, not before, and
     the new day (00:00:10) comes once, at 01:00:10."""
     world = await _santiago(hass, freezer)
-    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=world.statistics):
+    with patch("custom_components.sprink_o_matic.history.statistics_during_period", side_effect=world.statistics):
         await world.install(options, at=dt.datetime(2026, 9, 5, 23, 0))
         with patch.object(S, "new_day", wraps=S.new_day) as new_day:
             await world.minutes(64)                         # 23:00 (-04) + 64 min = 01:04 (-03)
@@ -34,7 +34,7 @@ async def test_a_window_start_in_the_repeated_hour_begins_the_night_once(hass, o
     """23:30 comes twice on 4 April 2026 in Santiago: the night begins once."""
     options["settings"]["window"] = {"start": "23:30:00", "latest_end": "07:00:00"}
     world = await _santiago(hass, freezer)
-    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=world.statistics):
+    with patch("custom_components.sprink_o_matic.history.statistics_during_period", side_effect=world.statistics):
         await world.install(options, at=dt.datetime(2026, 4, 4, 23, 0))
         with patch.object(S, "begin_night", wraps=S.begin_night) as begin:
             await world.minutes(125)                        # past both 23:30s
@@ -55,7 +55,7 @@ async def test_a_window_start_in_the_repeated_hour_waters_once(hass, options, fr
     options["settings"]["window"] = {"start": "02:30:00", "latest_end": "07:00:00"}
     await hass.config.async_set_time_zone("Europe/Berlin")
     world = World(hass, freezer)
-    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=world.statistics):
+    with patch("custom_components.sprink_o_matic.history.statistics_during_period", side_effect=world.statistics):
         await world.install(options, at=dt.datetime(2026, 10, 25, 1, 0))
         with patch.object(S, "begin_night", wraps=S.begin_night) as begin:
             await world.minutes(6 * 60)                     # 01:00 CEST to 06:00 CET, past both 02:30s

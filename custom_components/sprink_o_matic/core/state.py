@@ -117,7 +117,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     the hour from the month's normal; missing rain counts as no rain and marks
     the hour as a gap."""
     deficits, last = dict(state.deficits), state.last_hour
-    filled, gaps, missing = list(state.filled_hours), list(state.rain_gaps), list(state.gaps)
+    filled, gaps, lacks = list(state.filled_hours), list(state.rain_gaps), list(state.gaps)
     for h in sorted(rows, key=lambda r: r.start):
         if last is not None and h.start <= last:
             continue
@@ -127,9 +127,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
             filled.append(h.start)
         if h.rain_mm is None:
             gaps.append(h.start)
-        solar = _solar(settings, h, tz)
-        missing += [(h.start, key) for key, v in (("temperature", h.t_c), ("humidity", h.rh_pct), ("wind", h.wind_kmh),
-                                                  ("solar", solar), ("rain", h.rain_mm)) if v is None]
+        lacks += [(h.start, key) for key in missing(settings, h, tz)]
         for z in settings.zones:
             deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e,
                                            rain_mm=rain.effective(h.rain_mm or 0.0, et0_mm=e))
@@ -141,7 +139,15 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
                                forecast_rain=tuple((t, mm) for t, mm in state.forecast_rain if t > last),
                                filled_hours=tuple(x for x in filled if x >= since),
                                rain_gaps=tuple(x for x in gaps if x >= since),
-                               gaps=tuple(x for x in missing if x[0] >= since))
+                               gaps=tuple(x for x in lacks if x[0] >= since))
+
+
+def missing(settings: Settings, h: Hour, tz: dt.tzinfo) -> tuple[str, ...]:
+    """The station inputs the hour lacks, by the balance's rule: solar missing with the sun down is 0, not
+    a gap (F-224). In the alerts' order."""
+    found = (("temperature", h.t_c), ("humidity", h.rh_pct), ("wind", h.wind_kmh),
+             ("solar", _solar(settings, h, tz)), ("rain", h.rain_mm))
+    return tuple(key for key, v in found if v is None)
 
 
 def gap_inputs(state: State, rain: bool = False) -> tuple[str, ...]:

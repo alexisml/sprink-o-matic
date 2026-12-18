@@ -172,7 +172,7 @@ zones:
 | Rain today / rain rate | no, but **needed** | **Every hour is a rain gap: no automatic watering at all.** | The hour is a rain gap; more than 2 in 24 h: no automatic watering. | `alert.rain_unknown`; trace `rain_known`; zone verdict "rain unknown". |
 | Wind (night wait) | yes | (can't save) | Counts as windy: the night waits. | Trace `wind` wait. **If it lasts, the night ends "window closed".** |
 | Gust | yes | (can't save) | Counts as windy: the night waits. | The same. |
-| Raining now | no | No rain wait. | Unknown is not a wait. **On with no rain measured: a wait today; ignored once D-35 is built** (F-036). | Trace `rain` wait. |
+| Raining now | no | No rain wait. | Unknown is not a wait. **On with no rain measured: a wait in 2026.12.0; ignored once D-35 ships (built, not released)** (F-036). | Trace `rain` wait. |
 | Weather forecast | no | No forecast hold. | **A failed forecast call is treated as "no forecast".** Built, not released: "forecast unavailable", no hold. | Trace `rain_forecast`: "no forecast". |
 | Controller online | no | Always online. | **Unknown or unavailable counts as online.** | Nowhere. |
 | A valve didn't close | no | Never stuck. | **Unknown counts as not stuck.** | Nowhere. |

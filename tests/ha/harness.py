@@ -69,15 +69,16 @@ class World:
 
     def statistics(self, _hass, start, end, ids, _period, _units, types):
         """The recorder's hourly statistics: one row per hour from the world's hourly values."""
-        (entity,) = ids
-        (kind,) = types
-        rows, h = [], start
-        while h < end:
-            v = _at(self.hourly.get(entity), h)
-            if v is not None:
-                rows.append({"start": h.timestamp(), kind: float(v)})
-            h += dt.timedelta(hours=1)
-        return {entity: rows}
+        out = {}
+        for entity in ids:
+            rows, h = [], start
+            while h < end:
+                v = _at(self.hourly.get(entity), h)
+                if v is not None:
+                    rows.append({"start": h.timestamp()} | {kind: float(v) for kind in types})
+                h += dt.timedelta(hours=1)
+            out[entity] = rows
+        return out
 
     async def _forecast(self, call):
         self.asked.append(call.data)
@@ -224,7 +225,7 @@ class World:
 async def world(hass: HomeAssistant, freezer):
     """A world, its statistics wired; installed by the test (`await world.install(options)`)."""
     w = World(hass, freezer)
-    with patch("custom_components.sprink_o_matic.runtime.statistics_during_period", side_effect=w.statistics):
+    with patch("custom_components.sprink_o_matic.history.statistics_during_period", side_effect=w.statistics):
         yield w
 
 

@@ -162,9 +162,11 @@
         "data": {
           "waits_wind_mean_kmh": "Límite de viento",
           "waits_gust_kmh": "Límite de ráfaga",
+          "waits_rest_nights": "Noches de descanso",
           "waits_pause_hold_min": "Espera tras pausa",
           "waits_forecast_skip_mm": "Lluvia por venir",
           "waits_forecast_max_holds": "Esperas seguidas",
+          "waits_rain_min_mmh": "Lluvia que cuenta",
           "waits_run_min": "Riego más corto",
           "waits_soak_min": "Remojo",
           "waits_soak_factor": "Factor de remojo",
@@ -173,9 +175,11 @@
         "data_description": {
           "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio desde el cual la noche espera.",
           "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga desde la cual la noche espera.",
+          "waits_rest_nights": "Opcional; vacío: el valor por defecto. Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
           "waits_pause_hold_min": "Opcional; vacío: el valor por defecto. Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
           "waits_forecast_skip_mm": "Opcional; vacío: el valor por defecto. Lluvia pronosticada desde la cual una zona espera.",
           "waits_forecast_max_holds": "Opcional; vacío: el valor por defecto. Lo máximo de noches seguidas que una zona espera por lluvia pronosticada.",
+          "waits_rain_min_mmh": "Opcional; vacío: el valor por defecto. Lluvia medida, por hora, con la que cuenta el indicador de lluvia; con menos, el indicador encendido se toma como el riego. Sin un pluviómetro que se pueda leer, el indicador cuenta solo.",
           "waits_run_min": "Opcional; vacío: el valor por defecto. Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
           "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada pasada (0: ninguna).",
           "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de la pasada (0: apagado).",
@@ -217,7 +221,8 @@
           "share_extreme": "Parte en extremo",
           "watch_extreme": "Decide el extremo",
           "overspray_to": "También moja",
-          "overspray_pct": "También moja, parte"
+          "overspray_pct": "También moja, parte",
+          "rest_nights": "Noches de descanso"
         },
         "data_description": {
           "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
@@ -237,7 +242,8 @@
           "share_extreme": "Opcional; vacío: la parte de arriba. La parte de la zona mientras hay extremo.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "overspray_to": "Opcional; ninguna: ninguna otra zona. Otra zona a la que llegan los aspersores de esta.",
-          "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona."
+          "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona.",
+          "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego."
         }
       },
       "user": {
@@ -443,9 +449,11 @@
         "data": {
           "waits_wind_mean_kmh": "Límite de viento",
           "waits_gust_kmh": "Límite de ráfaga",
+          "waits_rest_nights": "Noches de descanso",
           "waits_pause_hold_min": "Espera tras pausa",
           "waits_forecast_skip_mm": "Lluvia por venir",
           "waits_forecast_max_holds": "Esperas seguidas",
+          "waits_rain_min_mmh": "Lluvia que cuenta",
           "waits_run_min": "Riego más corto",
           "waits_soak_min": "Remojo",
           "waits_soak_factor": "Factor de remojo",
@@ -454,9 +462,11 @@
         "data_description": {
           "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio desde el cual la noche espera.",
           "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga desde la cual la noche espera.",
+          "waits_rest_nights": "Opcional; vacío: el valor por defecto. Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
           "waits_pause_hold_min": "Opcional; vacío: el valor por defecto. Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
           "waits_forecast_skip_mm": "Opcional; vacío: el valor por defecto. Lluvia pronosticada desde la cual una zona espera.",
           "waits_forecast_max_holds": "Opcional; vacío: el valor por defecto. Lo máximo de noches seguidas que una zona espera por lluvia pronosticada.",
+          "waits_rain_min_mmh": "Opcional; vacío: el valor por defecto. Lluvia medida, por hora, con la que cuenta el indicador de lluvia; con menos, el indicador encendido se toma como el riego. Sin un pluviómetro que se pueda leer, el indicador cuenta solo.",
           "waits_run_min": "Opcional; vacío: el valor por defecto. Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
           "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada pasada (0: ninguna).",
           "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de la pasada (0: apagado).",
@@ -498,7 +508,8 @@
           "share_extreme": "Parte en extremo",
           "watch_extreme": "Decide el extremo",
           "overspray_to": "También moja",
-          "overspray_pct": "También moja, parte"
+          "overspray_pct": "También moja, parte",
+          "rest_nights": "Noches de descanso"
         },
         "data_description": {
           "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
@@ -518,7 +529,8 @@
           "share_extreme": "Opcional; vacío: la parte de arriba. La parte de la zona mientras hay extremo.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "overspray_to": "Opcional; ninguna: ninguna otra zona. Otra zona a la que llegan los aspersores de esta.",
-          "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona."
+          "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona.",
+          "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego."
         }
       },
       "zones": {

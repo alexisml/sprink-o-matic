@@ -19,7 +19,7 @@ from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import codec, input_table, rain
 from .core import fields as F
 from .core import night as night_mod
-from .core.model import Settings, Site
+from .core.model import Settings, Site, block_max_pending
 
 FORM_GROUPS = ("site", "tariff", "budget", "tank", "waits", "window")      # zones have steps of their own
 NONE = "none"                                                              # a select's "not set"
@@ -435,10 +435,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
 
     def _tonight(self) -> set[str]:
         rt = getattr(self.config_entry, "runtime_data", None)
-        n = rt.state.night if rt is not None and rt.state is not None else None
-        if n is None or n.night is None or n.phase is night_mod.Phase.DONE:
-            return set()
-        return {k for k, v in n.owed_l.items() if v > 0} | ({n.watering.zone} if n.watering else set())
+        return night_mod.needs(rt.state.night) if rt is not None and rt.state is not None else set()
 
     def _finish(self) -> ConfigFlowResult:
         # a form opened while the update step waited showed no run maximum: keep the one stored since.
@@ -455,5 +452,5 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
 
 def _block_max_pending(entry: ConfigEntry) -> bool:
     """An install made before the run maximum whose update step hasn't settled it (runtime.py)."""
-    stored = entry.options.get("settings", {}).get("waits") or {}
-    return entry.minor_version < ENTRY_MINOR_VERSION and "block_max_min" not in stored
+    return block_max_pending(entry.minor_version, ENTRY_MINOR_VERSION,
+                             entry.options.get("settings", {}).get("waits") or {})
