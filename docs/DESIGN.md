@@ -337,7 +337,7 @@ Contents:
 ### D-37 The nights a zone rests after watering are a setting
 - **Decided 2026-12-17 by the owner:** "yes, setting, default as today".
 - **Today:** per zone, after a night on which a zone got at least its minimum dose, that zone is skipped the next night; no setting.
-- **Chosen:** a setting, default 1, today's behaviour. Whether it is one setting for all zones or one per zone is open (Q-82). **Proposed:** the name `waits.rest_nights`, and 0 = off. Pacing's "at most one every other night" follows it. F-207 still lets a zone cut short water the next night.
+- **Chosen:** a setting, default 1, today's behaviour. One general number with an optional per-zone override, 0 = off, was decided by D-44. **Proposed:** the name `waits.rest_nights`. Pacing's "at most one every other night" follows it. F-207 still lets a zone cut short water the next night.
 - **Rejected:**
   - keeping it fixed;
   - dropping it and leaving the rationing to the due marks and the budget.
@@ -435,6 +435,16 @@ Contents:
 - **Settles** Q-59.
 - **Features:** F-204.
 
+### D-44 Rest nights: one general number, with an optional per-zone override
+- **Decided 2026-12-17 by the owner:** "yes, general number plus per-zone override".
+- **Options he was given:** one number for all zones (the earlier proposal); a number per zone; a general number with an optional per-zone override (chosen).
+- **Chosen:** a general number of rest nights, default 1 (today's behaviour), 0 = off; each zone may override it; a zone left empty follows the general number.
+- **Why:** different plants want different rest (a lawn a night off, pots or a vegetable bed none, trees and shrubs several), while an install with a single lawn sets nothing.
+- **Rejected:** one number for all zones; a required number per zone.
+- **Open:** whether the same pattern suits other per-zone settings (Q-111).
+- **Settles** Q-82.
+- **Features:** F-005.
+
 ## Open questions
 
 All are for the owner unless marked.
@@ -478,7 +488,6 @@ All are for the owner unless marked.
 | Q-79 | Evaporation ahead: estimate ET0 from the daily forecast's highest and lowest temperature (Hargreaves), scaled to the station, or also accept an ET0 forecast entity? | both: the entity when set, the estimate otherwise | F-200 |
 | Q-80 | How many forecast days to use before the normals take over: all the forecast gives, or a fixed number? | all it gives, at most 7 | F-200 |
 | Q-81 | Besides the notification and the top-up (D-38), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
-| Q-82 | Rest nights: one setting for all zones, or one per zone? | one for all zones | F-005 |
 | Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month and once per top-up? | yes | F-230 |
 | Q-84 | How a top-up is given: an action with amount and mode, notification buttons with a default amount, and number + select + button entities on the dashboard? | all three, one action behind them | F-231 |
 | Q-85 | A top-up and the other ceilings: no margin taken off it, the 12-month ceiling lifted by it this month, and what it pays counted as spent afterwards? | yes | F-231, F-060 |
@@ -493,6 +502,7 @@ All are for the owner unless marked.
 | Q-95 | Existing installs on update: set the block maximum to the controller's limit minus 1 minute when it can be read, else 15? | yes: runs keep their length | F-204 |
 | Q-96 | A run the controller ends early (its own limit below ours): book the minutes it was open, alert, and go on with the next zone after the gap? | yes | F-204, F-052 |
 | Q-97 | The controller drops out during a run: is that the night's one outage (back within 15 minutes: book and resume; not back: the night stops with an alert, the water booked when it is back)? | yes | F-050 |
+| Q-111 | The pattern of D-44, a general value with an optional per-zone override, for other settings that act per zone: the join threshold (F-203, Q-68), probe trust (F-221), the soak pause (`waits.soak_min`, `soak_factor`, F-033), the wind limits (F-035, for a zone more exposed than the rest)? | not decided; listed for the owner, one by one | F-005, F-203, F-221, F-033, F-035 |
 
 ## Code vs docs disagreements
 
@@ -563,3 +573,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-17 | D-41: soil probes with one setting, probe trust, default 80% (owner); F-221 reworked and decided, not built; the elaborate design rejected. Q-27–Q-36, Q-38, Q-39 settled or dropped; Q-37 reworded; Q-90 added. |
 | 2026-12-17 | D-42: the setup questions (owner). Q-40, Q-44–Q-46 accepted; Q-41 changed (rain from a sensor or the forecast), Q-42 changed (the run limit is the integration's own; no controller limit needed), Q-43 changed (wait up to 15 minutes once, then stop). F-222–F-224 and F-226 decided, not built; D-31's requirement goes; Q-57 settled; Q-58, Q-61 reworded; Q-91–Q-97 added. |
 | 2026-12-17 | D-43: the block maximum counts watering time only; the gaps between zones don't count (owner). Q-59 settled. |
+| 2026-12-17 | D-44: rest nights are one general number (default 1, 0 = off) with an optional per-zone override (owner). Q-82 settled; Q-111 added. |

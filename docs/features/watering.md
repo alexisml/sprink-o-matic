@@ -79,15 +79,15 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - A short test run doesn't count.
   - Dry-run waterings don't count, so on paper a zone may "water" night after night (see DESIGN.md, open question Q-9).
   - Pacing (F-064) has the same rule built in a second time: it never asks for more than one watering every other night.
-- **Decided (D-37): a setting.** "yes, setting, default as today".
+- **Decided (D-37): a setting.** "yes, setting, default as today". **Decided (D-44):** "yes, general number plus per-zone override".
 - **Rules (proposed):**
   - **Rest nights:** after a night on which a zone got at least its minimum dose, that zone rests this many nights before it may water again.
   - The default 1 is today's behaviour: water, skip one night, water. 2 would be water, skip two, water. 0 turns the rule off: a zone due every night may water every night.
-  - Each zone still rests on its own count, as today; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18). Whether the setting is one for all zones or one per zone is open (Q-82).
+  - Each zone still rests on its own count, as today; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18). **Decided (D-44):** one general number with an optional per-zone override; a zone left empty follows the general number.
   - Pacing's "at most one every other night" and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
   - F-207 still applies on top: a zone cut short by the nightly limit or a shortage may water the next night whatever the setting. With 0 it has nothing to do.
 - **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37), not built.
-- **Settings:** per zone `dose_min_mm` 5 (the threshold); decided: a setting, default 1 (D-37); proposed name `waits.rest_nights`, 0 = off; one setting for all zones or one per zone is open (Q-82)
+- **Settings:** per zone `dose_min_mm` 5 (the threshold); decided: a general number, default 1, 0 = off, with an optional per-zone override (D-37, D-44); proposed names `waits.rest_nights` and per zone `rest_nights`
 - **Shows in:** trace `last_night` (proposed: with `rest_nights` and the last watered night); message `why.watered_last_night`
 - **Tests:**
   - `core/test_planner.py::test_never_two_nights_running`
