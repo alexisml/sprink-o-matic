@@ -260,3 +260,28 @@ def test_a_missing_solar_reading_fills_the_hour_from_the_normal(settings):
     lawn = settings.zone("lawn")
     assert len(filled.filled_hours) == 3 and filled.rain_known
     assert filled.deficits["lawn"] == pytest.approx(normal * lawn.kc)
+
+
+def test_a_zone_removed_from_the_settings_is_dropped_from_the_state(settings):
+    """A zone gone from the settings (removed, or its key renamed) mustn't crash the night: its part of
+    tonight, its dryness, memory, pause and skip and its learned flow go; the money spent on it stays."""
+    from sprink_o_matic.core import night as night_mod
+    from sprink_o_matic.core.budget import Run
+    from sprink_o_matic.core.planner import ZoneMemory
+    s = S.new(settings, NOW)
+    w = night_mod.Watering("gone", 7, NOW, 10, 20.0)
+    s = dataclasses.replace(
+        s, deficits={**s.deficits, "gone": 9.0}, memory={"gone": ZoneMemory(), "lawn": ZoneMemory()},
+        paused=frozenset({"gone"}), skip=frozenset({"gone", "lawn"}), learned={"gone": (20.0,)},
+        runs=(Run(NOW, "gone", 10.0, 100.0, "auto"),),
+        night=dataclasses.replace(s.night, night=NOW.date(), phase=night_mod.Phase.WATERING, watering=w,
+                                  owed_l={"gone": 300.0, "lawn": 100.0}, delivered_l={"gone": 50.0},
+                                  verdicts={"gone": "water", "lawn": "water"}))
+    out = S.without_removed_zones(s, settings)
+    assert "gone" not in out.deficits and set(out.memory) == {"lawn"} and out.paused == frozenset()
+    assert out.skip == frozenset({"lawn"}) and "gone" not in out.learned
+    assert out.runs == s.runs and out.night.delivered_l == {"gone": 50.0}         # what happened stays
+    assert out.night.owed_l == {"lawn": 100.0} and out.night.watering is None
+    assert out.night.phase is night_mod.Phase.WAITING and "gone" not in out.night.verdicts
+    assert any(st.check == "zone_removed" for st in out.night.trace.run)
+    assert S.without_removed_zones(out, settings) is out                          # nothing to do: same state

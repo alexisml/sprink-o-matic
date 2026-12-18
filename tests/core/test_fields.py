@@ -1,0 +1,243 @@
+"""The settings table (F-226, D-45): every setting is in it, and its checks and overrides."""
+import copy
+import math
+
+import pytest
+from sprink_o_matic.core import fields as F
+from sprink_o_matic.core.model import Settings, Site
+
+from tests.conftest import GENERIC
+
+HOME = Site(-30.0, -60.0, 10.0)
+
+
+def test_every_setting_is_in_the_table_and_nothing_else():
+    assert {f.path for f in F.FIELDS} == F.model_paths()
+
+
+def test_every_row_is_in_a_group_and_its_key_is_unique():
+    assert {f.group for f in F.FIELDS} == set(F.GROUPS)
+    keys = [f.key for f in F.FIELDS]
+    assert len(keys) == len(set(keys))
+    assert all(f.key.replace("_", "").isalnum() for f in F.FIELDS)
+
+
+def test_required_rows_are_those_without_a_default_but_the_site():
+    """The site has no default in the model: Home Assistant's location stands in for it (F-222)."""
+    for f in F.FIELDS:
+        if f.group == "site":
+            assert not f.required and f.nullable
+        elif f.required:
+            assert F.default(f) is None, f.path
+        elif not f.nullable:
+            assert F.default(f) is not None, f.path
+
+
+def test_defaults_come_from_the_model():
+    assert F.default(F.field("waits.gust_kmh")) == 25.0
+    assert F.default(F.field("budget.summer_months")) == [1, 2, 3, 11, 12]
+    assert F.default(F.field("window.start")) == "00:05:00"
+    assert F.default(F.field("zones.lawn.kc")) == 0.7
+    assert F.default(F.field("tariff.fixed")) is None
+
+
+def test_the_d50_rule_marks_the_wind_limits_only():
+    assert {f.path for f in F.FIELDS if f.zone_override} == {"waits.wind_mean_kmh", "waits.gust_kmh"}
+
+
+def test_the_stored_example_passes_every_row():
+    data = copy.deepcopy(GENERIC)
+    for f in F.FIELDS:
+        for zone in ([z["key"] for z in data["zones"]] if f.per_zone else [None]):
+            value = F.get(data, f.path, zone)
+            if value is not None:
+                assert F.check_value(f, F.parse(f, value)) is None, f.path
+    assert F.check(data) == []
+
+
+@pytest.mark.parametrize(("path", "raw", "code"), [
+    ("budget.reading_day", 29, "out_of_range"),
+    ("budget.reading_day", 0, "out_of_range"),
+    ("budget.reading_day", 2.5, "bad_value"),
+    ("waits.gust_kmh", -1, "out_of_range"),
+    ("waits.gust_kmh", "fast", "bad_value"),
+    ("waits.gust_kmh", "inf", "out_of_range"),
+    ("tank.capacity_l", 0, "out_of_range"),
+    ("tank.capacity_l", None, "required"),
+    ("zones.lawn.area_m2", 0, "out_of_range"),
+    ("zones.lawn.key", "Front Lawn", "bad_key"),
+    ("budget.et0_normal", "1, 2, 3", "twelve_numbers"),
+    ("budget.et0_normal", [1] * 11 + [25], "out_of_range"),
+    ("budget.summer_months", [0, 13], "bad_value"),
+    ("tariff.blocks", "10 5\n5 6", "bad_rows"),
+    ("tariff.blocks", "10 5 4", "bad_value"),
+    ("tariff.flat", [[5, -1]], "bad_rows"),
+    ("supply_meter", "tank", "bad_value"),
+    ("window.start", "25:00", "bad_value"),
+    ("zones.lawn.meter", "yes", "bad_value"),
+])
+def test_a_bad_value_is_refused_with_its_reason(path, raw, code):
+    data = copy.deepcopy(GENERIC)
+    before = copy.deepcopy(data)
+    f = F.field(path)
+    problem = F.apply(data, f, raw, path.split(".")[1] if f.per_zone else None)
+    assert problem and problem.code == code and problem.path == path
+    assert data == before
+
+
+def test_empty_removes_a_setting_so_its_default_applies():
+    data = copy.deepcopy(GENERIC)
+    assert F.apply(data, F.field("waits.soak_min"), None) is None
+    assert "soak_min" not in data["waits"]
+    assert F.apply(data, F.field("zones.*.due_mm"), "", "lawn") is None
+    assert "due_mm" not in data["zones"][0]
+    assert Settings.from_dict(data).waits.soak_min == 30.0
+
+
+def test_typed_rows_months_and_monthly_numbers():
+    data = copy.deepcopy(GENERIC)
+    assert F.apply(data, F.field("tariff.flat"), "") is None and data["tariff"]["flat"] == []   # none: a value
+    assert F.apply(data, F.field("tariff.blocks"), "15 10\n50: 60\ninf, 70") is None
+    assert data["tariff"]["blocks"] == [[15.0, 10.0], [50.0, 60.0], ["inf", 70.0]]
+    assert F.format_value(F.field("tariff.blocks"), data["tariff"]["blocks"]) == "15 10\n50 60\ninf 70"
+    assert F.apply(data, F.field("budget.summer_months"), ["12", "1", "2"]) is None
+    assert data["budget"]["summer_months"] == [1, 2, 12]
+    assert F.apply(data, F.field("budget.et0_normal"), "1 2 3 4 5 6 7 8 9 10 11 12") is None
+    assert F.format_value(F.field("budget.et0_normal"), data["budget"]["et0_normal"]).startswith("1, 2, 3")
+    assert F.apply(data, F.field("window.start"), "1:30") is None
+    assert data["window"]["start"] == "01:30:00"
+    assert Settings.from_dict(data).tariff.blocks[-1][0] == math.inf
+
+
+@pytest.mark.parametrize(("change", "code"), [
+    (lambda d: d["zones"][1].update(key="lawn"), "duplicate_key"),
+    (lambda d: d.update(zones=[]), "no_zones"),
+    (lambda d: d["zones"][0].update(dose_min_mm=12, dose_max_mm=10), "dose_order"),
+    (lambda d: d["zones"][0].update(overspray_to="lawn"), "unknown_zone"),
+    (lambda d: d["zones"][0].update(overspray_to="pool"), "unknown_zone"),
+    (lambda d: d["tariff"].update(blocks=[[15, 10], [50, 60]]), "last_block_inf"),
+    (lambda d: d["tariff"].update(blocks=[]), "last_block_inf"),
+    (lambda d: d.update(window={"start": "07:30:00"}), "window_order"),
+    (lambda d: d.update(window={"start": "23:30:00", "latest_end": "07:00:00"}), "window_order"),
+    (lambda d: d["zones"][0].update(estimate_lpm=0), "out_of_range"),
+    (lambda d: d.update(supply_meter="mains"), "invalid_settings"),   # the model's: estimates with a meter
+    (lambda d: d["waits"].update(block_max_min=2, run_min=3), "invalid_settings"),
+])
+def test_checks_across_settings(change, code):
+    data = copy.deepcopy(GENERIC)
+    change(data)
+    assert [p.code for p in F.check(data)] == [code]
+
+
+def test_overrides_by_dotted_path():
+    out = F.override(GENERIC, {"waits.gust_kmh": 30, "zones.verge.kc": "0.9", "budget.reading_day": None})
+    s = Settings.from_dict(out)
+    assert s.waits.gust_kmh == 30 and s.zone("verge").kc == 0.9 and s.budget.reading_day == 1
+    assert GENERIC["waits"].get("gust_kmh") is None                     # the input is left alone
+
+
+@pytest.mark.parametrize(("changes", "says"), [
+    ({"waits.gusts": 30}, "waits.gusts: waits.gusts: no such setting"),
+    ({"zones.*.kc": 1}, "zones.*.kc: name the zone by its key"),
+    ({"zones.pool.kc": 1}, "zones.pool.kc: no zone pool"),
+    ({"budget.reading_day": 31, "waits.gust_kmh": -2},
+     "budget.reading_day: at most 28; waits.gust_kmh: at least 0 km/h"),
+    ({"window.start": "08:00"}, "window.start: the start must come before the latest end"),
+])
+def test_a_refused_override_names_each_path(changes, says):
+    with pytest.raises(ValueError, match="^" + says.replace("*", r"\*")):
+        F.override(GENERIC, changes)
+
+
+def test_the_site_defaults_to_home_assistants_location():
+    data = {k: v for k, v in copy.deepcopy(GENERIC).items() if k != "site"}
+    home = HOME
+    assert Settings.from_dict(F.resolve(data, home)).site == home
+    assert F.site_source(data) == dict.fromkeys(("latitude", "longitude", "elevation_m"), "home")
+    data["site"] = {"elevation_m": 5}
+    assert Settings.from_dict(F.resolve(data, home)).site == Site(HOME.latitude, HOME.longitude, 5.0)
+    assert F.site_source(data)["elevation_m"] == "settings"
+    assert F.site_far(data, home) is None
+
+
+def test_a_site_far_from_home_is_flagged():
+    home = Site(-30.0, -60.0)                                   # the shared made-up site (tests/conftest.py)
+    assert F.distance_km(home, Site(-30.0, -59.8)) == pytest.approx(19.26, abs=0.1)
+    assert F.site_far({"site": {"latitude": -30.0, "longitude": -59.8}}, home) == pytest.approx(19.26, abs=0.1)
+    assert F.site_far({"site": {"latitude": -30.02, "longitude": -60.0}}, home) is None          # 2.2 km
+
+
+# ---- review fixes ----
+
+def _random_settings(rng):
+    """GENERIC with arbitrary valid floats in every number, row and monthly field."""
+    data = copy.deepcopy(GENERIC)
+    for f in F.FIELDS:
+        zones = [z["key"] for z in data["zones"]] if f.per_zone else [None]
+        for zone in zones:
+            if f.kind == "number" and f.path not in ("waits.block_max_min", "waits.run_min", "zones.*.dose_min_mm",
+                                                     "zones.*.dose_max_mm", "zones.*.estimate_lpm"):
+                low, high = (f.low if f.low is not None else 0), (f.high if f.high is not None else 1e7)
+                F.apply(data, f, rng.uniform(low + 1e-9, high), zone)
+    data["tariff"]["blocks"] = [[rng.uniform(0, 1e7) * (i + 1), rng.uniform(0, 1e3)] for i in range(3)] + [
+        ["inf", rng.uniform(0, 1e3)]]
+    data["tariff"]["blocks"][:3] = sorted(data["tariff"]["blocks"][:3])
+    data["tariff"]["flat"] = [[1234567.0, 61.2345678]]
+    data["budget"]["et0_normal"] = [rng.uniform(0, 20) for _ in range(12)]
+    data["budget"]["rain_normal"] = [rng.uniform(0, 1000) for _ in range(12)]
+    assert F.check(data) == [], F.check(data)
+    return data
+
+
+def test_rows_and_monthly_numbers_round_trip_exactly():
+    import random
+    rng = random.Random(7)
+    for _ in range(200):
+        data = _random_settings(rng)
+        for path in ("tariff.blocks", "tariff.flat", "budget.et0_normal", "budget.rain_normal"):
+            f = F.field(path)
+            value = F.get(data, path)
+            assert F.parse(f, F.format_value(f, value)) == F.parse(f, value), path
+    f = F.field("budget.et0_normal")
+    assert F.format_value(f, [3.1415926, 2.0] + [1] * 10).startswith("3.1415926, 2, 1")
+
+
+def test_only_what_differs_from_the_default_is_stored():
+    data = copy.deepcopy(GENERIC)
+    data["waits"] |= {"gust_kmh": 25.0, "soak_min": 0}               # the default, and not
+    data["zones"][0] |= {"kc": 0.7, "meter": False}
+    data["window"] = {"start": "00:05:00", "latest_end": "07:00:00", "before_sunrise_min": 15}
+    out = F.minimal(data)
+    assert out["waits"] == {"soak_min": 0, "block_max_min": 14}
+    assert "kc" not in out["zones"][0] and "meter" not in out["zones"][0] and out["zones"][0]["key"] == "lawn"
+    assert "window" not in out and out["tariff"] == data["tariff"]
+    assert Settings.from_dict(out) == Settings.from_dict(data)
+    assert F.minimal(out) == out
+
+
+def test_check_holds_every_value_to_its_row():
+    """The YAML route too: a value out of its row's range is refused, not only the cross checks."""
+    data = copy.deepcopy(GENERIC)
+    data["zones"][0]["area_m2"] = 0
+    data["budget"]["reading_day"] = 31
+    assert [(p.path, p.detail) for p in F.check(data)] == [
+        ("zones.lawn.area_m2", "above 0 m²"), ("budget.reading_day", "at most 28")]
+
+
+def test_problems_already_stored_are_not_new():
+    old = copy.deepcopy(GENERIC)
+    old["window"] = {"start": "06:00:00", "latest_end": "05:00:00"}
+    new = copy.deepcopy(old)
+    new["zones"][0] |= {"dose_min_mm": 12, "dose_max_mm": 10}
+    assert [p.code for p in F.new_problems(old, old)] == []
+    assert [p.code for p in F.new_problems(old, new)] == ["dose_order"]
+
+
+@pytest.mark.parametrize(("changes", "says"), [
+    ({"zones.lawn.key": "grass"}, "zones.lawn.key: a zone's key can't be changed"),
+    ({"zones.lawn.name": {"a": 1}}, "zones.lawn.name: text"),
+    ({"zones.lawn.name": ["Lawn"]}, "zones.lawn.name: text"),
+])
+def test_an_override_doesnt_rename_a_zone_or_take_a_dict_as_text(changes, says):
+    with pytest.raises(ValueError, match="^" + says):
+        F.override(GENERIC, changes)

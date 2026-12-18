@@ -1,6 +1,11 @@
-"""Config and options flows: the settings (one object, edited as YAML) and
-the entity map (selectors). Both prefill from an optional defaults file when
-one is present, so nothing site-specific lives in the code."""
+"""Config and options flows (F-226, D-45).
+
+The settings are edited as forms, one per group, generated from the settings table (`core/fields.py`):
+the same table the panel will use, so no field is written twice. Each form is checked when saved, with
+the reason under the field. Pasting the whole settings as YAML stays, as the advanced route. The entity
+map is one form of selectors, plus one per zone. Both flows prefill from an optional defaults file when
+one is present, so nothing site-specific lives in the code. The settings stay in the config entry.
+"""
 from __future__ import annotations
 
 import json
@@ -12,7 +17,12 @@ from homeassistant.helpers import selector
 
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import codec, input_table, rain
-from .core.model import Settings
+from .core import fields as F
+from .core import night as night_mod
+from .core.model import Settings, Site
+
+FORM_GROUPS = ("site", "tariff", "budget", "tank", "waits", "window")      # zones have steps of their own
+NONE = "none"                                                              # a select's "not set"
 
 
 def _strip(d):
@@ -38,47 +48,256 @@ async def async_read_defaults(hass: HomeAssistant) -> dict:
     return await hass.async_add_executor_job(read)
 
 
+def home_site(hass: HomeAssistant) -> Site:
+    """Home Assistant's own location: the site's default (F-222)."""
+    return Site(float(hass.config.latitude), float(hass.config.longitude), float(hass.config.elevation or 0))
+
+
 def _schema(specs: tuple[input_table.Input, ...], current: dict) -> vol.Schema:
-    """One entity selector per input of the table; its help text is the translation of the same key."""
-    fields = {}
+    """One entity selector per input of the table; its help text is the translation of the same key.
+    The current entity is a suggestion, not a default, so a cleared optional input is removed (F-225)."""
+    out = {}
     for spec in specs:
-        default = current.get(spec.key)
         mark = vol.Required if spec.required else vol.Optional
-        fields[mark(spec.key, **({"default": default} if default else {}))] = selector.EntitySelector(
+        value = current.get(spec.key)
+        out[mark(spec.key, description={"suggested_value": value} if value else None)] = selector.EntitySelector(
             selector.EntitySelectorConfig(domain=list(spec.domains), multiple=spec.multiple))
-    return vol.Schema(fields)
+    return vol.Schema(out)
+
+
+def _selector(f: F.Field, zones: list[str]):
+    if f.kind in ("number", "integer"):
+        return selector.NumberSelector(selector.NumberSelectorConfig(
+            mode=selector.NumberSelectorMode.BOX, step=1 if f.kind == "integer" else "any",
+            **({"unit_of_measurement": f.unit} if f.unit else {}),
+            **({"min": f.low} if f.low is not None else {}), **({"max": f.high} if f.high is not None else {})))
+    if f.kind == "boolean":
+        return selector.BooleanSelector()
+    if f.kind == "time":
+        return selector.TimeSelector()
+    if f.kind == "months":
+        return selector.SelectSelector(selector.SelectSelectorConfig(
+            options=[str(m) for m in range(1, 13)], multiple=True, translation_key="months",
+            mode=selector.SelectSelectorMode.DROPDOWN))
+    if f.kind == "choice":
+        return selector.SelectSelector(selector.SelectSelectorConfig(
+            options=[NONE, *f.choices], translation_key=f.key, mode=selector.SelectSelectorMode.DROPDOWN))
+    if f.kind == "zone":
+        return selector.SelectSelector(selector.SelectSelectorConfig(
+            options=[NONE, *zones], translation_key="zone_ref", mode=selector.SelectSelectorMode.DROPDOWN))
+    return selector.TextSelector(selector.TextSelectorConfig(multiline=f.kind in ("rows", "monthly")))
+
+
+def form_schema(specs: tuple[F.Field, ...], data: dict, zone: str | None = None,
+                hidden: frozenset[str] = frozenset(), typed: dict | None = None) -> vol.Schema:
+    """A group's form from the table. Each value in use is shown (a default too) as a suggestion, so a
+    field emptied and saved goes back to its default. The site shows only what was set: an empty site
+    value is Home Assistant's own, which the step's description gives. A form refused is shown again
+    as it was `typed`."""
+    zones = [z.get("key") for z in data.get("zones") or [] if z.get("key") != zone]
+    out = {}
+    for f in specs:
+        if f.path in hidden:
+            continue
+        if typed is not None:
+            value = typed.get(f.key)
+        else:
+            value = F.get(data, f.path, zone)
+            if value is None and f.group != "site":
+                value = F.default(f)
+            if f.kind in ("choice", "zone") and value is None:
+                value = NONE
+            elif f.kind == "months" and value is not None:
+                value = [str(m) for m in value]
+            value = F.format_value(f, value)
+        mark = vol.Required if f.required else vol.Optional
+        out[mark(f.key, description={"suggested_value": value} if value is not None else None)] = _selector(f, zones)
+    return vol.Schema(out)
+
+
+def _typed(value):
+    return None if value == NONE else value
+
+
+def _say(problems: list[F.Problem]) -> str:
+    return "; ".join(f"{p.path or 'settings'}: {p.detail}" for p in problems)
 
 
 class _Steps:
-    """The three steps both flows share: settings, then global inputs, then
-    one step per zone."""
+    """The steps both flows share: the group forms, the zones, the YAML step, the inputs."""
 
     settings: dict
     entities: dict
     zone_keys: list[str]
     zone_index: int = 0
+    forms: bool = False                    # editing by forms: each part comes back to the menu (or goes on)
+    creating: bool = False                 # a new entry: checked group by group, the whole at the inputs
+    zone_edit: str | None = None           # the zone being edited (None: a new one)
+    hidden: frozenset[str] = frozenset()   # settings the form mustn't write (the run maximum's update step)
+    site_warned: dict | None = None
+
+    # --- the group forms ---
+
+    async def _group(self, group: str, user_input: dict | None, zone: str | None = None) -> ConfigFlowResult:
+        step = "zone_settings" if group == "zones" else group
+        specs = tuple(f for f in F.in_group(group)
+                      if f.path not in self.hidden and not (group == "zones" and zone and f.name == "key"))
+        errors: dict[str, str] = {}
+        error = ""
+        if user_input is not None:
+            data = F.copy(self.settings)
+            new = zone is None and group == "zones"
+            if new:
+                key = str(user_input.get("key") or "").strip()
+                if key in {z.get("key") for z in data.get("zones") or []}:
+                    errors["key"] = "duplicate_key"
+                data.setdefault("zones", []).append({"key": key})
+                zone = key
+            problems = [p for f in specs if (p := F.apply(data, f, _typed(user_input.get(f.key)), zone))]
+            if not problems and not errors:
+                if self.creating:                                        # group by group; all at the inputs
+                    problems = [p for p in F.check(data, home_site(self.hass)) if self._ours(p, group)]
+                else:                                                    # only what this save adds
+                    problems = F.new_problems(self.settings, data, home_site(self.hass))
+            for p in problems:
+                errors[self._key(p, specs)] = p.code
+            error = _say(problems)
+            if not errors and group == "site" and (far := F.site_far(data, home_site(self.hass))) \
+                    and data.get("site") not in (self.site_warned, self.settings.get("site")):
+                self.site_warned = data.get("site")                          # said once; saved if sent again
+                error = f"{far:.0f} km from Home Assistant's location, where sunrise comes from"
+                errors["base"] = "site_far"
+            if not errors:
+                self.settings = data
+                return await (self._zone_saved(zone) if group == "zones" else self._next())
+            if new:
+                zone = None
+        return self.async_show_form(
+            step_id=step, data_schema=form_schema(specs, self.settings, zone, self.hidden, user_input), errors=errors,
+            description_placeholders={"error": error, "zone": zone or "", **self._site_text()})
+
+    def _ours(self, p: F.Problem, group: str) -> bool:
+        """A new entry is checked group by group: only this group's problems (all of them at the inputs)."""
+        if not self.creating:
+            return True
+        try:
+            return F.field(p.path).group == group
+        except ValueError:
+            return p.path.split(".")[0] == group
+
+    @staticmethod
+    def _key(p: F.Problem, specs) -> str:
+        try:
+            f = F.field(p.path)
+        except ValueError:
+            return "base"
+        return f.key if f in specs else "base"
+
+    def _site_text(self) -> dict:
+        used = F.resolve(self.settings, home_site(self.hass))["site"]
+        src = F.site_source(self.settings)
+        return {"site": ", ".join(f"{k} {used[k]:g} ({'set here' if src[k] == 'settings' else 'Home Assistant'})"
+                                  for k in ("latitude", "longitude", "elevation_m"))}
+
+    async def async_step_site(self, user_input: dict | None = None) -> ConfigFlowResult:
+        return await self._group("site", user_input)
+
+    async def async_step_tariff(self, user_input: dict | None = None) -> ConfigFlowResult:
+        return await self._group("tariff", user_input)
+
+    async def async_step_budget(self, user_input: dict | None = None) -> ConfigFlowResult:
+        return await self._group("budget", user_input)
+
+    async def async_step_tank(self, user_input: dict | None = None) -> ConfigFlowResult:
+        return await self._group("tank", user_input)
+
+    async def async_step_waits(self, user_input: dict | None = None) -> ConfigFlowResult:
+        return await self._group("waits", user_input)
+
+    async def async_step_window(self, user_input: dict | None = None) -> ConfigFlowResult:
+        return await self._group("window", user_input)
+
+    # --- zones ---
+
+    async def async_step_zone_add(self, user_input: dict | None = None) -> ConfigFlowResult:
+        self.zone_edit = None
+        return await self.async_step_zone_settings()
+
+    async def async_step_zone_settings(self, user_input: dict | None = None) -> ConfigFlowResult:
+        return await self._group("zones", user_input, self.zone_edit)
+
+    async def async_step_zones(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Pick a zone, and edit, remove or move it up; or add one."""
+        keys = [z["key"] for z in self.settings.get("zones") or []]
+        errors, error = {}, ""
+        if user_input is not None:
+            action, key = user_input["action"], user_input.get("zone")
+            if action == "add":
+                return await self.async_step_zone_add()
+            if key not in keys:
+                errors["zone"] = "unknown_zone"
+            elif action == "edit":
+                self.zone_edit = key
+                return await self.async_step_zone_settings()
+            elif action == "up":
+                i = keys.index(key)
+                zones = self.settings["zones"]
+                if i:
+                    zones[i - 1], zones[i] = zones[i], zones[i - 1]
+                return await self._next()
+            elif key in self._tonight():
+                errors["zone"] = "zone_in_tonight"
+            else:                                                            # remove
+                data = F.copy(self.settings)
+                data["zones"] = [z for z in data["zones"] if z["key"] != key]
+                if problems := F.check(data, home_site(self.hass)):
+                    errors["zone"], error = problems[0].code, _say(problems)
+                else:
+                    self.settings = data
+                    self.entities.get("zones", {}).pop(key, None)
+                    return await self._next()
+        schema = vol.Schema({
+            vol.Optional("zone", description={"suggested_value": keys[0]} if keys else None):
+                selector.SelectSelector(selector.SelectSelectorConfig(options=keys or [NONE])),
+            vol.Required("action", default="edit"): selector.SelectSelector(selector.SelectSelectorConfig(
+                options=["edit", "add", "up", "remove"], translation_key="zone_action")),
+        })
+        return self.async_show_form(step_id="zones", data_schema=schema, errors=errors,
+                                    description_placeholders={"error": error})
+
+    async def _zone_saved(self, key: str) -> ConfigFlowResult:
+        """A zone's settings saved: its inputs next."""
+        self.zone_edit = key
+        self.zone_keys, self.zone_index = [key], 0
+        return await self.async_step_zone()
+
+    # --- the YAML step (advanced) ---
 
     async def async_step_settings(self, user_input: dict | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         placeholders = {"error": ""}
         if user_input is not None:
-            try:
-                parsed = Settings.from_dict(user_input["settings"])
-                if problems := parsed.form_errors():           # stored ones still load; new ones are refused
-                    raise ValueError("; ".join(problems))
-            except (ValueError, TypeError, KeyError) as err:
+            keys = {z.get("key") for z in user_input["settings"].get("zones") or []}
+            if gone := sorted(self._tonight() - keys):
                 errors["settings"] = "invalid_settings"
-                placeholders["error"] = str(err)
+                placeholders["error"] = f"zones {', '.join(gone)}: tonight's night still needs them; remove after it"
+            elif problems := F.check(user_input["settings"], home_site(self.hass)):
+                errors["settings"] = "invalid_settings"
+                placeholders["error"] = _say(problems)
             else:
                 self.settings = user_input["settings"]
-                self.zone_keys = [z.key for z in parsed.zones]
+                self.zone_keys = [z["key"] for z in self.settings["zones"]]
+                self.forms = False                                  # today's route: inputs, every zone, saved
                 return await self.async_step_inputs()
         schema = vol.Schema({vol.Required("settings", default=self.settings or {}): selector.ObjectSelector()})
         return self.async_show_form(step_id="settings", data_schema=schema, errors=errors,
                                     description_placeholders=placeholders)
 
+    # --- inputs ---
+
     async def async_step_inputs(self, user_input: dict | None = None) -> ConfigFlowResult:
         errors = {}
+        error = ""
         if user_input is not None:
             self.entities = {**user_input, "zones": self.entities.get("zones", {})}
             weather = self.hass.states.get(user_input.get("forecast") or "")
@@ -86,47 +305,89 @@ class _Steps:
                 errors["base"] = "no_rain_source"
             elif weather and not rain.offers_hourly(weather.attributes.get("supported_features")):
                 errors["forecast"] = "no_hourly_forecast"
+            elif self.forms and self.creating and (problems := F.check(self.settings, home_site(self.hass))):
+                errors["base"], error = "invalid_settings", _say(problems)     # a new entry: the whole, last
+            elif self.forms:
+                self.inputs_done = True
+                return await self._next()
             else:
                 self.zone_index = 0
                 return await self.async_step_zone()
         return self.async_show_form(step_id="inputs", data_schema=_schema(input_table.GLOBAL, self.entities),
-                                    errors=errors)
+                                    errors=errors, description_placeholders={"error": error})
 
     async def async_step_zone(self, user_input: dict | None = None) -> ConfigFlowResult:
-        zones = self.entities["zones"]
+        zones = self.entities.setdefault("zones", {})
         if user_input is not None:
             zones[self.zone_keys[self.zone_index]] = user_input
             self.zone_index += 1
         if self.zone_index == len(self.zone_keys):
-            self.entities["zones"] = {k: zones[k] for k in self.zone_keys}     # zones removed from settings go
-            return self._finish()
+            keys = [z["key"] for z in self.settings["zones"]]
+            self.entities["zones"] = {k: zones[k] for k in keys if k in zones}   # zones removed from settings go
+            return await self._next() if self.forms else self._finish()
         key = self.zone_keys[self.zone_index]
-        name = next(z["name"] for z in self.settings["zones"] if z["key"] == key)
+        name = next(z.get("name", key) for z in self.settings["zones"] if z["key"] == key)
         return self.async_show_form(step_id="zone", data_schema=_schema(input_table.ZONE, zones.get(key, {})),
                                     description_placeholders={"zone": name})
+
+    def _tonight(self) -> set[str]:
+        """The zones tonight's night still needs (owes, or runs a pass of): not to be removed until it ends."""
+        return set()
+
+    async def _next(self) -> ConfigFlowResult:
+        raise NotImplementedError
 
     def _finish(self) -> ConfigFlowResult:
         raise NotImplementedError
 
 
 class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
-    """Created in Off: there is no way to create it in another mode."""
+    """Created in Off: there is no way to create it in another mode. By forms, one group after another,
+    then the zones (at least one) and the inputs; or the settings pasted as YAML."""
 
     VERSION = 1
     MINOR_VERSION = ENTRY_MINOR_VERSION
 
     def __init__(self) -> None:
         self.settings, self.entities, self.zone_keys = {}, {}, []
+        self.queue: list[str] = []
+        self.creating, self.inputs_done = True, False
 
     async def async_step_user(self, user_input: dict | None = None) -> ConfigFlowResult:
         defaults = await async_read_defaults(self.hass)
         self.settings = defaults.get("settings", {})
         self.entities = defaults.get("entities", {})
-        return await self.async_step_settings()
+        return self.async_show_menu(step_id="user", menu_options=["forms", "settings"])
+
+    async def async_step_forms(self, user_input: dict | None = None) -> ConfigFlowResult:
+        self.forms = True
+        self.queue = [*FORM_GROUPS[1:], "zones"]
+        return await self.async_step_site()
+
+    async def _next(self) -> ConfigFlowResult:
+        if self.queue:
+            step = self.queue.pop(0)
+            if step == "zones":
+                return await (self.async_step_more_zones() if self.settings.get("zones")
+                              else self.async_step_zone_add())
+            return await getattr(self, f"async_step_{step}")()
+        if self.inputs_done:
+            return self._finish()
+        return await self.async_step_more_zones()
+
+    async def async_step_more_zones(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """After a zone: another, or on to the inputs. A zone from the defaults file is listed here too."""
+        missing = [z["key"] for z in self.settings["zones"] if z["key"] not in self.entities.get("zones", {})]
+        if missing:                                                 # every zone needs its valve
+            self.zone_keys, self.zone_index = missing, 0
+            return await self.async_step_zone()
+        return self.async_show_menu(step_id="more_zones", menu_options=["zone_add", "inputs"],
+                                    description_placeholders={
+                                        "zones": ", ".join(z.get("name", z["key"]) for z in self.settings["zones"])})
 
     def _finish(self) -> ConfigFlowResult:
         return self.async_create_entry(title=NAME, data={},
-                                       options={"settings": self.settings, "entities": self.entities})
+                                       options={"settings": F.minimal(self.settings), "entities": self.entities})
 
     @staticmethod
     @callback
@@ -135,18 +396,49 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
 
 
 class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
-    """Same steps, prefilled with the entry's current options. Saving reloads
-    the entry (a second; no restart)."""
+    """A menu of the groups, each a form that comes back to it; Save saves (each form was checked whole).
+    Saving reloads the entry (a second; no restart). The YAML step keeps today's route: settings, inputs,
+    every zone's inputs, saved."""
 
     async def async_step_init(self, user_input: dict | None = None) -> ConfigFlowResult:
-        # every setting, those the entry predates included (with their defaults), so each can be seen and set
-        self.settings = codec.dump(Settings.from_dict(self.config_entry.options.get("settings", {})))
+        stored = self.config_entry.options.get("settings", {})
+        # every setting, those the entry predates included (with their defaults), so each can be seen and set;
+        # the site only as set: an empty value is Home Assistant's own (F-222)
+        self.settings = codec.dump(Settings.from_dict(F.resolve(stored, home_site(self.hass))))
+        site = {k: v for k, v in (stored.get("site") or {}).items() if v is not None}
+        self.settings.pop("site")
+        if site:
+            self.settings["site"] = site
         self.hid_block_max = _block_max_pending(self.config_entry)
         if self.hid_block_max:
             del self.settings["waits"]["block_max_min"]     # not the form's to write: the update step's
+            self.hidden = frozenset({"waits.block_max_min"})
         self.entities = json.loads(json.dumps(self.config_entry.options.get("entities", {})))
         self.zone_keys = []
-        return await self.async_step_settings()
+        return await self._next()
+
+    async def _next(self) -> ConfigFlowResult:
+        self.forms = True
+        return self.async_show_menu(step_id="init", menu_options=[
+            *FORM_GROUPS[:2], "zones", *FORM_GROUPS[2:], "inputs", "settings", "save"],
+            description_placeholders=self._site_text())
+
+    async def async_step_save(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """The whole settings checked, then saved; what is still refused is named (sent again: the menu)."""
+        if user_input is not None:
+            return await self._next()
+        if problems := F.check(self.settings, home_site(self.hass)):
+            return self.async_show_form(step_id="save", data_schema=vol.Schema({}),
+                                        errors={"base": "invalid_settings"},
+                                        description_placeholders={"error": _say(problems)})
+        return self._finish()
+
+    def _tonight(self) -> set[str]:
+        rt = getattr(self.config_entry, "runtime_data", None)
+        n = rt.state.night if rt is not None and rt.state is not None else None
+        if n is None or n.night is None or n.phase is night_mod.Phase.DONE:
+            return set()
+        return {k for k, v in n.owed_l.items() if v > 0} | ({n.watering.zone} if n.watering else set())
 
     def _finish(self) -> ConfigFlowResult:
         # a form opened while the update step waited showed no run maximum: keep the one stored since.
@@ -155,11 +447,13 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         waits = self.settings.setdefault("waits", {})
         if self.hid_block_max and "block_max_min" not in waits and stored is not None:
             waits["block_max_min"] = stored
-        return self.async_create_entry(data={"settings": self.settings, "entities": self.entities})
+        settings = F.minimal(self.settings)                 # only what differs from the defaults
+        if self.hid_block_max and "block_max_min" not in waits:
+            settings.setdefault("waits", {})               # the update step still to write it
+        return self.async_create_entry(data={"settings": settings, "entities": self.entities})
 
 
 def _block_max_pending(entry: ConfigEntry) -> bool:
     """An install made before the run maximum whose update step hasn't settled it (runtime.py)."""
     stored = entry.options.get("settings", {}).get("waits") or {}
     return entry.minor_version < ENTRY_MINOR_VERSION and "block_max_min" not in stored
-

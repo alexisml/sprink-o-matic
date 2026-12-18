@@ -10,7 +10,7 @@
       },
       "inputs": {
         "title": "Inputs",
-        "description": "The entities it reads. Nothing here is ever switched or written.",
+        "description": "The entities it reads. Nothing here is ever switched or written. {error}",
         "data": {
           "temperature": "Temperature",
           "humidity": "Humidity",
@@ -61,12 +61,220 @@
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
           "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes."
         }
+      },
+      "site": {
+        "title": "Site",
+        "description": "Where the garden is, for the evaporation. In use: {site}. Sunrise always comes from Home Assistant's location. Left empty, the site is Home Assistant's location, read again at every reload: if that location changes later, the site follows without a warning. {error}",
+        "data": {
+          "site_latitude": "Latitude",
+          "site_longitude": "Longitude",
+          "site_elevation_m": "Elevation"
+        },
+        "data_description": {
+          "site_latitude": "Optional; empty: Home Assistant's own location. Degrees, south negative. For the evaporation.",
+          "site_longitude": "Optional; empty: Home Assistant's own location. Degrees, west negative. For the evaporation.",
+          "site_elevation_m": "Optional; empty: Home Assistant's elevation. Metres above sea level, for the air pressure when there is no pressure sensor."
+        }
+      },
+      "tariff": {
+        "title": "Tariff",
+        "description": "The water bill's tariff. {error}",
+        "data": {
+          "tariff_fixed": "Fixed charge",
+          "tariff_flat": "Flat steps",
+          "tariff_blocks": "Price blocks",
+          "tariff_whole_block_from": "Whole block from"
+        },
+        "data_description": {
+          "tariff_fixed": "Required. The bill's fixed charge each month, in the bill's currency.",
+          "tariff_flat": "Required, may be empty (no flat steps). One row per line: up to how many m³, and the charge for the whole month when its use is at or under that.",
+          "tariff_blocks": "Required. One row per line, rising: up to how many m³, and the price of each m³ in that block. The last row's limit is inf.",
+          "tariff_whole_block_from": "Optional; empty: each m³ at its own block's price. Past this many m³ in a month, every m³ above it costs the price of the block the month reached."
+        }
+      },
+      "budget": {
+        "title": "Budget",
+        "description": "The money a month and a year, the normals, and when it is extreme. {error}",
+        "data": {
+          "budget_summer": "Summer month",
+          "budget_winter": "Winter month",
+          "budget_year": "Year",
+          "budget_et0_normal": "Normal evaporation",
+          "budget_rain_normal": "Normal rain",
+          "budget_margin": "Margin",
+          "budget_summer_months": "Summer months",
+          "budget_reading_day": "Reading day",
+          "budget_floor_mm": "Floor",
+          "budget_expected_house_m3": "House's month",
+          "extreme_mm": "Extreme at",
+          "extreme_days_in": "Days to begin",
+          "extreme_days_out": "Days to end"
+        },
+        "data_description": {
+          "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
+          "budget_winter": "Required. The most a winter month may cost.",
+          "budget_year": "Required. The most 12 months may cost.",
+          "budget_et0_normal": "Required. 12 numbers, January to December: each month's usual daily evaporation. It fills missing hours.",
+          "budget_rain_normal": "Optional; empty: the relaxed care counts no rain to come. 12 numbers, January to December: each month's usual rain.",
+          "budget_margin": "Optional; empty: the default. Each ceiling is planned to (1 − margin) of its value.",
+          "budget_summer_months": "Optional; empty: the default. The months that use the summer ceiling.",
+          "budget_reading_day": "Optional; empty: the default. The first day of the billing month (1 to 28).",
+          "budget_floor_mm": "Optional; empty: the default. Backing off for money never leaves a zone drier than this.",
+          "budget_expected_house_m3": "Optional; empty: the default. The house's own use in a month, when no bill or meter says.",
+          "extreme_mm": "Optional; empty: the default. Dryness at which it is extreme.",
+          "extreme_days_in": "Optional; empty: the default. Days at or past it before it is extreme.",
+          "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is."
+        }
+      },
+      "tank": {
+        "title": "Tank and meters",
+        "description": "The tank, and a meter for every zone if there is one. {error}",
+        "data": {
+          "tank_capacity_l": "Capacity",
+          "tank_reserve_l": "Reserve",
+          "tank_house_on_tank": "House on the tank",
+          "tank_house_lph": "House draw",
+          "tank_refill_lpm": "Refill at",
+          "tank_refill_min_minutes": "Refill lasts",
+          "tank_pump_max_lpm": "Pump's most",
+          "tank_flow_samples": "Flow samples",
+          "tank_float_band_l": "Float band",
+          "tank_fill_lpm": "Fill rate",
+          "supply_meter": "Supply meter"
+        },
+        "data_description": {
+          "tank_capacity_l": "Required. The tank's size.",
+          "tank_reserve_l": "Optional; empty: the default. Never used for watering.",
+          "tank_house_on_tank": "Optional; empty: the default. On when the house draws from the tank too.",
+          "tank_house_lph": "Optional; empty: the default. The house's assumed unseen draw from the tank.",
+          "tank_refill_lpm": "Optional; empty: the default. Inflow at or above this is a refill.",
+          "tank_refill_min_minutes": "Optional; empty: the default. A shorter inflow isn't a refill.",
+          "tank_pump_max_lpm": "Optional; empty: the default. A flow above this is read as wrong, not learned.",
+          "tank_flow_samples": "Optional; empty: the default. A zone's learned flow is the median of this many last runs.",
+          "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
+          "tank_fill_lpm": "Optional; empty: no assumed refill. With the float band: how fast the tank refills.",
+          "supply_meter": "Optional; none: no meter for every zone. A meter before the tank (mains) or after its pump (pump)."
+        }
+      },
+      "waits": {
+        "title": "Waits",
+        "description": "When the night waits, and how long passes and pauses are. {error}",
+        "data": {
+          "waits_wind_mean_kmh": "Wind limit",
+          "waits_gust_kmh": "Gust limit",
+          "waits_pause_hold_min": "Pause hold",
+          "waits_forecast_skip_mm": "Rain ahead",
+          "waits_forecast_max_holds": "Holds in a row",
+          "waits_run_min": "Shortest run",
+          "waits_soak_min": "Soak",
+          "waits_soak_factor": "Soak factor",
+          "waits_block_max_min": "Longest pass"
+        },
+        "data_description": {
+          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
+          "waits_gust_kmh": "Optional; empty: the default. A gust at or above which the night waits.",
+          "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
+          "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
+          "waits_forecast_max_holds": "Optional; empty: the default. The most nights in a row a zone is held for forecast rain.",
+          "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
+          "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
+          "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
+          "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The longest a valve stays open in one pass; under the controller's own limit."
+        }
+      },
+      "window": {
+        "title": "Window",
+        "description": "When the night may water. {error}",
+        "data": {
+          "window_start": "Start",
+          "window_latest_end": "Latest end",
+          "window_before_sunrise_min": "Before sunrise"
+        },
+        "data_description": {
+          "window_start": "Optional; empty: the default. The night's earliest start, after midnight.",
+          "window_latest_end": "Optional; empty: the default. Watering ends by then, or earlier for sunrise.",
+          "window_before_sunrise_min": "Optional; empty: the default. Watering ends this long before sunrise."
+        }
+      },
+      "zone_settings": {
+        "title": "Zone {zone}",
+        "description": "The zone's settings; its inputs come next. {error}",
+        "data": {
+          "key": "Key",
+          "name": "Name",
+          "valve": "Valve number",
+          "area_m2": "Area",
+          "kc": "Crop coefficient",
+          "due_mm": "Due at",
+          "dose_min_mm": "Smallest dose",
+          "dose_max_mm": "Largest dose",
+          "cap_mm": "Driest counted",
+          "surplus_mm": "Surplus kept",
+          "meter": "Meter on this zone",
+          "estimate_lpm": "Estimated flow",
+          "wet_mark": "Wet mark",
+          "share": "Share",
+          "share_extreme": "Share in extreme",
+          "watch_extreme": "Decides extreme",
+          "overspray_to": "Also wets",
+          "overspray_pct": "Also wets, part"
+        },
+        "data_description": {
+          "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
+          "name": "Required. The zone's name, as shown.",
+          "valve": "Required. The controller's zone number.",
+          "area_m2": "Required. The watered area: litres from millimetres.",
+          "kc": "Optional; empty: the default. How thirsty the plants are next to the reference grass (1: as thirsty).",
+          "due_mm": "Optional; empty: the default. The zone is due when its dryness reaches this.",
+          "dose_min_mm": "Optional; empty: the default. A watering under this isn't worth it.",
+          "dose_max_mm": "Optional; empty: the default. The most one night gives.",
+          "cap_mm": "Optional; empty: the default. The balance never goes drier than this.",
+          "surplus_mm": "Optional; empty: the default. Wetter than full by more than this drains away.",
+          "meter": "Optional; empty: the default. On when a water meter measures this zone alone.",
+          "estimate_lpm": "Optional; empty: no estimate, litres only from a meter. The zone's flow when no meter covers it.",
+          "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
+          "share": "Optional; empty: the default. The zone's part of the month's money, as a ceiling (0 to 1).",
+          "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
+          "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
+          "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
+          "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone."
+        }
+      },
+      "user": {
+        "title": "Sprink-O-Matic",
+        "description": "Set it up with forms, one part after another, or paste all the settings as YAML. Prefilled from /config/sprink_o_matic/defaults.json when present.",
+        "menu_options": {
+          "forms": "Set up with forms",
+          "settings": "Advanced: paste as YAML"
+        }
+      },
+      "more_zones": {
+        "title": "Zones",
+        "description": "Zones so far: {zones}.",
+        "menu_options": {
+          "zone_add": "Add another zone",
+          "inputs": "Go on to the inputs"
+        }
       }
     },
     "error": {
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
-      "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does."
+      "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
+      "required": "Required.",
+      "bad_value": "Not a valid value: see the message above.",
+      "out_of_range": "Out of range: see the message above.",
+      "bad_key": "Lower-case letters, digits and _ only.",
+      "twelve_numbers": "12 numbers, January to December.",
+      "bad_rows": "Each row two numbers, the limits rising, none negative.",
+      "last_block_inf": "The last block's limit must be inf.",
+      "duplicate_key": "Another zone has this key.",
+      "no_zones": "At least one zone is needed.",
+      "dose_order": "The smallest dose is above the largest.",
+      "unknown_zone": "Not another zone's key.",
+      "window_order": "The start must come before the latest end, the same night after midnight.",
+      "site_far": "The site is far from Home Assistant's location: see the message above. Send again to keep it.",
+      "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends."
     },
     "abort": {
       "single_instance_allowed": "Sprink-O-Matic is already set up."
@@ -83,7 +291,7 @@
       },
       "inputs": {
         "title": "Inputs",
-        "description": "The entities it reads. Nothing here is ever switched or written.",
+        "description": "The entities it reads. Nothing here is ever switched or written. {error}",
         "data": {
           "temperature": "Temperature",
           "humidity": "Humidity",
@@ -134,12 +342,232 @@
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
           "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes."
         }
+      },
+      "site": {
+        "title": "Site",
+        "description": "Where the garden is, for the evaporation. In use: {site}. Sunrise always comes from Home Assistant's location. Left empty, the site is Home Assistant's location, read again at every reload: if that location changes later, the site follows without a warning. {error}",
+        "data": {
+          "site_latitude": "Latitude",
+          "site_longitude": "Longitude",
+          "site_elevation_m": "Elevation"
+        },
+        "data_description": {
+          "site_latitude": "Optional; empty: Home Assistant's own location. Degrees, south negative. For the evaporation.",
+          "site_longitude": "Optional; empty: Home Assistant's own location. Degrees, west negative. For the evaporation.",
+          "site_elevation_m": "Optional; empty: Home Assistant's elevation. Metres above sea level, for the air pressure when there is no pressure sensor."
+        }
+      },
+      "tariff": {
+        "title": "Tariff",
+        "description": "The water bill's tariff. {error}",
+        "data": {
+          "tariff_fixed": "Fixed charge",
+          "tariff_flat": "Flat steps",
+          "tariff_blocks": "Price blocks",
+          "tariff_whole_block_from": "Whole block from"
+        },
+        "data_description": {
+          "tariff_fixed": "Required. The bill's fixed charge each month, in the bill's currency.",
+          "tariff_flat": "Required, may be empty (no flat steps). One row per line: up to how many m³, and the charge for the whole month when its use is at or under that.",
+          "tariff_blocks": "Required. One row per line, rising: up to how many m³, and the price of each m³ in that block. The last row's limit is inf.",
+          "tariff_whole_block_from": "Optional; empty: each m³ at its own block's price. Past this many m³ in a month, every m³ above it costs the price of the block the month reached."
+        }
+      },
+      "budget": {
+        "title": "Budget",
+        "description": "The money a month and a year, the normals, and when it is extreme. {error}",
+        "data": {
+          "budget_summer": "Summer month",
+          "budget_winter": "Winter month",
+          "budget_year": "Year",
+          "budget_et0_normal": "Normal evaporation",
+          "budget_rain_normal": "Normal rain",
+          "budget_margin": "Margin",
+          "budget_summer_months": "Summer months",
+          "budget_reading_day": "Reading day",
+          "budget_floor_mm": "Floor",
+          "budget_expected_house_m3": "House's month",
+          "extreme_mm": "Extreme at",
+          "extreme_days_in": "Days to begin",
+          "extreme_days_out": "Days to end"
+        },
+        "data_description": {
+          "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
+          "budget_winter": "Required. The most a winter month may cost.",
+          "budget_year": "Required. The most 12 months may cost.",
+          "budget_et0_normal": "Required. 12 numbers, January to December: each month's usual daily evaporation. It fills missing hours.",
+          "budget_rain_normal": "Optional; empty: the relaxed care counts no rain to come. 12 numbers, January to December: each month's usual rain.",
+          "budget_margin": "Optional; empty: the default. Each ceiling is planned to (1 − margin) of its value.",
+          "budget_summer_months": "Optional; empty: the default. The months that use the summer ceiling.",
+          "budget_reading_day": "Optional; empty: the default. The first day of the billing month (1 to 28).",
+          "budget_floor_mm": "Optional; empty: the default. Backing off for money never leaves a zone drier than this.",
+          "budget_expected_house_m3": "Optional; empty: the default. The house's own use in a month, when no bill or meter says.",
+          "extreme_mm": "Optional; empty: the default. Dryness at which it is extreme.",
+          "extreme_days_in": "Optional; empty: the default. Days at or past it before it is extreme.",
+          "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is."
+        }
+      },
+      "tank": {
+        "title": "Tank and meters",
+        "description": "The tank, and a meter for every zone if there is one. {error}",
+        "data": {
+          "tank_capacity_l": "Capacity",
+          "tank_reserve_l": "Reserve",
+          "tank_house_on_tank": "House on the tank",
+          "tank_house_lph": "House draw",
+          "tank_refill_lpm": "Refill at",
+          "tank_refill_min_minutes": "Refill lasts",
+          "tank_pump_max_lpm": "Pump's most",
+          "tank_flow_samples": "Flow samples",
+          "tank_float_band_l": "Float band",
+          "tank_fill_lpm": "Fill rate",
+          "supply_meter": "Supply meter"
+        },
+        "data_description": {
+          "tank_capacity_l": "Required. The tank's size.",
+          "tank_reserve_l": "Optional; empty: the default. Never used for watering.",
+          "tank_house_on_tank": "Optional; empty: the default. On when the house draws from the tank too.",
+          "tank_house_lph": "Optional; empty: the default. The house's assumed unseen draw from the tank.",
+          "tank_refill_lpm": "Optional; empty: the default. Inflow at or above this is a refill.",
+          "tank_refill_min_minutes": "Optional; empty: the default. A shorter inflow isn't a refill.",
+          "tank_pump_max_lpm": "Optional; empty: the default. A flow above this is read as wrong, not learned.",
+          "tank_flow_samples": "Optional; empty: the default. A zone's learned flow is the median of this many last runs.",
+          "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
+          "tank_fill_lpm": "Optional; empty: no assumed refill. With the float band: how fast the tank refills.",
+          "supply_meter": "Optional; none: no meter for every zone. A meter before the tank (mains) or after its pump (pump)."
+        }
+      },
+      "waits": {
+        "title": "Waits",
+        "description": "When the night waits, and how long passes and pauses are. {error}",
+        "data": {
+          "waits_wind_mean_kmh": "Wind limit",
+          "waits_gust_kmh": "Gust limit",
+          "waits_pause_hold_min": "Pause hold",
+          "waits_forecast_skip_mm": "Rain ahead",
+          "waits_forecast_max_holds": "Holds in a row",
+          "waits_run_min": "Shortest run",
+          "waits_soak_min": "Soak",
+          "waits_soak_factor": "Soak factor",
+          "waits_block_max_min": "Longest pass"
+        },
+        "data_description": {
+          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
+          "waits_gust_kmh": "Optional; empty: the default. A gust at or above which the night waits.",
+          "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
+          "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
+          "waits_forecast_max_holds": "Optional; empty: the default. The most nights in a row a zone is held for forecast rain.",
+          "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
+          "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
+          "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
+          "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The longest a valve stays open in one pass; under the controller's own limit."
+        }
+      },
+      "window": {
+        "title": "Window",
+        "description": "When the night may water. {error}",
+        "data": {
+          "window_start": "Start",
+          "window_latest_end": "Latest end",
+          "window_before_sunrise_min": "Before sunrise"
+        },
+        "data_description": {
+          "window_start": "Optional; empty: the default. The night's earliest start, after midnight.",
+          "window_latest_end": "Optional; empty: the default. Watering ends by then, or earlier for sunrise.",
+          "window_before_sunrise_min": "Optional; empty: the default. Watering ends this long before sunrise."
+        }
+      },
+      "zone_settings": {
+        "title": "Zone {zone}",
+        "description": "The zone's settings; its inputs come next. {error}",
+        "data": {
+          "key": "Key",
+          "name": "Name",
+          "valve": "Valve number",
+          "area_m2": "Area",
+          "kc": "Crop coefficient",
+          "due_mm": "Due at",
+          "dose_min_mm": "Smallest dose",
+          "dose_max_mm": "Largest dose",
+          "cap_mm": "Driest counted",
+          "surplus_mm": "Surplus kept",
+          "meter": "Meter on this zone",
+          "estimate_lpm": "Estimated flow",
+          "wet_mark": "Wet mark",
+          "share": "Share",
+          "share_extreme": "Share in extreme",
+          "watch_extreme": "Decides extreme",
+          "overspray_to": "Also wets",
+          "overspray_pct": "Also wets, part"
+        },
+        "data_description": {
+          "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
+          "name": "Required. The zone's name, as shown.",
+          "valve": "Required. The controller's zone number.",
+          "area_m2": "Required. The watered area: litres from millimetres.",
+          "kc": "Optional; empty: the default. How thirsty the plants are next to the reference grass (1: as thirsty).",
+          "due_mm": "Optional; empty: the default. The zone is due when its dryness reaches this.",
+          "dose_min_mm": "Optional; empty: the default. A watering under this isn't worth it.",
+          "dose_max_mm": "Optional; empty: the default. The most one night gives.",
+          "cap_mm": "Optional; empty: the default. The balance never goes drier than this.",
+          "surplus_mm": "Optional; empty: the default. Wetter than full by more than this drains away.",
+          "meter": "Optional; empty: the default. On when a water meter measures this zone alone.",
+          "estimate_lpm": "Optional; empty: no estimate, litres only from a meter. The zone's flow when no meter covers it.",
+          "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
+          "share": "Optional; empty: the default. The zone's part of the month's money, as a ceiling (0 to 1).",
+          "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
+          "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
+          "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
+          "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone."
+        }
+      },
+      "zones": {
+        "title": "Zones",
+        "description": "Pick a zone and what to do with it, or add one. {error}",
+        "data": {
+          "zone": "Zone",
+          "action": "Action"
+        }
+      },
+      "init": {
+        "title": "Sprink-O-Matic",
+        "description": "Each part is checked when saved; Save keeps them all. Site in use: {site}.",
+        "menu_options": {
+          "site": "Site",
+          "tariff": "Tariff",
+          "zones": "Zones",
+          "budget": "Budget",
+          "tank": "Tank and meters",
+          "waits": "Waits",
+          "window": "Window",
+          "inputs": "Inputs",
+          "settings": "Advanced: edit as YAML",
+          "save": "Save"
+        }
+      },
+      "save": {
+        "title": "Save",
+        "description": "Not saved: some settings are refused. Fix them in their forms (each part names what it adds), or under Advanced: edit as YAML. Send to go back to the menu. {error}"
       }
     },
     "error": {
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
-      "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does."
+      "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
+      "required": "Required.",
+      "bad_value": "Not a valid value: see the message above.",
+      "out_of_range": "Out of range: see the message above.",
+      "bad_key": "Lower-case letters, digits and _ only.",
+      "twelve_numbers": "12 numbers, January to December.",
+      "bad_rows": "Each row two numbers, the limits rising, none negative.",
+      "last_block_inf": "The last block's limit must be inf.",
+      "duplicate_key": "Another zone has this key.",
+      "no_zones": "At least one zone is needed.",
+      "dose_order": "The smallest dose is above the largest.",
+      "unknown_zone": "Not another zone's key.",
+      "window_order": "The start must come before the latest end, the same night after midnight.",
+      "site_far": "The site is far from Home Assistant's location: see the message above. Send again to keep it.",
+      "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends."
     }
   },
   "entity": {
@@ -240,6 +668,44 @@
     "no_statistics": {
       "title": "Sprink-O-Matic: {entity} keeps no statistics",
       "description": "The input {input} is read hourly from Home Assistant's statistics, but {entity} has no state class, so it keeps none and every hour of it is missing (the month's normal is used, or rain is unknown). Pick a sensor with a state class (measurement or total), or give this one a state class."
+    }
+  },
+  "selector": {
+    "months": {
+      "options": {
+        "1": "January",
+        "2": "February",
+        "3": "March",
+        "4": "April",
+        "5": "May",
+        "6": "June",
+        "7": "July",
+        "8": "August",
+        "9": "September",
+        "10": "October",
+        "11": "November",
+        "12": "December"
+      }
+    },
+    "supply_meter": {
+      "options": {
+        "none": "None",
+        "mains": "Before the tank (mains)",
+        "pump": "After the tank's pump"
+      }
+    },
+    "zone_ref": {
+      "options": {
+        "none": "None"
+      }
+    },
+    "zone_action": {
+      "options": {
+        "edit": "Edit",
+        "add": "Add a zone",
+        "up": "Move up",
+        "remove": "Remove"
+      }
     }
   }
 }
