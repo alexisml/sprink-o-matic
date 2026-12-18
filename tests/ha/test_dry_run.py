@@ -72,8 +72,8 @@ async def test_an_outside_watering_is_booked_and_holds_the_dry_run(hass: HomeAss
 async def test_the_plan_shows_before_the_night_and_gives_way_to_it(hass: HomeAssistant, house, freezer):
     entry, calls, _ = house
     summary = hass.states.get("sensor.sprink_o_matic_summary")
-    assert summary.state == ("Plan for tonight (as of 23:00): Lawn 120 min in 9 passes, 00:05-03:04, 3000 L "
-                             "(estimated) · Verge 80 min in 6 passes, 03:04-05:13, 2000 L (estimated), ~$ 50")
+    assert summary.state == ("Plan for tonight (as of 23:00): Lawn 120 min in 9 passes, 00:05-02:05, 3000 L "
+                             "(estimated) · Verge 80 min in 6 passes, 02:05-03:25, 2000 L (estimated), ~$ 50")
     a = summary.attributes
     assert a["plan"] is True and a["night"] == "2026-12-17" and a["cost"] > 0
     assert (a["soak_min"], a["soak_factor"]) == (0, 0.0)

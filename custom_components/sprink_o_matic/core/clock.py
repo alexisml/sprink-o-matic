@@ -1,0 +1,25 @@
+"""When a daily wall-clock time comes, on the days the clock jumps (the window's start, the new day).
+
+Home Assistant's time triggers match the wall clock: a time the clock skips never comes that day, and a
+repeated one comes twice. The integration schedules its daily steps at the instants given here instead,
+by F-220's rule (D-40): a time the clock skips moves forward by the change (02:30 on a 02:00 -> 03:00 day
+comes at 03:30), and a repeated time comes once, at its first occurrence."""
+from __future__ import annotations
+
+import datetime as dt
+
+
+def at(day: dt.date, time: dt.time, tz: dt.tzinfo) -> dt.datetime:
+    """The instant of `time` on `day` in `tz`, in UTC: an instant compares safely (an aware local time in
+    a repeated hour never equals one in another zone, by Python's rule for ambiguous times). Fold 0 gives
+    both rules: a repeated time's first occurrence, and a skipped time read with the offset before the
+    jump, which is the same time moved forward by the change."""
+    return dt.datetime.combine(day, time, tzinfo=tz).astimezone(dt.UTC)
+
+
+def next_at(now: dt.datetime, time: dt.time, tz: dt.tzinfo) -> dt.datetime:
+    """The first instant of `time` strictly after `now`."""
+    day = now.astimezone(tz).date() - dt.timedelta(days=1)
+    while (x := at(day, time, tz)) <= now:   # ends: each day's instant is about a day later, at most 3 steps
+        day += dt.timedelta(days=1)
+    return x

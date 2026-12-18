@@ -65,8 +65,6 @@ async def test_live_is_not_offered_and_nothing_reaches_a_valve(hass: HomeAssista
     assert set(world.calls) == {("weather", "get_forecasts")}
 
 
-@pytest.mark.xfail(strict=True, reason="a dry-run pass running at a fault stop is dropped, not booked; "
-                   "'End tonight' books it (night.cut). Reported, not fixed here.")
 async def test_a_pass_running_when_a_fault_stops_the_night_is_booked(hass: HomeAssistant, world: World, options):
     await world.install(options, at=AT)
     await world.until(dt.time(0, 10))                               # 5 minutes into the first pass

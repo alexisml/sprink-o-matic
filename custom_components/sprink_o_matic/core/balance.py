@@ -7,7 +7,7 @@ surplus drains away; past the cap the model has no more resolution.
 """
 from __future__ import annotations
 
-from .model import Settings, Zone
+from .model import Settings, Zone, per_m2
 
 
 def clamp(deficit: float, zone: Zone) -> float:
@@ -22,7 +22,7 @@ def hour(deficit: float, zone: Zone, *, et0_mm: float, rain_mm: float) -> float:
 def watered_mm(settings: Settings, zone_key: str, litres: float) -> dict[str, float]:
     """mm each zone gets from `litres` put on `zone_key` (including overspray)."""
     zone = settings.zone(zone_key)
-    mm = litres / zone.area_m2
+    mm = per_m2(litres, zone.area_m2) or 0.0      # no area: the water credits nothing
     out = {zone.key: mm}
     if zone.overspray_to and zone.overspray_pct:
         out[zone.overspray_to] = out.get(zone.overspray_to, 0.0) + mm * zone.overspray_pct / 100

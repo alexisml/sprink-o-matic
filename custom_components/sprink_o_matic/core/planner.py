@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from . import budget, tariff
 from .budget import Money, Pace
 from .messages import Message, mm, suffix_estimated
-from .model import Care, Settings, Zone, shortest_pass
+from .model import Care, Settings, Zone, per_m2, shortest_pass
 from .trace import Checks, Step, num, step
 from .water import Flow, usable
 
@@ -317,11 +317,12 @@ def inputs(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> tupl
         flow, share, got = usable(t.flows.get(z.key)), m.shares.get(z.key, 0.0), m.zone_left_l.get(z.key, 0.0)
         dose_l = budget.normal_dose_mm(z) * z.area_m2
         rows[z.key] = {"share": share, "set": z.share_extreme if t.extreme and z.share_extreme is not None
-                       else z.share, "left_l": got, "left_mm": got / z.area_m2,
-                       "left_min": flow and got / flow.lpm, "waterings": got / dose_l}
+                       else z.share, "left_l": got, "left_mm": per_m2(got, z.area_m2),
+                       "left_min": flow and got / flow.lpm, "waterings": got / dose_l if dose_l > 0 else None}
         parts.append(f"{z.name} {num(share * 100)}%" + (" (paused)" if z.key in t.paused else "")
-                     + f" -> {num(got, ' L')} = {num(got / z.area_m2, ' mm')}"
-                     + (f" = {num(got / flow.lpm, ' min')}" if flow else "") + f", ~{num(got / dose_l)} waterings")
+                     + f" -> {num(got, ' L')} = {num(per_m2(got, z.area_m2), ' mm')}"
+                     + (f" = {num(got / flow.lpm, ' min')}" if flow else "")
+                     + f", ~{num(got / dose_l if dose_l > 0 else None)} waterings")
     last_week = m.days_left <= budget.LAST_WEEK_DAYS
     distribution = step(
         "distribution", "info", "the month's litres split by share (extreme shares on an extreme day; a paused "

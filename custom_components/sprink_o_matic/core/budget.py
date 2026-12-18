@@ -172,7 +172,8 @@ def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_
     if short, raise tonight's due mark so the affordable waterings spread
     evenly over the days left (never past the floor)."""
     dose_mm = normal_dose_mm(zone)
-    affordable = math.inf if math.isinf(left_l) else math.floor(left_l / (dose_mm * zone.area_m2))
+    dose_l = dose_mm * zone.area_m2
+    affordable = math.inf if math.isinf(left_l) or dose_l <= 0 else math.floor(left_l / dose_l)
     loss = zone.kc * b.et0_normal[month - 1] * (1.2 if care is Care.STRICT else 1.0)
     rain = 0.0
     if care is not Care.STRICT:

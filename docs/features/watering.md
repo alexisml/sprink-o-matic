@@ -14,9 +14,12 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When not even a minimum pass fits, then the night stops ("no time").
   - When water is still owed at the end, then the night stops ("the window closed with water still owed").
   - Start and end fall on the same date. A window across midnight, or starting after sunrise, never waters (proposed fix: F-220).
+  - **Built, not released (F-220's daylight-saving rule, D-40):** the window's start and the new day (00:00:10) are scheduled by instant (`core/clock.py`). On the day clocks go forward, a start the clock skips moves forward by the change (00:05 on a 00:00 → 01:00 day opens at 01:05); before, that day had no night and no new day. On the day clocks go back, a start in the repeated hour comes once.
+  - **Built, not released:** a night is its date: a second start for the night already begun changes nothing (`state.begin_night`). Before, the window's start in the repeated hour fired twice and the second reset what was owed, so a zone got its water twice. The next date's start is a new night; a restart inside the window doesn't start one (nothing but the window's start begins a night).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** `window.start` 00:05; `window.latest_end` 07:00; `window.before_sunrise_min` 15
 - **Shows in:** trace `window`, `end`; messages `stop.no_time`, `stop.window_closed`
+- **Tests (daylight saving):** `core/test_clock.py`, `core/test_state.py::test_a_second_start_of_the_same_night_is_ignored`, `core/test_sim.py::test_a_skipped_midnight_moves_the_window_forward_by_the_change`, `::test_a_window_start_in_the_repeated_hour_opens_once`, `ha/test_clock.py`
 - **Tests:**
   - `core/test_night.py::test_doesnt_fit_before_sunrise`
   - `::test_window_end_shortens_the_last_watering`

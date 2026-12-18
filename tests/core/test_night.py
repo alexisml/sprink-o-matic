@@ -226,6 +226,31 @@ def test_cut(settings):
     assert summary([(0, a) for a in acts]).stopped == Stop.CUT
 
 
+@pytest.mark.parametrize("fault", [dict(valve_stuck=True), dict(daily_cap=True)])
+def test_a_fault_books_the_running_pass_as_a_cut_does(settings, fault):
+    """A dry-run pass running when a fault stops the night is booked, as 'End tonight' books it: three
+    minutes at 25 L/min."""
+    state, _ = run(settings, begin({"lawn": 700}), minutes=4)
+    assert state.watering
+    stopped, acts = night.step(state, Snapshot(now=START + 4 * MIN, tank_available_l=5000.0, controller_limit_min=15,
+                                               open_valves=frozenset(), wind_mean_kmh=3.0, gust_kmh=8.0, **fault),
+                               settings, Mode.DRY_RUN, FLOWS)
+    cut, cut_acts = night.cut(state, START + 4 * MIN)
+    assert of([(0, a) for a in acts], Book) == of([(0, a) for a in cut_acts], Book) != []
+    assert summary([(0, a) for a in acts]).passes == summary([(0, a) for a in cut_acts]).passes != ()
+    assert stopped.delivered_l == cut.delivered_l
+
+
+def test_a_fault_in_live_closes_ours_and_counts_the_pass_booked_by_the_controller(settings):
+    """In Live the ledger books what the controller reports ran (the valve closing, as for manual runs):
+    the night only records the pass, as a cut does."""
+    device = Device()
+    state, _ = run(settings, begin({"lawn": 700}, Mode.LIVE), Mode.LIVE, minutes=4, device=device)
+    state, acts = run(settings, state, Mode.LIVE, at=START + 4 * MIN, minutes=1, device=device, valve_stuck=True)
+    assert of(acts, Close) == [Close("lawn", 1)] and of(acts, Book) == []
+    assert summary(acts).stopped == Stop.VALVE_STUCK and summary(acts).passes != ()
+
+
 def test_unknown_flow_is_dropped_not_guessed(settings):
     _, acts = run(settings, begin({"lawn": 700}), flows={"lawn": None, "verge": None})
     assert of(acts, Open) == []

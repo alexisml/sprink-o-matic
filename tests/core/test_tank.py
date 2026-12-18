@@ -43,9 +43,9 @@ def _cycle(settings, minutes, refill, hours=3):
 
 
 def test_clean_cycle_learns_the_flow(settings):
-    c, fresh = _cycle(settings, {"lawn": 30}, 960)
-    assert (c.flow_lpm, c.check, c.zone) == (pytest.approx(30.0), CycleCheck.OK, "lawn")
-    assert c.surplus_l == pytest.approx(960 - 30 * 25 - 60)
+    c, fresh = _cycle(settings, {"lawn": 30}, 1110)
+    assert (c.flow_lpm, c.check, c.zone) == (pytest.approx(35.0), CycleCheck.OK, "lawn")
+    assert c.surplus_l == pytest.approx(1110 - 30 * 25 - 60)
     assert not c.suspicious
     assert fresh.estimate_l == 2000 and fresh.cycle_minutes == {} and fresh.full_at == NOW
 
@@ -53,9 +53,9 @@ def test_clean_cycle_learns_the_flow(settings):
 @pytest.mark.parametrize("minutes,refill,hours,check", [
     ({"lawn": 30}, 150, 3, CycleCheck.HOUSE_SHARE_TOO_BIG),
     ({"lawn": 10, "verge": 10}, 600, 3, CycleCheck.SEVERAL_ZONES_RAN),
-    ({"lawn": 6}, 900, 3, CycleCheck.ABOVE_PUMP_MAX),
+    ({"lawn": 6}, 1200, 3, CycleCheck.ABOVE_PUMP_MAX),
     ({"lawn": 4}, 200, 1, CycleCheck.TOO_SHORT),
-    ({}, 900, 3, CycleCheck.NO_ZONE_RAN),
+    ({}, 1200, 3, CycleCheck.NO_ZONE_RAN),
 ])
 def test_unclean_cycles_teach_nothing(settings, minutes, refill, hours, check):
     c, _ = _cycle(settings, minutes, refill, hours)
@@ -71,23 +71,23 @@ def test_mains_meter_flow_is_the_median_of_the_last_clean_cycles(settings):
     s = dataclasses.replace(settings, supply_meter="mains",
                             zones=tuple(dataclasses.replace(z, estimate_lpm=None) for z in settings.zones))
     t, learned = T.Tank(), {}
-    for refill in (960, 960, 1260, 960, 660, 960, 960, 960, 3000):
+    for refill in (1110, 1110, 1410, 1110, 810, 1110, 1110, 1110, 3000):
         t = T.book(T.full(t, NOW - 3 * H, s.tank), "lawn", 30, 750)
         c, t = T.close_cycle(t, NOW, refill, s.tank)
         learned = water.learn(learned, "lawn", c.flow_lpm, s.tank)
     assert len(learned["lawn"]) == 7               # the 3000 L one failed the pump check
-    assert water.flow(s, s.zone("lawn"), learned) == water.Flow(pytest.approx(30.0), water.Source.MAINS_METER)
+    assert water.flow(s, s.zone("lawn"), learned) == water.Flow(pytest.approx(35.0), water.Source.MAINS_METER)
 
 
 def test_refill_detection(settings):
     w, events, ended = T.RefillWatch(), [], []
-    for lpm in [0, 15, 16, 17, 18, 19, 18, 0, 0]:
+    for lpm in [0, 35, 36, 37, 38, 39, 38, 0, 0]:
         w, ev, litres = T.refill_minute(w, lpm, settings.tank)
         events.append(ev)
         if ev == "end":
             ended.append(litres)
     assert events == [None, None, None, None, None, "start", None, "end", None]
-    assert ended == [15 + 16 + 17 + 18 + 19 + 18]
+    assert ended == [35 + 36 + 37 + 38 + 39 + 38]
 
 
 def test_a_tap_is_not_a_refill(settings):
@@ -98,15 +98,15 @@ def test_a_tap_is_not_a_refill(settings):
 
 
 def test_assumed_fill_follows_the_float(settings):
-    s = dataclasses.replace(settings.tank, float_band_l=800, fill_lpm=18, house_on_tank=False)
+    s = dataclasses.replace(settings.tank, float_band_l=500, fill_lpm=40, house_on_tank=False)
     t = T.full(T.Tank(), NOW, s)
-    t = T.assume_fill(T.book(t, "lawn", 14, 560), NOW, 1, s)
-    assert t.estimate_l == 1440 and not t.filling             # 560 L gone: the float stays shut
+    t = T.assume_fill(T.book(t, "lawn", 12, 300), NOW, 1, s)
+    assert t.estimate_l == 1700 and not t.filling             # 300 L gone: the float stays shut
     t = T.assume_fill(T.book(t, "lawn", 9, 360), NOW, 1, s)
-    assert t.filling and t.estimate_l == 1080 + 18             # 920 L gone: it opens
-    for i in range(51):
+    assert t.filling and t.estimate_l == 1340 + 40             # 660 L gone: it opens
+    for i in range(16):
         t = T.assume_fill(t, NOW + (i + 1) * dt.timedelta(minutes=1), 1, s)
-    assert not t.filling and t.estimate_l == 2000 and t.full_at == NOW + 51 * dt.timedelta(minutes=1)
+    assert not t.filling and t.estimate_l == 2000 and t.full_at == NOW + 16 * dt.timedelta(minutes=1)
 
 
 def test_no_assumption_without_its_settings(settings):
