@@ -103,8 +103,28 @@ EN: dict[str, str] = {
     "comma": ", ",
     "sim.note.settings_now": ("Today's settings and tariff are applied to every day of the period, not the ones in "
         "force then."),
-    "sim.note.wind_hour_mean": ("The wind is the hour's mean every minute: short windy spells are missed, so the "
-        "replay waters more than a real night would."),
+    "sim.note.wind_hour_mean": ("The wind is the hour's mean every minute: a replay can't see a windy or calm "
+        "spell inside an hour. Nights where that may have changed the decision (the hour's lowest and highest "
+        "readings fall on both sides of the limit, or weren't kept): {nights}."),
+    "problem": "{path}: {reason}",
+    "problem.unknown": "no such setting",
+    "problem.bad_key": "a zone's key: lower-case letters, digits and _ only, and it can't be changed",
+    "problem.unknown_zone": "names no zone of these settings (name a zone by its key)",
+    "problem.bad_value": "not a valid value",
+    "problem.bad_choice": "one of {choices}",
+    "problem.out_of_range": "out of range (from {low} to {high}{unit})",
+    "problem.twelve_numbers": "12 numbers, January to December",
+    "problem.bad_rows": "each row two numbers, the limits rising, none negative",
+    "problem.required": "required",
+    "problem.invalid_settings": "the settings don't fit together",
+    "problem.last_block_inf": "the last block's upper limit must be inf",
+    "problem.window_order": "the start must come before the latest end, the same night (after midnight)",
+    "problem.dose_order": "the smallest dose is above the largest",
+    "problem.duplicate_key": "another zone has this key",
+    "problem.no_zones": "at least one zone is needed",
+    "sim.note.rain_in_hour": ("Nights with rain in their window: {nights}. There the replay takes each hour's rain "
+        "as a steady rate and the raining flag as on whenever it rained; the real rule reads the flag and the "
+        "last minutes' rain, so it may have decided otherwise."),
     "sim.note.cost_estimated": "Costs are estimates: the house is taken at its expected month.",
     "sim.note.gust_recorded": "Gusts are each hour's recorded maximum; an hour without one uses its mean wind.",
     "sim.note.gust_estimated": "No gust history: each hour's mean wind stands in for the gust.",

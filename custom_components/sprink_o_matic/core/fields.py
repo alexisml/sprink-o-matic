@@ -400,9 +400,18 @@ def apply(data: dict, f: Field, raw, zone: str | None = None) -> Problem | None:
     return None
 
 
-def override(data: dict, changes: dict[str, typing.Any]) -> dict:
+class Refused(ValueError):
+    """Settings refused, with each problem (`problems`); its text names every refused path in English."""
+
+    def __init__(self, problems: list[Problem]):
+        super().__init__("; ".join(f"{p.path}: {p.detail}" for p in problems))
+        self.problems = problems
+
+
+def override(data: dict, changes: dict[str, typing.Any], *, new_only: bool = False) -> dict:
     """A copy of the settings with `changes` set by dotted path (`waits.gust_kmh`, `zones.lawn.kc`),
-    each checked against its row and the whole against `check`: ValueError naming every refused path.
+    each checked against its row and the whole against `check` (`new_only`: only the problems the changes
+    add, as a form save is checked, `new_problems`): `Refused` naming every refused path.
     A None value removes the setting (its default applies)."""
     out = copy(data)
     problems = []
@@ -420,9 +429,9 @@ def override(data: dict, changes: dict[str, typing.Any]) -> dict:
         elif p := apply(out, f, raw, zone):
             problems.append(p)
     if not problems:
-        problems = check(out)
+        problems = new_problems(data, out) if new_only else check(out)
     if problems:
-        raise ValueError("; ".join(f"{p.path}: {p.detail}" for p in problems))
+        raise Refused(problems)
     return out
 
 

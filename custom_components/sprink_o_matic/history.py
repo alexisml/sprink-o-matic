@@ -1,7 +1,8 @@
 """The recorder's hourly statistics for the station inputs: the one read the runtime and the simulator share.
 
-`values` reads; `hour_rows` (from the core) lays them out an hour a row. `gusts` reads the gust entity's
-hourly maximum, which only the simulator uses (C-4). Nothing here can move a valve or send a message."""
+`values` reads; `hour_rows` (from the core) lays them out an hour a row. `extremes` reads the gust
+entity's hourly maximum (C-4) and the wind's hourly range, which only the simulator uses. Nothing here
+can move a valve or send a message."""
 from __future__ import annotations
 
 import datetime as dt
@@ -13,9 +14,9 @@ from homeassistant.core import HomeAssistant
 from .core import hourly, input_table
 from .core.hourly import Values, hour_rows
 
-__all__ = ["Values", "gusts", "hour_rows", "values"]
+__all__ = ["Values", "extremes", "hour_rows", "values"]
 
-GUST_UNITS = {"speed": "km/h"}
+SPEED_UNITS = {"speed": "km/h"}
 
 
 async def values(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime) -> Values:
@@ -38,13 +39,20 @@ async def values(hass: HomeAssistant, entities: dict, first: dt.datetime, last: 
     return hourly.values(raw, unit_of)
 
 
-async def gusts(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime
-                ) -> dict[dt.datetime, float]:
-    """The gust entity's hourly maximum from `first` to `last` (inclusive), in km/h, by the hour's start;
-    empty with no gust input or none kept."""
-    if not (entity := entities.get("gust")):
-        return {}
+async def extremes(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime
+                   ) -> tuple[dict[dt.datetime, float], dict[dt.datetime, tuple[float, float]]]:
+    """In one recorder call, from `first` to `last` (inclusive) by the hour's start, in km/h: the gust
+    entity's hourly maximum, and the wind entity's hourly lowest and highest reading. Empty without the
+    input or with none kept."""
+    ids = {e for k in ("gust", "wind") if (e := entities.get(k))}
+    if not ids:
+        return {}, {}
     got = await get_instance(hass).async_add_executor_job(
-        statistics_during_period, hass, first, last + dt.timedelta(hours=1), {entity}, "hour", GUST_UNITS, {"max"})
-    return {dt.datetime.fromtimestamp(r["start"], dt.UTC): r["max"] for r in got.get(entity, [])
-            if r.get("max") is not None}
+        statistics_during_period, hass, first, last + dt.timedelta(hours=1), ids, "hour", SPEED_UNITS, {"min", "max"})
+
+    def rows(key: str):
+        return [(dt.datetime.fromtimestamp(r["start"], dt.UTC), r) for r in got.get(entities.get(key), [])]
+
+    gusts = {t: r["max"] for t, r in rows("gust") if r.get("max") is not None}
+    winds = {t: (r["min"], r["max"]) for t, r in rows("wind") if None not in (r.get("min"), r.get("max"))}
+    return gusts, winds

@@ -156,6 +156,28 @@ def test_a_refused_override_names_each_path(changes, says):
         F.override(GENERIC, changes)
 
 
+def test_a_refusal_carries_its_problems():
+    """`Refused` is a ValueError (its text as before) with each problem, for callers that put it in words."""
+    with pytest.raises(F.Refused) as err:
+        F.override(GENERIC, {"budget.reading_day": 31, "zones.lawn.key": "grass"})
+    assert [(p.path, p.code) for p in err.value.problems] == [("budget.reading_day", "out_of_range"),
+                                                              ("zones.lawn.key", "bad_key")]
+    assert isinstance(err.value, ValueError) and str(err.value).startswith("budget.reading_day: at most 28")
+
+
+def test_an_override_with_new_only_is_refused_only_for_what_it_adds():
+    """`new_only` checks the whole as a form save does (new_problems): a stored value a newer check refuses
+    doesn't refuse an unrelated change, but a change that adds a problem still is refused."""
+    stored = copy.deepcopy(GENERIC)
+    stored["waits"]["gust_kmh"] = 250                              # loads; the row refuses it now
+    with pytest.raises(F.Refused):
+        F.override(stored, {"budget.summer": 50})
+    assert F.override(stored, {"budget.summer": 50}, new_only=True)["budget"]["summer"] == 50
+    with pytest.raises(F.Refused) as err:
+        F.override(stored, {"waits.wind_mean_kmh": -1}, new_only=True)
+    assert [p.path for p in err.value.problems] == ["waits.wind_mean_kmh"]
+
+
 def test_the_site_defaults_to_home_assistants_location():
     data = {k: v for k, v in copy.deepcopy(GENERIC).items() if k != "site"}
     home = HOME

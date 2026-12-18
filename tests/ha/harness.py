@@ -188,24 +188,13 @@ class World:
 
     # ---- the same world, for the simulator ----------------------------------------------------------
 
-    def sim_inputs(self) -> sim.Inputs:
-        """What the simulator needs to replay this world: the hourly statistics as station hours, each
-        minute's wind and gust as the integration reads them, the forecast as served, and Home Assistant's
-        sunrise."""
+    async def sim_inputs(self) -> sim.Inputs:
+        """What the simulator needs to replay this world: the station hours as the runtime builds them (its own
+        reader and row builder), each minute's wind and gust as the integration reads them, the forecast as
+        served, and Home Assistant's sunrise."""
         ent = self.entry.options["entities"]
         first = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=32)
-
-        def stat(key, h):
-            return None if not ent.get(key) else _float(_at(self.hourly.get(ent[key]), h))
-
-        hours = []
-        for i in range(36 * 24):
-            h = first + dt.timedelta(hours=i)
-            rain = stat("rain_daily", h)
-            rain = stat("rain_rate", h) if rain is None else rain
-            hours.append(S.Hour(h, t_c=stat("temperature", h), rh_pct=stat("humidity", h),
-                                wind_kmh=stat("wind", h), solar_wm2=stat("solar", h), p_kpa=stat("pressure", h),
-                                rain_mm=None if rain is None else max(rain, 0.0)))
+        hours = await self.rt._hours(first, first + dt.timedelta(hours=36 * 24 - 1))
 
         def reported(entity, t):                  # the value the station reported at the minute's :00
             return _float(_at(self.sensors.get(entity), t.replace(second=0, microsecond=0)))
@@ -219,8 +208,8 @@ class World:
                     for i in range(48)]
             return S.rain_ahead(rows, now)
 
-        return sim.Inputs(tuple(hours), minute, forecast,
-                          lambda d: get_astral_event_date(self.hass, "sunrise", d))
+        return sim.Inputs(tuple(hours), minute, forecast, lambda d: get_astral_event_date(self.hass, "sunrise", d),
+                          raining_set=bool(ent.get("raining")))
 
     # ---- the fake controller ---------------------------------------------------------------------------
 

@@ -45,7 +45,7 @@ Each part is a value or a function of the time, so a scenario sets only what it 
 
 `install` also takes what a house may differ in: `limit=` the controller's run limit (`None`: it never reports one), `tank_full=False` (Tank full never pressed), `language=` Home Assistant's language. `world.go_live(disobeys)` offers Live for one test, with a stand-in for the valve driver, which isn't built yet: each valve opens for the asked minutes and the controller's timer closes it, unless `disobeys` says that zone's valve ignores `"open"` or `"close"`. `tests/ha/test_e2e_risks.py` uses these for the behaviours with the most at stake (valves, soak, tank, window end, money, language).
 
-`world.restart(down_min)` restarts Home Assistant with a time down. `world.sim_inputs()` gives the same world to the simulator. `tests/ha/test_golden.py` uses it to check that a night through Home Assistant and through `core/sim` gives the same passes. If you change the order of the day or what the HA layer reads, that test tells you whether the simulator still follows.
+`world.restart(down_min)` restarts Home Assistant with a time down. `await world.sim_inputs()` gives the same world to the simulator, its station hours from the runtime's own reader. `tests/ha/test_golden.py` uses it to check that nights through Home Assistant and through `core/sim` give the same passes and leave the same state (the month's turn, the tank, the extreme counter); a scenario may set its own install (`INSTALL`) and what its whole run must show (`RUN_SHOWS`). If you change the order of the day or what the HA layer reads, that test tells you whether the simulator still follows.
 
 ---
 

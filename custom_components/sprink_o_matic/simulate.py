@@ -124,13 +124,18 @@ async def async_simulate(hass: HomeAssistant, entry_id: str, data: dict) -> sim_
         req = request(data, dt_util.now(tz).date(), live.care)
         base = F.resolve(options["settings"], home_site(hass))        # an empty site: HA's location (F-222)
         try:
-            settings = Settings.from_dict(F.override(base, req.settings) if req.settings else base)
+            settings = Settings.from_dict(F.override(base, req.settings, new_only=True) if req.settings else base)
+        except F.Refused as err:              # in words, in Home Assistant's language
+            raise _invalid("sim_settings", error=messages.render(sim_report.refusal(err.problems),
+                                                                 entry.runtime_data.table)) from err
         except (KeyError, TypeError, ValueError) as err:
             raise _invalid("sim_settings", error=err) from err
         own = Settings.from_dict(base)
         entities = options["entities"]
-        if rain.source(entities) is not rain.Source.GAUGE:
-            raise _invalid("sim_no_rain_history")    # a forecast keeps no past: every hour would be dry
+        try:
+            sim_report.replayable(entities)
+        except sim_report.Refused as err:
+            raise _invalid(err.key, **err.placeholders) from err
         inputs, gust = await _inputs(hass, entities, req, tz)
         stop = sims.running[entry_id] = threading.Event()
         late = []
@@ -156,18 +161,15 @@ async def async_simulate(hass: HomeAssistant, entry_id: str, data: dict) -> sim_
 async def _inputs(hass: HomeAssistant, entities: dict, req: sim_report.Request,
                   tz: dt.tzinfo) -> tuple[sim.Inputs, str]:
     """Everything the run reads, gathered on the event loop: the executor job touches pure data only."""
-    first = dt.datetime.combine(req.start - dt.timedelta(days=S.SPIN_UP_DAYS + 1), dt.time(), tz).astimezone(dt.UTC)
-    last = dt.datetime.combine(req.start + dt.timedelta(days=req.days), dt.time(), tz).astimezone(dt.UTC)
+    first, last = sim_report.history_span(req, tz)
     got = await history.values(hass, entities, first, last)
     if not any(got.values()):
         raise _invalid("sim_no_statistics", start=req.start)
     rows = history.hour_rows(got, first, last, source=rain.source(entities), forecast_mm=None)
-    gusts = await history.gusts(hass, entities, first, last)
+    gusts, winds = await history.extremes(hass, entities, first, last)
     nights = [req.start + dt.timedelta(days=i) for i in range(req.days)]
     sunrise = {d: get_astral_event_date(hass, "sunrise", d) for d in nights}
-    forecast = sim.perfect_forecast(rows) if req.forecast == "perfect" else sim.no_forecast
-    return sim.Inputs(hours=tuple(rows), minute=sim.minutes_from_hours(rows, gusts), forecast=forecast,
-                      sunrise=sunrise.get), "recorded" if gusts else "estimated"
+    return sim_report.inputs(rows, gusts, winds, entities=entities, request=req, sunrise=sunrise)
 
 
 def _run(settings: Settings, own: Settings, inputs: sim.Inputs, req: sim_report.Request, gust: str,
