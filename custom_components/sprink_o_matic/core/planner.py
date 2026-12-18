@@ -70,6 +70,9 @@ class Tonight:
     paused: frozenset[str] = frozenset()
     flows: dict[str, Flow | None] = field(default_factory=dict)
     extreme: bool = False
+    # zones with soil probes (F-221): (the own balance, the probes' mm or None, the trust %); `deficits` is
+    # already the dryness used
+    probes: dict[str, tuple[float, float | None, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -152,6 +155,13 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
            "paused by you" if z.key in t.paused else "not paused")
     c.gate("skip_tonight", z.key in t.skip, Why.SKIPPED, "'skip tonight' is off",
            "'skip tonight' is on" if z.key in t.skip else "'skip tonight' is off")
+    if z.key in t.probes:
+        model_mm, probe_mm, trust = t.probes[z.key]
+        c.info("dryness", f"balance {num(model_mm, ' mm')}, " + (
+            f"probes {num(probe_mm, ' mm')}, trust {num(trust)} %: {num(d, ' mm')} used" if probe_mm is not None
+            else "no usable, calibrated probe: the balance alone"),
+               "dryness used = trust x the probes + (1 - trust) x the balance (F-221)",
+               model_mm=model_mm, probe_mm=probe_mm, trust=trust, used_mm=d)
     c.gate("deficit", not known, Why.NO_DEFICIT, "the zone's deficit is known",
            f"deficit {num(d, ' mm')}" if known else "no deficit known yet (no balance)", deficit_mm=d)
     override = t.extreme and z.watch_extreme

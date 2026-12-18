@@ -60,6 +60,7 @@ The same sentence goes to the logbook when the night ends ([F-091](../features/m
 | *Zone*: no flow known, not watered | The zone was due but has no flow: it is dropped for tonight. |
 | *Zone*: *L* L left, less than a minimum run | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). |
 | night stopped: *reason* | The night stopped early (below). |
+| Soil probe *entity* in *Zone*: soaked (or dry) point learned, *N* %. | **Not in 2026.12.0 yet:** a probe learned a reference point (any hour, not only at night). |
 | *the last-night sentence* | The night ended. |
 
 Waits are not logged one by one. They show in the Phase sensor while they last, and as totals in the last-night sentence.
@@ -128,6 +129,8 @@ The Alert sensor shows the first that applies:
 | No rain data for more than 2 of the last 24 hours: no automatic watering tonight. (**Not in 2026.12.0 yet:** "No rain data from *your rain sensor or forecast* …", naming it, or "no rain sensor or forecast set".) | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
 | **Not in 2026.12.0 yet:** Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, a valve didn't open (Live only), or a daily limit was reached. Shown first, until the next night begins. When it couldn't be reached, the alert names what couldn't be read instead: "Tonight's watering stopped: *Controller online, Lawn valve* couldn't be read for 15 minutes, or dropped out twice." | See the stop reasons above and [Your controller's limits](controller.md). |
 | The weather station is missing data: *N* of the last 24 hours use the month's normal. (**Not in 2026.12.0 yet:** "(missing: *sensor names*)" at the end, most often missing first.) | More than 6 of the last 24 hours had no temperature, humidity or wind statistic (**Not in 2026.12.0 yet:** or solar) ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
+| **Not in 2026.12.0 yet:** No soil probe has given a usable reading for a day (*zones*): the own balance alone. | A zone's probes have all been missing, stale, stuck or on a low battery for 24 hours. | Check the probes. Watering carries on with the balance. |
+| **Not in 2026.12.0 yet:** Soil probes and the balance disagree in *zone*: probes *P* mm, balance *B* mm, for 3 days. … | More than 8 mm apart for 3 days. Nothing stops. | Check the probes (their points, where they sit), or lower the probe trust. |
 | **Not in 2026.12.0 yet:** The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
 
 ## Repairs

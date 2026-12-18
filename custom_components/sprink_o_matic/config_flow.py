@@ -21,6 +21,7 @@ from .core import codec, input_table, rain
 from .core import fields as F
 from .core import night as night_mod
 from .core.model import Settings, Site, block_max_pending, upgrade
+from .probes import unit_ok as probe_unit_ok
 
 FORM_GROUPS = ("site", "tariff", "budget", "tank", "waits", "window")      # zones have steps of their own
 NONE = "none"                                                              # a select's "not set"
@@ -64,6 +65,15 @@ def _schema(specs: tuple[input_table.Input, ...], current: dict) -> vol.Schema:
         out[mark(spec.key, description={"suggested_value": value} if value else None)] = selector.EntitySelector(
             selector.EntitySelectorConfig(domain=list(spec.domains), multiple=spec.multiple))
     return vol.Schema(out)
+
+
+def _zone_unit_problems(hass, zone: dict) -> dict[str, str]:
+    """A zone's inputs in a unit it can't read: a soil probe must report % (or be a moisture sensor). An entity
+    not there yet is let through (it is checked again each time it is read)."""
+    for e in zone.get("probes") or ():
+        if (st := hass.states.get(e)) is not None and not probe_unit_ok(st.attributes):
+            return {"probes": "probe_unit"}
+    return {}
 
 
 def _selector(f: F.Field, zones: list[str]):
@@ -265,6 +275,10 @@ class _Steps:
     async def async_step_window(self, user_input: dict | None = None) -> ConfigFlowResult:
         return await self._group("window", user_input)
 
+    async def async_step_probes(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Soil probes (F-221): in Configure only; setup leaves them at the default."""
+        return await self._group("probes", user_input)
+
     # --- zones ---
 
     async def async_step_zone_add(self, user_input: dict | None = None) -> ConfigFlowResult:
@@ -367,16 +381,21 @@ class _Steps:
 
     async def async_step_zone(self, user_input: dict | None = None) -> ConfigFlowResult:
         zones = self.entities.setdefault("zones", {})
+        errors = {}
         if user_input is not None:
-            zones[self.zone_keys[self.zone_index]] = user_input
-            self.zone_index += 1
+            if bad := _zone_unit_problems(self.hass, user_input):
+                errors = bad
+            else:
+                zones[self.zone_keys[self.zone_index]] = user_input
+                self.zone_index += 1
         if self.zone_index == len(self.zone_keys):
             keys = [z["key"] for z in self.settings["zones"]]
             self.entities["zones"] = {k: zones[k] for k in keys if k in zones}   # zones removed from settings go
             return await self._next() if self.forms else self._finish()
         key = self.zone_keys[self.zone_index]
         name = next(z.get("name", key) for z in self.settings["zones"] if z["key"] == key)
-        return self.async_show_form(step_id="zone", data_schema=_schema(input_table.ZONE, zones.get(key, {})),
+        shown = user_input if errors else zones.get(key, {})
+        return self.async_show_form(step_id="zone", data_schema=_schema(input_table.ZONE, shown), errors=errors,
                                     description_placeholders={"zone": name})
 
     def _tonight(self) -> set[str]:
@@ -469,7 +488,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
     async def _next(self) -> ConfigFlowResult:
         self.forms = True
         return self.async_show_menu(step_id="init", menu_options=[
-            *FORM_GROUPS[:2], "zones", *FORM_GROUPS[2:], "inputs", "settings", "save"],
+            *FORM_GROUPS[:2], "zones", *FORM_GROUPS[2:], "probes", "inputs", "settings", "save"],
             description_placeholders=self._site_text())
 
     async def async_step_save(self, user_input: dict | None = None) -> ConfigFlowResult:

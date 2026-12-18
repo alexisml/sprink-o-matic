@@ -118,6 +118,8 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `surplus_mm` | The deficit never counts wetter than this much above full; the rest drains away. | mm | 3 |
 | `estimate_lpm` | The zone's flow, measured or estimated. **In this release a zone needs this to water.** Above 0: **Not in 2026.12.0 yet:** the form refuses 0 or less, and a zone saved with one before has no flow and never waters (in 2026.12.0, 0 counts as unset, and a negative value makes the plan loop forever: Home Assistant hangs). | L/min | null |
 | `meter` | `true` if a water meter measures this zone alone. **Leave `false`**: meters are not used yet, and a zone set to `true` never waters. | | false |
+| `soaked_pct`, `dry_pct` | **Not in 2026.12.0 yet:** with soil probes: their reading when the soil is full (a day after a soaking) and when the zone has dried to its due mark. Empty: learned ([Soil probes](#soil-probes)). `soaked_pct` must be above `dry_pct`. 2026.12.0 refuses them. | % | empty |
+| `trust` | **Not in 2026.12.0 yet:** this zone's own probe trust; empty follows `probes.trust`. 2026.12.0 refuses it. | % | empty |
 | `wet_mark` | With a soil moisture sensor: at or above this reading, the zone is "still wet" and skipped ([F-006](../features/watering.md#f-006-soil-still-wet)). | % | null (off) |
 | `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.75 and 0.25 give 75 % and 25 %, and so do 3 and 1 ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). | | 0.5 |
 | `share_extreme` | The zone's share during a long dry spell. Empty = the same as `share`. | | null |
@@ -241,6 +243,16 @@ window:
 - The form also says on how many nights the window is longer than 16 hours (for example a start equal to the end, which gives a whole day).
 - The form checks the window over the coming year at your location: it refuses a window empty every night or one that runs into the next night, and otherwise says on how many nights it is empty or shorter than a pass. Settings of 2026.12.0 (`latest_end`, `before_sunrise_min`) are read as the same window.
 
+### `probes`: soil probes
+
+**Not in 2026.12.0 yet.** In Configure, *Soil probes*; also the *Probe trust* number, shown once a zone has probes.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `trust` | How much the soil probes count: dryness used = trust × the probes + the rest × the built-in balance. 0 % only shows them; 100 % uses them alone while they are usable. A zone may set its own. | 80 % |
+
+See [Soil probes](#soil-probes) below.
+
 ### `supply_meter`
 
 `null` (leave it empty). A meter for all zones (`"mains"` or `"pump"`) is not used yet in this release, and setting one leaves every zone with no flow ([F-021](../features/watering.md#f-021-flow-sources)).
@@ -287,6 +299,23 @@ The entities it reads. **Nothing here is ever switched or written.** **Not in 20
 
 "Pause while any is on" suits things that need the water pressure or the tank, such as a house pump or a washing machine. "Wait while any is on" suits things that only make watering a bad idea for now, such as a garden light that means people are outside.
 
+### Soil probes
+
+**Not in 2026.12.0 yet** ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50)). Any sensor that reports soil moisture in % can be a probe; a zone may have several.
+
+- **Two reference points turn a reading into mm.** Soaked (`soaked_pct`) is 0 mm of dryness; dry (`dry_pct`) is the zone's `due_mm`. Readings in between are on a straight line; wetter than soaked counts as 0, drier than dry goes on up to `cap_mm`.
+- **The points are learned, or typed.** Soaked: the reading 12 hours after a soaking (more than 20 mm of rain in a day, or a real watering that leaves the balance full), with no rain or watering since; the median of the last 5 soakings. Dry: the reading once the balance has dried by `due_mm` since that soaking, with nothing wet in between. A dry-run watering never teaches a point. Typed points (the zone's `soaked_pct` and `dry_pct`) win, for all of the zone's probes. Each learned point is logged.
+- **Until a probe has both points it is "learning"**: shown, not counted. A fresh install therefore counts nothing from a probe until a soaking and the dry days after it.
+- **Which readings count:** in % (or from a moisture sensor), between 0 and 100, available now, reported in the last 3 hours, not on a low battery (a battery binary sensor on the probe's own device, when it has one), not stuck (exactly 0 or 100, or unchanged for a day while the balance moved more than 3 mm) and not a jump of more than 10 points with no rain or watering. The value is the median of the probe's last hour of readings. Several probes: the median of those that count (two: their mean).
+- **A probe can make a zone water when the balance says it isn't due:** a probe that reads dry raises the dryness used. Each night is still at most the zone's dose, and in Live its money share limits how often; a dry run bills nothing, so on paper nothing limits it. A probe stuck dry is flagged only when it is more than 8 mm from the balance for 3 days, and that stops nothing. Start at a low trust and watch.
+- **The dry-spell count reads the dryness used too:** a dry probe on the watched zone can switch the extreme mode on, which changes the zones' money shares.
+- **Taking a zone's probes off** brings back the balance alone at once; the probe's learned points are forgotten.
+- **The balance runs on its own** and is never corrected: the blend is made each time the dryness is read, for the plan, at the window's start and for the deficit sensor. Everything that reads the dryness reads the blend: the due mark, the dose, the long-dry-spell count.
+- **At 0 % (observe only)** nothing changes: the probes show beside the balance, on the deficit sensor and in the trace's `dryness` step.
+- **Alerts:** no usable probe for a day in a zone that has them, and probes and balance more than 8 mm apart for 3 days. Neither stops anything.
+- **The simulator** replays the balance alone: it has no probe readings.
+- `wet_mark` (the soil sensor's "still wet" check) is separate and unchanged.
+
 ## Step 3: Zones
 
 One page per zone, in the order of your settings.
@@ -296,6 +325,7 @@ One page per zone, in the order of your settings.
 | Valve | switch | Yes | On while the zone's valve is open. Every run is booked when it turns off, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)). |
 | Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
 | Soil moisture | sensor | No | Compared with the zone's `wet_mark`. **Not in 2026.12.0 yet:** age limit 3 hours: silent longer, the soil check passes. |
+| Soil probes | sensor, several | No | **Not in 2026.12.0 yet:** soil moisture probes (%) whose dryness is blended with the built-in balance by the probe trust ([Soil probes](#soil-probes)). Without them, or when none is usable, the balance alone. |
 
 Removing a zone from the settings removes its entities from this list too. **Not in 2026.12.0 yet:** if a zone disappears from the settings anyway (renamed, or settings restored from a backup) while a night needs it, the night goes on without it: the zone's part of tonight, its dryness, memory, pause and skip and its learned flow are dropped, and a pass of it under way isn't booked; what was booked (runs, money, past nights) stays. The trace says so (`zone_removed`). A zone given the key of one removed by an earlier save starts from zero.
 

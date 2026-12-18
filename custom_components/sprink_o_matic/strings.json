@@ -54,12 +54,14 @@
         "data": {
           "valve": "Valve",
           "last_run_minutes": "Last run (minutes)",
-          "soil": "Soil moisture"
+          "soil": "Soil moisture",
+          "probes": "Soil probes"
         },
         "data_description": {
           "valve": "Required. The switch of this zone's valve, read to see when the zone waters.",
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
-          "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes."
+          "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
+          "probes": "Optional. Soil moisture probes (%), one or more: their dryness is blended with the own balance by the probe trust. Without them, or when none is usable, the balance alone."
         }
       },
       "site": {
@@ -229,12 +231,15 @@
           "meter": "Meter on this zone",
           "estimate_lpm": "Estimated flow",
           "wet_mark": "Wet mark",
+          "soaked_pct": "Probe reading when soaked",
+          "dry_pct": "Probe reading when due",
           "share": "Share",
           "share_extreme": "Share in extreme",
           "watch_extreme": "Decides extreme",
           "overspray_to": "Also wets",
           "overspray_pct": "Also wets, part",
-          "rest_nights": "Rest nights"
+          "rest_nights": "Rest nights",
+          "trust": "Probe trust"
         },
         "data_description": {
           "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
@@ -250,12 +255,15 @@
           "meter": "Optional; empty: the default. On when a water meter measures this zone alone.",
           "estimate_lpm": "Optional; empty: no estimate, litres only from a meter. The zone's flow when no meter covers it.",
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
+          "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
+          "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
           "share": "Optional; empty: the default. The zone's part of the month's money, as a ceiling (0 to 1).",
           "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
           "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone.",
-          "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering."
+          "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
+          "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %."
         }
       },
       "user": {
@@ -273,11 +281,22 @@
           "zone_add": "Add another zone",
           "inputs": "Go on to the inputs"
         }
+      },
+      "probes": {
+        "title": "Soil probes",
+        "description": "How far the soil probes' dryness is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "data": {
+          "probes_trust": "Probe trust"
+        },
+        "data_description": {
+          "probes_trust": "Optional; empty: the default. How much the soil probes count, in %: dryness used = trust × the probes + the rest × the own balance. 0: observe only (read and shown, not used); 100: the probes alone while usable. A zone may set its own."
+        }
       }
     },
     "error": {
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
+      "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
       "required": "Required.",
       "bad_value": "Not a valid value: see the message above.",
@@ -289,6 +308,7 @@
       "duplicate_key": "Another zone has this key.",
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
+      "probe_points_order": "The soaked reading must be above the dry one.",
       "unknown_zone": "Not another zone's key.",
       "window_edge": "Each edge: a clock time or a sunrise or sunset, exactly one of the two.",
       "window_empty_all_year": "The window is empty every night of the year.",
@@ -355,12 +375,14 @@
         "data": {
           "valve": "Valve",
           "last_run_minutes": "Last run (minutes)",
-          "soil": "Soil moisture"
+          "soil": "Soil moisture",
+          "probes": "Soil probes"
         },
         "data_description": {
           "valve": "Required. The switch of this zone's valve, read to see when the zone waters.",
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
-          "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes."
+          "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
+          "probes": "Optional. Soil moisture probes (%), one or more: their dryness is blended with the own balance by the probe trust. Without them, or when none is usable, the balance alone."
         }
       },
       "site": {
@@ -530,12 +552,15 @@
           "meter": "Meter on this zone",
           "estimate_lpm": "Estimated flow",
           "wet_mark": "Wet mark",
+          "soaked_pct": "Probe reading when soaked",
+          "dry_pct": "Probe reading when due",
           "share": "Share",
           "share_extreme": "Share in extreme",
           "watch_extreme": "Decides extreme",
           "overspray_to": "Also wets",
           "overspray_pct": "Also wets, part",
-          "rest_nights": "Rest nights"
+          "rest_nights": "Rest nights",
+          "trust": "Probe trust"
         },
         "data_description": {
           "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
@@ -551,12 +576,15 @@
           "meter": "Optional; empty: the default. On when a water meter measures this zone alone.",
           "estimate_lpm": "Optional; empty: no estimate, litres only from a meter. The zone's flow when no meter covers it.",
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
+          "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
+          "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
           "share": "Optional; empty: the default. The zone's part of the month's money, as a ceiling (0 to 1).",
           "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
           "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone.",
-          "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering."
+          "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
+          "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %."
         }
       },
       "zones": {
@@ -578,6 +606,7 @@
           "tank": "Tank and meters",
           "waits": "Waits",
           "window": "Window",
+          "probes": "Soil probes",
           "inputs": "Inputs",
           "settings": "Advanced: edit as YAML",
           "save": "Save"
@@ -586,11 +615,22 @@
       "save": {
         "title": "Save",
         "description": "Not saved: some settings are refused. Fix them in their forms (each part names what it adds), or under Advanced: edit as YAML. Send to go back to the menu. {error}"
+      },
+      "probes": {
+        "title": "Soil probes",
+        "description": "How far the soil probes' dryness is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "data": {
+          "probes_trust": "Probe trust"
+        },
+        "data_description": {
+          "probes_trust": "Optional; empty: the default. How much the soil probes count, in %: dryness used = trust × the probes + the rest × the own balance. 0: observe only (read and shown, not used); 100: the probes alone while usable. A zone may set its own."
+        }
       }
     },
     "error": {
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
+      "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
       "required": "Required.",
       "bad_value": "Not a valid value: see the message above.",
@@ -602,6 +642,7 @@
       "duplicate_key": "Another zone has this key.",
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
+      "probe_points_order": "The soaked reading must be above the dry one.",
       "unknown_zone": "Not another zone's key.",
       "window_edge": "Each edge: a clock time or a sunrise or sunset, exactly one of the two.",
       "window_empty_all_year": "The window is empty every night of the year.",
@@ -698,6 +739,11 @@
       },
       "yolo": {
         "name": "YOLO on"
+      }
+    },
+    "number": {
+      "probe_trust": {
+        "name": "Probe trust"
       }
     }
   },

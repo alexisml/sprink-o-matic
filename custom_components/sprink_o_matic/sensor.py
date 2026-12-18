@@ -135,9 +135,17 @@ def _tank_attrs(rt: Runtime, _z) -> dict:
 
 def _deficit_attrs(rt: Runtime, z) -> dict:
     zone = rt.settings.zone(z)
-    return {"due_mm": zone.due_mm, "rain_known": rt.state.rain_known, "rain_source": rain.source(rt.entities),
-            "filled_hours": len(rt.state.filled_hours), "extreme": rt.state.extreme.on,
-            "last_hour": rt.state.last_hour.isoformat() if rt.state.last_hour else None}
+    out = {"due_mm": zone.due_mm, "rain_known": rt.state.rain_known, "rain_source": rain.source(rt.entities),
+           "filled_hours": len(rt.state.filled_hours), "extreme": rt.state.extreme.on,
+           "last_hour": rt.state.last_hour.isoformat() if rt.state.last_hour else None}
+    if (d := rt.dryness.get(z)) is not None:                # soil probes (F-221): both values, side by side
+        r = lambda x: None if x is None else round(x, 1)     # noqa: E731
+        out |= {"model_mm": r(rt.state.deficits.get(z, 0.0)), "probe_mm": r(rt.state.probe_now.get(z)),
+                "trust": rt.settings.zone_setting(z, "trust"),
+                "trust_used": rt.settings.zone_setting(z, "trust") if z in rt.state.probe_now else 0,
+                "probes": [{"entity": p.entity, "reading": p.value, "age_min": p.age_min, "mm": r(p.mm),
+                            "soaked": p.soaked, "dry": p.dry, "status": p.status.value} for p in d.probes]}
+    return out
 
 
 def _water_attrs(rt: Runtime, z) -> dict:
@@ -148,7 +156,7 @@ SPECS: dict[str, Spec] = {
     "phase": Spec(lambda rt, z: rt.state.night.phase.value, lambda rt, z: {"reason": rt.state.night.reason},
                   device_class=SensorDeviceClass.ENUM, options=[p.value for p in Phase]),
     "summary": Spec(_tonight, _summary_attrs),
-    "zone_deficit": Spec(lambda rt, z: round(rt.state.deficits.get(z, 0.0), 2), _deficit_attrs,
+    "zone_deficit": Spec(lambda rt, z: round(S.used(rt.state, rt.settings, z), 2), _deficit_attrs,
                          unit=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.MEASUREMENT, per_zone=True,
                          precision=1),
     "month_cost": Spec(lambda rt, z: round(rt.money().spent, 2), _money_attrs,

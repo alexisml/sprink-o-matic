@@ -133,7 +133,8 @@ RUN_SHOWS = {"gust_at_gap": gap_on_the_hour,
 
 # Not covered here (the simulator has no input for them; the night tests and tests/ha cover each):
 # a controller fault or outage, a valve that is open (someone else watering), pause and 'wait while on'
-# entities, the raining-now flag, a soil probe, a stale station, a restart, a mode change or 'End tonight'.
+# entities, the raining-now flag, a stale station, a restart, a mode change or 'End tonight'. A soil probe
+# only observing is below (the simulator replays the balance alone).
 
 
 @pytest.mark.parametrize("name", list(SCENARIOS))
@@ -212,3 +213,34 @@ async def test_an_evening_window_across_midnight_gives_the_same_nights_in_both(h
         to_second(ha[NIGHT].passes[0].start)                          # and NIGHT begins when HA's did
     text = next(s.text for s in ha[NIGHT].trace.inputs if s.check == "window")
     assert text.startswith("waters from ") and "(sunset " in text and "+ 120)" in text and "(sunrise " in text
+
+
+async def test_a_probe_only_observing_changes_nothing_the_simulator_replays(hass: HomeAssistant, world: World,
+                                                                            options):
+    """F-221: a soil probe in Lawn at trust 0 (observe only), its points typed and its reading saying 'due':
+    Home Assistant's night is the balance's, minute for minute as the simulator (which replays the balance
+    alone) gives it. The probe shows only in the night's trace, as its dryness step."""
+    options["settings"]["probes"] = {"trust": 0}
+    options["settings"]["zones"][0] |= {"soaked_pct": 40, "dry_pct": 22}
+    options["entities"]["zones"]["lawn"]["probes"] = ["sensor.probe_lawn"]
+    world.sensors["sensor.probe_lawn"] = 22.0
+    world.units["sensor.probe_lawn"] = "%"
+    await world.install(options, at=AT)
+    await world.until(dt.time(0, 0))
+    start = world.rt.state
+    await world.until(dt.time(7, 30))
+    await world.until(dt.time(0, 0))
+    r = sim.run(world.rt.settings, await world.sim_inputs(), first=NIGHT, days=1, tz=world.tz, state=start,
+                accounting=sim.Accounting.DRY_RUN)
+    ha, got = world.rt.state.nights[-1], r.days[-1].night
+    assert ha.night == got.night == NIGHT and calm_night(ha)
+    assert [to_second(p) for p in got.passes] == [to_second(p) for p in ha.passes]
+    assert (got.verdicts, got.reasons, got.delivered_l, got.waits_min, got.stopped) == \
+        (ha.verdicts, ha.reasons, ha.delivered_l, ha.waits_min, ha.stopped)
+    step = next(s for s in ha.trace.zones["lawn"] if s.check == "dryness")
+    assert step.inputs["probe_mm"] == 9.0 and step.inputs["trust"] == 0
+    assert step.inputs["used_mm"] == step.inputs["model_mm"]
+    zones = lambda n: {k: [s.inputs for s in v if s.check != "dryness"] for k, v in n.trace.zones.items()}  # noqa
+    assert zones(got) == zones(ha)
+    assert not any(s.check == "dryness" for v in got.trace.zones.values() for s in v)
+    assert r.state.deficits == world.rt.state.deficits

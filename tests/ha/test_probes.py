@@ -1,0 +1,167 @@
+"""Soil probes in Home Assistant (F-221): the probes' readings, the dryness used, its sensor and the trust."""
+import datetime as dt
+
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.sprink_o_matic.core import dryness as D
+
+from .harness import World
+
+PROBE = "sensor.probe_lawn"
+DEFICIT = "sensor.sprink_o_matic_zone_deficit_lawn"
+TRUST = "number.sprink_o_matic_probe_trust"
+
+
+def with_probe(world: World, options, trust: float, reading: float = 40.0):
+    """A probe in Lawn, its points typed (soaked 40 %, due at 22 %), reading `reading` every minute."""
+    options["settings"]["probes"] = {"trust": trust}
+    options["settings"]["zones"][0] |= {"soaked_pct": 40, "dry_pct": 22}
+    options["entities"]["zones"]["lawn"]["probes"] = [PROBE]
+    world.sensors[PROBE] = reading
+    world.units[PROBE] = "%"
+
+
+async def test_a_default_install_has_no_probe_entity_and_the_balance_alone(hass: HomeAssistant, world: World,
+                                                                          options):
+    await world.install(options)
+    await world.minutes(1)
+    assert hass.states.get(TRUST) is None
+    attrs = world.attrs(DEFICIT)
+    assert "probe_mm" not in attrs and "probes" not in attrs
+    assert float(hass.states.get(DEFICIT).state) == round(world.rt.state.deficits["lawn"], 2)
+    assert world.rt.state.probe_watch == {} and world.rt.state.probe_now == {}
+
+
+async def test_at_full_trust_a_soaked_probe_holds_the_zone(hass: HomeAssistant, world: World, options):
+    """After 30 dry days the balance says Lawn is due; its probe says soaked (40 %, 0 mm): at trust 100 the
+    probe decides, Lawn waits and Verge waters. The sensor shows the dryness used, both values beside it."""
+    with_probe(world, options, trust=100)
+    await world.install(options)
+    await world.until(dt.time(1, 0))
+    n = world.rt.state.night
+    assert n.verdicts["lawn"] == "not_due" and n.verdicts["verge"] == "water"
+    model = world.rt.state.deficits["lawn"]
+    assert model >= 9
+    assert float(hass.states.get(DEFICIT).state) == 0.0
+    attrs = world.attrs(DEFICIT)
+    assert attrs["model_mm"] == round(model, 1) and attrs["probe_mm"] == 0.0
+    assert attrs["trust"] == 100 and attrs["trust_used"] == 100
+    assert attrs["probes"] == [{"entity": PROBE, "reading": 40.0, "age_min": attrs["probes"][0]["age_min"],
+                                "mm": 0.0, "soaked": 40, "dry": 22, "status": "used"}]
+    step = next(s for s in n.trace.zones["lawn"] if s.check == "dryness")
+    assert step.inputs["used_mm"] == 0.0 and step.inputs["model_mm"] == model
+
+
+async def test_the_trust_number_writes_the_setting(hass: HomeAssistant, world: World, options):
+    with_probe(world, options, trust=100)
+    entry = await world.install(options)
+    await world.minutes(1)
+    assert float(hass.states.get(TRUST).state) == 100
+    await hass.services.async_call("number", "set_value", {"entity_id": TRUST, "value": 0}, blocking=True)
+    await hass.async_block_till_done()
+    assert world.rt.settings.probes.trust == 0 and entry.options["settings"]["probes"] == {"trust": 0}
+    assert float(hass.states.get(TRUST).state) == 0
+    assert float(hass.states.get(DEFICIT).state) == round(world.rt.state.deficits["lawn"], 2)   # the balance
+    assert world.attrs(DEFICIT)["trust_used"] == 0
+
+
+async def test_the_hour_s_readings_are_the_probe_s_value(hass: HomeAssistant, world: World, options):
+    """The median of the hour's readings: one odd reading in the hour doesn't move it."""
+    with_probe(world, options, trust=100, reading=31.0)
+    await world.install(options)
+    world.sensors[PROBE] = lambda t: 20.0 if t.minute == 30 else 31.0
+    await world.minutes(59)
+    r = world.rt.probes.readings(world.rt.state.last_hour + dt.timedelta(hours=2))["lawn"][0]
+    assert D.value(r) == 31.0 and 20.0 in [v for _, v in r.samples]
+
+
+async def test_a_low_battery_on_the_probe_s_device_sets_it_aside(hass: HomeAssistant, world: World, options):
+    other = MockConfigEntry(domain="test")
+    other.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", "p")})
+    ents = er.async_get(hass)
+    ents.async_get_or_create("sensor", "test", "moisture", device_id=device.id, suggested_object_id="probe_lawn")
+    ents.async_get_or_create("binary_sensor", "test", "battery", device_id=device.id,
+                             suggested_object_id="probe_lawn_battery",
+                             original_device_class=BinarySensorDeviceClass.BATTERY)
+    with_probe(world, options, trust=100)
+    world.sensors["binary_sensor.probe_lawn_battery"] = "off"
+    await world.install(options)
+    await world.minutes(1)
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "used"
+    world.sensors["binary_sensor.probe_lawn_battery"] = "on"
+    await world.minutes(61)
+    attrs = world.attrs(DEFICIT)
+    assert attrs["probes"][0]["status"] == "battery" and attrs["trust_used"] == 0
+    assert float(hass.states.get(DEFICIT).state) == round(world.rt.state.deficits["lawn"], 2)
+
+
+async def test_a_probe_in_another_unit_is_never_counted(hass: HomeAssistant, world: World, options):
+    """P2: only a percentage (or the moisture device class) is a soil moisture; a kPa sensor reads nothing."""
+    with_probe(world, options, trust=100, reading=30.0)
+    world.units[PROBE] = "kPa"
+    await world.install(options)
+    await world.minutes(2)
+    attrs = world.attrs(DEFICIT)
+    assert attrs["probes"][0]["status"] == "no_reading" and attrs["trust_used"] == 0
+    assert float(hass.states.get(DEFICIT).state) == round(world.rt.state.deficits["lawn"], 2)
+
+
+async def test_an_unavailable_probe_stops_counting_at_once(hass: HomeAssistant, world: World, options):
+    """An unavailable or unknown probe is no reading from that moment, not after the hour's samples age."""
+    with_probe(world, options, trust=100)
+    await world.install(options)
+    await world.minutes(5)
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "used"
+    world.sensors[PROBE] = None                                       # unavailable
+    await world.minutes(2)
+    world.rt._probes_step(dt_util.utcnow())                           # as tonight and the plan read it
+    await hass.async_block_till_done()
+    assert "lawn" not in world.rt.state.probe_now
+    attrs = world.attrs(DEFICIT)
+    assert attrs["probes"][0]["status"] == "no_reading" and attrs["trust_used"] == 0
+
+
+async def test_removing_a_zone_s_probes_brings_back_the_balance(hass: HomeAssistant, world: World, options):
+    """P1: the probes taken off the zone and the entry reloaded: the zone's dryness is the balance again, its
+    probe state gone, and no probe alert stays."""
+    with_probe(world, options, trust=100, reading=22.0)              # dry: due
+    entry = await world.install(options)
+    await world.minutes(61)
+    assert world.rt.state.probe_now.get("lawn") is not None
+    new = {**entry.options, "entities": {**entry.options["entities"], "zones": {
+        **entry.options["entities"]["zones"], "lawn": {
+            k: v for k, v in entry.options["entities"]["zones"]["lawn"].items() if k != "probes"}}}}
+    hass.config_entries.async_update_entry(entry, options=new)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await world.minutes(1)
+    st = world.entry.runtime_data.state
+    assert st.probe_now == {} and st.probe_watch == {} and st.probe_memory == {}
+    assert float(hass.states.get(DEFICIT).state) == round(st.deficits["lawn"], 2)
+
+
+async def test_the_zone_form_refuses_a_probe_that_is_not_a_percentage(hass: HomeAssistant, options):
+    from homeassistant import config_entries
+
+    from custom_components.sprink_o_matic.const import DOMAIN
+
+    from .conftest import ENTITIES
+    hass.states.async_set("sensor.tension", "30", {"unit_of_measurement": "kPa"})
+    hass.states.async_set("sensor.moisture", "30", {"unit_of_measurement": "%"})
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"]})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {k: v for k, v in ENTITIES.items()
+                                                                       if k != "zones"})
+    assert r["step_id"] == "zone"
+    lawn = ENTITIES["zones"]["lawn"]
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], lawn | {"probes": ["sensor.tension"]})
+    assert r["step_id"] == "zone" and r["errors"] == {"probes": "probe_unit"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], lawn | {"probes": ["sensor.moisture"]})
+    assert r["step_id"] == "zone" and r["errors"] == {}

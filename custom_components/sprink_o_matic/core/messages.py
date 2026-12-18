@@ -92,6 +92,13 @@ EN: dict[str, str] = {
                                    "month's normal."),
     "alert.station_gaps": ("The weather station is missing data: {hours} of the last 24 hours use the month's normal "
                            "(missing: {inputs})."),
+    # soil probes (F-221)
+    "alert.probes_lost": "No soil probe has given a usable reading for a day ({zones}): the own balance alone.",
+    "alert.probe_disagrees": ("Soil probes and the balance disagree in {zone}: probes {probe_mm} mm, balance "
+                              "{model_mm} mm, for 3 days. Nothing stops; check the probes or lower the trust."),
+    "log.probe_point_learned": "Soil probe {probe} in {zone}: {point} point learned, {value} %.",
+    "probe_point.soaked": "soaked",
+    "probe_point.dry": "dry",
     # restart
     "restart.live": "Sprink-O-Matic restarted in Live mode: tonight's watering will run as planned.",
     # names
@@ -124,6 +131,7 @@ EN: dict[str, str] = {
     "problem.window_empty_all_year": "the window is empty every night of the year",
     "problem.window_into_next_night": "the window runs into the next night's start on some nights of the year",
     "problem.dose_order": "the smallest dose is above the largest",
+    "problem.probe_points_order": "the soaked reading must be above the dry one",
     "problem.duplicate_key": "another zone has this key",
     "problem.no_zones": "at least one zone is needed",
     "sim.note.rain_in_hour": ("Nights with rain in their window: {nights}. There the replay takes each hour's rain "

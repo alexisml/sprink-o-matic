@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-PLATFORMS = ["select", "switch", "button", "sensor", "binary_sensor"]
+PLATFORMS = ["select", "switch", "button", "sensor", "binary_sensor", "number"]
 
 try:                                     # set up from the UI only; the core's tests run without Home Assistant
     from homeassistant.helpers import config_validation as _cv

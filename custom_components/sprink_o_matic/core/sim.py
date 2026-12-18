@@ -266,6 +266,8 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
         # it would end a tick late
         st = dataclasses.replace(st, night=dataclasses.replace(
             st.night, watering=dataclasses.replace(w, start=w.start.replace(microsecond=0))))
+    if st.probe_now or st.probe_watch:          # F-221: no probe readings here; the balance alone is replayed
+        st = dataclasses.replace(st, probe_now={}, probe_watch={})
     litres: dict[dt.date, dict[str, float]] = {}
     cost: dict[dt.date, float] = {}
     nights: dict[dt.date, night_mod.Summary] = {}

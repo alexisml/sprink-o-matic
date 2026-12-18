@@ -54,12 +54,14 @@
         "data": {
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
-          "soil": "Humedad del suelo"
+          "soil": "Humedad del suelo",
+          "probes": "Sondas de suelo"
         },
         "data_description": {
           "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
-          "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa."
+          "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
+          "probes": "Opcional. Sondas de humedad del suelo (%), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas. Sin ellas, o si ninguna sirve, solo el balance."
         }
       },
       "site": {
@@ -229,12 +231,15 @@
           "meter": "Medidor en esta zona",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
+          "soaked_pct": "Lectura de la sonda empapada",
+          "dry_pct": "Lectura de la sonda al vencer",
           "share": "Parte",
           "share_extreme": "Parte en extremo",
           "watch_extreme": "Decide el extremo",
           "overspray_to": "También moja",
           "overspray_pct": "También moja, parte",
-          "rest_nights": "Noches de descanso"
+          "rest_nights": "Noches de descanso",
+          "trust": "Confianza en las sondas"
         },
         "data_description": {
           "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
@@ -250,12 +255,15 @@
           "meter": "Opcional; vacío: el valor por defecto. Encendido si un medidor de agua mide solo esta zona.",
           "estimate_lpm": "Opcional; vacío: sin estimación, los litros solo de un medidor. El caudal de la zona cuando ningún medidor la cubre.",
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
+          "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
+          "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
           "share": "Opcional; vacío: el valor por defecto. La parte del dinero del mes para la zona, como tope (0 a 1).",
           "share_extreme": "Opcional; vacío: la parte de arriba. La parte de la zona mientras hay extremo.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "overspray_to": "Opcional; ninguna: ninguna otra zona. Otra zona a la que llegan los aspersores de esta.",
           "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona.",
-          "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego."
+          "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
+          "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %."
         }
       },
       "user": {
@@ -273,11 +281,22 @@
           "zone_add": "Agregar otra zona",
           "inputs": "Seguir con las entradas"
         }
+      },
+      "probes": {
+        "title": "Sondas de suelo",
+        "description": "Cuánto se confía en la sequedad de las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en su configuración. {error}",
+        "data": {
+          "probes_trust": "Confianza en las sondas"
+        },
+        "data_description": {
+          "probes_trust": "Opcional; vacío: el valor por defecto. Cuánto cuentan las sondas de suelo, en %: sequedad usada = confianza × las sondas + el resto × el balance propio. 0: solo observar (se leen y muestran, no se usan); 100: solo las sondas mientras sirvan. Una zona puede fijar la suya."
+        }
       }
     },
     "error": {
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configura un sensor de lluvia, o un servicio del tiempo para la lluvia.",
+      "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elige uno que lo dé.",
       "required": "Obligatorio.",
       "bad_value": "No es un valor válido: ver el mensaje arriba.",
@@ -289,6 +308,7 @@
       "duplicate_key": "Otra zona tiene esta clave.",
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
+      "probe_points_order": "La lectura de empapado debe ser mayor que la de seco.",
       "unknown_zone": "No es la clave de otra zona.",
       "window_edge": "Cada borde: una hora o un amanecer o atardecer, exactamente uno de los dos.",
       "window_empty_all_year": "La ventana está vacía todas las noches del año.",
@@ -355,12 +375,14 @@
         "data": {
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
-          "soil": "Humedad del suelo"
+          "soil": "Humedad del suelo",
+          "probes": "Sondas de suelo"
         },
         "data_description": {
           "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
-          "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa."
+          "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
+          "probes": "Opcional. Sondas de humedad del suelo (%), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas. Sin ellas, o si ninguna sirve, solo el balance."
         }
       },
       "site": {
@@ -530,12 +552,15 @@
           "meter": "Medidor en esta zona",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
+          "soaked_pct": "Lectura de la sonda empapada",
+          "dry_pct": "Lectura de la sonda al vencer",
           "share": "Parte",
           "share_extreme": "Parte en extremo",
           "watch_extreme": "Decide el extremo",
           "overspray_to": "También moja",
           "overspray_pct": "También moja, parte",
-          "rest_nights": "Noches de descanso"
+          "rest_nights": "Noches de descanso",
+          "trust": "Confianza en las sondas"
         },
         "data_description": {
           "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
@@ -551,12 +576,15 @@
           "meter": "Opcional; vacío: el valor por defecto. Encendido si un medidor de agua mide solo esta zona.",
           "estimate_lpm": "Opcional; vacío: sin estimación, los litros solo de un medidor. El caudal de la zona cuando ningún medidor la cubre.",
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
+          "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
+          "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
           "share": "Opcional; vacío: el valor por defecto. La parte del dinero del mes para la zona, como tope (0 a 1).",
           "share_extreme": "Opcional; vacío: la parte de arriba. La parte de la zona mientras hay extremo.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "overspray_to": "Opcional; ninguna: ninguna otra zona. Otra zona a la que llegan los aspersores de esta.",
           "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona.",
-          "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego."
+          "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
+          "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %."
         }
       },
       "zones": {
@@ -578,6 +606,7 @@
           "tank": "Tanque y medidores",
           "waits": "Esperas",
           "window": "Ventana",
+          "probes": "Sondas de suelo",
           "inputs": "Entradas",
           "settings": "Avanzado: editar como YAML",
           "save": "Guardar"
@@ -586,11 +615,22 @@
       "save": {
         "title": "Guardar",
         "description": "No se guardó: hay ajustes rechazados. Corregirlos en sus formularios (cada parte nombra lo que agrega), o en Avanzado: editar como YAML. Enviar para volver al menú. {error}"
+      },
+      "probes": {
+        "title": "Sondas de suelo",
+        "description": "Cuánto se confía en la sequedad de las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en su configuración. {error}",
+        "data": {
+          "probes_trust": "Confianza en las sondas"
+        },
+        "data_description": {
+          "probes_trust": "Opcional; vacío: el valor por defecto. Cuánto cuentan las sondas de suelo, en %: sequedad usada = confianza × las sondas + el resto × el balance propio. 0: solo observar (se leen y muestran, no se usan); 100: solo las sondas mientras sirvan. Una zona puede fijar la suya."
+        }
       }
     },
     "error": {
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configura un sensor de lluvia, o un servicio del tiempo para la lluvia.",
+      "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elige uno que lo dé.",
       "required": "Obligatorio.",
       "bad_value": "No es un valor válido: ver el mensaje arriba.",
@@ -602,6 +642,7 @@
       "duplicate_key": "Otra zona tiene esta clave.",
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
+      "probe_points_order": "La lectura de empapado debe ser mayor que la de seco.",
       "unknown_zone": "No es la clave de otra zona.",
       "window_edge": "Cada borde: una hora o un amanecer o atardecer, exactamente uno de los dos.",
       "window_empty_all_year": "La ventana está vacía todas las noches del año.",
@@ -698,6 +739,11 @@
       },
       "yolo": {
         "name": "YOLO activado"
+      }
+    },
+    "number": {
+      "probe_trust": {
+        "name": "Confianza en las sondas"
       }
     }
   },

@@ -7,7 +7,7 @@ import random
 import zoneinfo
 
 import pytest
-from sprink_o_matic.core import model
+from sprink_o_matic.core import model, water
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import render
@@ -371,8 +371,45 @@ def test_last_night_still_to_come_holds_back_tonight_without_sun_times():
     assert begun[may21] == dt.datetime(2027, 5, 21, 4, 30)          # then its stop, once last night ended
 
 
+def test_a_night_without_sun_times_after_a_window_over_a_day_still_stops_with_its_reason():
+    """Night 20 May's window runs from 22:00 to 04:30 on the 22nd (over 24 h); night 21 has no start and no
+    sun to end it. It can't begin on its date (night 20 is under way all day): it begins, and stops with its
+    reason, as soon as night 20 ends, before night 22."""
+    may20, may21, may22 = dt.date(2027, 5, 20), dt.date(2027, 5, 21), dt.date(2027, 5, 22)
+    sun = table({may20: (at(may20, 5, 0, NORTH), at(may20, 20, 0, NORTH)),
+                 may21: (at(may22, 5, 0, NORTH), None),
+                 may22: (at(may22, 5, 0, NORTH), at(may22, 20, 0, NORTH)),
+                 dt.date(2027, 5, 23): (at(dt.date(2027, 5, 23), 5, 0, NORTH), None)})
+    s = dataclasses.replace(Settings.from_dict(GENERIC), window=EVENING)
+    w20 = night_mod.window(may20, EVENING, NORTH, sun)
+    assert w20.end - w20.start > dt.timedelta(hours=24)
+    begun = _replay(s, sun, NORTH, at(may20, 12, 0, NORTH), at(may22, 23, 0, NORTH), dt.timedelta(minutes=10),
+                    extra=[w20.start, w20.end])
+    begun = {n: local(t, NORTH) for n, t in begun.items()}
+    assert list(begun) == [may20, may21, may22]
+    assert begun[may21] == dt.datetime(2027, 5, 22, 4, 30)                          # its stop, once 20 ended
+
+
+def test_a_window_too_short_for_a_pass_ends_with_no_time():
+    """A 30-second window (as a night near the polar circle can be) with water owed: the night begins and
+    stops at its first step, with no pass and its reason, no time for one."""
+    s = dataclasses.replace(Settings.from_dict(GENERIC), window=Window(
+        start=WindowStart(at=dt.time(1, 0)), end=WindowEnd(at=dt.time(1, 0, 30))))
+    st = dataclasses.replace(_state(s, at(DEC21, 0, 0)), deficits={"lawn": 20.0, "verge": 20.0},
+                             mode=model.Mode.DRY_RUN)
+    due = S.night_due(st, s, at(DEC22, 1, 0), SOUTH, steady())
+    assert due is not None and due.problem is None
+    begun, _ = S.begin_night(st, s, due.night, due.end, S.Outlook(), window=due, tz=SOUTH)
+    assert begun.night.order                                                   # something was owed
+    n, acts = night_mod.step(begun.night, night_mod.Snapshot(now=due.start, tank_available_l=1000.0,
+                                                             wind_mean_kmh=1.0, gust_kmh=2.0),
+                             s, begun.mode, water.flows(s, begun.learned))
+    assert n.phase is night_mod.Phase.DONE and not n.passes and n.stopped == "no_time"
+    assert any(isinstance(a, night_mod.Log) and "no time left in the window" in render(a.message) for a in acts)
+
+
 def _astral(lat: float, lon: float):
-    """Sun times at a made-up site as Home Assistant's `get_astral_event_date` gives them (the events of
+    """Sun times at a site as Home Assistant's `get_astral_event_date` gives them (the events of
     that UTC date), None for a day the sun doesn't rise or set (polar day or night)."""
     import functools
 
@@ -402,7 +439,7 @@ def _astral(lat: float, lon: float):
     Window(),
 ], ids=["evening", "evening-limits", "default"])
 def test_over_a_year_at_high_latitudes_each_night_with_a_window_begins_once_inside_it(lat, lon, offset_h, window):
-    """Made-up sites near and inside the polar circles, a year stepped every 10 minutes at :30 plus each
+    """Sites near and inside the polar circles, a year stepped every 10 minutes at :30 plus each
     window's start (the timer): every night with a window begins exactly once, inside its window, and no
     night is begun twice. Nights with no time begin at most once."""
     tz = dt.timezone(dt.timedelta(hours=offset_h))

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from . import model
 from .model import Settings, Site
 
-GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window")
+GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probes")
 
 # kinds: number, integer, boolean, text, key (a zone key), time, months (a set of 1..12),
 # monthly (12 numbers), rows (pairs of (upper, value), the last upper may be inf),
@@ -89,6 +89,8 @@ FIELDS: tuple[Field, ...] = (
     Field("zones.*.meter", "zones", "boolean"),
     _n("zones.*.estimate_lpm", "zones", 0, 1000, "L/min", nullable=True, above_low=True),
     _n("zones.*.wet_mark", "zones", 0, 100, "%", nullable=True),
+    _n("zones.*.soaked_pct", "zones", 0, 100, "%", nullable=True),
+    _n("zones.*.dry_pct", "zones", 0, 100, "%", nullable=True),
     _n("zones.*.share", "zones", 0, 1),
     _n("zones.*.share_extreme", "zones", 0, 1, nullable=True),
     Field("zones.*.watch_extreme", "zones", "boolean"),
@@ -142,6 +144,8 @@ FIELDS: tuple[Field, ...] = (
     Field("window.end.sun", "window", "choice", nullable=True, choices=model.SUN_EVENTS),
     _n("window.end.offset_min", "window", -model.EDGE_OFFSET_MOST_MIN, model.EDGE_OFFSET_MOST_MIN, "min"),
     Field("window.end.latest", "window", "time", nullable=True),
+    # soil probes (F-221, D-41): one trust; a zone may override it (D-50)
+    _n("probes.trust", "probes", 0, 100, "%", zone_override=True),
 )
 
 # A window edge is whole (F-220): one given in the settings replaces the default edge, and what it leaves out
@@ -576,6 +580,10 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
         if None not in zf.values() and zf["dose_min_mm"] > zf["dose_max_mm"]:
             out.append(Problem(f"zones.{z.get('key')}.dose_min_mm", "dose_order",
                                "the smallest dose is above the largest"))
+        pts = z.get("soaked_pct"), z.get("dry_pct")
+        if None not in pts and pts[0] <= pts[1]:                 # F-221: soaked reads wetter than dry
+            out.append(Problem(f"zones.{z.get('key')}.soaked_pct", "probe_points_order",
+                               "the soaked reading must be above the dry one"))
         if (to := z.get("overspray_to")) is not None and (to == z.get("key") or to not in keys):
             out.append(Problem(f"zones.{z.get('key')}.overspray_to", "unknown_zone",
                                "another zone's key"))

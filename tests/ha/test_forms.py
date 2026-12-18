@@ -16,7 +16,7 @@ from custom_components.sprink_o_matic.core.model import Site
 from .conftest import ENTITIES
 
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-GROUP_STEPS = ("site", "tariff", "budget", "tank", "waits", "window")
+GROUP_STEPS = ("site", "tariff", "budget", "tank", "waits", "window", "probes")
 
 
 async def _setup(hass: HomeAssistant, options) -> MockConfigEntry:
