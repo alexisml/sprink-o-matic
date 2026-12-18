@@ -189,14 +189,15 @@ def start(settings: Settings, first: dt.date, tz: dt.tzinfo) -> S.State:
 
 def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt.tzinfo,
         state: S.State | None = None, accounting: Accounting = Accounting.LIVE) -> Result:
-    """`days` days from `first`, each in Home Assistant's order. A night still running when the
-    run ends isn't counted."""
+    """`days` days from `first`, each in Home Assistant's order. Without a `state` it starts as a new
+    install does, catching up on the station's hours at once; a given state just continues (its next
+    hours come at :12). A night still running when the run ends counts what it has done so far."""
     if days < 0:
         raise ValueError("days must be 0 or more")
-    st = state or start(settings, first, tz)
-    begin = dt.datetime.combine(first, dt.time(), tz)
     by_hour = {_key(h.start): h for h in inputs.hours}
-    st = _hourly(st, settings, by_hour, begin, tz)                # as at start-up: catch up first
+    st = state
+    if st is None:                                                # Home Assistant starting: it catches up at once
+        st = _hourly(start(settings, first, tz), settings, by_hour, dt.datetime.combine(first, dt.time(), tz), tz)
     litres: dict[dt.date, dict[str, float]] = {}
     cost: dict[dt.date, float] = {}
     nights: dict[dt.date, night_mod.Summary] = {}

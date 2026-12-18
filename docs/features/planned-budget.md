@@ -225,7 +225,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - S-5 start: a new install on the first day, in Dry run; the balance spins up over the 30 days before. A run can also start from a given state.
   - S-6 the clock, as above.
   - S-7 "past the due mark" is read at each day's end.
-- **Tests:** `core/test_sim.py` (water and money conserved, the run maximum and the window never exceeded, always ends, gaps per day, a skipped and a repeated hour, the year's turn, a year in about a second); `core/test_state.py::test_a_nights_actions_change_the_state_the_same_way_everywhere`.
+- **Tests:** `core/test_sim.py` (water and money conserved, the run maximum and the window never exceeded, always ends, gaps per day, a skipped and a repeated hour, the year's turn, a year in about a second); `core/test_state.py::test_a_nights_actions_change_the_state_the_same_way_everywhere`; `ha/test_golden.py`: the same night through Home Assistant and through the simulator gives the same passes, verdicts, waits, decision inputs and ledger (calm, wind from 02:00, showers with one just before the window).
 
 ### F-218 Other dose policies (parked)
 - **Want:** I want other ways to size waterings than "follow the deficit".

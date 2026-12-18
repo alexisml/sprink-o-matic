@@ -18,10 +18,13 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.sprink_o_matic.const import DOMAIN
+from custom_components.sprink_o_matic.core import sim
+from custom_components.sprink_o_matic.core import state as S
 
 Value = float | str | None | Callable[[dt.datetime], Any]
 
@@ -43,6 +46,10 @@ START = dt.datetime(2026, 12, 16, 23, 0)        # local; the first night is the 
 
 def _at(v: Value, t: dt.datetime):
     return v(t) if callable(v) else v
+
+
+def _float(v) -> float | None:
+    return None if v is None else float(v)
 
 
 class World:
@@ -118,10 +125,12 @@ class World:
                                             blocking=True)
         await self.hass.async_block_till_done()
 
-    async def restart(self) -> None:
-        """Home Assistant restarts: the entry unloads (saving its state) and sets up again."""
+    async def restart(self, down_min: int = 0) -> None:
+        """Home Assistant restarts: the entry unloads (saving its state), `down_min` minutes pass with the
+        station still reporting, and it sets up again."""
         assert await self.hass.config_entries.async_unload(self.entry.entry_id)
         await self.hass.async_block_till_done()
+        await self.minutes(down_min)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.hass.async_block_till_done()
 
@@ -130,11 +139,12 @@ class World:
     async def minutes(self, n: int, each: Callable[[], Any] | None = None, station: bool = True) -> None:
         """`n` minutes, one at a time; the station reports every minute unless `station` is False."""
         for _ in range(n):
-            self.freezer.tick(dt.timedelta(minutes=1))
-            if station:
-                self.report()
-            async_fire_time_changed(self.hass)
-            await self.hass.async_block_till_done()
+            for half in (0, 1):                     # :00 and :30, so each timer fires at its own second
+                self.freezer.tick(dt.timedelta(seconds=30))
+                if station and dt_util.utcnow().second < 30:
+                    self.report()
+                async_fire_time_changed(self.hass)
+                await self.hass.async_block_till_done()
             if each:
                 each()
 
@@ -145,6 +155,43 @@ class World:
             when = dt.datetime.combine(now.date(), when, self.tz)
             when += dt.timedelta(days=1) if when <= now else dt.timedelta()
         await self.minutes(round((when - now).total_seconds() / 60), **kw)
+
+    # ---- the same world, for the simulator ----------------------------------------------------------
+
+    def sim_inputs(self) -> sim.Inputs:
+        """What the simulator needs to replay this world: the hourly statistics as station hours, each
+        minute's wind as the integration reads it (the mean of the last 10 minutes' reports, as while a
+        night has run for 10 minutes), the forecast as served, and Home Assistant's sunrise."""
+        ent = self.entry.options["entities"]
+        first = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=32)
+
+        def stat(key, h):
+            return None if not ent.get(key) else _float(_at(self.hourly.get(ent[key]), h))
+
+        hours = []
+        for i in range(36 * 24):
+            h = first + dt.timedelta(hours=i)
+            rain = stat("rain_daily", h)
+            rain = stat("rain_rate", h) if rain is None else rain
+            hours.append(S.Hour(h, t_c=stat("temperature", h), rh_pct=stat("humidity", h),
+                                wind_kmh=stat("wind", h), solar_wm2=stat("solar", h), p_kpa=stat("pressure", h),
+                                rain_mm=None if rain is None else max(rain, 0.0)))
+
+        def reported(entity, t):                  # the value the station reported at the minute's :00
+            return _float(_at(self.sensors.get(entity), t.replace(second=0, microsecond=0)))
+
+        def minute(t):
+            winds = [reported(ent["wind"], t - dt.timedelta(minutes=k)) for k in range(10)]
+            return sim.Minute(None if None in winds else sum(winds) / len(winds), reported(ent["gust"], t), None)
+
+        def forecast(now):
+            start = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0)
+            rows = [(start + dt.timedelta(hours=i), _at(self.forecast_mm, start + dt.timedelta(hours=i)), None)
+                    for i in range(48)]
+            return S.rain_ahead(rows, now)
+
+        return sim.Inputs(tuple(hours), minute, forecast,
+                          lambda d: get_astral_event_date(self.hass, "sunrise", d))
 
     # ---- the fake controller ---------------------------------------------------------------------------
 

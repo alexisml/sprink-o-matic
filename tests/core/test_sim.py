@@ -96,6 +96,15 @@ def test_no_days_is_no_result_and_backwards_is_refused(settings):
         run(settings, FIRST, -1)
 
 
+def test_a_fresh_start_catches_up_and_a_given_state_just_continues(settings):
+    """A fresh start is Home Assistant starting at midnight: it applies the station's hours at once. A
+    given state is the integration already running: its next hours come at :12, as they would."""
+    fresh = run(settings, FIRST, 0)
+    assert fresh.state.last_hour == dt.datetime.combine(FIRST, dt.time(), TZ) - H
+    given = sim.start(settings, FIRST, TZ)
+    assert run(settings, FIRST, 0, state=given).state == given
+
+
 # ---- gaps are shown, not papered over -----------------------------------------------------------------
 
 def test_input_gaps_are_reported_per_day(settings):
