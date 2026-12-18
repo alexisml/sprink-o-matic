@@ -1,6 +1,6 @@
 # Blocks of watering
 
-> **Not in release 2026.12.0.** This page explains how a night's watering will be laid out in blocks. The idea was decided by the owner on 2026-12-17 ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32)). Several details are still proposed and may change. Today's release follows every run, of any zone, with the soak pause, and never chains zones.
+> **Not in release 2026.12.0:** built, not released. This page explains how a night's watering is laid out in blocks. The idea was decided by the owner on 2026-12-17 ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32)). Several details were built as proposed and may still change (see the end). Release 2026.12.0 follows every run, of any zone, with the soak pause, and never chains zones.
 
 ## The idea
 
@@ -10,11 +10,12 @@ Your pump and tank care how long water flows **in one go**, not which valve it f
 - **Inside a block**, when one zone is done, its valve closes, there is a **short gap** (30 seconds by default, set in seconds), and the next zone opens.
 - **The maximum counts watering only.** The gaps don't count toward it: the limit is there for the tank and the pump, and no water flows during a gap.
 - **Choosing the gap:** many pumps keep running for some seconds after a valve closes. A gap shorter than that keeps the pump running through the zone change; a longer one lets it stop and start again.
-- **After a block** comes the **long wait**: the soak pause, or the tank refilling, whichever is longer.
+- **After a block** comes the **long wait**: the soak pause, or the tank refilling, whichever is longer. The soak counts the block's watering minutes (`soak_factor` × the block).
+- **The order:** the zones' minutes are laid end to end, the driest zone first (ties in the settings' order). A zone's minutes stay together: it finishes before the next zone starts, and may carry over into the next block. The trace's `order` step lists the order and the blocks the night expects, calm and the tank allowing.
 
 ## A worked example
 
-Tonight Lawn needs 25 minutes and Verge 12 minutes. The block maximum is 15 minutes, the gap 30 seconds, and the soak pause 30 minutes. The window opens at 00:05.
+Tonight Lawn needs 25 minutes and Verge 12 minutes; Lawn is the drier, so it goes first. The block maximum is 15 minutes, the gap 30 seconds, and the soak pause 30 minutes. The window opens at 00:05.
 
 ```text
 00:05  ├─ Block 1 ─────────────┤
@@ -31,12 +32,13 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes. The block maximum is 15 minu
 - Lawn's 25 minutes are 15 in the first block and 10 in the second.
 - Verge starts in the second block, as soon as Lawn is done, and finishes in the third.
 - Each zone still gets a long wait between two runs of its own, so the water soaks in.
+- The gap is timed to the second. The night looks at the time once a minute, so a block starts at its first look after the long wait: a real night's times can be up to a minute later than these.
 
 ## What the maximum is not
 
 - **It isn't per valve.** Two zones can share a block. Each zone runs only once in a block, though.
 - **It is the only limit on a run.** Your controller's own per-run limit doesn't shorten it. If your controller has one, that is yours to set: keep it at least a minute above the block maximum, or the controller may close a valve early (an alert says so).
-- **Not in 2026.12.0 yet:** **the setting already exists:** `waits.block_max_min` bounds each pass, though blocks aren't built yet ([setup](setup.md#waits-when-the-night-waits)).
+- The settings are `waits.block_max_min` and `waits.zone_gap_s` ([setup](setup.md#waits-when-the-night-waits)).
 
 ## Choosing the numbers
 
@@ -44,11 +46,14 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes. The block maximum is 15 minu
 - **Gap:** at least your controller's own delay between zones, or its pump or master-valve delay, if it has one. Otherwise the controller may hold back or refuse the next zone.
 - **Soak pause:** as today ([setup](setup.md)). It now comes after a block instead of after every run.
 
-## Still open
+## Built as proposed, still open
 
-These are proposed and waiting for a decision (DESIGN.md Q-57 to Q-67):
+These were built as proposed and wait for a decision (DESIGN.md Q-52, Q-58, Q-60 to Q-64, Q-66 in part):
 
-- what happens when the end of a block leaves too little time for the next zone's shortest run;
-- what wind, rain or a pause switch seen during a gap does;
-- what happens when another valve opens during a gap;
-- the default for the block maximum.
+- **The order** is the driest zone first (Q-52). Zone weights come later; until then every zone weighs the same.
+- **Too little of the block left** for the next zone's shortest run: the block ends early and that zone opens the next block (Q-62).
+- **The tank:** while it refills, a block starts only when all its runs fit above the reserve; with no refill coming, a shorter block if at least one shortest run fits. At a zone change, a next run the tank can't hold ends the block (Q-63).
+- **Wind, rain, a pause or wait switch, or someone else watering, seen when the gap ends:** the block ends there, and the long wait counts from the last valve's close (Q-64).
+- **Another valve opening during a gap** waits like any other watering (it ends the block). Stopping the night for it, as proposed in Q-65, comes with Live mode.
+- **In Live**, the gap starts when our valve reports closed (Q-66).
+- **The default** block maximum is 15 minutes (Q-58).

@@ -403,7 +403,7 @@
        "passes": 9
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them (up to the run maximum, a remainder under a minimum pass dropped); a pause after each",
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
       "text": "would be: 3,000 L in 9 passes (14 + 14 + 14 + 14 + 14 + 14 + 14 + 14 + 8 min), about 120 min of night with the pauses, ~$90 (calm and the tank allowing: the night decides those per pass)"
      }
     ],
@@ -603,14 +603,14 @@
        "passes": 6
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them (up to the run maximum, a remainder under a minimum pass dropped); a pause after each",
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
       "text": "would be: 2,000 L in 6 passes (14 + 14 + 14 + 14 + 14 + 10 min), about 80 min of night with the pauses, ~$60 (calm and the tank allowing: the night decides those per pass)"
      }
     ]
    }
   }
  },
- "runs_count": 15,
+ "runs_count": 16,
  "state": {
   "care": "normal",
   "closed": [],
@@ -643,15 +643,20 @@
   "mode": "dry_run",
   "month_start": "2026-01-01",
   "night": {
+   "block_min": 0.0,
+   "block_zones": [],
    "delivered_l": {},
    "down": [],
    "dry_run": true,
    "estimated": false,
+   "gap_until": null,
+   "last_close": null,
    "limits": {
     "lawn": "spacing",
     "verge": "spacing"
    },
    "night": "2026-01-11",
+   "order": [],
    "outage_counted": false,
    "outage_since": null,
    "outages": 0,
@@ -682,6 +687,20 @@
    },
    "waits_min": {},
    "watering": null,
+   "watering_pause": {
+    "block_max_min": 15.0,
+    "forecast_max_holds": 2,
+    "forecast_skip_mm": 2.0,
+    "gust_kmh": 25.0,
+    "pause_hold_min": 10.0,
+    "rain_min_mmh": 0.2,
+    "rest_nights": 1,
+    "run_min": 3.0,
+    "soak_factor": 0.0,
+    "soak_min": 0.0,
+    "wind_mean_kmh": 12.0,
+    "zone_gap_s": 30.0
+   },
    "window_end": "2026-01-11T06:15:00-03:00"
   },
   "nights": [
@@ -753,39 +772,45 @@
       "zone": "lawn"
      },
      {
-      "litres": 350.0,
-      "minutes": 14.0,
-      "start": "2026-01-10T02:05:30-03:00",
+      "litres": 150.0,
+      "minutes": 6,
+      "start": "2026-01-10T02:06:00-03:00",
       "zone": "verge"
      },
      {
       "litres": 350.0,
       "minutes": 14.0,
-      "start": "2026-01-10T02:19:30-03:00",
+      "start": "2026-01-10T02:12:30-03:00",
       "zone": "verge"
      },
      {
       "litres": 350.0,
       "minutes": 14.0,
-      "start": "2026-01-10T02:33:30-03:00",
+      "start": "2026-01-10T02:26:30-03:00",
       "zone": "verge"
      },
      {
       "litres": 350.0,
       "minutes": 14.0,
-      "start": "2026-01-10T02:47:30-03:00",
+      "start": "2026-01-10T02:40:30-03:00",
       "zone": "verge"
      },
      {
       "litres": 350.0,
       "minutes": 14.0,
-      "start": "2026-01-10T03:01:30-03:00",
+      "start": "2026-01-10T02:54:30-03:00",
       "zone": "verge"
      },
      {
-      "litres": 250.0,
-      "minutes": 10.0,
-      "start": "2026-01-10T03:15:30-03:00",
+      "litres": 350.0,
+      "minutes": 14.0,
+      "start": "2026-01-10T03:08:30-03:00",
+      "zone": "verge"
+     },
+     {
+      "litres": 100.0,
+      "minutes": 4.0,
+      "start": "2026-01-10T03:22:30-03:00",
       "zone": "verge"
      }
     ],
@@ -862,7 +887,7 @@
    "cycle_minutes": {},
    "estimate_l": 2000.0,
    "filling": false,
-   "full_at": "2026-01-11T17:20:30-03:00"
+   "full_at": "2026-01-11T17:22:30-03:00"
   },
   "water_l": {
    "lawn": 3000.0,
@@ -1219,7 +1244,7 @@
        "passes": 9
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them (up to the run maximum, a remainder under a minimum pass dropped); a pause after each",
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
       "text": "would be: 3,000 L in 9 passes (14 + 14 + 14 + 14 + 14 + 14 + 14 + 14 + 8 min), about 120 min of night with the pauses, ~$90 (calm and the tank allowing: the night decides those per pass)"
      }
     ],
@@ -1419,7 +1444,7 @@
        "passes": 6
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them (up to the run maximum, a remainder under a minimum pass dropped); a pause after each",
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
       "text": "would be: 2,000 L in 6 passes (14 + 14 + 14 + 14 + 14 + 10 min), about 80 min of night with the pauses, ~$60 (calm and the tank allowing: the night decides those per pass)"
      }
     ]

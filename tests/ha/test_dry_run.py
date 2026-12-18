@@ -73,7 +73,7 @@ async def test_the_plan_shows_before_the_night_and_gives_way_to_it(hass: HomeAss
     entry, calls, _ = house
     summary = hass.states.get("sensor.sprink_o_matic_summary")
     assert summary.state == ("Plan for tonight (as of 23:00): Lawn 120 min in 9 passes, 00:05-02:05, 3000 L "
-                             "(estimated) · Verge 80 min in 6 passes, 02:05-03:25, 2000 L (estimated), ~$ 50")
+                             "(estimated) · Verge 80 min in 7 passes, 02:05-03:26, 2000 L (estimated), ~$ 50")
     a = summary.attributes
     assert a["plan"] is True and a["night"] == "2026-12-17" and a["cost"] > 0
     assert (a["soak_min"], a["soak_factor"]) == (0, 0.0)
@@ -112,7 +112,8 @@ async def test_the_trace_shows_how_each_decision_was_reached(hass: HomeAssistant
         return hass.states.get(entity).attributes["trace"]
 
     plan = trace("sensor.sprink_o_matic_summary")
-    assert [s["check"] for s in plan["inputs"]] == ["objectives", "distribution", "split", "weather", "window"]
+    assert [s["check"] for s in plan["inputs"]] == ["objectives", "distribution", "split", "weather", "window",
+                                                     "order"]
     assert [s["check"] for s in plan["zones"]["lawn"]][-1] == "if_watered"
     assert all(s.get("says") for part in (plan["inputs"], plan["run"], *plan["zones"].values()) for s in part)
     assert plan["run"][0]["out"] == "run" and plan["run"][-1]["check"] == "end"

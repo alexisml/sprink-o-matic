@@ -45,10 +45,10 @@
   "spent_12": 50.0
  },
  "tank": {
-  "available_l": 467,
+  "available_l": 468,
   "capacity_l": 2000.0,
   "filling": false,
-  "level_l": 1467,
+  "level_l": 1468,
   "reserve_l": 1000.0
  },
  "tonight": {

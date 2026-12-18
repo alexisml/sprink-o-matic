@@ -23,6 +23,7 @@ import enum
 import math
 from dataclasses import dataclass, field
 
+from . import blocks as blocks_mod
 from . import rain as rain_mod
 from .messages import Message, suffix_estimated
 from .model import Mode, Settings, Waits, Window, shortest_pass
@@ -40,6 +41,9 @@ UNREACHABLE_WAIT_MIN = 15       # built in, not a setting (D-42): the owner gave
 OUTAGES_PER_NIGHT = 1           # a second outage stops the night (D-42)
 OUTAGE_MIN_MIN = 2              # down this long before it counts: a blip waits, but isn't the night's outage
 START_GRACE_MIN = 5             # after Home Assistant starts, its entities may be unknown this long
+
+
+GAP = "zone_gap"                         # the short gap between zones inside a block (D-32)
 
 
 class Phase(enum.StrEnum):
@@ -189,6 +193,12 @@ class NightState:
     down: tuple[str, ...] = ()               # every controller input that couldn't be read tonight (the alert)
     rain_ignored: bool = False               # the rain flag is on but no rain is measured (D-35)
     rain_measured_at: dt.datetime | None = None   # rain last measured then (held rain.HOLD_MIN minutes)
+    order: tuple[str, ...] = ()              # the night's zone order (Q-52); empty: the settings' order
+    block_min: float = 0.0                   # watering minutes in the block under way (F-204, D-43)
+    block_zones: tuple[str, ...] = ()        # the zones that ran (or run) in it, each once (Q-61)
+    gap_until: dt.datetime | None = None     # a block goes on: the next zone may open from then
+    last_close: dt.datetime | None = None    # our last valve closed then (the soak counts from it, Q-64)
+    watering_pause: Waits = Waits(soak_min=0.0)   # the last run's wait rules (settings when it opened)
 
 
 @dataclass(frozen=True)
@@ -231,19 +241,47 @@ def window(night: dt.date, w: Window, tz: dt.tzinfo, sunrise: dt.datetime | None
 # ---- the machine ---------------------------------------------------------------------------
 
 def begin(night: dt.date, window_end: dt.datetime, verdicts: dict[str, Verdict], mode: Mode,
-          inputs: tuple[Step, ...] = ()) -> NightState:
-    """The window opens. In OFF the verdicts are kept for show and nothing is owed."""
+          inputs: tuple[Step, ...] = (), *, flows: dict[str, Flow | None] | None = None,
+          waits: Waits | None = None) -> NightState:
+    """The window opens. In OFF the verdicts are kept for show and nothing is owed. With `flows` and
+    `waits`, the trace's order step also lays out the night's blocks, calm and the tank allowing."""
     runs = mode is not Mode.OFF
     window = tstep("window", "info", f"a watering ends {WINDOW_MARGIN_MIN} min before the window does",
                    text=f"the night may water until {window_end:%H:%M} ({mode})",
                    end=window_end, mode=mode)
-    trace = NightTrace(inputs + (window,), {k: v.trace for k, v in verdicts.items()})
     owed = {k: v.litres for k, v in verdicts.items() if v.owes and runs}
-    return NightState(night=night, window_end=window_end, dry_run=mode is Mode.DRY_RUN,
+    order = blocks_mod.order({k: verdicts[k].deficit for k in owed})
+    steps = inputs + (window,)
+    laid = ()
+    if order and flows is not None and waits is not None:
+        laid = blocks_mod.lay([(k, owed[k], usable(flows.get(k)).lpm) for k in order if usable(flows.get(k))],
+                              waits.block_max_min, waits.run_min)
+    if order:
+        steps += (tstep("order", "info", "zones in order of weighted remaining dryness, the driest first (Q-52; "
+                        "every weight is 1 until design E); a zone's minutes stay together",
+                        text="zone order tonight, the driest first: " + ", ".join(
+                            f"{k} {num(verdicts[k].deficit, ' mm') if verdicts[k].deficit is not None else '?'}"
+                            for k in order) + (f"; {len(laid)} blocks, calm and the tank allowing: "
+                                               + _blocks_text(laid) if laid else ""),
+                        order=order, blocks=len(laid)),)
+    trace = NightTrace(steps, {k: v.trace for k, v in verdicts.items()})
+    return NightState(night=night, window_end=window_end, dry_run=mode is Mode.DRY_RUN, order=order,
                       verdicts={k: str(v.why) for k, v in verdicts.items()},
                       reasons={k: v.text for k, v in verdicts.items()}, owed_l=owed,
                       limits={k: v.limit for k, v in verdicts.items()}, trace=trace,
                       phase=Phase.WAITING if runs else Phase.IDLE)
+
+
+def _blocks_text(laid) -> str:
+    """The blocks in short, a repeated block once with its count: 'lawn 14 x8 | lawn 8 + verge 6'."""
+    parts: list[list] = []
+    for b in laid:
+        words = " + ".join(f"{r.zone} {r.minutes}" for r in b)
+        if parts and parts[-1][0] == words:
+            parts[-1][1] += 1
+        else:
+            parts.append([words, 1])
+    return " | ".join(w + (f" x{n}" if n > 1 else "") for w, n in parts)
 
 
 def cut(state: NightState, now: dt.datetime, why: Stop = Stop.CUT, rule: str = "",
@@ -368,9 +406,9 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         if state.watering:
             return _unreachable(state, snap, acts) if down else (state, acts)
     shortest = shortest_pass(settings.waits.run_min)
-    for zone in settings.zones:                  # less than one pass left: that zone is done
+    for zone in settings.zones:                  # less than one pass left (in whole minutes): that zone is done
         flow, left = usable(flows.get(zone.key)), state.owed_l.get(zone.key, 0)
-        if flow and 0 < left < shortest * flow.lpm:
+        if flow and 0 < left and blocks_mod.run_minutes(left, flow.lpm, math.inf) < shortest:
             state, more = _drop(state, zone.key, Message("night.drop_remainder",
                                                          {"zone": zone.name, "litres": f"{left:.0f}"}),
                                 tstep("remainder", "stop", "what is left must fill a minimum pass",
@@ -386,9 +424,14 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         return state, acts + more
     if down:
         return _unreachable(state, snap, acts)
-    state = _rain_measured(state, snap, settings)
-    state = _rain_flag_ignored(state, snap, settings)
+    state = _rain_measured(state, snap, settings)        # every step, a gap's included: rain read in a gap
+    state = _rain_flag_ignored(state, snap, settings)    # holds the night when the gap ends
+    if state.gap_until is not None and now < state.gap_until:
+        return dataclasses.replace(state, phase=Phase.WAITING, reason=GAP), acts
     wait = _wait(state, snap, settings)
+    if wait is not None and state.gap_until is not None:      # a wait at the zone change ends the block (Q-64)
+        state = _end_block(state, f"waits at the zone change: {wait[1].text.removeprefix('waits: ')}")
+        wait = _wait(state, snap, settings)
     if wait is None:
         state, more = _next_watering(state, snap, settings, flows)
         return state, acts + more
@@ -500,48 +543,106 @@ def _wind_text(snap: Snapshot, w) -> str:
 
 def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[str, Flow | None]
                    ) -> tuple[NightState, list[Action]]:
-    zone = next(z for z in s.zones if state.owed_l.get(z.key, 0) > 0)
-    owed = state.owed_l[zone.key]
-    flow = usable(flows.get(zone.key))           # 0 or less L/min: no flow, never divided by
-    min_run = shortest_pass(s.waits.run_min)        # whole minutes: never under one
-    if flow is None:
+    """The next run: the next zone of the block under way, after the gap, or the first of a new block. Sized
+    by `blocks.lay`, as the planner sizes them; then the tank and the window."""
+    names = {z.key: z for z in s.zones}
+    order = [k for k in (state.order or tuple(names)) if k in names] + [k for k in names if k not in state.order]
+    pending = [k for k in order if state.owed_l.get(k, 0) > 0]
+    going = state.gap_until is not None
+    first = next(k for k in pending if not going or k not in state.block_zones) if pending else None
+    if first is not None and usable(flows.get(first)) is None:    # 0 or less L/min: no flow, never divided by
+        zone = names[first]
         return _drop(state, zone.key, Message("night.drop_no_flow", {"zone": zone.name}),
                      tstep("no_flow", "stop", "a flow is known", f"{zone.key} dropped", snap.now,
                            text=f"{zone.name}: no flow known, dropped for tonight"))
-    by_limit = s.waits.block_max_min * flow.lpm
-    full_run = min(owed, by_limit)
+    w = s.waits
+    owed = [(k, state.owed_l[k], usable(flows.get(k)).lpm) for k in pending if usable(flows.get(k)) is not None]
+    laid = blocks_mod.lay(owed, w.block_max_min, w.run_min, used=state.block_min if going else 0.0,
+                          done=state.block_zones if going else ())
+    block = laid[0] if laid else ()
+    min_run = shortest_pass(w.run_min)              # whole minutes: never under one
+    if going and not block:
+        return _end_block(state, "no zone left that fits what is left of the block "
+                          f"({num(w.block_max_min - state.block_min)} min)"), []
+    if not block:
+        return _finish(state, Stop.NO_TIME, snap.now, f"a pass of at least {min_run} min fits before the window ends",
+                       room_min=(state.window_end - snap.now).total_seconds() / 60 - WINDOW_MARGIN_MIN)
+    head = block[0]
+    zone, flow = names[head.zone], usable(flows.get(head.zone))
+    owed_l = state.owed_l[zone.key]
+    run_l = head.litres
     tank = dict(tank_l=snap.tank_available_l, filling=snap.tank_filling)
-    if snap.tank_available_l < full_run:
-        # while it refills, wait for a whole pass; with no refill coming, take what is there
+    if going and snap.tank_available_l < run_l:
+        return _end_block(state, f"the tank ({snap.tank_available_l:.0f} L above its reserve) doesn't hold "
+                          f"{zone.name}'s {run_l:.0f} L"), []
+    need = run_l if going else sum(r.litres for r in block)
+    if not going and snap.tank_available_l < need:
+        # while it refills, wait for the whole block (Q-63); with no refill coming, take what is there
         if snap.tank_filling or snap.tank_available_l < min_run * flow.lpm:
             return _waiting(state, Wait.TANK, tstep(
-                "tank", "wait", "the tank above its reserve holds a whole pass (or, with no refill "
-                "coming, a minimum one)", at=snap.now, need_l=full_run, min_pass_l=min_run * flow.lpm,
-                text=f"waits: the tank has {snap.tank_available_l:.0f} L above its reserve, a pass needs "
-                     f"{full_run:.0f} L" + (" and it is refilling" if snap.tank_filling else ""), **tank)), []
-        full_run = snap.tank_available_l
+                "tank", "wait", "the tank above its reserve holds the whole block (or, with no refill "
+                "coming, a minimum run)", at=snap.now, need_l=need, min_pass_l=min_run * flow.lpm,
+                text=f"waits: the tank has {snap.tank_available_l:.0f} L above its reserve, the block needs "
+                     f"{need:.0f} L" + (" and it is refilling" if snap.tank_filling else ""), **tank)), []
+        run_l = min(run_l, snap.tank_available_l)
     room = (state.window_end - snap.now).total_seconds() / 60 - WINDOW_MARGIN_MIN
-    minutes = math.floor(min(full_run / flow.lpm, room) + 1e-9)
-    bound = ("window" if room * flow.lpm < full_run else "tank" if full_run < min(owed, by_limit)
-             else "owed" if owed <= by_limit else "block_max")
+    minutes = math.floor(min(run_l / flow.lpm, room) + 1e-9)
+    left_min = w.block_max_min - (state.block_min if going else 0.0)
+    bound = ("window" if room * flow.lpm < run_l else "tank" if run_l < head.litres
+             else "owed" if owed_l <= left_min * flow.lpm + 1e-9 else "block_max")
     if minutes < min_run:
         return _finish(state, Stop.NO_TIME, snap.now, f"a pass of at least {min_run} min fits before the window ends",
                        room_min=room)
-    w = Watering(zone.key, zone.valve, snap.now, minutes, flow.lpm, flow.estimated, pause=s.waits)
+    wtr = Watering(zone.key, zone.valve, snap.now, minutes, flow.lpm, flow.estimated, pause=w)
     text = Message("night.open_dry_run" if state.dry_run else "night.open",
                    {"zone": zone.name, "valve": zone.valve, "minutes": minutes,
                     "litres": f"{minutes * flow.lpm:.0f}", "estimated": suffix_estimated(flow.estimated)})
-    run = tstep("pass", "run", "minutes = owed / flow, at most the run maximum, the tank (above reserve) "
-                "and the window", f"{zone.key} {minutes} min, {minutes * flow.lpm:.0f} L (set by {bound})", snap.now,
+    where = f"in a block, {num(state.block_min)} of {num(w.block_max_min)} min used; " if going else ""
+    run = tstep("pass", "run", "minutes = owed / flow, at most what is left of the block maximum (the gaps don't "
+                "count), the tank (above reserve) and the window", f"{zone.key} {minutes} min, "
+                f"{minutes * flow.lpm:.0f} L (set by {bound})", snap.now,
                 text=f"{zone.name}: {minutes} min, {minutes * flow.lpm:.0f} L at {num(flow.lpm)} L/min, set by "
-                     f"{bound} (owed {owed:.0f} L, run maximum {num(s.waits.block_max_min)} min, tank "
-                     f"{snap.tank_available_l:.0f} L, {room:.0f} min of window left)",
-                owed_l=owed, flow_lpm=flow.lpm, source="estimate" if flow.estimated else "meter",
-                block_max_min=s.waits.block_max_min, controller_limit_min=snap.controller_limit_min,
-                room_min=room, **tank)
-    state = dataclasses.replace(state, watering=w, phase=Phase.WATERING, reason=zone.key,
-                                estimated=state.estimated or flow.estimated, trace=state.trace.add(run))
+                     f"{bound} ({where}owed {owed_l:.0f} L, tank {snap.tank_available_l:.0f} L, "
+                     f"{room:.0f} min of window left)",
+                owed_l=owed_l, flow_lpm=flow.lpm, source="estimate" if flow.estimated else "meter",
+                block_max_min=w.block_max_min, **({"block_used_min": state.block_min} if going else {}),
+                controller_limit_min=snap.controller_limit_min, room_min=room, **tank)
+    state = dataclasses.replace(state, watering=wtr, phase=Phase.WATERING, reason=zone.key,
+                                estimated=state.estimated or flow.estimated, trace=state.trace.add(run),
+                                gap_until=None, block_min=state.block_min if going else 0.0,
+                                block_zones=(state.block_zones if going else ()) + (zone.key,))
     return state, [Open(zone.key, zone.valve, minutes, state.dry_run), Log(text)]
+
+
+def wake_at(state: NightState) -> dt.datetime | None:
+    """When the night wants a step between the minute's ticks: the end of a zone gap."""
+    return state.gap_until if state.gap_until is not None and state.watering is None else None
+
+
+def gap_end(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
+            flows: dict[str, Flow | None]) -> tuple[NightState, list[Action]]:
+    """A step at the end of a zone gap, between the minute's ticks: it opens the block's next zone, and
+    otherwise changes nothing (a wait, or the block's end, is left to the minute)."""
+    if state.gap_until is None or snap.now < state.gap_until or state.watering or state.phase is Phase.DONE:
+        return state, []
+    new, acts = step(state, snap, settings, mode, flows)
+    if new.watering is not None and new.watering.start == snap.now and new.phase is not Phase.DONE:
+        return new, acts
+    return state, []
+
+
+def _end_block(state: NightState, why: str, *, say: bool = True) -> NightState:
+    """The block ends: the long wait (the soak of its watering minutes, Q-60) counts from our last close.
+    `say`: note it in the trace (not when it is simply full or nothing else is owed)."""
+    at = state.last_close
+    pause, by = state.watering_pause.pause_after(state.block_min) if state.block_min > 0 else (0.0, "")
+    soak = (at + dt.timedelta(minutes=pause), by) if pause and at else (state.soak_until, state.soak_by)
+    ends = tstep("block", "info", "a block goes on while a zone fits what is left of it and nothing makes the "
+                 "night wait", at=at, text=f"the block ends after {num(state.block_min)} min ({why})",
+                 block_min=state.block_min, zones=state.block_zones)
+    trace = state.trace.add(ends) if say else state.trace
+    return dataclasses.replace(state, gap_until=None, block_min=0.0, block_zones=(), soak_until=soak[0],
+                               soak_by=soak[1], trace=trace)
 
 
 def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
@@ -575,17 +676,27 @@ def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
 
 
 def _end_watering(state: NightState, now: dt.datetime, book: bool = False) -> tuple[NightState, list[Action]]:
+    """Our run ends (closed at `now`; a dry run's at its own end). The block goes on after the gap while
+    a minimum run fits what is left of it and another owed zone hasn't run in it; otherwise it ends."""
     w = state.watering
+    closed = min(now, w.ends) if state.dry_run else now
     ran = max(0.0, min((now - w.start).total_seconds() / 60, w.minutes))
     litres = ran * w.flow_lpm
     owed = {**state.owed_l, w.zone: max(state.owed_l.get(w.zone, 0.0) - litres, 0.0)}
     done = {**state.delivered_l, w.zone: state.delivered_l.get(w.zone, 0.0) + litres}
     passes = state.passes + ((Pass(w.zone, w.start, ran, litres),) if ran > 0 else ())
-    pause, by = w.pause.pause_after(ran) if ran > 0 else (0.0, "")
-    soak = (now + dt.timedelta(minutes=pause), by) if pause else (state.soak_until, state.soak_by)
+    used = state.block_min + ran
     state = dataclasses.replace(state, watering=None, owed_l=owed, delivered_l=done, passes=passes,
-                                phase=Phase.WAITING, reason="", soak_until=soak[0], soak_by=soak[1])
-    return state, ([Book(w.zone, w.start, ran, litres, w.estimated)] if book else [])
+                                phase=Phase.WAITING, reason="", block_min=used, last_close=closed,
+                                watering_pause=w.pause)
+    acts = [Book(w.zone, w.start, ran, litres, w.estimated)] if book else []
+    shortest = shortest_pass(w.pause.run_min)
+    done_here = blocks_mod.run_minutes(owed[w.zone], w.flow_lpm, math.inf) < shortest   # a remainder: dropped
+    pending = [k for k in (state.order or tuple(owed)) if owed.get(k, 0) > 0 and not (k == w.zone and done_here)]
+    nxt = pending[0] if pending else None           # the zones' minutes are laid end to end, in order
+    if nxt is not None and nxt not in state.block_zones and w.pause.block_max_min - used >= shortest:
+        return dataclasses.replace(state, gap_until=closed + dt.timedelta(seconds=w.pause.zone_gap_s)), acts
+    return _end_block(state, "full, or the next minutes are this zone's or nobody's", say=False), acts
 
 
 def _drop(state: NightState, zone: str, message: Message, why: Step) -> tuple[NightState, list[Action]]:

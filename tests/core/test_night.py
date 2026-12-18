@@ -8,9 +8,11 @@ import copy
 import dataclasses
 import datetime as dt
 import json
+import math
+import random
 
 import pytest
-from sprink_o_matic.core import night, report
+from sprink_o_matic.core import blocks, night, report
 from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Mode
 from sprink_o_matic.core.night import Book, Close, Finished, Log, Open, Phase, Snapshot, Stop
@@ -63,6 +65,12 @@ def run(settings, state, mode=Mode.DRY_RUN, minutes=330, at=START, device=None, 
         state, acts = night.step(state, snap, settings, mode, flows)
         device.apply(acts, now)
         actions += [(i, a) for a in acts]
+        gap = state.gap_until                       # a zone gap ending before the next minute: woken then
+        if gap is not None and now < gap < now + MIN:
+            snap = dataclasses.replace(snap, now=gap, open_valves=device.valves(gap))
+            state, acts = night.gap_end(state, snap, settings, mode, flows)
+            device.apply(acts, gap)
+            actions += [(i, a) for a in acts]
     return state, actions
 
 
@@ -113,9 +121,12 @@ def test_valve_that_never_opens_stops_the_night(settings):
     assert len(of(acts, Open)) == 1
 
 
-def test_zones_in_order(settings):
-    _, acts = run(settings, begin({"verge": 400, "lawn": 400}))
-    assert [a.zone for a in of(acts, Open)] == ["lawn", "verge"]
+def test_zones_in_order_the_driest_first(settings):
+    """Q-52: the zone with the highest remaining dryness first; a zone's runs stay together."""
+    verdicts = {"lawn": Verdict("lawn", Why.WATER, deficit=6, litres=400), "verge": Verdict("verge", Why.WATER,
+                                                                                         deficit=9, litres=400)}
+    _, acts = run(settings, night.begin(START.date(), END, verdicts, Mode.DRY_RUN))
+    assert [a.zone for a in of(acts, Open)] == ["verge", "lawn"]           # 14 min each; 2 left: dropped
 
 
 def test_tank_short_waits_for_the_refill(settings):
@@ -355,12 +366,13 @@ def soaking(settings, minutes=30):
     return dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, soak_min=minutes))
 
 
-def test_every_pass_of_any_zone_is_followed_by_the_soak(settings):
+def test_every_block_is_followed_by_the_soak(settings):
+    """Lawn's last 6 min leave 8 of the 14-min block: Verge follows after the gap, then the soak."""
     _, acts = run(soaking(settings), begin({"lawn": 500, "verge": 300}))
     s = summary(acts)
-    assert [(p.zone, p.start.strftime("%H:%M"), p.minutes) for p in s.passes] == [
-        ("lawn", "00:05", 14), ("lawn", "00:49", 6), ("verge", "01:25", 12)]
-    assert s.waits_min == {"soak": 60} and s.stopped is None          # none after the last pass
+    assert [(p.zone, p.start.strftime("%H:%M:%S"), p.minutes) for p in s.passes] == [
+        ("lawn", "00:05:00", 14), ("lawn", "00:49:00", 6), ("verge", "00:55:30", 8), ("verge", "01:34:00", 4)]
+    assert s.waits_min == {"soak": 60} and s.stopped is None          # none after the last block
     soak = next(x for x in s.trace.run if x.check == "soak")
     assert soak.outcome == "wait" and soak.inputs == {"until": "2026-12-17T00:49-03:00", "soak_min": 30,
                                                       "soak_factor": 0.0}
@@ -373,7 +385,7 @@ def test_the_pause_grows_with_the_pass_it_follows(settings):
     sm = summary(acts)
     assert [(p.start.strftime("%H:%M"), p.minutes) for p in sm.passes] == [("00:05", 14), ("00:54", 6)]
     assert sm.waits_min == {"soak": 35}                                  # 2.5 x 14 beats the 10-min minimum
-    assert next(x for x in sm.trace.run if x.check == "soak").text.endswith("(set by 2.5 x the 14-min pass)")
+    assert next(x for x in sm.trace.run if x.check == "soak").text.endswith("(set by 2.5 x the 14-min block)")
     assert s.waits.pause_after(3) == (10, "the 10-min minimum")
 
 
@@ -656,3 +668,228 @@ def test_a_fault_sensor_is_a_fault_only_when_on(read, fault):
     assert night.fault(read) is fault
     if read is None:
         assert night.controller_down({"valve_stuck": (read,)}) == ("valve_stuck",)
+
+
+# ---- blocks (F-204, D-32, D-43, Q-52, Q-61-Q-64) ----
+
+def _blocks(settings, **waits):
+    w = {"block_max_min": 15, "zone_gap_s": 30, "soak_min": 30} | waits
+    return dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, **w))
+
+
+def _both(lawn_min, verge_min, lawn_dry=12.0, verge_dry=8.0, **kw):
+    verdicts = {"lawn": Verdict("lawn", Why.WATER, deficit=lawn_dry, litres=lawn_min * 25.0),
+                "verge": Verdict("verge", Why.WATER, deficit=verge_dry, litres=verge_min * 25.0)}
+    return night.begin(START.date(), END, verdicts, Mode.DRY_RUN, **kw)
+
+
+def _passes(state):
+    return [(p.zone, p.minutes, f"{p.start:%H:%M:%S}") for p in state.passes]
+
+
+def test_the_worked_example_blocks_full_first_a_short_gap_inside_the_long_wait_after(settings):
+    """F-204: Lawn owes 25 min, Verge 12, a 15-min block, a 30-s gap, a 30-min soak."""
+    state, acts = run(_blocks(settings), _both(25, 12), minutes=120)
+    assert _passes(state) == [("lawn", 15, "00:05:00"), ("lawn", 10, "00:50:00"), ("verge", 5, "01:00:30"),
+                              ("verge", 7, "01:36:00")]                 # the soak ends 01:35:30; the next minute
+    s = summary(acts)
+    assert s.stopped is None and not s.short_l
+
+
+def test_the_gap_is_set_in_seconds_and_zero_chains_at_once(settings):
+    state, _ = run(_blocks(settings, zone_gap_s=0), _both(10, 5), minutes=60)
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:15:00")]
+    state, _ = run(_blocks(settings, zone_gap_s=90), _both(10, 5), minutes=60)
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:16:30")]
+
+
+def test_the_driest_zone_goes_first_and_the_order_is_in_the_trace(settings):
+    """Q-52 as proposed: weighted remaining dryness first (every weight 1 until design E)."""
+    state, _ = run(_blocks(settings), _both(5, 5, lawn_dry=6.0, verge_dry=9.0), minutes=30)
+    assert [p.zone for p in state.passes] == ["verge", "lawn"]
+    (step,) = [s for s in state.trace.inputs if s.check == "order"]
+    assert list(step.inputs["order"]) == ["verge", "lawn"] and "driest first" in step.text
+
+
+def test_a_wait_at_the_zone_change_ends_the_block_and_the_soak_counts_from_the_last_close(settings):
+    """Q-64: wind at the gap's end: the block ends there; the soak runs from Lawn's close at 00:15."""
+    windy = lambda i: 30.0 if 10 <= i <= 11 else 3.0                      # noqa: E731  00:15-00:16
+    state, _ = run(_blocks(settings), _both(10, 5), minutes=90, wind=windy)
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:45:00")]
+    assert any(s.check == "block" and "ends" in s.text for s in state.trace.run)
+
+
+def test_a_tail_too_short_ends_the_block_early(settings):
+    """Q-62: Lawn's 13 min leave 2 of the block, under the 3-min run: Verge opens the next block."""
+    state, _ = run(_blocks(settings), _both(13, 6), minutes=90)
+    assert _passes(state) == [("lawn", 13, "00:05:00"), ("verge", 6, "00:48:00")]
+
+
+def test_a_refilling_tank_waits_for_the_whole_block(settings):
+    """Q-63: while the tank refills, a block starts only when all its runs fit (here 10 + 5 min = 375 L)."""
+    tank = lambda i: 300.0 if i < 20 else 5000.0                          # noqa: E731
+    state, _ = run(_blocks(settings), _both(10, 5), minutes=90, tank=tank, tank_filling=True)
+    assert _passes(state)[0] == ("lawn", 10, "00:25:00")
+    assert state.passes[1].zone == "verge" and state.passes[1].start == START + 30 * MIN + dt.timedelta(seconds=30)
+
+
+def test_the_tank_that_cant_hold_the_next_zone_ends_the_block(settings):
+    """At the zone change the next run must fit; if not, the block ends and the soak comes first."""
+    tank = lambda i: 5000.0 if i < 5 else 100.0 if i < 60 else 5000.0     # noqa: E731
+    state, _ = run(_blocks(settings), _both(10, 5), minutes=120, tank=tank, tank_filling=lambda i: 5 <= i < 60)
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "01:05:00")]
+    assert any(s.check == "block" and "tank" in s.text for s in state.trace.run)
+
+
+def test_the_soak_after_a_block_counts_its_watering_minutes(settings):
+    """Q-60: the soak factor applies to the block's minutes (10 + 5), not to the last run's 5."""
+    state, _ = run(_blocks(settings, soak_min=0, soak_factor=2), _both(10, 5), minutes=30)
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:15:30")]
+    assert state.soak_until == START + 45 * MIN + dt.timedelta(seconds=30)
+    assert state.soak_by == "2 x the 15-min block"
+
+
+def test_a_restart_in_the_gap_goes_on_where_it_was(settings):
+    """The gap is stored: a restart mid-gap opens the next zone when it ends, no soak."""
+    from sprink_o_matic.core import codec
+    s = _blocks(settings, zone_gap_s=90)
+    state, _ = run(s, _both(10, 5), minutes=11)                             # 00:05-00:15: Lawn closed
+    assert state.gap_until == START + 11 * MIN + dt.timedelta(seconds=30)
+    state = codec.load(night.NightState, json.loads(json.dumps(codec.dump(state))))
+    state, _ = run(s, state, minutes=30, at=START + 11 * MIN)
+    assert _passes(state)[1] == ("verge", 5, "00:16:30")
+
+
+def test_a_gap_step_only_opens_the_next_zone(settings):
+    """gap_end, between the minute's ticks, changes nothing unless it opens the next zone."""
+    s = _blocks(settings, zone_gap_s=90)
+    state, _ = run(s, _both(10, 5), minutes=11)
+    at = state.gap_until
+    snap = Snapshot(now=at, tank_available_l=5000.0, wind_mean_kmh=30.0, gust_kmh=40.0)
+    assert night.gap_end(state, snap, s, Mode.DRY_RUN, FLOWS) == (state, [])          # windy: left to the tick
+    early = dataclasses.replace(snap, now=at - dt.timedelta(seconds=1), wind_mean_kmh=3.0, gust_kmh=8.0)
+    assert night.gap_end(state, early, s, Mode.DRY_RUN, FLOWS) == (state, [])
+    calm = dataclasses.replace(snap, wind_mean_kmh=3.0, gust_kmh=8.0)
+    opened, acts = night.gap_end(state, calm, s, Mode.DRY_RUN, FLOWS)
+    assert opened.watering.zone == "verge" and opened.watering.start == at and any(isinstance(a, Open) for a in acts)
+
+
+def test_live_waits_for_the_close_report_before_the_gap(settings):
+    """Q-66 as proposed: in Live the gap starts when our valve reports closed (here at the tick after the
+    controller closed it), and the next zone opens 30 s later."""
+    verdicts = {"lawn": Verdict("lawn", Why.WATER, deficit=9, litres=250.0),
+                "verge": Verdict("verge", Why.WATER, deficit=8, litres=125.0)}
+    state, acts = run(_blocks(settings), night.begin(START.date(), END, verdicts, Mode.LIVE), mode=Mode.LIVE,
+                      minutes=60)
+    opens = [a.zone for _, a in acts if isinstance(a, Open)]
+    assert opens == ["lawn", "verge"]
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:15:30")]
+
+
+def test_a_remainder_that_floors_under_a_run_is_dropped_not_left_owed(settings):
+    """2.5-min runs: 2.7 min owed is whole-minute 2, under a run: dropped like any remainder, and the
+    other zone still waters (not 'no time')."""
+    s = _blocks(settings, run_min=2.5)
+    flows = {"lawn": Flow(10.0, Source.ZONE_METER), "verge": Flow(10.0, Source.ZONE_METER)}
+    verdicts = {"lawn": Verdict("lawn", Why.WATER, deficit=9, litres=27.0),
+                "verge": Verdict("verge", Why.WATER, deficit=8, litres=100.0)}
+    state, acts = run(s, night.begin(START.date(), END, verdicts, Mode.DRY_RUN), minutes=30, flows=flows)
+    assert _passes(state) == [("verge", 10, "00:05:00")]
+    assert summary(acts).stopped is None
+
+
+def test_a_zone_the_tank_cut_short_ends_the_block_at_once(settings):
+    """Lawn's run is cut by the tank and Lawn still owes: its minutes come next (they stay together), and
+    it can't run twice in a block, so the block ends at the close: no gap, the soak from then; Verge
+    doesn't jump ahead of it."""
+    tank = lambda i: 130.0 if i < 1 else 5000.0                           # noqa: E731
+    state, _ = run(_blocks(settings), _both(10, 5), minutes=120, tank=tank)
+    assert _passes(state)[:2] == [("lawn", 5, "00:05:00"), ("lawn", 5, "00:40:00")]
+    assert not any(s.check == "block" for s in state.trace.run)
+
+
+def test_a_rounding_remainder_doesnt_stop_the_block_going_on(settings):
+    """Lawn owes 10.4 min: it runs 10 and leaves 10 L, under a run (dropped): Verge follows after the gap."""
+    verdicts = {"lawn": Verdict("lawn", Why.WATER, deficit=9, litres=260.0),
+                "verge": Verdict("verge", Why.WATER, deficit=8, litres=125.0)}
+    state, _ = run(_blocks(settings), night.begin(START.date(), END, verdicts, Mode.DRY_RUN), minutes=60)
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:15:30")]
+
+
+def test_a_night_stored_by_the_release_before_blocks_goes_on_after_the_update(settings):
+    """Updated mid-watering: the stored night has none of the block's fields. It loads (the store isn't
+    strict), the zone's run ends as it was, the block counts that run, and the next zone follows the gap;
+    the order is the settings' (none was stored)."""
+    from sprink_o_matic.core import codec
+    s = _blocks(settings)
+    state, _ = run(s, _both(10, 5, lawn_dry=1.0, verge_dry=9.0), minutes=3)          # Verge is the driest
+    old = codec.dump(state)
+    for k in ("order", "block_min", "block_zones", "gap_until", "last_close", "watering_pause"):
+        old.pop(k)
+    state = codec.load(night.NightState, json.loads(json.dumps(old)), strict=False)
+    assert state.order == () and state.watering is not None
+    state, _ = run(s, state, minutes=60, at=START + 3 * MIN)
+    assert [z for z, _, _ in _passes(state)][:2] == ["verge", "lawn"]
+    assert _passes(state)[1][2] == "00:10:30"                    # Verge ran 00:05–00:10, the gap, then Lawn
+
+
+def test_rain_measured_during_a_zone_gap_ends_the_block(settings):
+    """Rain is read on every minute step of a gap, not only at its end: flag on from 00:16, 2 mm/h measured
+    00:16-00:23, inside Lawn's 10-min gap. Verge doesn't open at the gap's end (00:25) as if the flag were
+    spray: the block ends for the rain, and Verge waits out the 15-min hold from the last measured minute."""
+    s = _blocks(settings, zone_gap_s=600, soak_min=0)
+    state, _ = run(s, _both(10, 5), minutes=60, raining=lambda i: 11 <= i <= 40,
+                   rain_rate_mmh=lambda i: 2.0 if 11 <= i <= 18 else 0.0)
+    assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:38:00")]
+    assert any(s.check == "block" and "rain" in s.text for s in state.trace.run)
+    ignored = [s.at for s in state.trace.run if s.check == "rain" and "ignored" in s.text]
+    assert ignored == [START + 33 * MIN]                 # spray only once the hold is over (flag on to 00:45)
+
+
+def _zones(settings, n):
+    """`n` zones z1..zn, made up from Lawn."""
+    lawn = settings.zones[0]
+    return dataclasses.replace(settings, zones=tuple(
+        dataclasses.replace(lawn, key=f"z{i}", name=f"Z{i}", valve=i) for i in range(1, n + 1)))
+
+
+def _plan_and_night(settings, owed, dry, flows):
+    """The runs as the night's plan lays them out at its start, and the runs the night then makes."""
+    verdicts = {k: Verdict(k, Why.WATER, deficit=dry[k], litres=v) for k, v in owed.items()}
+    state = night.begin(START.date(), END, verdicts, Mode.DRY_RUN)
+    w = settings.waits
+    plan = [(r.zone, r.minutes) for b in blocks.lay([(k, owed[k], flows[k].lpm) for k in state.order],
+                                                    w.block_max_min, w.run_min) for r in b]
+    state, acts = run(settings, state, flows=flows)
+    return plan, [(p.zone, p.minutes) for p in state.passes], summary(acts)
+
+
+def test_a_remainder_under_a_run_in_whole_minutes_doesnt_end_the_block(settings):
+    """A run minimum of 2.5 min: Z2's 2.7 min can only be run as 2, under it, so the night drops it, and the
+    plan does too: Z3 follows Z1 in the same block (it isn't pushed to the next one)."""
+    s = _blocks(_zones(settings, 3), run_min=2.5, block_max_min=14)
+    flows = {k: Flow(25.0, Source.ZONE_METER) for k in ("z1", "z2", "z3")}
+    plan, ran, _ = _plan_and_night(s, {"z1": 250.0, "z2": 67.5, "z3": 250.0}, {"z1": 9, "z2": 8, "z3": 7}, flows)
+    assert plan == ran == [("z1", 10), ("z3", 4), ("z3", 6)]
+
+
+def test_the_plan_and_the_night_make_the_same_runs_in_random_nights(settings):
+    """1-4 zones, flows of 7-32 L/min, run minimums whole and not, any block maximum, gap and soak, a tank
+    that never stops it: whenever the night ends with nothing owed, it made the runs the plan laid out."""
+    rnd, compared = random.Random(204), 0
+    for _ in range(1500):
+        run_min = rnd.choice([0, 1, 2, 3, 5, 2.5, 3.2, 4.7])
+        n = rnd.randint(1, 4)
+        s = _blocks(_zones(settings, n), run_min=run_min, zone_gap_s=rnd.choice([0, 30, 90, 600]),
+                    soak_min=rnd.choice([0, 5]), block_max_min=rnd.choice([math.ceil(run_min) or 1, 7, 10, 14,
+                                                                             14.5, 20, 30]))
+        keys = [z.key for z in s.zones]
+        flows = {k: Flow(round(rnd.uniform(7.3, 31.7), 1), Source.ZONE_METER) for k in keys}
+        short = max(run_min, 1.0)                # some zones owe just over a run minimum that isn't whole
+        owed = {k: round((rnd.uniform(short, math.ceil(short)) if rnd.random() < 0.3 else rnd.uniform(0.5, 40))
+                         * flows[k].lpm, 1) for k in keys}
+        plan, ran, done = _plan_and_night(s, owed, {k: rnd.uniform(1, 20) for k in keys}, flows)
+        if done.stopped is None:                 # a night the window cut short made fewer runs
+            compared += 1
+            assert plan == ran, (run_min, s.waits.block_max_min, owed, flows)
+    assert compared > 1000

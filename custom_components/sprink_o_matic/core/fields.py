@@ -132,6 +132,7 @@ FIELDS: tuple[Field, ...] = (
     _n("waits.soak_min", "waits", 0, 120, "min"),
     _n("waits.soak_factor", "waits", 0, 10),
     _n("waits.block_max_min", "waits", 1, model.BLOCK_MAX_MOST_MIN, "min", nullable=True),
+    _n("waits.zone_gap_s", "waits", 0, model.ZONE_GAP_MOST_S, "s"),
     # window
     Field("window.start", "window", "time"),
     Field("window.latest_end", "window", "time"),

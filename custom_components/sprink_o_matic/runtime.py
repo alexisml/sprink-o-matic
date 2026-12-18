@@ -23,6 +23,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
+    async_track_point_in_time,
     async_track_point_in_utc_time,
     async_track_state_change_event,
     async_track_time_change,
@@ -67,6 +68,7 @@ class Runtime:
         self._daily: dict[str, Callable[[], None]] = {}       # the next of each daily step
         self._issues: set[str] = set()          # the repair issues raised now (F-224)
         self._on_started: Callable[[], None] | None = None
+        self._gap_unsub: Callable[[], None] | None = None   # the wake at a zone gap's end (F-204)
         self._lock = asyncio.Lock()
         self.inputs = Inputs(hass, self.settings, self.entities)
 
@@ -99,12 +101,16 @@ class Runtime:
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
             self._unsub.append(async_track_state_change_event(self.hass, valves, self._valve_changed))
+        self._arm_gap()                                      # a gap under way when it stopped
         if self.hass.is_running:
             self.check_repairs()
         else:                                                # other integrations' entities load first
             self._on_started = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, self._started)
 
     async def async_stop(self) -> None:
+        if self._gap_unsub:
+            self._gap_unsub()
+            self._gap_unsub = None
         for unsub in [*self._unsub, *self._daily.values()]:
             unsub()
         self._unsub.clear()
@@ -149,6 +155,27 @@ class Runtime:
             elif isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
                 self.hass.async_create_task(actuator.async_do(self, a))
         self.update(new, now=True)
+        self._arm_gap()
+
+    def _arm_gap(self) -> None:
+        """Wake at the end of a zone gap, between the minute's ticks (the gap is in seconds)."""
+        if self._gap_unsub:
+            self._gap_unsub()
+            self._gap_unsub = None
+        if (at := night_mod.wake_at(self.state.night)) is not None:
+            self._gap_unsub = async_track_point_in_time(self.hass, self._gap_end, at)
+
+    @callback
+    def _gap_end(self, now: dt.datetime) -> None:
+        """A zone gap ends: the next zone of the block opens, unless something makes the night wait (then
+        the minute's step ends the block)."""
+        self._gap_unsub = None
+        state = self.state
+        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
+        night, actions = night_mod.gap_end(state.night, snap, self.settings, state.mode,
+                                           water.flows(self.settings, state.learned))
+        if night is not state.night:
+            self.apply_night(night, actions, state)
 
     def log(self, msg: Any) -> None:
         """The night's own words: HA's log in English, the logbook in HA's language."""

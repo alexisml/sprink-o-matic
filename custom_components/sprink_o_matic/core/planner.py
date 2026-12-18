@@ -12,10 +12,10 @@ import enum
 import math
 from dataclasses import dataclass, field
 
-from . import budget, tariff
+from . import blocks, budget, tariff
 from .budget import Money, Pace
 from .messages import Message, mm, suffix_estimated
-from .model import Care, Settings, Zone, per_m2, shortest_pass
+from .model import Care, Settings, Zone, per_m2
 from .trace import Checks, Step, num, step
 from .water import Flow, usable
 
@@ -273,7 +273,7 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
                litres_l=litres, cost=cost(litres))
         return
     w = settings.waits
-    passes = _passes(litres, flow.lpm, w.block_max_min, w.run_min)
+    passes = [r.minutes for b in blocks.lay([("zone", litres, flow.lpm)], w.block_max_min, w.run_min) for r in b]
     got = sum(passes) * flow.lpm
     span = sum(passes) + sum(w.pause_after(p)[0] for p in passes[:-1])
     dropped = litres - got
@@ -281,26 +281,9 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
            f"about {num(span, ' min')} of night with the pauses, ~${num(cost(got))}"
            + (f"; the last {num(dropped, ' L')} is under a {num(w.run_min)}-min pass and is dropped" if dropped > 0.5
               else "") + " (calm and the tank allowing: the night decides those per pass)",
-           "passes as the night sizes them (up to the run maximum, a remainder under a minimum "
-           "pass dropped); a pause after each",
+           "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a "
+           "remainder under a minimum pass dropped); the long wait after each",
            litres_l=got, dropped_l=dropped, passes=len(passes), pass_min=passes, night_min=span, cost=cost(got))
-
-
-def _passes(litres: float, lpm: float, per_pass: float, run_min: float) -> list[float]:
-    """Pass minutes as night.py sizes them: whole minutes up to `per_pass`, until what is left is
-    under one minimum pass (never under a minute). Ends whatever it is given: each pass takes at least
-    a minute's water, and nothing is sized without a flow."""
-    shortest = shortest_pass(run_min)
-    out: list[float] = []
-    if lpm <= 0:
-        return out
-    while per_pass >= shortest and litres >= shortest * lpm:
-        minutes = math.floor(min(litres, per_pass * lpm) / lpm + 1e-9)
-        if minutes < 1:
-            break
-        out.append(minutes)
-        litres -= minutes * lpm
-    return out
 
 
 def inputs(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> tuple[Step, ...]:
