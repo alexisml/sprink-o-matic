@@ -17,8 +17,9 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
 
 
 class ForceButton(SprinkEntity, ButtonEntity):
-    """Force irrigate (F-233): Force or Force full, now or tonight. For every user (D-56). Unavailable in Off;
-    'now' while a night is under way is refused with a message. Its figures are on the sensor of the same key."""
+    """Force irrigate (F-233): Force or Force full, now or tonight. For every user who may control
+    entities (D-56). Unavailable in Off; 'now' while a night is under way is refused with a message. Its figures are
+    on the sensor of the same key."""
 
     platform_domain = "button"
 

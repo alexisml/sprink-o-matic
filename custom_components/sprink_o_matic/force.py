@@ -1,11 +1,12 @@
 """Force irrigate's actions (F-233, D-56): `sprink_o_matic.force`, `sprink_o_matic.force_figures`
-(what that press would water and cost; it presses nothing) and `sprink_o_matic.cancel_force`, for every user
-(no administrator check), as the four buttons are. The rules are the core's (core/force.py); the press
-itself is the runtime's."""
+(what that press would water and cost; it presses nothing) and `sprink_o_matic.cancel_force`. Who may press the
+four buttons may call them: not a read-only user, who may still ask for the figures (actions.py). The rules
+are the core's (core/force.py); the press itself is the runtime's."""
 from __future__ import annotations
 
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
+from . import actions
 from .const import DOMAIN
 from .core import force as force_mod
 
@@ -42,7 +43,6 @@ async def async_setup(hass: HomeAssistant) -> None:
         vol.Optional("amount_mm"): vol.All(vol.Coerce(float), vol.Range(
             min=0, max=force_mod.AMOUNT_MAX_MM, min_included=False)),
     })
-    hass.services.async_register(DOMAIN, "force", force, press)
-    hass.services.async_register(DOMAIN, "force_figures", figures, press, supports_response=SupportsResponse.ONLY)
-    hass.services.async_register(DOMAIN, "cancel_force", cancel,
-                                 vol.Schema({vol.Required("config_entry_id"): cv.string}))
+    actions.async_register(hass, "force", force, press)
+    actions.async_register(hass, "force_figures", figures, press, only_reads=True)
+    actions.async_register(hass, "cancel_force", cancel, vol.Schema({vol.Required("config_entry_id"): cv.string}))
