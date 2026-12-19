@@ -3,7 +3,11 @@
 Home Assistant checks a user's permissions for entity actions (a button's press), not for an integration's own.
 So an action here refuses a user who may not control this integration's entities (a read-only user), as Home
 Assistant refuses them its buttons. A call with no user (an automation's) is let through, as there. The
-simulator's action is for administrators (simulate.py)."""
+simulator's action is for administrators (simulate.py).
+
+The check is Home Assistant's `verify_domain_control`: a user who may control any one entity of this
+integration may call these actions. With Home Assistant's own groups that is every user but a read-only one; a
+custom permission policy that grants a single entity of ours (a sensor, say) grants the actions too."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
