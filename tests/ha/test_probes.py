@@ -16,6 +16,21 @@ DEFICIT = "sensor.sprink_o_matic_zone_deficit_lawn"
 TRUST = "number.sprink_o_matic_probe_trust"
 
 
+BATTERY = "binary_sensor.probe_lawn_battery"
+
+
+def probe_device(hass: HomeAssistant) -> None:
+    """The probe on a device with a battery sensor."""
+    other = MockConfigEntry(domain="test")
+    other.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", "p")})
+    ents = er.async_get(hass)
+    ents.async_get_or_create("sensor", "test", "moisture", device_id=device.id, suggested_object_id="probe_lawn")
+    ents.async_get_or_create("binary_sensor", "test", "battery", device_id=device.id,
+                             suggested_object_id="probe_lawn_battery",
+                             original_device_class=BinarySensorDeviceClass.BATTERY)
+
+
 def with_probe(world: World, options, trust: float, reading: float = 40.0):
     """A probe in Lawn, its points typed (soaked 40 %, due at 22 %), reading `reading` every minute."""
     options["settings"]["probes"] = {"trust": trust}
@@ -80,20 +95,13 @@ async def test_the_hour_s_readings_are_the_probe_s_value(hass: HomeAssistant, wo
 
 
 async def test_a_low_battery_on_the_probe_s_device_sets_it_aside(hass: HomeAssistant, world: World, options):
-    other = MockConfigEntry(domain="test")
-    other.add_to_hass(hass)
-    device = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", "p")})
-    ents = er.async_get(hass)
-    ents.async_get_or_create("sensor", "test", "moisture", device_id=device.id, suggested_object_id="probe_lawn")
-    ents.async_get_or_create("binary_sensor", "test", "battery", device_id=device.id,
-                             suggested_object_id="probe_lawn_battery",
-                             original_device_class=BinarySensorDeviceClass.BATTERY)
+    probe_device(hass)
     with_probe(world, options, trust=100)
-    world.sensors["binary_sensor.probe_lawn_battery"] = "off"
+    world.sensors[BATTERY] = "off"
     await world.install(options)
     await world.minutes(1)
     assert world.attrs(DEFICIT)["probes"][0]["status"] == "used"
-    world.sensors["binary_sensor.probe_lawn_battery"] = "on"
+    world.sensors[BATTERY] = "on"
     await world.minutes(61)
     attrs = world.attrs(DEFICIT)
     assert attrs["probes"][0]["status"] == "battery" and attrs["trust_used"] == 0

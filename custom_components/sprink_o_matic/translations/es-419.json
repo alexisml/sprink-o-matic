@@ -1000,6 +1000,28 @@
         }
       }
     },
+    "force_figures": {
+      "name": "Forzar el riego: qué haría",
+      "description": "Responde con los litros, los minutos y el costo que daría ahora Forzar el riego con las mismas opciones, en total y por zona, y si se rechazaría. No riega ni deja nada pedido.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalación",
+          "description": "Qué Sprink-O-Matic."
+        },
+        "when": {
+          "name": "Cuándo",
+          "description": "Ahora, o en la ventana de esta noche."
+        },
+        "full": {
+          "name": "Completo",
+          "description": "Forzar completo: cada zona a la que le falte algo recibe lo que le falta (la dosis mínima no la frena)."
+        },
+        "amount_mm": {
+          "name": "Cantidad",
+          "description": "Solo con Forzar completo: regar esta cantidad en cada zona, a lo sumo su dosis máxima de la noche."
+        }
+      }
+    },
     "cancel_force": {
       "name": "Cancelar el forzado de esta noche",
       "description": "Retira un forzado pedido para esta noche, antes de que empiece.",

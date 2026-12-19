@@ -162,7 +162,8 @@ def _force_value(key: str) -> Callable[[Runtime, str | None], Any]:
 
 def _force_attrs(key: str) -> Callable[[Runtime, str | None], dict]:
     """A force button's figures (F-233): what pressing it now would water, in all and per zone, the minutes,
-    the cost split between the month's money and the extra past it; whether a press would be refused now."""
+    the cost split between the month's money and the extra past it; whether a press would be refused now. Once
+    'tonight' is set with an amount, the figures are that amount's."""
     kind, when = next((k, w) for k, w, b in force_mod.BUTTONS if b == key)
 
     def attrs(rt: Runtime, _z) -> dict:
@@ -173,19 +174,7 @@ def _force_attrs(key: str) -> Callable[[Runtime, str | None], dict]:
             out["amount_mm"] = f.amount_mm if out["pressed"] else None
         if (p := rt.force_plans.get(key)) is None:
             return out
-        s, zones = p.summary, {}
-        for z in rt.settings.zones:
-            ps = [x for x in s.passes if x.zone == z.key]
-            got = s.delivered_l.get(z.key, 0.0)
-            zones[z.key] = {"litres": round(got), "mm": round(got / z.area_m2, 1) if z.area_m2 else None,
-                            "minutes": round(sum(x.minutes for x in ps)), "passes": len(ps),
-                            "budget_litres": round(p.budget_l.get(z.key, 0.0)),
-                            "extra_litres": round(p.extra_l.get(z.key, 0.0)), "why": s.verdicts.get(z.key)}
-        return out | {
-            "night": s.night.isoformat(), "start": p.start.isoformat(timespec="minutes") if p.start else None,
-            "as_of": p.at.isoformat(timespec="minutes"), "minutes": round(sum(x.minutes for x in s.passes)),
-            "cost": round(p.cost, 2), "budget_cost": round(p.budget_cost, 2), "extra_cost": round(p.extra_cost, 2),
-            "assumes": "calm, the tank as reckoned now", "zones": zones}
+        return out | report.force_rows(rt.settings, p)
     return attrs
 
 

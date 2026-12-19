@@ -44,7 +44,9 @@ A forced watering is a night like any other: the same passes, blocks and soaks, 
 
 ## The figures: one sensor per button
 
-Each button has a sensor of the same key (`sensor.sprink_o_matic_force_now`, and so on) saying what pressing it now would do. "Now" is reckoned from now; "tonight" at the next window, both with the dryness, money and tank as they are now, calm. They are worked out again every hour, at every change of mode or setting, after each press, and when a night ends.
+Each button has a sensor of the same key (`sensor.sprink_o_matic_force_now`, and so on) saying what pressing it now would do. "Now" is reckoned from now; "tonight" at the next window, both with the dryness, money and tank as they are now, calm. They are worked out again every hour, at every change of mode or setting, after each press, and when a night ends; and within a minute of the dryness moving between hours: a soil probe's value changed, its battery went low or it stopped reporting, or a watering by hand was counted. `as_of` says when.
+
+The sensors are for the buttons, which take no amount. For an amount of your own, ask [`sprink_o_matic.force_figures`](#what-would-it-do-the-figures-for-any-press) before you press. Once Force full is set for tonight with an amount, its "tonight" sensor shows that amount's figures until the night begins, you take it back or the mode changes.
 
 | | Meaning |
 |---|---|
@@ -54,7 +56,7 @@ Each button has a sensor of the same key (`sensor.sprink_o_matic_force_now`, and
 | `zones` | Per zone: `litres`, `mm`, `minutes`, `passes`, `budget_litres`, `extra_litres`, and `why` (`water`, or why not: `under_minimum`, `nothing_short`, `night_max`, `paused`, …). |
 | `night`, `start`, `as_of` | The watering night it would count for, when it would start, when the figure was worked out. |
 | `refused` | `off` or `night_under_way` if a press would be refused now; otherwise empty. |
-| `pressed`, `amount_mm` | "Tonight" sensors only: whether that kind is set for tonight, and its amount. |
+| `pressed`, `amount_mm` | "Tonight" sensors only: whether that kind is set for tonight, and its amount. With an amount, every figure of the sensor is that amount's. |
 
 ## Water this much instead
 
@@ -66,10 +68,28 @@ data:
   config_entry_id: <your installation>
   when: now            # or tonight
   full: true
-  amount_mm: 4         # optional, Force full only
+  amount_mm: 4         # optional, Force full only, up to 100
 ```
 
-`sprink_o_matic.force` without `full` is Force. Both actions are open to every user.
+`sprink_o_matic.force` without `full` is Force.
+
+## What would it do: the figures for any press
+
+`sprink_o_matic.force_figures` takes the same data as `sprink_o_matic.force` and answers with what that press would water and cost now, an amount included. It reads the soil probes at that moment, as the press does. It presses nothing.
+
+```yaml
+action: sprink_o_matic.force_figures
+data:
+  config_entry_id: <your installation>
+  when: now
+  full: true
+  amount_mm: 4
+response_variable: figures
+```
+
+The answer has `litres` (in all), `kind`, `when`, `amount_mm`, `refused`, and the rest of the sensors' table above: `minutes`, `cost`, `budget_cost`, `extra_cost`, `zones`, `night`, `start` and `as_of`. The zones' `mm` shows where the maximum dose holds an amount back. It is the calculation the press itself uses, reckoned calm; rain, wind or someone else's watering can still change what a night does.
+
+`force`, `force_figures` and `cancel_force` are open to every user.
 
 ## The money: extra
 
