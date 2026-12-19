@@ -1,5 +1,7 @@
 """HA-side tests: need the `ha` dependency group (uv run --group ha pytest tests/ha)."""
+import asyncio.constants
 import copy
+import logging
 import pathlib
 
 import pytest
@@ -16,6 +18,22 @@ ENTITIES = {
     "zones": {"lawn": {"valve": "switch.valve_1", "last_run_minutes": "sensor.last_run_1"},
               "verge": {"valve": "switch.valve_2"}},
 }
+
+
+# What a simulated minute costs. The world's nights run minute by minute, and most of each minute went to
+# what no test reads:
+# - the test plugin logs every SQL statement of the recorder;
+logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+# - it runs the event loop in debug mode, which keeps 10 frames of stack for every callback. The mode stays
+#   on (it refuses a call from another thread); only where a callback was made is cut to its own line.
+asyncio.constants.DEBUG_STACK_DEPTH = 1
+
+
+@pytest.fixture
+def recorder_config() -> dict:
+    """The recorder runs, but writes no entity's states: the world answers for its statistics (harness.py).
+    A test that reads recorded states back asks for them: parametrize `recorder_config` with {}."""
+    return {"exclude": {"entity_globs": ["*"]}}
 
 
 @pytest.fixture(autouse=True)

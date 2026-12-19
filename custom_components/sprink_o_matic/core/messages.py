@@ -28,6 +28,18 @@ EN: dict[str, str] = {
     "why.no_budget": "the budget doesn't reach ({left} of {litres} L)",
     "why.spaced_out": "spaced out ({deficit} of {threshold} mm)",
     "why.no_flow": "no flow known: set up a meter or an estimate (would need {litres} L)",
+    "why.under_minimum": "under the minimum dose ({deficit} of {minimum} mm)",
+    "why.nothing_short": "nothing short",
+    "why.night_max": "already had its maximum dose that night",
+    "force.kind.force": "Force",
+    "force.kind.full": "Force full",
+    "force.kind.amount": "Force full, {mm} mm",
+    "force.pressed_now": "{force}: a forced watering begins now (until {end} at the latest)",
+    "force.pressed_tonight": "{force}: the night of {night} will water by the force rules",
+    "force.cancelled": "Force for tonight cancelled",
+    "force.dropped_mode": ("Force for the night of {night} dropped: the mode changed. "
+                           "Press it again to force in this mode"),
+    "plan.forced": "Forced. ",
     "estimated": " (estimated)",
     "joiner": " · ",
     # the night
@@ -62,7 +74,7 @@ EN: dict[str, str] = {
     "wait.no_limit": "controller limit unknown",     # nights kept from before 1b; no longer a wait
     # last night
     "last_night.text": "{dry_run}{zones}.{waits}{stopped}",
-    "plan.text": "{off}Plan for tonight (as of {at}): {zones}{cost}",
+    "plan.text": "{off}{forced}Plan for tonight (as of {at}): {zones}{cost}",
     "plan.off": "Off. If it were on: ",
     "plan.zone": "{zone} {minutes} min in {passes} passes, {start}-{end}, {litres} L{estimated}",
     "plan.cost": ", ~{cost}",

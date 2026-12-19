@@ -628,6 +628,7 @@
    "run": 2
   },
   "filled_hours": [],
+  "forced": null,
   "forecast_rain": [],
   "forecast_since": null,
   "gaps": [],
@@ -649,10 +650,12 @@
   "night": {
    "block_min": 0.0,
    "block_zones": [],
+   "budget_l": {},
    "delivered_l": {},
    "down": [],
    "dry_run": true,
    "estimated": false,
+   "force": "",
    "gap_until": null,
    "last_close": null,
    "limits": {
@@ -716,6 +719,7 @@
     },
     "dry_run": true,
     "estimated": true,
+    "force": "",
     "limits": {
      "lawn": "dose_max",
      "verge": "dose_max"
@@ -856,6 +860,7 @@
     "delivered_l": {},
     "dry_run": true,
     "estimated": false,
+    "force": "",
     "limits": {
      "lawn": "spacing",
      "verge": "spacing"

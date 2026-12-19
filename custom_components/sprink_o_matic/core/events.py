@@ -14,7 +14,7 @@ from .messages import Message
 from .night import Finished, NightState, Phase, Stop
 
 TYPES = ("night_started", "pass_started", "pass_ended", "night_ended", "alert_on", "alert_off", "live_restart",
-         "valve_switched_off")
+         "valve_switched_off", "force_cancelled")
 
 # D-52: a normal end sends no safety message: finished with nothing owed, or out of time (the window's end,
 # no time for a pass, no window tonight)
@@ -56,7 +56,8 @@ def night(old: NightState, new: NightState, actions: list, names: dict[str, str]
         old.night != new.night or (old.phase is Phase.DONE and new.phase is not Phase.DONE))
     if started:
         out.append(Event("night_started", {"night": _t(new.night), "window_end": _t(new.window_end),
-                                           "dry_run": new.dry_run, "verdicts": dict(new.verdicts), "mode": mode},
+                                           "dry_run": new.dry_run, "verdicts": dict(new.verdicts), "mode": mode,
+                                           "force": new.force or None},     # a forced night (F-233): its kind
                          Message("event.night_started")))
     w0, w1 = old.watering, new.watering
     if w0 is not None and (w1 is None or (w1.zone, w1.start) != (w0.zone, w0.start)):

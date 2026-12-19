@@ -67,7 +67,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-056](features/passes-and-safety.md#f-056-restart-safe) | Pick up where it was after a restart | Shipped ≤ 0.3.0 |
 | [F-057](features/passes-and-safety.md#f-057-mode-across-restarts) | Keep the mode across restarts, safely | Shipped ≤ 0.3.0 |
 | **Money** | | |
-| [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0; top-ups kept apart, decided (D-49) |
+| [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0; forced waterings' extra kept apart (D-49, D-56), built with F-233, not released |
 | [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0 |
 | [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removal decided (F-202) |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone its money can't pay for | Shipped ≤ 0.3.0 |
@@ -129,9 +129,9 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-decided-in-part-d-34) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Decided in part (D-34), not built |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone-parked-a-note) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-in-part-d-38-d-46) | Notification when the month's budget is gone | Decided in part (D-38, D-46), not built |
-| [F-231](features/planned-budget.md#f-231-top-up-for-the-month-decided-in-part-d-38-d-46-d-47-d-48-d-49) | Top-up for the month, with the counting mode chosen | Decided in part (D-38, D-46, D-47, D-48, D-49), not built |
+| [F-231](features/planned-budget.md#f-231-top-up-for-the-month-dropped-folded-into-force-full-f-233-d-56) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
 | [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45) | A panel of its own in the sidebar: simple, advanced and debug views | Decided in part (D-45), not built |
-| [F-233](features/planned-night.md#f-233-force-irrigate-decided-in-part-d-55-not-built) | Force irrigate: now or tonight, force or force full | Decided in part (D-55). Not built; the rest is with the owner |
+| [F-233](features/planned-night.md#f-233-force-irrigate-decided-d-55-d-56-built-not-released) | Force irrigate: now or tonight, force or force full | Decided (D-55, D-56). Built, not released; the defaults chosen in building it are with the owner |
 
 **Counts:**
 
@@ -140,12 +140,12 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (integration) | 56 | |
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 4 | F-051, F-052, F-067, F-073 |
-| Decided | 23 | F-082, F-200–F-205, F-210–F-214, F-220–F-224, F-226, F-228, F-230–F-233 |
+| Decided | 22 | F-082, F-200–F-205, F-210–F-214, F-220–F-224, F-226, F-228, F-230, F-232, F-233 |
 | Proposed | 7 | F-206, F-207, F-215, F-217, F-219, F-225, F-227 |
 | Parked | 3 | F-208, F-218, F-229 |
-| Dropped | 1 | F-216 |
+| Dropped | 2 | F-216, F-231 |
 
-F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230, F-231 and F-233 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum and F-040's removal, built, not released. F-062 counts as shipped until F-202 removes it.
+F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228 and F-230 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum and F-040's removal, built, not released. F-062 counts as shipped until F-202 removes it.
 
 ### Roadmap: what is not built yet
 
@@ -156,7 +156,7 @@ Many of the decided features lean on one another, so the order follows those lin
 - The **block maximum** (F-204) is what bounds every run once the controller's limit is no longer read (D-42), so its setting comes with the safe inputs, before blocks chain zones.
 - The **form fields** (F-226) carry every new setting that follows: rest nights, the raining-now minimum, the block maximum and gap, the window, `budget.spread`, weights, probe trust and the supply type.
 - **Blocks** (F-204, F-205) and the **window** (F-220) set the shape of a night; Live drives that shape, and the split (F-201) is cut into blocks.
-- The **nightly limit** with `budget.spread` (F-200, F-064) counts watering nights from the window, the rest nights (F-005) and the forecast; the budget-gone notice and the top-up (F-230, F-231) read its even night.
+- The **nightly limit** with `budget.spread` (F-200, F-064) counts watering nights from the window, the rest nights (F-005) and the forecast; the budget-gone notice (F-230) reads its even night.
 - The **rain rule** (F-036) and the controller wait (F-050) are needed before valves open in Live.
 - The **supply type** (F-227) decides whether blocks wait for the tank, and shares refill code with the meters (F-214).
 - **Probe trust** (F-221) reads the dryness only: it can come at any point after the forms.
@@ -172,7 +172,7 @@ Many of the decided features lean on one another, so the order follows those lin
 | 6 | The irrigation window of my choice | F-220 | Decided (D-25, D-40). Built, not released; Q-116 to Q-119 as proposed | Bounds the blocks; gives the watering nights the nightly limit counts. |
 | 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4, D-51–D-54). Built, not released, except F-213 (outside waterings) | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39); F-206, F-207 Proposed | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (Q-79). Open details: Q-48, Q-49, Q-51–Q-53, Q-87, Q-88. |
-| 9 | Budget gone: a notification, and a top-up for the month | F-230, F-231 | Decided in part (D-38, D-46) | Reads the even night of row 8; the top-up is given from the panel's top-up view (row 4). |
+| 9 | Budget gone: a notification | F-230 | Decided in part (D-38, D-46) | Reads the even night of row 8; its button opens Force full's page (row 4, F-233). The top-up (F-231) is dropped for Force full (D-56). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 Proposed | Share the refill code; an unlimited supply drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41, D-50). Built, not released; Q-120 to Q-123 as proposed | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |

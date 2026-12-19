@@ -2,7 +2,7 @@
 
 All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
-In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). With two zones there are 21 entities (**Not in 2026.12.0 yet:** 22, with the simulation sensor).
+In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). With two zones there are 21 entities (**Not in 2026.12.0 yet:** 31, with the simulation sensor, the four force buttons, their four sensors and the extra cost sensor).
 
 ## Controls
 
@@ -15,6 +15,7 @@ In the ids below, `<zone>` is the zone's `key` from the settings (for example `l
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
 | `number.sprink_o_matic_probe_trust` | Probe trust | **Not in 2026.12.0 yet:** only when a zone has soil probes. How much they count, 0–100 %; the same setting as Configure → Soil probes ([Soil probes](setup.md#soil-probes)). |
 | `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). |
+| `button.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight` | Force now, Force tonight, Force full now, Force full tonight | **Not in 2026.12.0 yet.** Water through rest nights, rain and wind, and past the month's budget, now or at the next window. Unavailable in Off. See [Force irrigate](force.md). |
 
 ## What it is doing
 
@@ -141,6 +142,16 @@ What is left of `cap` this month. Unknown under YOLO.
 | `shares` | Each zone's share now, adding up to 1 (a paused zone has 0). |
 | `yolo` | `true` under YOLO. |
 | `estimated` | As above. |
+
+### `sensor.sprink_o_matic_extra_cost` (Extra cost this month)
+
+**Not in 2026.12.0 yet.** What forced waterings cost this billing month past the month's money. It is not in `month_cost`, `year_cost` or `budget_left`. Attributes: `month_start`, `litres` (this month's extra litres), `last_12_months`, `last_12_months_litres`. See [Force irrigate](force.md#the-money-extra).
+
+## Force irrigate
+
+### `sensor.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight`
+
+**Not in 2026.12.0 yet.** One per force button: the litres pressing it would water, with the minutes, the cost split between budget and extra, and each zone's figures in the attributes. See [the figures](force.md#the-figures-one-sensor-per-button).
 
 ## Tank
 

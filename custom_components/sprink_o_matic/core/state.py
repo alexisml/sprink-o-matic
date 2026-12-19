@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 from . import balance, budget, et0, planner, rain, tariff, water
 from . import dryness as dryness_mod
+from . import force as force_mod
 from . import guard as guard_mod
 from . import night as night_mod
 from . import tank as tank_mod
@@ -86,6 +87,8 @@ class State:
     probe_rain: tuple[tuple[dt.datetime, float], ...] = ()
     # Live: each valve we opened, by zone, until it is seen closed (core/guard.py)
     ours: dict[str, guard_mod.Ours] = field(default_factory=dict)
+    # force irrigate (F-233): 'tonight' pressed, for the night it names, until that night begins
+    forced: force_mod.Force | None = None
 
     @property
     def rain_known(self) -> bool:
@@ -94,11 +97,17 @@ class State:
 
 @dataclass(frozen=True)
 class Plan:
-    """The next night as decided and simulated now: nothing is saved by it."""
+    """The next night as decided and simulated now: nothing is saved by it. A forced one (F-233) splits its
+    cost: what the month's money pays, and the extra past it (D-49)."""
 
     at: dt.datetime
     summary: Summary
     cost: float                 # what the plan would add to this month's bill
+    budget_cost: float = 0.0    # of it, paid by the month's money
+    extra_cost: float = 0.0     # of it, past the money: booked as extra
+    budget_l: dict[str, float] = field(default_factory=dict)    # per zone, delivered from the month's money
+    extra_l: dict[str, float] = field(default_factory=dict)     # per zone, delivered past it
+    start: dt.datetime | None = None    # when its night would begin
 
 
 def new(settings: Settings, now: dt.datetime) -> State:
@@ -238,8 +247,15 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
     `watering_night`); without one, its start's date."""
     f = water.flow(settings, settings.zone(zone), state.learned)
     litres = water.litres(minutes, f)
+    n = state.night                        # a forced night's run (F-233): its budget first, the rest extra (D-49)
+    extra = 0.0
+    if source != "manual" and source != "dry_run" and litres and n.force and n.night == night and zone in n.budget_l:
+        paid = min(litres, n.budget_l[zone])
+        extra = litres - paid
+        state = dataclasses.replace(state, night=dataclasses.replace(
+            n, budget_l={**n.budget_l, zone: n.budget_l[zone] - paid}))
     run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, litres, source, f.estimated if f else False,
-              night=night)
+              night=night, extra_l=extra)
     keep = end - dt.timedelta(days=LEDGER_DAYS)
     state = dataclasses.replace(state, runs=tuple(r for r in state.runs if r.when >= keep) + (run,))
     if run.real and run.litres and state.month_start and run.when.date() < state.month_start:
@@ -451,7 +467,18 @@ def fallbacks(state: State, outlook: Outlook) -> dict[str, str]:
     return out
 
 
-def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook) -> planner.Tonight:
+def done_mm(state: State, settings: Settings, night: dt.date) -> dict[str, float]:
+    """What each zone already had on night `night` (mm): its real runs, and in a dry run its paper ones. A
+    forced watering (F-233) tops it up to the zone's maximum dose at most."""
+    out: dict[str, float] = {}
+    for r in state.runs:
+        if r.watering_night == night and r.litres and (r.real or state.mode is Mode.DRY_RUN):
+            out[r.zone] = out.get(r.zone, 0.0) + r.litres
+    return {z.key: out[z.key] / z.area_m2 for z in settings.zones if z.key in out and z.area_m2 > 0}
+
+
+def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
+            force: force_mod.Force | None = None) -> planner.Tonight:
     return planner.Tonight(night, used_all(state, settings), money(state, settings, night), care=state.care,
                            rain_known=state.rain_known, forecast_rain_mm=outlook.forecast_rain_mm,
                            soil=outlook.soil, rain_source=outlook.rain_source,
@@ -459,7 +486,14 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook) 
                            fallbacks=fallbacks(state, outlook), skip=state.skip, paused=state.paused,
                            flows=water.flows(settings, state.learned), extreme=state.extreme.on,
                            probes={z: (state.deficits.get(z, 0.0), state.probe_now.get(z),
-                                       settings.zone_setting(z, "trust")) for z in state.probe_watch})
+                                       settings.zone_setting(z, "trust")) for z in state.probe_watch},
+                           force=force, done_mm=done_mm(state, settings, night) if force else {})
+
+
+def forced_for(state: State, night: dt.date) -> force_mod.Force | None:
+    """'Tonight' pressed for this night (F-233)."""
+    f = force_mod.mark(state)
+    return f if f is not None and f.night == night else None
 
 
 def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt.datetime | None,
@@ -472,7 +506,22 @@ def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt
     all (an empty window, or no sun times) gets its verdicts and stops at its first step with that reason."""
     if state.night.night == night:
         return state, None
-    t = tonight(state, settings, night, outlook)
+    return _begin(state, settings, night, window_end, outlook, window=window, tz=tz, force=forced_for(state, night))
+
+
+def begin_forced(state: State, settings: Settings, w: night_mod.NightWindow, outlook: Outlook,
+                 force: force_mod.Force, tz: dt.tzinfo | None = None) -> State:
+    """'Now' (F-233): a forced night begins at once, as night `w.night` (the watering night it is in, already
+    begun or not), from `w.start` (now) to `w.end` (the next night's start). Refused before this (force.refused)
+    while a night is under way."""
+    new, _ = _begin(state, settings, w.night, w.end, outlook, window=w, tz=tz, force=force)
+    return new
+
+
+def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.datetime | None, outlook: Outlook,
+           *, window: night_mod.NightWindow | None, tz: dt.tzinfo | None,
+           force: force_mod.Force | None) -> tuple[State, planner.Advice | None]:
+    t = tonight(state, settings, night, outlook, force)
     verdicts, memory, advice = planner.decide(settings, t, state.memory)
     if state.mode is Mode.OFF:
         memory = state.memory            # a preview teaches the planner nothing
@@ -482,10 +531,14 @@ def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt
     window = local_window(window, tz)                  # and so shown in the trace
     ns = night_mod.begin(night, end, verdicts, state.mode, planner.inputs(settings, t, verdicts),
                          flows=water.flows(settings, state.learned), waits=settings.waits,
-                         window=window, window_text=night_mod.window_text(window, settings.window, tz)
-                         if window is not None and tz is not None else None)
+                         window=window, window_text=None if force or window is None or tz is None
+                         else night_mod.window_text(window, settings.window, tz), force=force)
     dry = state.tank if state.mode is Mode.DRY_RUN else None
-    return dataclasses.replace(state, night=ns, memory=memory, skip=frozenset(), dry_tank=dry, plan=None), advice
+    forced = None if state.forced is None or state.forced.night is None or state.forced.night <= night \
+        else state.forced                                    # 'tonight' is spent when its night begins
+    skip = state.skip if force and state.forced is not force else frozenset()     # 'now' leaves tonight's skip
+    return dataclasses.replace(state, night=ns, memory=memory, skip=skip, dry_tank=dry, plan=None,
+                               forced=forced), advice
 
 
 def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night_mod.NightWindow | None:
@@ -565,15 +618,16 @@ def watering_night(when: dt.datetime, settings: Settings, tz: dt.tzinfo, sun: ni
 def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start: dt.datetime | None,
              end: dt.datetime | None, tank: tank_mod.Tank, flows: dict,
              wind=lambda _t: 0.0, inputs: tuple = (), window: night_mod.NightWindow | None = None,
-             tz: dt.tzinfo | None = None) -> tuple[Summary, dt.datetime]:
+             tz: dt.tzinfo | None = None, force: force_mod.Force | None = None) -> tuple[Summary, dt.datetime]:
     """A dry-run night minute by minute on the reckoned tank (the float's
     assumed refill and the house's draw), calm unless `wind` gives a mean
     km/h by minute. Returns its summary and the minute it ended. A `window` with no time at all stops at
     once with its reason (F-220)."""
     night = window.night if window is not None else start.date()
-    text = night_mod.window_text(window, settings.window, tz) if window is not None and tz is not None else None
+    text = night_mod.window_text(window, settings.window, tz) if window is not None and tz is not None \
+        and not force else None
     ns = night_mod.begin(night, end or start, verdicts, Mode.DRY_RUN, inputs, flows=flows, waits=settings.waits,
-                         window=window, window_text=text)
+                         window=window, window_text=text, force=force)
     now, summary = start or dt.datetime.combine(night, dt.time(), tz or dt.UTC), None
 
     def apply(acts) -> None:
@@ -600,21 +654,41 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
 
 def plan(state: State, settings: Settings, now: dt.datetime,
          window: tuple[dt.datetime, dt.datetime] | night_mod.NightWindow, outlook: Outlook,
-         tz: dt.tzinfo | None = None) -> Plan:
+         tz: dt.tzinfo | None = None, force: force_mod.Force | None = None) -> Plan:
     """What the next night would do if it began now: the planner's verdicts
     (its memory untouched) run through `simulate` on today's tank, calm. A resolved window (F-220) with no
-    time at all gives a plan that says so, with the verdicts and no passes."""
+    time at all gives a plan that says so, with the verdicts and no passes. With `force` (F-233), or 'tonight'
+    pressed for that night, it is decided by the force rules: the same calculation a forced night makes, so
+    a force sensor shows what the press would do."""
     w = window if isinstance(window, night_mod.NightWindow) else night_mod.NightWindow(
         window[0].date(), window[0], window[1])
     w = local_window(w, tz)
-    t = tonight(state, settings, w.night, outlook)
+    force = force or forced_for(state, w.night)
+    t = tonight(state, settings, w.night, outlook, force)
     verdicts, _, _ = planner.decide(settings, t, state.memory)
     summary, _ = simulate(settings, verdicts, start=w.start, end=w.end, tank=state.tank,
                           flows=water.flows(settings, state.learned),
-                          inputs=planner.inputs(settings, t, verdicts), window=w, tz=tz)
+                          inputs=planner.inputs(settings, t, verdicts), window=w, tz=tz, force=force)
     m = money(state, settings, w.night)
-    cost = tariff.added(m.house_m3, m.irrigation_m3, sum(summary.delivered_l.values()), settings.tariff)
-    return Plan(now, summary, cost)
+    got = summary.delivered_l
+    paid = {k: min(v, verdicts[k].budget_l) if force else v for k, v in got.items()}
+    over = {k: v - paid[k] for k, v in got.items()}
+    cost = tariff.added(m.house_m3, m.irrigation_m3, sum(got.values()), settings.tariff)
+    budget_cost = tariff.added(m.house_m3, m.irrigation_m3, sum(paid.values()), settings.tariff)
+    return Plan(now, summary, cost, budget_cost, cost - budget_cost, paid, over, w.start)
+
+
+def now_window(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
+               sun: night_mod.SunTable) -> night_mod.NightWindow:
+    """'Now' (F-233): the forced night's window. It is the watering night `now` is in (a later night already
+    begun stays its own), from now until the next night's window opens, so it never runs into that night."""
+    night = watering_night(now, settings, tz, sun)
+    if state.night.night is not None and state.night.night > night:
+        night = state.night.night
+    begun_now = dataclasses.replace(state, night=dataclasses.replace(state.night, night=night))
+    nxt = next_night(now, settings, tz, sun, begun_now)
+    end = next((e for e in (nxt.start, nxt.end) if e is not None and e > now), now + dt.timedelta(hours=12))
+    return night_mod.NightWindow(night, now, end, start_by="pressed", end_by="next_night")
 
 
 def remember_night(state: State, summary: Summary) -> State:

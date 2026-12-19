@@ -104,6 +104,7 @@ async def test_a_failing_plan_leaves_the_rest_running(hass: HomeAssistant, optio
 
 
 
+@pytest.mark.parametrize("recorder_config", [{}])             # it reads a recorded state back
 async def test_the_trace_shows_how_each_decision_was_reached(hass: HomeAssistant, house, freezer):
     import json
 

@@ -264,12 +264,36 @@ A second window doesn't earn its place yet:
   - the options flow refusing bad windows.
 - **Decisions:** DESIGN.md D-25 and D-40 (decided); Q-17–Q-20 and Q-22–Q-26 settled by D-40.
 
-### F-233 Force irrigate (decided in part, D-55; not built)
+### F-233 Force irrigate (decided, D-55, D-56; built, not released)
 - **Want:** the owner's words: "add a force irrigate button, that just triggers it now, and a force irrigate at night (usual schedule) with a calculated value that is shown based on (if we were to irrigate now or if we were to irrigate at current schedule)".
-- **Decided (D-55):**
-  - Two pairs of buttons, each pair "now" and "tonight" (at the usual window).
-  - **Force:** skips rest nights, rain (measured and forecast) and wind; keeps the minimum dose, the tank and every safety limit (faults, valve checks, the run maximum per block).
-  - **Force full:** the same, except every zone short by any amount gets exactly what it is short; the minimum dose is ignored. It is not a fixed full dose ("reset to wet" was rejected).
-  - **Money, both kinds:** it runs even when the month's budget is spent; what is over budget is booked as extra (D-49), as a top-up is, and doesn't count against the 12-month ceiling.
-  - **Each button shows a calculated figure:** "now" as if watering now, "tonight" as if watering at the scheduled window.
-- **Open:** the exact figures and the dose cap, who may press, the relation to the top-up (F-231), Dry run and Off. Proposals are with the owner; nothing is built until they are answered.
+- **Decided (D-55, D-56):**
+  - **Four buttons:** Force and Force full, each "now" and "tonight" (the usual window). Every user may press them.
+  - **Force:** skips rest nights, rain (measured and forecast) and wind. It keeps the minimum dose (a zone under it gets nothing), the tank and every safety limit.
+  - **Force full:** every zone short by any amount gets exactly what it is short; the minimum dose is ignored. It is not a fixed full dose ("reset to wet" was rejected). It takes an optional "water this much instead" amount, a parameter of the action; the panel will offer it on Force full's page.
+  - **The cap, always:** at most the zone's maximum dose (`dose_max_mm`) per night, the amount too.
+  - **Money:** it runs past the month's budget. The month's money pays first; the rest is booked as extra (D-49), never against the month's limit or the 12-month ceiling.
+  - **The figures are not on the buttons:** one sensor per button carries what pressing it would do (litres, minutes, the cost split between budget and extra; per zone in the attributes), "now" from now and "tonight" at the next window, kept current.
+  - **Dry run:** a press is simulated like a dry-run night ("would open…"); nothing opens, nothing is booked as money.
+  - **Live:** it waters through the same night, gate, guard and events as a normal night; there is no second path to the valves.
+  - **The top-up (F-231) is dropped:** Force full, with its amount, is how to water past the budget.
+- **Defaults chosen in building it** (D-56; each logged for the owner):
+  - **Mode Off:** the buttons are unavailable and the action refuses.
+  - **Now:** starts at once, at any hour, in or outside the window, and runs to the end of its own work, at the latest until the next night's window opens. It is part of the watering night it falls in.
+  - **Now while a night is under way:** refused, with a message (that night already waters what it owes; Cut it first).
+  - **Now with someone else watering:** it waits, as any night does (and in Live another valve in a block's gap stops it, D-53).
+  - **Still hold a forced zone:** the pause, "skip tonight", rain totals unknown, a known flow, the tank, the pause and wait entities. **Skipped:** rest nights, the soil's wet mark, the rain forecast, measured rain, wind, the money and its pacing.
+  - **The amount** is one figure for every zone, the user's own: the dryness and the rain totals don't decide it.
+  - **The night's cap** counts what the zone already had that night (its paper runs in Dry run), so pressing twice never passes the maximum dose.
+  - **Tonight** is the next night not begun (pressed after tonight's window, tomorrow's). A later press replaces an earlier one; `sprink_o_matic.cancel_force` takes it back; it survives a restart and is spent when its night begins. The plan on the Tonight sensor starts "Forced." while it is set.
+  - **A forced watering counts as a watering:** the next night rests by the usual rule.
+  - **"Tonight" holds only in the mode it was pressed in:** a mode change (either way) drops it, with a logbook line and the event `force_cancelled` (reason `mode_changed`; `cancel_force` gives reason `cancelled`). A Dry-run press never waters for real.
+  - **The cap's water already had:** paper runs count in Dry run only; in Live only real water.
+  - **"Now" is refused while the regular night is being begun,** checked before and after its own forecast lookup.
+  - **The figures** use the dryness, money and tank as they are now, calm (as the plan does), for "tonight" too.
+- **How (built):**
+  - `core/force.py`: the press's kinds, times and rules; `planner.decide` with `Tonight.force`: the force rules, the cap and the money split (`Verdict.extra_l`); `night.begin(force=…)`: no wait for rain or wind, and each zone's budget part (`NightState.budget_l`); `state.book`: a forced night's runs book the budget part first, the rest as `Run.extra_l`; `budget.month_use` leaves extra out, `budget.extra` prices it on top.
+  - One calculation: the sensors (`state.plan` with the force), the press, the night and the simulator all go through `planner.decide` and the same night engine.
+  - **Entities:** `button.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight`; a sensor of each key with the figures; `sensor.sprink_o_matic_extra_cost`.
+  - **Actions:** `sprink_o_matic.force` (`when`: now or tonight, `full`, `amount_mm`) and `sprink_o_matic.cancel_force`, for every user.
+  - **Events:** `night_started` carries `force` (the kind, or none); `force_cancelled` when a "tonight" goes before its night (in the blueprint's defaults).
+- **Tests:** `core/test_force.py` (the rules, the cap, the amount, the money split, the extra booking, the night's waits, the press); `ha/test_force.py` end to end (the sensors, Off, dry run opens nothing, rest night, rain and wind, under the minimum, the amount and its cap, a night under way and pressing twice, after a night, the tank, another valve, tonight through a forecast, pressed twice and cancelled, after the window, across a restart, Live past the budget and inside it, Cut; a "tonight" pressed in Dry run then switched to Live opens nothing and books nothing, and one pressed in Live is dropped on leaving Live; "now" racing the regular night's start). Core: a zone short of its own money leaves the rest of the night's money to the next; the cap counts paper water in Dry run only; a mark of another mode is never spent.

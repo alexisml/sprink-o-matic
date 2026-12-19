@@ -24,6 +24,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import Event, EventStateChangedData, HassJob, HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -43,6 +44,7 @@ from .config_flow import home_site
 from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, water
 from .core import dryness as dryness_mod
 from .core import events as events_mod
+from .core import force as force_mod
 from .core import guard as guard_mod
 from .core import night as night_mod
 from .core import state as S
@@ -89,6 +91,7 @@ class Runtime:
         self.dryness: dict[str, dryness_mod.Dryness] = {}                  # each zone's, for its sensor
         self._alert: Message | None = None      # the alert last announced (D-51)
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
+        self.force_plans: dict[str, S.Plan] = {}   # F-233: what each force button would water, by its key
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -116,6 +119,7 @@ class Runtime:
             self._unsub.append(async_track_state_change_event(self.hass, self.probes.all, self._probe_changed))
         await self.async_hourly()
         await self.async_refresh_plan()
+        await self.async_refresh_force()
         self._unsub += [
             async_track_time_change(self.hass, self._hourly, minute=clock.HOURLY_AT_MINUTE, second=0),
             async_track_time_change(self.hass, self._minute, second=clock.MINUTE_AT_SECOND),
@@ -188,10 +192,17 @@ class Runtime:
                                                                                night_mod.Phase.DONE):
             night, actions = night_mod.cut(n, dt_util.now(self.tz), night_mod.Stop.MODE_CHANGED)
             self.apply_night(night, actions)
+        dropped = force_mod.dropped(self.state, changes["mode"]) if "mode" in changes else None
+        if dropped is not None:                 # a 'tonight' is for the mode it was pressed in (F-233, D-56)
+            changes["forced"] = None
         self.update(dataclasses.replace(self.state, **changes), now=True)
+        if dropped is not None:
+            self._force_cancelled(dropped, "mode_changed", Message("force.dropped_mode",
+                                                                     {"night": dropped.night.isoformat()}))
         if "mode" in changes and self._on_started is None:     # once Home Assistant has started
             self.check_repairs()
         self.hass.async_create_task(self.async_refresh_plan())
+        self.hass.async_create_task(self.async_refresh_force())
 
     def apply_night(self, night: night_mod.NightState, actions: list[night_mod.Action],
                     state: S.State | None = None) -> None:
@@ -215,6 +226,8 @@ class Runtime:
                 self.hass.async_create_task(actuator.async_do(self, a))
         self.update(new, now=True, actions=actions)
         self._arm_gap()
+        if any(isinstance(a, night_mod.Finished) for a in actions):      # a night done: the figures move on
+            self.hass.async_create_task(self.async_refresh_force())
 
     @callback
     def _guard(self, _now: dt.datetime | None = None) -> None:
@@ -351,6 +364,7 @@ class Runtime:
         except Exception:                                    # noqa: BLE001 - retried next hour
             _LOGGER.exception("hourly balance failed; it catches up next hour")
         await self.async_refresh_plan()
+        await self.async_refresh_force()
 
     async def async_hourly(self) -> None:
         """Every hour (and at start): apply the station's complete hours since the last one, then the soil
@@ -510,6 +524,73 @@ class Runtime:
             _LOGGER.exception("tonight's plan failed; it is tried again next hour")
             return
         self.update(dataclasses.replace(self.state, plan=plan))
+
+    async def async_refresh_force(self) -> None:
+        """The four force buttons' figures (F-233): what each would water if pressed now, "now" from now and
+        "tonight" at the next night's window, by the same plan a night makes. Kept current with the plan."""
+        try:
+            now = dt_util.now(self.tz)
+            windows = {force_mod.When.NOW: S.now_window(self.state, self.settings, now, self.tz, self.sun),
+                       force_mod.When.TONIGHT: S.next_night(now, self.settings, self.tz, self.sun, self.state)}
+            outlooks = {k: await self.async_outlook(w.start or now, now) for k, w in windows.items()}
+            plans = {key: S.plan(self.state, self.settings, now, windows[when], outlooks[when], tz=self.tz,
+                                 force=force_mod.Force(kind)) for kind, when, key in force_mod.BUTTONS}
+        except Exception:                                    # noqa: BLE001 - the figures must not stop the rest
+            _LOGGER.exception("the force figures failed; they are tried again next hour")
+            return
+        self.force_plans = plans
+        async_dispatcher_send(self.hass, self.signal)
+
+    async def async_force(self, kind: force_mod.Kind, when: force_mod.When, amount_mm: float | None = None) -> None:
+        """A force press (F-233), from a button or the action. Refused in Off, and 'now' while a night is under
+        way (or being begun). 'Now' begins a forced night at once: its first step comes at the next minute's.
+        'Tonight' marks the next night not begun; a later press replaces it."""
+        try:
+            force = force_mod.Force(kind, amount_mm)
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key="force_amount") from err
+        why = force_mod.refused(self.state, when) or (
+            "night_under_way" if when is force_mod.When.NOW and self._beginning is not None else None)
+        if why:
+            raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
+        now = dt_util.now(self.tz)
+        said = Message("force.kind." + ("amount" if amount_mm is not None else str(kind)),
+                       {"mm": f"{amount_mm:g}" if amount_mm is not None else ""})
+        if when is force_mod.When.TONIGHT:
+            w = S.next_night(now, self.settings, self.tz, self.sun, self.state)
+            self.update(force_mod.press_tonight(self.state, force, w.night), now=True)
+            self.log(Message("force.pressed_tonight", {"force": said, "night": w.night.isoformat()}))
+        else:
+            w = S.now_window(self.state, self.settings, now, self.tz, self.sun)
+            self._probes_step(dt_util.utcnow())
+            outlook = await self.async_outlook(now, now)
+            if why := force_mod.refused(self.state, when) or (    # the regular night may have begun meanwhile
+                    "night_under_way" if self._beginning is not None else None):
+                raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
+            new = S.begin_forced(self.state, self.settings, w, outlook, force, tz=self.tz)
+            self.log(Message("force.pressed_now", {"force": said, "end": f"{w.end.astimezone(self.tz):%H:%M}"}))
+            for z in self.settings.zones:
+                if z.key in new.night.reasons:
+                    self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
+            self.update(new, now=True)
+        await self.async_refresh_plan()
+        await self.async_refresh_force()
+
+    async def async_cancel_force(self) -> None:
+        """'Tonight' taken back, before its night begins (a forced night under way is cut like any night)."""
+        if (f := self.state.forced) is None:
+            return
+        self.update(force_mod.cancel(self.state), now=True)
+        self._force_cancelled(f, "cancelled", Message("force.cancelled"))
+        await self.async_refresh_plan()
+        await self.async_refresh_force()
+
+    def _force_cancelled(self, f: force_mod.Force, why: str, msg: Message) -> None:
+        """A 'tonight' mark gone before its night: never silent, the logbook and the event."""
+        self.log(msg)
+        self._announce([events_mod.Event("force_cancelled", {
+            "night": f.night.isoformat() if f.night else None, "kind": f.kind.value, "amount_mm": f.amount_mm,
+            "reason": why} | ({"mode": f.mode.value} if f.mode else {}), msg)])   # the mode it was for
 
     async def async_outlook(self, start: dt.datetime, now: dt.datetime) -> S.Outlook:
         """The forecast's 48 h from the night's `start`, and the soil as it is `now` (its age counts

@@ -706,6 +706,18 @@
       },
       "tank_full": {
         "name": "Tank full"
+      },
+      "force_now": {
+        "name": "Force now"
+      },
+      "force_tonight": {
+        "name": "Force tonight"
+      },
+      "force_full_now": {
+        "name": "Force full now"
+      },
+      "force_full_tonight": {
+        "name": "Force full tonight"
       }
     },
     "sensor": {
@@ -751,6 +763,21 @@
       },
       "window_end": {
         "name": "Window end"
+      },
+      "force_now": {
+        "name": "Force now"
+      },
+      "force_tonight": {
+        "name": "Force tonight"
+      },
+      "force_full_now": {
+        "name": "Force full now"
+      },
+      "force_full_tonight": {
+        "name": "Force full tonight"
+      },
+      "extra_cost": {
+        "name": "Extra cost this month"
       }
     },
     "binary_sensor": {
@@ -860,6 +887,12 @@
         "sunrise": "Sunrise",
         "sunset": "Sunset"
       }
+    },
+    "force_when": {
+      "options": {
+        "now": "Now",
+        "tonight": "Tonight"
+      }
     }
   },
   "exceptions": {
@@ -895,6 +928,15 @@
     },
     "admin_only": {
       "message": "Only an administrator can change the mode."
+    },
+    "force_off": {
+      "message": "Force irrigate is off while the mode is Off."
+    },
+    "force_night_under_way": {
+      "message": "A night is under way: it already waters what it owes. Cut it first to force now."
+    },
+    "force_amount": {
+      "message": "An amount goes with Force full only, and above 0 mm."
     }
   },
   "services": {
@@ -933,6 +975,38 @@
         "traces": {
           "name": "Night traces",
           "description": "Keep each night's trace in the stored report. Only for runs of 3 days or fewer."
+        }
+      }
+    },
+    "force": {
+      "name": "Force irrigate",
+      "description": "Waters past rest nights, rain, wind and the budget (what is over the budget is booked as extra). Now: at once; tonight: at the next night's window. In Dry run it is only simulated.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation",
+          "description": "Which Sprink-O-Matic."
+        },
+        "when": {
+          "name": "When",
+          "description": "Now, or at tonight's window."
+        },
+        "full": {
+          "name": "Full",
+          "description": "Force full: every zone short by any amount gets what it is short (the minimum dose doesn't hold it back)."
+        },
+        "amount_mm": {
+          "name": "Amount",
+          "description": "Force full only: water this much in each zone instead, at most its maximum dose for the night."
+        }
+      }
+    },
+    "cancel_force": {
+      "name": "Cancel force tonight",
+      "description": "Takes back a force pressed for tonight, before its night begins.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation",
+          "description": "Which Sprink-O-Matic."
         }
       }
     }

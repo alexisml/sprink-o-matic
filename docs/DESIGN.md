@@ -344,6 +344,7 @@ Contents:
 - **Features:** F-005, F-064, F-200, F-207.
 
 ### D-38 Both counting modes stay, B by default, with a notification and a top-up when the month's money is gone
+- **Changed by D-56:** the top-up is dropped; Force full (F-233) waters past the budget instead, and the notification opens it.
 - **Decided 2026-12-17 by the owner,** after the hot-month check: "Leave A and B as configurable. B default, with a notification when budget is gone and a override function for it for the month. Override gives extra budget in mode A (I think it's like the best option, or override with mode selected?)"; then, to the advice not to fix the top-up to A: "yes, mode chosen at override, preselected B".
 - **Chosen:**
   - "Watering nights left" is a setting, `budget.nights_mode`: `expected` (B, default) or `calendar` (A). Renamed `budget.spread` by D-39, which adds `pacing`.
@@ -451,7 +452,7 @@ Contents:
   - a sidebar panel shipped by the integration, with simple, advanced and debug views as tabs, the simple view first (Q-98, Q-101);
   - Configure's forms (F-226) stay, generated from the same field list as the panel's (Q-99);
   - the settings stay in the config entry, one source of truth for the panel and Configure (Q-100);
-  - the simple view shows tonight, each zone, last night, the month, the tank and the alert, and offers mode, skip, pause, cut, tank full and top-up (Q-102);
+  - the simple view shows tonight, each zone, last night, the month, the tank and the alert, and offers mode, skip, pause, cut, tank full and top-up (Q-102; the top-up since dropped for force irrigate, D-56);
   - the advanced view shows tonight's plan with the new values before saving (Q-103);
   - every user sees the simple view with its buttons; settings and debug need an administrator (Q-104);
   - the panel's script is built when the release zip is made, not committed; CI builds it on every change (Q-105). Two workflows make the zip (`publish.yml`, `prerelease.yml`) and both need the step; the CI build is a new workflow;
@@ -466,6 +467,7 @@ Contents:
 - **Features:** F-232, F-226.
 
 ### D-46 The top-up: a suggestion of 2 proper waterings, given from a panel view that shows where the money stands
+- **Superseded by D-56:** the top-up is dropped for Force full (F-233); nothing of it was built.
 - **Decided 2026-12-17 by the owner:** "2 proper watering as a suggestion. But show a panel view with current month, current yearly cost, max set, where we stand, and then the suggestion."
 - **Options he was given** for the amount: nothing preset (the earlier proposal); a fixed amount set once; a share of the month's ceiling; the cost of N proper waterings, computed and shown (chosen, N = 2, as a suggestion).
 - **Chosen:**
@@ -479,6 +481,7 @@ Contents:
 - **Features:** F-230, F-231, F-232.
 
 ### D-47 Who may act: the top-up and the mode for administrators, the rest for everyone
+- **Revised by D-56:** the top-up is gone, and force irrigate, Force full's amount included, is for every user. The mode stays administrators-only.
 - **Decided 2026-12-17 by the owner:** "agree", to the proposal for Q-114.
 - **Chosen:** the top-up and the mode change are for administrators only; skip, pause, cut and tank full are for every user; the panel hides what a user cannot do.
 - **Why:** money and Live are the owner's; the other four only save water or report a fact.
@@ -495,6 +498,7 @@ Contents:
 - **Features:** F-231, F-232.
 
 ### D-49 Top-ups are extra, kept apart from the normal budget
+- **Carried over by D-56:** the top-up is gone; what forced waterings (F-233) cost past the month's money is the extra, built as `sensor.sprink_o_matic_extra_cost`.
 - **Decided 2026-12-17 by the owner,** asked whether a top-up counts against the 12-month ceiling: "it doesn't, it goes into an 'extra' sensor".
 - **Chosen:** what top-ups pay is tracked apart, in a sensor of its own; it never counts against the 12-month ceiling, this month or later. The writer's reading of "it goes into an 'extra' sensor", not his words: the month's cost and the 12-month total count normal spending only, so normal spending and extras are seen separately.
 - **Rejected:** the earlier proposal (the 12-month ceiling lifted by the top-up this month, and what it paid counted as spent afterwards, shrinking the next 11 months' room).
@@ -550,7 +554,7 @@ Contents:
 - **Settles** Q-66, with the gap starting on the close report as built.
 - **Features:** F-052, F-204.
 
-### D-55 Force irrigate: two pairs of buttons (decided in part, not built)
+### D-55 Force irrigate: two pairs of buttons (completed by D-56)
 - **Decided 2026-12-18 by the owner, in part.** His request: "add a force irrigate button, that just triggers it now, and a force irrigate at night (usual schedule) with a calculated value that is shown based on (if we were to irrigate now or if we were to irrigate at current schedule)".
 - **Chosen so far:**
   - **Two pairs of buttons,** each with "now" and "tonight (at the usual window)".
@@ -559,8 +563,44 @@ Contents:
   - **Not a fixed full dose:** it waters what the zone is short. He chose this reading explicitly; "reset to wet" (a fixed full dose regardless of the balance) was rejected.
   - **Money, for both:** it runs even when the month's budget is spent. Whatever is over budget is booked to the "extra" sensor, as a top-up is (D-49), so it doesn't count against the 12-month ceiling.
   - **A figure on each button:** for "now", as if watering now; for "tonight", as if watering at the scheduled window.
-- **Still open with him:** the exact figures and the dose cap, who may press, how it relates to the top-up, and the dry run. The questions, each with a proposal, are with the owner. Nothing is built.
+- **Since decided (D-56):** the figures (a sensor per button, not on the button), the dose cap, who may press, the top-up (folded into Force full), and the dry run.
 - **Features:** F-233.
+
+### D-56 Force irrigate: the figures, the cap, who presses, the top-up folded in, the dry run; built
+- **Decided 2026-12-18 by the owner, one question at a time:**
+  - **Figures and cap:** "the button doesn't show, there's a sensor that shows it for every button; in the frontend, we will have the buttons that take you to a subpage with all the data; agree with all".
+  - **Who may press, and the top-up:** first "C" (Force for everyone, Force full for administrators), then, asked whether Force full and a top-up are the same: "C yes; and lets forget about admin only, its the same, all users".
+  - **Dry run:** "A" (simulated only).
+- **Chosen:**
+  - **One sensor per button** carries its figures: litres, minutes, the cost split between the month's money and the extra past it, per zone in the attributes; "now" from now, "tonight" at the next window; kept current. The buttons show nothing themselves; the panel will open a page per button with all the data, and the press happens there.
+  - **The cap stands, always:** at most the zone's maximum dose per night, on Force full too, the amount too.
+  - **Every user may press everything**, Force full and its amount included. This revises D-47 for the top-up, which no longer exists; the mode stays administrators-only.
+  - **The top-up (F-231) is dropped:** Force full replaces it. Its page keeps an optional "water this much instead" amount, under the same cap, booked as extra like any over-budget force. Where the owner disagrees with the reckoning (new grass, a dry patch, a wrong probe) the amount covers it.
+  - **Dry run:** a press is simulated like a dry-run night: "would open…" in the logbook, nothing opens, nothing booked as money.
+- **Rejected:**
+  - figures printed on the buttons;
+  - administrators only, for everything (A) or for Force full (C, first answer); everyone without a top-up (B);
+  - keeping the top-up apart from force (the first proposal), and Force full replacing it without an amount;
+  - in Dry run, really watering (B) or refusing the press (C).
+- **Defaults the writer chose in building it** (not the owner's words; each is in the open notes for him, with the alternative):
+  - **Mode Off:** the buttons are unavailable and the action refuses. Rejected: a press in Off simulated as a dry run; a press held until the mode changes.
+  - **"Now" outside the window:** starts at once, at any hour, and runs to the end of its own work, at the latest until the next night's window opens; it belongs to the watering night it falls in. Rejected: "now" only inside the window (then the same as "tonight").
+  - **"Now" while a night is under way:** refused with a message. Rejected: adding the forced amounts to the night under way.
+  - **"Now" with another valve on:** waits, as any night does (D-53 applies in Live). Rejected: refusing the press.
+  - **What still holds a forced zone:** the pause, "skip tonight", rain totals unknown, a known flow, the tank, the pause and wait entities. Skipped: rest nights, the soil's wet mark, the rain forecast, measured rain, wind, the money and its pacing. Rejected: force also skipping the pause ("Paused" would no longer mean never); keeping the wet mark (it is a rain-like hold).
+  - **The amount** is one figure for every zone and is the user's own: the dryness and rain totals unknown don't stop it. Rejected: an amount per zone (the panel can add one later).
+  - **The night's cap counts what the zone already had that night,** so pressing twice never passes the maximum dose. Rejected: the cap per press.
+  - **"Tonight"** is the next night not begun; a later press replaces an earlier one; `sprink_o_matic.cancel_force` takes it back (no fifth button: the panel's page offers it); it survives a restart and is spent when its night begins. Rejected: a second watering after the normal night (twice the water).
+  - **A forced watering counts as a watering** for rest nights. Rejected: not counting it (the next night could water again at once).
+  - **The figures** use the dryness, money and tank as they are now, calm, for "tonight" too, as the Tonight plan does. Rejected: the dryness expected at the window's start (a forecast the plan doesn't make either).
+  - **Extra's price:** on top of the month's normal watering, so it pays the higher steps; the month's money pays first. Rejected: an averaged price.
+  - **The sensors' state** is the litres. Rejected: the cost.
+  - **"Tonight" holds only in the mode it was pressed in** (from the review: a Dry-run press became a real watering once the mode was switched to Live). Any mode change drops the mark, in both directions, with a logbook line and the event `force_cancelled`; a mark of another mode is never spent. Rejected: carrying the mark over (a simulation would water for real, or a real watering silently become paper); asking again at the window (no one to ask at 00:05).
+  - **The night's cap counts paper water in Dry run only.** In Live only real water counts, since paper water from earlier that night in Dry run never reached the soil. Rejected: counting paper water in Live too (the zone would get less than its maximum for water it never had).
+  - **Below the shortest pass** (`waits.run_min`), Force full's verdict is water but nothing runs, on the sensor too: the same rule as every night (F-032).
+- **Settles** Q-112 and Q-113 (no top-up left to ask about).
+- **Features:** F-233, F-231, F-060, F-230, F-232.
+
 
 ## Open questions
 
@@ -601,8 +641,8 @@ All are for the owner unless marked.
 | Q-78 | "Configurable at code": an ordinary setting with a default (`waits.rain_min_mmh` 0.2), or a constant in the code? | an ordinary setting | F-036 |
 | Q-79 | Evaporation ahead: estimate ET0 from the daily forecast's highest and lowest temperature (Hargreaves), scaled to the station, or also accept an ET0 forecast entity? | both: the entity when set, the estimate otherwise | F-200 |
 | Q-80 | How many forecast days to use before the normals take over: all the forecast gives, or a fixed number? | all it gives, at most 7 | F-200 |
-| Q-81 | Besides the notification and the top-up (D-38), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
-| Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month and once per top-up? Its button opens the top-up view (D-46). | yes | F-230 |
+| Q-81 | Besides the notification and Force full (D-38, D-56), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
+| Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month? Its button opens Force full's page (D-56). | yes | F-230 |
 | Q-87 | On update, should an existing install keep `pacing` (its behaviour today) or move to `expected` (the new default)? | keep `pacing`; the release notes and a repair notice point to `expected` | F-064, F-200 |
 | Q-88 | Care levels No brakes and YOLO with `budget.spread`: No brakes turns off whichever option is chosen (no limit, no pacing), YOLO also drops money; or should they become options of `budget.spread`? | they stay care levels and override the option | F-064, F-065 |
 | Q-90 | At 100% probe trust with usable probes, should "rain totals unknown" (F-008) still stop automatic watering? | no: the balance has no weight then; it still applies below 100% | F-221, F-008 |
@@ -613,8 +653,6 @@ All are for the owner unless marked.
 | Q-95 | Existing installs on update: set the block maximum to the controller's limit minus 1 minute when it can be read, else 15? | yes: runs keep their length | F-204 |
 | Q-96 | A run the controller ends early (its own limit below ours): book the minutes it was open, alert, and go on with the next zone after the gap? | yes | F-204, F-052 |
 | Q-97 | The controller drops out during a run: is that the night's one outage (back within 15 minutes: book and resume; not back: the night stops with an alert, the water booked when it is back)? | yes | F-050 |
-| Q-112 | Should the budget-gone notification also keep a direct "Top up (suggested)" button that gives the suggestion without opening the view? | no: the view shows where the money stands first, which is the point of D-46; one tap opens it | F-230 |
-| Q-113 | Drop the top-up number, select and button entities (F-231), leaving the panel's top-up view and the action? | yes: the view replaces them; automations use the action | F-231 |
 | Q-116 | The window's settings of 2026.12.0 are turned into today's shape when the settings are read, not by a config entry minor version 2 as F-220 planned: minor version 2 already marks the run-maximum update (D-42). The old keys stay stored until the next save and are harmless. Keep it so? | yes, as built | F-220 |
 | Q-117 | With no sunrise or sunset and no limit (Q-23), the alert stays on until the next night begins, not to the end of that day. Keep it so? | yes, as built: the night's stop is what the alert shows | F-220 |
 | Q-118 | A run belongs to the date it started on, for the money (its billing month, the 12 months) and for the simulator's day rows; "watered last night" and the day's dose go by watering night. A pass that began before the month's turn and is booked after it goes into the month already closed. Known, from before F-220: an install's first, partial month is never closed, so a run started before its first month's turn counts in no month. Keep it so? | yes, as built: the money and the simulator count the same runs on the same dates | F-220 |
@@ -703,3 +741,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-18 | Blocks built, not released (F-204, F-205): `core/blocks.py`, the zone gap `waits.zone_gap_s` (default 30 s). Q-52 and Q-60–Q-64 built as proposed, Q-66 in part, and marked; Q-65 not yet (comes with Live). |
 | 2026-12-18 | Soil probes built, not released (F-221, D-26, D-41, D-50): `core/dryness.py`, the blend read where the dryness is read, the probe trust in Configure and as a number, the deficit sensor showing both values, two alerts and a log line. Q-120–Q-123 added, as built; Q-37 and Q-90 stay open. Window follow-ups: a night with no start and no sun after a window over a day now begins (and stops) next in line. After review: readings outside 0–100 % or not in % are no reading, an unavailable probe stops counting at once, and probes taken off (or a zone removed) leave nothing in the blend; F-221 says plainly that a probe can water a zone the balance would not, and how far. |
 | 2026-12-18 | D-51–D-55, the owner's: events on the bus, a blueprint and one optional plain-text safety message (D-51), sent for three things (D-52); another valve in the gap between zones stops the night (D-53, Q-65); a valve that doesn't report closed is switched off every 30 seconds for 2 minutes, then the night stops (D-54, Q-66); force irrigate decided in part (D-55, F-233). Live built, not released (F-082, F-210–F-212): the actuator sets the zone's optional run-time number to the pass's minutes rounded up, then switches the valve on, and switches it off to close; Live offered, an administrator selects it (D-47; an automation's call, which has no user, may too); our own passes booked as "auto". F-213 not built. After the gate review: every valve we open stays ours until seen closed and is switched off whenever it reads on with no pass of ours running, in any mode (`core/guard.py`); leaving Live cuts the night first, while still in Live; disabling or deleting the entry closes ours; a dry-run night sends nothing; the restart message waits for Home Assistant to have started and a reload sends none; the run-time number must be in minutes; the safety action must be `notify.*` or `script.*`; a zone without a run-time number raises a repair in Live. After the re-review: a valve we switched on that never reported on is ours only until its pass could have ended (G1: never the owner's later watering); ours is watched and closed by the entity we switched on. |
+| 2026-12-18 | D-56, the owner's: force irrigate's figures on a sensor per button, the cap always, every user may press, the top-up dropped for Force full with an optional amount, the dry run simulated. F-233 built, not released, with the writer's defaults (Off unavailable, now at any hour, now refused while a night runs, the holds kept, tonight as the next night not begun) recorded in D-56; F-231 dropped; Q-112 and Q-113 settled. |

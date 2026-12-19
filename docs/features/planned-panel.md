@@ -69,7 +69,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 │ THIS MONTH                           │
 │ $410 of $600 · 12 days left          │
 │ Covers about 70% of what the zones   │
-│ need.                 [Top up …]     │
+│ need.             [Force …]          │
 ├──────────────────────────────────────┤
 │ TANK  ██████░░░░  1,150 L            │
 ├──────────────────────────────────────┤
@@ -81,39 +81,28 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 ```
 
 - **Shows:** tonight in plain words (the plan, or the night as it runs: watering, waiting and why, done); each zone's dryness against its due mark, as a bar with the numbers beside it, never colour alone; last night; the month's money, coverage (F-228) and the days left; the tank (F-227: hidden with an unlimited supply); the alert, in words, with what it stops.
-- **Does:** the mode; skip a zone tonight; pause a zone; cut tonight; the tank is full; top up the month (F-231, amount and mode, `expected` preselected). The first five are the existing entities' actions, so the logbook and automations see them as usual. Nothing in the simple view changes a setting.
-- **Top up …** opens the top-up view (D-46, F-231), below. The budget-gone notification (F-230) opens the same view.
+- **Does:** the mode; skip a zone tonight; pause a zone; cut tonight; the tank is full; force irrigate (F-233). These are the existing entities' actions, so the logbook and automations see them as usual. Nothing in the simple view changes a setting.
+- **Force …** opens the force pages (D-56, F-233), below. The budget-gone notification (F-230) opens Force full's page.
 
-**Top-up: where the money stands, then the suggestion.** A dialog over the simple view, for anyone who sees the simple view (D-45). The figures here are examples.
+**Force: one page per button, with all its data, then the press** (D-56, F-233). For anyone who sees the simple view. The figures here are examples.
 
 ```text
 ┌──────────────────────────────────────┐
-│ Top up this month                 ✕  │
+│ Force full now                    ✕  │
 ├──────────────────────────────────────┤
-│ THIS MONTH          12 days left     │
-│ Spent  $410 of $600   ███████░░ 68%  │
-│ Left   $190                          │
+│ Lawn   6 mm · 1,800 L · 72 min       │
+│ Verge  4 mm ·   800 L · 32 min       │
 ├──────────────────────────────────────┤
-│ LAST 12 MONTHS                       │
-│ Spent  $4,300 of $6,000  ██████░ 72% │
-│ Left   $1,700                        │
+│ Cost ~$40: $25 budget, $15 extra     │
+│ (extra doesn't count against the     │
+│ 12-month ceiling)                    │
 ├──────────────────────────────────────┤
-│ SUGGESTED  $90                       │
-│ 2 proper waterings of every zone:    │
-│ Lawn  2 × 20 min, 16 mm              │
-│ Verge 2 × 16 min, 16 mm              │
-│ 12 months' room after it: $1,700     │
-│ (top-ups don't count against it)     │
-├──────────────────────────────────────┤
-│ Amount  [ $90      ]                 │
-│ Count the rest of the month as       │
-│ (•) expected  ( ) calendar           │
-│ ( ) pacing                           │
-│            [Cancel]  [Top up $90]    │
+│ Water this much instead  [    ] mm   │
+│                [Cancel]  [Water now] │
 └──────────────────────────────────────┘
 ```
 
-- What the amount buys and the 12 months' room are worked out again as the amount is edited. Confirm calls F-231's action.
+- The figures are the button's sensor (F-233). The amount field is Force full's only; with it, the figures are worked out again for that amount. A "tonight" page also offers to cancel a force already set for tonight.
 
 - **Words, not codes:** every sentence comes from the message catalogue the sensors already use (`messages/`), so the panel, the sensors and the logbook say the same thing in the same language.
 
@@ -138,7 +127,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 └──────────────────────────────────────────────────────┘
 ```
 
-- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care, the number of waterings the top-up suggests (proposed)), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
+- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
 - **Per-zone overrides (D-50):** each zone's card has an "Overrides" part, empty by default, for the settings that may differ by zone: rest nights, probe trust, the wind limits. Empty means the general value, which is shown greyed beside it.
 - **Each field:** its unit and range, its default, its help text, and whether it is required. Inputs also show their entity's current value, its age, and the fallback in use when it is missing or stale (F-223, F-224).
 - **Before saving:** what tonight's plan would be with the new values beside the current one, from the same planner the sensors use, run on the candidate settings without saving them.
@@ -192,15 +181,14 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 | `sprink_o_matic/settings/save` | admin | checks with the model, writes the options, reloads; or returns errors by field |
 | `sprink_o_matic/debug` | admin | inputs with ages, the last 48 hours of balance, the budget's arithmetic |
 
-- **Actions stay entity actions:** mode, skip, pause, cut and tank full are called as the existing select, switch and button entities, and the top-up as F-231's action, not through new commands. The top-up view's figures and suggestion come with `sprink_o_matic/state`.
+- **Actions stay entity actions:** mode, skip, pause, cut, tank full and force are called as the existing select, switch and button entities, and Force full's amount as the `sprink_o_matic.force` action, not through new commands.
 
 #### Permissions, phones, languages
 
-- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant does not limit the simple view's actions beyond that: it has no per-entity permissions to set, and the top-up is an integration action (`sprink_o_matic.top_up`), not an entity action, so any user who can use the panel could also call it. **Decided (D-47):** the top-up and the mode change are for administrators only; skip, pause, cut and tank full are for every user. The integration enforces it, because Home Assistant won't:
-  - **The top-up action** reads the calling user from the call's context (`call.context.user_id`) and refuses a user who is not an administrator, with a translated "only an administrator can top up" error and a logbook line.
-  - **The mode select** does the same in its own handler, from the context Home Assistant sets on the entity for the call.
+- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant does not limit the simple view's actions beyond that: it has no per-entity permissions to set. **Decided (D-47, D-56):** the mode change is for administrators only; skip, pause, cut, tank full and force irrigate (its buttons and actions, the amount included) are for every user. The integration enforces the mode's check, because Home Assistant won't:
+  - **The mode select** reads the calling user from the context Home Assistant sets on the entity for the call and refuses a user who is not an administrator.
   - **No user in the context** (an automation, or a script it starts): allowed; automations are written by administrators. A script a user runs from the UI carries that user and is checked.
-  - **The panel** gets the user's admin flag with `sprink_o_matic/state` and hides the top-up and mode controls from other users; the check in the integration is what counts.
+  - **The panel** gets the user's admin flag with `sprink_o_matic/state` and hides the mode control from other users; the check in the integration is what counts.
 - **Phones:** one column below 600 px; touch targets at least 44 px; no hover-only information; it works in the companion app, which shows the sidebar's panels.
 - **Accessibility:** Home Assistant's components and theme colours; every bar has its numbers in text; labels on every control; keyboard order follows the page.
 - **Languages:** English and Spanish (`es` and `es-419`), like the integration. The panel's own strings live with the integration's translations and are checked by the same test that checks the sentences exist in every language (D-45).

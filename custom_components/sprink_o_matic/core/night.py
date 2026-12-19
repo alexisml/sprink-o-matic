@@ -27,6 +27,7 @@ from typing import Callable
 from . import blocks as blocks_mod
 from . import clock
 from . import rain as rain_mod
+from .force import Force
 from .messages import Message, suffix_estimated
 from .model import Mode, Settings, Waits, Window, shortest_pass
 from .planner import Verdict
@@ -174,6 +175,7 @@ class Summary:
     passes: tuple[Pass, ...] = ()
     limits: dict[str, str] = field(default_factory=dict)    # zone -> Verdict.limit
     trace: NightTrace = NightTrace()
+    force: str = ""                          # a forced night (F-233): its kind, else ""
 
 
 @dataclass(frozen=True)
@@ -210,6 +212,9 @@ class NightState:
     last_close: dt.datetime | None = None    # our last valve closed then (the soak counts from it, Q-64)
     watering_pause: Waits = Waits(soak_min=0.0)   # the last run's wait rules (settings when it opened)
     no_window: str = ""                      # F-220: no time tonight (a NoWindow); its first step stops it
+    force: str = ""                          # a forced night (F-233): its kind ('force', 'full'), else ""
+    budget_l: dict[str, float] = field(default_factory=dict)   # forced: each zone's litres the month's money
+                                             # still pays tonight; what is booked past it is extra (D-49)
 
 
 @dataclass(frozen=True)
@@ -421,17 +426,19 @@ def year(w: Window, tz: dt.tzinfo, sun: SunTable, first: dt.date, run_min: float
 def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Verdict], mode: Mode,
           inputs: tuple[Step, ...] = (), *, flows: dict[str, Flow | None] | None = None,
           waits: Waits | None = None, window: NightWindow | None = None,
-          window_text: str | None = None) -> NightState:
+          window_text: str | None = None, force: Force | None = None) -> NightState:
     """The window opens. In OFF the verdicts are kept for show and nothing is owed. With `flows` and
     `waits`, the trace's order step also lays out the night's blocks, calm and the tank allowing. With the
-    resolved `window` (F-220) the window step says how each edge was set (`window_text`)."""
+    resolved `window` (F-220) the window step says how each edge was set (`window_text`). A `force` (F-233)
+    makes it a forced night: it doesn't wait for rain or wind, and it keeps each zone's budget part."""
     problem = window.problem if window is not None else None
     runs = mode is not Mode.OFF and problem is None
     until = f"until {window_end:%H:%M}" if window_end is not None else "no time tonight"
     extra = {} if window is None else {"start": window.start, "start_by": window.start_by,
                                        "end_by": window.end_by, **{k: v for k, v in window.events}}
     window = tstep("window", "info", f"a watering ends {WINDOW_MARGIN_MIN} min before the window does",
-                   text=(f"{window_text} ({mode})" if window_text else f"the night may water {until} ({mode})"),
+                   text=(f"{window_text} ({mode})" if window_text else f"the night may water {until} ({mode})")
+                   + (f"; forced ({force.name}): no wait for rain or wind" if force else ""),
                    end=window_end, mode=mode, **extra)
     owed = {k: v.litres for k, v in verdicts.items() if v.owes and runs}
     order = blocks_mod.order({k: verdicts[k].deficit for k in owed})
@@ -454,7 +461,8 @@ def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Ve
                       reasons={k: v.text for k, v in verdicts.items()}, owed_l=owed,
                       limits={k: v.limit for k, v in verdicts.items()}, trace=trace,
                       phase=Phase.WAITING if runs or problem else Phase.IDLE,
-                      no_window=problem.value if problem else "")
+                      no_window=problem.value if problem else "", force=str(force.kind) if force else "",
+                      budget_l={k: verdicts[k].budget_l for k in owed} if force else {})
 
 
 def _blocks_text(laid) -> str:
@@ -661,8 +669,10 @@ def _waiting(state: NightState, wait: Wait, why: Step) -> NightState:
 def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] | None:
     """The first reason to wait, in order, with what it read."""
     w, now, last = s.waits, snap.now, state.pause_last_on
-    windy = (snap.wind_mean_kmh is None or snap.gust_kmh is None
-             or snap.wind_mean_kmh > w.wind_mean_kmh or snap.gust_kmh > w.gust_kmh)
+    windy = not state.force and (snap.wind_mean_kmh is None or snap.gust_kmh is None
+                                 or snap.wind_mean_kmh > w.wind_mean_kmh or snap.gust_kmh > w.gust_kmh)
+    rain = (False, "a forced night doesn't wait for rain (F-233)", "", {}) if state.force else \
+        _rain(snap, w, state.rain_measured_at)
     hm = lambda t: t.strftime("%H:%M") if t else "-"                    # noqa: E731
     checks = (
         (Wait.SOAK, bool(state.soak_until and now < state.soak_until),
@@ -678,7 +688,7 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
          {"pause_on": snap.pause_on, "last_on": last}),
         (Wait.HOLD, snap.hold_on, "no 'wait while on' entity on", "a 'wait while on' entity is on",
          {"hold_on": snap.hold_on}),
-        (Wait.RAIN, *_rain(snap, w, state.rain_measured_at)),
+        (Wait.RAIN, *rain),
         (Wait.WIND, windy, "10-min mean and gust under their limits (unknown = windy)",
          _wind_text(snap, w),
          {"wind_kmh": snap.wind_mean_kmh, "wind_limit_kmh": w.wind_mean_kmh,
@@ -942,7 +952,7 @@ def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str
     summary = Summary(state.night, dict(state.verdicts), dict(state.reasons), dict(state.delivered_l),
                       {k: v for k, v in state.owed_l.items() if v > 0}, dict(state.waits_min),
                       str(stopped) if stopped else None, state.dry_run, state.estimated, state.passes,
-                      dict(state.limits), trace)
+                      dict(state.limits), trace, state.force)
     done = dataclasses.replace(state, owed_l={}, watering=None, phase=Phase.DONE, trace=trace,
                                reason=str(stopped or ""), stopped=str(stopped) if stopped else None)
     acts: list[Action] = [Finished(summary)]

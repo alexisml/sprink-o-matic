@@ -12,7 +12,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from . import simulate
-from .core import rain, report
+from .core import budget, rain, report
+from .core import force as force_mod
 from .core import state as S
 from .core import tank as tank_mod
 from .core.messages import Join, Message
@@ -152,6 +153,53 @@ def _water_attrs(rt: Runtime, z) -> dict:
     return {"estimated": any(r.estimated for r in rt.state.runs if r.zone == z and r.real)}
 
 
+def _force_value(key: str) -> Callable[[Runtime, str | None], Any]:
+    def value(rt: Runtime, _z) -> float | None:
+        p = rt.force_plans.get(key)
+        return None if p is None else round(sum(p.summary.delivered_l.values()))
+    return value
+
+
+def _force_attrs(key: str) -> Callable[[Runtime, str | None], dict]:
+    """A force button's figures (F-233): what pressing it now would water, in all and per zone, the minutes,
+    the cost split between the month's money and the extra past it; whether a press would be refused now."""
+    kind, when = next((k, w) for k, w, b in force_mod.BUTTONS if b == key)
+
+    def attrs(rt: Runtime, _z) -> dict:
+        out: dict[str, Any] = {"kind": kind.value, "when": when.value, "refused": force_mod.refused(rt.state, when)}
+        f = force_mod.mark(rt.state)
+        if when is force_mod.When.TONIGHT:
+            out["pressed"] = f is not None and f.kind is kind
+            out["amount_mm"] = f.amount_mm if out["pressed"] else None
+        if (p := rt.force_plans.get(key)) is None:
+            return out
+        s, zones = p.summary, {}
+        for z in rt.settings.zones:
+            ps = [x for x in s.passes if x.zone == z.key]
+            got = s.delivered_l.get(z.key, 0.0)
+            zones[z.key] = {"litres": round(got), "mm": round(got / z.area_m2, 1) if z.area_m2 else None,
+                            "minutes": round(sum(x.minutes for x in ps)), "passes": len(ps),
+                            "budget_litres": round(p.budget_l.get(z.key, 0.0)),
+                            "extra_litres": round(p.extra_l.get(z.key, 0.0)), "why": s.verdicts.get(z.key)}
+        return out | {
+            "night": s.night.isoformat(), "start": p.start.isoformat(timespec="minutes") if p.start else None,
+            "as_of": p.at.isoformat(timespec="minutes"), "minutes": round(sum(x.minutes for x in s.passes)),
+            "cost": round(p.cost, 2), "budget_cost": round(p.budget_cost, 2), "extra_cost": round(p.extra_cost, 2),
+            "assumes": "calm, the tank as reckoned now", "zones": zones}
+    return attrs
+
+
+def _extra(rt: Runtime) -> list[tuple[dt.date, float, float]]:
+    return budget.extra_months(rt.state.runs, dt_util.now(rt.tz).date(), rt.settings)
+
+
+def _extra_attrs(rt: Runtime, _z) -> dict:
+    months = _extra(rt)
+    return {"month_start": months[0][0].isoformat(), "litres": round(months[0][2]),
+            "last_12_months": round(sum(c for _, c, _ in months), 2),
+            "last_12_months_litres": round(sum(v for *_, v in months))}
+
+
 SPECS: dict[str, Spec] = {
     "phase": Spec(lambda rt, z: rt.state.night.phase.value, lambda rt, z: {"reason": rt.state.night.reason},
                   device_class=SensorDeviceClass.ENUM, options=[p.value for p in Phase]),
@@ -172,6 +220,11 @@ SPECS: dict[str, Spec] = {
     "last_night": Spec(_last_night, _last_night_attrs),
     "window_start": Spec(_window_edge("start"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
     "window_end": Spec(_window_edge("end"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
+    # D-49, F-233: what forced nights cost past the month's money, this billing month; never in the ceilings
+    "extra_cost": Spec(lambda rt, z: round(_extra(rt)[0][1], 2), _extra_attrs, device_class=SensorDeviceClass.MONETARY,
+                       precision=0),
+    **{key: Spec(_force_value(key), _force_attrs(key), unit=UnitOfVolume.LITERS, precision=0)
+       for *_, key in force_mod.BUTTONS},
 }
 
 

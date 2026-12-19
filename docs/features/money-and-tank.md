@@ -12,7 +12,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - It plans to the ceiling less a safety margin.
   - When the 12-month total would pass its own ceiling (less the margin), then that becomes the month's limit.
   - What irrigation costs is only what it adds to the bill on top of the house's own use.
-- **Decided (D-49), not built:** what top-ups pay (F-231) is extra, kept apart: it is not counted in `month_cost`, `_year_cost` or the 12-month total, so it never uses the 12-month ceiling's room.
+- **Decided (D-49, D-56), built, not released:** what forced waterings (F-233) cost past the month's money is extra, kept apart in `sensor.sprink_o_matic_extra_cost`: it is not counted in `month_cost`, `_year_cost` or the 12-month total, so it never uses the 12-month ceiling's room. (D-49 was decided for the top-up, F-231, since dropped for Force full.)
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:**
   - `budget.summer`, `budget.winter`, `budget.year` (no default)
