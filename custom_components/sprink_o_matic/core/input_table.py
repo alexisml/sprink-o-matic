@@ -103,6 +103,28 @@ class Issue:
     entity: str
 
 
+def chosen(entities: dict) -> list[tuple[str, Input, str]]:
+    """Every entity chosen for an input of the table, in table order: (the input, "<zone>.<input>" for a
+    zone input; its row; the entity). An input that takes several gives one row each."""
+    groups = [("", GLOBAL, entities)] + [(f"{z}.", ZONE, e) for z, e in entities.get("zones", {}).items()]
+    out = []
+    for prefix, specs, given in groups:
+        for spec in specs:
+            v = given.get(spec.key)
+            out += [(prefix + spec.key, spec, e) for e in ([v] if isinstance(v, str) else v or ())]
+    return out
+
+
+NOT_INPUTS = frozenset({"zones", "notify"})       # the entity map's other parts: the zones, the safety message
+
+
+def unknown(entities: dict) -> list[str]:
+    """The names in the entity map that are no input of the table ("<zone>.<name>" in a zone): a misspelt one,
+    or a newer release's. Nothing reads them, so the entity chosen there would be missed without a word."""
+    return [k for k in entities if k not in _BY_KEY[False] and k not in NOT_INPUTS] + [
+        f"{z}.{k}" for z, given in entities.get("zones", {}).items() for k in given if k not in _BY_KEY[True]]
+
+
 def issues(entities: dict, present: set[str], with_statistics: set[str],
            no_hourly: frozenset[str] | set[str] = frozenset(), *,
            stateless: frozenset[str] | set[str] = frozenset(),
@@ -114,23 +136,15 @@ def issues(entities: dict, present: set[str], with_statistics: set[str],
     one (F-223). An entity known but without a state (`stateless`) has no statistics to check: a
     `disabled` one is said as such; any other is still loading and raises nothing yet."""
     out = []
-
-    def check(key: str, spec: Input, ids) -> None:
-        for e in [ids] if isinstance(ids, str) else ids or ():
-            if e not in present:
-                out.append(Issue("missing_entity", key, e))
-            elif e in disabled:
-                out.append(Issue("disabled_entity", key, e))
-            elif e in stateless:
-                continue
-            elif spec.statistic and e not in with_statistics:
-                out.append(Issue("no_statistics", key, e))
-            elif e in no_hourly:
-                out.append(Issue("no_hourly_forecast", key, e))
-
-    for spec in GLOBAL:
-        check(spec.key, spec, entities.get(spec.key))
-    for zone, zone_entities in entities.get("zones", {}).items():
-        for spec in ZONE:
-            check(f"{zone}.{spec.key}", spec, zone_entities.get(spec.key))
+    for key, spec, e in chosen(entities):
+        if e not in present:
+            out.append(Issue("missing_entity", key, e))
+        elif e in disabled:
+            out.append(Issue("disabled_entity", key, e))
+        elif e in stateless:
+            continue
+        elif spec.statistic and e not in with_statistics:
+            out.append(Issue("no_statistics", key, e))
+        elif e in no_hourly:
+            out.append(Issue("no_hourly_forecast", key, e))
     return out

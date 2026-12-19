@@ -10,8 +10,9 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sprink_o_matic.const import DOMAIN
+from custom_components.sprink_o_matic.core import codec
 from custom_components.sprink_o_matic.core import fields as F
-from custom_components.sprink_o_matic.core.model import Site
+from custom_components.sprink_o_matic.core.model import Settings, Site
 
 from .conftest import ENTITIES
 
@@ -291,6 +292,41 @@ async def test_a_save_stores_only_what_differs_from_the_defaults(hass: HomeAssis
     stored = hass.config_entries.async_get_entry(entry.entry_id).options["settings"]
     assert stored == F.minimal(options["settings"]) and "window" not in stored and "extreme" not in stored
     assert "kc" not in stored["zones"][0]
+
+
+async def test_saving_an_older_version_s_options_keeps_every_setting_in_use(hass: HomeAssistant, options):
+    """Options as 2026.12.0 stored them: every default written out, the window in its old keys. A save drops
+    the values equal to their defaults and the two old window keys; the settings in use stay the same."""
+    full = codec.dump(Settings.from_dict(options["settings"]))
+    full["window"] = {"start": "00:05:00", "latest_end": "07:00:00", "before_sunrise_min": 15}
+    options["settings"] = full
+    entry = await _setup(hass, options)
+    before = entry.runtime_data.settings
+    await _save_untouched_everywhere(hass, entry)
+    stored = entry.options["settings"]
+    assert "window" not in stored and "extreme" not in stored and "kc" not in stored["zones"][0]
+    assert entry.runtime_data.settings == before == Settings.from_dict(stored)
+
+    full["window"] |= {"latest_end": "06:30:00"}                     # a window of the owner's own is kept
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "settings": full})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    before = entry.runtime_data.settings
+    await _save_untouched_everywhere(hass, entry)
+    assert entry.options["settings"]["window"]["latest_end"] == "06:30:00"
+    assert entry.runtime_data.settings == before
+
+
+async def test_an_unknown_stored_setting_is_refused_never_dropped(hass: HomeAssistant, options):
+    """One a newer release stored, or a typo: the entry doesn't load, and what is stored stays as it was."""
+    options["settings"]["waits"]["from_the_future"] = 3
+    kept = F.copy(options["settings"])
+    entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is config_entries.ConfigEntryState.SETUP_ERROR
+    with pytest.raises(ValueError, match="from_the_future"):
+        await hass.config_entries.options.async_init(entry.entry_id)
+    assert entry.options["settings"] == kept
 
 
 async def test_a_zone_tonight_still_owes_cant_be_removed(hass: HomeAssistant, world, options):

@@ -1,11 +1,15 @@
 """F-224 (Q-45): repair issues name an input whose entity is gone or keeps no statistics."""
 import datetime as dt
+from unittest.mock import patch
 
+import pytest
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
+from custom_components.sprink_o_matic import runtime
 from custom_components.sprink_o_matic.const import DOMAIN
+from custom_components.sprink_o_matic.core import input_table
 
 from .harness import HOURLY, World
 
@@ -99,3 +103,76 @@ async def test_repairs_are_checked_again_a_few_minutes_after_start(hass, world: 
     hass.states.async_set("sensor.late", "50", {"state_class": "measurement"})
     await world.minutes(6)
     assert ("missing_entity", "sensor.late") not in raised(hass)
+
+
+PROBES = ["sensor.probe_a", "sensor.probe_b"]
+
+
+async def test_probes_added_in_the_form_raise_no_repair(hass, world: World, options):
+    """Two probes picked in a zone's inputs, both with a state: the reload after saving finds them."""
+    await world.install(options)
+    for e in PROBES:
+        hass.states.async_set(e, "30", {"unit_of_measurement": "%"})
+    flow = hass.config_entries.options
+    r = await flow.async_init(world.entry.entry_id)
+    r = await flow.async_configure(r["flow_id"], {"next_step_id": "zones"})
+    r = await flow.async_configure(r["flow_id"], {"zone": "lawn", "action": "edit"})
+    r = await flow.async_configure(r["flow_id"], {k.schema: k.description["suggested_value"] for k in
+                                                  r["data_schema"].schema if k.description})
+    assert r["step_id"] == "zone"
+    r = await flow.async_configure(r["flow_id"], options["entities"]["zones"]["lawn"] | {"probes": PROBES})
+    await flow.async_configure(r["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done()
+    rt = world.entry.runtime_data
+    assert rt.entities["zones"]["lawn"]["probes"] == PROBES and set(rt.probes.all) == set(PROBES)
+    assert not {e for _, e in raised(hass)} & set(PROBES)
+
+
+async def test_a_missing_probe_raises_a_repair_that_clears_when_it_appears(hass, world: World, options):
+    options["entities"]["zones"]["lawn"]["probes"] = PROBES
+    world.sensors[PROBES[0]] = "30"
+    await world.install(options)
+    assert {i for i in raised(hass) if i[1] in PROBES} == {("missing_entity", PROBES[1])}      # only the one gone
+    world.sensors[PROBES[1]] = "30"
+    await world.until(dt.time(0, 13))                                                          # the hourly check
+    assert not {e for _, e in raised(hass)} & set(PROBES)
+
+
+@pytest.mark.parametrize(("zone", "spec"), [
+    pytest.param(zone, spec, id=f"{'zone' if zone else 'global'}-{spec.key}")
+    for zone, specs in ((False, input_table.GLOBAL), (True, input_table.ZONE)) for spec in specs])
+async def test_every_input_s_repair_follows_its_entity(hass, world: World, options, zone, spec):
+    """Each input of the table, a list one with two entities: missing is raised, there is not."""
+    await world.install(options)
+    ids = [f"{spec.domains[0]}.late_{n}" for n in range(2 if spec.multiple else 1)]
+    at = world.rt.entities["zones"]["lawn"] if zone else world.rt.entities
+    at[spec.key] = ids if spec.multiple else ids[0]
+
+    def missing() -> set[str]:
+        world.rt.check_repairs()
+        return {e for kind, e in raised(hass) if kind == "missing_entity" and e in ids}
+
+    assert missing() == set(ids)
+    for n, e in enumerate(ids, 1):
+        hass.states.async_set(e, "1")
+        assert missing() == set(ids[n:])
+    for e in ids:
+        hass.states.async_remove(e)
+    assert missing() == set(ids)
+
+
+async def test_an_unknown_input_name_is_warned_about_at_load(hass, world: World, options):
+    """Nothing reads it and no repair can name it, so a misspelt optional input would be silent."""
+    options["entities"] |= {"rainning": "binary_sensor.rain"}
+    options["entities"]["zones"]["lawn"]["probe"] = "sensor.probe_a"
+    with patch.object(runtime._LOGGER, "warning") as warned:
+        await world.install(options)
+    (names,) = [c.args[1] for c in warned.call_args_list if "unknown input names" in c.args[0]]
+    assert names == "rainning, lawn.probe"
+    entities = options["entities"] | {"zones": {k: {"valve": z["valve"]} for k, z in
+                                                options["entities"]["zones"].items()}}
+    del entities["rainning"]
+    hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "entities": entities})
+    with patch.object(runtime._LOGGER, "warning") as warned:
+        assert await hass.config_entries.async_reload(world.entry.entry_id)
+    assert not any("unknown input names" in c.args[0] for c in warned.call_args_list)     # all known: nothing said
