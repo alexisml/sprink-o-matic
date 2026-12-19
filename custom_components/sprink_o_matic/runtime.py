@@ -92,6 +92,7 @@ class Runtime:
         self._alert: Message | None = None      # the alert last announced (D-51)
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
         self.force_plans: dict[str, S.Plan] = {}   # F-233: what each force button would water, by its key
+        self._force_dryness: dict[str, float] | None = None      # the dryness those were reckoned from
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -398,13 +399,21 @@ class Runtime:
         and before tonight or the plan is decided (no rows: the value now)."""
         if not self.probes.zones:
             return
-        readings = self.probes.readings(now)
-        new, learned = S.probes(self.state, self.settings, readings, now,
-                                rain=[(r.start, r.rain_mm) for r in rows or ()], learn=rows is not None)
+        new, learned, readings = self._probes_read(now, rows)
         for m in learned:
             self.log(m)
         self.dryness = S.dryness(new, self.settings, readings, now)
         self.update(new, now=bool(learned))
+
+    def _probes_read(self, now: dt.datetime, rows: list[S.Hour] | None = None
+                     ) -> tuple[S.State, list[Message], dict[str, list]]:
+        """The state with the probes as they read now; nothing is stored. The one read of them: a night, a
+        press and the figures for a press take the same value from it (F-233)."""
+        if not self.probes.zones:
+            return self.state, [], {}
+        readings = self.probes.readings(now)
+        return *S.probes(self.state, self.settings, readings, now,
+                         rain=[(r.start, r.rain_mm) for r in rows or ()], learn=rows is not None), readings
 
     async def _record_forecast(self, this_hour: dt.datetime) -> None:
         """Rain from the forecast (F-223): keep its figure for this hour and the next, so one missed hour
@@ -426,6 +435,7 @@ class Runtime:
         self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
         self._announce(self._alert_events())            # an alert from an input, not from the state (D-51)
         self._guard()
+        self._follow_dryness()
         state = S.tank_minute(self.state, self.settings, now)
         if self._beginning is None and (due := S.night_due(state, self.settings, now, self.tz, self.sun)):
             self.update(state)                          # a start missed (a restart inside the window): late
@@ -528,30 +538,58 @@ class Runtime:
     async def async_refresh_force(self) -> None:
         """The four force buttons' figures (F-233): what each would water if pressed now, "now" from now and
         "tonight" at the next night's window, by the same plan a night makes. Kept current with the plan."""
+        self._force_dryness = self._dryness_now()
         try:
-            now = dt_util.now(self.tz)
-            windows = {force_mod.When.NOW: S.now_window(self.state, self.settings, now, self.tz, self.sun),
-                       force_mod.When.TONIGHT: S.next_night(now, self.settings, self.tz, self.sun, self.state)}
-            outlooks = {k: await self.async_outlook(w.start or now, now) for k, w in windows.items()}
-            plans = {key: S.plan(self.state, self.settings, now, windows[when], outlooks[when], tz=self.tz,
-                                 force=force_mod.Force(kind)) for kind, when, key in force_mod.BUTTONS}
+            plans = await self.async_force_plans(force_mod.asked(self.state))
         except Exception:                                    # noqa: BLE001 - the figures must not stop the rest
             _LOGGER.exception("the force figures failed; they are tried again next hour")
             return
         self.force_plans = plans
         async_dispatcher_send(self.hass, self.signal)
 
+    def _dryness_now(self) -> dict[str, float]:
+        """Each zone's dryness as a press now would use it, the probes read now."""
+        return S.used_all(self._probes_read(dt_util.utcnow())[0], self.settings)
+
+    @callback
+    def _follow_dryness(self) -> None:
+        """Every minute: the force figures are worked out again if the dryness they were reckoned from moved.
+        Compared, not listened for: a probe's value is its last hour's median, so it also moves as readings
+        age, its battery goes low or it falls silent, and the balance moves at a watering by hand."""
+        if self._force_dryness is not None and self._dryness_now() != self._force_dryness:
+            self.hass.async_create_task(self.async_refresh_force())
+
+    async def async_force_plans(self, asked: dict[str, tuple[force_mod.Force, force_mod.When]]
+                                ) -> dict[str, S.Plan]:
+        """What each force asked for would water, if pressed now; nothing is pressed, and nothing stored. The
+        probes are read as the press itself reads them."""
+        now = dt_util.now(self.tz)
+        windows = {when: S.now_window(self.state, self.settings, now, self.tz, self.sun)
+                   if when is force_mod.When.NOW else S.next_night(now, self.settings, self.tz, self.sun, self.state)
+                   for when in {w for _, w in asked.values()}}
+        outlooks = {k: await self.async_outlook(w.start or now, now) for k, w in windows.items()}
+        state = self._probes_read(dt_util.utcnow())[0]
+        return {key: S.plan(state, self.settings, now, windows[when], outlooks[when], tz=self.tz, force=force)
+                for key, (force, when) in asked.items()}
+
+    def force_refused(self, when: force_mod.When) -> str | None:
+        """Why a press is refused now, or None; a night being begun counts as under way."""
+        return force_mod.refused(self.state, when) or (
+            "night_under_way" if when is force_mod.When.NOW and self._beginning is not None else None)
+
+    async def async_force_figures(self, kind: force_mod.Kind, when: force_mod.When,
+                                  amount_mm: float | None = None) -> dict:
+        """What `async_force` with the same arguments would water and cost, pressed now. Nothing is pressed."""
+        plan = (await self.async_force_plans({"it": (_force(kind, amount_mm), when)}))["it"]
+        return {"kind": kind.value, "when": when.value, "amount_mm": amount_mm, "refused": self.force_refused(when),
+                "litres": round(sum(plan.summary.delivered_l.values()))} | report.force_rows(self.settings, plan)
+
     async def async_force(self, kind: force_mod.Kind, when: force_mod.When, amount_mm: float | None = None) -> None:
         """A force press (F-233), from a button or the action. Refused in Off, and 'now' while a night is under
         way (or being begun). 'Now' begins a forced night at once: its first step comes at the next minute's.
         'Tonight' marks the next night not begun; a later press replaces it."""
-        try:
-            force = force_mod.Force(kind, amount_mm)
-        except ValueError as err:
-            raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key="force_amount") from err
-        why = force_mod.refused(self.state, when) or (
-            "night_under_way" if when is force_mod.When.NOW and self._beginning is not None else None)
-        if why:
+        force = _force(kind, amount_mm)
+        if why := self.force_refused(when):
             raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
         now = dt_util.now(self.tz)
         said = Message("force.kind." + ("amount" if amount_mm is not None else str(kind)),
@@ -564,8 +602,7 @@ class Runtime:
             w = S.now_window(self.state, self.settings, now, self.tz, self.sun)
             self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(now, now)
-            if why := force_mod.refused(self.state, when) or (    # the regular night may have begun meanwhile
-                    "night_under_way" if self._beginning is not None else None):
+            if why := self.force_refused(when):             # the regular night may have begun meanwhile
                 raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
             new = S.begin_forced(self.state, self.settings, w, outlook, force, tz=self.tz)
             self.log(Message("force.pressed_now", {"force": said, "end": f"{w.end.astimezone(self.tz):%H:%M}"}))
@@ -681,6 +718,7 @@ class Runtime:
         self._probes_step(dt_util.utcnow())
         async_dispatcher_send(self.hass, self.signal)
         await self.async_refresh_plan()
+        await self.async_refresh_force()
 
     @callback
     def _settle_block_max(self, final: bool = False) -> bool:
@@ -702,6 +740,14 @@ class Runtime:
         self._block_max_pending = False
         self.hass.async_create_task(self.async_refresh_plan())
         return True
+
+
+def _force(kind: force_mod.Kind, amount_mm: float | None) -> force_mod.Force:
+    """What is asked for; an amount without Force full, or not above 0, is refused in words."""
+    try:
+        return force_mod.Force(kind, amount_mm)
+    except ValueError as err:
+        raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key="force_amount") from err
 
 
 def _load_table(language: str) -> dict[str, str]:

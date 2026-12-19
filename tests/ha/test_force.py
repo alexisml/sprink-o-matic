@@ -5,6 +5,7 @@ import dataclasses
 import datetime as dt
 
 import pytest
+import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
@@ -148,6 +149,77 @@ async def test_an_amount_waters_that_much_capped_at_the_maximum_dose(hass: HomeA
     await force(hass, world, "now", full=True, amount=40.0)          # the night already had 4 of its 10 mm
     s = await forced_night(world)
     assert s.delivered_l["lawn"] == pytest.approx(6.0 * 300, rel=0.1)
+
+
+async def figures(hass: HomeAssistant, world: World, when: str, **data) -> dict:
+    return await hass.services.async_call(DOMAIN, "force_figures", {
+        "config_entry_id": world.entry.entry_id, "when": when, **data}, blocking=True, return_response=True)
+
+
+async def test_the_figures_for_an_amount_are_what_the_press_then_waters(hass: HomeAssistant, world: World, options):
+    """With no zone short, the button's sensor says nothing: an amount still waters, and its figures say it."""
+    await world.install(options, at=DAY)
+    dry(world, lawn=0.0, verge=0.0)
+    await world.rt.async_refresh_force()
+    assert float(hass.states.get(SENSOR("force_full_now")).state) == 0
+    before, seen, log = world.rt.state, hass.states.get(SENSOR("force_full_now")), len(world.log)
+    told = await figures(hass, world, "now", full=True, amount_mm=5)
+    assert told["litres"] == pytest.approx(5 * (300 + 200), rel=0.1) and told["cost"] > 0
+    assert (told["kind"], told["when"], told["amount_mm"], told["refused"]) == ("full", "now", 5, None)
+    assert world.rt.state is before and hass.states.get(SENSOR("force_full_now")) is seen     # nothing pressed
+    assert len(world.log) == log and not world.driven
+    await force(hass, world, "now", full=True, amount=5)
+    s = await forced_night(world)
+    for z in ("lawn", "verge"):
+        assert s.delivered_l[z] == pytest.approx(told["zones"][z]["litres"], abs=1)
+    capped = await figures(hass, world, "now", full=True, amount_mm=40)           # 5 of the night's 10 mm are left
+    assert [z["mm"] for z in capped["zones"].values()] == [pytest.approx(5.0, abs=0.3)] * 2
+
+
+async def test_the_figures_without_an_amount_are_the_sensors(hass: HomeAssistant, world: World, options):
+    await world.install(options, at=DAY)
+    await world.rt.async_refresh_force()
+    for kind, when, key in force_mod.BUTTONS:
+        told = await figures(hass, world, when.value, full=kind is force_mod.Kind.FULL)
+        assert told["litres"] == float(hass.states.get(SENSOR(key)).state) and told["amount_mm"] is None
+        a = world.attrs(SENSOR(key))
+        shared = (set(a) & set(told)) - {"amount_mm"}                       # only the tonight sensors carry it
+        assert {"minutes", "cost", "budget_cost", "extra_cost", "zones", "night", "start", "refused"} <= shared
+        assert {k: told[k] for k in shared} == {k: a[k] for k in shared}
+
+
+async def test_the_figures_take_what_the_press_takes_and_say_when_it_is_refused(hass: HomeAssistant, world: World,
+                                                                                options):
+    await world.install(options, at=DAY)
+    with pytest.raises(ServiceValidationError, match="Force full only"):
+        await figures(hass, world, "now", amount_mm=4)
+    with pytest.raises(vol.Invalid):
+        await figures(hass, world, "now", full=True, amount_mm=0)
+    await force(hass, world, "now", full=True)
+    assert (await figures(hass, world, "now", full=True, amount_mm=4))["refused"] == "night_under_way"
+    assert (await figures(hass, world, "tonight", full=True, amount_mm=4))["refused"] is None
+    await world.select("select.sprink_o_matic_mode", "off")
+    assert (await figures(hass, world, "tonight", full=True, amount_mm=4))["refused"] == "off"
+
+
+async def test_tonight_set_with_an_amount_shows_that_amounts_figures(hass: HomeAssistant, world: World, options):
+    await world.install(options, at=EVENING)
+    dry(world, lawn=0.0, verge=0.0)
+    told = await figures(hass, world, "tonight", full=True, amount_mm=5)
+    await force(hass, world, "tonight", full=True, amount=5)
+    s, a = hass.states.get(SENSOR("force_full_tonight")), world.attrs(SENSOR("force_full_tonight"))
+    assert a["pressed"] is True and a["amount_mm"] == 5
+    assert float(s.state) == told["litres"] > 2000 and a["cost"] == told["cost"] > 0 and a["zones"] == told["zones"]
+    for other in ("force_now", "force_tonight", "force_full_now"):              # the other buttons': their own press
+        assert float(hass.states.get(SENSOR(other)).state) == 0, other
+    plain = await figures(hass, world, "tonight", full=True)                     # a new press would replace it
+    assert plain["litres"] == 0
+    await hass.services.async_call(DOMAIN, "cancel_force", {"config_entry_id": world.entry.entry_id}, blocking=True)
+    await hass.async_block_till_done()
+    assert float(hass.states.get(SENSOR("force_full_tonight")).state) == 0
+    await force(hass, world, "tonight", full=True, amount=5)
+    await world.until(NIGHT_OVER)
+    assert world.rt.state.nights[-1].delivered_l["lawn"] == pytest.approx(told["zones"]["lawn"]["litres"], rel=0.05)
 
 
 async def test_now_while_a_night_is_under_way_is_refused_and_pressing_twice_is_too(hass: HomeAssistant,

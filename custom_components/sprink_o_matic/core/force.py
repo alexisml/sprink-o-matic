@@ -41,6 +41,9 @@ BUTTONS: tuple[tuple[Kind, When, str], ...] = (
 )
 
 
+AMOUNT_MAX_MM = 100.0                   # an amount's limit: the largest maximum dose a zone may be set to
+
+
 @dataclass(frozen=True)
 class Force:
     kind: Kind
@@ -80,6 +83,14 @@ def mark(state) -> Force | None:
     becomes a real watering in Live, nor a Live press a simulation; a mark of another mode counts as none."""
     f = state.forced
     return f if f is not None and f.mode in (None, state.mode) else None
+
+
+def asked(state) -> dict[str, tuple[Force, When]]:
+    """What each button's sensor gives the figures of, by its key: the button's press. For a kind set for
+    tonight with an amount, that amount: what is set, not what a new press without one would change it to."""
+    f = mark(state)
+    return {key: (Force(kind, f.amount_mm if f and when is When.TONIGHT and f.kind is kind else None), when)
+            for kind, when, key in BUTTONS}
 
 
 def dropped(state, mode: Mode) -> Force | None:

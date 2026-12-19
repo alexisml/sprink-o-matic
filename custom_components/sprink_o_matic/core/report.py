@@ -64,6 +64,23 @@ def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
     return rows
 
 
+def force_rows(settings: Settings, p: Plan) -> dict:
+    """What a force press would do (F-233), from its plan: the minutes, the cost split between the month's
+    money and the extra past it, and each zone's share."""
+    s, zones = p.summary, {}
+    for z in settings.zones:
+        ps = [x for x in s.passes if x.zone == z.key]
+        got = s.delivered_l.get(z.key, 0.0)
+        zones[z.key] = {"litres": round(got), "mm": round(got / z.area_m2, 1) if z.area_m2 else None,
+                        "minutes": round(sum(x.minutes for x in ps)), "passes": len(ps),
+                        "budget_litres": round(p.budget_l.get(z.key, 0.0)),
+                        "extra_litres": round(p.extra_l.get(z.key, 0.0)), "why": s.verdicts.get(z.key)}
+    return {"night": s.night.isoformat(), "start": p.start.isoformat(timespec="minutes") if p.start else None,
+            "as_of": p.at.isoformat(timespec="minutes"), "minutes": round(sum(x.minutes for x in s.passes)),
+            "cost": round(p.cost, 2), "budget_cost": round(p.budget_cost, 2), "extra_cost": round(p.extra_cost, 2),
+            "assumes": "calm, the tank as reckoned now", "zones": zones}
+
+
 def plan(settings: Settings, p: Plan, *, off: bool) -> Message:
     """'Plan for tonight (as of 21:12): Lawn 70 min in 5 passes, 00:05-02:12,
     2800 L, ~$ 103 · Verge: not needed (9.9 of 10 mm)'. In Off it says so."""

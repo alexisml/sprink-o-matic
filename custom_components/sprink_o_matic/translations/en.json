@@ -1000,6 +1000,28 @@
         }
       }
     },
+    "force_figures": {
+      "name": "Force irrigate: what it would do",
+      "description": "Answers with the litres, minutes and cost that Force irrigate with the same choices would give now, in all and per zone, and whether it would be refused. It waters nothing and sets nothing.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Installation",
+          "description": "Which Sprink-O-Matic."
+        },
+        "when": {
+          "name": "When",
+          "description": "Now, or at tonight's window."
+        },
+        "full": {
+          "name": "Full",
+          "description": "Force full: every zone short by any amount gets what it is short (the minimum dose doesn't hold it back)."
+        },
+        "amount_mm": {
+          "name": "Amount",
+          "description": "Force full only: water this much in each zone instead, at most its maximum dose for the night."
+        }
+      }
+    },
     "cancel_force": {
       "name": "Cancel force tonight",
       "description": "Takes back a force pressed for tonight, before its night begins.",
