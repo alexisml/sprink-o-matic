@@ -178,6 +178,39 @@ EN: dict[str, str] = {
     "sim.note.ledger_dry_run": ("The integration was in dry run in this period: beside the replay is what a dry run "
         "booked, not water used."),
     "sim.note.ledger_mixed": "In this period the integration watered on some days and ran a dry run on others.",
+    # the panel (F-232): what its buttons say and ask, and short states
+    "panel.off": "Off: no night runs. This is what tonight would be.",
+    "panel.limit.12_months": "the last 12 months' limit holds this month's down",
+    "panel.doing.dry_run": "Dry run, no valve opens: {zone} would water {minutes} min, until {end}.",
+    "panel.confirm.cut_dry_run": "End tonight's dry run now? Nothing more is simulated tonight.",
+    "panel.confirm.ends_dry_night": " The dry-run night under way ends.",
+    "panel.skip": "Skip tonight",
+    "panel.unskip": "Don't skip",
+    "panel.pause": "Pause",
+    "panel.resume": "Resume",
+    "panel.cancel_force": "Take it back",
+    "panel.confirm.cut": "End tonight's watering now? Nothing more is watered tonight.",
+    "panel.confirm.tank_full": "Set the tank's estimate to full ({litres} L)? Only when you have seen it full.",
+    "panel.confirm.mode.off": "Change to {mode}? No night runs until you change it back.{ends}{forced}",
+    "panel.confirm.mode.dry_run": "Change to {mode}? Nights run on paper only: no valve opens.{ends}{forced}",
+    "panel.confirm.mode.live": ("Change to {mode}? From then on Sprink-O-Matic opens the valves by "
+        "itself.{ends}{forced}"),
+    "panel.confirm.ends_night": " The watering under way ends.",
+    "panel.confirm.drops_force": " The forced watering set for tonight is dropped.",
+    "panel.confirm.care": "Change budget care to {care}?",
+    "panel.confirm.care_yolo": "Change budget care to {care}? Money stops being a limit.",
+    "panel.confirm.cancel_force": "Take back the forced watering set for tonight?",
+    "panel.refused.read_only": "Your user may look, but not change anything.",
+    "panel.refused.no_entity": "Its entity is disabled or gone in Home Assistant.",
+    "panel.valve.closing": "its valve is being switched off",
+    "panel.valve.left_open": "its valve is still on",
+    "panel.probe.used": "used",
+    "panel.probe.learning": "used; still learning its soaked and dry readings",
+    "panel.probe.no_reading": "no reading",
+    "panel.probe.stale": "its last reading is too old",
+    "panel.probe.stuck": "its reading never moves",
+    "panel.probe.spike": "its reading jumped",
+    "panel.probe.battery": "its battery is low",
 }
 
 
@@ -195,15 +228,31 @@ class Join:
     sep: str = "list"
 
 
+@dataclass(frozen=True)
+class Name:
+    """A name the integration's own translations have (translations/<lang>.json), by its path there: an
+    entity's name or state, an error. The Home Assistant layer puts them in the table (words.py), so such a
+    word is written in one place."""
+
+    path: str
+
+
 def render(msg: Any, table: dict[str, str] | None = None) -> str:
     """Text of a message in a template table (English by default)."""
     table = table or EN
+    if isinstance(msg, Name):
+        return table.get(msg.path, msg.path)
     if isinstance(msg, Message):
         params = {k: render(v, table) for k, v in msg.params.items()}
         return table.get(msg.key, EN[msg.key]).format(**params)
     if isinstance(msg, Join):
         return table.get(msg.sep, EN[msg.sep]).join(render(x, table) for x in msg.items)
     return str(msg)
+
+
+def choose(tables: dict[str, dict[str, str]], language: str) -> dict[str, str]:
+    """The table for a language among `tables` (by file name): es-419 -> es-419, else es; English otherwise."""
+    return next((tables[n] for n in (language, language.split("-")[0]) if n in tables), EN)
 
 
 def suffix_estimated(estimated: bool) -> Message | str:

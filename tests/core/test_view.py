@@ -1,18 +1,20 @@
-"""The panel's data (D-45): the simple view for every user, the debug view for administrators.
+"""The panel's data (D-45): the everyday view for every user, the debug view for administrators.
 
 The recorded fixtures in tests/fixtures/panel are made here, so the frontend's tests use data the backend
 really gives: set UPDATE_PANEL_FIXTURES=1 to write them again after a deliberate change."""
 import dataclasses
 import datetime as dt
+import hashlib
 import json
 import os
 import pathlib
 
 import pytest
-from sprink_o_matic.core import codec, messages, view
+from sprink_o_matic.core import alerts, codec, dryness, force, guard, messages, rain, report, view
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import Join, Message
-from sprink_o_matic.core.model import Mode
+from sprink_o_matic.core.model import Care, Mode
+from sprink_o_matic.core.night import NightWindow, Phase, Watering
 
 from tests.core.test_sim import FIRST, TZ, run
 from tests.core.test_sim import settings as _sim_settings  # noqa: F401 - the fixture
@@ -33,6 +35,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
+SHAPE = (2, "be42d40b3d33")                    # the shape's version, and a digest of its keys
 settings = _sim_settings
 
 
@@ -43,34 +46,381 @@ def after(settings):
     return res.state, dt.datetime.combine(FIRST + dt.timedelta(days=2), dt.time(20), TZ)
 
 
+def _flat(d: dict, path: str = "") -> dict[str, str]:
+    return {k: v for key, x in d.items() for k, v in (
+        _flat(x, f"{path}{key}.") if isinstance(x, dict) else {path + key: x}).items()}
+
+
 def _table(lang):
-    if lang == "en":
-        return None
-    return json.loads((ROOT / "messages" / f"{lang}.json").read_text())
+    """The table words.py makes: the sentences, and the translations' names and errors under their path."""
+    said = messages.EN if lang == "en" else json.loads((ROOT / "messages" / f"{lang}.json").read_text())
+    named = json.loads((ROOT / "translations" / f"{lang}.json").read_text())
+    return said | _flat({k: named[k] for k in ("entity", "exceptions")})
 
 
-def test_simple_has_every_zone_in_order_and_what_each_needs(settings, after):
+IDS = {"mode": "select.sprink_o_matic_mode", "budget_care": "select.sprink_o_matic_budget_care",
+       "cut": "button.sprink_o_matic_cut", "tank_full": "button.sprink_o_matic_tank_full",
+       "zone_skip_tonight.lawn": "switch.sprink_o_matic_zone_skip_tonight_lawn",
+       "zone_skip_tonight.verge": "switch.sprink_o_matic_zone_skip_tonight_verge",
+       "zone_paused.lawn": "switch.sprink_o_matic_zone_paused_lawn",
+       "zone_paused.verge": "switch.sprink_o_matic_zone_paused_verge"}
+
+
+def _outlook():
+    return S.Outlook(forecast_rain_mm=0.0, soil={"lawn": None, "verge": None}, rain_source=rain.Source.GAUGE)
+
+
+def _window(now):
+    night = now.date() + dt.timedelta(days=1)
+    return NightWindow(night, dt.datetime.combine(night, dt.time(0, 5), TZ), dt.datetime.combine(
+        night, dt.time(6, 30), TZ))
+
+
+def _now(now):
+    return NightWindow(now.date(), now, _window(now).start)
+
+
+def _read(settings, state, now, **kw):
+    plans = {} if state.mode is Mode.OFF else {
+        key: S.plan(state, settings, now, _now(now) if when is force.When.NOW else _window(now), _outlook(), tz=TZ,
+                    force=asked) for key, (asked, when) in force.asked(state).items()}
+    return view.Read(**{"entry_id": "entry", "admin": True, "ids": IDS, "window": _window(now), "force": plans,
+                        "refused": {w: r for w in force.When if (r := force.refused(state, w))}} | kw)
+
+
+def _everyday(settings, state, now, **kw):
+    return view.everyday(settings, state, now, _read(settings, state, now, **kw))
+
+
+def _planned(settings, state, now, window=None):
+    return dataclasses.replace(state, plan=S.plan(state, settings, now, window or _window(now), _outlook(), tz=TZ))
+
+
+def _begun(state, settings, now, **night):
+    """The night under way, its first pass running."""
+    w = _window(now)
+    st, _ = S.begin_night(state, settings, w.night, w.end, _outlook(), window=w, tz=TZ)
+    at = w.start + dt.timedelta(minutes=5)
+    zone = settings.zones[0]
+    return dataclasses.replace(st, night=dataclasses.replace(st.night, **{
+        "phase": Phase.WATERING, "reason": zone.key,
+        "watering": Watering(zone.key, zone.valve, at, 14, 10.0)} | night)), at + dt.timedelta(minutes=3)
+
+
+def _probed(settings, now):
+    """One probe in use, one still learning, one silent."""
+    P = dryness.Probe
+    return {"lawn": dryness.Dryness(12.0, 9.0, 0.5, 0.5, 10.5, (
+        P("sensor.probe_a", 31.0, 4.0, 9.0, 38.0, 18.0, dryness.Status.USED),
+        P("sensor.probe_b", 27.5, 6.0, 9.4, 38.0, None, dryness.Status.LEARNING),
+        P("sensor.probe_c", None, None, None, None, None, dryness.Status.NO_READING)))}
+
+
+def scenes(settings, after) -> dict:
+    """What the page's own tests draw: each a moment a person may open it at."""
     state, now = after
-    v = view.simple(settings, state, now)
+    dry = dataclasses.replace(state, mode=Mode.DRY_RUN)
+    plan = _planned(settings, dry, now)
+    live = dataclasses.replace(dry, mode=Mode.LIVE)
+    watering, at = _begun(live, settings, now)
+    on_paper, _ = _begun(dry, settings, now)
+    waiting, _ = _begun(live, settings, now, phase=Phase.WAITING, reason="wind", watering=None)
+    stopped, _ = _begun(live, settings, now, phase=Phase.DONE, stopped="valve_did_not_open", watering=None,
+                        reason="valve_did_not_open")
+    held = dataclasses.replace(stopped, ours={"lawn": guard.Ours(
+        1, at, seen_on=True, closing_since=at, left_open=True, entity="switch.valve_1")})
+    closing = dataclasses.replace(held, ours={"lawn": dataclasses.replace(held.ours["lawn"], left_open=False)})
+    open_now = dataclasses.replace(watering, ours={"lawn": guard.Ours(1, at, seen_on=True, entity="switch.valve_1")})
+    none = dataclasses.replace(_window(now), end=_window(now).start - dt.timedelta(hours=1))
+    poor = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, summer=60.0))
+    forced = force.press_tonight(plan, force.Force(force.Kind.FULL, 4.0), _window(now).night)
+    probes = dataclasses.replace(plan, probe_now={"lawn": 9.0})
+    fresh = S.new(settings, now)
+    spent = dataclasses.replace(plan, care=Care.YOLO, paused=frozenset({"verge"}), skip=frozenset({"lawn"}))
+    alert = alerts.current(held, settings)
+    watered = dataclasses.replace(spent, nights=tuple(n for n in state.nights if sum(n.delivered_l.values())))
+    tonight = _window(now)                     # a night under way keeps its own window
+    E = _everyday
+    return {
+        "planned": E(settings, plan, now),
+        "user": E(settings, plan, now, admin=False),
+        "read_only": E(settings, _planned(settings, forced, now), now, admin=False, acts=False,
+                       denied=frozenset(IDS.values())),
+        "watering": E(settings, open_now, at, window=tonight),
+        "dry_run": E(settings, on_paper, at, window=tonight),
+        "closing": E(settings, closing, at, window=tonight),
+        "no_window": E(settings, _planned(settings, dry, now, none), now, window=none),
+        "over_budget": E(poor, _planned(poor, dry, now), now),
+        "waiting": E(settings, waiting, at, window=tonight),
+        "alert": E(settings, held, at, window=tonight, alert=alert),
+        "forced": E(settings, _planned(settings, forced, now), now),
+        "probes": E(settings, probes, now, dryness=_probed(settings, now), names={"sensor.probe_a": "Probe A"}),
+        "paused": E(settings, _planned(settings, watered, now), now),
+        "off": E(settings, _planned(settings, dataclasses.replace(state, mode=Mode.OFF), now), now),
+        "fresh": E(settings, fresh, now),
+    }
+
+
+def actions(obj) -> list[dict]:
+    """Every press in a view, wherever it is."""
+    if isinstance(obj, dict):
+        own = [obj] if "call" in obj else []
+        return own + [a for v in obj.values() for a in actions(v)]
+    return [a for v in obj for a in actions(v)] if isinstance(obj, list) else []
+
+
+def test_each_zone_in_order_with_what_it_needs(settings, after):
+    state, now = after
+    v = _everyday(settings, state, now)
     assert [z["key"] for z in v["zones"]] == ["lawn", "verge"]
     lawn = v["zones"][0]
     assert lawn["name"] == "Lawn" and lawn["deficit_mm"] == round(state.deficits["lawn"], 1)
     assert lawn["due_mm"] == 9 and lawn["paused"] is False and lawn["skipped"] is False
-    assert lawn["water_l"] == round(state.water_l.get("lawn", 0.0))
-    assert v["mode"] == state.mode.value and v["last_night"]["night"] == state.nights[-1].night.isoformat()
-    assert v["money"]["spent"] == round(S.money(state, settings, now.date()).spent, 2)
+    assert lawn["fraction"] == 1.0 and lawn["water_l"] == round(state.water_l.get("lawn", 0.0))
+    assert v["mode"]["value"] == state.mode.value and v["last_night"]["night"] == state.nights[-1].night.isoformat()
+    assert v["money"]["spent"] == messages.money(S.money(state, settings, now.date()).spent)
     assert v["tank"]["capacity_l"] == 2000 and v["alert"] is None
 
 
 def test_tonight_is_the_plan_until_the_night_begins_then_the_night(settings, after):
+    got = scenes(settings, after)
+    plan, night = got["planned"]["tonight"], got["watering"]["tonight"]
+    assert plan["plan"] and not plan["under_way"] and plan["cut"] is None and plan["doing"] is None
+    zone = got["planned"]["zones"][0]["tonight"]
+    assert zone["why"] == "water" and zone["litres"] > 0 and zone["start"] < zone["end"]
+    assert night["under_way"] and not night["plan"] and night["cut"]["confirm"] and night["cost"] is None
+    assert messages.render(night["doing"]) == "Lawn: watering 14 min, until 00:24."
+    assert messages.render(got["waiting"]["tonight"]["doing"]) == "wind"
+    assert messages.render(got["off"]["tonight"]["doing"]).startswith("Off: no night runs.")
+    assert got["alert"]["tonight"]["cut"] is None                             # over: nothing to cut
+    assert messages.render(got["alert"]["tonight"]["doing"]) == "the valve didn't open"
+    assert got["alert"]["alert"]["kind"] == "valve_left_open" and got["alert"]["zones"][0]["valve"] is not None
+
+
+def test_a_dry_run_never_reads_as_real_watering(settings, after):
+    """P1: the sentence says it is on paper, and the night carries the mark."""
+    got = scenes(settings, after)
+    dry, live = got["dry_run"], got["watering"]
+    assert messages.render(dry["tonight"]["doing"]) == (
+        "Dry run, no valve opens: Lawn would water 14 min, until 00:24.")
+    assert (dry["tonight"]["dry_run"], live["tonight"]["dry_run"], got["planned"]["tonight"]["dry_run"]) == (
+        True, False, True)
+    assert "dry run" in messages.render(dry["tonight"]["cut"]["confirm"])
+    assert "dry run" not in messages.render(live["tonight"]["cut"]["confirm"])
+    until = {"until": "2026-01-13T00:24-03:00"}
+    assert dry["zones"][0]["watering"] == until | {"dry_run": True} and dry["zones"][0]["valve_open"] is False
+    assert live["zones"][0]["watering"] == until | {"dry_run": False} and live["zones"][0]["valve_open"] is True
+    assert live["zones"][1]["watering"] is None and live["zones"][1]["valve_open"] is False
+
+
+@pytest.mark.parametrize(("begun", "now_in", "ends"), [
+    (Mode.DRY_RUN, Mode.LIVE, True), (Mode.DRY_RUN, Mode.OFF, True), (Mode.LIVE, Mode.DRY_RUN, True),
+    (Mode.DRY_RUN, Mode.DRY_RUN, False), (Mode.LIVE, Mode.LIVE, False)])
+def test_a_night_the_mode_changed_under_says_that(settings, after, begun, now_in, ends):
+    """Until its next step ends it, it would read as a watering in the new mode."""
     state, now = after
-    assert view.simple(settings, state, now)["tonight"]["night"] == state.nights[-1].night.isoformat()
-    plan = S.Plan(now, dataclasses.replace(state.nights[-1], night=now.date()), 12.5)
-    v = view.simple(settings, dataclasses.replace(state, plan=plan), now)["tonight"]
-    assert v["plan"] is True and v["night"] == now.date().isoformat() and v["cost"] == 12.5
-    assert S.shown_plan(dataclasses.replace(state, plan=plan)) is plan
-    begun = dataclasses.replace(state, plan=plan, night=dataclasses.replace(state.night, night=now.date()))
-    assert S.shown_plan(begun) is None and view.simple(settings, begun, now)["tonight"]["plan"] is False
+    st, at = _begun(dataclasses.replace(state, mode=begun), settings, now)
+    v = _everyday(settings, dataclasses.replace(st, mode=now_in), at)
+    assert (messages.render(v["tonight"]["doing"]) == "the mode changed") is ends
+    assert (v["zones"][0]["watering"] is None) is ends and v["tonight"]["dry_run"] is (begun is Mode.DRY_RUN)
+
+
+def test_a_night_with_no_window_says_why(settings, after):
+    """P2: in words, where the window is shown and as what the night does."""
+    state, now = after
+    t = scenes(settings, after)["no_window"]["tonight"]
+    assert messages.render(t["window"]["problem"]) == messages.render(t["doing"]) == "the window is empty tonight"
+    sunless = dataclasses.replace(_window(now), start=None)
+    t = _everyday(settings, state, now, window=sunless)["tonight"]                  # no plan either
+    assert messages.render(t["window"]["problem"]) == messages.render(t["doing"]) == "no sunrise or sunset today"
+    assert scenes(settings, after)["planned"]["tonight"]["window"]["problem"] is None
+
+
+def test_a_valve_still_being_closed_is_said(settings, after):
+    got = scenes(settings, after)["closing"]["zones"]
+    assert messages.render(got[0]["valve"]) == "its valve is being switched off" and got[0]["valve_open"] is True
+    assert got[1]["valve"] is None
+
+
+def test_past_the_budget_the_force_figures_say_what_is_extra(settings, after):
+    got = scenes(settings, after)
+    for c in got["over_budget"]["force"]["choices"]:
+        f = c["figures"]
+        assert f["extra"] is True and f["extra_cost"] not in ("$ 0", f["cost"]), c["key"]
+    assert not any(c["figures"]["extra"] for c in got["planned"]["force"]["choices"])
+
+
+def test_the_litres_of_a_press_are_one_number(settings, after):
+    """P3: the total is rounded once; the zones' rounded litres can add up to another."""
+    state, now = after
+    plan = S.plan(dataclasses.replace(state, mode=Mode.DRY_RUN), settings, now, _window(now), _outlook(), tz=TZ)
+    plan = dataclasses.replace(plan, summary=dataclasses.replace(
+        plan.summary, delivered_l={"lawn": 1000.4, "verge": 1000.4}))
+    c = view.force_choice(settings, _read(settings, state, now), force.Force(force.Kind.FORCE), force.When.NOW, plan)
+    assert c["figures"]["litres"] == 2001 == report.force_rows(settings, plan)["litres"]
+    assert [z["litres"] for z in c["figures"]["zones"]] == [1000, 1000]
+
+
+def test_the_12_months_limit_is_said_in_words(settings, after):
+    state, now = after
+    tight = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, year=100.0))
+    assert "12 months" in messages.render(_everyday(tight, state, now)["money"]["limit"])
+    assert _everyday(settings, state, now)["money"]["limit"] is None
+
+
+def test_every_press_asks_first_but_skip_and_pause_and_the_force_page(settings, after):
+    """The owner's rule (D-57): confirm by default, the exceptions named."""
+    got = scenes(settings, after)
+    silent = {(a["call"]["service"], a["call"]["data"].get("entity_id", "").split("_lawn")[0].split("_verge")[0])
+              for v in got.values() for a in actions(v) if a["confirm"] is None}
+    assert silent == {(s, f"switch.sprink_o_matic_{e}") for s in ("turn_on", "turn_off")
+                      for e in ("zone_paused", "zone_skip_tonight")} | {("force", "")}
+    every = [a for v in got.values() for a in actions(v)]
+    assert {a["call"]["service"] for a in every if a["asks"] == "page"} == {"force"}      # only there, on its page
+    assert all((a["asks"] == "question") == (a["confirm"] is not None) for a in every)
+    assert {a["call"]["domain"] for a in every if a["asks"] == "nothing"} == {"switch"}
+    with pytest.raises(ValueError, match="must ask first"):
+        view._action("something_new", "x", "button", "press", {})
+    with pytest.raises(ValueError, match="must ask first"):
+        view._action("skip", "x", "switch", "turn_on", {}, confirm=Message("panel.confirm.cut"))
+
+
+def test_skip_and_pause_offer_what_undoes_them(settings, after):
+    got = scenes(settings, after)
+    lawn, verge = got["paused"]["zones"]
+    assert (lawn["skip"]["call"]["service"], lawn["pause"]["call"]["service"]) == ("turn_off", "turn_on")
+    assert (verge["skip"]["call"]["service"], verge["pause"]["call"]["service"]) == ("turn_on", "turn_off")
+    assert verge["pause"]["label"] == Message("panel.resume") and lawn["skip"]["label"] == Message("panel.unskip")
+
+
+def test_only_an_administrator_is_offered_the_mode(settings, after):
+    got = scenes(settings, after)
+    assert got["user"]["mode"]["choices"] is None and got["user"]["admin"] is False
+    assert [c["value"] for c in got["planned"]["mode"]["choices"]] == ["off", "dry_run", "live"]
+    assert [c["value"] for c in got["planned"]["mode"]["choices"] if c["current"]] == ["dry_run"]
+    assert len(got["user"]["money"]["care"]["choices"]) == 5                   # the care is for every user
+
+
+def test_a_read_only_user_sees_it_all_and_may_press_nothing(settings, after):
+    """D-56: the same view, each press refused in words; the figures stay."""
+    got = scenes(settings, after)
+    v, every = got["read_only"], got["forced"]
+    assert v["force"]["set"] and len(actions(v)) == len(actions(every)) - 3               # the mode is not theirs
+    assert {messages.render(a["refused"]) for a in actions(v)} == {"Your user may look, but not change anything."}
+    assert [c["figures"] for c in v["force"]["choices"]] == [c["figures"] for c in every["force"]["choices"]]
+    assert all(a["refused"] is None for a in actions(every))
+
+
+def test_an_entity_a_user_may_not_control_is_refused_alone(settings, after):
+    state, now = after
+    v = _everyday(settings, state, now, denied=frozenset({IDS["tank_full"]}))
+    assert [a["call"]["data"]["entity_id"] for a in actions(v) if a["refused"] == Message(
+        "panel.refused.read_only")] == [IDS["tank_full"]]
+
+
+def test_a_mode_change_says_what_it_ends_and_drops(settings, after):
+    got = scenes(settings, after)
+
+    def asks(scene, value):
+        choice = next(c for c in got[scene]["mode"]["choices"] if c["value"] == value)
+        return messages.render(choice["action"]["confirm"], _table("en"))
+    assert asks("planned", "live").endswith("opens the valves by itself.")
+    assert asks("watering", "off").endswith("The watering under way ends.")
+    assert asks("dry_run", "live").endswith("The dry-run night under way ends.")
+    assert asks("dry_run", "off").endswith("The dry-run night under way ends.")
+    assert "ends." not in asks("dry_run", "dry_run") + asks("watering", "live")            # no change
+    assert "dropped" not in asks("forced", "dry_run")
+    assert asks("forced", "live").endswith("The forced watering set for tonight is dropped.")
+
+
+def test_the_force_choices_with_their_figures(settings, after):
+    got = scenes(settings, after)["planned"]["force"]
+    assert [c["key"] for c in got["choices"]] == [k for *_, k in force.BUTTONS] and got["set"] is None
+    for c in got["choices"]:
+        assert c["press"]["call"] == {"domain": "sprink_o_matic", "service": "force", "data": {
+            "config_entry_id": "entry", "when": c["when"], "full": c["kind"] == "full"}}
+        f = c["figures"]
+        assert f["litres"] == pytest.approx(sum(z["litres"] for z in f["zones"]), abs=1)
+        assert f["litres"] > 0 and f["minutes"] > 0
+        assert (c["amount"] is not None) == (c["kind"] == "full")
+        assert c["press"]["refused"] is None
+
+
+def test_an_amount_is_the_same_choice_with_its_own_figures_and_press(settings, after):
+    state, now = after
+    state = dataclasses.replace(state, mode=Mode.DRY_RUN)
+    f = force.Force(force.Kind.FULL, 4.0)
+    plan = S.plan(state, settings, now, _window(now), _outlook(), tz=TZ, force=f)
+    c = view.force_choice(settings, _read(settings, state, now), f, force.When.NOW, plan)
+    plain = scenes(settings, after)["planned"]["force"]["choices"][2]
+    assert set(c) == set(plain) and c["key"] == plain["key"] == "force_full_now"
+    assert c["press"]["call"]["data"]["amount_mm"] == 4.0 == c["amount"]["mm"] and plain["amount"]["mm"] is None
+    assert all(z["mm"] == 4.0 for z in c["figures"]["zones"])
+
+
+def test_a_force_press_that_would_be_refused_says_why(settings, after):
+    got = scenes(settings, after)
+    en = _table("en")
+    off = [view.render(c["press"]["refused"], en) for c in got["off"]["force"]["choices"]]
+    assert all("Off" in why for why in off) and got["off"]["force"]["choices"][0]["figures"] is None
+    now, tonight = got["watering"]["force"]["choices"][:2]
+    assert "under way" in view.render(now["press"]["refused"], en) and tonight["press"]["refused"] is None
+
+
+def test_what_is_set_for_tonight_can_be_taken_back(settings, after):
+    got = scenes(settings, after)["forced"]
+    s = got["force"]["set"]
+    assert messages.render(s["label"]) == "Force full, 4 mm" and s["cancel"]["call"]["service"] == "cancel_force"
+    assert s["cancel"]["confirm"] and got["tonight"]["forced"] is True
+    tonight = next(c for c in got["force"]["choices"] if c["key"] == "force_full_tonight")
+    assert tonight["amount"]["mm"] == 4.0 == tonight["press"]["call"]["data"]["amount_mm"]     # its own choice
+    assert [z["mm"] for z in tonight["figures"]["zones"]] == [4.0, 4.0]
+    assert [c["amount"] and c["amount"]["mm"] for c in got["force"]["choices"]] == [None, None, None, 4.0]
+
+
+def test_the_probes_beside_the_balance(settings, after):
+    got = scenes(settings, after)
+    p = got["probes"]["zones"][0]["probes"]
+    assert p["probe_mm"] == 9.0 and [x["name"] for x in p["probes"]] == ["Probe A", "sensor.probe_b", "sensor.probe_c"]
+    assert [x["learned"] for x in p["probes"]] == [True, False, False]
+    assert p["trust_used"] == p["trust"] == settings.zone_setting("lawn", "trust") > 0
+    state, now = after                                                        # none has a reading: no trust used
+    p = _everyday(settings, state, now, dryness=_probed(settings, now))["zones"][0]["probes"]
+    assert p["probe_mm"] is None and p["trust_used"] == 0 and p["trust"] > 0
+    assert got["probes"]["zones"][1]["probes"] is None and got["planned"]["zones"][0]["probes"] is None
+
+
+@pytest.mark.parametrize("status", list(dryness.Status))
+def test_every_probe_status_has_words(status):
+    assert f"panel.probe.{status.value}" in messages.EN
+
+
+def test_an_entity_disabled_in_home_assistant_is_a_press_refused_with_why(settings, after):
+    state, now = after
+    v = _everyday(settings, state, now, ids={})
+    assert {messages.render(a["refused"]) for a in actions(v) if a["call"]["domain"] in (
+        "switch", "button", "select")} == {"Its entity is disabled or gone in Home Assistant."}
+
+
+def test_money_without_a_limit_has_no_bar(settings, after):
+    got = scenes(settings, after)
+    assert got["paused"]["money"]["left"] is None and got["paused"]["money"]["fraction"] is None
+    assert 0 < got["planned"]["money"]["fraction"] < 1 and got["planned"]["money"]["extra"] == "$ 0"
+
+
+def test_the_pages_words_come_from_the_same_table():
+    en, es = view.words(messages.EN), view.words(_table("es"))
+    assert set(en) == set(es) and en["skip"] == "Skip tonight" and es["skip"] == "Saltar esta noche"
+
+
+def test_every_name_the_view_takes_from_the_translations_is_there(settings, after):
+    """A missing one would show its path."""
+    for lang in ("en", "es", "es-419"):
+        table = _table(lang) if lang != "es-419" else _table("es") | _flat(
+            json.loads((ROOT / "translations" / "es-419.json").read_text()))
+        for name, v in scenes(settings, after).items():
+            said = json.dumps(view.render(v, table))
+            assert '"entity.' not in said and "entity.select" not in said and "exceptions." not in said, (lang, name)
 
 
 def test_debug_has_the_whole_trace_the_gaps_the_inputs_and_the_state(settings, after):
@@ -95,18 +445,36 @@ def test_render_puts_words_in_place_of_messages_anywhere():
     json.dumps(out)
 
 
-@pytest.mark.parametrize(("name", "lang"), [("simple", "en"), ("simple", "es"), ("debug", "en")])
-def test_the_recorded_fixtures_are_what_the_backend_gives(settings, after, name, lang):
-    """The debug view's words are the trace's, in English in every language: one fixture."""
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_recorded_fixtures_are_what_the_backend_gives(settings, after, lang):
+    """One file a scene and language; the debug view's words are the trace's, in English in both."""
     state, now = after
-    state = dataclasses.replace(state, mode=Mode.DRY_RUN)
-    data = view.simple(settings, state, now) if name == "simple" else view.debug(
-        settings, state, now, inputs=INPUTS)
-    got = json.dumps(view.render(data, _table(lang)), indent=1, ensure_ascii=False, sort_keys=True) + "\n"
-    path = FIXTURES / (f"{name}.{lang}.json" if name == "simple" else f"{name}.json")
-    if os.environ.get("UPDATE_PANEL_FIXTURES"):
-        path.write_text(got)
-    assert path.read_text() == got, "run with UPDATE_PANEL_FIXTURES=1 after a deliberate change"
+    got = {f"{lang}/{k}": view.render(v, _table(lang)) for k, v in scenes(settings, after).items()}
+    if lang == "en":
+        state = dataclasses.replace(state, mode=Mode.DRY_RUN)
+        got["debug"] = view.render(view.debug(settings, state, now, inputs=INPUTS), None)
+    if not os.environ.get("UPDATE_PANEL_FIXTURES"):                       # none left over from a scene gone
+        assert {p.stem for p in (FIXTURES / lang).glob("*.json")} == set(scenes(settings, after))
+    for name, data in got.items():
+        text = json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
+        path = FIXTURES / f"{name}.json"
+        if os.environ.get("UPDATE_PANEL_FIXTURES"):
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(text)
+        assert path.read_text() == text, "run with UPDATE_PANEL_FIXTURES=1 after a deliberate change"
+
+
+def _keys(x, path="") -> set[str]:
+    if isinstance(x, dict):
+        return {path} | {p for k, v in x.items() for p in _keys(v, f"{path}.{k}")}
+    return {p for v in x for p in _keys(v, f"{path}[]")} if isinstance(x, list) else {path}
+
+
+def test_a_changed_shape_needs_a_new_version(settings, after):
+    """The page checks the version: a key renamed or gone without a new one would break an open page."""
+    keys = sorted({k for v in scenes(settings, after).values() for k in _keys(view.render(v, _table("en")))})
+    digest = hashlib.sha256("\n".join(keys).encode()).hexdigest()[:12]
+    assert (view.PANEL_VERSION, digest) == SHAPE, "the shape changed: raise PANEL_VERSION and set SHAPE"
 
 
 # ---- review: no runs ledger and no repeated traces in debug; the ledger paged on request ----
@@ -129,18 +497,17 @@ def test_the_ledger_is_paged_newest_first(settings, after):
     assert view.ledger(state, offset=len(state.runs), limit=10)["runs"] == []
 
 
-def test_the_simple_view_is_small(settings, after):
-    state, now = after
-    assert len(json.dumps(view.render(view.simple(settings, state, now), None))) < 4_000
+def test_the_everyday_view_is_small(settings, after):
+    assert max(len(json.dumps(view.render(v, _table("es")))) for v in scenes(settings, after).values()) < 16_000
 
 
 def test_a_push_waits_for_a_change_worth_showing(settings, after):
-    """The simple view is pushed when its content changes; the tank's figures count in 10 L steps (the
-    house draws a litre at a time all day), and the time it was made doesn't count."""
+    """The view is pushed when its content changes; the tank's figures count in 10 L steps (the house draws
+    a litre at a time all day), and the time it was made doesn't count."""
     state, now = after
-    made = view.render(view.simple(settings, state, now), None)
-    a = {**made, "tank": {**made["tank"], "level_l": 1000, "available_l": 800}}
-    b = {**a, "at": "later", "tank": {**a["tank"], "level_l": 1004, "available_l": 796}}
+    made = view.render(_everyday(settings, state, now), _table("en"))
+    a = {**made, "tank": {**made["tank"], "level_l": 1000, "available_l": 800, "fraction": 0.5}}
+    b = {**a, "at": "later", "tank": {**a["tank"], "level_l": 1004, "available_l": 796, "fraction": 0.51}}
     assert view.TANK_PUSH_STEP_L == 10 and view.push_key(a) == view.push_key(b)
     c = {**a, "tank": {**a["tank"], "level_l": 1010}}
     assert view.push_key(a) != view.push_key(c)

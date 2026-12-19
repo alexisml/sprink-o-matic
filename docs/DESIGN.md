@@ -454,13 +454,13 @@ Contents:
   - the settings stay in the config entry, one source of truth for the panel and Configure (Q-100);
   - the simple view shows tonight, each zone, last night, the month, the tank and the alert, and offers mode, skip, pause, cut, tank full and top-up (Q-102; the top-up since dropped for force irrigate, D-56);
   - the advanced view shows tonight's plan with the new values before saving (Q-103);
-  - every user sees the simple view with its buttons; settings and debug need an administrator (Q-104);
+  - every user sees the simple view with its buttons (a read-only user's are refused, in words, D-56); settings and debug need an administrator (Q-104);
   - the panel's script is built when the release zip is made, not committed; CI builds it on every change (Q-105). Two workflows make the zip (`publish.yml`, `prerelease.yml`) and both need the step; the CI build is a new workflow;
-  - the panel's words come from Home Assistant's `config_panel` translations, with its own files as the fallback (Q-106);
+  - the panel's words come from Home Assistant's `config_panel` translations, with its own files as the fallback (Q-106; changed by D-57: from the integration's own message tables);
   - Lit, TypeScript and Rollup, with as few of Home Assistant's own components as possible (Q-107);
   - the order: the field list with F-226, then the read-only simple view and the debug view (roadmap row 4), the settings view once the settings stop moving (row 11) (Q-108);
   - the sidebar entry "Irrigation" ("Riego" in Spanish) with a sprinkler icon (Q-109);
-  - frontend unit tests on recorded data, in both languages, at phone and desktop widths, and CI against the lowest and newest supported Home Assistant; no browser end-to-end tests for now (Q-110).
+  - frontend unit tests on recorded data, in both languages, at phone and desktop widths, and CI against the lowest and newest supported Home Assistant; no browser end-to-end tests for now (Q-110; changed by D-57: there are).
 - **Why:** a page of its own can show what forms and cards can't (tonight with unsaved settings, each input's age, the trace as a tree); read-only first gives a clear page early while the settings still change.
 - **Rejected:** no panel (forms and cards pasted from the manual); a shipped dashboard strategy; shipped cards; settings in a store of its own; an administrators-only panel; a committed build.
 - **Settles** Q-98 to Q-110.
@@ -602,6 +602,16 @@ Contents:
 - **Settles** Q-112 and Q-113 (no top-up left to ask about).
 - **Features:** F-233, F-231, F-060, F-230, F-232.
 
+### D-57 The panel's pages: a short home, what asks first, one force page
+- **Decided 2026-12-19 by the owner:**
+  - **What asks "are you sure?":** "skip and pause dont need confirmation, all others do". Skip tonight and Pause (and what undoes them) act at once; every other press asks first, anything added later too. A force choice's own page, with its figures, is its question; the data marks such a press, so it is never drawn elsewhere.
+  - **Force irrigate:** one "Force…" button on the first page, then one page with the four choices and their figures side by side, then the chosen one's page with the press (Force full's has "this much instead").
+  - **The look:** Home Assistant's own: its cards, colours, theme and dark mode.
+  - **The first page:** short: the alert, tonight, the zones, "Force…". Last night, the money and the tank are a page each, one tap away.
+- **Rejected:** asking before every press, or never; the four force buttons on the first page; a style of its own; everything on one page.
+- **Changes D-45 in two points:** the page's words come from the integration's message tables, so each sentence is written once (custom integrations can't use `config_panel`); and the panel gets end-to-end tests in a real browser, since everything must be testable.
+- **Writer's defaults:** "all others" covers every change of mode and of budget care, not only to Live. The page follows each user's language. The page decides nothing: what a rule decides comes from `core/view.py`.
+- **Features:** F-232, F-233.
 
 ## Open questions
 
@@ -745,3 +755,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-18 | D-56, the owner's: force irrigate's figures on a sensor per button, the cap always, every user may press, the top-up dropped for Force full with an optional amount, the dry run simulated. F-233 built, not released, with the writer's defaults (Off unavailable, now at any hour, now refused while a night runs, the holds kept, tonight as the next night not begun) recorded in D-56; F-231 dropped; Q-112 and Q-113 settled. |
 | 2026-12-19 | Force irrigate's figures for an amount (F-233): the action `sprink_o_matic.force_figures` answers them before the press, and the "tonight" sensor shows them once set. Before, the sensors ignored the amount. A separate action, not a "dry" option on `force`: an option forgotten would water. The figures read the soil probes as the press does (one read, `Runtime._probes_read`), and the sensors follow the dryness within a minute: before, both used the probes' value of the last hourly step, and could say far less than a press watered. |
 | 2026-12-19 | Read-only users can't force by any way (D-56, the owner's): the integration's actions that act refuse them by one check, `actions.py`, as Home Assistant does for the buttons. |
+| 2026-12-19 | D-57, the owner's: what asks first in the panel, one force page, Home Assistant's look, a short first page. The panel's data built for it (`core/view.py`), not released; the page itself not yet. |

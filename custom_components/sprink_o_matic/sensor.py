@@ -55,11 +55,7 @@ def _tonight(rt: Runtime, _z) -> str | None:
 
 def _window_attr(rt: Runtime) -> dict:
     """The window of tonight or the next night (F-220): its edges, local, and what set each."""
-    w = rt.shown_window()
-    edge = lambda t: t.astimezone(rt.tz).isoformat(timespec="minutes") if t else None  # noqa: E731
-    return {"window": {"night": w.night.isoformat(), "start": edge(w.start), "end": edge(w.end),
-                       "set_by": {"start": w.start_by, "end": w.end_by},
-                       "problem": w.problem.value if w.problem else None}}
+    return {"window": report.window(rt.shown_window(), rt.tz)}
 
 
 def _window_edge(which: str) -> Callable[[Runtime, str | None], dt.datetime | None]:
@@ -144,8 +140,7 @@ def _deficit_attrs(rt: Runtime, z) -> dict:
         out |= {"model_mm": r(rt.state.deficits.get(z, 0.0)), "probe_mm": r(rt.state.probe_now.get(z)),
                 "trust": rt.settings.zone_setting(z, "trust"),
                 "trust_used": rt.settings.zone_setting(z, "trust") if z in rt.state.probe_now else 0,
-                "probes": [{"entity": p.entity, "reading": p.value, "age_min": p.age_min, "mm": r(p.mm),
-                            "soaked": p.soaked, "dry": p.dry, "status": p.status.value} for p in d.probes]}
+                "probes": report.probe_rows(d)}
     return out
 
 
@@ -156,7 +151,7 @@ def _water_attrs(rt: Runtime, z) -> dict:
 def _force_value(key: str) -> Callable[[Runtime, str | None], Any]:
     def value(rt: Runtime, _z) -> float | None:
         p = rt.force_plans.get(key)
-        return None if p is None else round(sum(p.summary.delivered_l.values()))
+        return None if p is None else report.force_rows(rt.settings, p)["litres"]
     return value
 
 
@@ -174,7 +169,9 @@ def _force_attrs(key: str) -> Callable[[Runtime, str | None], dict]:
             out["amount_mm"] = f.amount_mm if out["pressed"] else None
         if (p := rt.force_plans.get(key)) is None:
             return out
-        return out | report.force_rows(rt.settings, p)
+        rows = report.force_rows(rt.settings, p)
+        rows.pop("litres")                                   # the state
+        return out | rows
     return attrs
 
 

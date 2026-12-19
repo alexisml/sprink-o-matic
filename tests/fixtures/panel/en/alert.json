@@ -1,0 +1,582 @@
+{
+ "admin": true,
+ "alert": {
+  "kind": "valve_left_open",
+  "text": "Lawn: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it off. Check it now: only the controller's own timer can close it."
+ },
+ "at": "2026-01-13T00:13:00-03:00",
+ "entry_id": "entry",
+ "force": {
+  "choices": [
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-13T00:13-03:00",
+     "budget_cost": "$ 150",
+     "cost": "$ 150",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-13T00:13-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "water 3000 L (10 mm) (estimated)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "water 2000 L (10 mm) (estimated)"
+      }
+     ]
+    },
+    "key": "force_now",
+    "kind": "force",
+    "label": "Force now",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force now",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-13T00:13-03:00",
+     "budget_cost": "$ 150",
+     "cost": "$ 150",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-14T00:05-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "water 3000 L (10 mm) (estimated)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "water 2000 L (10 mm) (estimated)"
+      }
+     ]
+    },
+    "key": "force_tonight",
+    "kind": "force",
+    "label": "Force tonight",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force tonight",
+     "refused": null
+    },
+    "when": "tonight"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-13T00:13-03:00",
+     "budget_cost": "$ 150",
+     "cost": "$ 150",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-13T00:13-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "water 3000 L (10 mm) (estimated)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "water 2000 L (10 mm) (estimated)"
+      }
+     ]
+    },
+    "key": "force_full_now",
+    "kind": "full",
+    "label": "Force full now",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force full now",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-13T00:13-03:00",
+     "budget_cost": "$ 150",
+     "cost": "$ 150",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-14T00:05-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "water 3000 L (10 mm) (estimated)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "water 2000 L (10 mm) (estimated)"
+      }
+     ]
+    },
+    "key": "force_full_tonight",
+    "kind": "full",
+    "label": "Force full tonight",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force full tonight",
+     "refused": null
+    },
+    "when": "tonight"
+   }
+  ],
+  "set": null
+ },
+ "last_night": {
+  "dry_run": true,
+  "estimated": false,
+  "forced": false,
+  "night": "2026-01-11",
+  "stopped": null,
+  "waits": [],
+  "zones": [
+   {
+    "end": null,
+    "key": "lawn",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Lawn",
+    "says": "watered last night",
+    "short_l": 0,
+    "start": null
+   },
+   {
+    "end": null,
+    "key": "verge",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Verge",
+    "says": "watered last night",
+    "short_l": 0,
+    "start": null
+   }
+  ]
+ },
+ "loaded": true,
+ "mode": {
+  "choices": [
+   {
+    "action": {
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "off"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "Change to Off? No night runs until you change it back.",
+     "label": "Off",
+     "refused": null
+    },
+    "current": false,
+    "value": "off"
+   },
+   {
+    "action": {
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "dry_run"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "Change to Dry run? Nights run on paper only: no valve opens.",
+     "label": "Dry run",
+     "refused": null
+    },
+    "current": false,
+    "value": "dry_run"
+   },
+   {
+    "action": {
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "live"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "Change to Live? From then on Sprink-O-Matic opens the valves by itself.",
+     "label": "Live",
+     "refused": null
+    },
+    "current": true,
+    "value": "live"
+   }
+  ],
+  "label": "Live",
+  "value": "live"
+ },
+ "money": {
+  "cap": "$ 2 550",
+  "care": {
+   "choices": [
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "strict"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "Change budget care to Strict?",
+      "label": "Strict",
+      "refused": null
+     },
+     "current": false,
+     "value": "strict"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "normal"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "Change budget care to Normal?",
+      "label": "Normal",
+      "refused": null
+     },
+     "current": true,
+     "value": "normal"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "relaxed"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "Change budget care to Relaxed?",
+      "label": "Relaxed",
+      "refused": null
+     },
+     "current": false,
+     "value": "relaxed"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "no_brakes"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "Change budget care to No brakes?",
+      "label": "No brakes",
+      "refused": null
+     },
+     "current": false,
+     "value": "no_brakes"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "yolo"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "Change budget care to YOLO? Money stops being a limit.",
+      "label": "YOLO",
+      "refused": null
+     },
+     "current": false,
+     "value": "yolo"
+    }
+   ],
+   "label": "Normal",
+   "value": "normal"
+  },
+  "days_left": 19,
+  "estimated": true,
+  "extra": "$ 0",
+  "extra_12": "$ 0",
+  "fraction": 0.02,
+  "fraction_12": 0.0,
+  "left": "$ 2 500",
+  "limit": null,
+  "month": "January",
+  "month_start": "2026-01-01",
+  "spent": "$ 50",
+  "spent_12": "$ 50",
+  "year": "$ 15 000"
+ },
+ "tank": {
+  "available_l": 383,
+  "capacity_l": 2000.0,
+  "filling": false,
+  "fraction": 0.69,
+  "full": {
+   "asks": "question",
+   "call": {
+    "data": {
+     "entity_id": "button.sprink_o_matic_tank_full"
+    },
+    "domain": "button",
+    "service": "press"
+   },
+   "confirm": "Set the tank's estimate to full (2000 L)? Only when you have seen it full.",
+   "label": "Tank full",
+   "refused": null
+  },
+  "full_at": "2026-01-11T17:22-03:00",
+  "level_l": 1383,
+  "reserve_l": 1000.0
+ },
+ "tonight": {
+  "as_of": null,
+  "cost": null,
+  "cut": null,
+  "doing": "the valve didn't open",
+  "dry_run": false,
+  "forced": false,
+  "night": "2026-01-13",
+  "phase": "Done",
+  "plan": false,
+  "under_way": false,
+  "window": {
+   "end": "2026-01-13T06:30-03:00",
+   "night": "2026-01-13",
+   "problem": null,
+   "start": "2026-01-13T00:05-03:00"
+  }
+ },
+ "version": 2,
+ "zones": [
+  {
+   "deficit_mm": 25.0,
+   "due_mm": 9.0,
+   "fraction": 1.0,
+   "key": "lawn",
+   "last_watering": {
+    "at": "2026-01-10T01:57-03:00",
+    "estimated": true,
+    "litres": 200,
+    "minutes": 8
+   },
+   "name": "Lawn",
+   "pause": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pause",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Skip tonight",
+    "refused": null
+   },
+   "skipped": false,
+   "tonight": {
+    "end": null,
+    "litres": 0,
+    "minutes": 0,
+    "owed_l": 3000,
+    "says": "water 3000 L (10 mm) (estimated)",
+    "start": null,
+    "why": "water"
+   },
+   "valve": "its valve is still on",
+   "valve_open": true,
+   "water_l": 3000,
+   "watering": null
+  },
+  {
+   "deficit_mm": 25.0,
+   "due_mm": 7.0,
+   "fraction": 1.0,
+   "key": "verge",
+   "last_watering": {
+    "at": "2026-01-10T03:22-03:00",
+    "estimated": true,
+    "litres": 100,
+    "minutes": 4
+   },
+   "name": "Verge",
+   "pause": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pause",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Skip tonight",
+    "refused": null
+   },
+   "skipped": false,
+   "tonight": {
+    "end": null,
+    "litres": 0,
+    "minutes": 0,
+    "owed_l": 2000,
+    "says": "water 2000 L (10 mm) (estimated)",
+    "start": null,
+    "why": "water"
+   },
+   "valve": null,
+   "valve_open": false,
+   "water_l": 2000,
+   "watering": null
+  }
+ ]
+}

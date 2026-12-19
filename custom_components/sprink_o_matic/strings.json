@@ -924,7 +924,7 @@
       "message": "The simulation took longer than {seconds} seconds and was stopped."
     },
     "sim_stopped": {
-      "message": "The simulation was stopped (Home Assistant stopping or the installation unloading)."
+      "message": "The simulation was stopped (when asked to, with Home Assistant stopping or the installation unloading)."
     },
     "admin_only": {
       "message": "Only an administrator can change the mode."
