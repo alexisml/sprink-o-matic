@@ -777,8 +777,10 @@ DRYNESS_STEP_MM = 0.1     # the force figures are worked out again once a zone's
 
 def _moved(was: dict[str, float], now: dict[str, float]) -> bool:
     """Whether the dryness moved enough to work the force figures out again: a probe's median wanders by
-    hundredths as its readings age, which would ask for the forecast every minute."""
-    return was.keys() != now.keys() or any(abs(now[z] - was[z]) >= DRYNESS_STEP_MM for z in now)
+    hundredths as its readings age, which would ask for the forecast every minute. The tolerance keeps a move
+    of exactly a tenth (0.7 to 0.8 is 0.0999...) a move. A refresh that fails keeps the dryness it was asked
+    for, so a failing forecast is not asked again every minute: the next hour's refresh tries again."""
+    return was.keys() != now.keys() or any(abs(now[z] - was[z]) >= DRYNESS_STEP_MM - 1e-9 for z in now)
 
 
 def _load_table(language: str) -> dict[str, str]:

@@ -153,13 +153,13 @@ async def test_the_sensors_rest_while_a_probe_only_wanders(hass: HomeAssistant, 
     monkeypatch.setattr(world.rt, "async_force_plans", lambda a: asked.append(a) or plans(a))
     await world.minutes(5)
     assert not asked
-    wander["by"] = 0.1
+    wander["by"] = 0.1                             # exactly a tenth: a move, whatever float makes of it
     await world.minutes(2)
     assert len(asked) == 1
 
 
 async def test_a_dryness_that_cannot_be_read_does_not_stop_the_minute(hass: HomeAssistant, world: World, options,
-                                                                      monkeypatch):
+                                                                      monkeypatch, caplog):
     """The figures must not stop the rest: the minute still takes its tank step (and the night's)."""
     from custom_components.sprink_o_matic import runtime
 
@@ -173,8 +173,9 @@ async def test_a_dryness_that_cannot_be_read_does_not_stop_the_minute(hass: Home
     monkeypatch.setattr(runtime.S, "tank_minute", lambda *a: steps.append(a) or tank_minute(*a))
     await world.minutes(3)
     assert len(steps) >= 3
+    had = world.rt.force_plans
     await world.rt.async_refresh_force()               # the refresh logs it and keeps the figures it had
-    assert world.rt.force_plans
+    assert world.rt.force_plans is had and "the force figures failed" in caplog.text
 
 
 async def test_refreshes_asked_together_run_one_at_a_time_and_end_on_the_latest(hass: HomeAssistant, world: World,
@@ -203,4 +204,5 @@ async def test_refreshes_asked_together_run_one_at_a_time_and_end_on_the_latest(
     gate.set()
     await asyncio.gather(first, *others)
     assert len(calls) == 2                                # the one running, then once more for all three
+    assert calls[0] != calls[1]                           # the probe's move was seen
     assert calls[1] == world.rt._dryness_now()            # the figures end on the dryness now
