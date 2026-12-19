@@ -339,6 +339,32 @@ async def test_a_subscription_gets_the_view_now_and_at_every_update(hass: HomeAs
     assert len(user.events(sub)) == n
 
 
+async def test_a_view_that_fails_sends_nothing_logs_once_and_comes_back(hass: HomeAssistant, world: World, options,
+                                                                        monkeypatch, caplog):
+    await world.install(options)
+    _, user = await _users(hass)
+    assert (await user.ask(hass, type="sprink_o_matic/subscribe"))["success"]
+    sub = user.id
+    n = len(user.events(sub))
+    made = panel.everyday
+
+    def broken(*a):
+        raise RuntimeError("a view edge case")
+    monkeypatch.setattr(panel, "everyday", broken)
+    for _ in range(3):
+        async_dispatcher_send(hass, world.rt.signal)
+        await hass.async_block_till_done()
+    assert len(user.events(sub)) == n                                     # the page keeps its last view
+    failed = [r for r in caplog.records if "the panel's view failed" in r.getMessage()]
+    assert [r.levelno for r in failed] == [logging.ERROR, logging.DEBUG, logging.DEBUG][:len(failed)]
+    assert sum(r.levelno == logging.ERROR for r in failed) == 1           # one traceback, not one a change
+    monkeypatch.setattr(panel, "everyday", made)
+    await hass.services.async_call("select", "select_option", {"entity_id": "select.sprink_o_matic_mode",
+                                                               "option": "off"}, blocking=True)
+    await hass.async_block_till_done()
+    assert user.events(sub)[-1]["mode"]["value"] == "off"                 # the next change sends it again
+
+
 async def test_no_entry_loaded_says_so(hass: HomeAssistant, world: World, options):
     await world.install(options)
     admin, _ = await _users(hass)

@@ -485,7 +485,7 @@ Contents:
 - **Revised 2026-12-19 by the owner:** budget care, YOLO included, is for every user too ("leave open", asked when the panel showed it to every user). Only the mode is for administrators.
 - **Decided 2026-12-17 by the owner:** "agree", to the proposal for Q-114.
 - **Chosen:** the top-up and the mode change are for administrators only; skip, pause, cut and tank full are for every user; the panel hides what a user cannot do.
-- **Why:** money and Live are the owner's; the other four only save water or report a fact.
+- **Why:** money and Live are the owner's; the other four only save water or report a fact. (Money since revised: budget care and force are for every user; only Live stays the owner's.)
 - **How (the writer's design, not his words):** Home Assistant does not limit an integration's actions by user, so the integration checks: the top-up action and the mode select read the calling user from the call's context and refuse one who is not an administrator; a call with no user (an automation, or a script it starts) is allowed, since administrators write automations. Details in F-232.
 - **Rejected:** no check (any user can top up and switch to Live); administrators only for every action.
 - **Settles** Q-114.
@@ -756,4 +756,5 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-18 | D-56, the owner's: force irrigate's figures on a sensor per button, the cap always, every user may press, the top-up dropped for Force full with an optional amount, the dry run simulated. F-233 built, not released, with the writer's defaults (Off unavailable, now at any hour, now refused while a night runs, the holds kept, tonight as the next night not begun) recorded in D-56; F-231 dropped; Q-112 and Q-113 settled. |
 | 2026-12-19 | Force irrigate's figures for an amount (F-233): the action `sprink_o_matic.force_figures` answers them before the press, and the "tonight" sensor shows them once set. Before, the sensors ignored the amount. A separate action, not a "dry" option on `force`: an option forgotten would water. The figures read the soil probes as the press does (one read, `Runtime._probes_read`), and the sensors follow the dryness within a minute: before, both used the probes' value of the last hourly step, and could say far less than a press watered. |
 | 2026-12-19 | Read-only users can't force by any way (D-56, the owner's): the integration's actions that act refuse them by one check, `actions.py`, as Home Assistant does for the buttons. |
+| 2026-12-19 | D-47 revised by the owner: budget care, YOLO included, is for every user ("leave open"); only the mode stays administrators-only. |
 | 2026-12-19 | D-57, the owner's: what asks first in the panel, one force page, Home Assistant's look, a short first page. The panel's data built for it (`core/view.py`), not released; the page itself not yet. |

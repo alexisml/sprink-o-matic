@@ -186,7 +186,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 
 #### Permissions, phones, languages
 
-- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant does not limit the simple view's actions beyond that: it has no per-entity permissions to set. **Decided (D-47, D-56):** the mode change is for administrators only; skip, pause, cut, tank full and force irrigate (its buttons and actions, the amount included) are for every user. The integration enforces the mode's check, because Home Assistant won't:
+- **Permissions:** the panel is open to every user, showing only the simple view; settings and debug, and their commands, need an administrator (D-45). Home Assistant does not limit the simple view's actions beyond that: it has no per-entity permissions to set. **Decided (D-47, D-56, D-47's revision of 2026-12-19):** the mode change is for administrators only; skip, pause, cut, tank full, budget care (YOLO included) and force irrigate (its buttons and actions, the amount included) are for every user. The integration enforces the mode's check, because Home Assistant won't:
   - **The mode select** reads the calling user from the context Home Assistant sets on the entity for the call and refuses a user who is not an administrator.
   - **No user in the context** (an automation, or a script it starts): allowed; automations are written by administrators. A script a user runs from the UI carries that user and is checked.
   - **The panel** gets the user's admin flag with `sprink_o_matic/state` and hides the mode control from other users; the check in the integration is what counts.

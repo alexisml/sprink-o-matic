@@ -157,8 +157,13 @@ async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConn
         try:
             got = everyday(hass, rt, table, connection.user) if rt else view.UNLOADED
         except Exception:                                # noqa: BLE001 - the page keeps its last view, and stays
-            _LOGGER.exception("the panel's view failed; the next change sends it again")
+            if last.get("failed"):                       # one traceback a subscription, until it works again
+                _LOGGER.debug("the panel's view failed again", exc_info=True)
+            else:
+                _LOGGER.exception("the panel's view failed; the next change sends it again")
+            last["failed"] = True
             return
+        last["failed"] = False
         content = view.push_key(got)
         if content == last.get("sent"):
             return
