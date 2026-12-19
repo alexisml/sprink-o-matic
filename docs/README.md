@@ -3,6 +3,7 @@
 | Doc | What it is | Read it when |
 |---|---|---|
 | [manual/](manual/index.md) | The user manual: install, setup with every setting, modes, entities, messages, the trace, the controller's limits, dashboards, troubleshooting, FAQ, glossary. For people who run Home Assistant, not programmers. | You want to install, set up or use it. |
+| [AI-INSTRUCTIONS.md](AI-INSTRUCTIONS.md) | Goals for a user's own AI assistant: set up, simulate the user's past, recommend settings and hardware, with outside references for gardening. Every name in it is checked against the code by a test. | You want an assistant to help set it up, or you change a name it uses. |
 | [FEATURES.md](FEATURES.md) and [features/](features/watering.md) | Every feature with a stable id (`F-nnn`). FEATURES.md is the entry point: the index with each feature's status and link, the counts and the roadmap. The bodies are in one file per area under `features/`: the want, the rules ("when …, then …"), status, settings, where it shows, and its tests. Proposed and parked items are kept apart from shipped ones. | You want to know what it does, or you are about to change something. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components and boundaries, data flow, state and storage, what runs when, entities, errors and restarts, the dry-run/live seam. | You are about to change code. |
 | [DESIGN.md](DESIGN.md) | Decisions (`D-nn`) with the options weighed and rejected, open questions (`Q-nn`), code-vs-doc disagreements (`X-nn`), and a dated changelog. | You wonder why something is the way it is, or want to propose a change. |
@@ -25,6 +26,8 @@ When something changes, update the docs in the same change:
 | drop a feature | Mark it **Dropped** with the date and the reason. Keep the id. |
 | find a doc that disagrees with the code | Add an `X-nn` row in DESIGN.md, then fix the doc. |
 | add entities, state or a module | ARCHITECTURE.md. |
+| rename or remove a setting, input, entity, action, action field, event or report part | AI-INSTRUCTIONS.md too, if it names it: `tests/ha/test_ai_instructions.py` fails until it does. |
+| change a safety rule in AI-INSTRUCTIONS.md (its rules, Goal 2, the tank row) | `tests/fixtures/ai_instructions_safety.txt` too, verbatim, after review: the test compares them exactly. |
 | change anything a user sees or sets (a setting, its default or check, an entity or attribute, a message, a mode, a wait, a stop) | The manual page that describes it (`docs/manual/`). Facts there come from the code of the release it names; rules are linked to FEATURES.md by id, not repeated. Proposed work goes only on its "Not yet" page. |
 
 **The manual is also the future website** (MkDocs). Keep its pages plain Markdown, and link only to files inside `docs/` with relative links; anything outside `docs/` (the README, the license) by its full GitHub URL.
