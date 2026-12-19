@@ -46,7 +46,7 @@ A forced watering is a night like any other: the same passes, blocks and soaks, 
 
 Each button has a sensor of the same key (`sensor.sprink_o_matic_force_now`, and so on) saying what pressing it now would do. "Now" is reckoned from now; "tonight" at the next window, both with the dryness, money and tank as they are now, calm. They are worked out again every hour, at every change of mode or setting, after each press, and when a night ends; and within a minute of the dryness moving between hours: a soil probe's value changed, its battery went low or it stopped reporting, or a watering by hand was counted. `as_of` says when.
 
-The sensors are for the buttons, which take no amount. For an amount of your own, ask [`sprink_o_matic.force_figures`](#what-would-it-do-the-figures-for-any-press) before you press. Once Force full is set for tonight with an amount, its "tonight" sensor shows that amount's figures until the night begins or you take it back.
+The sensors are for the buttons, which take no amount. For an amount of your own, ask [`sprink_o_matic.force_figures`](#what-would-it-do-the-figures-for-any-press) before you press. Once Force full is set for tonight with an amount, its "tonight" sensor shows that amount's figures until the night begins, you take it back or the mode changes.
 
 | | Meaning |
 |---|---|

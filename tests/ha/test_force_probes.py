@@ -140,3 +140,67 @@ def test_the_amount_s_limit_is_the_largest_maximum_dose_and_the_form_s():
     doc = yaml.safe_load((pathlib.Path(actions.__file__).parent / "services.yaml").read_text())
     for action in ("force", "force_figures"):
         assert doc[action]["fields"]["amount_mm"]["selector"]["number"]["max"] == force_mod.AMOUNT_MAX_MM
+
+
+async def test_the_sensors_rest_while_a_probe_only_wanders(hass: HomeAssistant, world: World, options, monkeypatch):
+    """A median moving by hundredths asks for no new figures (and no forecast); a tenth of a mm does."""
+    await _installed(hass, world, options)
+    base = world.rt._dryness_now()
+    wander = {"by": 0.05}
+    monkeypatch.setattr(world.rt, "_dryness_now", lambda: {z: v + wander["by"] for z, v in base.items()})
+    asked = []
+    plans = world.rt.async_force_plans
+    monkeypatch.setattr(world.rt, "async_force_plans", lambda a: asked.append(a) or plans(a))
+    await world.minutes(5)
+    assert not asked
+    wander["by"] = 0.1
+    await world.minutes(2)
+    assert len(asked) == 1
+
+
+async def test_a_dryness_that_cannot_be_read_does_not_stop_the_minute(hass: HomeAssistant, world: World, options,
+                                                                      monkeypatch):
+    """The figures must not stop the rest: the minute still takes its tank step (and the night's)."""
+    from custom_components.sprink_o_matic import runtime
+
+    await _installed(hass, world, options)
+
+    def broken():
+        raise RuntimeError("a probe edge case")
+    monkeypatch.setattr(world.rt, "_dryness_now", broken)
+    steps = []
+    tank_minute = runtime.S.tank_minute
+    monkeypatch.setattr(runtime.S, "tank_minute", lambda *a: steps.append(a) or tank_minute(*a))
+    await world.minutes(3)
+    assert len(steps) >= 3
+    await world.rt.async_refresh_force()               # the refresh logs it and keeps the figures it had
+    assert world.rt.force_plans
+
+
+async def test_refreshes_asked_together_run_one_at_a_time_and_end_on_the_latest(hass: HomeAssistant, world: World,
+                                                                               options, monkeypatch):
+    import asyncio
+
+    await _installed(hass, world, options)
+    gate, running, calls = asyncio.Event(), [], []
+    plans = world.rt.async_force_plans
+
+    async def slow(a):
+        running.append(1)
+        assert len(running) == 1, "two refreshes at once"
+        calls.append(world.rt._force_dryness)
+        await gate.wait()
+        running.pop()
+        return await plans(a)
+    monkeypatch.setattr(world.rt, "async_force_plans", slow)
+    first = hass.async_create_task(world.rt.async_refresh_force())
+    await asyncio.sleep(0)
+    drier(world)
+    world.report()
+    others = [hass.async_create_task(world.rt.async_refresh_force()) for _ in range(3)]
+    await asyncio.sleep(0)
+    assert not any(t.done() for t in [first, *others])   # the later ones wait for the one running
+    gate.set()
+    await asyncio.gather(first, *others)
+    assert len(calls) == 2                                # the one running, then once more for all three
+    assert calls[1] == world.rt._dryness_now()            # the figures end on the dryness now

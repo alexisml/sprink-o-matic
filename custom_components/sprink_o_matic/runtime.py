@@ -93,6 +93,8 @@ class Runtime:
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
         self.force_plans: dict[str, S.Plan] = {}   # F-233: what each force button would water, by its key
         self._force_dryness: dict[str, float] | None = None      # the dryness those were reckoned from
+        self._force_done: asyncio.Future | None = None   # a refresh of the figures under way: done when it ends
+        self._force_again = False               # ... and another was asked for meanwhile
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -538,14 +540,27 @@ class Runtime:
     async def async_refresh_force(self) -> None:
         """The four force buttons' figures (F-233): what each would water if pressed now, "now" from now and
         "tonight" at the next night's window, by the same plan a night makes. Kept current with the plan."""
-        self._force_dryness = self._dryness_now()
-        try:
-            plans = await self.async_force_plans(force_mod.asked(self.state))
-        except Exception:                                    # noqa: BLE001 - the figures must not stop the rest
-            _LOGGER.exception("the force figures failed; they are tried again next hour")
+        if self._force_done is not None:        # one at a time; the one running goes again, and this waits for it
+            self._force_again = True
+            await asyncio.shield(self._force_done)
             return
-        self.force_plans = plans
-        async_dispatcher_send(self.hass, self.signal)
+        self._force_done = self.hass.loop.create_future()
+        try:
+            while True:
+                self._force_again = False
+                try:
+                    self._force_dryness = self._dryness_now()
+                    plans = await self.async_force_plans(force_mod.asked(self.state))
+                except Exception:                            # noqa: BLE001 - the figures must not stop the rest
+                    _LOGGER.exception("the force figures failed; they are tried again next hour")
+                else:
+                    self.force_plans = plans
+                    async_dispatcher_send(self.hass, self.signal)
+                if not self._force_again:
+                    return
+        finally:
+            self._force_done.set_result(None)
+            self._force_done = None
 
     def _dryness_now(self) -> dict[str, float]:
         """Each zone's dryness as a press now would use it, the probes read now."""
@@ -556,7 +571,14 @@ class Runtime:
         """Every minute: the force figures are worked out again if the dryness they were reckoned from moved.
         Compared, not listened for: a probe's value is its last hour's median, so it also moves as readings
         age, its battery goes low or it falls silent, and the balance moves at a watering by hand."""
-        if self._force_dryness is not None and self._dryness_now() != self._force_dryness:
+        if self._force_dryness is None:
+            return
+        try:
+            moved = _moved(self._force_dryness, self._dryness_now())
+        except Exception:                                    # noqa: BLE001 - the figures must not stop the minute
+            _LOGGER.exception("reading the dryness for the force figures failed")
+            return
+        if moved:
             self.hass.async_create_task(self.async_refresh_force())
 
     async def async_force_plans(self, asked: dict[str, tuple[force_mod.Force, force_mod.When]]
@@ -748,6 +770,15 @@ def _force(kind: force_mod.Kind, amount_mm: float | None) -> force_mod.Force:
         return force_mod.Force(kind, amount_mm)
     except ValueError as err:
         raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key="force_amount") from err
+
+
+DRYNESS_STEP_MM = 0.1     # the force figures are worked out again once a zone's dryness moved this much
+
+
+def _moved(was: dict[str, float], now: dict[str, float]) -> bool:
+    """Whether the dryness moved enough to work the force figures out again: a probe's median wanders by
+    hundredths as its readings age, which would ask for the forecast every minute."""
+    return was.keys() != now.keys() or any(abs(now[z] - was[z]) >= DRYNESS_STEP_MM for z in now)
 
 
 def _load_table(language: str) -> dict[str, str]:
