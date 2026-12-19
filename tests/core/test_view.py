@@ -512,3 +512,24 @@ def test_a_push_waits_for_a_change_worth_showing(settings, after):
     c = {**a, "tank": {**a["tank"], "level_l": 1010}}
     assert view.push_key(a) != view.push_key(c)
     assert view.push_key({**a, "mode": "off"}) != view.push_key(a)
+
+
+def test_a_push_ignores_when_the_figures_were_worked_out(settings, after):
+    """The force figures and tonight's plan are worked out again as the dryness moves: their `as_of` alone
+    changing pushes nothing; a figure changing does."""
+    a = {"at": "now", "tonight": {"as_of": "12:00", "litres": 10},
+         "force": {"choices": [{"figures": {"as_of": "12:00", "litres": 5}}]}}
+    b = {"at": "later", "tonight": {"as_of": "12:01", "litres": 10},
+         "force": {"choices": [{"figures": {"as_of": "12:01", "litres": 5}}]}}
+    assert view.push_key(a) == view.push_key(b)
+    c = {**b, "force": {"choices": [{"figures": {"as_of": "12:01", "litres": 6}}]}}
+    assert view.push_key(a) != view.push_key(c)
+
+
+def test_a_pass_whose_zone_left_the_settings_says_its_key(settings, after):
+    """An options change while a night runs: the sentence names the zone by its key, and nothing raises."""
+    state, now = after
+    begun, at = _begun(dataclasses.replace(state, mode=Mode.LIVE), settings, now)
+    gone = dataclasses.replace(settings, zones=settings.zones[1:])
+    said = messages.render(view._doing(gone, begun, at))
+    assert settings.zones[0].key in said and settings.zones[0].name not in said

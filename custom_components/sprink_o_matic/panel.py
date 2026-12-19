@@ -12,6 +12,7 @@ of kB, more as the ledger grows without it) is asked for, on opening and on refr
 comes paged (`ledger`)."""
 from __future__ import annotations
 
+import logging
 import pathlib
 from typing import Any
 
@@ -35,6 +36,8 @@ from . import words
 from .const import DOMAIN, SIGNAL_UPDATE
 from .core import force as force_mod
 from .core import view
+
+_LOGGER = logging.getLogger(__name__)
 
 URL_PATH = "sprink-o-matic"                         # the page: /sprink-o-matic
 ELEMENT = "sprink-o-matic-panel"
@@ -151,7 +154,11 @@ async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConn
     @callback
     def send() -> None:
         rt = _runtime(hass)                              # a reload makes a new one; the signal stays the same
-        got = everyday(hass, rt, table, connection.user) if rt else view.UNLOADED
+        try:
+            got = everyday(hass, rt, table, connection.user) if rt else view.UNLOADED
+        except Exception:                                # noqa: BLE001 - the page keeps its last view, and stays
+            _LOGGER.exception("the panel's view failed; the next change sends it again")
+            return
         content = view.push_key(got)
         if content == last.get("sent"):
             return

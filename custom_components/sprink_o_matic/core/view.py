@@ -173,8 +173,14 @@ def _doing(settings: Settings, state: S.State, now: dt.datetime) -> Message | No
         return Message("stop.mode_changed")              # its next step ends it
     if w := _watering(state):
         return Message("panel.doing.dry_run" if n.dry_run else "event.pass_started", {
-            "zone": settings.zone(w.zone).name, "minutes": w.minutes, "end": f"{w.ends.astimezone(now.tzinfo):%H:%M}"})
+            "zone": _zone_name(settings, w.zone), "minutes": w.minutes,
+            "end": f"{w.ends.astimezone(now.tzinfo):%H:%M}"})
     return Message(f"wait.{n.reason}") if f"wait.{n.reason}" in messages.EN else None
+
+
+def _zone_name(settings: Settings, key: str) -> str:
+    """The zone's name; its key if the zone left the settings while its night runs (an options change)."""
+    return next((z.name for z in settings.zones if z.key == key), key)
 
 
 def _watering(state: S.State) -> Watering | None:
@@ -327,7 +333,7 @@ def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> d
     t, ts = state.tank, settings.tank
     level = tank.level_l(t, now, ts)
     return {"level_l": round(level), "available_l": round(tank.available_l(t, now, ts)),
-            "capacity_l": ts.capacity_l, "reserve_l": ts.reserve_l, "filling": t.filling,
+            "capacity_l": round(ts.capacity_l), "reserve_l": round(ts.reserve_l), "filling": t.filling,
             "fraction": _fraction(level, ts.capacity_l),
             "full_at": t.full_at.astimezone(now.tzinfo).isoformat(timespec="minutes") if t.full_at else None,
             "full": _on_entity(read, "tank_full", "tank_full", Name("entity.button.tank_full.name"), "button",
@@ -369,13 +375,21 @@ TANK_PUSH_STEP_L = 10     # the tank's figures count for a push in steps this bi
 
 
 def push_key(shown: dict) -> dict:
-    """What decides whether the everyday view is pushed again: its content, without the time it was made,
-    with the tank's litres in TANK_PUSH_STEP_L steps."""
-    key = {k: v for k, v in shown.items() if k != "at"}
+    """What decides whether the everyday view is pushed again: its content, without the times it and its
+    figures were made (`at`, every `as_of`), with the tank's litres in TANK_PUSH_STEP_L steps."""
+    key = _without_as_of({k: v for k, v in shown.items() if k != "at"})
     if isinstance(tank := key.get("tank"), dict):
         key["tank"] = {k: round(v / TANK_PUSH_STEP_L) if isinstance(v, (int, float)) and k.endswith("_l") else v
                        for k, v in tank.items() if k != "fraction"}
     return key
+
+
+def _without_as_of(x):
+    if isinstance(x, dict):
+        return {k: _without_as_of(v) for k, v in x.items() if k != "as_of"}
+    if isinstance(x, list):
+        return [_without_as_of(v) for v in x]
+    return x
 
 
 def ledger(state: S.State, *, offset: int = 0, limit: int = 100) -> dict:

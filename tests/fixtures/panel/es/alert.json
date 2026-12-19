@@ -428,7 +428,7 @@
  },
  "tank": {
   "available_l": 383,
-  "capacity_l": 2000.0,
+  "capacity_l": 2000,
   "filling": false,
   "fraction": 0.69,
   "full": {
@@ -446,7 +446,7 @@
   },
   "full_at": "2026-01-11T17:22-03:00",
   "level_l": 1383,
-  "reserve_l": 1000.0
+  "reserve_l": 1000
  },
  "tonight": {
   "as_of": null,
