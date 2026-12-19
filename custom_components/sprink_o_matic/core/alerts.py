@@ -2,7 +2,7 @@
 what Home Assistant reads now are passed in; the alert sensor only shows it."""
 from __future__ import annotations
 
-from . import rain
+from . import guard, rain
 from . import state as S
 from .messages import Message
 from .model import Settings
@@ -12,7 +12,8 @@ from .state import State
 STATION_GAP_HOURS = 6        # more hours of the last 24 filled from the normal than this: tell the user
 # a night stopped by the controller raises the alert until the next night begins (F-050, D-42); so does a
 # valve that never opened (F-051, Live only)
-CONTROLLER_STOPS = frozenset({Stop.DEVICE_UNREACHABLE, Stop.VALVE_STUCK, Stop.DAILY_CAP, Stop.VALVE_DID_NOT_OPEN})
+CONTROLLER_STOPS = frozenset({Stop.DEVICE_UNREACHABLE, Stop.VALVE_STUCK, Stop.DAILY_CAP, Stop.VALVE_DID_NOT_OPEN,
+                              Stop.VALVE_DID_NOT_CLOSE})
 
 
 def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:
@@ -21,7 +22,7 @@ def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:
     def name(ids) -> str:
         return ", ".join(friendly.get(e, e) for e in ([ids] if isinstance(ids, str) else ids))
 
-    out = {k: name(v) for k, v in entities.items() if k != "zones" and v}
+    out = {k: name(v) for k, v in entities.items() if k not in ("zones", "notify") and v}
     out |= {f"valve.{z}": name(e["valve"]) for z, e in entities.get("zones", {}).items() if e.get("valve")}
     src = rain.source(entities)
     if src is rain.Source.GAUGE:
@@ -41,6 +42,11 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
     def called(keys) -> str:
         return ", ".join(names.get(k, k) for k in keys)
 
+    left = [z for z in guard.unclosed(state.ours)        # a valve of ours we couldn't close: first of all,
+            if state.night.stopped != Stop.VALVE_DID_NOT_CLOSE]   # unless tonight's stop already says so
+    if left:
+        return Message("alert.valve_left_open", {"zones": ", ".join(
+            settings.zone(z).name if any(x.key == z for x in settings.zones) else z for z in left)})
     if (stopped := state.night.stopped) in CONTROLLER_STOPS:
         if stopped == Stop.DEVICE_UNREACHABLE and state.night.down:
             return Message("alert.night_unreachable", {"inputs": called(state.night.down)})

@@ -8,7 +8,7 @@ In the ids below, `<zone>` is the zone's `key` from the settings (for example `l
 
 | Entity | Name | What it does |
 |---|---|---|
-| `select.sprink_o_matic_mode` | Mode | Off or Dry run. See [Modes](modes.md). |
+| `select.sprink_o_matic_mode` | Mode | Off or Dry run (**not in 2026.12.0 yet:** or Live). Only an administrator changes it. See [Modes](modes.md). |
 | `select.sprink_o_matic_budget_care` | Budget care | Strict, Normal, Relaxed, No brakes or YOLO. See [Budget care](modes.md#budget-care). |
 | `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. Its money share goes to the other zones ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |

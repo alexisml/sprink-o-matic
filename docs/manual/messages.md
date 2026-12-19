@@ -11,7 +11,7 @@ Sprink-O-Matic speaks in four places:
 
 The sentences exist in English and Spanish. Any other language shows English. Home Assistant's own log (Settings → System → Logs) gets the same night sentences in English, at the *info* level.
 
-In this release nothing is sent as a notification. To be notified, build an automation on the entities, for example on the Alert sensor turning on.
+In 2026.12.0 nothing is sent as a notification. To be notified, build an automation on the entities, for example on the Alert sensor turning on. **Not in 2026.12.0 yet:** each night's steps are also events on the bus, with a blueprint to send them, and in Live an optional plain-text safety message ([Events, the blueprint and the safety message](events.md)).
 
 ## The plan: the Tonight sensor before a night
 
@@ -118,7 +118,9 @@ After "night stopped:" in the logbook, after "Stopped:" in the last-night senten
 | `daily_cap` | the controller's daily limit was reached | One of the "daily limits reached" sensors turned on. See [Your controller's limits](controller.md). |
 | `cut` | cut by hand | Someone pressed **Cut** ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). |
 | `mode_changed` | the mode changed | The mode changed during the night ([F-054](../features/passes-and-safety.md#f-054-mode-change-ends-the-night)). |
-| `valve_did_not_open` | the valve didn't open | Only in Live, which this release doesn't offer. |
+| `valve_did_not_open` | the valve didn't open | Only in Live, which 2026.12.0 doesn't offer. The valve didn't report open within 2 minutes. Check the valve and the controller ([In Live](controller.md#in-live)). |
+| `valve_did_not_close` | **Not in 2026.12.0 yet:** the valve did not report closed | Only in Live. It was switched off every 30 seconds for 2 minutes and still reports on. Check the valve now: it may still be watering. |
+| `another_valve` | **Not in 2026.12.0 yet:** another valve opened (someone else is watering) | Only in Live: a valve opened during one of our passes, or in the gap between two zones. The next night tries again. |
 
 ## Alerts
 
@@ -156,7 +158,9 @@ These appear in **Settings → System → Logs**, in English:
 | hourly balance failed; it catches up next hour | Reading the statistics failed. The next hour catches up the missed hours. |
 | tonight's plan failed; it is tried again next hour | The plan couldn't be made. Everything else carries on. The error below it says why, often a setting (see [Troubleshooting](troubleshooting.md)). |
 | valve action refused in mode … | Something asked for a valve outside Live, and was refused. It shouldn't appear; please report it. |
+| **Not in 2026.12.0 yet:** Open of … failed / Close of … failed | In Live, the call to the valve (or its run-time number) failed; the error follows. The night then sees the valve not open, or not closed, and acts on it. |
+| **Not in 2026.12.0 yet:** the safety message to … failed | The notify action set for the safety message failed; the error follows. Nothing else changes. |
 
 ## Messages you won't see in this release
 
-They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live, the monthly budget summary, and the advice to pause a zone when money runs short ([F-067](../features/money-and-tank.md#f-067-advice-to-pause-a-zone)). See [Not yet](not-yet.md).
+They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live (**not in 2026.12.0 yet:** sent as the safety message), the monthly budget summary, and the advice to pause a zone when money runs short ([F-067](../features/money-and-tank.md#f-067-advice-to-pause-a-zone)). See [Not yet](not-yet.md).

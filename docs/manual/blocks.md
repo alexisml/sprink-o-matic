@@ -48,12 +48,12 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes; Lawn is the drier, so it goe
 
 ## Built as proposed, still open
 
-These were built as proposed and wait for a decision (DESIGN.md Q-52, Q-58, Q-60 to Q-64, Q-66 in part):
+These were built as proposed and wait for a decision (DESIGN.md Q-52, Q-58, Q-60 to Q-64):
 
 - **The order** is the driest zone first (Q-52). Zone weights come later; until then every zone weighs the same.
 - **Too little of the block left** for the next zone's shortest run: the block ends early and that zone opens the next block (Q-62).
 - **The tank:** while it refills, a block starts only when all its runs fit above the reserve; with no refill coming, a shorter block if at least one shortest run fits. At a zone change, a next run the tank can't hold ends the block (Q-63).
 - **Wind, rain, a pause or wait switch, or someone else watering, seen when the gap ends:** the block ends there, and the long wait counts from the last valve's close (Q-64).
-- **Another valve opening during a gap** waits like any other watering (it ends the block). Stopping the night for it, as proposed in Q-65, comes with Live mode.
-- **In Live**, the gap starts when our valve reports closed (Q-66).
+- **Another valve opening during a gap** stops the night in Live (D-53): nothing of ours is open, and nothing more opens. In Dry run it waits like any other watering (it ends the block).
+- **In Live**, the gap starts when our valve reports closed; a valve that doesn't is switched off again every 30 seconds for 2 minutes, then the night stops (D-54).
 - **The default** block maximum is 15 minutes (Q-58).

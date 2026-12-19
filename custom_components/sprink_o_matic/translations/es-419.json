@@ -27,7 +27,9 @@
           "daily_cap": "Límites diarios alcanzados",
           "device_limit": "Límite por riego del controlador (minutos)",
           "pause_while_on": "Pausar mientras alguna esté prendida",
-          "wait_while_on": "Esperar mientras alguna esté prendida"
+          "wait_while_on": "Esperar mientras alguna esté prendida",
+          "notify_action": "Mensaje de seguridad: acción de notificación",
+          "notify_data": "Mensaje de seguridad: datos"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -45,7 +47,9 @@
           "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene, con una alerta. Alguno desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin ellos, ningún límite cuenta como alcanzado.",
           "device_limit": "Opcional, solo informativo: el límite propio del controlador para un riego, en minutos. Cada pasada dura como máximo el máximo por pasada (waits.block_max_min en la configuración). Poné el límite del controlador al menos 1 minuto por encima; si no, una alerta avisa que el controlador puede cortar una pasada.",
           "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
-          "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene."
+          "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
+          "notify_action": "Opcional. Una acción de notificación (por ejemplo notify.notify) que recibe un mensaje de seguridad en texto en modo Real: de vuelta en Real tras un reinicio, una noche detenida por algo que no es un final normal, una alerta que se enciende. Vacío: no se envía nada. Todo lo demás se anuncia como eventos (sprink_o_matic_event), que el blueprint incluido convierte en mensajes.",
+          "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita."
         }
       },
       "zone": {
@@ -54,12 +58,14 @@
         "data": {
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
+          "run_time": "Tiempo de riego",
           "soil": "Humedad del suelo",
           "probes": "Sondas de suelo"
         },
         "data_description": {
           "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+          "run_time": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
           "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
           "probes": "Opcional. Sondas de humedad del suelo (%), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas. Sin ellas, o si ninguna sirve, solo el balance."
         }
@@ -297,6 +303,8 @@
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
       "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad).",
+      "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
+      "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé.",
       "required": "Obligatorio.",
       "bad_value": "No es un valor válido: ver el mensaje arriba.",
@@ -314,7 +322,9 @@
       "window_empty_all_year": "La ventana está vacía todas las noches del año.",
       "window_into_next_night": "La ventana llega al inicio de la noche siguiente en algunas noches del año.",
       "site_far": "El lugar está lejos de la ubicación de Home Assistant: ver el mensaje arriba. Enviar de nuevo para conservarlo.",
-      "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche."
+      "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche.",
+      "unknown_action": "Esa acción no existe en Home Assistant.",
+      "notify_data": "Los datos deben ser un mapa (clave: valor)."
     },
     "abort": {
       "single_instance_allowed": "Sprink-O-Matic ya está configurado."
@@ -348,7 +358,9 @@
           "daily_cap": "Límites diarios alcanzados",
           "device_limit": "Límite por riego del controlador (minutos)",
           "pause_while_on": "Pausar mientras alguna esté prendida",
-          "wait_while_on": "Esperar mientras alguna esté prendida"
+          "wait_while_on": "Esperar mientras alguna esté prendida",
+          "notify_action": "Mensaje de seguridad: acción de notificación",
+          "notify_data": "Mensaje de seguridad: datos"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -366,7 +378,9 @@
           "daily_cap": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene, con una alerta. Alguno desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin ellos, ningún límite cuenta como alcanzado.",
           "device_limit": "Opcional, solo informativo: el límite propio del controlador para un riego, en minutos. Cada pasada dura como máximo el máximo por pasada (waits.block_max_min en la configuración). Poné el límite del controlador al menos 1 minuto por encima; si no, una alerta avisa que el controlador puede cortar una pasada.",
           "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
-          "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene."
+          "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
+          "notify_action": "Opcional. Una acción de notificación (por ejemplo notify.notify) que recibe un mensaje de seguridad en texto en modo Real: de vuelta en Real tras un reinicio, una noche detenida por algo que no es un final normal, una alerta que se enciende. Vacío: no se envía nada. Todo lo demás se anuncia como eventos (sprink_o_matic_event), que el blueprint incluido convierte en mensajes.",
+          "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita."
         }
       },
       "zone": {
@@ -375,12 +389,14 @@
         "data": {
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
+          "run_time": "Tiempo de riego",
           "soil": "Humedad del suelo",
           "probes": "Sondas de suelo"
         },
         "data_description": {
           "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+          "run_time": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
           "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
           "probes": "Opcional. Sondas de humedad del suelo (%), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas. Sin ellas, o si ninguna sirve, solo el balance."
         }
@@ -631,6 +647,8 @@
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
       "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad).",
+      "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
+      "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé.",
       "required": "Obligatorio.",
       "bad_value": "No es un valor válido: ver el mensaje arriba.",
@@ -648,7 +666,9 @@
       "window_empty_all_year": "La ventana está vacía todas las noches del año.",
       "window_into_next_night": "La ventana llega al inicio de la noche siguiente en algunas noches del año.",
       "site_far": "El lugar está lejos de la ubicación de Home Assistant: ver el mensaje arriba. Enviar de nuevo para conservarlo.",
-      "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche."
+      "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche.",
+      "unknown_action": "Esa acción no existe en Home Assistant.",
+      "notify_data": "Los datos deben ser un mapa (clave: valor)."
     }
   },
   "entity": {
@@ -760,6 +780,10 @@
       "title": "Sprink-O-Matic: {entity} no tiene pronóstico por hora",
       "description": "La entrada {input} apunta a {entity}, que no da pronóstico por hora. La lluvia (sin sensor de lluvia) y la espera por lluvia pronosticada se leen del pronóstico por hora, así que no pueden funcionar. Elegí una entidad del tiempo que dé pronóstico por hora."
     },
+    "no_run_time": {
+      "title": "Sprink-O-Matic: {entity} no tiene número de tiempo de riego",
+      "description": "En Live, la zona {input} abre {entity} sin número de tiempo de riego, así que solo Home Assistant la apaga al final de la pasada. Si Home Assistant se detiene o no llega al controlador mientras tanto, solo el límite de riego del propio controlador la cierra. Poné el número de tiempo de riego de la zona (Configurar → su zona) y mantené configurado el límite del controlador."
+    },
     "no_statistics": {
       "title": "Sprink-O-Matic: {entity} no guarda estadísticas",
       "description": "La entrada {input} se lee cada hora de las estadísticas de Home Assistant, pero {entity} no tiene clase de estado, así que no guarda ninguna y le faltan todas las horas (se usa el valor normal del mes, o la lluvia queda desconocida). Elegí un sensor con clase de estado (measurement o total), o dale una a este."
@@ -868,6 +892,9 @@
     },
     "sim_stopped": {
       "message": "La simulación se detuvo (Home Assistant se está apagando o la instalación se descargó)."
+    },
+    "admin_only": {
+      "message": "Solo un administrador puede cambiar el modo."
     }
   },
   "services": {

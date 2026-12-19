@@ -10,8 +10,9 @@ the frozen clock one minute at a time, so every timer fires as it would in a hou
     await world.until(dt.time(4, 0))
 
 `install` takes what a house may differ in: the controller's limit (None: it never reports), the tank
-never marked full, Home Assistant's language. `go_live` offers Live with a stand-in for the valve driver,
-which isn't built yet (B4): the fake controller's valves obey, or disobey as told.
+never marked full, Home Assistant's language. `go_live` selects Live: the integration's own valve driver
+(actuator.py) calls `switch.turn_on/off` and `number.set_value`, and the fake controller answers those
+calls: its valves obey, or disobey as told.
 """
 from __future__ import annotations
 
@@ -21,16 +22,16 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant, SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.sprink_o_matic import const, sun
+from custom_components.sprink_o_matic import sun
 from custom_components.sprink_o_matic.const import DOMAIN
-from custom_components.sprink_o_matic.core import night as night_mod
 from custom_components.sprink_o_matic.core import sim
 from custom_components.sprink_o_matic.core import state as S
-from custom_components.sprink_o_matic.core.model import Mode
 
 Value = float | str | None | Callable[[dt.datetime], Any]
 
@@ -82,7 +83,13 @@ class World:
         self.driven: list[tuple[str, str, dt.datetime]] = []   # Live: (Open/Close, zone, when) asked of a valve
         self.disobeys: dict[str, tuple[str, ...]] = {}         # Live: zone -> what its valve ignores
         self._timers: dict[str, dt.datetime] = {}               # Live: valve -> when the controller closes it
+        self.late: dict[str, dt.timedelta] = {}                 # Live: zone -> how late its valve reports
+        self._later: list[tuple[dt.datetime, str, str]] = []    # (when, entity, state) reports still to come
+        self.refuse = 0                                         # Live: switch calls the controller refuses
+        self._refusing = 0
         self._patches: list = []
+        self.events: list[dict] = []                # what the integration announced on the bus (D-51)
+        self.run_time: dict[str, float] = {}        # Live: each run-time number as last set
         hass.data[WORLD_KEY] = self                 # for the older tests' `minutes(hass, freezer, n)`
 
     # ---- what Home Assistant asks of the world ---------------------------------------------------
@@ -140,10 +147,14 @@ class World:
         self.hass.bus.async_listen("call_service", lambda e: self.calls.append((e.data["domain"],
                                                                                  e.data["service"])))
         self.hass.bus.async_listen("logbook_entry", lambda e: self.log.append(e.data["message"]))
+        self.hass.bus.async_listen("call_service", self._controller)       # the fake controller (Live)
+        self.hass.bus.async_listen(f"{DOMAIN}_event", lambda e: self.events.append(dict(e.data)))
         self.entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
         self.entry.add_to_hass(self.hass)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.hass.async_block_till_done()
+        for service in ("turn_on", "turn_off"):          # the controller's switches (after the platform loads)
+            self.hass.services.async_register("switch", service, self._switch_call)
         if tank_full:
             await self.press("button.sprink_o_matic_tank_full")
         await self.select("select.sprink_o_matic_mode", mode)
@@ -158,13 +169,20 @@ class World:
                                             blocking=True)
         await self.hass.async_block_till_done()
 
-    async def restart(self, down_min: int = 0) -> None:
+    async def restart(self, down_min: int = 0, before_started: Callable[[], Any] | None = None) -> None:
         """Home Assistant restarts: the entry unloads (saving its state), `down_min` minutes pass with the
-        station still reporting, and it sets up again."""
+        station still reporting, and it sets up again while Home Assistant is starting; then Home Assistant
+        has started. `before_started`: what happens in between (another integration loading late)."""
         assert await self.hass.config_entries.async_unload(self.entry.entry_id)
         await self.hass.async_block_till_done()
         await self.minutes(down_min)
+        self.hass.set_state(CoreState.not_running)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
+        await self.hass.async_block_till_done()
+        if before_started:
+            before_started()
+        self.hass.set_state(CoreState.running)
+        self.hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
         await self.hass.async_block_till_done()
 
     # ---- time ----------------------------------------------------------------------------------------
@@ -182,7 +200,11 @@ class World:
                 for valve, at in list(self._timers.items()):      # the controller's own timer closes it
                     if dt_util.utcnow() >= at:
                         del self._timers[valve]
-                        self.set(valve, "off")
+                        self._reporter(next((k for k, z in self.entry.options["entities"]["zones"].items()
+                                             if z.get("valve") == valve), ""))(valve, "off")
+                for item in [x for x in self._later if x[0] <= dt_util.utcnow()]:     # late reports
+                    self._later.remove(item)
+                    self.set(item[1], item[2])
                 await fire(self.hass, background=background)
             if each:
                 each()
@@ -234,31 +256,59 @@ class World:
         self.set(valve, "off")
 
     async def go_live(self, disobeys: dict[str, tuple[str, ...]] | None = None) -> None:
-        """Live, offered for this test, with the night's Open and Close sent to a stand-in for the valve
-        driver (B4, not built): a valve opens for the asked minutes and the controller's timer closes it, as
-        a real controller does; Close closes it at once. `disobeys` = {zone: ("open", "close")}: what that
-        zone's valve ignores (Close and its own timer both, for "close")."""
+        """Live (as an automation or the system would select it). `disobeys` = {zone: ("open", "close")}:
+        what that zone's valve ignores (Close and its own timer both, for "close")."""
         self.disobeys = disobeys or {}
-        self._patches += [patch.object(const, "AVAILABLE_MODES", (*const.AVAILABLE_MODES, Mode.LIVE)),
-                          patch("custom_components.sprink_o_matic.actuator.async_do", self._drive)]
-        for p in self._patches:
-            p.start()
-        self.rt.set(mode=Mode.LIVE)
-        await self.hass.async_block_till_done()
+        await self.select("select.sprink_o_matic_mode", "live")
 
-    async def _drive(self, _rt, action: night_mod.Open | night_mod.Close) -> bool:
-        valve = self.entry.options["entities"]["zones"][action.zone]["valve"]
-        ignores = self.disobeys.get(action.zone, ())
-        self.driven.append((type(action).__name__, action.zone, dt_util.now(self.tz)))
-        if isinstance(action, night_mod.Open):
-            if "open" not in ignores:
-                self.set(valve, "on")
+    @callback
+    def _controller(self, event) -> None:
+        """The fake controller answers the valve driver's calls. A valve switched on runs for its zone's
+        run-time number (as last set) or, without one, the controller's own limit, then its timer closes it."""
+        d = event.data
+        ids = d.get("service_data", {}).get("entity_id")
+        ids = [ids] if isinstance(ids, str) else list(ids or ())
+        zones = self.entry.options["entities"]["zones"] if self.entry else {}
+        for entity in ids:
+            if (d["domain"], d["service"]) == ("number", "set_value"):
+                self.run_time[entity] = float(d["service_data"]["value"])
+                self.set(entity, str(d["service_data"]["value"]))
+                continue
+            zone = next((k for k, z in zones.items() if z.get("valve") == entity), None)
+            if d["domain"] != "switch" or d["service"] not in ("turn_on", "turn_off"):
+                continue
+            if zone is None:                        # a valve no zone has (any more): it just obeys
+                self.driven.append(("Open" if d["service"] == "turn_on" else "Close", entity, dt_util.now(self.tz)))
+                self.set(entity, "on" if d["service"] == "turn_on" else "off")
+                continue
+            ignores = self.disobeys.get(zone, ())
+            on = d["service"] == "turn_on"
+            self.driven.append(("Open" if on else "Close", zone, dt_util.now(self.tz)))
+            if self.refuse:                         # refused: nothing changes, and the call fails
+                self.refuse -= 1
+                self._refusing += 1
+                continue
+            report = self._reporter(zone)
+            if on and "open" not in ignores:
+                report(entity, "on")
                 if "close" not in ignores:
-                    self._timers[valve] = dt_util.utcnow() + dt.timedelta(minutes=action.minutes)
-        elif "close" not in ignores:
-            self._timers.pop(valve, None)
-            self.set(valve, "off")
-        return True
+                    minutes = self.run_time.get(zones[zone].get("run_time") or "", None)
+                    minutes = minutes if minutes is not None else float(self.hass.states.get("number.limit").state)
+                    self._timers[entity] = dt_util.utcnow() + dt.timedelta(minutes=minutes)
+            elif not on and "close" not in ignores:
+                self._timers.pop(entity, None)
+                report(entity, "off")
+
+    def _reporter(self, zone: str) -> Callable[[str, str], None]:
+        if not (delay := self.late.get(zone)):
+            return self.set
+        return lambda entity, state: self._later.append((dt_util.utcnow() + delay, entity, state))
+
+    async def _switch_call(self, call) -> None:
+        """The switch actions themselves: they fail when the controller refused (see _controller)."""
+        if self._refusing:
+            self._refusing -= 1
+            raise HomeAssistantError("the controller refused")
 
     def stop(self) -> None:
         for p in self._patches:

@@ -5,7 +5,6 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sprink_o_matic.core import dryness as D
@@ -119,9 +118,7 @@ async def test_an_unavailable_probe_stops_counting_at_once(hass: HomeAssistant, 
     await world.minutes(5)
     assert world.attrs(DEFICIT)["probes"][0]["status"] == "used"
     world.sensors[PROBE] = None                                       # unavailable
-    await world.minutes(2)
-    world.rt._probes_step(dt_util.utcnow())                           # as tonight and the plan read it
-    await hass.async_block_till_done()
+    await world.minutes(2)                                            # the sensor follows at once, not hourly
     assert "lawn" not in world.rt.state.probe_now
     attrs = world.attrs(DEFICIT)
     assert attrs["probes"][0]["status"] == "no_reading" and attrs["trust_used"] == 0

@@ -253,10 +253,11 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want a mode change mid-night to end that night cleanly.
 - **Rules:**
   - When the mode changes during a night (or is set to Off), then the night ends "the mode changed" and our valve is asked to close.
+  - **Leaving Live** (built, not released): the night is cut before the mode changes, while still in Live, so the Close passes the gate and the stop's safety message is sent. A Close of a valve we opened passes the gate in any mode anyway (F-210).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none
 - **Shows in:** message `stop.mode_changed`
-- **Tests:** `core/test_night.py::test_mode_change_mid_night_ends_it`, `::test_switching_off_mid_watering_closes_ours`
+- **Tests:** `core/test_night.py::test_mode_change_mid_night_ends_it`, `::test_switching_off_mid_watering_closes_ours`, `ha/test_e2e_live_gate.py::test_leaving_live_during_a_pass_closes_our_valve_and_says_so`
 
 ### F-055 Single choke points
 - **Want:** I want exactly one piece of code able to open a valve, and one able to send a message, and both shut unless Live.

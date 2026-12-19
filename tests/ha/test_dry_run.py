@@ -39,7 +39,8 @@ async def test_a_dry_run_night_plans_logs_and_opens_nothing(hass: HomeAssistant,
 async def test_the_gates_stay_shut_outside_live(hass: HomeAssistant, house):
     entry, calls, _ = house
     rt = entry.runtime_data
-    for mode in (Mode.OFF, Mode.DRY_RUN, Mode.LIVE):        # Live too: this build doesn't offer it
+    rt.entities["notify"] = {"action": "notify.notify"}       # a safety message set: still nothing outside Live
+    for mode in (Mode.OFF, Mode.DRY_RUN):
         rt.state = rt.state.__class__(**{**rt.state.__dict__, "mode": mode})
         assert await actuator.async_do(rt, night_mod.Open("lawn", 1, 5, False)) is False
         assert await actuator.async_do(rt, night_mod.Close("lawn", 1)) is False

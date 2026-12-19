@@ -6,6 +6,8 @@ import pytest
 
 pytest.importorskip("pytest_homeassistant_custom_component")
 
+from homeassistant.core import HomeAssistant, ServiceCall  # noqa: E402
+
 from tests.conftest import GENERIC  # noqa: E402
 
 ENTITIES = {
@@ -37,3 +39,15 @@ def options():
 
 
 from .harness import house, world  # noqa: E402, F401 - the end-to-end fixtures, for every HA test
+
+
+@pytest.fixture
+def sent(hass: HomeAssistant) -> list[dict]:
+    """The safety message's notify action (notify.sprinklers_test), and what it was sent."""
+    out: list[dict] = []
+
+    async def handle(call: ServiceCall) -> None:
+        out.append(dict(call.data))
+
+    hass.services.async_register("notify", "sprinklers_test", handle)
+    return out

@@ -81,27 +81,51 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - Q-52 would bring back its aim: order passes by weighted remaining dryness (F-201).
   - Parked until real windy nights show the need.
 
-### F-210 Actuator (decided, B4)
+### F-210 Actuator (decided, B4; built, not released)
 - **Want:** I want the integration to open and close the valves itself.
 - **Rules:**
-  - When the night opens a pass, then the controller is told the zone and the minutes, and the valve must report open.
-  - Closing is switching the valve off.
-  - Then Live is added to the offered modes.
+  - When the night opens a pass, then the zone's run-time number, when one is set (an optional zone input, `run_time`), gets the pass's minutes rounded up, and then the valve's switch is turned on; the valve must report open (F-051).
+  - Closing is switching the valve off. With a run-time number the controller's own timer closes the valve, and the night switches it off only two minutes past the pass's end (F-052); without one the night switches it off at the pass's end.
+  - A valve that doesn't report closed is switched off again every 30 seconds for 2 minutes, then the night stops (D-54).
+  - A call that fails is logged; the night then sees the valve not open, or not closed, and acts as above.
+  - A run-time number must be in minutes or have no unit: the zone's form refuses another unit, and the actuator doesn't open a valve whose number is in another unit (a number in seconds would close it 60 times early).
+  - **Every valve we open is ours until it is seen closed** (`State.ours`). Once no pass of ours runs on it (the night stopped, a mode change, a valve that opened after the night gave up on it, a controller back with it still running), a valve of ours that reports on is switched off, every 30 seconds for 2 minutes, then left on with the alert "still on after 2 minutes" (and its safety message). A valve that reads neither on nor off is left alone until it reads again.
+  - **When it stops being ours** (the rule lives in `core/guard.py`'s docstring): seen on then off, at once and for good; never seen on, at open timeout + the pass's minutes + close grace, or the window's end if sooner (G1: a valve the owner turns on by hand after that is never switched off, D-53). It is watched and closed by the entity we switched on, so a zone given another valve, or removed, still has ours closed and never the new one.
+  - **Closing a valve of ours passes the gate in every mode**; opening needs Live. Leaving Live during a night cuts the night first, while still in Live (F-054).
+  - Disabling or deleting the entry switches off each valve of ours not seen closed, once. A reload or an options save doesn't: the night goes on.
+  - **Not guaranteed:** while Home Assistant is down nothing switches a valve off; the controller's own timer or run limit does. In Live a zone without a run-time number raises a repair.
+  - Live is in the offered modes; only an administrator changes the mode (D-47); an automation's call, which has no user, may. An install keeps its own mode through an update.
+- **Code:** `actuator.py` (the only code that calls a valve), `core/guard.py` (the valves we opened), `core/night.py` (`CLOSE_RETRY`, `CLOSE_RETRY_FOR`, `Snapshot.timed_valves`).
+- **Tests:** `ha/test_e2e_live.py`, `ha/test_e2e_live_gate.py`, `ha/test_e2e_live_invariant.py` (random nights with random faults), `ha/test_e2e_risks.py`, `core/test_live.py`, `core/test_guard.py`.
 
-### F-211 Another valve opens during our pass (decided, B4)
+### F-211 Another valve opens during our pass (decided, B4, D-53; built, not released)
 - **Want:** I want our watering to give way to anyone else's.
 - **Rules:**
   - When a valve we didn't open opens during one of our passes, then ours closes and the night stops ("another valve opened"). It doesn't resume; the next night tries again.
-  - Between passes the "busy" wait (F-039) stays as it is.
+  - **In the short gap between two zones of a block (D-53, Q-65):** another valve opening stops the night too. Nothing of ours is open then, so nothing is closed; nothing more opens. Rejected: waiting for it to close and going on.
+  - Before a block and between blocks the "busy" wait (F-039) stays as it is.
+  - Their valve is never switched off by us.
   - Dry run is unchanged.
+- **Tests:** `core/test_live.py::test_another_valve_during_our_pass_closes_ours_and_stops`, `core/test_live.py::test_another_valve_in_the_gap_stops_the_night`, `ha/test_e2e_live.py` (both).
 
-### F-212 Notifications (decided, B4)
+### F-212 Notifications (decided, B4, D-51, D-52; built, not released)
 - **Want:** I want to be told when it comes back in Live after a restart, when a night stops, and about alerts.
-- **Rules:**
-  - Messages go only through the notifier (F-055), to a person set in the options.
-  - Only the owner gets them while testing.
+- **Rules (D-51, the owner's, replacing "a person set in the options"):**
+  1. **Events on the bus, always:** one event type, `sprink_o_matic_event`, with a `type` and data: `night_started`, `pass_started` (zone, valve, minutes, start and end), `pass_ended` (zone, minutes, litres), `night_ended` (stopped and why, whether that is a normal end, litres per zone), `alert_on` and `alert_off` (the alert's key), and `live_restart`. Each carries the mode and `text`, the sentence in Home Assistant's language. They fire in every mode; the mode is in the data: for a night's events, the night's own mode (`live` or `dry_run`).
+  2. **Rich and "live" notifications are built outside**, by automations. The repo ships a blueprint, `blueprints/automation/sprink_o_matic/messages.yaml`, where the user picks the events, the modes and the actions that send them (any notify action, or anything else).
+  3. **Built in: one optional plain-text safety message**, to a notify action chosen in the options, with optional data. Nothing set: nothing is sent. Shut outside Live (the notifier's gate, like the actuator's).
+- **When the safety message is sent (D-52):** exactly three things:
+  - back in Live after a restart (once), when Home Assistant has started; a reload or an options save sends nothing;
+  - a night stopped for anything other than a normal end. Normal: finished, nothing owed, or out of time (the window's end, no time for a pass, no window tonight). Everything else sends, a cut, another valve and leaving Live included (the night is cut while still in Live). A dry-run night never sends;
+  - an alert turning on, once per alert per night, a night counted noon to noon. A stopped night's own alert doesn't send again.
+  - Night started, each pass and a normal finish are events only.
+  - The action must be `notify.…` or `script.…`.
+- **Rejected:** one plain `notify.*` service as the only path; building the chronometer notification into the integration.
+- **Code:** `core/events.py` (the events and the rule, pure), `runtime.py` (`_announce`), `notifier.py` (the only code that sends).
+- **Tests:** `core/test_events.py`, `ha/test_e2e_live.py`.
+- **Manual:** `docs/manual/events.md`.
 
-### F-213 Outside waterings during the night (decided, B4)
+### F-213 Outside waterings during the night (decided, B4; not built)
 - **Want:** I want a watering someone else did tonight taken off what is still owed.
 - **Rules:**
   - When an outside run is booked during a night, then that zone's owed litres drop by its litres.
@@ -239,3 +263,13 @@ A second window doesn't earn its place yet:
   - the migration giving today's window on a year of dates;
   - the options flow refusing bad windows.
 - **Decisions:** DESIGN.md D-25 and D-40 (decided); Q-17–Q-20 and Q-22–Q-26 settled by D-40.
+
+### F-233 Force irrigate (decided in part, D-55; not built)
+- **Want:** the owner's words: "add a force irrigate button, that just triggers it now, and a force irrigate at night (usual schedule) with a calculated value that is shown based on (if we were to irrigate now or if we were to irrigate at current schedule)".
+- **Decided (D-55):**
+  - Two pairs of buttons, each pair "now" and "tonight" (at the usual window).
+  - **Force:** skips rest nights, rain (measured and forecast) and wind; keeps the minimum dose, the tank and every safety limit (faults, valve checks, the run maximum per block).
+  - **Force full:** the same, except every zone short by any amount gets exactly what it is short; the minimum dose is ignored. It is not a fixed full dose ("reset to wet" was rejected).
+  - **Money, both kinds:** it runs even when the month's budget is spent; what is over budget is booked as extra (D-49), as a top-up is, and doesn't count against the 12-month ceiling.
+  - **Each button shows a calculated figure:** "now" as if watering now, "tonight" as if watering at the scheduled window.
+- **Open:** the exact figures and the dose cap, who may press, the relation to the top-up (F-231), Dry run and Off. Proposals are with the owner; nothing is built until they are answered.

@@ -6,9 +6,12 @@ from .core.model import Mode
 DOMAIN = "sprink_o_matic"
 NAME = "Sprink-O-Matic"
 
-# Modes this build offers. B3 adds the dry run: the night runs in real time
-# and logs what it would do; nothing opens and nothing is sent. Live is B4.
-AVAILABLE_MODES: tuple[Mode, ...] = (Mode.OFF, Mode.DRY_RUN)
+# Modes this build offers. Live (F-082) opens the valves; an administrator selects it (D-47), and an
+# install keeps its own mode through an update.
+AVAILABLE_MODES: tuple[Mode, ...] = (Mode.OFF, Mode.DRY_RUN, Mode.LIVE)
+
+# What happens, announced on the bus (D-51): one event type, its `type` in core/events.TYPES.
+EVENT = f"{DOMAIN}_event"
 
 # Entity ids: set explicitly in English (sensor.sprink_o_matic_<key>), so they
 # don't follow HA's language and survive renames (settled 2026-12-16). Names
@@ -22,3 +25,4 @@ DEFAULTS_FILE = "sprink_o_matic/defaults.json"       # under /config, outside cu
 SIGNAL_UPDATE = f"{DOMAIN}_update"
 # 2: the run maximum (waits.block_max_min) is set. An entry made before it gets one once (runtime.py).
 ENTRY_MINOR_VERSION = 2
+RUN_TIME_UNITS = (None, "min")          # a zone's run-time number: minutes, or no unit (taken as minutes)

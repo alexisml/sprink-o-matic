@@ -16,7 +16,13 @@ import pathlib
 from collections.abc import Callable
 from typing import Any
 
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_ON
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STARTED,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import Event, EventStateChangedData, HassJob, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -31,11 +37,13 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import actuator, const, history, sun
+from . import actuator, const, history, notifier, sun
 from . import probes as probes_mod
 from .config_flow import home_site
 from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, water
 from .core import dryness as dryness_mod
+from .core import events as events_mod
+from .core import guard as guard_mod
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
@@ -74,10 +82,13 @@ class Runtime:
         self._open_unsub: Callable[[], None] | None = None  # the timer at the next window's start (F-220)
         self._open_at: dt.datetime | None = None
         self._gap_unsub: Callable[[], None] | None = None   # the wake at a zone gap's end (F-204)
+        self._guard_unsub: Callable[[], None] | None = None  # the next close of a valve of ours (core/guard.py)
         self._lock = asyncio.Lock()
         self.inputs = Inputs(hass, self.settings, self.entities)
         self.probes = probes_mod.ProbeReader(hass, self.entities)          # soil probes (F-221)
         self.dryness: dict[str, dryness_mod.Dryness] = {}                  # each zone's, for its sensor
+        self._alert: Message | None = None      # the alert last announced (D-51)
+        self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -90,11 +101,11 @@ class Runtime:
         else:
             self.state = S.new_day(S.new(self.settings, now), self.settings, now.date())
         self.state = S.without_removed_zones(self.state, self.settings)     # removed or renamed since
+        self.state = dataclasses.replace(self.state, ours=guard_mod.loaded(self.state.ours, dt_util.utcnow()))
         if self.state.mode not in const.AVAILABLE_MODES:
             _LOGGER.warning("mode %s is not in this build; back to off", self.state.mode)
             self.state = dataclasses.replace(self.state, mode=Mode.OFF)
-        if self.state.mode is Mode.LIVE:
-            self.log(Message("restart.live"))          # B4 sends it through the notifier
+        self._alert = self.alert_message()             # an alert already on isn't announced again
         self._watch_block_max()
         self.state = S.without_unused_probes(self.state, self.probes.zones)    # probes taken off (P1)
         if self.probes.all:
@@ -113,6 +124,7 @@ class Runtime:
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
             self._unsub.append(async_track_state_change_event(self.hass, valves, self._valve_changed))
+        self._guard()                                        # a valve of ours left on while it was down
         self._arm_gap()                                      # a gap under way when it stopped
         self._arm_window(dt_util.utcnow())
         if self.hass.is_running:
@@ -124,6 +136,9 @@ class Runtime:
         if self._gap_unsub:
             self._gap_unsub()
             self._gap_unsub = None
+        if self._guard_unsub:
+            self._guard_unsub()
+            self._guard_unsub = None
         if self._open_unsub:
             self._open_unsub()
             self._open_unsub = self._open_at = None
@@ -142,20 +157,40 @@ class Runtime:
 
     # ---- changing the state -----------------------------------------------------------------
 
-    def update(self, new: S.State, *, now: bool = False) -> None:
-        """Keep a new state, save it (at once after a booking or a choice), tell the entities."""
+    def update(self, new: S.State, *, now: bool = False, actions: list | None = None) -> None:
+        """Keep a new state, save it (at once after a booking or a choice), tell the entities, and announce
+        what changed (D-51): the night's events (`actions`: the step's, for the night's summary), the alert."""
         if new == self.state:
             return
-        self.state = new
+        old, self.state = self.state, new
+        evs = [] if old.night is new.night else events_mod.night(
+            old.night, new.night, actions or [], {z.key: z.name for z in self.settings.zones})
         if now:
             self.hass.async_create_task(self.store.async_save(codec.dump(new)))
         else:
             self.store.async_delay_save(lambda: codec.dump(self.state), SAVE_DELAY_S)
         async_dispatcher_send(self.hass, self.signal)
+        self._announce(evs + self._alert_events())
+
+    def _alert_events(self) -> list[events_mod.Event]:
+        """The alert's change since last announced, as events (D-51)."""
+        if (alert := self.alert_message()) == self._alert:
+            return []
+        evs, self._alert = events_mod.alert(self._alert, alert), alert
+        return evs
 
     def set(self, **changes) -> None:
-        """A choice from an entity (mode, care, a pause or skip switch); the plan follows it."""
+        """A choice from an entity (mode, care, a pause or skip switch); the plan follows it. Leaving Live with
+        a night under way cuts it first, while still in Live, so our valve is closed (L1, F-054)."""
+        n = self.state.night
+        if self.state.mode is Mode.LIVE and changes.get("mode", Mode.LIVE) is not Mode.LIVE \
+                and n.night is not None and not n.dry_run and n.phase not in (night_mod.Phase.IDLE,
+                                                                               night_mod.Phase.DONE):
+            night, actions = night_mod.cut(n, dt_util.now(self.tz), night_mod.Stop.MODE_CHANGED)
+            self.apply_night(night, actions)
         self.update(dataclasses.replace(self.state, **changes), now=True)
+        if "mode" in changes and self._on_started is None:     # once Home Assistant has started
+            self.check_repairs()
         self.hass.async_create_task(self.async_refresh_plan())
 
     def apply_night(self, night: night_mod.NightState, actions: list[night_mod.Action],
@@ -163,6 +198,14 @@ class Runtime:
         """A new night state and its actions. A dry run's Open is only its log
         line; a real one goes to the actuator, which refuses unless in Live."""
         new = S.apply_night(state or self.state, self.settings, night, actions, "dry_run")
+        for a in actions:                                    # a valve we open is ours until seen closed (L2)
+            if isinstance(a, night_mod.Open) and not a.dry_run:
+                new = dataclasses.replace(new, ours=guard_mod.opened(
+                    new.ours, a.zone, a.valve, dt_util.utcnow(), minutes=a.minutes, window_end=night.window_end,
+                    entity=self.entities.get("zones", {}).get(a.zone, {}).get("valve", "")))
+            elif isinstance(a, night_mod.Close) and night.stopped == night_mod.Stop.VALVE_DID_NOT_CLOSE \
+                    and a.zone in new.ours:                  # the night already asked for 2 minutes (D-54)
+                new = dataclasses.replace(new, ours=guard_mod.given_up(new.ours, a.zone))
         for a in actions:
             if isinstance(a, night_mod.Log):
                 self.log(a.message)
@@ -170,15 +213,69 @@ class Runtime:
                 self.log(report.last_night(self.settings, a.summary))
             elif isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
                 self.hass.async_create_task(actuator.async_do(self, a))
-        self.update(new, now=True)
+        self.update(new, now=True, actions=actions)
         self._arm_gap()
+
+    @callback
+    def _guard(self, _now: dt.datetime | None = None) -> None:
+        """The valves we opened (core/guard.py): one on with no pass of ours running is switched off, with
+        the night's retries, then left with an alert. In any mode: closing a valve of ours is never refused."""
+        if self._guard_unsub:
+            self._guard_unsub()
+            self._guard_unsub = None
+        if not self.state.ours:
+            return
+        now = dt_util.utcnow()
+        zones = self.entities.get("zones", {})
+        read = {}                                        # each valve of ours, by the entity we opened
+        for zone, o in self.state.ours.items():
+            ent = o.entity or zones.get(zone, {}).get("valve")
+            if ent and (st := self.hass.states.get(ent)) is not None:
+                read[guard_mod.key(o)] = st.state
+        n = self.state.night
+        tending = n.watering.zone if n.watering and not n.dry_run and n.phase is not night_mod.Phase.DONE else None
+        on = frozenset(v for v, s in read.items() if s == STATE_ON)
+        off = frozenset(v for v, s in read.items() if s == STATE_OFF)
+        before = self.state.ours
+        ours, closes = guard_mod.step(self.state.ours, open_valves=on, closed_valves=off, night_zone=tending, now=now)
+        said = []
+        for c in closes:
+            if (o := before.get(c.zone)) is not None and o.closing_since is None:      # the first of its asks
+                why = "left_on" if o.seen_on else "late_open"
+                until = o.until.astimezone(self.tz) if o.until else None
+                name = next((z.name for z in self.settings.zones if z.key == c.zone), c.zone)
+                msg = Message(f"event.valve_switched_off.{why}", {
+                    "zone": name, "until": f"{until:%H:%M}" if until else ""})
+                self.log(msg)                               # never silent: the logbook, and the event
+                said.append(events_mod.Event("valve_switched_off", {
+                    "zone": c.zone, "valve": ours[c.zone].entity or self.entities.get("zones", {}).get(
+                        c.zone, {}).get("valve"), "why": why, "until": o.until.isoformat() if o.until else None},
+                    msg))
+        for c in closes:
+            self.hass.async_create_task(actuator.async_do(self, c))
+        if ours != self.state.ours:
+            self.update(dataclasses.replace(self.state, ours=ours), now=True)
+        self._announce(said)
+        if (at := guard_mod.wake_at(ours)) is not None:
+            self._guard_unsub = async_track_point_in_time(self.hass, self._guard, max(at, now))
+
+    def _announce(self, evs: list[events_mod.Event]) -> None:
+        """Each event on the bus, in Home Assistant's language too, with the mode it happened in (a night's
+        events: the night's own); the safety message for those that send one (D-52), through the notifier,
+        decided while the gate is open: only in Live."""
+        live = actuator.is_open(self)
+        for e in evs:
+            self.hass.bus.async_fire(const.EVENT, {"type": e.type, "mode": self.state.mode.value, **e.data,
+                                                   "text": self.text(e.message) if e.message else None})
+            if live and (msg := events_mod.safety(e, self._sent, events_mod.safety_day(dt_util.now(self.tz)))):
+                self.hass.async_create_task(notifier.async_send(self, msg, live=True))
 
     def _arm_gap(self) -> None:
         """Wake at the end of a zone gap, between the minute's ticks (the gap is in seconds)."""
         if self._gap_unsub:
             self._gap_unsub()
             self._gap_unsub = None
-        if (at := night_mod.wake_at(self.state.night)) is not None:
+        if (at := night_mod.wake_at(self.state.night)) is not None and at > dt_util.utcnow():
             self._gap_unsub = async_track_point_in_time(self.hass, self._gap_end, at)
 
     @callback
@@ -188,8 +285,8 @@ class Runtime:
         self._gap_unsub = None
         state = self.state
         snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
-        night, actions = night_mod.gap_end(state.night, snap, self.settings, state.mode,
-                                           water.flows(self.settings, state.learned))
+        night, actions = night_mod.wake(state.night, snap, self.settings, state.mode,
+                                        water.flows(self.settings, state.learned))
         if night is not state.night:
             self.apply_night(night, actions, state)
 
@@ -206,6 +303,9 @@ class Runtime:
     @callback
     def _started(self, _event: Event) -> None:
         self._on_started = None
+        if self.state.mode is Mode.LIVE:       # a real start in Live (not a reload): notify actions exist now (L4)
+            self.log(Message("restart.live"))
+            self._announce([events_mod.Event("live_restart", {}, Message("restart.live"))])
         self.check_repairs()
         # an integration that finishes loading after the start shouldn't look gone until the next hour
         self._unsub.append(async_call_later(self.hass, REPAIRS_RECHECK_S, self._recheck_repairs))
@@ -228,6 +328,12 @@ class Runtime:
         for issue in input_table.issues(self.entities, present, stats, no_hourly,
                                         stateless=stateless, disabled=disabled):
             now[f"{self.entry_id}_{issue.kind}_{issue.entity}"] = issue
+        if self.state is not None and self.state.mode is Mode.LIVE:     # only Home Assistant closes it (C-90)
+            for z in self.settings.zones:
+                ent = self.entities.get("zones", {}).get(z.key, {})
+                if ent.get("valve") and not ent.get("run_time"):
+                    now[f"{self.entry_id}_no_run_time_{ent['valve']}"] = input_table.Issue(
+                        "no_run_time", z.name, ent["valve"])
         for issue_id in self._issues - now.keys():
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         for issue_id, issue in now.items():
@@ -268,6 +374,10 @@ class Runtime:
     def _probe_changed(self, event: Event[EventStateChangedData]) -> None:
         if (st := event.data["new_state"]) is not None:
             self.probes.sample(st.entity_id, st.state, st.last_reported)
+        old = event.data["old_state"]
+        if (st is None) != (old is None) or {getattr(st, "state", None), getattr(old, "state", None)} & {
+                STATE_UNAVAILABLE, STATE_UNKNOWN}:     # a probe lost or back: its sensor follows at once
+            self._probes_step(dt_util.utcnow())
 
     def _probes_step(self, now: dt.datetime, rows: list[S.Hour] | None = None) -> None:
         """The soil probes (F-221): hourly with the hours just applied (`rows`, None: none, nothing learned),
@@ -300,6 +410,8 @@ class Runtime:
     def _minute(self, now: dt.datetime) -> None:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
         self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
+        self._announce(self._alert_events())            # an alert from an input, not from the state (D-51)
+        self._guard()
         state = S.tank_minute(self.state, self.settings, now)
         if self._beginning is None and (due := S.night_due(state, self.settings, now, self.tz, self.sun)):
             self.update(state)                          # a start missed (a restart inside the window): late
@@ -414,18 +526,21 @@ class Runtime:
     @callback
     def _valve_changed(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data["old_state"], event.data["new_state"]
+        self._guard()                                   # a valve of ours seen closed, or opening late
         if old is None or new is None or old.state != STATE_ON or new.state == STATE_ON:
             return
         zone = next(k for k, z in self.entities["zones"].items() if z.get("valve") == event.data["entity_id"])
         elapsed = (new.last_changed - old.last_changed).total_seconds() / 60
         end = new.last_changed.astimezone(self.tz)
+        w = self.state.night.watering            # Live: our own pass, still the night's at its valve's report
+        source = "auto" if w is not None and w.zone == zone and not self.state.night.dry_run else "manual"
 
         @callback
         def book(_now=None) -> None:
             minutes = night_mod.run_minutes(self.inputs.number("last_run_minutes", zone), elapsed)
             if minutes > 0:
                 night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
-                self.update(S.book(self.state, self.settings, zone, end, minutes, "manual", night=night), now=True)
+                self.update(S.book(self.state, self.settings, zone, end, minutes, source, night=night), now=True)
 
         async_call_later(self.hass, LAST_RUN_WAIT_S, book)
 
@@ -443,7 +558,8 @@ class Runtime:
 
     def alert_message(self) -> Message | None:
         """The one alert, by priority (core/alerts.py), as a message."""
-        ids = [e for k, v in self.entities.items() if k != "zones" for e in ([v] if isinstance(v, str) else v or ())]
+        ids = [e for k, v in self.entities.items() if k not in ("zones", "notify")
+               for e in ([v] if isinstance(v, str) else v or ())]
         ids += [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         friendly = {e: st.name for e in ids if (st := self.hass.states.get(e))}
         return alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending,

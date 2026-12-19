@@ -54,15 +54,26 @@ async def test_the_controllers_daily_cap_stops_the_night_at_its_start(hass: Home
     assert last.night == NIGHT and last.stopped == "daily_cap" and not last.passes
 
 
-async def test_live_is_not_offered_and_nothing_reaches_a_valve(hass: HomeAssistant, world: World, options):
+async def test_only_an_administrator_selects_live_and_dry_run_reaches_no_valve(
+        hass: HomeAssistant, world: World, options, hass_admin_user):
+    """D-47: a user who isn't an administrator can't change the mode; the install stays in Dry run, and a
+    whole dry-run night calls nothing but the forecast. An administrator can select Live."""
+    from homeassistant.core import Context
     await world.install(options, at=AT)
+    user = await hass.auth.async_create_user("Household", group_ids=["system-users"])     # not an administrator
     with pytest.raises(ServiceValidationError):
-        await world.select("select.sprink_o_matic_mode", "live")
+        await hass.services.async_call("select", "select_option", {
+            "entity_id": "select.sprink_o_matic_mode", "option": "live"}, blocking=True,
+            context=Context(user_id=user.id))
     assert hass.states.get("select.sprink_o_matic_mode").state == "dry_run"
     world.calls.clear()
     await world.until(OVER)
     assert world.rt.state.nights[-1].passes
     assert set(world.calls) == {("weather", "get_forecasts")}
+    await hass.services.async_call("select", "select_option", {
+        "entity_id": "select.sprink_o_matic_mode", "option": "live"}, blocking=True,
+        context=Context(user_id=hass_admin_user.id))
+    assert hass.states.get("select.sprink_o_matic_mode").state == "live"
 
 
 async def test_a_pass_running_when_a_fault_stops_the_night_is_booked(hass: HomeAssistant, world: World, options):

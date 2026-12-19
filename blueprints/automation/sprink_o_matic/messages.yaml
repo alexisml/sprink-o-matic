@@ -1,0 +1,79 @@
+blueprint:
+  name: Sprink-O-Matic messages
+  description: >-
+    Sends what Sprink-O-Matic announces (the sprink_o_matic_event events) with the actions you choose:
+    a notification to a phone, a message to a speaker, anything. In your actions, `{{ text }}` is the
+    message in Home Assistant's language and `{{ event }}` is all of the event's data (type, zone,
+    minutes, end, stopped and the rest; see the manual's events page). The integration's own safety
+    message (in its options) is separate and says much less.
+  domain: automation
+  source_url: https://github.com/alexisml/sprink-o-matic/blob/main/blueprints/automation/sprink_o_matic/messages.yaml
+  input:
+    types:
+      name: What to send
+      description: The kinds of event that send a message.
+      default: [night_started, pass_started, night_ended, alert_on, live_restart, valve_switched_off]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Tonight's watering begins
+              value: night_started
+            - label: A zone starts watering
+              value: pass_started
+            - label: A zone stops watering
+              value: pass_ended
+            - label: Tonight's watering ends (and why, if it stopped)
+              value: night_ended
+            - label: An alert turns on
+              value: alert_on
+            - label: An alert turns off
+              value: alert_off
+            - label: Back in Live after a restart
+              value: live_restart
+            - label: A valve switched off by Sprink-O-Matic outside a watering
+              value: valve_switched_off
+    modes:
+      name: In which modes
+      description: >-
+        Live waters; Dry run only shows what Live would do, every night. A night's events carry the mode that
+        night ran in (a Live night cut by leaving Live still says live); other events carry the mode at the time,
+        so add Off to hear alerts while it is off.
+      default: [live]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Live
+              value: live
+            - label: Dry run
+              value: dry_run
+            - label: "Off"
+              value: "off"
+    send:
+      name: Send with
+      description: >-
+        The actions that send each message, for example a notify action with message "{{ text }}".
+      selector:
+        action: {}
+
+mode: queued
+max: 20
+
+variables:
+  types: !input types
+  modes: !input modes
+
+triggers:
+  - trigger: event
+    event_type: sprink_o_matic_event
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.type in types and trigger.event.data.mode in modes }}"
+
+actions:
+  - variables:
+      text: "{{ trigger.event.data.text }}"
+      event: "{{ trigger.event.data }}"
+  - sequence: !input send

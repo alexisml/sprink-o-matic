@@ -1,7 +1,13 @@
 # FAQ
 
 **Will it water my garden?**
-Not in this release. It offers Off and Dry run only, and nothing in it can open a valve. See [Not yet](not-yet.md).
+Not in this release. It offers Off and Dry run only, and nothing in it can open a valve. See [Not yet](not-yet.md). **Not in 2026.12.0 yet:** in Live it does, once an administrator selects Live.
+
+**How does Live open and close a valve?**
+**Not in 2026.12.0 yet.** If the zone has a run-time number (the controller's own run time for that zone, in minutes, given on the zone's page), it sets it to the pass's minutes rounded up, then switches the zone's valve on; the controller's timer closes it. Closing is switching the valve off. Without a run-time number it switches the valve off at the pass's end. See [In Live](controller.md#in-live).
+
+**Can it notify me?**
+**Not in 2026.12.0 yet.** Everything it does is an event on Home Assistant's bus; the blueprint in this repository sends the ones you pick with the actions you pick. In Live, it can also send one plain-text safety message itself. See [Events](events.md).
 
 **Then what is it for, today?**
 To try it safely: set it up, watch the deficits and the plans, and run dry-run nights to see what it would do next to what your controller does.

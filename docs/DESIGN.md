@@ -515,6 +515,53 @@ Contents:
 - **Settles** Q-111 and Q-68.
 - **Features:** F-005, F-035, F-221, F-203, F-232.
 
+### D-51 Notifications: events on the bus, a blueprint for messages, one optional plain safety message
+- **Decided 2026-12-18 by the owner.** It replaces F-212's "messages go through the notifier to a person set in the options".
+- **The question:** how Live tells the owner what happens. The trigger was that a person can't be notified directly in Home Assistant: a `person` has no notify action, and notifying by person goes through another integration.
+- **Chosen:**
+  1. **Events, always.** The integration announces what happens as events on Home Assistant's bus: one event type, with a `type` and data. The types are: night started; pass started (zone, minutes, its end instant); pass ended; night ended and why; alert on and off; back in Live after a restart. They carry the same facts as its sensors.
+  2. **Rich and ongoing notifications are built outside, by automations.** This covers "live" notifications such as a running chronometer. The repository ships a blueprint that turns the events into messages, and the user picks the target: any notify action, so notifying by person through another integration works.
+  3. **Built in, only one optional plain-text safety message,** sent to a notify action chosen in the options (the action, plus optional data). Nothing set means nothing is sent. It is shut outside Live.
+- **The integration holds nothing specific to one phone platform.**
+- **Options weighed and rejected:**
+  - One plain `notify.*` service as the only path. It can't reach a person-based router, and it tempts platform-specific extras into the integration.
+  - The chronometer notification built into the integration. That puts Android-only data in a public integration, and it duplicates what automations do.
+- **Features:** F-212, F-055, F-230.
+
+### D-52 What the safety message is sent for
+- **Decided 2026-12-18 by the owner.** Exactly three things:
+  - back in Live after a restart (once);
+  - a night stopped for anything other than a normal end. Normal means it finished with nothing owed, or it ran out of time;
+  - an alert turning on (once per alert per night).
+- **Events only, no message:** a night starting, each pass, and a normal finish.
+- **How (the writer's reading, proposed):** "out of time" covers `no_time`, `window_closed` (still owed when the window ended), and a night with no time at all (`window_empty`, `no_sun_times`). A night with no sun times also raises its alert, which sends the message once. Every other stop sends it, `cut` ("End tonight") and `another_valve` included. Leaving Live during a night cuts the night first, while still in Live: our valve is switched off and the stop ("the mode changed") is sent, as the manual's Events page says. A dry-run night's end never sends anything, even when the mode changed to Live (after the gate review).
+- **Features:** F-212.
+
+### D-53 Another valve opening in the gap between zones stops the night (Q-65)
+- **Decided 2026-12-18 by the owner:** another valve opening during the gap between zones **stops** the night. The integration closes what it opened, opens nothing more, and says why.
+- **Rejected:** waiting for that valve to close and then continuing. The integration would run alongside an unknown actor.
+- **Settles** Q-65.
+- **Features:** F-211, F-204.
+
+### D-54 A valve that doesn't report closed: retry the close for 2 minutes, then stop (Q-66)
+- **Decided 2026-12-18 by the owner:** when a valve is switched off and no close report comes, the close command is **retried for 2 minutes**. If there is still no report after 2 minutes, the night stops, opens nothing more, raises the alert, and the safety message says the valve did not report closed.
+- **Interval (the writer's proposal, a constant):** every 30 seconds (`night.CLOSE_RETRY`), for 2 minutes (`night.CLOSE_RETRY_FOR`).
+- **Rejected:** waiting 2 minutes without retrying.
+- **Settles** Q-66, with the gap starting on the close report as built.
+- **Features:** F-052, F-204.
+
+### D-55 Force irrigate: two pairs of buttons (decided in part, not built)
+- **Decided 2026-12-18 by the owner, in part.** His request: "add a force irrigate button, that just triggers it now, and a force irrigate at night (usual schedule) with a calculated value that is shown based on (if we were to irrigate now or if we were to irrigate at current schedule)".
+- **Chosen so far:**
+  - **Two pairs of buttons,** each with "now" and "tonight (at the usual window)".
+  - **Force:** skips rest nights, rain and wind. It keeps the "too little to bother" minimum (a zone under its minimum dose gets nothing), the tank, and every safety limit (faults, valve checks, the run maximum per block).
+  - **Force full:** the same, but every zone short by any amount gets exactly what it is short, however little (the minimum is ignored).
+  - **Not a fixed full dose:** it waters what the zone is short. He chose this reading explicitly; "reset to wet" (a fixed full dose regardless of the balance) was rejected.
+  - **Money, for both:** it runs even when the month's budget is spent. Whatever is over budget is booked to the "extra" sensor, as a top-up is (D-49), so it doesn't count against the 12-month ceiling.
+  - **A figure on each button:** for "now", as if watering now; for "tonight", as if watering at the scheduled window.
+- **Still open with him:** the exact figures and the dose cap, who may press, how it relates to the top-up, and the dry run. The questions, each with a proposal, are with the owner. Nothing is built.
+- **Features:** F-233.
+
 ## Open questions
 
 All are for the owner unless marked.
@@ -541,8 +588,6 @@ All are for the owner unless marked.
 | Q-62 | A run that would be shorter than the shortest run at the end of a block: end the block early, with that zone opening the next block? | yes. **Built as proposed, not released.** | F-204, F-032 |
 | Q-63 | The tank and a block: while refilling, wait until the whole block fits; with no refill coming, a shorter block if at least one shortest run? | yes, as today for a pass. **Built as proposed, not released** (and at a zone change, a run the tank can't hold ends the block). | F-204, F-034 |
 | Q-64 | A wait reason (wind, rain, a pause or wait entity, someone else watering) at a zone change: end the block there, with the long wait counted from the last close? | yes. **Built as proposed, not released.** | F-204, F-035–F-039 |
-| Q-65 | Another valve opens during the gap: stop the night (F-211), or treat it as between blocks (wait, F-039)? | stop, as during a run: the block is still ours | F-204, F-211 |
-| Q-66 | In Live, does the gap start when our valve reports closed, or when the close is sent? | when it reports closed; no report within 2 minutes stops the night, as F-052. **Built in part, not released:** the gap starts on the close report; the stop without one comes with Live (F-052). | F-204, F-052 |
 | Q-67 | The controller's own delay between zones (or a pump or master-valve delay): only explain it in the gap's help text, or read it from the controller when exposed? | explain it; read it if exposed | F-204 |
 | Q-69 | "Need": what the integration's own rules would give with money switched off (its marks, doses, holds), or a rule of thumb such as evaporation less rain? | its own rules with money off | F-228 |
 | Q-70 | "80% good": 80% of the need's volume, or the zones within their due marks on 80% of days? | 80% of the volume; the days within the mark shown beside it | F-228 |
@@ -657,3 +702,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-18 | The irrigation window of my choice built, not released (F-220, D-25, D-40): each edge a clock time or a sun event plus an offset, with a clock limit; the night begins at its window's start (a missed one late, on the minute step inside the window). Q-17–Q-26 built as decided; Q-116–Q-119 added for what the build chose. After review: a pass across the month's turn is billed to the month it started in, a night with no sun times no longer hides last night's, the simulator doesn't run the night before its range, and the window is saved in 2026.12.0's shape where it can be. |
 | 2026-12-18 | Blocks built, not released (F-204, F-205): `core/blocks.py`, the zone gap `waits.zone_gap_s` (default 30 s). Q-52 and Q-60–Q-64 built as proposed, Q-66 in part, and marked; Q-65 not yet (comes with Live). |
 | 2026-12-18 | Soil probes built, not released (F-221, D-26, D-41, D-50): `core/dryness.py`, the blend read where the dryness is read, the probe trust in Configure and as a number, the deficit sensor showing both values, two alerts and a log line. Q-120–Q-123 added, as built; Q-37 and Q-90 stay open. Window follow-ups: a night with no start and no sun after a window over a day now begins (and stops) next in line. After review: readings outside 0–100 % or not in % are no reading, an unavailable probe stops counting at once, and probes taken off (or a zone removed) leave nothing in the blend; F-221 says plainly that a probe can water a zone the balance would not, and how far. |
+| 2026-12-18 | D-51–D-55, the owner's: events on the bus, a blueprint and one optional plain-text safety message (D-51), sent for three things (D-52); another valve in the gap between zones stops the night (D-53, Q-65); a valve that doesn't report closed is switched off every 30 seconds for 2 minutes, then the night stops (D-54, Q-66); force irrigate decided in part (D-55, F-233). Live built, not released (F-082, F-210–F-212): the actuator sets the zone's optional run-time number to the pass's minutes rounded up, then switches the valve on, and switches it off to close; Live offered, an administrator selects it (D-47; an automation's call, which has no user, may too); our own passes booked as "auto". F-213 not built. After the gate review: every valve we open stays ours until seen closed and is switched off whenever it reads on with no pass of ours running, in any mode (`core/guard.py`); leaving Live cuts the night first, while still in Live; disabling or deleting the entry closes ours; a dry-run night sends nothing; the restart message waits for Home Assistant to have started and a reload sends none; the run-time number must be in minutes; the safety action must be `notify.*` or `script.*`; a zone without a run-time number raises a repair in Live. After the re-review: a valve we switched on that never reported on is ours only until its pass could have ended (G1: never the owner's later watering); ours is watched and closed by the entity we switched on. |
