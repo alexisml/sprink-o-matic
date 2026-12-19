@@ -39,3 +39,35 @@ simulate:
       default: false
       selector:
         boolean:
+force:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sprink_o_matic
+    when:
+      required: true
+      selector:
+        select:
+          translation_key: force_when
+          options: [now, tonight]
+    full:
+      default: false
+      selector:
+        boolean:
+    amount_mm:
+      selector:
+        number:
+          min: 0.5
+          max: 50
+          step: 0.5
+          unit_of_measurement: mm
+          mode: box
+cancel_force:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sprink_o_matic

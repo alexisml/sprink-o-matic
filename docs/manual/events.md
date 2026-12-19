@@ -22,13 +22,14 @@ And by `type`:
 
 | `type` | When | More data |
 |---|---|---|
-| `night_started` | A night begins, at its window's start. | `night` (the night's date), `window_end`, `dry_run`, `verdicts` (each zone's verdict). |
+| `night_started` | A night begins, at its window's start. | `night` (the night's date), `window_end`, `dry_run`, `verdicts` (each zone's verdict), `force` (`force` or `full` for a [forced watering](force.md), else none). |
 | `pass_started` | A pass opens a zone's valve (in a dry run: would open). | `zone` (its key), `valve`, `minutes`, `start`, `end`, `dry_run`, `night`. |
 | `pass_ended` | The pass ends: the valve reported closed (a dry run: its minutes are over). | `zone`, `valve`, `start`, `minutes` (as run), `litres`, `dry_run`, `night`. |
 | `night_ended` | The night ends, for whatever reason. | `night`, `stopped` (the reason's key, or none for a night that finished), `normal` (true for a normal end), `dry_run`, `delivered_l` and `short_l` (litres per zone). |
 | `alert_on` | The Alert sensor turns on, or changes to another alert. | `key`: which alert. |
 | `alert_off` | That alert goes away. Its `text` is "Cleared: " and the alert's sentence. | `key`. |
 | `valve_switched_off` | Sprink-O-Matic switched off a valve it had switched on, with no watering of its own running ([Your controller](controller.md#in-live)). Once per valve, not per retry. | `zone`, `valve` (the entity), `why`: `late_open` (it turned on during the hold after a switch-on that didn't take, by hand too) or `left_on` (left on after a stop), `until` (for `late_open`: when the hold ends). |
+| `force_cancelled` | **Not in 2026.12.0 yet.** A [forced watering for tonight](force.md) went before its night: taken back with `sprink_o_matic.cancel_force`, or dropped because the mode changed (a press holds only in the mode it was made in). | `night`, `kind` (`force` or `full`), `amount_mm`, `reason`: `cancelled` or `mode_changed`. Its `mode` is the mode it was pressed in, so a press made in Live and dropped by leaving Live is still a Live event. |
 | `live_restart` | Home Assistant started with the mode in Live, once it has started (so a notify action loaded after Sprink-O-Matic is there). A reload or an options save is no restart: nothing then. | none. |
 
 Every event also carries `mode`: for a night's events (`night_started`, `pass_started`, `pass_ended`, `night_ended`) the mode that night runs in, `live` or `dry_run`, whatever the select says by the time; for the others the select's mode.
@@ -41,7 +42,7 @@ To see them: **Developer tools → Events**, listen to `sprink_o_matic_event`.
 
 `blueprints/automation/sprink_o_matic/messages.yaml`, in this repository. Import it (**Settings → Automations & scenes → Blueprints → Import blueprint**, with its address on GitHub), then make an automation from it:
 
-- **What to send:** the kinds of event. By default: a night begins, a zone starts, a night ends, an alert turns on, back in Live after a restart, a valve switched off outside a watering.
+- **What to send:** the kinds of event. By default: a night begins, a zone starts, a night ends, an alert turns on, back in Live after a restart, a valve switched off outside a watering, and (**not in 2026.12.0 yet**) a forced watering for tonight dropped or cancelled.
 - **In which modes:** Live by default. Add Dry run to see what a real night would say, and Off to hear alerts while it is off. A night's events count in the mode that night ran in.
 - **Send with:** your actions. In them, `{{ text }}` is the sentence and `{{ event }}` all of the event's data, for example `{{ event.zone }}` or `{{ event.end }}`.
 

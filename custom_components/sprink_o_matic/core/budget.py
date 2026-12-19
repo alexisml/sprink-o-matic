@@ -29,6 +29,7 @@ class Run:
     source: str                 # 'auto' | 'manual' | 'program' | 'dry_run'
     estimated: bool = False     # litres from an estimated flow
     night: dt.date | None = None    # the watering night it belongs to (F-220); None: booked before 2027
+    extra_l: float = 0.0            # a forced night's litres past its budget (F-233): extra, kept apart (D-49)
 
     @property
     def real(self) -> bool:
@@ -59,11 +60,13 @@ class MonthUse:
 
 
 def month_use(runs: list[Run], start: dt.date, end: dt.date, metered_total_m3: float | None = None) -> MonthUse:
+    """The month's normal irrigation: what is booked as extra (D-49) is left out, so it never counts against
+    the month's limit or the 12-month ceiling."""
     used: dict[str, float] = {}
     estimated = False
     for r in runs:
         if r.real and r.litres and start <= r.when.date() < end:
-            used[r.zone] = used.get(r.zone, 0.0) + r.litres
+            used[r.zone] = used.get(r.zone, 0.0) + r.litres - r.extra_l
             estimated |= r.estimated
     return MonthUse(used, metered_total_m3, estimated)
 
@@ -76,6 +79,28 @@ def booking_cost(before: list[Run] | tuple[Run, ...], run: Run, settings: Settin
     start, end = billing_month(run.when.date(), settings.budget.reading_day)
     m3 = sum(month_use(list(before), start, end).irrigation_l.values()) / 1000
     return tariff.added(settings.budget.expected_house_m3, m3, run.litres, settings.tariff)
+
+
+def extra(runs: list[Run] | tuple[Run, ...], start: dt.date, end: dt.date, settings: Settings
+          ) -> tuple[float, float]:
+    """(cost, litres) of the month's extra (D-49, F-233): the litres past a forced night's budget, priced on
+    top of the month's normal irrigation (the house at its planned month), so they pay the higher steps."""
+    litres = sum(r.extra_l for r in runs if r.real and r.litres and start <= r.when.date() < end)
+    if not litres:
+        return 0.0, 0.0
+    m3 = sum(month_use(list(runs), start, end).irrigation_l.values()) / 1000
+    return tariff.added(settings.budget.expected_house_m3, m3, litres, settings.tariff), litres
+
+
+def extra_months(runs: list[Run] | tuple[Run, ...], today: dt.date, settings: Settings, months: int = 12
+                 ) -> list[tuple[dt.date, float, float]]:
+    """(start, cost, litres) of the extra in each of the last `months` billing months, this one first."""
+    out, day = [], today
+    for _ in range(months):
+        start, end = billing_month(day, settings.budget.reading_day)
+        out.append((start, *extra(runs, start, end, settings)))
+        day = start - dt.timedelta(days=1)
+    return out
 
 
 # ---- the billing month -----------------------------------------------------------

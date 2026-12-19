@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from . import blocks, budget, tariff
 from .budget import Money, Pace
+from .force import Force, Kind
 from .messages import Message, mm, suffix_estimated
 from .model import Care, Settings, Zone, per_m2
 from .trace import Checks, Step, num, step
@@ -34,6 +35,9 @@ class Why(enum.StrEnum):
     NO_BUDGET = "no_budget"
     SPACED_OUT = "spaced_out"
     NO_FLOW = "no_flow"
+    UNDER_MINIMUM = "under_minimum"        # forced (Force): short of the minimum dose (F-233)
+    NOTHING_SHORT = "nothing_short"        # forced (Force full): not short at all
+    NIGHT_MAX = "night_max"                # forced: the zone already had its maximum dose that night
 
 
 # What held a zone back tonight, one word for the dashboard and comparisons.
@@ -44,6 +48,7 @@ LIMITS: dict[Why, str] = {
     Why.RAIN_FORECAST: "rain", Why.RAIN_UNKNOWN: "rain", Why.SOIL_WET: "rain",
     Why.WATERED_LAST_NIGHT: "spacing", Why.RESTING: "spacing",
     Why.PAUSED: "user", Why.SKIPPED: "user", Why.NO_FLOW: "flow",
+    Why.UNDER_MINIMUM: "deficit", Why.NOTHING_SHORT: "deficit", Why.NIGHT_MAX: "dose_max",
 }
 
 
@@ -73,6 +78,8 @@ class Tonight:
     # zones with soil probes (F-221): (the own balance, the probes' mm or None, the trust %); `deficits` is
     # already the dryness used
     probes: dict[str, tuple[float, float | None, float]] = field(default_factory=dict)
+    force: Force | None = None             # a forced night (F-233): decided by the force rules
+    done_mm: dict[str, float] = field(default_factory=dict)   # forced: what each zone already had that night
 
 
 @dataclass(frozen=True)
@@ -89,6 +96,12 @@ class Verdict:
     due_mm: float | None = None
     sized_by: str = ""                     # a watering: 'deficit', 'dose_max' or 'money'
     trace: tuple[Step, ...] = ()           # the checks that reached this verdict, in order
+    extra_l: float = 0.0                   # forced: the litres past the zone's money, booked as extra (D-49)
+
+    @property
+    def budget_l(self) -> float:
+        """The litres the month's money pays (a forced watering's first part)."""
+        return self.litres - self.extra_l if self.owes else 0.0
 
     @property
     def owes(self) -> bool:
@@ -114,6 +127,8 @@ class Verdict:
             p = {"deficit": mm(self.deficit), "threshold": mm(self.threshold)}
         elif self.why is Why.NO_FLOW:
             p = {"litres": f"{self.litres:.0f}"}
+        elif self.why is Why.UNDER_MINIMUM:
+            p = {"deficit": mm(self.deficit), "minimum": mm(self.threshold)}
         return Message(f"why.{self.why}", p)
 
 
@@ -137,9 +152,11 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
     for z in settings.zones:
         mem = memory.get(z.key, ZoneMemory())
         d = t.deficits.get(z.key)
-        v = _zone(settings, z, d, t, mem, yesterday, min(t.money.zone_left_l.get(z.key, 0.0), allowance), yolo)
+        left = min(t.money.zone_left_l.get(z.key, 0.0), allowance)
+        v = (_forced(settings, z, d, t, left, yolo) if t.force is not None
+             else _zone(settings, z, d, t, mem, yesterday, left, yolo))
         if v.owes and not yolo:
-            allowance -= v.litres
+            allowance -= v.budget_l
         verdicts[z.key] = v
         holds = mem.forecast_holds + 1 if v.why is Why.RAIN_FORECAST else 0
         new_memory[z.key] = dataclasses.replace(mem, forecast_holds=holds)
@@ -150,6 +167,19 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
           yesterday: dt.date, left: float, yolo: bool) -> Verdict:
     """Every check is evaluated (pure); the first that stops is the verdict."""
     c = Checks()
+    known = d is not None
+    _holds(c, z, d, t)
+    if not known:
+        for name in ("pace", "due", "last_night", "soil", "rain_forecast", "dose", "money", "spacing", "size",
+                     "flow", "if_watered"):
+            c.gate(name, None, None, "", "needs the deficit, which is unknown")
+        return Verdict(z.key, c.decided, trace=c.steps())
+    return _normal(c, settings, z, d, t, mem, yesterday, left, yolo)
+
+
+def _holds(c: Checks, z: Zone, d: float | None, t: Tonight, *, amount: bool = False) -> None:
+    """What holds a zone back, forced or not: the pause, 'skip tonight', the deficit known, the rain totals
+    known. A forced amount (F-233) is the user's own figure: it needs neither the deficit nor the rain."""
     known = d is not None
     c.gate("paused", z.key in t.paused, Why.PAUSED, "the zone is not paused",
            "paused by you" if z.key in t.paused else "not paused")
@@ -162,6 +192,10 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
             else "no usable, calibrated probe: the balance alone"),
                "dryness used = trust x the probes + (1 - trust) x the balance (F-221)",
                model_mm=model_mm, probe_mm=probe_mm, trust=trust, used_mm=d)
+    if amount:
+        c.info("deficit", f"an amount of {num(t.force.amount_mm, ' mm')} is watered instead: the deficit "
+               f"({num(d, ' mm')}) and the rain totals don't decide it", deficit_mm=d)
+        return
     c.gate("deficit", not known, Why.NO_DEFICIT, "the zone's deficit is known",
            f"deficit {num(d, ' mm')}" if known else "no deficit known yet (no balance)", deficit_mm=d)
     override = t.extreme and z.watch_extreme
@@ -170,12 +204,11 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
            "rain totals known" if t.rain_known else
            "rain totals unknown, but an extreme day on a watched zone" if override else "rain totals unknown",
            rain_known=t.rain_known, extreme=t.extreme, watch_extreme=z.watch_extreme)
-    if not known:
-        for name in ("pace", "due", "last_night", "soil", "rain_forecast", "dose", "money", "spacing", "size",
-                     "flow", "if_watered"):
-            c.gate(name, None, None, "", "needs the deficit, which is unknown")
-        return Verdict(z.key, c.decided, trace=c.steps())
 
+
+def _normal(c: Checks, settings: Settings, z: Zone, d: float, t: Tonight, mem: ZoneMemory,
+            yesterday: dt.date, left: float, yolo: bool) -> Verdict:
+    """A night's own checks, once the holds have passed (or not: all are evaluated, for the trace)."""
     p = budget.pace(z, d, b=settings.budget, care=t.care, month=t.night.month, days_left=t.money.days_left,
                     rest_nights=max(0, int(settings.zone_setting(z.key, "rest_nights"))),
                     left_l=left, forecast_rain_mm=t.forecast_rain_mm or 0.0)
@@ -264,6 +297,66 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
         return Verdict(z.key, why, dose_mm=dose, litres=trimmed, **base)
     return Verdict(z.key, why, dose_mm=dose, litres=round(trimmed), estimated=flow.estimated,
                    sized_by=sized_by, **base)
+
+
+def _forced(settings: Settings, z: Zone, d: float | None, t: Tonight, left: float, yolo: bool) -> Verdict:
+    """A forced night's zone (F-233, D-55, D-56). The holds stay; rest nights, the soil's wet mark, the rain
+    forecast (and, in the night, measured rain and wind) and the money are skipped. Force waters a zone at
+    or over its minimum dose, Force full one short by any amount, or the amount given; each at most its
+    maximum dose for the night, less what it already had that night. Past the zone's money is extra."""
+    f = t.force
+    amount = f.amount_mm is not None
+    c = Checks()
+    _holds(c, z, d, t, amount=amount)
+    c.info("force", f"{f.name}: rest nights, rain, wind, the soil's wet mark and the money don't hold it; "
+           "the pause, 'skip tonight', rain totals unknown, the tank, a known flow and the safety limits do",
+           "a forced night (F-233)", kind=str(f.kind), amount_mm=f.amount_mm)
+    if d is None and not amount:
+        for name in ("short", "dose", "size", "flow", "if_watered"):
+            c.gate(name, None, None, "", "needs the deficit, which is unknown")
+        return Verdict(z.key, c.decided, trace=c.steps())
+    done = t.done_mm.get(z.key, 0.0)
+    cap = max(z.dose_max_mm - done, 0.0)
+    want = f.amount_mm if amount else d
+    dose = min(cap, max(want, 0.0))
+    if f.kind is Kind.FORCE:
+        short = d < z.dose_min_mm
+        c.gate("short", short or dose < z.dose_min_mm, Why.UNDER_MINIMUM if short or done < z.dose_max_mm
+               else Why.NIGHT_MAX, "Force: at or over the minimum dose (after what the zone already had tonight)",
+               f"deficit {num(d)} mm, minimum {num(z.dose_min_mm, ' mm')}" + (
+                   f", {num(done, ' mm')} already tonight" if done else ""),
+               deficit_mm=d, dose_min_mm=z.dose_min_mm, done_mm=done)
+    else:
+        c.gate("short", want <= 0 or cap <= 0, Why.NOTHING_SHORT if want <= 0 else Why.NIGHT_MAX,
+               "Force full: short by any amount, under the night's maximum dose",
+               (f"amount {num(want, ' mm')}" if amount else f"deficit {num(d, ' mm')}")
+               + (f", {num(done, ' mm')} already tonight" if done else ""), want_mm=want, done_mm=done)
+    litres = dose * z.area_m2
+    c.info("dose", f"dose {num(dose, ' mm')}" + (f" (capped at {num(cap, ' mm')})" if dose < want else "")
+           + f" = {num(litres, ' L')} on {num(z.area_m2, ' m2')}",
+           "the deficit (or the amount), at most the zone's maximum dose for the night",
+           deficit_mm=d, dose_max_mm=z.dose_max_mm, done_mm=done, litres_l=litres)
+    budget_l = litres if yolo else max(min(litres, left), 0.0)
+    extra = litres - budget_l
+    c.info("size", f"{num(litres, ' L')}: {num(budget_l, ' L')} from the month's money"
+           + (f", {num(extra, ' L')} past it, booked as extra" if extra > 0.5 else ""),
+           "a forced night runs past the budget: the month's money first, the rest extra (D-49)",
+           money_left_l=left, budget_l=budget_l, extra_l=extra)
+    flow = usable(t.flows.get(z.key))
+    c.gate("flow", flow is None, Why.NO_FLOW, "a flow is known (learned from the meter, else the estimate)",
+           "no flow known" if flow is None else
+           f"{num(flow.lpm, ' L/min')} ({'estimate' if flow.estimated else 'measured'})",
+           flow_lpm=flow and flow.lpm, source=flow and ("estimate" if flow.estimated else "meter"))
+    _if_watered(c, settings, t, litres, flow)
+    why = c.decided or Why.WATER
+    base = dict(deficit=d, threshold=z.dose_min_mm, left_l=left, due_mm=z.due_mm, trace=c.steps())
+    if why in (Why.PAUSED, Why.SKIPPED, Why.RAIN_UNKNOWN, Why.NO_DEFICIT):
+        return Verdict(z.key, why, d, trace=base["trace"])
+    if why is not Why.WATER:
+        return Verdict(z.key, why, dose_mm=dose, litres=litres, **base)
+    return Verdict(z.key, why, dose_mm=dose, litres=round(litres), estimated=flow.estimated,
+                   sized_by="dose_max" if dose < want else "deficit",
+                   extra_l=round(litres) - min(round(litres), budget_l), **base)
 
 
 def _days(n: float) -> str:

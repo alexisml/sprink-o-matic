@@ -706,6 +706,18 @@
       },
       "tank_full": {
         "name": "Tanque lleno"
+      },
+      "force_now": {
+        "name": "Forzar ahora"
+      },
+      "force_tonight": {
+        "name": "Forzar esta noche"
+      },
+      "force_full_now": {
+        "name": "Forzar completo ahora"
+      },
+      "force_full_tonight": {
+        "name": "Forzar completo esta noche"
       }
     },
     "sensor": {
@@ -751,6 +763,21 @@
       },
       "window_end": {
         "name": "Fin de la ventana"
+      },
+      "force_now": {
+        "name": "Forzar ahora"
+      },
+      "force_tonight": {
+        "name": "Forzar esta noche"
+      },
+      "force_full_now": {
+        "name": "Forzar completo ahora"
+      },
+      "force_full_tonight": {
+        "name": "Forzar completo esta noche"
+      },
+      "extra_cost": {
+        "name": "Costo extra del mes"
       }
     },
     "binary_sensor": {
@@ -860,6 +887,12 @@
         "sunrise": "Amanecer",
         "sunset": "Atardecer"
       }
+    },
+    "force_when": {
+      "options": {
+        "now": "Ahora",
+        "tonight": "Esta noche"
+      }
     }
   },
   "exceptions": {
@@ -895,6 +928,15 @@
     },
     "admin_only": {
       "message": "Solo un administrador puede cambiar el modo."
+    },
+    "force_off": {
+      "message": "Forzar el riego no está disponible con el modo Apagado."
+    },
+    "force_night_under_way": {
+      "message": "Hay una noche en curso: ya riega lo que debe. Cortala primero para forzar ahora."
+    },
+    "force_amount": {
+      "message": "Una cantidad va solo con Forzar completo, y mayor que 0 mm."
     }
   },
   "services": {
@@ -933,6 +975,38 @@
         "traces": {
           "name": "Trazas de las noches",
           "description": "Guardar la traza de cada noche en el informe. Solo para simulaciones de 3 días o menos."
+        }
+      }
+    },
+    "force": {
+      "name": "Forzar el riego",
+      "description": "Riega aunque toque descanso, llueva, haya viento o no alcance el presupuesto (lo que pasa del presupuesto va como extra). Ahora: enseguida; esta noche: en la ventana de la próxima noche. En simulación solo se simula.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalación",
+          "description": "Qué Sprink-O-Matic."
+        },
+        "when": {
+          "name": "Cuándo",
+          "description": "Ahora, o en la ventana de esta noche."
+        },
+        "full": {
+          "name": "Completo",
+          "description": "Forzar completo: cada zona a la que le falte algo recibe lo que le falta (la dosis mínima no la frena)."
+        },
+        "amount_mm": {
+          "name": "Cantidad",
+          "description": "Solo con Forzar completo: regar esta cantidad en cada zona, a lo sumo su dosis máxima de la noche."
+        }
+      }
+    },
+    "cancel_force": {
+      "name": "Cancelar el forzado de esta noche",
+      "description": "Retira un forzado pedido para esta noche, antes de que empiece.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalación",
+          "description": "Qué Sprink-O-Matic."
         }
       }
     }

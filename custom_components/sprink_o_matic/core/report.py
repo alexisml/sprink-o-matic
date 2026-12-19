@@ -78,6 +78,7 @@ def plan(settings: Settings, p: Plan, *, off: bool) -> Message:
         elif z.key in s.reasons:
             parts.append(Message("verdict", {"zone": z.name, "why": s.reasons[z.key]}))
     return Message("plan.text", {"off": Message("plan.off") if off else "", "at": f"{p.at:%H:%M}",
+                                 "forced": Message("plan.forced") if s.force else "",
                                  "zones": Join(tuple(parts), "joiner"),
                                  "cost": Message("plan.cost", {"cost": money(p.cost)}) if p.cost > 0.5 else ""})
 

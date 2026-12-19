@@ -39,6 +39,7 @@ Everything runs inside Home Assistant. The only outside data it uses is your wea
 | [The debug trace](trace.md) | How to read why a zone did or didn't water. |
 | [Your controller's limits](controller.md) | How the controller's per-run and daily limits, and its own programs, interact with Sprink-O-Matic. |
 | [Dashboards](dashboards.md) | Examples with Home Assistant's built-in cards only. |
+| [Force irrigate](force.md) | **Not in 2026.12.0 yet.** The four force buttons, their sensors, and the extra money. |
 | [The simulator](simulator.md) | **Not in 2026.12.0 yet.** Replaying the rules over your history: what it would have watered and cost. |
 | [Troubleshooting](troubleshooting.md) | Symptoms, causes and fixes. |
 | [FAQ](faq.md) | Short answers to common questions. |

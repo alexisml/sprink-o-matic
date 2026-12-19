@@ -1,0 +1,83 @@
+# Force irrigate
+
+**Not in 2026.12.0 yet.** Four buttons water when the night's own rules wouldn't: through a rest night, rain or wind, and past the month's budget ([F-233](../features/planned-night.md#f-233-force-irrigate-decided-d-55-d-56-built-not-released)).
+
+## The four buttons
+
+| Button | Waters |
+|---|---|
+| `button.sprink_o_matic_force_now` (Force now) | At once. |
+| `button.sprink_o_matic_force_tonight` (Force tonight) | At the next night's window. |
+| `button.sprink_o_matic_force_full_now` (Force full now) | At once. |
+| `button.sprink_o_matic_force_full_tonight` (Force full tonight) | At the next night's window. |
+
+- **Force** waters every zone whose dryness has reached its minimum dose (`dose_min_mm`): it gets what it is short. A zone under its minimum gets nothing, as on any night ("too little to bother").
+- **Force full** waters every zone that is short by any amount, the minimum dose aside. It is not a fixed full dose: a zone that is not short gets nothing. One limit stays: a watering shorter than the shortest pass (`run_min`, [setup](setup.md#waits-when-the-night-waits)) is not run, so a zone short by a few tenths of a millimetre shows its verdict as water but gets 0 L, on its sensor too.
+- **Both** give a zone at most its maximum dose (`dose_max_mm`) for the night, counting what it already had that night. Pressing twice can't go past it.
+- **Every user may press them.** In mode Off they are unavailable. So in Live, any user of your Home Assistant can water each zone up to its maximum dose per night, at any hour, and book the cost past the month's money as extra: the owner's choice ([D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)). Keep that in mind before giving others access.
+
+## What a forced watering skips, and what still holds
+
+| Skipped | Still holds |
+|---|---|
+| Rest nights | The zone paused, and "skip tonight" |
+| The rain forecast, and rain measured during the night | Rain totals unknown (the dryness can't be trusted) |
+| Wind | The tank, and a flow known for the zone |
+| The soil's wet mark | "Pause while on" and "wait while on" entities |
+| The month's budget (what is over it is booked as extra, below) | Someone else watering: it waits, as any night does |
+| | Every safety limit: faults, valve checks, the run maximum per block, the soak after each block |
+
+A forced watering is a night like any other: the same passes, blocks and soaks, the same events on the bus, the same valve checks in Live, the same Cut button. Only the rules above change.
+
+## Now and tonight
+
+- **Now** starts a forced watering at once, at any hour, in or outside the window. It runs until it has watered what it owes, at the latest until the next night's window opens. It counts as part of the watering night it falls in, so the next night rests by the usual rule.
+- **Now while a night is under way** is refused with a message: that night already waters what it owes. Press Cut first if you want to force.
+- **Tonight** marks the next night that hasn't begun as forced. Pressed during or after tonight's window, that is tomorrow night. A second press replaces the first (Force full after Force, for example). The mark survives a restart, and it is spent when its night begins. The Tonight sensor's plan starts with "Forced." while it is set.
+- **"Tonight" holds only in the mode it was pressed in.** Changing the mode before its night (Dry run to Live, or Live to Dry run) drops it: the logbook says so and the event `force_cancelled` fires ([Events](events.md)). Press it again in the new mode if you still want it. So a press in Dry run never becomes a real watering.
+- **To take back "tonight"** before its night begins, call `sprink_o_matic.cancel_force`. A forced night under way is stopped with Cut.
+
+## In Dry run and Live
+
+- **Dry run:** a press is simulated like a dry-run night. The logbook says "would open…", no valve moves, and no money is booked.
+- **Live:** it opens the valves through the same night, gate and safety checks as a normal night.
+
+## The figures: one sensor per button
+
+Each button has a sensor of the same key (`sensor.sprink_o_matic_force_now`, and so on) saying what pressing it now would do. "Now" is reckoned from now; "tonight" at the next window, both with the dryness, money and tank as they are now, calm. They are worked out again every hour, at every change of mode or setting, after each press, and when a night ends.
+
+| | Meaning |
+|---|---|
+| State | Litres in all. |
+| `minutes` | Watering minutes in all. |
+| `cost`, `budget_cost`, `extra_cost` | What it would add to the bill: the part the month's money pays, and the part past it, booked as extra. |
+| `zones` | Per zone: `litres`, `mm`, `minutes`, `passes`, `budget_litres`, `extra_litres`, and `why` (`water`, or why not: `under_minimum`, `nothing_short`, `night_max`, `paused`, …). |
+| `night`, `start`, `as_of` | The watering night it would count for, when it would start, when the figure was worked out. |
+| `refused` | `off` or `night_under_way` if a press would be refused now; otherwise empty. |
+| `pressed`, `amount_mm` | "Tonight" sensors only: whether that kind is set for tonight, and its amount. |
+
+## Water this much instead
+
+Force full takes an optional amount, in mm: each zone gets that much instead of what it is short, still at most its maximum dose for the night. The amount is your own figure, so the dryness and the rain totals don't decide it. It is for where you disagree with the reckoning: new grass, a dry patch, a probe you don't trust. The panel will offer it on Force full's page; until then use the action:
+
+```yaml
+action: sprink_o_matic.force
+data:
+  config_entry_id: <your installation>
+  when: now            # or tonight
+  full: true
+  amount_mm: 4         # optional, Force full only
+```
+
+`sprink_o_matic.force` without `full` is Force. Both actions are open to every user.
+
+## The money: extra
+
+A forced watering runs even when the month's money is spent. The month's money pays first; what goes past it is **extra**:
+
+- `sensor.sprink_o_matic_extra_cost` shows this billing month's extra. Its attributes give the month's extra litres and the last 12 months' extra (`last_12_months`, `last_12_months_litres`).
+- Extra is priced on top of the month's normal watering, so it pays the higher tariff steps it pushes the bill into.
+- It never counts in `month_cost`, `year_cost` or the 12-month ceiling, this month or later ([D-49](../DESIGN.md#d-49-top-ups-are-extra-kept-apart-from-the-normal-budget)).
+- With budget care YOLO money is no limit, so nothing is extra.
+
+This replaces the top-up that was planned earlier ([F-231](../features/planned-budget.md#f-231-top-up-for-the-month-dropped-folded-into-force-full-f-233-d-56)): Force full, with its amount if needed, is how you water past the budget.

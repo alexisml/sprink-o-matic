@@ -12,7 +12,7 @@ blueprint:
     types:
       name: What to send
       description: The kinds of event that send a message.
-      default: [night_started, pass_started, night_ended, alert_on, live_restart, valve_switched_off]
+      default: [night_started, pass_started, night_ended, alert_on, live_restart, valve_switched_off, force_cancelled]
       selector:
         select:
           multiple: true
@@ -33,6 +33,8 @@ blueprint:
               value: live_restart
             - label: A valve switched off by Sprink-O-Matic outside a watering
               value: valve_switched_off
+            - label: A forced watering for tonight dropped or cancelled
+              value: force_cancelled
     modes:
       name: In which modes
       description: >-

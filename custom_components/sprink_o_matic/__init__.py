@@ -29,10 +29,12 @@ except ImportError:
 
 
 async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
-    """The simulator's action and websocket commands, there even before (or without) a loaded entry."""
-    from . import simulate
+    """The simulator's and force irrigate's actions and websocket commands, there even before (or without) a
+    loaded entry."""
+    from . import force, simulate
 
     await simulate.async_setup(hass)
+    await force.async_setup(hass)
     return True
 
 

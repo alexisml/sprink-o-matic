@@ -79,7 +79,7 @@ def test_the_safety_message_is_sent_for_exactly_three_things():
 
 def test_every_event_type_is_listed_and_serializable(settings):
     assert set(E.TYPES) == {"night_started", "pass_started", "pass_ended", "night_ended", "alert_on", "alert_off",
-                            "live_restart", "valve_switched_off"}
+                            "live_restart", "valve_switched_off", "force_cancelled"}
     state, acts, _ = drive(settings, {"lawn": 300, "verge": 75}, mode=Mode.DRY_RUN, ctl=Controller())
     import json
     for e in E.night(night.NightState(), state, [a for _, a in acts]):
