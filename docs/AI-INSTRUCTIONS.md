@@ -4,7 +4,7 @@
 
 > **For the person:** give this whole file to your AI assistant (paste it, or point it at this page) and say what you want: "help me set up Sprink-O-Matic", "simulate last summer", or "what should I change?". It works whether or not the assistant can reach your Home Assistant: where it can't, it asks you to look things up or paste them.
 
-> **For the assistant:** what follows are goals, not a script. Reach each goal yourself where you can reach the user's Home Assistant (its states, history, settings and actions); where you can't, ask the user for exactly what you need, one thing at a time, and tell them where to find it. Every name set in code type below exists in the integration (a test checks the names, not what is said about them); the [user manual](manual/index.md) explains each one in full.
+> **For the assistant:** what follows are goals, not a script. Reach each goal yourself where you can reach the user's Home Assistant (its states, history, settings and actions); where you can't, ask the user for exactly what you need, one thing at a time, and tell them where to find it. Every name set in code type below exists in the integration's main branch (a test checks the names, not what is said about them); the [force](manual/force.md) buttons, sensors and actions and the event `force_cancelled` come only in releases after 2026.12.2; the [user manual](manual/index.md) explains each one in full.
 
 ## Rules that always hold
 
@@ -34,7 +34,7 @@ Install it through HACS first ([Install](manual/install.md)); it starts in Off.
 
 | Find out | Where it goes |
 |---|---|
-| **The zones:** each part of the garden watered by one valve, its name, its area in m², and which controller valve number feeds it. | `zones.<zone>.key`, `zones.<zone>.name`, `zones.<zone>.area_m2`, `zones.<zone>.valve` |
+| **The zones:** each part of the garden watered by one valve, its name, its area in m², and which controller valve number feeds it. | `zones.<zone>.key` (permanent: it is part of the zone's entity ids), `zones.<zone>.name`, `zones.<zone>.area_m2`, `zones.<zone>.valve` |
 | **Each zone's valve switch** in Home Assistant (the controller's switch entity for it). | `entities.zones.<zone>.valve` |
 | **What grows there**, as a crop factor (how thirsty the planting is next to a reference grass; default 0.7, and the FAO reference below explains it), how dry the soil may get before watering, and the smallest and largest dose worth giving. | `zones.<zone>.kc`, `zones.<zone>.due_mm`, `zones.<zone>.dose_min_mm`, `zones.<zone>.dose_max_mm` |
 | **Each zone's flow** in litres per minute: from a water meter read before and after a timed run, or the emitters' rated flow added up. | `zones.<zone>.estimate_lpm`; the controller's own count of the last run's minutes, if it has one, `entities.zones.<zone>.last_run_minutes` |
@@ -45,9 +45,9 @@ Install it through HACS first ([Install](manual/install.md)); it starts in Off.
 | **Soil sensors**, if any: moisture probes blended with the calculated dryness, or one moisture sensor that skips a zone while the soil is still wet. | `entities.zones.<zone>.probes` and how much they count, `probes.trust`; `entities.zones.<zone>.soil` with its mark, `zones.<zone>.wet_mark` |
 | **Things that should stop or delay watering:** a switch that pauses everything, or one to wait for (a pool pump, guests). | `entities.pause_while_on`, `entities.wait_while_on` |
 | **The water bill:** the fixed charge, the flat steps (a whole month up to so many m³ costs one amount), the price per m³ of each block above them, and how the blocks apply. | `tariff.fixed`, `tariff.flat`, `tariff.blocks`, `tariff.whole_block_from` |
-| **The budget:** what irrigation may add to a summer month's bill, a winter month's, and the last 12 months', which months count as summer, the bill's reading day, and the house's own monthly water. | `budget.summer`, `budget.winter`, `budget.year`, `budget.summer_months`, `budget.reading_day`, `budget.expected_house_m3` |
+| **The budget:** what irrigation may add to a summer month's bill, a winter month's, and the last 12 months', which months count as summer, the bill's reading day, and the house's own monthly water. With more than one zone, each zone's part of the money (relative; default 0.5 each). | `budget.summer`, `budget.winter`, `budget.year`, `budget.summer_months`, `budget.reading_day`, `budget.expected_house_m3`; each zone's part, `zones.<zone>.share` |
 | **The local climate's normals:** the reference evapotranspiration per month (from a national weather service or the FAO reference below), and optionally the rain per month. | `budget.et0_normal`, `budget.rain_normal` |
-| **The water supply.** A tank is always described, even without one: its size is required. With a tank: its size, the reserve to keep, how it refills (how far the level drops before a float valve opens, and the fill rate then), and whether the house draws from it too, and how much. Without a float band and fill rate, the tank counts as empty until `button.sprink_o_matic_tank_full` is pressed, and nights only wait; with no tank at all (straight from the mains), see the setup page's [tank section](manual/setup.md#tank-the-tank-the-water-comes-from), "No tank at all". | `tank.capacity_l`, `tank.reserve_l`, `tank.float_band_l`, `tank.fill_lpm`, `tank.house_on_tank`, `tank.house_lph` |
+| **The water supply.** A tank is always described, even without one: its size is required. With a tank: its size, the reserve to keep, how it refills (how far the level drops before a float valve opens, and the fill rate then), and whether the house draws from it too, and how much. Without a float band and fill rate, the tank never refills by itself in the reckoning: it counts as empty until `button.sprink_o_matic_tank_full` is pressed, nights only wait, and the button has to be pressed again after every refill; with no tank at all (straight from the mains), see the setup page's [tank section](manual/setup.md#tank-the-tank-the-water-comes-from), "No tank at all". | `tank.capacity_l`, `tank.reserve_l`, `tank.float_band_l`, `tank.fill_lpm`, `tank.house_on_tank`, `tank.house_lph` |
 | **When it may water:** the window's start and end, each a clock time or a sun event with an offset, and for a sun event a clock limit. | `window.start.at`, `window.start.sun`, `window.start.offset_min`, `window.start.earliest`, `window.end.at`, `window.end.sun`, `window.end.offset_min`, `window.end.latest` |
 | **Wind and rain limits** that should hold a night. | `waits.wind_mean_kmh`, `waits.gust_kmh`, `waits.rain_min_mmh` |
 | **How long one block of watering may run**, the short gap between one valve closing and the next opening inside a block, and the pause after a block to soak in. | `waits.block_max_min`; the gap, `waits.zone_gap_s`; the soak, `waits.soak_min`, `waits.soak_factor` |
@@ -77,8 +77,8 @@ What every setting means, its unit, range and default, is on the [setup page](ma
 - **Before Live, the user checks each valve by hand,** at the controller or in Home Assistant, not you: that `entities.zones.<zone>.valve` really is that zone's valve, and that its state turns on and off with it. Ask them to do it and tell you what they saw.
 - **Watch the first night** in Dry run, then the first in Live: `sensor.sprink_o_matic_phase` says what it is doing, `sensor.sprink_o_matic_last_night` what it did. `button.sprink_o_matic_cut` ends a night at once; `switch.sprink_o_matic_zone_skip_tonight_<zone>` and `switch.sprink_o_matic_zone_paused_<zone>` keep a zone dry.
 - **Forcing a watering** (releases after 2026.12.2; without these buttons, skip this point). Each of the four buttons has a sensor of the same name that says what pressing it would water and cost: `button.sprink_o_matic_force_now` (`sensor.sprink_o_matic_force_now`), `button.sprink_o_matic_force_tonight` (`sensor.sprink_o_matic_force_tonight`), `button.sprink_o_matic_force_full_now` (`sensor.sprink_o_matic_force_full_now`) and `button.sprink_o_matic_force_full_tonight` (`sensor.sprink_o_matic_force_full_tonight`). Tell the user ([Force irrigate](manual/force.md)):
-  - force waters each zone that is short by at least its minimum dose; force full waters each zone that is short at all. Either way a zone gets at most its maximum dose that night;
-  - both go ahead through rest nights, rain, wind and a spent budget; a paused or skipped zone, the tank and the valve checks still hold. **In Live a press opens the valves, at any hour, and can cost more than the month's budget;** what goes past it shows on `sensor.sprink_o_matic_extra_cost`. In Dry run nothing opens;
+  - force waters each zone that is short by at least its minimum dose; force full waters each zone that is short at all, except that a watering shorter than the shortest pass (`waits.run_min`) is not run, so a zone short by a few tenths of a mm gets 0 L. Either way a zone gets at most its maximum dose that night. In mode Off the buttons are unavailable;
+  - both go ahead through rest nights, rain, wind and a spent budget; a paused or skipped zone, unknown rain totals, the tank and a flow known for the zone, the "pause while on" and "wait while on" entities, someone else watering (it waits) and every safety limit (faults, the valve checks, the run maximum per block, the soak after each block) still hold. **In Live a press opens the valves, at any hour, and can cost more than the month's budget;** what goes past it shows on `sensor.sprink_o_matic_extra_cost`. In Dry run nothing opens;
   - any user of their Home Assistant can press them, in Live too, not only administrators;
   - the action `sprink_o_matic.force` does the same (`when` is `now` or `tonight`; `full` for force full), and can give every zone an amount of the user's own instead (`amount_mm`, with `full`), whatever its dryness but still at most its maximum dose;
   - the action `sprink_o_matic.force_figures` takes the same data, waters nothing, and answers what that press would water and cost now (`litres`, `cost`, `extra_cost`, per zone in `zones`) and whether it would be `refused`;
@@ -90,7 +90,7 @@ What every setting means, its unit, range and default, is on the [setup page](ma
 **Done when:** the user has seen what Sprink-O-Matic would have watered and cost over a real stretch of their past, with today's settings, and with the changes worth comparing.
 
 - It needs a rain gauge (`entities.rain_daily` or `entities.rain_rate`) with history, and about a month more of station history than the days asked for. With rain from the forecast only, it refuses: say so, and why.
-- Run `sprink_o_matic.simulate` (an administrator; "Return response" on). Start with today's settings over a recent stretch, then over the hottest month the recorder holds:
+- Run `sprink_o_matic.simulate` (an administrator; "Return response" on). It waters nothing and changes no setting, but each run replaces the last stored report: tell the user what each run is for before it. Start with today's settings over a recent stretch, then over the hottest month the recorder holds:
 
 ```yaml
 action: sprink_o_matic.simulate
@@ -111,7 +111,7 @@ data:
   config_entry_id: <the installation>
   days: 30
   settings:
-    zones.lawn.kc: 0.7
+    zones.lawn.kc: 0.7          # lawn: the zone's key
     waits.rest_nights: 2
   care: normal
 ```
