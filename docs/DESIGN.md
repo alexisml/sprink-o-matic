@@ -482,6 +482,7 @@ Contents:
 
 ### D-47 Who may act: the top-up and the mode for administrators, the rest for everyone
 - **Revised by D-56:** the top-up is gone, and force irrigate, Force full's amount included, is for every user. The mode stays administrators-only.
+- **Revised 2026-12-19 by the owner:** budget care, YOLO included, is for every user too ("leave open", asked when the panel showed it to every user). Only the mode is for administrators.
 - **Decided 2026-12-17 by the owner:** "agree", to the proposal for Q-114.
 - **Chosen:** the top-up and the mode change are for administrators only; skip, pause, cut and tank full are for every user; the panel hides what a user cannot do.
 - **Why:** money and Live are the owner's; the other four only save water or report a fact.
