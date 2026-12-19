@@ -97,6 +97,8 @@ class Runtime:
 
     async def async_start(self) -> None:
         self.table = await self.hass.async_add_executor_job(_load_table, self.hass.config.language)
+        if names := input_table.unknown(self.entities):
+            _LOGGER.warning("unknown input names, never read (misspelt, or from a newer release): %s", ", ".join(names))
         saved = await self.store.async_load()
         now = dt_util.now(self.tz)
         if saved:
@@ -328,10 +330,8 @@ class Runtime:
         """Raise a repair for each input whose entity is gone or keeps no statistics; clear the ones fixed.
         The rule is the core's (input_table.issues); this only reads what Home Assistant knows."""
         reg = er.async_get(self.hass)
-        ids = [e for v in self.entities.values() if not isinstance(v, dict)
-               for e in ([v] if isinstance(v, str) else v or ())]
-        ids += [e for z in self.entities.get("zones", {}).values() for e in z.values() if isinstance(e, str)]
-        present = {e for e in ids if self.hass.states.get(e) is not None or reg.async_get(e) is not None}
+        present = {e for _, _, e in input_table.chosen(self.entities)
+                   if self.hass.states.get(e) is not None or reg.async_get(e) is not None}
         stats = {e for e in present if (st := self.hass.states.get(e)) and st.attributes.get("state_class")}
         now = {}
         no_hourly = {e for e in present if (st := self.hass.states.get(e)) and e.startswith("weather.")

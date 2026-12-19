@@ -81,6 +81,23 @@ def test_repairs_name_a_missing_entity_and_a_sensor_without_statistics():
     ]
 
 
+def test_the_chosen_entities_are_one_row_each_lists_and_zones_included():
+    entities = ENTITIES | {"notify": {"action": "notify.phone"},                     # not an entity: no row
+                           "zones": {"lawn": {"valve": "switch.valve_1", "probes": ["sensor.a", "sensor.b"]},
+                                     "verge": {"valve": "switch.valve_2", "probes": [], "soil": None}}}
+    assert [(key, e) for key, _, e in T.chosen(entities)] == [
+        ("temperature", "sensor.t"), ("solar", "sensor.solar"), ("rain_daily", "sensor.rain"),
+        ("daily_cap", "binary_sensor.cap_1"), ("daily_cap", "binary_sensor.cap_2"),
+        ("lawn.valve", "switch.valve_1"), ("lawn.probes", "sensor.a"), ("lawn.probes", "sensor.b"),
+        ("verge.valve", "switch.valve_2")]
+
+
+def test_unknown_names_are_listed_the_zones_too():
+    assert T.unknown(ENTITIES | {"notify": {"action": "notify.phone"}}) == [] and T.unknown({}) == []
+    assert T.unknown({"humidty": "sensor.rh", "zones": {"lawn": {"valve": "switch.v", "probe": "sensor.p"}}}) == [
+        "humidty", "lawn.probe"]
+
+
 def test_no_repairs_when_all_is_there():
     every = {"sensor.t", "sensor.solar", "sensor.rain", "binary_sensor.cap_1", "binary_sensor.cap_2",
              "switch.valve_1", "sensor.soil"}
