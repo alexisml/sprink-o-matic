@@ -22,7 +22,7 @@ Everything runs inside Home Assistant. The only outside data it uses is your wea
 ## What it is not
 
 - **Not a valve driver, yet.** This release offers Off and Dry run. Dry run plays the whole night "on paper", in real time, and writes what it would do to the logbook. Live (opening valves) is not offered yet; see [Not yet](not-yet.md).
-- **Not a replacement for your controller.** It reads your controller's state and limits. It never changes them.
+- **Not a replacement for your controller.** It reads your controller's state and limits. It never changes them. (**Not in 2026.12.0 yet:** in Live it switches the valves and, when you give one, sets a zone's run time before each pass; see [In Live](controller.md#in-live).)
 - **Not a sprinkler schedule.** You don't give it times and durations per zone. You give it your garden, your weather and your budget, and it decides.
 - **Not a cloud service.** Nothing leaves your Home Assistant.
 
@@ -35,6 +35,7 @@ Everything runs inside Home Assistant. The only outside data it uses is your wea
 | [Modes, a day and a night](modes.md) | Off and Dry run, and what happens hour by hour. |
 | [Entities](entities.md) | Every entity and attribute, and how to read it. |
 | [Plans, summaries and messages](messages.md) | The plan, the last-night summary, the logbook, the alerts, and every message with what to do about it. |
+| [Events, the blueprint and the safety message](events.md) | **Not in 2026.12.0 yet.** The events on Home Assistant's bus, the blueprint that sends them, and the safety message in Live. |
 | [The debug trace](trace.md) | How to read why a zone did or didn't water. |
 | [Your controller's limits](controller.md) | How the controller's per-run and daily limits, and its own programs, interact with Sprink-O-Matic. |
 | [Dashboards](dashboards.md) | Examples with Home Assistant's built-in cards only. |

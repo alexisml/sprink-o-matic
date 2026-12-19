@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
+from . import const
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import codec, input_table, rain
 from .core import fields as F
@@ -73,7 +74,29 @@ def _zone_unit_problems(hass, zone: dict) -> dict[str, str]:
     for e in zone.get("probes") or ():
         if (st := hass.states.get(e)) is not None and not probe_unit_ok(st.attributes):
             return {"probes": "probe_unit"}
+    if (e := zone.get("run_time")) and (st := hass.states.get(e)) is not None \
+            and st.attributes.get("unit_of_measurement") not in const.RUN_TIME_UNITS:
+        return {"run_time": "run_time_unit"}                     # C-80: minutes, or no unit
     return {}
+
+
+def _notify_schema(schema: vol.Schema, current: dict) -> vol.Schema:
+    """The inputs form's last two fields: the safety message's notify action and its optional data (D-51)."""
+    action, data = current.get("action"), current.get("data")
+    return schema.extend({
+        vol.Optional("notify_action", description={"suggested_value": action} if action else None):
+            selector.TextSelector(),
+        vol.Optional("notify_data", description={"suggested_value": data} if data else None):
+            selector.ObjectSelector(),
+    })
+
+
+def _is_action(hass, action: str) -> bool:
+    domain, _, service = action.partition(".")
+    return bool(service) and hass.services.has_service(domain, service)
+
+
+NOTIFY_DOMAINS = ("notify", "script")       # the safety message goes to a notify action or a script (C-86)
 
 
 def _selector(f: F.Field, zones: list[str]):
@@ -362,9 +385,20 @@ class _Steps:
         errors = {}
         error = ""
         if user_input is not None:
+            user_input = dict(user_input)
+            notify = {"action": user_input.pop("notify_action", None) or None,
+                      "data": user_input.pop("notify_data", None) or None}
             self.entities = {**user_input, "zones": self.entities.get("zones", {})}
+            if notify["action"]:                                       # D-51: the safety message
+                self.entities["notify"] = {k: v for k, v in notify.items() if v}
             weather = self.hass.states.get(user_input.get("forecast") or "")
-            if rain.source(user_input) is None:                     # a gauge or the forecast (F-223, D-42)
+            if notify["action"] and notify["action"].partition(".")[0] not in NOTIFY_DOMAINS:
+                errors["notify_action"] = "not_a_notify_action"
+            elif notify["action"] and not _is_action(self.hass, notify["action"]):
+                errors["notify_action"] = "unknown_action"
+            elif notify["data"] is not None and not isinstance(notify["data"], dict):
+                errors["notify_data"] = "notify_data"
+            elif rain.source(user_input) is None:                     # a gauge or the forecast (F-223, D-42)
                 errors["base"] = "no_rain_source"
             elif weather and not rain.offers_hourly(weather.attributes.get("supported_features")):
                 errors["forecast"] = "no_hourly_forecast"
@@ -376,8 +410,9 @@ class _Steps:
             else:
                 self.zone_index = 0
                 return await self.async_step_zone()
-        return self.async_show_form(step_id="inputs", data_schema=_schema(input_table.GLOBAL, self.entities),
-                                    errors=errors, description_placeholders={"error": error})
+        return self.async_show_form(step_id="inputs", data_schema=_notify_schema(
+            _schema(input_table.GLOBAL, self.entities), self.entities.get("notify") or {}),
+            errors=errors, description_placeholders={"error": error})
 
     async def async_step_zone(self, user_input: dict | None = None) -> ConfigFlowResult:
         zones = self.entities.setdefault("zones", {})

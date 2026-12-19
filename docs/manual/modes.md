@@ -8,9 +8,11 @@ The **Mode** select (`select.sprink_o_matic_mode`) is the integration's one mast
 |---|---|---|
 | **Off** | The balance, the money and the tank are kept up to date, and every outside valve run is booked. At the window's start, each zone's verdict is written to the logbook, but nothing is owed and the night never runs. The plan says "Off. If it were on: …". New installs start here. | [F-080](../features/modes-and-reporting.md#f-080-off) |
 | **Dry run** | The night runs **on paper**, in real time, minute by minute: the same decisions, waits and passes as a real night, written to the logbook as "would open …". No valve opens and nothing is sent. | [F-081](../features/modes-and-reporting.md#f-081-dry-run) |
-| **Live** | **Not offered in this release.** The select doesn't list it. | [F-082](../features/modes-and-reporting.md#f-082-live) |
+| **Live** | **Not offered in 2026.12.0.** **Not in 2026.12.0 yet:** offered. The night opens and closes the valves itself, through the controller ([Your controller](controller.md#in-live)). Only an administrator can select it, as any change of mode. | [F-082](../features/modes-and-reporting.md#f-082-live) |
 
-In this release, nothing can open a valve or send a notification, whatever the mode: the only code allowed to do either refuses outside Live, and Live is not offered ([F-055](../features/passes-and-safety.md#f-055-single-choke-points)).
+In 2026.12.0, nothing can open a valve or send a notification, whatever the mode: the only code allowed to do either refuses outside Live, and Live is not offered ([F-055](../features/passes-and-safety.md#f-055-single-choke-points)).
+
+**Not in 2026.12.0 yet:** the same two gates stay shut in Off and Dry run; only Live opens them. **Updating changes no mode:** an install in Dry run stays in Dry run until an administrator selects Live. Only an administrator can change the mode at all; a user who isn't one gets "Only an administrator can change the mode." An automation, or a script it starts, may change it: such a call has no user, and administrators are the ones who write automations (D-47). Events on the bus fire in every mode ([Events](events.md)).
 
 ### What a dry run does and doesn't count
 
@@ -23,7 +25,8 @@ A dry-run night is meant to show what a real night would do. Some differences fo
 ### Changing the mode
 
 - **Choose Dry run before the window starts.** A night that began in Off stays a preview for the rest of that night: switching to Dry run afterwards takes effect at the next window.
-- **Switching during a dry-run night ends it,** with the reason "the mode changed" ([F-054](../features/passes-and-safety.md#f-054-mode-change-ends-the-night)).
+- **Switching during a dry-run night ends it,** with the reason "the mode changed" ([F-054](../features/passes-and-safety.md#f-054-mode-change-ends-the-night)). That end sends no safety message: nothing was watered.
+- **Not in 2026.12.0 yet: leaving Live during a night** (to Dry run or Off) ends the night first, while still in Live: the valve of a pass under way is switched off, and the safety message says "Tonight's watering stopped: the mode changed."
 - **Every change redoes the plan** at once, as does a change to Budget care or to a zone's switches.
 
 ### Budget care

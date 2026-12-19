@@ -84,7 +84,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | **Modes** | | |
 | [F-080](features/modes-and-reporting.md#f-080-off) | Off: show what it would decide, do nothing | Shipped ≤ 0.3.0 |
 | [F-081](features/modes-and-reporting.md#f-081-dry-run) | Dry run: run the night on paper, in real time | Shipped 0.3.0 |
-| [F-082](features/modes-and-reporting.md#f-082-live) | Live: open the valves | Decided (B4) |
+| [F-082](features/modes-and-reporting.md#f-082-live) | Live: open the valves | Decided (B4). Built, not released |
 | **Reporting** | | |
 | [F-090](features/modes-and-reporting.md#f-090-plan-before-the-night) | See tonight's plan before the night | Shipped 0.4.0 |
 | [F-091](features/modes-and-reporting.md#f-091-last-night) | See what happened last night, per zone | Shipped 0.3.0 |
@@ -108,10 +108,10 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-206](features/planned-budget.md#f-206-minimum-part-proposed-design-e) | Never slice a shortage too thin | Proposed (design E) |
 | [F-207](features/planned-budget.md#f-207-next-night-after-a-capped-night-proposed-design-e) | Water again the next night after a capped night | Proposed (design E) |
 | [F-208](features/planned-night.md#f-208-alternate-zones-pass-by-pass-parked) | Alternate zones pass by pass | Parked |
-| [F-210](features/planned-night.md#f-210-actuator-decided-b4) | Drive the valves (actuator) | Decided (B4) |
-| [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4) | Stop the night if another valve opens during our pass | Decided (B4) |
-| [F-212](features/planned-night.md#f-212-notifications-decided-b4) | Send notifications | Decided (B4) |
-| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night-decided-b4) | Outside waterings lower what is still owed tonight | Decided (B4) |
+| [F-210](features/planned-night.md#f-210-actuator-decided-b4-built-not-released) | Drive the valves (actuator) | Decided (B4). Built, not released |
+| [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-built-not-released) | Stop the night if another valve opens during our pass, or in the gap between zones | Decided (B4, D-53). Built, not released |
+| [F-212](features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-built-not-released) | Events on the bus, a blueprint, an optional safety message | Decided (B4, D-51, D-52). Built, not released |
+| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night-decided-b4-not-built) | Outside waterings lower what is still owed tonight | Decided (B4) |
 | [F-214](features/planned-night.md#f-214-meters-decided-b5) | Meters (supply or per zone) | Decided (B5) |
 | [F-215](features/planned-budget.md#f-215-show-the-advice-proposed) | Show the pause-a-zone advice | Proposed |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public-dropped) | Rename before going public | Dropped 2026-12-17 |
@@ -131,6 +131,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-in-part-d-38-d-46) | Notification when the month's budget is gone | Decided in part (D-38, D-46), not built |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month-decided-in-part-d-38-d-46-d-47-d-48-d-49) | Top-up for the month, with the counting mode chosen | Decided in part (D-38, D-46, D-47, D-48, D-49), not built |
 | [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45) | A panel of its own in the sidebar: simple, advanced and debug views | Decided in part (D-45), not built |
+| [F-233](features/planned-night.md#f-233-force-irrigate-decided-in-part-d-55-not-built) | Force irrigate: now or tonight, force or force full | Decided in part (D-55). Not built; the rest is with the owner |
 
 **Counts:**
 
@@ -139,12 +140,12 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (integration) | 56 | |
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 4 | F-051, F-052, F-067, F-073 |
-| Decided | 22 | F-082, F-200–F-205, F-210–F-214, F-220–F-224, F-226, F-228, F-230–F-232 |
+| Decided | 23 | F-082, F-200–F-205, F-210–F-214, F-220–F-224, F-226, F-228, F-230–F-233 |
 | Proposed | 7 | F-206, F-207, F-215, F-217, F-219, F-225, F-227 |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 1 | F-216 |
 
-F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230 and F-231 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum and F-040's removal, built, not released. F-062 counts as shipped until F-202 removes it.
+F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228, F-230, F-231 and F-233 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum and F-040's removal, built, not released. F-062 counts as shipped until F-202 removes it.
 
 ### Roadmap: what is not built yet
 
@@ -169,7 +170,7 @@ Many of the decided features lean on one another, so the order follows those lin
 | 4 | The panel, first part: a simple view (read-only, with the everyday actions) and a debug view | F-232 (stages 1–3) | Decided in part (D-45) | Reads what the sensors already carry; gives the phone a clear page early, and lets the nights of rows 5–9 be checked by eye. |
 | 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Decided in part (D-31, D-32, D-42, D-43); Decided (D-32). Built, not released; Q-52 and Q-60–Q-64, Q-66 as proposed | Changes the night loop (a clock in seconds); before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
 | 6 | The irrigation window of my choice | F-220 | Decided (D-25, D-40). Built, not released; Q-116 to Q-119 as proposed | Bounds the blocks; gives the watering nights the nightly limit counts. |
-| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4) | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
+| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4, D-51–D-54). Built, not released, except F-213 (outside waterings) | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39); F-206, F-207 Proposed | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (Q-79). Open details: Q-48, Q-49, Q-51–Q-53, Q-87, Q-88. |
 | 9 | Budget gone: a notification, and a top-up for the month | F-230, F-231 | Decided in part (D-38, D-46) | Reads the even night of row 8; the top-up is given from the panel's top-up view (row 4). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 Proposed | Share the refill code; an unlimited supply drops the tank rule from blocks. |

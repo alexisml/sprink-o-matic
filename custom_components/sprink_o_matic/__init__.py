@@ -64,12 +64,25 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         from . import panel
 
         panel.async_unregister(hass)
-        await entry.runtime_data.async_stop()
+        rt = entry.runtime_data
+        await rt.async_stop()
+        if entry.disabled_by is not None and not hass.is_stopping and rt.state.ours:    # disabled (L2)
+            from . import actuator
+
+            await actuator.async_close_ours(hass, rt.entities, rt.state.ours)
     return ok
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """A removed installation's last simulation goes with it."""
-    from . import simulate
+    """A removed installation's last simulation goes with it, and a valve it opened and hadn't seen closed
+    is switched off (L2), from the state it saved when it unloaded."""
+    from homeassistant.helpers.storage import Store
+
+    from . import actuator, simulate
+    from .const import DOMAIN
+    from .runtime import STORE_VERSION
 
     await simulate.async_remove(hass, entry.entry_id)
+    saved = await Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_load() or {}
+    if ours := saved.get("ours"):
+        await actuator.async_close_ours(hass, entry.options.get("entities", {}), ours)

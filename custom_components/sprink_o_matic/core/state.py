@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 from . import balance, budget, et0, planner, rain, tariff, water
 from . import dryness as dryness_mod
+from . import guard as guard_mod
 from . import night as night_mod
 from . import tank as tank_mod
 from .budget import ClosedMonth, ExtremeState, Run
@@ -83,6 +84,8 @@ class State:
     probe_watch: dict[str, dryness_mod.Watch] = field(default_factory=dict)
     probe_now: dict[str, float] = field(default_factory=dict)
     probe_rain: tuple[tuple[dt.datetime, float], ...] = ()
+    # Live: each valve we opened, by zone, until it is seen closed (core/guard.py)
+    ours: dict[str, guard_mod.Ours] = field(default_factory=dict)
 
     @property
     def rain_known(self) -> bool:

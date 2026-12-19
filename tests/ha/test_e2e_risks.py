@@ -71,28 +71,30 @@ async def test_live_a_valve_that_never_opens_raises_the_alert(hass: HomeAssistan
     assert alert.state == "on" and "the valve didn't open" in alert.attributes["text"]
 
 
-async def test_live_a_valve_that_stays_open_is_asked_to_close_until_it_does(hass: HomeAssistant, world: World,
-                                                                             options):
-    """F-052: the lawn's valve ignores its timer and Close. Two minutes past the pass's end it is asked to
-    close, and again every minute while it stays open; nothing else opens meanwhile. Once it closes, the
-    night goes on."""
+async def test_live_a_valve_that_stays_open_is_asked_again_then_the_night_stops(hass: HomeAssistant,
+                                                                                world: World, options):
+    """D-54 (F-052, Q-66): the lawn's valve has a run-time number and ignores its timer and Close. Two
+    minutes past the pass's end it is switched off, then again every 30 seconds for 2 minutes; still open,
+    the night stops ("the valve did not report closed"), raises the alert, and opens nothing more."""
+    options["entities"]["zones"]["lawn"]["run_time"] = "number.run_time_1"
     await world.install(options, at=AT)
+    world.set("number.run_time_1", "15")
     await world.go_live({"lawn": ("close",)})
     await world.until(dt.time(0, 5))
     await world.minutes(1)
     w = world.rt.state.night.watering
     assert w and w.zone == "lawn" and hass.states.get("switch.valve_1").state == "on"
+    assert world.run_time["number.run_time_1"] == w.minutes                         # set before it opened
     overdue = w.ends + night_mod.CLOSE_GRACE
     await world.until(overdue.astimezone(world.tz) + dt.timedelta(minutes=4))
     closes = [t for k, z, t in world.driven if k == "Close" and z == "lawn"]
-    assert len(closes) >= 4 and min(closes) >= overdue - dt.timedelta(seconds=1)
+    assert len(closes) == 5 and min(closes) >= overdue - dt.timedelta(seconds=1)
+    assert [b - a for a, b in zip(closes, closes[1:])] == [night_mod.CLOSE_RETRY] * 3 + [
+        closes[-1] - closes[-2]] and closes[-1] - closes[0] <= night_mod.CLOSE_RETRY_FOR + dt.timedelta(seconds=1)
+    assert world.rt.state.night.stopped == "valve_did_not_close"
     assert [k for k, _, _ in world.driven].count("Open") == 1                       # nothing else opened
-    assert any("past its time" in line for line in world.log)
-    world.disobeys = {}
-    world.set("switch.valve_1", "off")                                              # it closes, at last
-    await world.until(dt.time(2, 0))
-    assert [k for k, _, _ in world.driven].count("Open") > 1
-    assert not world.rt.state.night.stopped
+    alert = hass.states.get("binary_sensor.sprink_o_matic_alert")
+    assert alert.state == "on" and "the valve did not report closed" in alert.attributes["text"]
 
 
 # ---- the soak, the controller's limit, the tank ----------------------------------------------------------

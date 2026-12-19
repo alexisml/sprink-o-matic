@@ -75,7 +75,7 @@ async def test_entities_land_off_with_english_ids(hass: HomeAssistant, options):
     ids = {e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
     assert ids == EXPECTED_IDS
     mode = hass.states.get("select.sprink_o_matic_mode")
-    assert mode.state == "off" and mode.attributes["options"] == ["off", "dry_run"]
+    assert mode.state == "off" and mode.attributes["options"] == ["off", "dry_run", "live"]
     assert hass.states.get("sensor.sprink_o_matic_phase").state == "idle"
     assert hass.states.get("binary_sensor.sprink_o_matic_alert").state == "on"   # no station data yet
 

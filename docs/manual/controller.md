@@ -1,6 +1,6 @@
 # Your controller's limits
 
-Sprink-O-Matic never changes your irrigation controller. It reads it, and works inside the limits the controller enforces. This page explains how each one plays in. In this release nothing opens a valve, so all of this is about what a dry run shows, and what Live will do once it exists.
+Sprink-O-Matic never changes your irrigation controller's settings. It reads it, and works inside the limits the controller enforces. This page explains how each one plays in. In 2026.12.0 nothing opens a valve, so all of this is about what a dry run shows. **Not in 2026.12.0 yet:** in Live it switches each zone's valve on and off and, when you give one, sets the zone's run-time number before each pass ([In Live](#in-live)); nothing else.
 
 ## The per-run limit
 
@@ -52,4 +52,24 @@ Sprink-O-Matic watches each zone's valve switch:
 
 ## What the dry run can't check
 
-A dry run can't tell whether the controller would really accept a run of the length it chose, or whether a valve would really open. Those checks belong to Live, which this release doesn't offer (see [Not yet](not-yet.md)).
+A dry run can't tell whether the controller would really accept a run of the length it chose, or whether a valve would really open. Those checks belong to Live, which 2026.12.0 doesn't offer (see [Not yet](not-yet.md)).
+
+## In Live
+
+**Not in 2026.12.0 yet** ([F-210](../features/planned-night.md#f-210-actuator-decided-b4-built-not-released), [F-211](../features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-built-not-released), DESIGN.md D-53 and D-54).
+
+- **Opening a pass:** when the zone has a **run time** number (the zone page's optional "Run time" field: the controller's own run time for that zone, in minutes), it is set to the pass's minutes rounded up; then the zone's valve switch is turned on. The controller's own timer then closes the valve, as when you start a run by hand. The number must be in minutes (`min`) or have no unit: the zone's page refuses another unit, and a valve whose number has changed to another unit since is not opened.
+- **Without a run-time number,** the night switches the valve off itself at the pass's end. Keep the controller's own run limit set anyway: it is what closes a valve while Home Assistant can't reach the controller. In Live, each zone without one raises a repair ("no run-time number"), until you set one or leave Live.
+- **The valve must report open** within 2 minutes, or the night stops, "the valve didn't open", switches it off in case it opens late, and opens nothing more.
+- **The valve must report closed.** With a run-time number, 2 minutes past the pass's end the night switches it off; without one, at the pass's end. Still on, it is switched off again **every 30 seconds for 2 minutes**; still on after that, the night stops, "the valve did not report closed", opens nothing more and raises the alert.
+- **Another valve opening** during one of our passes stops the night: ours is switched off, theirs is left alone. In the short gap between two zones of a block it stops the night too; nothing of ours is open then. Before a block and between blocks, the night waits for it as it always does.
+- **A Home Assistant restart in Live** sends the safety message, when one is set ([Events](events.md)); a pass left running is tended when it comes back: its valve's report is read and the steps above go on. A reload or an options save is not a restart: the night goes on, and nothing is sent.
+- **Leaving Live during a pass** (to Dry run or Off) ends the night first: the valve is switched off, while still in Live.
+- **A valve Sprink-O-Matic switched on is its own until it is seen closed.** Whatever stopped the night (a fault, the controller unreachable, a valve that opened after the night gave up on it, a mode change), a valve of ours that reports on with no pass of ours running is switched off, in any mode, every 30 seconds for 2 minutes; still on after that, the alert says so and the safety message is sent. A valve that can't be read (the controller unreachable) is left alone until it can: if it then reports on, the same steps start again.
+- **When it stops being ours,** and is never switched off by us again:
+  - once it has been seen on and then seen off: at once;
+  - if it never reported on (our switch-on didn't take): when its pass could have ended, that is 2 minutes to open + the pass's minutes + 2 minutes, or at the window's end if that comes first. With the default 15-minute block maximum that hold is up to 19 minutes; at most the block maximum + 4. **During the hold, the valve turning on is taken as a late opening, also when you turn it on by hand,** and it is switched off: the logbook says so and until when, and the event `valve_switched_off` fires ([Events](events.md)). After it, the valve is yours: turn it on by hand in any mode and Sprink-O-Matic leaves it alone.
+  - It is the valve we switched on that is watched and switched off, even if the zone has since been given another valve or removed.
+- **Disabling or deleting the integration** switches off any valve of ours not yet seen closed, once. A reload or an options save doesn't: the night goes on.
+- **What can't be guaranteed:** while Home Assistant is stopped, restarting or hung, nothing in it can switch a valve off. The controller's own timer (with a run-time number) or its own run limit is then the only thing that closes a valve. Set both on the controller.
+- **Each pass is booked as our own** ("auto") when its valve reports closed, like any run; a run someone else starts is booked as "manual".

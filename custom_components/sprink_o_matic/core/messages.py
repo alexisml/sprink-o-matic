@@ -43,6 +43,8 @@ EN: dict[str, str] = {
     "stop.valve_stuck": "a valve didn't close",
     "stop.daily_cap": "the controller's daily limit was reached",
     "stop.valve_did_not_open": "the valve didn't open",
+    "stop.valve_did_not_close": "the valve did not report closed",
+    "stop.another_valve": "another valve opened (someone else is watering)",
     "stop.no_time": "no time left in the window",
     "stop.window_empty": "the window is empty tonight",
     "stop.no_sun_times": "no sunrise or sunset today",
@@ -84,6 +86,8 @@ EN: dict[str, str] = {
                            "tonight."),
     "alert.no_rain_input": "no rain sensor or forecast set",
     "alert.night_stopped": "Tonight's watering stopped: {reason}.",
+    "alert.valve_left_open": ("{zones}: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it "
+                              "off. Check it now: only the controller's own timer can close it."),
     "alert.night_unreachable": ("Tonight's watering stopped: {inputs} couldn't be read for 15 minutes, or dropped "
                                 "out twice."),
     "alert.controller_limit": ("The controller stops a run after {limit} min, too soon for passes of up to "
@@ -99,6 +103,17 @@ EN: dict[str, str] = {
     "log.probe_point_learned": "Soil probe {probe} in {zone}: {point} point learned, {value} %.",
     "probe_point.soaked": "soaked",
     "probe_point.dry": "dry",
+    # events (D-51): the `text` of each
+    "event.night_started": "Tonight's watering begins.",
+    "event.night_done": "Tonight's watering is done.",
+    "event.pass_started": "{zone}: watering {minutes} min, until {end}.",
+    "event.pass_ended": "{zone}: watered {minutes} min, about {litres} L.",
+    "event.alert_off": "Cleared: {alert}",
+    "event.valve_switched_off.late_open": ("{zone}: its valve turned on after Sprink-O-Matic's switch-on had "
+                                           "failed, so it was switched off. Until {until}, any turning on of this "
+                                           "valve is taken the same way, by hand too."),
+    "event.valve_switched_off.left_on": ("{zone}: its valve, opened by Sprink-O-Matic, was on with no watering of "
+                                         "ours running, so it was switched off."),
     # restart
     "restart.live": "Sprink-O-Matic restarted in Live mode: tonight's watering will run as planned.",
     # names

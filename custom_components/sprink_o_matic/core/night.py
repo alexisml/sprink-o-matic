@@ -35,7 +35,9 @@ from .trace import step as tstep
 from .water import Flow, usable
 
 OPEN_TIMEOUT = dt.timedelta(minutes=2)   # a valve that hasn't reported open by then didn't open
-CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is closed by us
+CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is closed by us (its own timer failed)
+CLOSE_RETRY = dt.timedelta(seconds=30)   # D-54: a close not reported is sent again this often,
+CLOSE_RETRY_FOR = dt.timedelta(minutes=2)  # for this long after the first; then the night stops
 WINDOW_MARGIN_MIN = 2                    # a watering must end this long before the window does
 WIND_MEAN_MIN = 10                       # the wind wait looks at a 10-minute mean
 LAST_RUN_TRUST_MIN = 2                   # the controller's 'last run' further off our own count: stale
@@ -78,6 +80,8 @@ class Stop(enum.StrEnum):
     WINDOW_CLOSED = "window_closed"          # still owed when the window ended (e.g. windy all night)
     CUT = "cut"
     MODE_CHANGED = "mode_changed"
+    ANOTHER_VALVE = "another_valve"          # F-211, D-53: Live, a valve we didn't open, in our pass or its gap
+    VALVE_DID_NOT_CLOSE = "valve_did_not_close"   # D-54: no close report after CLOSE_RETRY_FOR of asking
 
 
 # ---- actions ---------------------------------------------------------------------------
@@ -134,6 +138,8 @@ class Watering:
     seen_open: bool = False
     closing: bool = False
     pause: Waits = Waits(soak_min=0.0)     # the pause rule after it (settings when it opened)
+    closing_since: dt.datetime | None = None   # Live: the first close sent (D-54)
+    close_sent: dt.datetime | None = None      # Live: the last close sent
 
     @property
     def ends(self) -> dt.datetime:
@@ -215,6 +221,8 @@ class Snapshot:
     controller_limit_min: float | None = None  # the controller's own per-run limit: information only
     tank_filling: bool = False               # a refill is under way: wait for a whole pass
     open_valves: frozenset[int] = frozenset()
+    timed_valves: frozenset[int] | None = None   # Live: valves whose controller times the run (a run-time number
+                                                 # set); the others are closed by us at the pass's end. None: all
     wind_mean_kmh: float | None = None       # 10-min mean; None = unknown = windy
     gust_kmh: float | None = None
     raining: bool | None = None              # the station's flag; unknown is not a wait
@@ -605,6 +613,10 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         return _unreachable(state, snap, acts)
     state = _rain_measured(state, snap, settings)        # every step, a gap's included: rain read in a gap
     state = _rain_flag_ignored(state, snap, settings)    # holds the night when the gap ends
+    if state.gap_until is not None and snap.open_valves and not state.dry_run:
+        state, more = _finish(state, Stop.ANOTHER_VALVE, now, "no valve opens in the block's gap that this "
+                              "night didn't open (D-53)", open_valves=snap.open_valves)
+        return state, acts + more                            # ours is closed: the gap starts on its report
     if state.gap_until is not None and now < state.gap_until:
         return dataclasses.replace(state, phase=Phase.WAITING, reason=GAP), acts
     wait = _wait(state, snap, settings)
@@ -794,8 +806,29 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
 
 
 def wake_at(state: NightState) -> dt.datetime | None:
-    """When the night wants a step between the minute's ticks: the end of a zone gap."""
-    return state.gap_until if state.gap_until is not None and state.watering is None else None
+    """When the night wants a step between the minute's ticks: the end of a zone gap; in Live, a pass's end
+    (a valve without its own timer is closed then) and the next close to send while one isn't reported."""
+    if state.phase is Phase.DONE:
+        return None
+    w = state.watering
+    if w is None:
+        return state.gap_until
+    if state.dry_run:
+        return None
+    if w.closing and w.close_sent is not None and w.closing_since is not None:
+        return min(w.close_sent + CLOSE_RETRY, w.closing_since + CLOSE_RETRY_FOR)
+    return None if w.closing else w.ends
+
+
+def wake(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
+         flows: dict[str, Flow | None]) -> tuple[NightState, list[Action]]:
+    """A step at `wake_at`, between the minute's ticks: a gap's end (gap_end), or Live's pass being closed
+    or asked again. Nothing else is counted here: waits stay the minute's."""
+    if state.watering is None:
+        return gap_end(state, snap, settings, mode, flows)
+    if state.dry_run or state.phase is Phase.DONE or mode is not Mode.LIVE:
+        return state, []
+    return _tend(state, snap)
 
 
 def gap_end(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
@@ -806,6 +839,8 @@ def gap_end(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         return state, []
     new, acts = step(state, snap, settings, mode, flows)
     if new.watering is not None and new.watering.start == snap.now and new.phase is not Phase.DONE:
+        return new, acts
+    if new.phase is Phase.DONE and new.stopped == Stop.ANOTHER_VALVE:   # D-53: at the gap's end, too
         return new, acts
     return state, []
 
@@ -845,12 +880,29 @@ def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
     if not w.seen_open:
         w = dataclasses.replace(w, seen_open=True)
         state = dataclasses.replace(state, watering=w)
+    if others := snap.open_valves - {w.valve}:              # F-211: someone else is watering: we give way
+        state, more = _end_watering(state, now)
+        state, fin = _finish(state, Stop.ANOTHER_VALVE, now, "no valve open that this night didn't open",
+                             open_valves=others)
+        return state, [Close(w.zone, w.valve)] + more + fin
     if w.closing:
-        return state, [Close(w.zone, w.valve)]                 # still open: ask again
-    if snap.pause_on or now >= w.ends + CLOSE_GRACE:
-        key = "night.close_pause" if snap.pause_on else "night.close_overdue"
-        return (dataclasses.replace(state, watering=dataclasses.replace(w, closing=True)),
-                [Close(w.zone, w.valve), Log(Message(key, {"valve": w.valve}))])
+        since = w.closing_since or now                     # a night stored before D-54: from now
+        if now - since >= CLOSE_RETRY_FOR:
+            state, more = _end_watering(state, now)
+            state, fin = _finish(state, Stop.VALVE_DID_NOT_CLOSE, now,
+                                 f"the valve reports closed within {CLOSE_RETRY_FOR} of asking", valve=w.valve)
+            return state, [Close(w.zone, w.valve)] + more + fin
+        if w.close_sent is not None and w.closing_since is not None and now - w.close_sent < CLOSE_RETRY:
+            return state, []
+        w = dataclasses.replace(w, closing_since=since, close_sent=now)
+        return dataclasses.replace(state, watering=w), [Close(w.zone, w.valve)]     # still open: ask again
+    timed = snap.timed_valves is None or w.valve in snap.timed_valves
+    if snap.pause_on or now >= w.ends + (CLOSE_GRACE if timed else dt.timedelta(0)):
+        msg = ([Log(Message("night.close_pause" if snap.pause_on else "night.close_overdue", {"valve": w.valve}))]
+               if snap.pause_on or timed else [])
+        return (dataclasses.replace(state, watering=dataclasses.replace(w, closing=True, closing_since=now,
+                                                                         close_sent=now)),
+                [Close(w.zone, w.valve)] + msg)
     return state, []
 
 

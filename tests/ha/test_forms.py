@@ -366,3 +366,26 @@ async def test_the_settings_step_refuses_no_area_and_no_zones(hass: HomeAssistan
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"] | {"zones": []}})
     assert r["errors"] == {"settings": "invalid_settings"} and "at least one zone" in \
         r["description_placeholders"]["error"]
+
+
+async def test_the_safety_message_is_set_checked_and_cleared_in_the_inputs_step(hass: HomeAssistant, options):
+    """D-51: an optional notify action and its data, on the inputs step. An action Home Assistant doesn't
+    have, or data that isn't a mapping, is refused; cleared, it is removed."""
+    hass.services.async_register("notify", "sprinklers_test", lambda call: None)
+    entry = await _setup(hass, options)
+    flat = {k: v for k, v in options["entities"].items() if k != "zones"}
+    r = await _open(hass, entry, "inputs")
+    r = await _go(hass, r, flat | {"notify_action": "notify.nobody"})
+    assert r["errors"] == {"notify_action": "unknown_action"}
+    r = await _go(hass, r, flat | {"notify_action": "notify.sprinklers_test", "notify_data": ["a", "list"]})
+    assert r["errors"] == {"notify_data": "notify_data"}
+    r = await _go(hass, r, flat | {"notify_action": "notify.sprinklers_test", "notify_data": {"title": "Sprinklers"}})
+    assert r["type"] is FlowResultType.MENU
+    await _save(hass, r)
+    stored = hass.config_entries.async_get_entry(entry.entry_id).options["entities"]
+    assert stored["notify"] == {"action": "notify.sprinklers_test", "data": {"title": "Sprinklers"}}
+    r = await _open(hass, entry, "inputs")
+    assert shown(r)["notify_action"] == "notify.sprinklers_test"
+    r = await _go(hass, r, flat)
+    await _save(hass, r)
+    assert "notify" not in hass.config_entries.async_get_entry(entry.entry_id).options["entities"]

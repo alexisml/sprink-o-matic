@@ -37,8 +37,8 @@ def test_no_state_input_has_an_age_limit():
     """An on/off or setting entity reports only when it changes: silence means unchanged."""
     states = {i.key for i in T.GLOBAL + T.ZONE if i.kind is T.Kind.STATE}
     assert states == {"raining", "forecast", "device_online", "valve_stuck", "daily_cap", "device_limit",
-                      "pause_while_on", "wait_while_on", "valve"}
-    assert all(T.spec(k, k == "valve").max_age_min is None for k in states)
+                      "pause_while_on", "wait_while_on", "valve", "run_time"}
+    assert all(T.spec(k, k in ("valve", "run_time")).max_age_min is None for k in states)
     with pytest.raises(ValueError, match="only on change"):
         T.Input("x", ("binary_sensor",), T.Kind.STATE, max_age_min=15)
 

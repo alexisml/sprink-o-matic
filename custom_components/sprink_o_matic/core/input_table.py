@@ -74,6 +74,8 @@ GLOBAL: tuple[Input, ...] = (
 ZONE: tuple[Input, ...] = (
     Input("valve", ("switch",), Kind.STATE, required=True),
     Input("last_run_minutes", ("sensor",), fallback="own_count"),
+    # Live: the controller's run time for this zone; set to each pass's minutes before it opens (F-210)
+    Input("run_time", ("number",), Kind.STATE, fallback="closed_at_the_end"),
     Input("soil", ("sensor",), max_age_min=180, fallback="soil_check_passes"),
     # soil probes (F-221): their age, and every other check, are the core's (core/dryness.py)
     Input("probes", ("sensor",), multiple=True, fallback="balance_alone"),

@@ -283,6 +283,8 @@ The entities it reads. **Nothing here is ever switched or written.** **Not in 20
 | Controller's run limit (minutes) | number | No | **Not in 2026.12.0 yet:** information only. In 2026.12.0 it is needed: without it the night waits all night, and each pass is at most the limit less a minute. Here: the longest single run the controller allows. When it isn't at least a minute above `waits.block_max_min`, an alert warns that the controller may cut a pass short. See [Your controller's limits](controller.md). |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
+| Safety message: notify action | text | No | **Not in 2026.12.0 yet:** a notify action, for example `notify.notify`, that gets the plain-text safety message in Live; the form refuses an action Home Assistant doesn't have. Empty: nothing is sent ([Events](events.md#the-safety-message)). Not an entity: nothing is read from it. |
+| Safety message: data | object | No | **Not in 2026.12.0 yet:** data added to the safety message's call, for example `title: Sprinklers`. Must be a mapping. |
 
 ### Rain from the forecast
 
@@ -325,6 +327,7 @@ One page per zone, in the order of your settings.
 | Valve | switch | Yes | On while the zone's valve is open. Every run is booked when it turns off, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)). |
 | Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
 | Soil moisture | sensor | No | Compared with the zone's `wet_mark`. **Not in 2026.12.0 yet:** age limit 3 hours: silent longer, the soil check passes. |
+| Run time | number | No | **Not in 2026.12.0 yet:** for Live: the controller's own run time for this zone, in minutes. Before each pass it is set to the pass's minutes rounded up, then the valve is switched on, so the controller's timer closes it. Without it, the night switches the valve off at the pass's end ([In Live](controller.md#in-live)). Never written outside Live. |
 | Soil probes | sensor, several | No | **Not in 2026.12.0 yet:** soil moisture probes (%) whose dryness is blended with the built-in balance by the probe trust ([Soil probes](#soil-probes)). Without them, or when none is usable, the balance alone. |
 
 Removing a zone from the settings removes its entities from this list too. **Not in 2026.12.0 yet:** if a zone disappears from the settings anyway (renamed, or settings restored from a backup) while a night needs it, the night goes on without it: the zone's part of tonight, its dryness, memory, pause and skip and its learned flow are dropped, and a pass of it under way isn't booked; what was booked (runs, money, past nights) stays. The trace says so (`zone_removed`). A zone given the key of one removed by an earlier save starts from zero.

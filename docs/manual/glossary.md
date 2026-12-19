@@ -38,7 +38,7 @@
 
 **Ledger.** Every valve run, kept for about 13 months, with its zone, minutes, litres and who started it.
 
-**Live.** The mode that will open valves. Not offered in this release.
+**Live.** The mode that opens valves. Not offered in 2026.12.0. **Not in 2026.12.0 yet:** offered, selected by an administrator ([In Live](controller.md#in-live)).
 
 **Margin.** How far under every ceiling the planning stays (`budget.margin`).
 

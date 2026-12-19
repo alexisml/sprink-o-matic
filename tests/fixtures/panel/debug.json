@@ -882,6 +882,7 @@
     "waits_min": {}
    }
   ],
+  "ours": {},
   "paused": [],
   "plan": null,
   "probe_memory": {},

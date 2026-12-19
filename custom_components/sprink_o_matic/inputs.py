@@ -98,6 +98,8 @@ class Inputs:
             now=now, tank_available_l=tank_mod.available_l(t, now, ts), tank_filling=t.filling,
             controller_limit_min=self.number("device_limit"),
             open_valves=frozenset(z.valve for z in self.settings.zones if self.on("valve", z.key)),
+            timed_valves=frozenset(z.valve for z in self.settings.zones
+                                   if self.entities.get("zones", {}).get(z.key, {}).get("run_time")),
             wind_mean_kmh=self._wind_mean(now), gust_kmh=self.number("gust", now=now),
             raining=self.on("raining"), raining_set=bool(self.entities.get("raining")),
             rain_rate_mmh=self.number("rain_rate", now=now), rain_rise=self._rain_rise(now),

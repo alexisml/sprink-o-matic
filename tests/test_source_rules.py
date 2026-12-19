@@ -51,7 +51,8 @@ def test_every_entity_key_has_a_translation():
 def test_every_input_has_a_label_and_a_help_text_in_every_language():
     """F-223: the form explains each input; the input table decides which exist."""
     from custom_components.sprink_o_matic.core import input_table
-    want = {"inputs": {i.key for i in input_table.GLOBAL}, "zone": {i.key for i in input_table.ZONE}}
+    want = {"inputs": {i.key for i in input_table.GLOBAL} | {"notify_action", "notify_data"},     # D-51
+            "zone": {i.key for i in input_table.ZONE}}
     files = [CODE / "strings.json"] + [CODE / "translations" / f"{lang}.json" for lang in ("en", "es", "es-419")]
     for f in files:
         doc = json.loads(f.read_text())

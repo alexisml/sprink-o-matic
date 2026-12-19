@@ -1,12 +1,19 @@
-"""The only code that may send a notification. It stays closed unless the
-mode is Live and this build offers Live; Off and Dry run send nothing."""
+"""The only code that may send a notification: the built-in plain-text safety message (D-51, D-52), to the
+notify action chosen in the options (with its optional data). Nothing set: nothing is sent. It stays closed
+unless the mode is Live and this build offers Live; Off and Dry run send nothing. Everything else the
+integration says goes out as events on the bus (const.EVENT), for automations and the blueprint."""
 from __future__ import annotations
 
 import logging
 from typing import TYPE_CHECKING
 
+import voluptuous as vol
+from homeassistant.exceptions import HomeAssistantError
+
+from . import const
 from .actuator import is_open
 from .core.messages import Message
+from .core.model import Mode
 
 if TYPE_CHECKING:
     from .runtime import Runtime
@@ -14,9 +21,28 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_send(rt: Runtime, message: Message) -> bool:
-    """Send one message; False when the gate is closed (nothing is called)."""
-    if not is_open(rt):
+def target(entities: dict) -> tuple[str, str, dict] | None:
+    """The notify action set in the options, as (domain, service, data), or None."""
+    conf = entities.get("notify") or {}
+    action = conf.get("action") or ""
+    if "." not in action:
+        return None
+    domain, service = action.split(".", 1)
+    return domain, service, dict(conf.get("data") or {})
+
+
+async def async_send(rt: Runtime, message: Message, live: bool = False) -> bool:
+    """Send one message; False when the gate is closed, nothing is set, or the call failed. `live`: decided
+    while in Live (the runtime's announce), so a night cut by leaving Live still says so (C-81)."""
+    if not ((live and Mode.LIVE in const.AVAILABLE_MODES) or is_open(rt)):
         _LOGGER.debug("not sent in mode %s: %s", rt.state.mode, message)
         return False
-    raise NotImplementedError("notifications are sent from B4 on")
+    if (to := target(rt.entities)) is None:
+        return False
+    domain, service, data = to
+    try:
+        await rt.hass.services.async_call(domain, service, {**data, "message": rt.text(message)}, blocking=True)
+    except (HomeAssistantError, vol.Invalid) as err:
+        _LOGGER.warning("the safety message to %s.%s failed: %s", domain, service, err)
+        return False
+    return True

@@ -322,7 +322,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 
 ### F-230 Notification when the month's budget is gone (decided in part, D-38, D-46)
 - **Want:** the owner's words: "B default, with a notification when budget is gone and a override function for it for the month." Decided as a want (D-38); the rules below are a proposal.
-- **Unlike F-228's coverage statement, this is a notification:** it goes through the notifier (F-212) to the person set in the options. It is not an alert sensor.
+- **Unlike F-228's coverage statement, this is a notification:** an event on the bus (F-212, D-51), which the shipped blueprint or the user's own automation sends. It is not an alert sensor, and not one of the three things the built-in safety message says (D-52).
 - **When it fires (proposed, Q-83):**
   - At a window start, when the money left this billing month no longer pays one proper watering of the zone that is cheapest to water (its normal dose, F-064), or the month's spending has reached its ceiling.
   - And at least one zone is due tonight or will be before the month ends at the month's normal ET0, so a month of rain stays quiet.
