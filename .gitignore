@@ -26,3 +26,8 @@ results/
 
 # The panel, built by the release workflow (D-45)
 custom_components/sprink_o_matic/panel/panel.js
+
+# The panel's toolchain (frontend/)
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/
