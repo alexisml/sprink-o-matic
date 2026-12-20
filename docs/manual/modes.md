@@ -19,7 +19,7 @@ In 2026.12.0, nothing can open a valve or send a notification, whatever the mode
 A dry-run night is meant to show what a real night would do. Some differences follow from the fact that no water flows:
 
 - **Its waterings don't change the deficit, the money or the "watered last night" memory.** They go into the ledger, marked as dry run, and into a copy of the tank kept for that night ([F-072](../features/money-and-tank.md#f-072-dry-runs-own-tank)). So the next night still sees the zone as dry, and may "water" it again. A real night would have skipped it. (DESIGN.md open question Q-9.)
-- **Your controller's daily limits never trip on paper,** because no valve opens. A dry run can show more minutes in a day than the controller would allow (proposed fix: [F-219](../features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed)).
+- **Your controller's daily limits never trip on paper,** because no valve opens. A dry run can show more minutes in a day than the controller would allow (proposed fix: [F-219](../features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-dropped-d-60)).
 - **Real waterings still count.** A run you start by hand, or one of the controller's own programs, is booked normally: it changes the deficit, the money and the real tank, and makes the dry-run night wait while it runs ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)).
 
 ### Changing the mode

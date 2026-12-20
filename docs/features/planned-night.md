@@ -4,7 +4,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 
 Statuses, design E and the example zones are explained under [Proposed, decided and parked](../FEATURES.md#proposed-decided-and-parked-not-shipped).
 
-### F-204 Blocks of continuous watering, up to a maximum (decided in part, D-31, D-32, D-42, D-43; released in 2026.12.1)
+### F-204 Blocks of continuous watering, up to a maximum (decided in part, D-31, D-32, D-42, D-43, D-60; released in 2026.12.1)
 - **Want:** the owner's words: "Always up to max", with zones following one another inside a block after "a very short wait, like 1 minute, configurable in seconds, default 30"; the maximum is per block, "with the short gap (minimum zone change wait, or something on that lines)". His worked example matches the one below, with his own numbers.
 - **Decided (D-31, D-32):**
   - The maximum is a setting of the integration (D-31). It limits a **block**: continuous watering by whichever zones, which exists for the tank and the pump, not for one valve (D-32).
@@ -15,7 +15,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **Today (2026.12.0):** there are no blocks and no zones chained in one go.
   - A pass is one valve, at most the controller's per-run limit minus 1 minute (F-030); no setting of the integration limits it.
   - **Released in 2026.12.1:** the setting `waits.block_max_min` bounds each pass instead (F-030), with the default and the update rule below; the controller's limit is information only.
-  - **Released in 2026.12.1 (blocks):** `core/blocks.py` lays the night's runs (`lay`, used by the night and the planner alike) and orders the zones (`order`, Q-52 as proposed). The night keeps the block in `NightState` (`block_min`, `block_zones`, `gap_until`, `last_close`, `order`). The gap is `waits.zone_gap_s` (default 30): at a close the block goes on when the next zone in order hasn't run in it and a shortest run fits what is left; the runtime and the simulator wake at the gap's end (`night.wake_at`, `night.gap_end`), between the minute's steps. Q-60 to Q-64 built as proposed, Q-66 in part (the gap starts on the close report; no stop without one yet); Q-65 not (another valve in the gap waits, as F-039; stopping comes with Live, F-211). Tests: `core/test_blocks.py`, `core/test_night.py` (blocks), `ha/test_blocks.py`, `core/test_state.py::test_if_watered_says_what_the_night_then_does`.
+  - **Released in 2026.12.1 (blocks):** `core/blocks.py` lays the night's runs (`lay`, used by the night and the planner alike) and orders the zones (`order`, Q-52 as proposed, accepted as built, D-60). The night keeps the block in `NightState` (`block_min`, `block_zones`, `gap_until`, `last_close`, `order`). The gap is `waits.zone_gap_s` (default 30): at a close the block goes on when the next zone in order hasn't run in it and a shortest run fits what is left; the runtime and the simulator wake at the gap's end (`night.wake_at`, `night.gap_end`), between the minute's steps. Q-60 to Q-64 built as proposed (accepted as built, D-60), Q-66 in part (the gap starts on the close report; no stop without one yet); Q-65 not (another valve in the gap waits, as F-039; stopping comes with Live, F-211). Tests: `core/test_blocks.py`, `core/test_night.py` (blocks), `ha/test_blocks.py`, `core/test_state.py::test_if_watered_says_what_the_night_then_does`.
   - After **every** pass of any zone comes the soak, one clock for the whole night (`soak_until` in `core/night.py`), so every pass is a block of its own (F-033).
   - A zone runs until it has all it is owed, then the next zone in the settings' list (F-031); zones never alternate.
   - The night steps once a minute (at second 30), and passes are whole minutes, so a wait in seconds can't be timed today.
@@ -27,27 +27,28 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 | 2 | Lawn 10, gap 30 s, Verge 5 | long wait, 30 min |
 | 3 | Verge 7 | done |
 
-- **Rules (proposed):**
+- **Rules (proposed; the questions in them decided, D-60):**
   - **Block length (decided, D-43):** at most the block maximum, counting watering minutes only: the water drawn, not the time that passes. The gaps between zones don't count.
   - **Inside a block:** each zone runs at most once, so a valve never reopens straight after closing (Q-61). A run is bounded by the block, what is owed, the tank and the window; not by the controller's limit (D-42).
   - **No separate per-valve maximum:** a zone's run is at most the block maximum.
-  - **A run the controller ends early** (its own limit, lower than ours): the minutes the valve was open are booked, the trace says "closed by the controller before its end", an alert suggests raising the controller's limit, and the block goes on with the next zone after the gap (Q-96).
-  - **Order:** the zones' minutes for the night (F-201) are laid end to end in one order and cut into blocks. A zone's minutes stay together: it finishes before the next zone starts, and it may carry over into the next block, as Lawn does above. The order itself is Q-52.
+  - **A run the controller ends early** (its own limit, lower than ours): the minutes the valve was open are booked, the trace says "closed by the controller before its end", an alert suggests raising the controller's limit, and the block goes on with the next zone after the gap (Q-96, decided as proposed, D-60; not built).
+  - **Order:** the zones' minutes for the night (F-201) are laid end to end in one order and cut into blocks. A zone's minutes stay together: it finishes before the next zone starts, and it may carry over into the next block, as Lawn does above. The order is the highest weighted remaining dryness first (Q-52, accepted as built, D-60).
   - **A tail too short:** a run shorter than the shortest run (`waits.run_min`, F-032) is not started inside a block; the block ends early and that zone opens the next block (Q-62).
   - **The long wait** after a block: the soak (F-033) of the block, the tank (F-034) and the pause rules (F-037, F-038). The soak factor applies to the block's minutes (Q-60).
   - **Each zone's own rest:** a zone appears at most once in a block, and blocks are separated by the long wait. So between two runs of one zone there is always at least one long wait, and no separate per-zone soak clock is needed. A zone may water in two blocks in a row, separated by that wait.
   - **The tank:** while the tank refills, a block starts only when the whole block fits above the reserve. With no refill coming, a shorter block starts if it is at least one shortest run (Q-63). With an unlimited supply (F-227) there is no tank rule.
   - **Waits at a zone change:** wind, rain, a pause or wait entity, or someone else watering, seen at the gap, end the block there (wind, once a zone's own limits can differ, only when no due zone may run, F-035, D-50); the long wait counts from the last close (Q-64). Another valve opening during the gap: Q-65.
   - **One zone at a time** (F-031) still holds: the next valve opens only once the previous one has closed (in Live, reported closed, F-052), and then the gap (Q-66).
-  - **The controller's own delays:** many controllers have their own pause between zones or a pump or master-valve delay. The gap must be at least that long, or the controller may queue or refuse the next zone. The gap's help text says so (Q-67).
+  - **The controller's own delays:** many controllers have their own pause between zones or a pump or master-valve delay. The gap must be at least that long, or the controller may queue or refuse the next zone. The gap's help text says so. The controller's delay is never read: an error shows when something doesn't work as expected, as Live already does for a valve that doesn't open (F-051) (D-60, Q-67).
   - **The pump's run-on** (for the gap's help text): many pumps keep running for some seconds after a valve closes. A gap shorter than that keeps the pump running through the zone change; a longer one lets it stop and start again.
   - **The controller's own limit (decided, D-42):** if the controller has one, it is the owner's to set at or above the block maximum. Nothing is refused, and runs are not shortened to it (Q-57, settled). **Proposed:** the help text says "at least 1 minute above", and when the optional `device_limit` input is set and lower than the block maximum plus 1 minute, saving the options shows a warning. **Built instead, released in 2026.12.1:** the same rule turns on the integration's alert (`alert.controller_limit`) while it holds, since the controller's limit can change after saving; a warning when saving can come with the form fields (F-226).
-- **Settings (proposed names):** `waits.block_max_min` (minutes; proposed default 15, Q-58), `waits.zone_gap_s` (seconds; decided default 30). `waits.pass_max_min`, proposed earlier for a per-valve maximum, is replaced by `waits.block_max_min`.
-- **Why 15 minutes (proposed):**
+- **Settings (proposed names):** `waits.block_max_min` (minutes; default 15, kept, D-60, Q-58), `waits.zone_gap_s` (seconds; decided default 30). `waits.pass_max_min`, proposed earlier for a per-valve maximum, is replaced by `waits.block_max_min`.
+- **Why 15 minutes (kept, D-60, Q-58):**
   - The earlier proposal, "none: the controller's limit minus 1, as today", needs a controller limit, which is no longer read (D-42). With no number at all, nothing would bound a run.
   - 15 minutes is a usual cycle length in cycle-and-soak advice for lawns, short enough to limit runoff on heavier soils and a pump's long runs, and the length the examples here already use.
   - It is a starting value: each install should set its own (D-20).
-  - **Existing installs on update:** the block maximum is set to the controller's limit minus 1 minute when that limit can be read at the update, so runs keep their length; otherwise 15 (Q-95). **Released in 2026.12.1:** at start-up the controller's entities often aren't there yet (or read 0), so it waits up to 15 minutes for a limit that gives at least `run_min`, then takes the default (15, or `run_min` if longer); once set, it is stored with the settings and never changed again.
+  - **The help text and the manual get a table** of typical maximum run times before a soak, by soil and sprinkler type, on flat ground: from 6–8 minutes (spray heads on clay) to about 60 (rotors on sand), shorter on slopes, a soak of 30–60 minutes, at least 60 on clay. The table and its sources are in F-235, which picks the row when the soil and sprinkler type are set (D-60).
+  - **Existing installs on update:** the block maximum is set to the controller's limit minus 1 minute when that limit can be read at the update, so runs keep their length; otherwise 15 (Q-95; moot since D-60: existing installs need no special handling, D-59). **Released in 2026.12.1:** at start-up the controller's entities often aren't there yet (or read 0), so it waits up to 15 minutes for a limit that gives at least `run_min`, then takes the default (15, or `run_min` if longer); once set, it is stored with the settings and never changed again.
 - **Shows in (proposed):**
   - the plan and the Last night sensor: a table of blocks, each with its runs (zone, minutes, litres) and gaps, and the long wait after it with what set it;
   - the trace: a `block` step (its length and what set it: block maximum / owed / tank / window), a `run` step per zone in it, a `gap` step, then `soak` as today;
@@ -136,15 +137,16 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - Wire F-073 and a zone or supply meter into the HA layer.
   - Measured flows replace the estimates, and the "estimated" flags go away.
 
-### F-219 Daily limits in the dry run and the plan (proposed)
-- **Want:** I want the dry run and the plan to stop where the controller's own daily limits would stop a real night.
-- **Rules:**
+### F-219 Daily limits in the dry run and the plan (dropped, D-60)
+- **Want:** I wanted the dry run and the plan to stop where the controller's own daily limits would stop a real night.
+- **Dropped 2026-12-20 by the owner** (D-60): "controller limits are out of our scope, and should really follow our decisions, not the other way round". The integration's own absolute maximum (D-58) applies on paper and in Live alike. The controller's limits are neither read nor mirrored (Q-11). Nothing of it was built.
+- **What it proposed:**
   - When a zone's minutes tonight reach the controller's per-zone daily limit, or all zones reach the total, then that zone or the night stops, on paper as in Live.
-- **Why:** today only the controller's "limit reached" sensors stop a night (F-050). On paper they never trip, so a dry run can show more minutes than a live night could give.
+  - **Why:** today only the controller's "limit reached" sensors stop a night (F-050). On paper they never trip, so a dry run can show more minutes than a live night could give.
 
 ### F-220 The irrigation window of my choice (decided, D-25, D-40)
 - **Want:** I want to choose when watering may happen: a start and an end, each at a clock time or a set number of minutes before or after sunrise or sunset, and a window that may run from one day into the next.
-- **Status:** Decided; released in 2026.12.1. The requirements are decided (DESIGN.md D-25), and the design below with its open questions was accepted as proposed (D-40). Built as below except the migration (Q-116). Headings below still say "proposed" where they describe the design as it was put to the owner.
+- **Status:** Decided; released in 2026.12.1. The requirements are decided (DESIGN.md D-25), and the design below with its open questions was accepted as proposed (D-40). Built as below except the migration (Q-116). Q-116 to Q-119, chosen in the build, accepted as built (D-60). Headings below still say "proposed" where they describe the design as it was put to the owner.
 - **Today (2026.12.0, F-001):**
   - Settable: `window.start` 00:05, `window.latest_end` 07:00, `window.before_sunrise_min` 15. Saving them reloads the entry, and the start timer follows.
   - Fixed in code:
@@ -207,7 +209,7 @@ At 65° N the June night is empty because the sun is down for only two hours. Wi
 - **The balance** stays hourly: the night reads the deficits at its start, whatever time that is.
 - **Money** stays by the date each run **started**: a night across the billing month's first day bills each run to its month, so that night shows in both. A pass that started before midnight on the month's last day and ends after the month has closed (00:00:10) is added to the closed month when it is booked (DESIGN.md Q-118). The simulator's day rows count litres and cost by the same date.
 - **The new day** (the dry-spell count, the billing month) stays at midnight: both are calendar things.
-- **The controller's daily limits** reset at the controller's own midnight, so a window across midnight spans two controller days. Today a "daily limit reached" sensor stops the night; that stays, and DESIGN.md Q-24 asks whether to wait for the reset instead. F-219, when built, must count per controller day.
+- **The controller's daily limits** reset at the controller's own midnight, so a window across midnight spans two controller days. Today a "daily limit reached" sensor stops the night; that stays, and DESIGN.md Q-24 asks whether to wait for the reset instead. F-219, which would have counted per controller day, is dropped (D-60).
 - **The tank** is reckoned every minute; nothing changes.
 
 #### How it shows
@@ -230,7 +232,7 @@ At 65° N the June night is empty because the sun is down for only two hours. Wi
 - `state.book()` and `planner` use the watering night for `last_watered` and the day's dose.
 
 #### Migration (the installed instance)
-- **Built instead (Q-116, proposed):** the settings are turned into today's shape when they are read (`model.upgrade`): the stored `start`, `latest_end` and `before_sunrise_min` become `start: {at: start}` and `end: {sun: sunrise, offset_min: −before_sunrise_min, latest: latest_end}`, and an edge written `"HH:MM"` is `{at: "HH:MM"}`. Settings with none of them get the new defaults, which are the same window. Config entry minor version 2 was already taken by the run maximum's update (D-42). The plan as written was: A config entry minor version 2 with `async_migrate_entry` turns the stored `start`, `latest_end` and `before_sunrise_min` into `start: {at: start}` and `end: {sun: sunrise, offset_min: −before_sunrise_min, latest: latest_end}`. An entry with none of them gets the new defaults, which are the same.
+- **Built instead (Q-116, accepted as built, D-60):** the settings are turned into today's shape when they are read (`model.upgrade`): the stored `start`, `latest_end` and `before_sunrise_min` become `start: {at: start}` and `end: {sun: sunrise, offset_min: −before_sunrise_min, latest: latest_end}`, and an edge written `"HH:MM"` is `{at: "HH:MM"}`. Settings with none of them get the new defaults, which are the same window. Config entry minor version 2 was already taken by the run maximum's update (D-42). The plan as written was: A config entry minor version 2 with `async_migrate_entry` turns the stored `start`, `latest_end` and `before_sunrise_min` into `start: {at: start}` and `end: {sun: sunrise, offset_min: −before_sunrise_min, latest: latest_end}`. An entry with none of them gets the new defaults, which are the same.
 - **No behaviour change:** for every night where sunrise minus the offset comes after the start (everywhere sunrise is after 00:20), the resolved window is identical to today's. On days with no sunrise, both end at `latest_end`. The night's name, the stored nights and `last_watered` dates keep their meaning.
 - The night begins at the same instant as today (00:05:00 by default, its first pass at 00:05:30). The one difference: a missed start inside the window is caught up.
 

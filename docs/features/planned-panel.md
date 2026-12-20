@@ -207,7 +207,7 @@ The owner tried a dashboard tab of built-in cards with seven sections: tonight w
 | Soil and money | Simple: zones, this month, tank; Debug: balance, budget |
 | Comparison with another integration | Not in the panel: a personal check, kept as a dashboard card |
 | Wind and gusts | Debug: inputs (value, age, limit) |
-| Controller limits and counters | Debug: inputs; the daily limits once F-219 reads them |
+| Controller limits and counters | Debug: inputs (the daily limits are not read: F-219 dropped, D-60) |
 | Trace | Debug: tonight and last night as trees |
 
 #### The manual

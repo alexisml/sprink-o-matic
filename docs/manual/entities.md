@@ -96,7 +96,7 @@ How many millimetres of water the zone's soil is short of full ([F-002](../featu
 | `extreme` | `true` during a long dry spell. |
 | `last_hour` | The start of the last station hour applied. |
 
-**Not in 2026.12.0 yet:** in a zone with soil probes, the state is the dryness used: the balance blended with the probes by the probe trust ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50)). The balance alone stays in `model_mm`, and these attributes are added:
+**Not in 2026.12.0 yet:** in a zone with soil probes, the state is the dryness used: the balance blended with the probes by the probe trust ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50-d-60)). The balance alone stays in `model_mm`, and these attributes are added:
 
 | Attribute | Meaning |
 |---|---|

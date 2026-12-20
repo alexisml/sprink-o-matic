@@ -147,7 +147,7 @@ In Live only (F-051, F-052):
 
 ## Variant: design E (core decided, not built)
 
-Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. **Its core was decided on 2026-12-17:** one money pool, a nightly limit calculated from the budget, and weighted water-filling to split a short night ([DESIGN.md D-27–D-29](DESIGN.md#d-27-design-e-accepted-one-money-pool-a-weight-per-zone)). The minimum part and rounding drawn here were decided with [D-58](DESIGN.md#d-58-design-es-open-details-settled-the-limit-in-litres-an-absolute-maximum-the-minimum-part-rounding-rest-after-a-cut-night-extreme-and-the-advice); the order of zones (Q-52) is built as proposed and other details are **still proposed**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-core-decided) and the open questions in [DESIGN.md](DESIGN.md#open-questions).
+Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. **Its core was decided on 2026-12-17:** one money pool, a nightly limit calculated from the budget, and weighted water-filling to split a short night ([DESIGN.md D-27–D-29](DESIGN.md#d-27-design-e-accepted-one-money-pool-a-weight-per-zone)). The minimum part and rounding drawn here were decided with [D-58](DESIGN.md#d-58-design-es-open-details-settled-the-limit-in-litres-an-absolute-maximum-the-minimum-part-rounding-rest-after-a-cut-night-extreme-and-the-advice); the order of zones (Q-52) is built as proposed and accepted (D-60), and other details are **still proposed**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-core-decided) and the open questions in [DESIGN.md](DESIGN.md#open-questions).
 
 ### E-2. Which zones join, and how much each gets
 
@@ -180,7 +180,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  N([Next block]) --> O[Lay tonight's minutes end to end, one zone after another.<br/>The order is open, Q-52]
+  N([Next block]) --> O[Lay tonight's minutes end to end, one zone after another.<br/>The order: the highest weighted remaining dryness first, Q-52]
   O --> B[Block = up to the block maximum of watering, full-first ‹F-204, F-205›]
   B --> T{Does the whole block fit the tank above its reserve?<br/>‹tank · F-034›}
   T -- no, refilling --> WT[Wait for the tank]

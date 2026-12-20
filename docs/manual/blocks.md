@@ -1,6 +1,6 @@
 # Blocks of watering
 
-> **Not in release 2026.12.0:** built, not released. This page explains how a night's watering is laid out in blocks. The idea was decided by the owner on 2026-12-17 ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-released-in-2026121), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32)). Several details were built as proposed and may still change (see the end). Release 2026.12.0 follows every run, of any zone, with the soak pause, and never chains zones.
+> **Not in release 2026.12.0:** built, not released. This page explains how a night's watering is laid out in blocks. The idea was decided by the owner on 2026-12-17 ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-d-60-released-in-2026121), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32)). Several details were built as proposed and may still change (see the end). Release 2026.12.0 follows every run, of any zone, with the soak pause, and never chains zones.
 
 ## The idea
 
