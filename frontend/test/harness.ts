@@ -18,6 +18,10 @@ export function scene(lang: string, name: string): any {
   return JSON.parse(readFileSync(join(FIXTURES, lang, `${name}.json`), "utf-8"));
 }
 
+export function fixture(name: string): any {
+  return JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf-8"));
+}
+
 export function words(lang: string): Record<string, string> {
   return JSON.parse(readFileSync(join(FIXTURES, `words.${lang}.json`), "utf-8"));
 }
@@ -38,7 +42,7 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
   });
   await page.goto(`${ORIGIN}/`);
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
-  await page.evaluate(({lang, view, words, narrow, figures}) => {
+  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger}) => {
     const w = window as any;
     w.calls = [];
     w.asked = [];
@@ -63,6 +67,11 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
       callWS: async (msg: any) => {
         w.asked.push(msg);
         if (msg.type === "sprink_o_matic/words") return words;
+        if (msg.type === "sprink_o_matic/debug") return debug;
+        if (msg.type === "sprink_o_matic/ledger") {            // the recorded page, offset as asked
+          return {...ledger, offset: msg.offset, runs: ledger.runs.slice(0, Math.max(0, Math.min(msg.limit,
+                    ledger.total - msg.offset)))};
+        }
         if (msg.type === "sprink_o_matic/force_figures") {        // as the backend: the press carries the amount
           const press = {...figures.press, call: {...figures.press.call,
                                                   data: {...figures.press.call.data, amount_mm: msg.amount_mm}}};
@@ -76,7 +85,8 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
     el.narrow = narrow;
     el.hass = hass;
     document.body.appendChild(el);
-  }, {lang, view, words: words(lang), narrow: !!opts.narrow, figures: opts.figures ?? null});
+  }, {lang, view, words: words(lang), narrow: !!opts.narrow, figures: opts.figures ?? null,
+      debug: fixture("debug"), ledger: fixture("ledger")});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
           asked: () => page.evaluate(() => (window as any).asked)};
@@ -84,5 +94,9 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
 
 /** The panel's text, as a person reads it. */
 export async function text(page: Page): Promise<string> {
-  return page.locator("sprink-o-matic-panel").evaluate((el) => (el.shadowRoot as ShadowRoot).textContent ?? "");
+  return page.locator("sprink-o-matic-panel").evaluate((el) => {
+    const all = (root: ShadowRoot): string => (root.textContent ?? "") +
+      [...root.querySelectorAll("*")].map((e) => e.shadowRoot ? all(e.shadowRoot) : "").join("");
+    return all(el.shadowRoot as ShadowRoot);
+  });
 }
