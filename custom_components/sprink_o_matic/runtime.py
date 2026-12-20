@@ -174,7 +174,7 @@ class Runtime:
         if self._on_started:
             self._on_started()
             self._on_started = None
-        for issue_id in self._issues:
+        for issue_id in self._issues - set(self._extreme_ids()):    # an ignored suggestion stays ignored (F-066)
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         self._issues.clear()
         async with self._lock:                               # let a running hour finish
@@ -188,8 +188,11 @@ class Runtime:
         if new == self.state:
             return
         old, self.state = self.state, new
-        evs = [] if old.night is new.night else events_mod.night(
-            old.night, new.night, actions or [], {z.key: z.name for z in self.settings.zones})
+        names = {z.key: z.name for z in self.settings.zones}
+        evs = [] if old.night is new.night else events_mod.night(old.night, new.night, actions or [], names)
+        for e in (gone := events_mod.gone(old.gone, new.gone, names, const.FORCE_PAGE_URL)):
+            self.log(e.message)                            # the month's money gone (F-230): the logbook too
+        evs += gone
         if now:
             self.hass.async_create_task(self.store.async_save(codec.dump(new)))
         else:
@@ -366,8 +369,8 @@ class Runtime:
                 if ent.get("valve") and not ent.get("run_time"):
                     now[f"{self.entry_id}_no_run_time_{ent['valve']}"] = input_table.Issue(
                         "no_run_time", z.name, ent["valve"])
-        own = self._night_max_issues()
-        for issue_id in self._issues - now.keys() - own.keys():
+        own = self._night_max_issues() | self._extreme_issues()
+        for issue_id in (self._issues | set(self._extreme_ids())) - now.keys() - own.keys():
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         for issue_id, issue in now.items():
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
@@ -395,6 +398,25 @@ class Runtime:
                 "night_max_reached", ir.IssueSeverity.ERROR,
                 {"max_l": f"{lim.get('absolute_l') or 0:.0f}", "night": self.state.night.night.isoformat()})
         return out
+
+    def _extreme_issues(self) -> dict[str, tuple[str, ir.IssueSeverity, dict[str, str]]]:
+        """F-066 (D-58): while 'extreme' is on, suggest Force full or a higher weight for the watched zone. Its
+        id holds the zone and the day the spell began, so Home Assistant's Ignore keeps it quiet for that
+        spell; the next spell asks again. Kept over a reload (async_stop leaves it), so an Ignore holds; in
+        every mode. Never changes a setting itself."""
+        ex = self.state.extreme
+        if not ex.on or ex.since is None or not self.settings.zones:
+            return {}
+        z = next((z for z in self.settings.zones if z.watch_extreme), self.settings.zones[0])
+        return {f"{self.entry_id}_extreme_{z.key}_{ex.since.isoformat()}": (
+            "extreme_suggest", ir.IssueSeverity.WARNING,
+            {"zone": z.name, "mm": f"{self.settings.extreme.mm:g}", "since": ex.since.isoformat()})}
+
+    def _extreme_ids(self) -> list[str]:
+        """This entry's dry-spell suggestions in Home Assistant's registry: kept over a reload, so one whose
+        spell ended meanwhile is found and cleared here."""
+        prefix = f"{self.entry_id}_extreme_"
+        return [i for (d, i) in ir.async_get(self.hass).issues if d == const.DOMAIN and i.startswith(prefix)]
 
     @callback
     def _store_night_max(self) -> None:
@@ -522,6 +544,7 @@ class Runtime:
     @callback
     def _new_day(self, now: dt.datetime) -> None:
         self.update(S.new_day(self.state, self.settings, now.astimezone(self.tz).date()), now=True)
+        self.check_repairs()                           # 'extreme' turned on or off today (F-066)
 
     def _arm_window(self, now: dt.datetime, state: S.State | None = None) -> None:
         """A timer at the next window's start when it comes within the minute (F-220): the night begins at

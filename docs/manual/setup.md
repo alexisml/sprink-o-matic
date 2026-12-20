@@ -149,6 +149,7 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `reading_day` | The day of the month your water meter is read: the billing month starts that day. Must be 1–28. A value outside that range is not refused when you save, but setup then fails or the money sensors error. | day | 1 |
 | `floor_mm` | When money is tight, waterings are spaced out by raising the due mark, but never above this (or the zone's own due mark, if higher) ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | mm | 18 |
 | `expected_house_m3` | The water the house uses in a month without irrigation. Irrigation's cost is counted on top of it. | m³ | 10 |
+| `notify_gone` | **Not in 2026.12.0 yet:** say when the month's money is gone: the event `budget_gone` ([Events](events.md), [F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-d-38-d-46-d-60-built-not-released)). | on/off | on |
 | `spread` | **Not in 2026.12.0 yet:** how the month's money is made to last ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)). `expected`: each night is held to the money left over the watering nights the weather is expected to ask for; `calendar`: over every night left in the month; `pacing`: no nightly limit, waterings are spaced out instead (`floor_mm`). | | `expected` |
 
 **Not in 2026.12.0 yet: `night`, the most one night may use** (in the Budget form)

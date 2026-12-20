@@ -102,10 +102,11 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - After 3 days under it, it turns off.
   - While on, missing rain figures don't stop the watched zone (F-008).
 - **Status:** Shipped ≤ 0.3.0; extreme shares removed with F-202, not released
-- **Changes with one pool (decided, D-58):** extreme shares go with the shares (F-202); built. "Extreme" keeps only its F-008 role. Not built yet: when it turns on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself.
+- **Changes with one pool (decided, D-58):** extreme shares go with the shares (F-202); built. "Extreme" keeps only its F-008 role. While it is on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself. Built 2026-12-20, not released.
+- **The suggestion (writer's defaults, built):** a Home Assistant repair (a warning), "a long dry spell at *zone*", raised while "extreme" is on, in every mode. Dismissable: its id holds the zone and the day "extreme" turned on (`extreme.days_in` days after the dryness first reached the mark), so Home Assistant's Ignore keeps it quiet for that spell, also over a reload or a restart (unloading leaves it; the next start clears one whose spell ended meanwhile), and the next spell asks again. It goes when "extreme" turns off, or with the installation. Checked at the day's change and every hour. A spell already on when this was installed has no start day stored, so it gets no suggestion; the next spell does.
 - **Settings:** `extreme.mm` 15, `extreme.days_in` 5, `extreme.days_out` 3; per zone `watch_extreme` false (none set = the first zone)
-- **Shows in:** deficit attribute `extreme`; trace `weather.extreme`
-- **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`
+- **Shows in:** deficit attribute `extreme`; trace `weather.extreme`; the repair `extreme_suggest` (not in 2026.12.0 yet)
+- **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`, `::test_extreme_remembers_the_day_its_spell_began`; `ha/test_budget_gone.py::test_a_long_dry_spell_suggests_force_full_or_a_higher_weight`, `::test_an_ignored_suggestion_stays_ignored_over_a_reload_until_the_spell_ends`, `::test_removing_the_installation_clears_its_suggestion`
 
 ### F-067 Advice on the zones' split
 - **Want:** I want to be told when the zones' split leaves one zone short, and what I could change.

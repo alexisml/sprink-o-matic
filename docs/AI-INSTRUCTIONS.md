@@ -4,7 +4,7 @@
 
 > **For the person:** give this whole file to your AI assistant (paste it, or point it at this page) and say what you want: "help me set up Sprink-O-Matic", "simulate last summer", or "what should I change?". It works whether or not the assistant can reach your Home Assistant: where it can't, it asks you to look things up or paste them.
 
-> **For the assistant:** what follows are goals, not a script. Reach each goal yourself where you can reach the user's Home Assistant (its states, history, settings and actions); where you can't, ask the user for exactly what you need, one thing at a time, and tell them where to find it. Every name set in code type below exists in the integration's main branch (a test checks the names, not what is said about them); the [force](manual/force.md) buttons, sensors and actions and the event `force_cancelled` come only in releases after 2026.12.2; the [user manual](manual/index.md) explains each one in full.
+> **For the assistant:** what follows are goals, not a script. Reach each goal yourself where you can reach the user's Home Assistant (its states, history, settings and actions); where you can't, ask the user for exactly what you need, one thing at a time, and tell them where to find it. Every name set in code type below exists in the integration's main branch (a test checks the names, not what is said about them); the [force](manual/force.md) buttons, sensors and actions and the events `force_cancelled` and `budget_gone` come only in releases after 2026.12.2; the [user manual](manual/index.md) explains each one in full.
 
 ## Rules that always hold
 
@@ -84,7 +84,7 @@ What every setting means, its unit, range and default, is on the [setup page](ma
   - the action `sprink_o_matic.force` does the same (`when` is `now` or `tonight`; `full` for force full), and can give every zone an amount of the user's own instead (`amount_mm`, with `full`), whatever its dryness but still at most its maximum dose;
   - the action `sprink_o_matic.force_figures` takes the same data, waters nothing, and answers what that press would water and cost now (`litres`, `cost`, `extra_cost`, per zone in `zones`) and whether it would be `refused`;
   - `button.sprink_o_matic_cut` stops a forced watering that has begun. One set for tonight is taken back before its night with `sprink_o_matic.cancel_force`, and a change of mode drops it.
-- **Messages:** the events on Home Assistant's bus (`sprink_o_matic_event`, by type: `night_started`, `pass_started`, `pass_ended`, `night_ended`, `alert_on`, `alert_off`, `live_restart`, `valve_switched_off`, `force_cancelled`) can be sent anywhere with the blueprint `blueprints/automation/sprink_o_matic/messages.yaml`, imported from its address, <https://github.com/alexisml/sprink-o-matic/blob/main/blueprints/automation/sprink_o_matic/messages.yaml> ([Events](manual/events.md)). In Live, set the safety message too.
+- **Messages:** the events on Home Assistant's bus (`sprink_o_matic_event`, by type: `night_started`, `pass_started`, `pass_ended`, `night_ended`, `alert_on`, `alert_off`, `live_restart`, `valve_switched_off`, `force_cancelled`, `budget_gone`) can be sent anywhere with the blueprint `blueprints/automation/sprink_o_matic/messages.yaml`, imported from its address, <https://github.com/alexisml/sprink-o-matic/blob/main/blueprints/automation/sprink_o_matic/messages.yaml> ([Events](manual/events.md)). In Live, set the safety message too.
 
 ## Goal 3: simulate the user's own past
 

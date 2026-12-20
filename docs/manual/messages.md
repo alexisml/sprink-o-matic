@@ -157,6 +157,12 @@ The Alert sensor shows the first that applies:
 | Sprink-O-Matic: the absolute maximum per night is more than the window can give | It can never bind, so it guards nothing. | Lower it, or ignore it. |
 | Sprink-O-Matic: a night reached the absolute maximum | An error: a wrong setting, or a bug. One per night. | Check the budget, the doses and the night's trace. |
 
+**Not in 2026.12.0 yet:** a long dry spell has its own repair, a suggestion ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)):
+
+| Repair | Meaning | What to do |
+|---|---|---|
+| Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone. It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or ignore it: it stays quiet until the next dry spell, restarts included. |
+
 They are checked when Home Assistant has started and every hour, and clear by themselves once fixed.
 
 ## In Home Assistant's log

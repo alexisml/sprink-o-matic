@@ -26,3 +26,5 @@ SIGNAL_UPDATE = f"{DOMAIN}_update"
 # 2: the run maximum (waits.block_max_min) is set. An entry made before it gets one once (runtime.py).
 ENTRY_MINOR_VERSION = 2
 RUN_TIME_UNITS = (None, "min")          # a zone's run-time number: minutes, or no unit (taken as minutes)
+PANEL_URL = "sprink-o-matic"                       # the sidebar panel's page: /sprink-o-matic
+FORCE_PAGE_URL = f"/{PANEL_URL}?page=force"      # its Force full page, for a notice's button (F-230)

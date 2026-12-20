@@ -33,13 +33,13 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from . import words
-from .const import DOMAIN, SIGNAL_UPDATE
+from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATE
 from .core import force as force_mod
 from .core import view
 
 _LOGGER = logging.getLogger(__name__)
 
-URL_PATH = "sprink-o-matic"                         # the page: /sprink-o-matic
+URL_PATH = PANEL_URL                                # the page: /sprink-o-matic
 ELEMENT = "sprink-o-matic-panel"
 STATIC = f"/{DOMAIN}/panel"
 FILES = pathlib.Path(__file__).parent / "panel"

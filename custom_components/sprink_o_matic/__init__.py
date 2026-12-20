@@ -85,6 +85,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     from .runtime import STORE_VERSION
 
     await simulate.async_remove(hass, entry.entry_id)
+    from homeassistant.helpers import issue_registry as ir
+    for d, issue_id in list(ir.async_get(hass).issues):     # its dry-spell suggestions, kept over reloads (F-066)
+        if d == DOMAIN and issue_id.startswith(f"{entry.entry_id}_extreme_"):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
     saved = await Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_load() or {}
     if ours := saved.get("ours"):
         await actuator.async_close_ours(hass, entry.options.get("entities", {}), ours)

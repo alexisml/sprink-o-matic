@@ -120,6 +120,7 @@
           "extreme_days_in": "Days to begin",
           "extreme_days_out": "Days to end",
           "budget_spread": "Making the money last",
+          "budget_notify_gone": "Say when the money is gone",
           "night_max_l": "Absolute maximum per night",
           "night_catch_up_factor": "Catch-up factor",
           "night_catch_up_max_min": "Catch-up minutes",
@@ -140,6 +141,7 @@
           "extreme_days_in": "Optional; empty: the default. Days at or past it before it is extreme.",
           "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is.",
           "budget_spread": "Optional; empty: the default, expected. Expected: a nightly limit, the month's money over the waterings the weather will ask for. Calendar: a nightly limit, the money over the nights left. Pacing: no nightly limit; the waterings wait longer when the money is short. Never two at once.",
+          "budget_notify_gone": "Optional; empty: the default, on. On: when the month's money no longer pays a proper watering and a zone is due, an event says so (at most twice a month); the messages blueprint sends it.",
           "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
@@ -459,6 +461,7 @@
           "extreme_days_in": "Days to begin",
           "extreme_days_out": "Days to end",
           "budget_spread": "Making the money last",
+          "budget_notify_gone": "Say when the money is gone",
           "night_max_l": "Absolute maximum per night",
           "night_catch_up_factor": "Catch-up factor",
           "night_catch_up_max_min": "Catch-up minutes",
@@ -479,6 +482,7 @@
           "extreme_days_in": "Optional; empty: the default. Days at or past it before it is extreme.",
           "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is.",
           "budget_spread": "Optional; empty: the default, expected. Expected: a nightly limit, the month's money over the waterings the weather will ask for. Calendar: a nightly limit, the money over the nights left. Pacing: no nightly limit; the waterings wait longer when the money is short. Never two at once.",
+          "budget_notify_gone": "Optional; empty: the default, on. On: when the month's money no longer pays a proper watering and a zone is due, an event says so (at most twice a month); the messages blueprint sends it.",
           "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
@@ -846,6 +850,10 @@
     "night_max_reached": {
       "title": "Sprink-O-Matic: a night reached the absolute maximum",
       "description": "The night of {night} reached the absolute maximum per night, {max_l} L. It is a guard: reaching it suggests a wrong setting or a bug. Check the budget and the zones' doses in Configure, and the night's trace."
+    },
+    "extreme_suggest": {
+      "title": "Sprink-O-Matic: a long dry spell at {zone}",
+      "description": "{zone} has been at or past the extreme mark ({mm} mm) since {since}. If the budget holds its watering back, consider Force full in the Sprink-O-Matic panel, or a higher weight for {zone} in Configure. Nothing is changed by itself. Ignore this to keep it quiet until the next dry spell."
     }
   },
   "selector": {

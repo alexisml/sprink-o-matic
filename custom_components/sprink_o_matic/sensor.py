@@ -83,11 +83,18 @@ def _summary_attrs(rt: Runtime, _z) -> dict:
     if not (p := _plan(rt)):
         n = rt.state.night
         last = {"night": n.night.isoformat(), "trace": n.trace.compact()} if n.night else {}
-        return {"plan": False, **pause} | last | _window_attr(rt) | _limit_attrs(rt)
-    return _window_attr(rt) | _limit_attrs(rt) | {
+        return {"plan": False, **pause} | last | _window_attr(rt) | _limit_attrs(rt) | _gone_attr(rt)
+    return _window_attr(rt) | _limit_attrs(rt) | _gone_attr(rt) | {
         "plan": True, **pause, "as_of": p.at.isoformat(timespec="minutes"), "night": p.summary.night.isoformat(),
             "cost": round(p.cost, 2), "assumes": "calm, the tank as reckoned now",
             "zones": report.zone_rows(rt.settings, p.summary), "trace": p.summary.trace.compact()}
+
+
+def _gone_attr(rt: Runtime) -> dict:
+    """F-230: when this billing month's money was first seen gone (a window's start), else None."""
+    g = rt.state.gone
+    gone = g.sent and g.at is not None and g.month == rt.money().start
+    return {"budget_gone_at": g.at.isoformat(timespec="minutes") if gone else None}
 
 
 def _last_night_attrs(rt: Runtime, _z) -> dict:

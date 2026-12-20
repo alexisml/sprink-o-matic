@@ -220,13 +220,14 @@ def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_
 class ExtremeState:
     on: bool = False
     run: int = 0                # days in a row past the mark (while off) or under it (while on)
+    since: dt.date | None = None    # the day it turned on, while on: its suggestion's spell (F-066, D-58)
 
 
-def extreme_day(state: ExtremeState, deficit: float, ex: Extreme) -> ExtremeState:
+def extreme_day(state: ExtremeState, deficit: float, ex: Extreme, today: dt.date | None = None) -> ExtremeState:
     """Once a day: on after `days_in` days at or over `mm`, off after `days_out` below."""
     over = deficit >= ex.mm
     if not state.on:
         run = state.run + 1 if over else 0
-        return ExtremeState(True, 0) if run >= ex.days_in else ExtremeState(False, run)
+        return ExtremeState(True, 0, today) if run >= ex.days_in else ExtremeState(False, run)
     run = state.run + 1 if not over else 0
-    return ExtremeState(False, 0) if run >= ex.days_out else ExtremeState(True, run)
+    return ExtremeState(False, 0) if run >= ex.days_out else ExtremeState(True, run, state.since)

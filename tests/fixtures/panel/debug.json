@@ -627,13 +627,24 @@
   "dry_tank": null,
   "extreme": {
    "on": false,
-   "run": 2
+   "run": 2,
+   "since": null
   },
   "filled_hours": [],
   "forced": null,
   "forecast_rain": [],
   "forecast_since": null,
   "gaps": [],
+  "gone": {
+   "at": null,
+   "cap": 0.0,
+   "days_left": 0,
+   "extra_l": 0.0,
+   "month": "2026-01-01",
+   "sent": 0,
+   "spent": 0.0,
+   "zones": []
+  },
   "installed": "2026-01-10",
   "last_hour": "2026-01-12T01:00:00+00:00",
   "learned": {},
