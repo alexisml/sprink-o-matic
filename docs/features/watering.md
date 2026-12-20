@@ -80,7 +80,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - The rule is **per zone**, not per night: when a zone got at least its minimum dose yesterday (real runs added up over the day), then that zone is skipped tonight. Other zones may still water tonight.
   - There is no setting of its own: the threshold is the zone's `dose_min_mm`, and the one night of rest is fixed in the code.
   - A short test run doesn't count.
-  - Dry-run waterings don't count, so on paper a zone may "water" night after night (see DESIGN.md, open question Q-9).
+  - Dry-run waterings don't count, so on paper a zone may "water" night after night. **Kept so (D-60, Q-9):** the dry run keeps no memory between nights; questions over several nights are the simulator's (F-217).
   - Pacing (F-064) has the same rule built in a second time: it never asks for more than one watering every other night.
 - **Decided (D-37): a setting.** "yes, setting, default as today". **Decided (D-44):** "yes, general number plus per-zone override".
 - **Rules (proposed):**
@@ -125,7 +125,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When more than 2 of the last 24 hours have no rain figure, then rain counts as unknown, no zone waters, and an alert shows.
   - When it is an extreme dry spell (F-066) and the zone is the one being watched, then it waters anyway.
-- **Decided (D-42), not built:** with the forecast as the rain source (F-223), an hour whose forecast couldn't be read is a gap, counted the same way. Hours before the forecast record began: Q-93.
+- **Decided (D-42), released in 2026.12.1:** with the forecast as the rain source (F-223), an hour whose forecast couldn't be read is a gap, counted the same way. Hours before the forecast record began aren't counted (Q-93, accepted as built, D-60).
+- **With soil probes (decided, D-60, Q-90; not built):** when a zone has usable probes, missing rain figures never block its automatic watering, at any trust above 0 (F-221). The missed hours count as no rain in the balance's part, so the error is at most (1 − trust) × the rain missed. The trace says when this applies.
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none (threshold 2 hours in code)
 - **Shows in:** trace `rain_known`; message `why.rain_unknown`; alert `alert.rain_unknown`
@@ -206,7 +207,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want a zone credited for water another zone's sprinklers throw on it.
 - **Rules:**
   - When a zone is watered, then the zone it oversprays gets the set percentage of its mm as well.
-- **Status:** Shipped ≤ 0.3.0, default off (0%). Design E's brief says not to use it for picking splits (DESIGN.md D-17).
+- **Status:** Shipped ≤ 0.3.0, default off (0%). Design E's brief says not to use it for picking splits (DESIGN.md D-17). **Removal decided (D-60, Q-10):** "i believe it overcomplicates the math, so remove". `overspray_to` and `overspray_pct` go.
 - **Settings:** per zone `overspray_to` none, `overspray_pct` 0
 - **Shows in:** deficit sensors
 - **Tests:** `core/test_balance_tariff.py::test_credit_with_overspray`, `::test_credit_cannot_pass_surplus`

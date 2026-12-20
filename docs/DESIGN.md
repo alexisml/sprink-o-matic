@@ -104,7 +104,7 @@ Contents:
   - a pass uses only what is above the reserve;
   - while it refills, wait for a whole pass.
 - **Rejected:** buying a level sensor first.
-- **Since:** the owner asked on 2026-12-17 for a supply type, tank or unlimited, with a fill rate fixed or from a sensor and an optional tank level sensor. Proposed as F-227; the reckoned tank stays as the fallback.
+- **Since:** the owner asked on 2026-12-17 for a supply type, tank or unlimited, with a fill rate fixed or from a sensor and an optional tank level sensor. Proposed as F-227; the reckoned tank stays as the fallback. **Since decided (D-60):** unlimited by default; a tank needs a level sensor, a fill flow sensor or a fixed fill rate.
 - **Features:** F-034, F-070–F-073, F-227.
 
 ### D-12 Estimated flows allowed, and always flagged
@@ -144,7 +144,7 @@ Contents:
 
 ### D-17 No overlap or cross-credit setting for picking splits
 - **Decided 2026-12-17 (owner):** one zone's sprinklers wetting another matters only for the owner's own arithmetic when choosing numbers, "not for what the integration counts or does".
-- **Conflict:** `Zone.overspray_to` / `overspray_pct` (F-023) has existed since B2, with default 0. See Q-10.
+- **Conflict:** `Zone.overspray_to` / `overspray_pct` (F-023) has existed since B2, with default 0. See Q-10. **Since decided (D-60):** removed.
 - **Features:** F-023, F-200–F-207.
 
 ### D-18 The trace is written by the code that decides
@@ -262,7 +262,7 @@ Contents:
   - strict priority order: it starves the lower zone, even when that zone is much the driest (F-201, example E);
   - the same percentage of need for all: it doesn't rescue the driest zone (F-201, the comparison table);
   - minutes divided in proportion to the weights (2 : 1 → two thirds and one third of the minutes), the earlier reading of design E: it ignores how dry each zone is. This decision replaces it.
-- **Proposed, not decided:** the exact rules in F-201 (who takes part, the level, leftover minutes, passes) and Q-52. Minimum part (Q-51) and rounding: decided in D-58.
+- **Proposed, not decided:** the exact rules in F-201 (who takes part, the level, leftover minutes, passes) and Q-52 (since accepted as built, D-60). Minimum part (Q-51) and rounding: decided in D-58.
 - **Settles** Q-5 (neither priority alone nor priority × need: water-filling on dryness, weighted per zone).
 - **Features:** F-201, F-206.
 
@@ -282,7 +282,7 @@ Contents:
 - **The requirement that comes with it:** the controller's own per-run limit must be at least the longest run plus a margin (1 minute, as today). The options flow checks it, and at night a lower controller limit shortens the passes and raises an alert (F-204, proposed).
 - **Proposed default:** none, meaning the controller's limit minus 1, which is today's behaviour. An update then changes nothing, and the default can't break the requirement. Each install sets its own number; no house value is a default (D-20).
 - **Settles** Q-8: raising a controller's limit is part of setting up a longer run, not a design question.
-- **Changed by D-42:** the requirement above goes, and so does the proposed default "none" (Q-58 now proposes 15 minutes). Runs are bounded by the integration's own maximum alone; the controller's limit is not read or required. A warning from `device_limit` is proposed.
+- **Changed by D-42:** the requirement above goes, and so does the proposed default "none" (Q-58 now proposes 15 minutes; kept by D-60). Runs are bounded by the integration's own maximum alone; the controller's limit is not read or required. A warning from `device_limit` is proposed.
 - **Features:** F-204, F-030, F-040.
 
 ### D-32 The maximum is per block of continuous watering, with a short gap between zones
@@ -293,7 +293,7 @@ Contents:
   - The long wait (soak, tank, pause rules) comes only after a block.
 - **Rejected:** even splitting (13 + 12 instead of 15 + 10 for 25 minutes at a 15-minute maximum), on the owner's example; a per-valve maximum of the integration's own (D-31's first reading).
 - **Changes what is shipped:** the soak after every pass (F-033, D-16) becomes a wait after every block, and zones may now share a block (F-031). The night's one-minute step can't time a gap in seconds (F-204).
-- **Proposed, not decided:** the rules in F-204 and Q-57–Q-67.
+- **Proposed, not decided:** the rules in F-204 and Q-57–Q-67. **Since settled:** Q-57 (D-42), Q-59 (D-43), Q-65 (D-53), Q-66 (D-54), the rest by D-60.
 - **Settles** Q-6 (full-first, not even).
 - **Features:** F-204, F-205, F-030, F-031, F-033, F-034.
 
@@ -312,7 +312,7 @@ Contents:
 - **Decided 2026-12-17 by the owner:** "The 'water will be insufficient' is by design, and should be visible in the integration as a thing."
   - A budget that covers only part of what the zones need is a trade-off the user chose. It is shown plainly, as a fact, not as an alert or a fault.
   - Once a day the integration works out what budget would meet the need fully, and what would meet a set part of it (80% by default).
-- **The design is not decided:** F-228 is Proposed; Q-69–Q-75.
+- **The design is not decided:** F-228 is Proposed; Q-69–Q-75. **Since decided (D-60).**
 - **Features:** F-228, F-060, F-217.
 
 ### D-35 "Raining now" counts only when rain is also measured
@@ -330,7 +330,7 @@ Contents:
 - **Chosen 2026-12-17 by the owner, on a condition:** "I think B. But need deeper explanation", then, after it: "yes, B, run the hot-month check. Use forecast."
 - **Chosen (B):** the nightly limit's "watering nights left" (F-200) is the waterings expected: the smaller of the waterings the weather will ask for and the proper waterings the money can pay. Not the calendar nights left (A).
 - **"Use forecast":** the waterings the weather will ask for come from the forecast for the days it covers (evaporation and rain), then the normals beyond its horizon. F-200 says what the forecast gives today, what is missing, and the fallback.
-- **The hot-month check** asked for here was run; D-38 decided on it. Whether B needs a guard is Q-81.
+- **The hot-month check** asked for here was run; D-38 decided on it. Whether B needs a guard is Q-81 (no, D-60).
 - **Settled** with D-38: Q-47.
 - **Features:** F-200, F-064, F-007.
 
@@ -381,7 +381,7 @@ Contents:
   - Q-20: Rename what says "night" (entity names "Last night", "Tonight", "Skip … tonight"; "Plan for tonight")? **keep ids and names; reword only `stop.no_time` to "no time left in the window"**
   - Q-22: Window edge limits: offer `earliest` on the start and `latest` on the end? **yes: the migration needs `latest`, and they keep sun-based edges sensible at high latitudes**
   - Q-23: No sunrise or sunset that day: use the edge's limit alone, and with no limit skip the night with "no sunrise or sunset today" and an alert? **yes**
-  - Q-24: A "daily limit reached" sensor during a window across the controller's midnight: stop the night (today), or wait for the controller's reset? **stop, as today; revisit with F-219**
+  - Q-24: A "daily limit reached" sensor during a window across the controller's midnight: stop the night (today), or wait for the controller's reset? **stop, as today; revisit with F-219** (F-219 since dropped, D-60)
   - Q-25: Options flow: refuse a window that is empty all year or runs into the next night, and only report days that are empty or too short? **yes**
   - Q-26: Add the two window timestamp sensors (start, end)? **yes**
 - **Status:** F-220 is decided, not built.
@@ -409,7 +409,7 @@ Contents:
   - Q-36: dropped: no `rain_factor`.
   - Q-38: settled: built in, warn, don't require.
   - Q-39: settled: trust 0 is the observe-only phase; no separate stage.
-  - Q-37 stays open, reworded.
+  - Q-37 stays open, reworded. **Since decided (D-60):** a probe input like any other.
 - **Features:** F-221, F-006, F-008, F-066.
 
 ### D-42 Setup: the site, rain from a sensor or the forecast, the integration's own run limit, a short wait for the controller
@@ -424,7 +424,7 @@ Contents:
 - **Q-43, changed: wait, don't stop at once.** The controller unreachable, or "valve stuck" or "daily limit reached" unreadable, before a run: the night waits and resumes, up to 15 minutes, once a night; then (or on a second outage) it stops with an alert. During a run nothing can be done; when the controller is back, what happened is read and booked. "Valve stuck" or "daily limit reached" on: the night stops with an alert, as today. The 15 minutes are built in (F-050).
 - **Changes D-31:** its requirement (the controller's limit at least the longest run plus a margin, checked by the options flow, a lower limit shortening passes at night) goes. What stays: the maximum is the integration's setting.
 - **Settles** Q-57: never refuse, never shorten a run to the controller's limit. The warning when `device_limit` is lower is proposed. **Rewords** Q-58 (default 15 minutes, no longer "none") and Q-61 (no controller clause).
-- **Proposed with it, not decided:** the block maximum's default of 15 minutes and how an update sets it (F-204, Q-58, Q-95); the forecast's details (F-223, Q-91–Q-94); a run the controller ends early (Q-96); an outage during a run (Q-97).
+- **Proposed with it, not decided:** the block maximum's default of 15 minutes and how an update sets it (F-204, Q-58, Q-95); the forecast's details (F-223, Q-91–Q-94); a run the controller ends early (Q-96); an outage during a run (Q-97). **Since decided (D-60)** as proposed; Q-95 moot.
 - **Features:** F-222, F-223, F-224, F-226, F-002, F-008, F-030, F-040, F-050, F-204.
 
 ### D-43 The block maximum counts watering time, not the gaps
@@ -477,7 +477,7 @@ Contents:
 - **"Yearly":** the owner said "current yearly cost". It is read here as the rolling last 12 months that the 12-month ceiling limits (F-060), the writer's choice to match that ceiling, not the owner's words; Q-115 asked him, and D-48 settled it.
 - **Rejected:** no amount preset; a fixed amount; a share of the month's ceiling; a blind top-up from the notification as the default.
 - **Proposed, not decided:** the number of waterings as a setting, `budget.top_up_waterings` (default 2); Q-112 (a direct button too); Q-113 (drop the top-up entities). Q-114 (who may top up) and Q-115 (which year) were settled by D-47 and D-48.
-- **Settles** Q-84 and Q-86. Q-83 (when the notification fires) stays open; Q-85 (how a top-up counts against the ceilings) was settled by D-49.
+- **Settles** Q-84 and Q-86. Q-83 (when the notification fires) stays open (since decided, D-60: at most twice a month); Q-85 (how a top-up counts against the ceilings) was settled by D-49.
 - **Features:** F-230, F-231, F-232.
 
 ### D-47 Who may act: the top-up and the mode for administrators, the rest for everyone
@@ -640,55 +640,53 @@ Contents:
 - **Changes** F-202's proposed migration (dropping the old keys on load), which was built and is removed again before release.
 - **Features:** F-202, F-200.
 
+### D-60 The last open questions settled: the supply, zone keys, budget versus need, a summary notification, soil type
+- **Decided 2026-12-20 by the owner, one question at a time:**
+  - The owner's standing rule that existing installations need no special handling is D-59 (recorded with design E's build); it makes Q-95 moot.
+  - **Water supply (F-227):** "this should be a setting yes, and in my case the tank is filled from mains, but the thing is that the pump is faster than mains, more flow; existing installs dont matter, but default to unlimited", then "the tank can have: a level sensor; a flow sensor from other place that tells us when its filling (and speed), and we know its full when no flow; or a hardcoded sensor of estimated flow and we calculate".
+    - `supply.type`: `tank` or `unlimited`, **default `unlimited`**, with no "must choose" for a new entry (Q-54, replacing the proposal). No migration (D-59).
+    - **A tank requires at least one of:** a level sensor (`tank.level_entity`), in litres or in % (% uses `capacity_l`); a fill flow sensor (`tank.fill_entity`): whether it is filling and how fast, and **full when the flow stops**; a fixed estimated fill rate (`fill_lpm`), calculated as today.
+    - **Writer's defaults (accepted):** when several are set, the level sensor wins, then the flow sensor, then the fixed rate, each falling back to the next when the better one is stale. "Flow stopped = full" counts only after a refill was flowing and then stopped while the sensor stayed available; a mains cut that drops the sensor to unavailable falls back to calculating.
+    - **A stale level sensor (Q-55):** unavailable, or no report for 6 hours. And a freeze test: when a zone ran 10 minutes and the level didn't move, the sensor is not trusted for the rest of that night.
+    - **The fill flow sensor (Q-56):** reuses F-073's refill code, built with the meters (F-214).
+  - **Zone keys (F-225):** "B" (a key change is refused in the YAML editor too; renaming a zone is removing it and adding it again), and "lets call the internal key by zone number or something like that, then the key needs a zone name". Keys are internal and automatic, by number (`zone_1`, `zone_2`, …), never shown or edited, and every zone requires a name. No migration: existing installs aren't handled (D-59).
+  - **Budget versus need (F-228):**
+    - **Need (Q-69):** "A, we should reuse logic". The integration's own rules with money switched off (care YOLO), through the simulator's engine.
+    - **Good (Q-70):** "80% of the water the grass NEEDS, ends up meaning money". 80% of the need's volume, priced through the tariff. No days-within-the-mark figure.
+    - **Horizons (Q-71):** "month so far + projected month and normal year". The last 12 months are dropped. **Writer's default:** the month projected is the headline.
+    - **When (Q-72):** "B plus a recalculation during the day everyday", then "not midnight, i would say midday". After each night ends, after a settings change, and once a day at midday; not at midnight.
+    - **What the full budget counts (Q-73):** "A, with a warning say that the window is too short or the tank fill is too slow, or something like that, to do 100% coverage". Only water that can be delivered, plus a warning naming what, other than money, keeps full coverage out of reach: the window, the tank's fill, or the integration's own absolute maximum (D-58). The controller's limits are not counted (Q-11). **Writer's default:** it can be dismissed like the other warnings (a repair that stays dismissed).
+    - **Care (Q-74):** "A". Normal care only.
+    - **Where (Q-75):** "A, notification would be nice, a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable". The statement in the panel and the summary sensor, plus one logbook line a month. The notification is a feature of its own, F-234.
+  - **A summary of what happened (F-234, new):** a notification, configurable: off, at the month's end, or mid-month and at the month's end. It gives the waterings, the money spent against the budget, the coverage and anything unusual (nights stopped, alerts). **Writer's defaults:** on, at the month's end; an event on the bus, sent through the shipped blueprint (F-212, D-51), like F-230.
+  - **Daily limits in the dry run (F-219): dropped.** "controller limits are out of our scope, and should really follow our decisions, not the other way round". The integration's own absolute maximum (D-58) applies on paper and in Live alike. This settles Q-11: the controller's limits are neither read nor mirrored.
+  - **The simulator (F-217):** "for now A, eventually we will review but that's future work". S-1 to S-8 are accepted as built. Reviewing those assumptions is future work.
+  - **The dry run's memory (Q-9):** "B, its basically a one night simulator ish". The dry run keeps no memory between nights, so on paper a zone may "water" night after night. Questions over several nights are the simulator's.
+  - **Overspray (Q-10):** "i believe it overcomplicates the math, so remove". `overspray_to` and `overspray_pct` (F-023) are removed, in line with D-17.
+  - **Another integration's water balance (Q-37):** "A, for us it should be the same, we pick a sensor, that's it". It is one more probe input, picked like any sensor and weighed by the same trust. **Writer's default:** read as mm dry (positive = dry), with a "negative means dry" checkbox for balance-style sensors.
+  - **The block maximum's default (Q-58):** 15 minutes, kept. The owner asked: "what does the literature say? should we include suggested times based on soil type? (just a text description)". So the setting's help text and the manual get a table of typical maximum run times before a soak, by soil and sprinkler type, on flat ground. Shorter on slopes. The soak between: 30–60 minutes, at least 60 on clay. Sources: [a sprinkler maker's cycle-and-soak guide](https://support.rachio.com/en_us/cycle-and-soak-features-for-rachio-irrigation-devices-r1_FwL1Kw.md), [a city's runoff leaflet (PDF)](https://www.heathtx.com/wp-content/uploads/2023/04/preventing-runoff-with-cycle-and-soak-irrigation.pdf), [a city's cycle-and-soak page](https://www.friscotexas.gov/1157/Cycle-and-Soak), [a city's watering guide](https://bozeman.net/home/showpublisheddocument/6901/638584474561200000).
+
+    | Soil | Spray heads | Rotors |
+    |---|---|---|
+    | Clay | 6–8 min | about 13 min |
+    | Clay loam | about 12 min | about 20 min |
+    | Loam | about 15 min | about 25 min |
+    | Sandy loam | about 18 min | about 33 min |
+    | Sand | about 26 min | about 60 min |
+
+  - **Soil type and sprinkler type (F-235, new):** "should we have a soil type selector for the entire integration, so we can give better suggestions??? only for suggestions, not because it might do anything differently", then "yes". Soil type: one general value with an optional per-zone override (D-50's rule): clay, clay loam, loam, sandy loam or sand. Sprinkler type, per zone: spray or rotor. Both optional, unset by default; unset shows the whole table. They feed help-text suggestions only (the block maximum, the soak wait, later the doses) and never change what the integration does.
+  - **The controller's own delay between zones (Q-67):** "A, we show an error if something doesn't work as expected". Only explained in the gap's help text, never read. An error shows when something doesn't work as expected, as Live already does for a valve that doesn't open (F-051).
+  - **A guard against spending the month early (Q-81):** "A". No automatic guard.
+  - **Budget gone (Q-83):** "allow twice a month". F-230 fires as proposed (the cheapest proper watering unpaid or the ceiling reached; a zone due or going to be; not in the month's last 2 nights), but at most twice per billing month. **Writer's default:** the second only after money was added since the first (for example by Force full).
+  - **Rain figures missing, with probes (Q-90):** "A, but its not a 100% question, what if we are at 80% trust?", then "2". With usable probes, missing rain figures (F-008) never block automatic watering, at any trust above 0. The missed hours count as no rain in the balance's part, so the error is at most (1 − trust) × the rain missed. The trace says when this applies.
+  - **Accepted as suggested, in one go (23):** Q-52, Q-60–Q-64, Q-76–Q-78, Q-91–Q-94, Q-96, Q-97 and Q-116–Q-123, each settled as its suggested answer. All were built so but two: Q-76 (measured rain makes the night wait without a flag; `rain.MEASURED_ALONE_WAITS` is still off) and Q-96 (a run the controller ends early is booked, alerted and the block goes on). The writer had presented all 23 as built; the two were then put to the owner again on their own: Q-76 "A" (measured rain alone makes the night wait when no raining flag is set; the help text says to set a flag or move a gauge that sits in a sprinkler's spray) and Q-96 "agree, book it and show error" (the minutes it was open are booked, an error shows, and the next zone follows after the gap). Both are decided, not built.
+- **Rejected:** a supply type that must be chosen; asking whether a renamed key is the same zone; reading or mirroring the controller's limits; a dry run with its own memory; the last 12 months and the days within the mark in budget versus need; a recompute at midnight; an automatic guard against spending early.
+- **Settles** Q-9, Q-10, Q-11, Q-37, Q-52, Q-54, Q-55, Q-56, Q-58, Q-60–Q-64, Q-67, Q-69–Q-78, Q-81, Q-83, Q-90–Q-94, Q-96, Q-97 and Q-116–Q-123; Q-95 as moot (D-59). No question is left open.
+- **Features:** F-227, F-225, F-228, F-234, F-219, F-217, F-005, F-081, F-023, F-221, F-204, F-235, F-230, F-200, F-201, F-008, F-036, F-050, F-220, F-223.
+
 ## Open questions
 
-All are for the owner unless marked.
-
-| Id | Question | Suggested default | Features |
-|---|---|---|---|
-| Q-9 | Dry-run waterings never set "watered last night", so on paper a zone can water night after night where Live would skip. Make the dry run remember its own nights? | yes: dry-run memory, kept apart from the real one | F-005, F-081 |
-| Q-10 | Remove `overspray_to`/`overspray_pct` (D-17), or keep it default-off for others? | keep default-off | F-023 |
-| Q-11 | Daily limits in the dry run and the plan (F-219): read them from the controller if it exposes them, else mirror them as options? | read if exposed | F-219 |
-| Q-37 | Another integration's water-balance sensor: treat it as a probe already in mm, weighed by the same trust, or drop it? | treat it as a probe in mm, same trust | F-221 |
-| Q-52 | Order of passes on a split night: the zone with the highest weighted remaining dryness first (a cut-short night then ends closer to the levels, F-208's aim), or the highest weight first, as design E had it? | weighted remaining dryness. **Built as proposed, not released** (weights are 1 until design E; ties in the settings' order; logged in the trace's `order` step). | F-201, F-205, F-208 |
-| Q-54 | Supply type: no default for a new entry (it must be chosen), and existing entries become `tank`? | yes | F-227 |
-| Q-55 | Tank level sensor: accept litres or %; after how long does it count as stale and the count carry on from the last reading? | both units; stale after 30 min | F-227, F-224 |
-| Q-56 | A fill flow sensor and a supply meter before the tank: one input, sharing F-073's refill code? | yes | F-227, F-073, F-214 |
-| Q-58 | Default for the block maximum, now that no controller limit is read (D-42): 15 minutes for a new install? | 15 minutes: a usual cycle length; each install sets its own | F-204 |
-| Q-60 | The soak factor after a block: × the block's watering minutes, or × its litres ÷ the tank's refill rate? | the block's minutes. **Built as proposed, not released.** | F-204, F-033 |
-| Q-61 | A zone runs at most once in a block, with no per-valve maximum of the integration's own (a run is at most the block maximum)? | yes. **Built as proposed, not released.** | F-204 |
-| Q-62 | A run that would be shorter than the shortest run at the end of a block: end the block early, with that zone opening the next block? | yes. **Built as proposed, not released.** | F-204, F-032 |
-| Q-63 | The tank and a block: while refilling, wait until the whole block fits; with no refill coming, a shorter block if at least one shortest run? | yes, as today for a pass. **Built as proposed, not released** (and at a zone change, a run the tank can't hold ends the block). | F-204, F-034 |
-| Q-64 | A wait reason (wind, rain, a pause or wait entity, someone else watering) at a zone change: end the block there, with the long wait counted from the last close? | yes. **Built as proposed, not released.** | F-204, F-035–F-039 |
-| Q-67 | The controller's own delay between zones (or a pump or master-valve delay): only explain it in the gap's help text, or read it from the controller when exposed? | explain it; read it if exposed | F-204 |
-| Q-69 | "Need": what the integration's own rules would give with money switched off (its marks, doses, holds), or a rule of thumb such as evaporation less rain? | its own rules with money off | F-228 |
-| Q-70 | "80% good": 80% of the need's volume, or the zones within their due marks on 80% of days? | 80% of the volume; the days within the mark shown beside it | F-228 |
-| Q-71 | Which horizons: the month so far, the month projected, the last 12 months, a normal year? Which one is the headline? | all four; the month projected as the headline | F-228 |
-| Q-72 | When to run: once a day after midnight and after a settings change, or also after each night? | once a day and after a change | F-228 |
-| Q-73 | Does the full budget count the window, the tank and the controller's limits (water that can really be delivered), or the need with no limits at all? | with them, and say when they are what falls short | F-228 |
-| Q-74 | Need at Normal care always, or also a second figure at Strict's +20% evaporation? | Normal only | F-228, F-064 |
-| Q-75 | Show the statement in the plan and summary only, or also in the logbook once a month? | plan and summary, plus once a month in the logbook | F-228 |
-| Q-76 | Measured rain with no "raining now" flag set: should it make the night wait by itself? | yes: measured rain at the minimum is enough | F-036 |
-| Q-77 | The flag on, but no measured input set or all of them unknown: count the flag alone (as today), or ignore it? | count it alone, and say so in the trace | F-036, F-224 |
-| Q-78 | "Configurable at code": an ordinary setting with a default (`waits.rain_min_mmh` 0.2), or a constant in the code? | an ordinary setting | F-036 |
-| Q-81 | Besides the notification and Force full (D-38, D-56), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
-| Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month? Its button opens Force full's page (D-56). | yes | F-230 |
-| Q-90 | At 100% probe trust with usable probes, should "rain totals unknown" (F-008) still stop automatic watering? | no: the balance has no weight then; it still applies below 100% | F-221, F-008 |
-| Q-91 | Rain from the forecast: count the hour's forecast amount as given, or × its probability (as the rain ahead does)? | as given: for the hour just ending it is the service's best estimate of what fell | F-223 |
-| Q-92 | With a rain gauge set, fill its gap hours from the forecast? | no: one source at a time; a gauge's gaps stay gaps (F-008) | F-223, F-008 |
-| Q-93 | With the forecast as the rain source, hours before its record began: gaps (no automatic watering for the first day), or not counted? | not counted, so the first night isn't blocked; the trace says the record is short | F-223, F-008 |
-| Q-94 | With the forecast as the rain source, "raining now": no wait from the forecast, and a "raining" flag, if set, counts alone? | yes | F-223, F-036 |
-| Q-95 | Existing installs on update: set the block maximum to the controller's limit minus 1 minute when it can be read, else 15? | yes: runs keep their length | F-204 |
-| Q-96 | A run the controller ends early (its own limit below ours): book the minutes it was open, alert, and go on with the next zone after the gap? | yes | F-204, F-052 |
-| Q-97 | The controller drops out during a run: is that the night's one outage (back within 15 minutes: book and resume; not back: the night stops with an alert, the water booked when it is back)? | yes | F-050 |
-| Q-116 | The window's settings of 2026.12.0 are turned into today's shape when the settings are read, not by a config entry minor version 2 as F-220 planned: minor version 2 already marks the run-maximum update (D-42). The old keys stay stored until the next save and are harmless. Keep it so? | yes, as built | F-220 |
-| Q-117 | With no sunrise or sunset and no limit (Q-23), the alert stays on until the next night begins, not to the end of that day. Keep it so? | yes, as built: the night's stop is what the alert shows | F-220 |
-| Q-118 | A run belongs to the date it started on, for the money (its billing month, the 12 months) and for the simulator's day rows; "watered last night" and the day's dose go by watering night. A pass that began before the month's turn and is booked after it goes into the month already closed. Known, from before F-220: an install's first, partial month is never closed, so a run started before its first month's turn counts in no month. Keep it so? | yes, as built: the money and the simulator count the same runs on the same dates | F-220 |
-| Q-120 | Typed probe points are per zone (`soaked_pct`, `dry_pct` on the zone, for all its probes); learned points stay per probe. Keep it so, rather than a pair per probe entity? | yes, as built: one pair per zone fits the forms; learning covers probes that read apart | F-221 |
-| Q-121 | The probe trust number entity exists only while some zone has probes set (the setting is always in Configure). Keep it so? | yes, as built: no control for something not there | F-221 |
-| Q-122 | A probe's last hour of readings is kept in memory, not stored: after a restart the probe's current state stands for the hour. Keep it so? | yes, as built: the median of the hour only guards against a spike, and a restart is rare | F-221 |
-| Q-123 | A probe's low battery is read from a battery binary sensor on the probe's own device (on = low), with no setting; a probe without one is never "battery". Keep it so? | yes, as built | F-221 |
-| Q-119 | A simulation started fresh (no state given) doesn't run the night before its first day, even when that night's window is still open at the first day's midnight: Home Assistant ran it, or not, before the range, and a night the report doesn't show must not change the deficits or the tank. The range's first night is always run and shown: when its start was the evening before (a negative offset), it is begun at once at the first midnight, late, in the first day's row. Keep it so? | yes, as built | F-220 |
+None are open: D-60 settled the last ones. A new question takes the next id, Q-124, and is for the owner unless marked.
 
 ## Code vs docs disagreements
 
@@ -701,13 +699,13 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | X-4 | Modes | "Coming back in Live sends one notice (`report.after_restart`)" | `runtime.async_start` logs `restart.live` directly. `report.after_restart` is unused, and nothing is sent (notifier not built). |
 | X-6 | `state.plan` vs `night._wait` | the plan is "the same night simulation" | When the controller's per-run limit is unknown, the plan assumes 15 min (`limit_min or 15`), while the real night waits (`no_limit`). The plan can show passes a night wouldn't run. **Resolved** with D-42's run maximum (built, not released): neither the plan nor the night reads the controller's limit. |
 | X-7 | The actuator's planned refusals (minutes ≤ limit, other zone closed, controller online, ceiling not passed) | described as the actuator's checks | Not in `actuator.py` (B4 not built). Today only the mode gate exists. |
-| X-8 | Dry run "waits as Live would" | implies Live-equivalent decisions | The planner's `last_night` check never fires from dry-run nights (Q-9), and the controller's daily limits never trip on paper (F-219). |
+| X-8 | Dry run "waits as Live would" | implies Live-equivalent decisions | The planner's `last_night` check never fires from dry-run nights (Q-9), and the controller's daily limits never trip on paper (F-219). **Kept so by D-60:** the dry run has no memory between nights (Q-9), and F-219 is dropped: the integration's own absolute maximum binds on paper and in Live alike. |
 | X-9 | `core/planner.py` `_advice` | advice is shown to the user | `begin_night` returns the advice and `runtime._window_start` drops it (`new, _advice = …`). |
 | X-10 | `manifest.json` `documentation` | — | **Resolved** at the move: it points at this repository. |
 | X-11 | `README.md` | — | **Resolved** at the move: the README holds no house-specific values or names. |
 | X-12 | `planner._if_watered` vs the night | "if it watered" gives the night's passes | It sizes the passes from the litres and the controller's limit but not from the window's end, so a long night can show more passes than the window lets run. |
 | X-13 | FEATURES.md F-099 | "Bad settings are refused with the reason" | Only what `Settings.from_dict` checks is refused. `budget.reading_day` outside 1–28 passes and then fails at start or in the money sensors; `window.start` after the end passes and never waters; zone keys aren't checked; a tariff whose last block isn't `inf` passes and fails once a month's total exceeds it. F-099 now says so. |
-| X-14 | `core/model.py` `TankSettings.capacity_l`, and the manual's setup page | `capacity_l` is required | Settings without it don't load, but `capacity_l: null` loads. The tank's arithmetic then fails (`TypeError`) once the tank has been counted full: after the Tank full button or, with `fill_lpm` set, from install. Found 2026-12-17 by a probe of `core/tank.py`; F-227 proposes the fix. |
+| X-14 | `core/model.py` `TankSettings.capacity_l`, and the manual's setup page | `capacity_l` is required | Settings without it don't load, but `capacity_l: null` loads. The tank's arithmetic then fails (`TypeError`) once the tank has been counted full: after the Tank full button or, with `fill_lpm` set, from install. Found 2026-12-17 by a probe of `core/tank.py`; F-227 fixes it (decided, D-60): a tank's size is required and above 0, and an unlimited supply is the default. |
 
 ## Changelog of design decisions
 
@@ -778,3 +776,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-19 | The panel's debug view built (F-232), not released: for administrators, from the existing `debug` and `ledger` commands; traces, inputs, gaps, runs, raw state, read on open and on Refresh. The 48-hour balance and the budget tabs of the mockup are left for a command of their own. |
 | 2026-12-19 | D-58, the owner's, one question at a time: the nightly limit in litres, minutes shown beside it (Q-48); No brakes without the nightly limit, keeping the month and the year (Q-49, Q-88); a mandatory absolute maximum per night with a default, dismissable warnings and an error when reached (revises D-28); the minimum part, with all zones watering when every part is under its dose (Q-51); rounding as proposed; no rest after a cut night, after a replay (Q-7, F-207); extreme keeps only F-008 and suggests Force full or a weight (Q-53); the advice rewritten for weights, dismissable (Q-13); evaporation ahead as proposed (Q-79, Q-80); no special case on update (Q-87). Not built. |
 | 2026-12-20 | Design E built, not released: one money pool (F-202; old `share` and `share_extreme` refused, no migration, D-59), a weight per zone and weighted water-filling with the minimum part and rounding (F-201, F-206), the join rule at 80% (F-203), the nightly limit in litres with `budget.spread` and the evaporation ahead (F-200, F-064, D-39, D-58), the absolute maximum per night with its warnings and error, No brakes and YOLO as D-58, no rest after a cut night (F-207). The choices not decided are listed as writer's defaults under F-200, F-201 and F-203. F-066's suggestion and F-067's rewrite not built yet. |
+| 2026-12-20 | D-60, the owner's, one question at a time: Q-95 moot by D-59 (existing installs need no special handling); the supply unlimited by default, a tank with a level sensor, a fill flow sensor or a fixed rate (F-227, Q-54–Q-56); zone keys internal and by number, every zone named (F-225); budget versus need settled (F-228, Q-69–Q-75) with a summary notification, F-234, new; F-219 dropped (Q-11); the simulator as built (F-217); no dry-run memory (Q-9); overspray removed (Q-10); a water-balance sensor as a probe input (Q-37); the block maximum's 15 minutes kept, with a table by soil and sprinkler type (Q-58); soil and sprinkler type for suggestions, F-235, new; the controller's delay explained only (Q-67); no guard (Q-81); budget gone at most twice a month (Q-83); missing rain doesn't block watering with probes (Q-90); 23 questions accepted as suggested. No question left open. Docs only; the new rules are not built. |

@@ -35,30 +35,30 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-005](features/watering.md#f-005-not-two-nights-running) | Never water the same zone two nights running | Shipped ≤ 0.3.0; rest nights a setting, decided (D-37) |
 | [F-006](features/watering.md#f-006-soil-still-wet) | Skip a zone whose soil sensor says it is still wet | Shipped ≤ 0.3.0 |
 | [F-007](features/watering.md#f-007-rain-forecast-hold) | Hold off when enough rain is forecast | Shipped ≤ 0.3.0 |
-| [F-008](features/watering.md#f-008-rain-totals-unknown) | Don't water on guesswork when rain totals are unknown | Shipped ≤ 0.3.0; forecast gaps, decided (D-42) |
+| [F-008](features/watering.md#f-008-rain-totals-unknown) | Don't water on guesswork when rain totals are unknown | Shipped ≤ 0.3.0; forecast gaps, decided (D-42); with probes, missing rain doesn't block watering, decided (D-60) |
 | [F-009](features/watering.md#f-009-pause-a-zone-skip-it-tonight) | Pause a zone, or skip it just tonight | Shipped ≤ 0.3.0 |
 | [F-010](features/watering.md#f-010-new-install-spin-up) | Start a new install with a sensible dryness | Shipped ≤ 0.3.0 |
 | **How much** | | |
 | [F-020](features/watering.md#f-020-dose) | Give a dose that follows the dryness, within limits | Shipped ≤ 0.3.0 |
 | [F-021](features/watering.md#f-021-flow-sources) | Know each zone's flow, or don't water it | Shipped ≤ 0.3.0 (estimate); meters: Built, not wired |
 | [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0 |
-| [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0 |
+| [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0; removal decided (D-60) |
 | [F-024](features/watering.md#f-024-every-real-run-counts) | Count every real valve run, whoever opened it | Shipped ≤ 0.3.0 |
 | **Passes and waits** | | |
-| [F-030](features/passes-and-safety.md#f-030-passes) | Water in short passes the controller allows | Shipped ≤ 0.3.0; bounded by the integration's own maximum, built, not released (D-42) |
+| [F-030](features/passes-and-safety.md#f-030-passes) | Water in short passes the controller allows | Shipped ≤ 0.3.0; bounded by the integration's own maximum, released in 2026.12.1 (D-42) |
 | [F-031](features/passes-and-safety.md#f-031-one-zone-at-a-time-in-order) | Water zones one at a time, in order | Shipped ≤ 0.3.0 |
 | [F-032](features/passes-and-safety.md#f-032-no-tiny-leftovers) | Don't start the pump for a tiny leftover | Shipped ≤ 0.3.0 |
 | [F-033](features/passes-and-safety.md#f-033-soak-after-every-pass) | Wait after every pass so the water soaks in | Shipped 0.5.0; factor 0.6.0 |
 | [F-034](features/passes-and-safety.md#f-034-tank-reserve) | Don't drain the tank below its reserve | Shipped ≤ 0.3.0 |
 | [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0; per-zone limits decided (D-50) |
-| [F-036](features/passes-and-safety.md#f-036-raining-now) | Don't water while it is raining | Shipped ≤ 0.3.0; change decided (D-35) |
+| [F-036](features/passes-and-safety.md#f-036-raining-now) | Don't water while it is raining | Shipped ≤ 0.3.0; change decided (D-35); measured rain alone waits, decided (D-60) |
 | [F-037](features/passes-and-safety.md#f-037-pause-while-in-use) | Stop and hold while the house needs the water | Shipped ≤ 0.3.0 |
 | [F-038](features/passes-and-safety.md#f-038-wait-while-in-use) | Wait while something else is going on | Shipped ≤ 0.3.0 |
 | [F-039](features/passes-and-safety.md#f-039-someone-else-is-watering) | Never water over someone else's watering | Shipped ≤ 0.3.0 |
-| [F-040](features/passes-and-safety.md#f-040-controller-limit-unknown) | Wait until the controller's limit is known | Shipped ≤ 0.3.0; removed, not released (D-42) |
+| [F-040](features/passes-and-safety.md#f-040-controller-limit-unknown) | Wait until the controller's limit is known | Shipped ≤ 0.3.0; removed, released in 2026.12.1 (D-42) |
 | [F-041](features/passes-and-safety.md#f-041-waits-counted-once) | Count each waiting minute once, under its first reason | Shipped ≤ 0.3.0 |
 | **Limits and safety** | | |
-| [F-050](features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) | Stop the night when the controller is in trouble | Shipped ≤ 0.3.0; a 15-minute wait first, built, not released (D-42) |
+| [F-050](features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) | Stop the night when the controller is in trouble | Shipped ≤ 0.3.0; a 15-minute wait first, released in 2026.12.1 (D-42) |
 | [F-051](features/passes-and-safety.md#f-051-valve-that-never-opens) | Stop if a valve we opened never reports open | Built, not wired (Live) |
 | [F-052](features/passes-and-safety.md#f-052-our-valve-closes) | Make sure our valve closes | Built, not wired (Live) |
 | [F-053](features/passes-and-safety.md#f-053-cut-tonight) | End tonight by hand | Shipped ≤ 0.3.0 |
@@ -84,7 +84,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | **Modes** | | |
 | [F-080](features/modes-and-reporting.md#f-080-off) | Off: show what it would decide, do nothing | Shipped ≤ 0.3.0 |
 | [F-081](features/modes-and-reporting.md#f-081-dry-run) | Dry run: run the night on paper, in real time | Shipped 0.3.0 |
-| [F-082](features/modes-and-reporting.md#f-082-live) | Live: open the valves | Decided (B4). Built, not released |
+| [F-082](features/modes-and-reporting.md#f-082-live) | Live: open the valves | Decided (B4). Released in 2026.12.2 |
 | **Reporting** | | |
 | [F-090](features/modes-and-reporting.md#f-090-plan-before-the-night) | See tonight's plan before the night | Shipped 0.4.0 |
 | [F-091](features/modes-and-reporting.md#f-091-last-night) | See what happened last night, per zone | Shipped 0.3.0 |
@@ -103,7 +103,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-201](features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30) | A weight per zone: weighted water-filling on a short night | Decided in part (D-27, D-29, D-30). Built, not released; writer's defaults listed under it |
 | [F-202](features/planned-budget.md#f-202-remove-money-shares-one-pool-decided-d-27) | Remove per-zone money shares: one pool | Decided (D-27). Built, not released |
 | [F-203](features/planned-budget.md#f-203-join-rule-decided-d-33-d-50) | A nearly-due zone joins a night another zone waters | Decided (D-33, D-50). Built, not released |
-| [F-204](features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-released-in-2026121) | Blocks of continuous watering up to a maximum, a short gap between zones | Decided in part (D-31, D-32, D-42, D-43). Released in 2026.12.1 |
+| [F-204](features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-d-60-released-in-2026121) | Blocks of continuous watering up to a maximum, a short gap between zones | Decided in part (D-31, D-32, D-42, D-43, D-60). Released in 2026.12.1 |
 | [F-205](features/planned-night.md#f-205-full-blocks-first-decided-d-32) | Full blocks first | Decided (D-32) |
 | [F-206](features/planned-budget.md#f-206-minimum-part-decided-d-58) | Never slice a shortage too thin | Decided (D-58), part of F-201. Built, not released |
 | [F-207](features/planned-budget.md#f-207-next-night-after-a-capped-night-decided-d-58) | Water again the next night after a capped night | Decided (D-58). Built, not released |
@@ -115,23 +115,25 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-214](features/planned-night.md#f-214-meters-decided-b5) | Meters (supply or per zone) | Decided (B5) |
 | [F-215](features/planned-budget.md#f-215-show-the-advice-decided-d-58-not-built) | Show the advice: a higher weight for an uneven zone | Decided (D-58) |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public-dropped) | Rename before going public | Dropped 2026-12-17 |
-| [F-217](features/planned-budget.md#f-217-simulator-proposed-engine-released-in-2026121) | Simulator | Proposed; engine released in 2026.12.1 |
+| [F-217](features/planned-budget.md#f-217-simulator-decided-d-60-released-in-2026121) | Simulator | Decided (D-60). Released in 2026.12.1; reviewing its assumptions is future work |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies-parked) | Other dose policies | Parked |
-| [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) | The dry run and the plan respect the controller's daily limits | Proposed |
-| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40). Built, not released; Q-116 to Q-119 as proposed |
-| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50) | Dryness from soil probes | Decided in part (D-26, D-41, D-50). Built, not released; Q-120 to Q-123 as proposed; Q-37 and Q-90 open |
-| [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location-decided-d-42) | The site defaults to Home Assistant's home location | Decided (D-42), not built |
-| [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-decided-in-part-d-42) | Every input says whether it is needed, and what happens without it | Decided in part (D-42); help texts, the rain refusal and rain from the forecast built, not released |
-| [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42) | Clear, safe fallbacks when an input is missing, unavailable or stale | Decided in part (D-42); age limits built, not released |
-| [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed) | Every setting can be changed after adding the integration | Proposed |
-| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field-decided-d-42) | Every setting has a form field | Decided (D-42), not built |
-| [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-proposed) | Water supply: a tank (with optional level and fill sensors) or unlimited | Proposed |
-| [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-decided-in-part-d-34) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Decided in part (D-34), not built |
+| [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-dropped-d-60) | The dry run and the plan respect the controller's daily limits | Dropped (D-60): the integration's own absolute maximum binds on paper and in Live |
+| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40). Released in 2026.12.1; Q-116 to Q-119 accepted as built (D-60) |
+| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50-d-60) | Dryness from soil probes | Decided in part (D-26, D-41, D-50, D-60). Released in 2026.12.1; Q-120 to Q-123 accepted as built; Q-37 and Q-90 decided (D-60), not built |
+| [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location-decided-d-42) | The site defaults to Home Assistant's home location | Decided (D-42). Released in 2026.12.1 |
+| [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it-decided-in-part-d-42) | Every input says whether it is needed, and what happens without it | Decided in part (D-42); help texts, the rain refusal and rain from the forecast released in 2026.12.1 |
+| [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42) | Clear, safe fallbacks when an input is missing, unavailable or stale | Decided in part (D-42); age limits released in 2026.12.1 |
+| [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-decided-d-60) | Every setting can be changed after adding the integration | Decided (D-60). Released in 2026.12.1, except the zone keys (by number, a required name), not built |
+| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field-decided-d-42) | Every setting has a form field | Decided (D-42). Released in 2026.12.1 |
+| [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Decided (D-60), not built |
+| [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-decided-d-34-d-60) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Decided (D-34, D-60), not built |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone-parked-a-note) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
-| [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-in-part-d-38-d-46) | Notification when the month's budget is gone | Decided in part (D-38, D-46), not built |
+| [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-in-part-d-38-d-46-d-60) | Notification when the month's budget is gone, at most twice a month | Decided in part (D-38, D-46, D-60), not built |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month-dropped-folded-into-force-full-f-233-d-56) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
 | [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45) | A panel of its own in the sidebar: simple, advanced and debug views | Decided in part (D-45), not built |
 | [F-233](features/planned-night.md#f-233-force-irrigate-decided-d-55-d-56-built-not-released) | Force irrigate: now or tonight, force or force full | Decided (D-55, D-56). Built, not released; the defaults chosen in building it are with the owner |
+| [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened-decided-d-60-not-built) | A summary notification of what happened, at the month's end or also mid-month | Decided (D-60), not built |
+| [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only-decided-d-60-not-built) | Soil type and sprinkler type, for suggestions only | Decided (D-60), not built |
 
 **Counts:**
 
@@ -140,12 +142,12 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (integration) | 56 | |
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 3 | F-051, F-052, F-073 |
-| Decided | 26 | F-067, F-082, F-200–F-207 (F-200–F-203, F-206, F-207 built, not released), F-210–F-215, F-220–F-224, F-226, F-228, F-230, F-232, F-233 |
-| Proposed | 4 | F-217, F-219, F-225, F-227 |
+| Decided | 31 | F-067, F-082, F-200–F-207 (F-200–F-203, F-206, F-207 built, not released), F-210–F-215, F-217, F-220–F-228, F-230, F-232–F-235 |
+| Proposed | 0 | |
 | Parked | 3 | F-208, F-218, F-229 |
-| Dropped | 2 | F-216, F-231 |
+| Dropped | 3 | F-216, F-219, F-231 |
 
-F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224, F-228 and F-230 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum and F-040's removal, built, not released. F-062 counts as shipped until a release carries F-202, which removes it. F-064's `budget.spread` and F-065's change are built, not released.
+F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224 and F-230 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum, F-040's removal and F-050's wait, released in 2026.12.1. F-062 counts as shipped until a release carries F-202, which removes it, and F-023 until its removal (D-60). F-064's `budget.spread` and F-065's change are built, not released.
 
 ### Roadmap: what is not built yet
 
@@ -154,7 +156,7 @@ A suggested build order, **not a decision**: the statuses are those of the index
 Many of the decided features lean on one another, so the order follows those links:
 
 - The **block maximum** (F-204) is what bounds every run once the controller's limit is no longer read (D-42), so its setting comes with the safe inputs, before blocks chain zones.
-- The **form fields** (F-226) carry every new setting that follows: rest nights, the raining-now minimum, the block maximum and gap, the window, `budget.spread`, weights, probe trust and the supply type.
+- The **form fields** (F-226) carry every new setting that follows: rest nights, the raining-now minimum, the block maximum and gap, the window, `budget.spread`, weights, probe trust, the supply type, and the soil and sprinkler type.
 - **Blocks** (F-204, F-205) and the **window** (F-220) set the shape of a night; Live drives that shape, and the split (F-201) is cut into blocks.
 - The **nightly limit** with `budget.spread` (F-200, F-064) counts watering nights from the window, the rest nights (F-005) and the forecast; the budget-gone notice (F-230) reads its even night.
 - The **rain rule** (F-036) and the controller wait (F-050) are needed before valves open in Live.
@@ -165,19 +167,20 @@ Many of the decided features lean on one another, so the order follows those lin
 | # | What | Features | Status | Why here |
 |---|---|---|---|---|
 | 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42); help texts, age limits, the run maximum, the controller wait and rain from the forecast released in 2026.12.1 | Some inputs are silent or unsafe today. Everything after builds on it. |
-| 2 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Decided: F-222, F-226 (D-42); F-225 Proposed | Every later row adds settings; with the forms first, each arrives with its field. |
+| 2 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Decided: F-222, F-226 (D-42); F-225 (D-60), released but for the zone keys | Every later row adds settings; with the forms first, each arrives with its field. |
 | 3 | Two changes to shipped rules: rest nights a setting, raining now only with measured rain | F-005, F-036 | Decided (D-37, D-35) | Small and independent; the rain rule is needed before Live. |
 | 4 | The panel, first part: a simple view (read-only, with the everyday actions) and a debug view | F-232 (stages 1–3) | Decided in part (D-45) | Reads what the sensors already carry; gives the phone a clear page early, and lets the nights of rows 5–9 be checked by eye. |
-| 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Decided in part (D-31, D-32, D-42, D-43); Decided (D-32). Released in 2026.12.1; Q-52 and Q-60–Q-64, Q-66 as proposed | Changes the night loop (a clock in seconds); before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
-| 6 | The irrigation window of my choice | F-220 | Decided (D-25, D-40). Built, not released; Q-116 to Q-119 as proposed | Bounds the blocks; gives the watering nights the nightly limit counts. |
-| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4, D-51–D-54). Built, not released, except F-213 (outside waterings) | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
-| 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39, D-58); F-206, F-207 decided (D-58). Built, not released, with writer's defaults listed under F-200 and F-201; F-066's suggestion and F-067's rewrite not built | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (D-58), built with it. Open details: Q-52 (built as proposed) and F-201's remaining rules as proposed. |
-| 9 | Budget gone: a notification | F-230 | Decided in part (D-38, D-46) | Reads the even night of row 8; its button opens Force full's page (row 4, F-233). The top-up (F-231) is dropped for Force full (D-56). |
-| 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 Proposed | Share the refill code; an unlimited supply drops the tank rule from blocks. |
+| 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Decided in part (D-31, D-32, D-42, D-43); Decided (D-32). Released in 2026.12.1; Q-52 and Q-60–Q-64 accepted as built (D-60), Q-66 as proposed | Changes the night loop (a clock in seconds); before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
+| 6 | The irrigation window of my choice | F-220 | Decided (D-25, D-40). Released in 2026.12.1; Q-116 to Q-119 accepted as built (D-60) | Bounds the blocks; gives the watering nights the nightly limit counts. |
+| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4, D-51–D-54). Released in 2026.12.2, except F-213 (outside waterings), not built | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
+| 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39, D-58); F-206, F-207 decided (D-58). Built, not released, with writer's defaults listed under F-200 and F-201; F-066's suggestion and F-067's rewrite not built | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (D-58), built with it. Q-52 accepted as built (D-60); F-201's remaining rules as proposed. |
+| 9 | Budget gone: a notification | F-230 | Decided in part (D-38, D-46, D-60) | Reads the even night of row 8; its button opens Force full's page (row 4, F-233). The top-up (F-231) is dropped for Force full (D-56). |
+| 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 decided (D-60) | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
-| 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41, D-50). Built, not released; Q-120 to Q-123 as proposed | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |
-| 13 | Budget versus need, and the simulator | F-228, F-217 | Decided in part (D-34); Proposed, engine built, not released | Share one replay engine; best after row 8, so the replay uses the final rules. The coverage statement could come first, from normals alone. |
-| 14 | Daily limits in the dry run and the plan; the advice | F-219, F-215 | Proposed; the advice decided (D-58) | Small; the advice is rewritten for weights (D-58). |
+| 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41, D-50, D-60). Released in 2026.12.1; Q-120 to Q-123 accepted as built; Q-37 and Q-90 decided (D-60), not built | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |
+| 13 | Budget versus need, the summary notification, and the simulator | F-228, F-234, F-217 | Decided (D-34, D-60); F-234 decided (D-60); F-217 decided (D-60), released in 2026.12.1 | Budget versus need runs on the simulator's engine (D-60); best after row 8, so the replay uses the final rules. The coverage statement could come first, from normals alone. The summary gives the coverage. |
+| 14 | The advice | F-215 | Decided (D-58) | Small; the advice is rewritten for weights (D-58). Daily limits in the dry run (F-219) are dropped (D-60). |
+| 15 | Soil type and sprinkler type, for suggestions | F-235 | Decided (D-60) | Help texts only; with the form fields (row 2) or after them. |
 
 Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies), F-229 (rain detected per zone).
 
@@ -198,6 +201,6 @@ The index above links every feature. The bodies are in one file per area:
 
 ## Proposed, decided and parked (not shipped)
 
-Design E is DESIGN.md's D-23. **Its core was decided by the owner on 2026-12-17** (D-27–D-33): one money pool, a nightly limit calculated from the budget, and a weight per zone in a weighted water-filling split. F-200–F-205 carry what was decided; everything under them marked *proposed* is not decided yet. F-206 and F-207 were decided with D-58. The open questions are in DESIGN.md.
+Design E is DESIGN.md's D-23. **Its core was decided by the owner on 2026-12-17** (D-27–D-33): one money pool, a nightly limit calculated from the budget, and a weight per zone in a weighted water-filling split. F-200–F-205 carry what was decided; everything under them marked *proposed* is not decided yet. F-206 and F-207 were decided with D-58. D-60 settled the last open questions in DESIGN.md.
 
 Examples in the not-shipped files use *Lawn*, 100 m² at 40 L/min (2.5 min per mm), and *Verge*, 40 m² at 20 L/min (2 min per mm), each with a dose band of 5–10 mm. All the numbers were checked with a short script of the rules as written.
