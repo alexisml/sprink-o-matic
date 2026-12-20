@@ -103,19 +103,19 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-201](features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30) | A weight per zone: weighted water-filling on a short night | Decided in part (D-27, D-29, D-30) |
 | [F-202](features/planned-budget.md#f-202-remove-money-shares-one-pool-decided-d-27) | Remove per-zone money shares: one pool | Decided (D-27) |
 | [F-203](features/planned-budget.md#f-203-join-rule-decided-d-33-d-50) | A nearly-due zone joins a night another zone waters | Decided (D-33, D-50) |
-| [F-204](features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-released-in-2026121) | Blocks of continuous watering up to a maximum, a short gap between zones | Decided in part (D-31, D-32, D-42, D-43) |
+| [F-204](features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-released-in-2026121) | Blocks of continuous watering up to a maximum, a short gap between zones | Decided in part (D-31, D-32, D-42, D-43). Released in 2026.12.1 |
 | [F-205](features/planned-night.md#f-205-full-blocks-first-decided-d-32) | Full blocks first | Decided (D-32) |
 | [F-206](features/planned-budget.md#f-206-minimum-part-decided-d-58) | Never slice a shortage too thin | Decided (D-58), part of F-201 |
 | [F-207](features/planned-budget.md#f-207-next-night-after-a-capped-night-decided-d-58) | Water again the next night after a capped night | Decided (D-58) |
 | [F-208](features/planned-night.md#f-208-alternate-zones-pass-by-pass-parked) | Alternate zones pass by pass | Parked |
-| [F-210](features/planned-night.md#f-210-actuator-decided-b4-released-in-2026122) | Drive the valves (actuator) | Decided (B4). Built, not released |
-| [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-released-in-2026122) | Stop the night if another valve opens during our pass, or in the gap between zones | Decided (B4, D-53). Built, not released |
-| [F-212](features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-released-in-2026122) | Events on the bus, a blueprint, an optional safety message | Decided (B4, D-51, D-52). Built, not released |
+| [F-210](features/planned-night.md#f-210-actuator-decided-b4-released-in-2026122) | Drive the valves (actuator) | Decided (B4). Released in 2026.12.2 |
+| [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-released-in-2026122) | Stop the night if another valve opens during our pass, or in the gap between zones | Decided (B4, D-53). Released in 2026.12.2 |
+| [F-212](features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-released-in-2026122) | Events on the bus, a blueprint, an optional safety message | Decided (B4, D-51, D-52). Released in 2026.12.2 |
 | [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night-decided-b4-not-built) | Outside waterings lower what is still owed tonight | Decided (B4) |
 | [F-214](features/planned-night.md#f-214-meters-decided-b5) | Meters (supply or per zone) | Decided (B5) |
 | [F-215](features/planned-budget.md#f-215-show-the-advice-decided-d-58-not-built) | Show the advice: a higher weight for an uneven zone | Decided (D-58) |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public-dropped) | Rename before going public | Dropped 2026-12-17 |
-| [F-217](features/planned-budget.md#f-217-simulator-proposed-engine-released-in-2026121) | Simulator | Proposed; engine built, not released |
+| [F-217](features/planned-budget.md#f-217-simulator-proposed-engine-released-in-2026121) | Simulator | Proposed; engine released in 2026.12.1 |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies-parked) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) | The dry run and the plan respect the controller's daily limits | Proposed |
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice-decided-d-25-d-40) | The irrigation window of my choice | Decided (D-25, D-40). Built, not released; Q-116 to Q-119 as proposed |
@@ -164,11 +164,11 @@ Many of the decided features lean on one another, so the order follows those lin
 
 | # | What | Features | Status | Why here |
 |---|---|---|---|---|
-| 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42); help texts, age limits, the run maximum, the controller wait and rain from the forecast built, not released | Some inputs are silent or unsafe today. Everything after builds on it. |
+| 1 | Safe inputs and fallbacks; rain from a sensor or the forecast; the integration's own run limit; the controller wait | F-223, F-224, with F-040, F-050 and F-204's block maximum as the run bound | Decided in part (D-42); help texts, age limits, the run maximum, the controller wait and rain from the forecast released in 2026.12.1 | Some inputs are silent or unsafe today. Everything after builds on it. |
 | 2 | Easier setup: site from Home Assistant, change everything later, form fields | F-222, F-225, F-226 | Decided: F-222, F-226 (D-42); F-225 Proposed | Every later row adds settings; with the forms first, each arrives with its field. |
 | 3 | Two changes to shipped rules: rest nights a setting, raining now only with measured rain | F-005, F-036 | Decided (D-37, D-35) | Small and independent; the rain rule is needed before Live. |
 | 4 | The panel, first part: a simple view (read-only, with the everyday actions) and a debug view | F-232 (stages 1–3) | Decided in part (D-45) | Reads what the sensors already carry; gives the phone a clear page early, and lets the nights of rows 5–9 be checked by eye. |
-| 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Decided in part (D-31, D-32, D-42, D-43); Decided (D-32). Built, not released; Q-52 and Q-60–Q-64, Q-66 as proposed | Changes the night loop (a clock in seconds); before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
+| 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Decided in part (D-31, D-32, D-42, D-43); Decided (D-32). Released in 2026.12.1; Q-52 and Q-60–Q-64, Q-66 as proposed | Changes the night loop (a clock in seconds); before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
 | 6 | The irrigation window of my choice | F-220 | Decided (D-25, D-40). Built, not released; Q-116 to Q-119 as proposed | Bounds the blocks; gives the watering nights the nightly limit counts. |
 | 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4, D-51–D-54). Built, not released, except F-213 (outside waterings) | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39, D-58); F-206, F-207 decided (D-58) | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (D-58). Open details: Q-52 (built as proposed) and F-201's remaining rules as proposed. |
