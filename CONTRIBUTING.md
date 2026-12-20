@@ -33,7 +33,7 @@ uv sync --group dev --group ha
 uv run pytest                       # everything
 ```
 
-`-n auto` runs the tests on every core (pytest-xdist, which the `ha` group brings), as CI does: about a minute instead of several. Each test has its own Home Assistant and its own config folder, so the order doesn't matter. A listener a test adds to the event bus must be a `@callback`: a plain function runs in an executor thread and can be late when every core is busy.
+`-n auto` runs the tests on every core (pytest-xdist, which the `ha` group brings), as CI does: about a minute instead of several. Each test has its own Home Assistant and its own config folder, so the order doesn't matter. A listener a test adds to the event bus must be a `@callback`: Home Assistant runs a plain function as an executor job, which can be late when every core is busy.
 
 The `ha` group brings Home Assistant for the HA-side tests. **The full run, the one CI does, needs it:** without it, `uv run pytest` passes but skips every HA-side test, so a change to the HA layer looks green when it isn't. Sync with `--group ha` before you trust a run, and check that no tests were skipped.
 

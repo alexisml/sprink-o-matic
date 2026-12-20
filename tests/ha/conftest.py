@@ -2,7 +2,6 @@
 import asyncio.constants
 import copy
 import logging
-import pathlib
 
 import pytest
 
@@ -41,13 +40,12 @@ def auto_enable_custom_integrations(recorder_mock, enable_custom_integrations):
     yield
 
 
-@pytest.fixture(autouse=True)
-def own_config_folder(hass, tmp_path):
-    """Each test gets its own config folder. The test plugin's is one folder in site-packages, shared by every
-    test and, under pytest-xdist, by every worker at once: a defaults file written there by one test was seen,
-    or deleted, by another."""
-    hass.config.config_dir = str(tmp_path / "config")
-    pathlib.Path(hass.config.config_dir).mkdir()
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Each test gets its own config folder, a copy of the test plugin's, as the plugin offers. Its own is one
+    folder in site-packages, shared by every test and, under pytest-xdist, by every worker at once: a defaults
+    file written there by one test was seen, or deleted, by another."""
+    return hass_tmp_config_dir
 
 
 @pytest.fixture(autouse=True)
