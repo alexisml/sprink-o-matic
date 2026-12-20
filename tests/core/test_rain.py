@@ -205,12 +205,9 @@ def test_flag_unknown_or_off_is_no_wait():
     assert not rain.raining_now(True, False, True)[0]
 
 
-def test_measured_rain_without_a_flag_set_doesnt_wait(monkeypatch):
-    """Q-76 (open): with no flag set there is no rain wait, as before; the one-line switch makes measured
-    rain wait by itself."""
-    assert not rain.raining_now(False, None, True)[0]
-    monkeypatch.setattr(rain, "MEASURED_ALONE_WAITS", True)
-    assert rain.raining_now(False, None, True)[0]
+def test_measured_rain_without_a_flag_set_waits_by_itself():
+    """Q-76 (D-60): with no flag set, measured rain at the minimum is enough; nothing measured, no wait."""
+    assert rain.raining_now(False, None, True) == (True, "raining: rain measured (no rain flag set)")
     assert not rain.raining_now(False, None, False)[0] and not rain.raining_now(False, None, None)[0]
 
 

@@ -632,10 +632,12 @@ def test_the_flag_and_rain_measured_wait(settings):
     assert summary(acts).waits_min == {"rain": 20}
 
 
-def test_with_no_rain_flag_set_measured_rain_doesnt_wait(settings):
-    """Q-76 open: an install with a gauge and no flag has no rain wait, as before."""
+def test_with_no_rain_flag_set_measured_rain_waits_by_itself(settings):
+    """Q-76 (D-60): an install with a gauge and no flag waits for measured rain at the minimum."""
     _, acts = run(settings, begin({"lawn": 300}), raining_set=False, raining=None, rain_rate_mmh=5.0, minutes=30)
-    assert of(acts, Open) and "rain" not in summary(acts).waits_min
+    assert not of(acts, Open)
+    _, acts = run(settings, begin({"lawn": 300}), raining_set=False, raining=None, rain_rate_mmh=0.1, minutes=30)
+    assert of(acts, Open)                               # under the minimum: no wait
 
 
 def test_the_rain_minimum_is_a_setting(settings):
@@ -893,3 +895,38 @@ def test_the_plan_and_the_night_make_the_same_runs_in_random_nights(settings):
             compared += 1
             assert plan == ran, (run_min, s.waits.block_max_min, owed, flows)
     assert compared > 1000
+
+
+class CappedDevice(Device):
+    """A controller whose own per-run limit is lower than ours: it closes every run after `cap` minutes."""
+
+    def __init__(self, cap):
+        super().__init__()
+        self.cap = cap
+
+    def apply(self, actions, now):
+        super().apply(actions, now)
+        for a in actions:
+            if isinstance(a, Open) and not a.dry_run:
+                self.until[a.valve] = now + min(a.minutes, self.cap) * MIN
+
+
+def test_a_run_the_controller_ends_early_is_booked_shown_and_the_block_goes_on(settings):
+    """Q-96 (D-60): the minutes it was open are booked, the trace and the logbook say so, an alert shows (the
+    night keeps it until the next begins), and the block goes on with the next zone after the gap."""
+    state, acts = run(settings, begin({"lawn": 350, "verge": 350}, Mode.LIVE), Mode.LIVE, device=CappedDevice(5),
+                      minutes=120)
+    opens = of(acts, Open)
+    assert [(o.zone, o.minutes) for o in opens[:2]] == [("lawn", 14), ("verge", 9)]   # the block's 9 min left
+    assert state.ended_early[0] == ("lawn", 5.0, 14)
+    lawn = state.passes[0]
+    assert (lawn.zone, lawn.minutes, lawn.litres) == ("lawn", 5.0, 125.0)       # booked as open: 5 min
+    assert opens[1].zone == "verge"                     # the next zone, same block, after the gap
+    assert ("lawn", 9) in [(o.zone, o.minutes) for o in opens[2:]]   # its rest in a later block
+    assert any("closed before its end: open 5 of 14 min" in render(a.message) for a in of(acts, Log))
+    assert "ended_early" in json.dumps(state.trace.compact())
+
+
+def test_a_run_closed_on_time_is_not_early(settings):
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, minutes=60)
+    assert state.ended_early == () and state.passes

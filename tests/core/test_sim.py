@@ -192,10 +192,12 @@ def test_an_hour_with_less_rain_than_the_minimum_is_spray_and_waters(settings):
     assert any("ignored" in t for t in rain_says(day))
 
 
-def test_without_a_raining_flag_rain_never_holds_the_night(settings):
-    """No flag set: measured rain alone doesn't wait (rain.MEASURED_ALONE_WAITS, Q-76), in the replay too."""
+def test_without_a_raining_flag_measured_rain_holds_the_night(settings):
+    """No flag set: measured rain alone waits (Q-76, D-60), in the replay too; rain under the minimum doesn't."""
     day = rain_night(settings, 5.0, raining_set=False)
-    assert day.night.passes and "rain" not in day.night.waits_min
+    assert day.night.waits_min.get("rain")
+    light = rain_night(settings, settings.waits.rain_min_mmh / 2, raining_set=False)
+    assert light.night.passes and "rain" not in light.night.waits_min
 
 
 def test_rain_measured_holds_the_night_its_minutes_after_the_hour_ends(settings):

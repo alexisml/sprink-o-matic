@@ -37,6 +37,7 @@ from .water import Flow, usable
 
 OPEN_TIMEOUT = dt.timedelta(minutes=2)   # a valve that hasn't reported open by then didn't open
 CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is closed by us (its own timer failed)
+EARLY_MARGIN = dt.timedelta(minutes=1)   # closed more than this before its end: ended early (Q-96), not on time
 CLOSE_RETRY = dt.timedelta(seconds=30)   # D-54: a close not reported is sent again this often,
 CLOSE_RETRY_FOR = dt.timedelta(minutes=2)  # for this long after the first; then the night stops
 WINDOW_MARGIN_MIN = 2                    # a watering must end this long before the window does
@@ -217,6 +218,9 @@ class NightState:
     limit: dict = field(default_factory=dict)       # tonight's limit and split (F-200), for the summary
     budget_l: dict[str, float] = field(default_factory=dict)   # forced: each zone's litres the month's money
                                              # still pays tonight; what is booked past it is extra (D-49)
+    # runs closed before their end by something else (the controller's own limit, or by hand), Q-96: (zone,
+    # minutes open, minutes planned); the alert shows the last until the next night begins
+    ended_early: tuple[tuple[str, float, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -771,7 +775,9 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
                      tstep("no_flow", "stop", "a flow is known", f"{zone.key} dropped", snap.now,
                            text=f"{zone.name}: no flow known, dropped for tonight"))
     w = s.waits
-    owed = [(k, state.owed_l[k], usable(flows.get(k)).lpm) for k in pending if usable(flows.get(k)) is not None]
+    owed = [(k, state.owed_l[k], usable(flows.get(k)).lpm) for k in pending if usable(flows.get(k)) is not None
+            and not (going and k in state.block_zones)]   # a block under way goes on with zones not yet in it
+                                                          # (one closed early leaves its rest for later, Q-96)
     laid = blocks_mod.lay(owed, w.block_max_min, w.run_min, used=state.block_min if going else 0.0,
                           done=state.block_zones if going else ())
     block = laid[0] if laid else ()
@@ -894,6 +900,8 @@ def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
             return _end_watering(state, now, book=True)
         return state, []
     if w.valve not in snap.open_valves:
+        if w.seen_open and not w.closing and now < w.ends - EARLY_MARGIN:
+            return _ended_early(state, now)
         if w.seen_open or w.closing:
             return _end_watering(state, now)
         if now - w.start >= OPEN_TIMEOUT:
@@ -930,9 +938,28 @@ def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
     return state, []
 
 
-def _end_watering(state: NightState, now: dt.datetime, book: bool = False) -> tuple[NightState, list[Action]]:
+def _ended_early(state: NightState, now: dt.datetime) -> tuple[NightState, list[Action]]:
+    """Q-96 (D-60): our run closed before its end, not by us: the controller's own limit, lower than ours, or
+    by hand. The minutes it was open are booked (as any close), the trace and the logbook say so, an alert
+    shows until the next night begins, and the block goes on with the next zone after the gap."""
+    w = state.watering
+    ran = max(0.0, (now - w.start).total_seconds() / 60)
+    state = dataclasses.replace(state, ended_early=state.ended_early + ((w.zone, round(ran, 1), w.minutes),),
+                                trace=state.trace.add(tstep(
+                                    "ended_early", "info", "a run closes at its end, by its own timer or by us",
+                                    f"{w.zone} closed after {ran:.0f} of {w.minutes} min", now,
+                                    text=f"closed by the controller before its end: {w.zone} after {ran:.0f} of "
+                                         f"{w.minutes} min (the controller's own limit, or by hand)")))
+    state, acts = _end_watering(state, now, early=True)
+    return state, [Log(Message("night.ended_early", {"valve": w.valve, "ran": f"{ran:.0f}",
+                                                     "minutes": w.minutes})), *acts]
+
+
+def _end_watering(state: NightState, now: dt.datetime, book: bool = False, early: bool = False
+                  ) -> tuple[NightState, list[Action]]:
     """Our run ends (closed at `now`; a dry run's at its own end). The block goes on after the gap while
-    a minimum run fits what is left of it and another owed zone hasn't run in it; otherwise it ends."""
+    a minimum run fits what is left of it and another owed zone hasn't run in it; otherwise it ends. A run
+    closed `early` (Q-96) leaves its zone's rest for a later block: the block goes on with the next zone."""
     w = state.watering
     closed = min(now, w.ends) if state.dry_run else now
     ran = max(0.0, min((now - w.start).total_seconds() / 60, w.minutes))
@@ -947,7 +974,8 @@ def _end_watering(state: NightState, now: dt.datetime, book: bool = False) -> tu
     acts = [Book(w.zone, w.start, ran, litres, w.estimated)] if book else []
     shortest = shortest_pass(w.pause.run_min)
     done_here = blocks_mod.run_minutes(owed[w.zone], w.flow_lpm, math.inf) < shortest   # a remainder: dropped
-    pending = [k for k in (state.order or tuple(owed)) if owed.get(k, 0) > 0 and not (k == w.zone and done_here)]
+    pending = [k for k in (state.order or tuple(owed)) if owed.get(k, 0) > 0 and not (k == w.zone and done_here)
+               and not (early and k in state.block_zones)]
     nxt = pending[0] if pending else None           # the zones' minutes are laid end to end, in order
     if nxt is not None and nxt not in state.block_zones and w.pause.block_max_min - used >= shortest:
         return dataclasses.replace(state, gap_until=closed + dt.timedelta(seconds=w.pause.zone_gap_s)), acts

@@ -32,7 +32,6 @@
 | **Water supply: unlimited or a tank.** Unlimited by default. A tank needs at least one of: a level sensor (litres or %), a fill flow sensor (full when the flow stops), or a fixed fill rate. | [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60) |
 | **Zone keys by number**: a zone's key becomes internal (`zone_1`, `zone_2`, …), never shown or edited, and every zone needs a name. Renaming a zone's key isn't possible; remove the zone and add it again. | [F-225](../features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-decided-d-60) |
 | **Soil and sprinkler type**, optional, only to suggest values in help texts (such as the run before a soak): they change nothing the integration does. | [F-235](../features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only-decided-d-60-not-built) |
-| Measured rain alone makes the night wait when no raining flag is set. | [F-036](../features/passes-and-safety.md#f-036-raining-now) |
 | With usable soil probes, missing rain figures no longer stop automatic watering. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50-d-60) |
 | Another integration's water-balance sensor can be picked as a probe input. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50-d-60) |
 | The overspray credit (`overspray_to`, `overspray_pct`) is removed. | [F-023](../features/watering.md#f-023-overspray-credit) |

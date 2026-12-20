@@ -669,6 +669,7 @@
    "delivered_l": {},
    "down": [],
    "dry_run": true,
+   "ended_early": [],
    "estimated": false,
    "force": "",
    "gap_until": null,
