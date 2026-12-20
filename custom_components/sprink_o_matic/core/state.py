@@ -563,7 +563,7 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     start, nxt = budget.billing_month(night, settings.budget.reading_day)
     gone = gone_mod.check(settings, state.gone, night=night, at=window.start if window else None,
                           mode=state.mode, care=state.care, m=t.money, dryness=t.deficits, paused=state.paused,
-                          extra=budget.extra(state.runs, start, nxt, settings)[0], forced=force is not None)
+                          extra_l=budget.extra(state.runs, start, nxt, settings)[1], forced=force is not None)
     return dataclasses.replace(state, night=ns, memory=memory, skip=skip, dry_tank=dry, plan=None,
                                forced=forced, gone=gone), advice
 

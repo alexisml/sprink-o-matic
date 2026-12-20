@@ -19,7 +19,7 @@ from .model import Care, Mode, Settings
 
 MAX_A_MONTH = 2             # Q-83: "allow twice a month"
 NIGHTS_AFTER = 2            # at least this many nights of the billing month after tonight; quiet in the last ones
-ADDED_EPS = 0.005           # money compared to the cent: less than this added is nothing added
+ADDED_EPS = 0.005           # less than this added (a cent of cap, or a litre's fraction) is nothing added
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,8 @@ class Gone:
     sent: int = 0
     at: dt.datetime | None = None
     cap: float = 0.0                    # the month's cap when the last went
-    extra: float = 0.0                  # the month's extra past the budget (F-233) when the last went
+    extra_l: float = 0.0                # the month's litres past the budget (F-233) when the last went: litres,
+                                        # since their cost rises with any later watering (the tariff's steps)
     spent: float = 0.0
     days_left: int = 0
     zones: tuple[ZoneEnd, ...] = ()
@@ -78,7 +79,7 @@ def ends(settings: Settings, dryness: dict[str, float | None], zones: list[str],
 
 
 def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | None, mode: Mode, care: Care, m: Money,
-          dryness: dict[str, float | None], paused: frozenset[str], extra: float, forced: bool) -> Gone:
+          dryness: dict[str, float | None], paused: frozenset[str], extra_l: float, forced: bool) -> Gone:
     """At a window's start: this month's notices, one more when tonight sends one. Nothing in Off (nothing
     is watered, nor spent), on a forced night (money was just added), with the setting off, or in YOLO. `at`:
     the window's start, kept as when the month's money was first seen gone."""
@@ -87,7 +88,7 @@ def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | N
         return g
     if g.sent >= MAX_A_MONTH or m.days_left - 1 < NIGHTS_AFTER:
         return g
-    if g.sent and not (extra > g.extra + ADDED_EPS or m.cap > g.cap + ADDED_EPS):
+    if g.sent and not (extra_l > g.extra_l + ADDED_EPS or m.cap > g.cap + ADDED_EPS):
         return g                                        # the second only after money was added since the first
     zones = [z.key for z in settings.zones if z.key not in paused and z.area_m2]
     if not money_gone(settings, m, zones):
@@ -95,7 +96,7 @@ def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | N
     zs = ends(settings, dryness, zones, night.month, m.days_left)
     if not any(z.month_end_mm >= z.due_mm for z in zs):
         return g                                        # nothing is due, nor will be this month: quiet
-    return Gone(month=m.start, sent=g.sent + 1, at=g.at or at, cap=m.cap, extra=extra, spent=m.spent,
+    return Gone(month=m.start, sent=g.sent + 1, at=g.at or at, cap=m.cap, extra_l=extra_l, spent=m.spent,
                 days_left=m.days_left, zones=zs)
 
 

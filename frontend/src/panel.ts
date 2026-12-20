@@ -30,9 +30,7 @@ export class SprinkOMaticPanel extends LitElement {
 
   @state() private view?: View;
   @state() private words: Words = {};
-  // opened from a notice's button (F-230: the money is gone) at ?page=force: Force full's page
-  @state() private page: Page = new URLSearchParams(window.location.search).get("page") === "force"
-    ? {name: "force"} : {name: "home"};
+  @state() private page: Page = {name: "home"};
   @state() private error: string | null = null;
   @state() private asking: {text: string; action: Action} | null = null;
   @state() private picking: {title: string; picker: Picker} | null = null;
@@ -80,6 +78,8 @@ export class SprinkOMaticPanel extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.addEventListener("keydown", this.onKey);
+    // opened from a notice's button (F-230: the money is gone) at ?page=force: Force full's page, each time shown
+    if (new URLSearchParams(window.location.search).get("page") === "force") this.page = {name: "force"};
     if (this.hass) this.watch(this.hass.connection);
     if (this.hass && this.language && !this.unsubscribe) void this.start();    // back after being taken off
   }

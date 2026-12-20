@@ -853,7 +853,7 @@
     },
     "extreme_suggest": {
       "title": "Sprink-O-Matic: una sequía larga en {zone}",
-      "description": "{zone} está en la marca extrema ({mm} mm) o más desde el {since}. Si el presupuesto frena su riego, considerá Forzar completo en el panel de Sprink-O-Matic, o un peso mayor para {zone} en Configurar. Nada cambia solo. Ignorá este aviso para que no vuelva hasta la próxima sequía."
+      "description": "{zone} está en la marca extrema ({mm} mm) o más desde el {since}. Si el presupuesto frena su riego, considera Forzar completo en el panel de Sprink-O-Matic, o un peso mayor para {zone} en Configurar. Nada cambia solo. Ignora este aviso para que no vuelva hasta la próxima sequía."
     }
   },
   "selector": {

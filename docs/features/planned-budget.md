@@ -363,7 +363,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - At a window start, when the money left this billing month no longer pays one proper watering of the zone that is cheapest to water (its normal dose, F-064), or the month's spending has reached its ceiling.
   - And at least one zone is due tonight or will be before the month ends at the month's normal ET0, so a month of rain stays quiet.
   - And at least 2 nights of the billing month remain after tonight: the month's last 2 nights say nothing.
-  - **At most twice per billing month.** **Writer's default:** the second only after money was added since the first: a forced night's extra past the budget (F-233, D-49) grew, or the month's cap rose (a higher budget).
+  - **At most twice per billing month.** **Writer's default:** the second only after money was added since the first: a forced night's litres past the budget (F-233, D-49) grew, or the month's cap rose (a higher budget). Litres, not their cost: the extra's cost rises with any later watering, as the tariff's steps climb, with no money added.
   - In either counting mode (F-200): with A it is rare, near the month's end; with B it can come early in a hot month, which is why it exists.
 - **Writer's defaults (built):**
   - The zones it counts: those not paused and with an area. "Due or will be": the dryness used now plus kc × the month's normal ET0 × the days left reaches the due mark; rain is not counted.

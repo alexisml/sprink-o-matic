@@ -243,13 +243,13 @@ def _m(*, spent=2000.0, cap=2550.0, allowance_l=1000.0, days_left=10, start=D(20
     return budget.Money(start, days_left, 3000, cap, 10, True, 50, spent, spent, cap, "month", allowance_l)
 
 
-def _gone(settings, g=None, *, m=None, dryness=None, mode=None, extra=0.0, forced=False, paused=frozenset(),
+def _gone(settings, g=None, *, m=None, dryness=None, mode=None, extra_l=0.0, forced=False, paused=frozenset(),
           care=Care.NORMAL, night=NIGHT):
     from sprink_o_matic.core import gone
     from sprink_o_matic.core.model import Mode
     return gone.check(settings, g or gone.Gone(), night=night, at=AT, mode=mode or Mode.LIVE, care=care,
                       m=m or _m(), dryness={"lawn": 5.0, "verge": 3.0} if dryness is None else dryness,
-                      paused=paused, extra=extra, forced=forced)
+                      paused=paused, extra_l=extra_l, forced=forced)
 
 
 def test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering(settings):
@@ -287,10 +287,10 @@ def test_gone_at_most_twice_a_month_the_second_after_money_was_added(settings):
     first = _gone(settings)
     assert first.sent == 1
     assert _gone(settings, first) == first                         # nothing added: no second
-    second = _gone(settings, first, extra=120.0)                   # a forced night paid past the budget
+    second = _gone(settings, first, extra_l=800.0)                 # a forced night watered past the budget
     assert second.sent == 2 and second.at == first.at
     assert _gone(settings, first, m=_m(cap=2600, spent=2600)).sent == 2     # a higher ceiling
-    assert _gone(settings, second, extra=500.0) == second          # twice is all
+    assert _gone(settings, second, extra_l=2000.0) == second       # twice is all
     nxt = _gone(settings, second, m=_m(start=D(2027, 1, 1)), night=D(2027, 1, 10))
     assert (nxt.month, nxt.sent) == (D(2027, 1, 1), 1)             # a new billing month starts again
 

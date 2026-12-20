@@ -161,7 +161,7 @@ The Alert sensor shows the first that applies:
 
 | Repair | Meaning | What to do |
 |---|---|---|
-| Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone. Not in Off. It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or ignore it: it stays quiet until the next dry spell. |
+| Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone. It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or ignore it: it stays quiet until the next dry spell, restarts included. |
 
 They are checked when Home Assistant has started and every hour, and clear by themselves once fixed.
 
