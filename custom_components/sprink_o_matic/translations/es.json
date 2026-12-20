@@ -238,7 +238,6 @@
         "title": "Zona {zone}",
         "description": "Los ajustes de la zona; sus entradas vienen después. {error}",
         "data": {
-          "key": "Clave",
           "name": "Nombre",
           "valve": "Número de válvula",
           "area_m2": "Superficie",
@@ -260,8 +259,7 @@
           "max_night_l": "Máximo por noche"
         },
         "data_description": {
-          "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
-          "name": "Obligatorio. El nombre de la zona, tal como se muestra.",
+          "name": "Obligatorio. El nombre de la zona: cómo se muestra en todas partes, y de qué se forman los ids de sus entidades al agregarla. Dos zonas no pueden compartirlo.",
           "valve": "Obligatorio. El número de zona del controlador.",
           "area_m2": "Obligatorio. La superficie regada: litros a partir de milímetros.",
           "kc": "Opcional; vacío: el valor por defecto. Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
@@ -323,7 +321,7 @@
       "twelve_numbers": "12 números, de enero a diciembre.",
       "bad_rows": "Cada fila dos números, los límites en aumento, ninguno negativo.",
       "last_block_inf": "El límite del último bloque tiene que ser inf.",
-      "duplicate_key": "Otra zona tiene esta clave.",
+      "duplicate_name": "Otra zona tiene este nombre.",
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
       "probe_points_order": "La lectura de empapado debe ser mayor que la de seco.",
@@ -579,7 +577,6 @@
         "title": "Zona {zone}",
         "description": "Los ajustes de la zona; sus entradas vienen después. {error}",
         "data": {
-          "key": "Clave",
           "name": "Nombre",
           "valve": "Número de válvula",
           "area_m2": "Superficie",
@@ -601,8 +598,7 @@
           "max_night_l": "Máximo por noche"
         },
         "data_description": {
-          "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
-          "name": "Obligatorio. El nombre de la zona, tal como se muestra.",
+          "name": "Obligatorio. El nombre de la zona: cómo se muestra en todas partes, y de qué se forman los ids de sus entidades al agregarla. Dos zonas no pueden compartirlo.",
           "valve": "Obligatorio. El número de zona del controlador.",
           "area_m2": "Obligatorio. La superficie regada: litros a partir de milímetros.",
           "kc": "Opcional; vacío: el valor por defecto. Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
@@ -677,7 +673,7 @@
       "twelve_numbers": "12 números, de enero a diciembre.",
       "bad_rows": "Cada fila dos números, los límites en aumento, ninguno negativo.",
       "last_block_inf": "El límite del último bloque tiene que ser inf.",
-      "duplicate_key": "Otra zona tiene esta clave.",
+      "duplicate_name": "Otra zona tiene este nombre.",
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
       "probe_points_order": "La lectura de empapado debe ser mayor que la de seco.",

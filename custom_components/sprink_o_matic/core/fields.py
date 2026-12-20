@@ -547,6 +547,47 @@ def override(data: dict, changes: dict[str, typing.Any], *, new_only: bool = Fal
     return out
 
 
+def zone_number(key) -> int:
+    """F-225: a zone's key is `zone_<n>`, given in order; 0 for a key of another kind."""
+    head, _, n = str(key or "").partition("_")
+    return int(n) if head == "zone" and n.isascii() and n.isdigit() else 0
+
+
+def highest_zone(zones, used: int) -> int:
+    """The highest zone number given: the one stored, or a zone's there (kept from pasted settings)."""
+    return max([used, *(zone_number(z.get("key")) for z in zones if isinstance(z, dict))])
+
+
+def next_zone_key(zones, used: int) -> tuple[str, int]:
+    """The next zone's key and the highest number given since: never one given before, so a removed zone's
+    history doesn't pass to a new one (writer's default)."""
+    n = highest_zone(zones, used) + 1
+    return f"zone_{n}", n
+
+
+def number_zones(data: dict, known: set[str] | None, used: int) -> tuple[dict, int, list[Problem]]:
+    """F-225 for settings pasted as YAML: a zone without a key gets the next number; a key not among the zones
+    already there (`known`) is refused (a key change: to rename, remove the zone and add it again). With no
+    zones there yet (`known` None: a new entry), a pasted key is kept, as from another install (writer's
+    default): there is no history to keep apart."""
+    out, problems = copy(data), []
+    zones = out.get("zones") if isinstance(out.get("zones"), list) else []
+    used = highest_zone(zones, used)
+    for i, z in enumerate(zones):
+        if not isinstance(z, dict):
+            continue
+        key = z.get("key")
+        if key in (None, ""):
+            key, used = next_zone_key(zones, used)
+            zones[i] = {"key": key, **{k: v for k, v in z.items() if k != "key"}}
+        elif known is not None and key not in known:
+            problems.append(Problem(f"zones.{key}.key", "key_given",
+                                    f"zone key {key} isn't one of the zones there: keys are given by number, "
+                                    "so leave it out for a new zone; to rename a key, remove the zone and add "
+                                    "it again"))
+    return out, used, problems
+
+
 def copy(x):
     """A deep copy of plain settings data."""
     if isinstance(x, dict):
@@ -581,6 +622,12 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
         out.append(Problem("zones", "duplicate_key", f"zone keys used twice: {', '.join(map(str, dupes))}"))
     if not zones:
         out.append(Problem("zones", "no_zones", "at least one zone"))
+    seen: set[str] = set()
+    for z in zones:                                     # F-225: the name is what's shown, so it tells zones apart
+        name = str(z.get("name") or "").strip().casefold()
+        if name and name in seen:
+            out.append(Problem(f"zones.{z.get('key')}.name", "duplicate_name", "another zone has this name"))
+        seen.add(name)
     for z in zones:
         zf = {k: z.get(k, default(field(f"zones.*.{k}"))) for k in ("dose_min_mm", "dose_max_mm")}
         if None not in zf.values() and zf["dose_min_mm"] > zf["dose_max_mm"]:

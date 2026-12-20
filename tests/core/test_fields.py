@@ -278,3 +278,31 @@ def test_problems_already_stored_are_not_new():
 def test_an_override_doesnt_rename_a_zone_or_take_a_dict_as_text(changes, says):
     with pytest.raises(ValueError, match="^" + says):
         F.override(GENERIC, changes)
+
+
+# ---- F-225: zone keys by number ----
+
+def test_zone_keys_are_numbered_and_no_number_is_given_twice():
+    assert [F.zone_number(k) for k in ("zone_3", "zone_12", "lawn", "zone_", "zone_x", None)] == [3, 12, 0, 0, 0, 0]
+    assert F.next_zone_key([{"key": "lawn"}], 0) == ("zone_1", 1)
+    assert F.next_zone_key([{"key": "zone_2"}], 0) == ("zone_3", 3)
+    assert F.next_zone_key([{"key": "lawn"}], 4) == ("zone_5", 5)        # zone_4 removed since: not given again
+
+
+def test_a_pasted_zone_without_a_key_is_numbered_and_a_new_key_refused():
+    data = {"zones": [{"key": "lawn", "name": "Lawn"}, {"name": "Back"}, {"key": "", "name": "Side"}]}
+    out, used, problems = F.number_zones(data, {"lawn"}, 2)
+    assert [z["key"] for z in out["zones"]] == ["lawn", "zone_3", "zone_4"] and used == 4 and not problems
+    assert data["zones"][1] == {"name": "Back"}                                # a copy
+    renamed = {"zones": [{"key": "front", "name": "Lawn"}]}
+    _, _, problems = F.number_zones(renamed, {"lawn"}, 0)
+    assert [(p.path, p.code) for p in problems] == [("zones.front.key", "key_given")]
+    out, used, problems = F.number_zones(renamed, None, 0)                    # a new entry: kept
+    assert out == renamed and used == 0 and not problems
+    assert F.number_zones({"zones": [{"key": "zone_7"}]}, None, 0)[1] == 7          # a kept number counts
+
+
+def test_two_zones_with_one_name_are_refused():
+    data = copy.deepcopy(GENERIC)
+    data["zones"][1]["name"] = " lawn"
+    assert [(p.path, p.code) for p in F.check(data, None)] == [("zones.verge.name", "duplicate_name")]

@@ -222,7 +222,7 @@ zones:
 
 ### F-225 Every setting can be changed after adding the integration (decided, D-60)
 - **Want:** I want to change, add and remove any setting or input after the integration is set up, without deleting and re-adding it.
-- **Status:** Decided 2026-12-20 (D-60). Released in 2026.12.1 but for the zone keys, which are not built.
+- **Status:** Decided 2026-12-20 (D-60). Released in 2026.12.1 but for the zone keys, built 2026-12-20, not released.
 - **Decided (D-60):** on zone keys, "B" (a key change is refused in the YAML editor too), and "lets call the internal key by zone number or something like that, then the key needs a zone name".
 - **Today (2026.12.0):**
   - **Configure** (the options flow) opens the same three steps, prefilled with every setting, those left at their defaults included. Saving reloads the integration. So every setting can already be edited after creation.
@@ -238,7 +238,18 @@ zones:
   - **Rejected (D-60):** asking whether a renamed key is the same zone (the proposal).
   - When a zone is removed, then its stored state is dropped after saving, and its entities are removed (as today for the zone's inputs).
 - **Size (estimate):** about 50 lines; 6 tests (clear an optional input, keys by number, a zone without a name refused, a key change refused in YAML, remove a zone, add a zone).
-- **Built in part (released in 2026.12.1):** a cleared optional input is removed (`ha/test_forms.py::test_a_cleared_optional_input_is_removed`); the forms don't edit a zone's key, so a rename can't happen there (the YAML step still can); a removed zone's inputs go with it, and its stored state is dropped when the settings load (`core/state.without_removed_zones`, a `zone_removed` step in the trace; `core/test_state.py::test_a_zone_removed_from_the_settings_is_dropped_from_the_state`). Not built: the zone keys (D-60): keys by number, a required name, a key change refused in the YAML step.
+- **Built in part (released in 2026.12.1):** a cleared optional input is removed (`ha/test_forms.py::test_a_cleared_optional_input_is_removed`); the forms don't edit a zone's key, so a rename can't happen there (the YAML step still can); a removed zone's inputs go with it, and its stored state is dropped when the settings load (`core/state.without_removed_zones`, a `zone_removed` step in the trace; `core/test_state.py::test_a_zone_removed_from_the_settings_is_dropped_from_the_state`). **Built, not released (the zone keys, D-60):**
+  - A new zone's key is `zone_<n>`, the next number; the forms never show or ask for a key, and the zone list shows names. `core/fields.next_zone_key`, `number_zones`.
+  - The YAML step refuses a key that isn't one of the zones there, with the reason (to rename, remove the zone and add it again); a zone pasted without a key gets the next number.
+  - Every zone needs a name, and no two zones may share one (case and spaces ignored): the names are what tell zones apart now.
+  - A zone's entity ids are made from its name when it is first added (`switch.sprink_o_matic_zone_paused_back` for "Back"), so they stay readable; renaming the zone later keeps them, as Home Assistant does.
+  - **Writer's defaults:**
+    - A removed zone's number is never given again, so a new zone never takes its stored history. The highest number given is stored beside the settings (`zones_numbered` in the entry's options), and a number already in the settings counts too.
+    - On a new entry, keys in pasted settings or in the defaults file are kept as written (settings copied from another install; there is no history to keep apart); zones without one are numbered. Installs from before keep their keys (no migration, D-59).
+    - The YAML step still shows the keys: it is the stored settings, and the keys say which zone is which. Changing one is refused.
+    - A name that gives no id (only symbols) uses the key in the entity ids instead.
+    - The debug view shows a zone's key only for a zone removed since, whose name is gone.
+  - Tests: `core/test_fields.py::test_zone_keys_are_numbered_and_no_number_is_given_twice`, `::test_a_pasted_zone_without_a_key_is_numbered_and_a_new_key_refused`, `::test_two_zones_with_one_name_are_refused`; `ha/test_forms.py::test_zones_are_added_moved_and_removed` (numbered, id from the name, a name used twice refused), `::test_the_yaml_step_refuses_a_changed_key_and_numbers_a_new_zone`, `::test_a_removed_zones_number_is_not_given_again`, `::test_a_zone_needs_a_name`, `::test_the_zone_list_shows_names_not_keys`, `::test_every_setting_has_a_form_field`.
 
 ### F-226 Every setting has a form field (decided, D-42)
 - **Want:** I want to set everything through normal form fields, not by writing YAML.

@@ -203,25 +203,23 @@ class _Steps:
     creating: bool = False                 # a new entry: checked group by group, the whole at the inputs
     zone_edit: str | None = None           # the zone being edited (None: a new one)
     hidden: frozenset[str] = frozenset()   # settings the form mustn't write (the run maximum's update step)
+    zones_numbered: int = 0                # F-225: the highest zone number given (never given again)
     site_warned: dict | None = None
 
     # --- the group forms ---
 
     async def _group(self, group: str, user_input: dict | None, zone: str | None = None) -> ConfigFlowResult:
         step = "zone_settings" if group == "zones" else group
-        specs = tuple(f for f in F.in_group(group)
-                      if f.path not in self.hidden and not (group == "zones" and zone and f.name == "key"))
+        specs = tuple(f for f in F.in_group(group)              # a zone's key: given by number, never shown
+                      if f.path not in self.hidden and not (group == "zones" and f.name == "key"))
         errors: dict[str, str] = {}
         error = ""
         if user_input is not None:
             data = F.copy(self.settings)
             new = zone is None and group == "zones"
             if new:
-                key = str(user_input.get("key") or "").strip()
-                if key in {z.get("key") for z in data.get("zones") or []}:
-                    errors["key"] = "duplicate_key"
-                data.setdefault("zones", []).append({"key": key})
-                zone = key
+                zone, numbered = F.next_zone_key(data.get("zones") or [], self.zones_numbered)
+                data.setdefault("zones", []).append({"key": zone})
             for edge in F.EDGES:                     # a window edge is saved whole, as the form shows it
                 if any(F.edge_of(f.path) == edge for f in specs):
                     F.replace_edge(data, edge)
@@ -244,6 +242,8 @@ class _Steps:
                 errors["base"] = "site_far"
             if not errors:
                 self.settings = data
+                if new:
+                    self.zones_numbered = numbered
                 return await (self._zone_saved(zone) if group == "zones" else self._next())
             if new:
                 zone = None
@@ -309,7 +309,8 @@ class _Steps:
 
     async def async_step_zones(self, user_input: dict | None = None) -> ConfigFlowResult:
         """Pick a zone, and edit, remove or move it up; or add one."""
-        keys = [z["key"] for z in self.settings.get("zones") or []]
+        zones = self.settings.get("zones") or []
+        keys = [z["key"] for z in zones]
         errors, error = {}, ""
         if user_input is not None:
             action, key = user_input["action"], user_input.get("zone")
@@ -338,8 +339,10 @@ class _Steps:
                     self.entities.get("zones", {}).pop(key, None)
                     return await self._next()
         schema = vol.Schema({
-            vol.Optional("zone", description={"suggested_value": keys[0]} if keys else None):
-                selector.SelectSelector(selector.SelectSelectorConfig(options=keys or [NONE])),
+            vol.Optional("zone", description={"suggested_value": keys[0]} if keys else None):   # shown by name
+                selector.SelectSelector(selector.SelectSelectorConfig(options=[
+                    selector.SelectOptionDict(value=z["key"], label=str(z.get("name") or z["key"])) for z in zones]
+                    or [NONE])),
             vol.Required("action", default="edit"): selector.SelectSelector(selector.SelectSelectorConfig(
                 options=["edit", "add", "up", "remove"], translation_key="zone_action")),
         })
@@ -358,16 +361,21 @@ class _Steps:
         errors: dict[str, str] = {}
         placeholders = {"error": ""}
         if user_input is not None:
-            keys = {z.get("key") for z in user_input["settings"].get("zones") or []}
-            if gone := sorted(self._tonight() - keys):
+            known = None if self.creating else {z.get("key") for z in self.settings.get("zones") or []}
+            pasted, numbered, refused = F.number_zones(user_input["settings"], known, self.zones_numbered)
+            keys = {z.get("key") for z in pasted.get("zones") or [] if isinstance(z, dict)}
+            if refused:                                         # F-225: a key isn't changed here either
+                errors["settings"] = "invalid_settings"
+                placeholders["error"] = _say(refused)
+            elif gone := sorted(self._tonight() - keys):
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = f"zones {', '.join(gone)}: tonight's night still needs them; remove after it"
-            elif problems := F.check(user_input["settings"], home_site(self.hass)) or \
-                    window_problems(self.hass, upgrade(user_input["settings"])):
+            elif problems := F.check(pasted, home_site(self.hass)) or \
+                    window_problems(self.hass, upgrade(pasted)):
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = _say(problems)
             else:
-                self.settings = upgrade(user_input["settings"])
+                self.settings, self.zones_numbered = upgrade(pasted), numbered
                 self.zone_keys = [z["key"] for z in self.settings["zones"]]
                 self.forms = False                                  # today's route: inputs, every zone, saved
                 return await self.async_step_inputs()
@@ -429,6 +437,10 @@ class _Steps:
         return self.async_show_form(step_id="zone", data_schema=_schema(input_table.ZONE, shown), errors=errors,
                                     description_placeholders={"zone": name})
 
+    def _numbered(self) -> dict:
+        """Stored beside the settings once a zone was numbered (F-225), so no number is given twice."""
+        return {"zones_numbered": self.zones_numbered} if self.zones_numbered else {}
+
     def _tonight(self) -> set[str]:
         """The zones tonight's night still needs (owes, or runs a pass of): not to be removed until it ends."""
         return set()
@@ -455,6 +467,7 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict | None = None) -> ConfigFlowResult:
         defaults = await async_read_defaults(self.hass)
         self.settings = upgrade(defaults.get("settings", {}))          # a file from an older version too
+        self.settings, self.zones_numbered, _ = F.number_zones(self.settings, None, 0)   # keyless: numbered
         self.entities = defaults.get("entities", {})
         return self.async_show_menu(step_id="user", menu_options=["forms", "settings"])
 
@@ -486,7 +499,8 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
 
     def _finish(self) -> ConfigFlowResult:
         return self.async_create_entry(title=NAME, data={},
-                                       options={"settings": F.minimal(self.settings), "entities": self.entities})
+                                       options={"settings": F.minimal(self.settings), "entities": self.entities,
+                                                **self._numbered()})
 
     @staticmethod
     @callback
@@ -513,6 +527,8 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
             del self.settings["waits"]["block_max_min"]     # not the form's to write: the update step's
             self.hidden = frozenset({"waits.block_max_min"})
         self.entities = json.loads(json.dumps(self.config_entry.options.get("entities", {})))
+        self.zones_numbered = F.highest_zone(self.settings.get("zones") or [],
+                                             self.config_entry.options.get("zones_numbered", 0))
         self.zone_keys = []
         return await self._next()
 
@@ -546,7 +562,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         settings = F.minimal(self.settings)                 # only what differs from the defaults
         if self.hid_block_max and "block_max_min" not in waits:
             settings.setdefault("waits", {})               # the update step still to write it
-        return self.async_create_entry(data={"settings": settings, "entities": self.entities})
+        return self.async_create_entry(data={"settings": settings, "entities": self.entities, **self._numbered()})
 
 
 def _block_max_pending(entry: ConfigEntry) -> bool:

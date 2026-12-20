@@ -6,7 +6,7 @@ import pathlib
 import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sprink_o_matic.const import DOMAIN
@@ -66,7 +66,8 @@ async def test_every_setting_has_a_form_field(hass: HomeAssistant, options):
     r = await _open(hass, entry, "zones")
     r = await _go(hass, r, {"action": "add"})
     seen |= {k.schema for k in r["data_schema"].schema}
-    assert seen == {f.key for f in F.FIELDS}
+    assert "key" not in seen                                 # F-225: not asked for a new zone either
+    assert seen == {f.key for f in F.FIELDS if f.path != "zones.*.key"}
 
 
 async def test_a_group_form_saves_and_comes_back_to_the_menu(hass: HomeAssistant, options):
@@ -167,21 +168,23 @@ async def test_zones_are_added_moved_and_removed(hass: HomeAssistant, options):
     entry = await _setup(hass, options)
     r = await _open(hass, entry, "zones")
     r = await _go(hass, r, {"action": "add"})
-    r = await _go(hass, r, {"key": "lawn", "name": "Twice", "valve": 3, "area_m2": 50})
-    assert r["errors"] == {"key": "duplicate_key"}
-    r = await _go(hass, r, {"key": "back", "name": "Back", "valve": 3, "area_m2": 50, "estimate_lpm": 20})
+    r = await _go(hass, r, {"name": "lawn ", "valve": 3, "area_m2": 50, "estimate_lpm": 20})
+    assert r["errors"] == {"name": "duplicate_name"}                  # names tell zones apart (F-225)
+    r = await _go(hass, r, {"name": "Back", "valve": 3, "area_m2": 50, "estimate_lpm": 20})
     assert r["step_id"] == "zone" and r["description_placeholders"] == {"zone": "Back"}
     r = await _go(hass, r, {"valve": "switch.valve_3"})
     assert r["type"] is FlowResultType.MENU
     r = await _go(hass, r, {"next_step_id": "zones"})
-    r = await _go(hass, r, {"zone": "back", "action": "up"})
+    r = await _go(hass, r, {"zone": "zone_1", "action": "up"})               # numbered, shown by name
     r = await _go(hass, r, {"next_step_id": "zones"})
     r = await _go(hass, r, {"zone": "verge", "action": "remove"})
     await _save(hass, r)
     entry = hass.config_entries.async_get_entry(entry.entry_id)
-    assert [z["key"] for z in entry.options["settings"]["zones"]] == ["lawn", "back"]
-    assert set(entry.options["entities"]["zones"]) == {"lawn", "back"}
-    assert [z.key for z in entry.runtime_data.settings.zones] == ["lawn", "back"]
+    assert [z["key"] for z in entry.options["settings"]["zones"]] == ["lawn", "zone_1"]
+    assert set(entry.options["entities"]["zones"]) == {"lawn", "zone_1"}
+    assert [z.key for z in entry.runtime_data.settings.zones] == ["lawn", "zone_1"]
+    assert entry.options["zones_numbered"] == 1
+    assert hass.states.get("switch.sprink_o_matic_zone_paused_back") is not None   # the id from the name
 
 
 async def test_the_last_zone_cant_be_removed(hass: HomeAssistant, options):
@@ -231,7 +234,7 @@ async def test_a_new_entry_by_forms(hass: HomeAssistant, options):
         assert r["step_id"] == step
         r = await go({})                                           # all defaults
     assert r["step_id"] == "zone_settings"
-    r = await go({"key": "lawn", "name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25})
+    r = await go({"name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25})
     assert r["step_id"] == "zone"
     r = await go(ENTITIES["zones"]["lawn"])
     assert r["type"] is FlowResultType.MENU and r["step_id"] == "more_zones"
@@ -240,7 +243,7 @@ async def test_a_new_entry_by_forms(hass: HomeAssistant, options):
     await hass.async_block_till_done()
     assert r["type"] is FlowResultType.CREATE_ENTRY
     stored = r["options"]["settings"]
-    assert "site" not in stored and stored["tariff"]["flat"] == [] and stored["zones"][0]["key"] == "lawn"
+    assert "site" not in stored and stored["tariff"]["flat"] == [] and stored["zones"][0]["key"] == "zone_1"
     rt = hass.config_entries.async_get_entry(r["result"].entry_id).runtime_data
     assert rt.settings.site.latitude == hass.config.latitude and rt.settings.waits.gust_kmh == 25
 
@@ -257,13 +260,13 @@ def test_every_field_has_a_label_and_help_saying_whether_it_is_required(path):
     required, optional = ("Required", "Optional") if "/es" not in path else ("Obligatorio", "Opcional")
     for section in ("config", "options"):
         steps = d[section]["step"]
-        for f in F.FIELDS:
+        for f in (f for f in F.FIELDS if f.path != "zones.*.key"):             # a key: never shown (F-225)
             step = steps["zone_settings" if f.group == "zones" else f.group]
             assert step["data"][f.key], (section, f.key)
             help_ = step["data_description"][f.key]
             assert help_.startswith(required if f.required else optional), (path, f.key)
             assert f.required or ";" in help_ or "default" in help_ or "defecto" in help_   # what empty means
-        assert set(steps["zone_settings"]["data"]) == {f.key for f in F.FIELDS if f.per_zone}
+        assert set(steps["zone_settings"]["data"]) == {f.key for f in F.FIELDS if f.per_zone and f.name != "key"}
 
 
 def test_strings_and_english_agree():
@@ -440,3 +443,67 @@ async def test_the_safety_message_is_set_checked_and_cleared_in_the_inputs_step(
     r = await _go(hass, r, flat)
     await _save(hass, r)
     assert "notify" not in hass.config_entries.async_get_entry(entry.entry_id).options["entities"]
+
+
+# ---- F-225: zone keys by number ----
+
+async def _yaml(hass, entry):
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await _go(hass, r, {"next_step_id": "settings"})
+    return r, next(iter(r["data_schema"].schema)).default()
+
+
+async def test_the_yaml_step_refuses_a_changed_key_and_numbers_a_new_zone(hass: HomeAssistant, options):
+    """D-60 "B": a key isn't changed in the YAML either; to rename, remove the zone and add it again. A zone
+    pasted without a key gets the next number."""
+    entry = await _setup(hass, options)
+    r, shown_ = await _yaml(hass, entry)
+    renamed = F.copy(shown_)
+    renamed["zones"][1]["key"] = "front"
+    r = await _go(hass, r, {"settings": renamed})
+    assert r["errors"] == {"settings": "invalid_settings"}
+    assert "zones.front.key: zone key front isn't one of the zones there" in r["description_placeholders"]["error"]
+    added = F.copy(shown_)
+    added["zones"].append({"name": "Back", "valve": 3, "area_m2": 50, "estimate_lpm": 20})
+    r = await _go(hass, r, {"settings": added})
+    r = await _go(hass, r, {k: v for k, v in ENTITIES.items() if k != "zones"})
+    for z in ("lawn", "verge"):
+        r = await _go(hass, r, ENTITIES["zones"][z])
+    r = await _go(hass, r, {"valve": "switch.valve_3"})
+    await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert [z["key"] for z in entry.options["settings"]["zones"]] == ["lawn", "verge", "zone_1"]
+    assert entry.options["zones_numbered"] == 1
+
+
+async def test_a_removed_zones_number_is_not_given_again(hass: HomeAssistant, options):
+    """Writer's default: numbers only grow, so a new zone never takes a removed one's stored history."""
+    options["settings"]["zones"][1]["key"] = "zone_2"
+    options["entities"]["zones"]["zone_2"] = options["entities"]["zones"].pop("verge")
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "zone_2", "action": "remove"})
+    await _save(hass, r)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"action": "add"})
+    r = await _go(hass, r, {"name": "Verge", "valve": 2, "area_m2": 200, "estimate_lpm": 25})
+    r = await _go(hass, r, {"valve": "switch.valve_2"})
+    await _save(hass, r)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert [z["key"] for z in entry.options["settings"]["zones"]] == ["lawn", "zone_3"]
+
+
+async def test_a_zone_needs_a_name(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"action": "add"})
+    with pytest.raises(InvalidData):                                # required in the form's schema
+        await _go(hass, r, {"valve": 3, "area_m2": 50, "estimate_lpm": 20})
+
+
+async def test_the_zone_list_shows_names_not_keys(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    sel = r["data_schema"].schema["zone"].config["options"]
+    assert sel == [{"value": "lawn", "label": "Lawn"}, {"value": "verge", "label": "Verge"}]

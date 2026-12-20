@@ -169,6 +169,8 @@ EN: dict[str, str] = {
     "problem.probe_points_order": "the soaked reading must be above the dry one",
     "problem.duplicate_key": "another zone has this key",
     "problem.no_zones": "at least one zone is needed",
+    "problem.duplicate_name": "another zone has this name",
+    "problem.key_given": "a zone's key is given by number: leave it out for a new zone",
     "sim.note.rain_in_hour": ("Nights with rain in their window: {nights}. There the replay takes each hour's rain "
         "as a steady rate and the raining flag as on whenever it rained; the real rule reads the flag and the "
         "last minutes' rain, so it may have decided otherwise."),
