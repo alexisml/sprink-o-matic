@@ -131,3 +131,11 @@ test("a step says its outcome to a screen reader, not by its mark alone", async 
   const first = page.locator("sprink-o-matic-debug .step summary").first();
   await expect(first).toContainText(`${debug.tonight.trace.inputs[0].outcome}:`);
 });
+
+test("the debug view is read again in the user's new language", async ({page}) => {
+  const {asked} = await debugPage(page, "en");
+  await page.evaluate(() => { (document.querySelector("sprink-o-matic-panel") as any).shadowRoot
+    .querySelector("sprink-o-matic-debug").language = "es"; });
+  await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/debug")
+    .map((m: any) => m.language)).toEqual(["en", "es"]);
+});
