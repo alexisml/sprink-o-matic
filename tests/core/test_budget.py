@@ -58,14 +58,16 @@ def test_one_pool_for_every_zone(settings):
     assert late.allowance_l == pytest.approx(_money(settings).allowance_l)
 
 
-def test_old_shares_are_dropped_when_the_settings_are_read():
+@pytest.mark.parametrize("key", ["share", "share_extreme"])
+def test_old_shares_are_refused_like_any_unknown_key(key):
+    """No migration for design E (the owner, 2026-12-20): an old share is an unknown key."""
     from sprink_o_matic.core.model import Settings
 
     from tests.conftest import GENERIC
 
-    old = {**GENERIC, "zones": [{**z, "share": 0.6, "share_extreme": 0.75} for z in GENERIC["zones"]]}
-    s = Settings.from_dict(old)
-    assert all(z.weight == 1 for z in s.zones)
+    old = {**GENERIC, "zones": [{**z, key: 0.5} for z in GENERIC["zones"]]}
+    with pytest.raises(ValueError, match=key):
+        Settings.from_dict(old)
 
 
 def test_twelve_months_can_be_the_limit(settings):

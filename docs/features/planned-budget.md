@@ -26,7 +26,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **In litres (D-58, Q-48):** the even night, the catch-up room and tonight's limit are litres. Minutes are only a reference, shown beside the litres wherever that makes sense, at the zones' mean flow weighted by the weights.
 - **The absolute maximum (D-58, revises D-28's empty ceiling):**
   - **Mandatory** per watering night, in litres: it guards against a bug in the rules. Per zone per night: optional, empty by default. Whichever binds first wins.
-  - **Default:** filled in once, at setup or when an install is updated to it: every zone's maximum dose × its area, summed, × 1.2. Stored as a number, never recalculated.
+  - **Default:** filled in once, when it is missing (a new entry; no update case, D-59): every zone's maximum dose × its area, summed, × 1.2. Stored as a number, never recalculated.
   - **Warnings,** in the form and as a repair: under the sum of the zones' minimum doses; under the largest zone's minimum dose; more than the window can deliver. Each can be dismissed, and stays dismissed.
   - **Reached:** a night that reaches it shows an error (a repair and an alert), which can be dismissed.
 - **Settings (built):** `night.max_l` (mandatory, default as above), per zone `max_night_l` none, `night.catch_up_factor` 1.2 and `night.catch_up_max_min` 20 (decided defaults; the minutes are turned into litres at the weighted mean flow). All in the Budget form.
@@ -188,8 +188,8 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - The weights (F-201) count only when there isn't enough.
 - **Status:** Decided 2026-12-17 (D-27). Built, not released.
 - **Replaces:** F-062. The last-week rule and the extreme shares go with it. Pacing (F-064), as the `pacing` option of `budget.spread` (D-39), is then based on the pool, and F-067's advice is rewritten for weights (D-58).
-- **Migration (built):** the `share` and `share_extreme` settings are dropped from stored settings when the entry is loaded, as other renamed settings are.
-- **Tests:** `core/test_budget.py` (the pool and the upgrade).
+- **No migration (D-59, the owner):** existing installations don't matter. Stored settings with `share` or `share_extreme` are refused like any unknown key.
+- **Tests:** `core/test_budget.py` (the pool; `::test_old_shares_are_refused_like_any_unknown_key`).
 
 ### F-203 Join rule (decided, D-33, D-50)
 - **Status:** Built, not released (design E, 2026-12-20).

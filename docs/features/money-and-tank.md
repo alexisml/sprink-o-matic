@@ -43,7 +43,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - A paused zone's share goes to the others.
   - A share not used tonight stays the zone's own.
   - In the last 7 days of the month, the first zone may use what the others left.
-- **Status:** Shipped ≤ 0.3.0. **Removed, not released** (D-27, F-202): one money pool for all zones. The settings `share` and `share_extreme` are dropped from stored settings on load; the rules, attributes and tests below are gone from the code.
+- **Status:** Shipped ≤ 0.3.0. **Removed, not released** (D-27, F-202): one money pool for all zones. Stored settings with `share` or `share_extreme` are refused like any unknown key: no migration (D-59); the rules, attributes and tests below are gone from the code.
 - **Settings:** per zone `share` 0.5, `share_extreme` none
 - **Shows in:** `budget_left` attributes `shares`, `zone_litres`; trace `distribution`, `split`
 - **Tests:**

@@ -310,7 +310,6 @@ class Window:
 
 
 OLD_WINDOW_KEYS = ("latest_end", "before_sunrise_min")
-OLD_ZONE_KEYS = ("share", "share_extreme")      # one money pool since design E (F-202): dropped when read
 
 
 def upgrade(data: dict) -> dict:
@@ -318,12 +317,9 @@ def upgrade(data: dict) -> dict:
     - a window edge given as "HH:MM" is short for {at: "HH:MM"};
     - the window of 2026.12.0 (`start` a clock time, `latest_end`, `before_sunrise_min`) becomes
       start {at: start} and end {sun: sunrise, offset_min: -before_sunrise_min, latest: latest_end},
-      the same window (F-220's migration, done when the settings are read);
-    - a zone's money shares (`share`, `share_extreme`) are dropped: one pool since design E (F-202)."""
-    zones = data.get("zones")
-    if isinstance(zones, list) and any(isinstance(z, dict) and set(z) & set(OLD_ZONE_KEYS) for z in zones):
-        data = {**data, "zones": [{k: v for k, v in z.items() if k not in OLD_ZONE_KEYS}
-                                  if isinstance(z, dict) else z for z in zones]}
+      the same window (F-220's migration, done when the settings are read).
+    Design E's settings get no migration (the owner, 2026-12-20): a zone's old `share` or `share_extreme`
+    is refused like any unknown key."""
     window = data.get("window")
     if not isinstance(window, dict):
         return data

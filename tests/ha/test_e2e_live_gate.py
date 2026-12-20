@@ -327,7 +327,7 @@ async def test_ours_is_closed_by_the_valve_we_opened_after_the_zone_changes(hass
         zones["lawn"] = {**zones["lawn"], "valve": "switch.valve_9"}
     else:
         del zones["lawn"]
-        settings = {**settings, "zones": [{**z, "share": 1.0, "share_extreme": 1.0, "watch_extreme": True}
+        settings = {**settings, "zones": [{**z, "watch_extreme": True}
                                           for z in settings["zones"] if z["key"] != "lawn"]}
     world.set("switch.valve_9", "off")
     hass.config_entries.async_update_entry(world.entry, options={
