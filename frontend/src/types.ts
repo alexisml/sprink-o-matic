@@ -78,7 +78,7 @@ export interface Zone {
   valve: string | null;
   valve_open: boolean;
   watering: {until: string; dry_run: boolean} | null;
-  last_watering: {at: string; minutes: number; litres: number; estimated: boolean} | null;
+  last_watering: {at: string; minutes: number; litres: number | null; estimated: boolean} | null;
   tonight: {why: string; says: string; start: string | null; end: string | null; minutes: number; litres: number;
             owed_l: number | null} | null;
   probes: Probes | null;
@@ -128,10 +128,10 @@ export interface LastNight {
 export interface Money {
   month: string;
   spent: string;
-  cap: string;
-  left: string;
+  cap: string | null;            // none in yolo: money is no limit
+  left: string | null;
   days_left: number;
-  fraction: number;
+  fraction: number | null;
   spent_12: string;
   year: string;
   fraction_12: number;
@@ -176,6 +176,8 @@ export interface Hass {
   connection: {
     subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>):
       Promise<() => Promise<void> | void>;
+    addEventListener?(event: "ready" | "disconnected", listener: () => void): void;
+    removeEventListener?(event: "ready" | "disconnected", listener: () => void): void;
   };
   callWS<T>(message: Record<string, unknown>): Promise<T>;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;

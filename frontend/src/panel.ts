@@ -5,7 +5,7 @@
 // its own page (D-57). Home Assistant's look: its theme's colours, its cards, light and dark.
 
 import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
-import {customElement, property, state} from "lit/decorators.js";
+import {property, state} from "lit/decorators.js";
 
 import {day, number, say, share, time, when, type Words} from "./format";
 import {PANEL_VERSION, type Action, type Choice, type ForceChoice, type Hass, type Picker, type View, type Zone}
@@ -22,7 +22,6 @@ type Page =
 const AMOUNT_WAIT_MS = 600;       // the figures for an amount are asked once typing stops: each reads the forecast
 const RETRY_MS = 15_000;          // a subscription refused (nothing loaded yet) is tried again
 
-@customElement("sprink-o-matic-panel")
 export class SprinkOMaticPanel extends LitElement {
   @property({attribute: false}) hass?: Hass;
   @property({type: Boolean}) narrow = false;
@@ -36,6 +35,7 @@ export class SprinkOMaticPanel extends LitElement {
   @state() private busy = false;
   @state() private amount = "";
   @state() private asked: ForceChoice | null = null;       // the chosen choice's figures for the amount typed
+  @state() private lost = false;                           // the websocket to Home Assistant is down
 
   private language = "";
   private unsubscribe?: () => Promise<void> | void;
@@ -43,27 +43,58 @@ export class SprinkOMaticPanel extends LitElement {
   private amountTimer?: number;
   private amountAsk = 0;
   private run = 0;
+  private connection?: Hass["connection"];
+  private opener: HTMLElement | null = null;               // what had the focus before a dialog opened
+  private readonly onReady = () => { this.lost = false; this.stop(); void this.start(); };
+  private readonly onDisconnected = () => { this.lost = true; };
+  private readonly onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    if (this.asking) this.answer(false);
+    else if (this.picking) this.picking = null;
+  };
 
   // ---- life cycle --------------------------------------------------------------------------------------
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.removeEventListener("keydown", this.onKey);
+    this.watch(undefined);
     this.stop();
   }
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.addEventListener("keydown", this.onKey);
+    if (this.hass) this.watch(this.hass.connection);
     if (this.hass && this.language && !this.unsubscribe) void this.start();    // back after being taken off
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("hass") && this.hass) {
+      if (this.isConnected) this.watch(this.hass.connection);
       const language = this.hass.locale?.language ?? this.hass.language ?? "en";
       if (language !== this.language) {
         this.language = language;
         this.stop();
         void this.start();
       }
+    }
+  }
+
+  /** Home Assistant's socket resubscribes by itself after a reconnect, but drops a subscription the server
+   * refuses (Sprink-O-Matic not set up yet after a restart): so the page starts again on "ready" itself. */
+  private watch(connection: Hass["connection"] | undefined): void {
+    if (connection === this.connection) return;
+    this.connection?.removeEventListener?.("ready", this.onReady);
+    this.connection?.removeEventListener?.("disconnected", this.onDisconnected);
+    this.connection = connection;
+    connection?.addEventListener?.("ready", this.onReady);
+    connection?.addEventListener?.("disconnected", this.onDisconnected);
+  }
+
+  protected updated(changed: PropertyValues): void {
+    if ((changed.has("asking") && this.asking) || (changed.has("picking") && this.picking)) {
+      this.renderRoot.querySelector<HTMLElement>(".dialog button")?.focus();
     }
   }
 
@@ -87,6 +118,7 @@ export class SprinkOMaticPanel extends LitElement {
         return;
       }
       this.unsubscribe = unsubscribe;
+      this.error = null;
     } catch (err) {
       if (run !== this.run) return;
       this.view = {version: PANEL_VERSION, loaded: false};
@@ -97,6 +129,7 @@ export class SprinkOMaticPanel extends LitElement {
 
   private stop(): void {
     this.run++;
+    this.forget();
     if (this.retry) window.clearTimeout(this.retry);
     this.retry = undefined;
     const unsubscribe = this.unsubscribe;
@@ -123,8 +156,9 @@ export class SprinkOMaticPanel extends LitElement {
       if (choice) this.go({name: "choice", key: choice.key});
       return;
     }
-    if (action.asks === "question" && action.confirm) {
-      this.asking = {text: action.confirm, action};
+    if (action.asks === "question") {                  // every press but skip and pause asks first (D-57)
+      this.open();
+      this.asking = {text: action.confirm ?? this.t("ask", {label: action.label}), action};
       return;
     }
     void this.call(action);
@@ -147,18 +181,42 @@ export class SprinkOMaticPanel extends LitElement {
   private answer(yes: boolean): void {
     const asking = this.asking;
     this.asking = null;
+    this.close();
     if (yes && asking) void this.call(asking.action);
   }
 
   private pick(choice: Choice): void {
     this.picking = null;
+    this.close();
     if (!choice.current) this.press(choice.action);
+  }
+
+  /** A dialog takes the focus, and gives it back to what had it when it closes. */
+  private open(): void {
+    if (!this.asking && !this.picking) {
+      this.opener = (this.renderRoot as ShadowRoot).activeElement as HTMLElement | null;
+    }
+  }
+
+  private close(): void {
+    const opener = this.opener;
+    this.opener = null;
+    if (opener && !this.asking && !this.picking) void this.updateComplete.then(() => opener.focus?.());
+  }
+
+  private choose(title: string, picker: Picker): void {
+    this.open();
+    this.picking = {title, picker};
+  }
+
+  private dismiss(): void {
+    this.picking = null;
+    this.close();
   }
 
   private go(page: Page): void {
     this.page = page;
-    this.amount = "";
-    this.asked = null;
+    this.forget();
     this.error = null;
     this.renderRoot.querySelector("main")?.scrollTo?.(0, 0);
   }
@@ -167,22 +225,35 @@ export class SprinkOMaticPanel extends LitElement {
     this.dispatchEvent(new Event("hass-toggle-menu", {bubbles: true, composed: true}));
   }
 
+  /** No amount typed, and no answer for one still to come. */
+  private forget(): void {
+    window.clearTimeout(this.amountTimer);
+    this.amountAsk++;
+    this.amount = "";
+    this.asked = null;
+  }
+
+  /** The amount typed, in mm: null when none is; NaN when it is not one the choice takes. */
+  private typedMm(choice: ForceChoice): number | null {
+    if (!this.amount.trim()) return null;
+    const mm = Number(this.amount.replace(",", "."));
+    const limits = choice.amount;
+    return limits && Number.isFinite(mm) && mm >= limits.min && mm <= limits.max ? mm : NaN;
+  }
+
   /** Force full with an amount: its figures, asked once typing has stopped (F-233). */
   private typed(choice: ForceChoice, value: string): void {
     this.amount = value;
     window.clearTimeout(this.amountTimer);
-    const mm = Number(value.replace(",", "."));
-    const limits = choice.amount;
-    if (!value.trim() || !limits || !Number.isFinite(mm) || mm < limits.min || mm > limits.max) {
-      this.asked = null;
-      return;
-    }
     const ask = ++this.amountAsk;
+    this.asked = null;                                    // the figures shown are for no amount, or for this one
+    const mm = this.typedMm(choice);
+    if (mm === null || Number.isNaN(mm)) return;
     this.amountTimer = window.setTimeout(async () => {
       try {
         const got = await this.hass!.callWS<ForceChoice>(
           {type: "sprink_o_matic/force_figures", when: choice.when, amount_mm: mm, language: this.language});
-        if (ask === this.amountAsk) this.asked = got;
+        if (ask === this.amountAsk && got.key === choice.key) this.asked = got;
       } catch (err) {
         if (ask === this.amountAsk) this.error = this.reason(err);
       }
@@ -200,11 +271,12 @@ export class SprinkOMaticPanel extends LitElement {
         ${sub
           ? html`<button class="icon" @click=${() => this.go(this.page.name === "choice" ? {name: "force"} : {name: "home"})}
               aria-label=${this.t("back")}>${arrow}</button>`
-          : this.narrow ? html`<button class="icon" @click=${this.menu} aria-label="Menu">${burger}</button>` : nothing}
+          : this.narrow ? html`<button class="icon" @click=${this.menu} aria-label=${this.t("menu")}>${burger}</button>` : nothing}
         <h1>${title}</h1>
         ${v?.loaded && v.mode ? this.modeChip(v.mode) : nothing}
       </header>
       <main>
+        ${this.lost ? html`<div class="banner" role="status">${this.t("lost")}</div>` : nothing}
         ${this.error ? html`<div class="banner error" role="alert">
             <span>${this.error}</span>
             <button class="text" @click=${() => { this.error = null; }}>${this.t("close")}</button></div>` : nothing}
@@ -232,7 +304,7 @@ export class SprinkOMaticPanel extends LitElement {
   private modeChip(mode: Picker): TemplateResult {
     const can = !!mode.choices?.length;
     return html`<button class="chip" ?disabled=${!can} aria-label="${this.t("mode")}: ${mode.label}"
-      @click=${() => { if (can) this.picking = {title: this.t("mode"), picker: mode}; }}>
+      @click=${() => { if (can) this.choose(this.t("mode"), mode); }}>
       ${mode.label}${can ? html` ${caret}` : nothing}</button>`;
   }
 
@@ -253,7 +325,8 @@ export class SprinkOMaticPanel extends LitElement {
       <nav class="card links" aria-label=${this.t("more")}>
         <button class="link" @click=${() => this.go({name: "last_night"})}>${this.t("last_night")} ${chevron}</button>
         ${v.money ? html`<button class="link" @click=${() => this.go({name: "money"})}>
-            ${this.t("money")}<span class="quiet">${v.money.spent} / ${v.money.cap}</span>${chevron}</button>` : nothing}
+            ${this.t("money")}<span class="quiet">${v.money.cap === null ? v.money.spent
+              : `${v.money.spent} / ${v.money.cap}`}</span>${chevron}</button>` : nothing}
         ${v.tank ? html`<button class="link" @click=${() => this.go({name: "tank"})}>
             ${this.t("tank")}<span class="quiet">${number(v.tank.level_l, this.language)} L</span>${chevron}</button>`
           : nothing}
@@ -289,9 +362,11 @@ export class SprinkOMaticPanel extends LitElement {
         <span class="quiet">${dryness}${due ? html` · <span class="due">${this.t("due")}</span>` : nothing}</span></div>
       ${bar(z.fraction, `${z.name}: ${dryness}`)}
       ${marks.length ? html`<p class="marks">${marks.join(" · ")}</p>` : nothing}
-      ${z.last_watering ? html`<p class="quiet small">${this.t("last_watering", {
-          when: when(z.last_watering.at, this.language), minutes: z.last_watering.minutes,
-          litres: number(z.last_watering.litres, this.language)})}${z.last_watering.estimated
+      ${z.last_watering ? html`<p class="quiet small">${z.last_watering.litres === null
+          ? this.t("last_watering_time", {when: when(z.last_watering.at, this.language),
+                                          minutes: z.last_watering.minutes})
+          : this.t("last_watering", {when: when(z.last_watering.at, this.language), minutes: z.last_watering.minutes,
+                                     litres: number(z.last_watering.litres, this.language)})}${z.last_watering.estimated
           ? ` ${this.t("estimated")}` : ""}</p>` : nothing}
       ${z.probes ? html`<details><summary class="quiet small">${this.t("probes", {
             probe: z.probes.probe_mm === null ? "—" : number(z.probes.probe_mm, this.language, 1),
@@ -327,6 +402,10 @@ export class SprinkOMaticPanel extends LitElement {
     if (!base) return this.forcePage();
     const c = this.asked ?? base;
     const fig = c.figures;
+    const mm = this.typedMm(base);
+    // The press waters what the page shows: while an amount typed has no figures yet, or is not one it takes,
+    // there is nothing to press.
+    const waiting = mm !== null && (Number.isNaN(mm) || this.asked?.amount?.mm !== mm);
     return html`
       <h2 class="page">${base.label}</h2>
       ${fig ? html`<section class="card">
@@ -348,7 +427,7 @@ export class SprinkOMaticPanel extends LitElement {
         </section>` : nothing}
       <div class="actions end">
         <button class="text" @click=${() => this.go({name: "force"})}>${this.t("cancel")}</button>
-        ${this.button(c.press, "primary", true)}
+        ${this.button(c.press, "primary", true, waiting)}
       </div>`;
   }
 
@@ -374,9 +453,11 @@ export class SprinkOMaticPanel extends LitElement {
     if (!m) return this.home();
     return html`<h2 class="page">${this.t("money")} · ${m.month}</h2>
       <section class="card">
-        <p class="lead">${this.t("money_spent", {spent: m.spent, cap: m.cap, days: m.days_left})}</p>
-        ${bar(m.fraction, `${m.spent} / ${m.cap}`)}
-        <p>${this.t("money_left", {left: m.left})}</p>
+        ${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
+          ? html`<p class="lead">${this.t("money_spent_open", {spent: m.spent, days: m.days_left})}</p>`
+          : html`<p class="lead">${this.t("money_spent", {spent: m.spent, cap: m.cap, days: m.days_left})}</p>
+              ${bar(m.fraction, `${m.spent} / ${m.cap}`)}`}
+        ${m.left !== null ? html`<p>${this.t("money_left", {left: m.left})}</p>` : nothing}
         ${m.limit ? html`<p class="quiet">${m.limit}</p>` : nothing}
         <p>${this.t("money_year", {spent: m.spent_12, year: m.year})}</p>
         ${bar(m.fraction_12, `${m.spent_12} / ${m.year}`)}
@@ -386,7 +467,7 @@ export class SprinkOMaticPanel extends LitElement {
       <section class="card row">
         <p>${this.t("care")}</p>
         <button class="chip" ?disabled=${!m.care.choices?.length}
-          @click=${() => { if (m.care.choices?.length) this.picking = {title: this.t("care"), picker: m.care}; }}>
+          @click=${() => { if (m.care.choices?.length) this.choose(this.t("care"), m.care); }}>
           ${m.care.label}${m.care.choices?.length ? html` ${caret}` : nothing}</button>
       </section>`;
   }
@@ -399,7 +480,8 @@ export class SprinkOMaticPanel extends LitElement {
         <p class="lead">${this.t("tank_level", {level: number(k.level_l, this.language),
                                                 capacity: number(k.capacity_l, this.language)})}
           ${k.filling ? html`<span class="tag">${this.t("tank_filling")}</span>` : nothing}</p>
-        ${bar(k.fraction, this.t("tank_level", {level: k.level_l, capacity: k.capacity_l}))}
+        ${bar(k.fraction, this.t("tank_level", {level: number(k.level_l, this.language),
+                                                capacity: number(k.capacity_l, this.language)}))}
         <p>${this.t("tank_available", {available: number(k.available_l, this.language),
                                        reserve: number(k.reserve_l, this.language)})}</p>
         ${k.full_at ? html`<p class="quiet">${this.t("tank_full_at", {when: when(k.full_at, this.language)})}</p>` : nothing}
@@ -408,9 +490,9 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   /** A press as a button; a refused one is disabled with its reason beside it, never hidden. */
-  private button(action: Action, kind = "", fromItsPage = false): TemplateResult {
+  private button(action: Action, kind = "", fromItsPage = false, hold = false): TemplateResult {
     return html`<span class="press">
-      <button class=${kind || "outline"} ?disabled=${!!action.refused || this.busy}
+      <button class=${kind || "outline"} ?disabled=${!!action.refused || this.busy || hold}
         @click=${() => this.press(action, fromItsPage)}>${action.label}</button>
       ${action.refused ? html`<span class="refused small">${action.refused}</span>` : nothing}</span>`;
   }
@@ -429,14 +511,14 @@ export class SprinkOMaticPanel extends LitElement {
 
   private picker(): TemplateResult {
     const {title, picker} = this.picking!;
-    return html`<div class="scrim" @click=${() => { this.picking = null; }}>
+    return html`<div class="scrim" @click=${() => this.dismiss()}>
       <div class="dialog" role="dialog" aria-modal="true" aria-label=${title} @click=${(e: Event) => e.stopPropagation()}>
         <h2>${title}</h2>
         ${(picker.choices ?? []).map((c) => html`<button class="option ${c.current ? "current" : ""}"
             ?disabled=${!!c.action.refused} aria-pressed=${c.current ? "true" : "false"}
             @click=${() => this.pick(c)}>${c.action.label}${c.action.refused
               ? html`<span class="refused small">${c.action.refused}</span>` : nothing}</button>`)}
-        <div class="actions end"><button class="text" @click=${() => { this.picking = null; }}>${this.t("cancel")}</button></div>
+        <div class="actions end"><button class="text" @click=${() => this.dismiss()}>${this.t("cancel")}</button></div>
       </div></div>`;
   }
 
@@ -493,7 +575,7 @@ export class SprinkOMaticPanel extends LitElement {
     .bar { height: 8px; border-radius: 4px; background: var(--secondary-background-color, #e5e5e5); overflow: hidden;
            margin: 6px 0; }
     .bar > span { display: block; height: 100%; background: var(--primary-color, #03a9f4); }
-    details summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+    details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: flex-start; }
     .actions.end { justify-content: flex-end; }
     .press { display: inline-flex; flex-direction: column; gap: 2px; max-width: 100%; }
@@ -506,7 +588,7 @@ export class SprinkOMaticPanel extends LitElement {
     .primary { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
     .outline { border-color: var(--divider-color, #c0c0c0); }
     .danger { border-color: var(--error-color, #db4437); color: var(--error-color, #db4437); }
-    .chip { min-height: 36px; border-color: var(--divider-color, #c0c0c0); color: inherit; padding: 0 12px;
+    .chip { min-height: 44px; border-color: var(--divider-color, #c0c0c0); color: inherit; padding: 0 12px;
             display: inline-flex; align-items: center; gap: 4px; }
     .icon { width: 44px; padding: 0; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
     .links { padding: 4px 0; }
@@ -553,6 +635,10 @@ const burger = svg("M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z");
 const arrow = svg("M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z");
 const chevron = svg("M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z");
 const caret = svg("M7 10l5 5 5-5z");
+
+if (!customElements.get("sprink-o-matic-panel")) {     // a second copy (a new ?v= after an update) is a no-op
+  customElements.define("sprink-o-matic-panel", SprinkOMaticPanel);
+}
 
 declare global {
   interface HTMLElementTagNameMap {

@@ -43,10 +43,16 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
     w.calls = [];
     w.asked = [];
     w.push = (v: any) => w.listener?.(v);
+    const listeners: Record<string, Array<() => void>> = {};
+    w.fire = (event: string) => (listeners[event] ?? []).forEach((f) => f());
     const hass = {
       language: lang,
       locale: {language: lang},
       connection: {
+        addEventListener: (event: string, f: () => void) => { (listeners[event] ??= []).push(f); },
+        removeEventListener: (event: string, f: () => void) => {
+          listeners[event] = (listeners[event] ?? []).filter((g) => g !== f);
+        },
         subscribeMessage: async (cb: (v: any) => void, msg: any) => {
           w.asked.push(msg);
           w.listener = cb;
@@ -57,7 +63,11 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
       callWS: async (msg: any) => {
         w.asked.push(msg);
         if (msg.type === "sprink_o_matic/words") return words;
-        if (msg.type === "sprink_o_matic/force_figures") return {...figures, amount: {...figures.amount, mm: msg.amount_mm}};
+        if (msg.type === "sprink_o_matic/force_figures") {        // as the backend: the press carries the amount
+          const press = {...figures.press, call: {...figures.press.call,
+                                                  data: {...figures.press.call.data, amount_mm: msg.amount_mm}}};
+          return {...figures, press, amount: {...figures.amount, mm: msg.amount_mm}};
+        }
         throw {code: "unknown_command", message: msg.type};
       },
       callService: async (domain: string, service: string, data: any) => { w.calls.push({domain, service, data}); },

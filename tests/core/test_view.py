@@ -548,9 +548,9 @@ def test_the_recorded_words_are_what_the_backend_gives(lang):
 
 def test_every_word_the_page_asks_for_is_in_every_language():
     """The frontend says `page.<key>`: each key it uses is in English and in Spanish."""
-    used = set(re.findall(r'this\.t\("([a-z_0-9]+)"', (pathlib.Path(__file__).parents[2] / "frontend" / "src"
-                                                       / "panel.ts").read_text()))
-    assert used
+    source = (pathlib.Path(__file__).parents[2] / "frontend" / "src" / "panel.ts").read_text()
+    used = {*re.findall(r'this\.t\("([a-z_0-9]+)"', source), *re.findall(r'words\["page\.([a-z_0-9]+)"\]', source)}
+    assert {"title", "loading", "menu", "lost"} <= used
     for lang in ("en", "es"):
         have = view.words(_table(lang))
         assert {f"page.{k}" for k in used} <= set(have), lang
