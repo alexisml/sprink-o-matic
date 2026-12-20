@@ -130,13 +130,18 @@ def test_the_whole_state_round_trips_through_json(settings):
     from sprink_o_matic.core.messages import Message
     s = S.remember_night(s, N.Summary(NOW.date(), {"lawn": "water"}, {"verge": Message("why.paused")},
                                       {"lawn": 350.0}, {}, {"wind": 3}, "cut", True, True))
+    s = dataclasses.replace(                       # design E's own fields (F-200, F-207)
+        s, station_days=((NOW.date(), 5.5, 31.0, 18.0, 22),),
+        memory={**s.memory, "lawn": dataclasses.replace(s.memory.get("lawn", S.ZoneMemory()), cut=NOW.date())},
+        night=dataclasses.replace(s.night, limit={"limit_l": 4500, "limit_min": 180, "room_by": "budget",
+                                                  "reached_max": False}))
     data = json.loads(json.dumps(codec.dump(s)))
     assert codec.load(S.State, data, strict=False) == s
 
 
 def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
     s = S.tank_full(S.new(settings, NOW), settings, NOW)
-    s = dataclasses.replace(s, deficits={"lawn": 9.0, "verge": 6.0})
+    s = dataclasses.replace(s, deficits={"lawn": 9.0, "verge": 5.0})       # 71% of its due: doesn't join
     night = S.next_night(NOW, settings, NOW.tzinfo, NO_SUN).night
     start = dt.datetime.combine(night, settings.window.start.at, NOW.tzinfo)
     p = S.plan(s, settings, NOW, (start, start + dt.timedelta(hours=5)), S.Outlook())
@@ -147,7 +152,7 @@ def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
     with_plan = dataclasses.replace(s, plan=p)
     assert codec.load(S.State, json.loads(json.dumps(codec.dump(with_plan)))) == with_plan     # it is stored
     text = render(report.plan(settings, p, off=True))
-    assert text.startswith("Off. If it were on: Plan for tonight (as of ") and "Verge: not needed (6 of 7 mm)" in text
+    assert text.startswith("Off. If it were on: Plan for tonight (as of ") and "Verge: not needed (5 of 7 mm)" in text
 
 
 def test_only_the_newest_night_keeps_its_trace(settings):

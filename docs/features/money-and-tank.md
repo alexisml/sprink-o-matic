@@ -43,7 +43,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - A paused zone's share goes to the others.
   - A share not used tonight stays the zone's own.
   - In the last 7 days of the month, the first zone may use what the others left.
-- **Status:** Shipped ≤ 0.3.0. **Removal decided** (D-27, F-202): one money pool for all zones; not built yet.
+- **Status:** Shipped ≤ 0.3.0. **Removed, not released** (D-27, F-202): one money pool for all zones. Stored settings with `share` or `share_extreme` are refused like any unknown key: no migration (D-59); the rules, attributes and tests below are gone from the code.
 - **Settings:** per zone `share` 0.5, `share_extreme` none
 - **Shows in:** `budget_left` attributes `shares`, `zone_litres`; trace `distribution`, `split`
 - **Tests:**
@@ -55,8 +55,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When what is left for a zone is less than one minimum dose, then it doesn't water.
   - When it is less than the full dose, then the dose is cut to the money.
-- **Status:** Shipped ≤ 0.3.0
-- **Settings:** see F-060, F-062
+- **Status:** Shipped ≤ 0.3.0. With one pool (F-202), built, not released: "what is left" is the pool's litres; on a short night the split (F-201) shares them.
+- **Settings:** see F-060
 - **Shows in:** trace `money`, `size`; message `why.no_budget`
 - **Tests:** `core/test_planner.py::test_no_money`
 
@@ -72,7 +72,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
     - Relaxed also counts normal rain, if monthly normals are set.
     - No brakes never spaces out.
     - YOLO drops money limits (F-065).
-- **Status:** Shipped ≤ 0.3.0
+- **Status:** Shipped ≤ 0.3.0. As the `pacing` option of `budget.spread`, on the pool: built, not released
 - **Decided (D-39): one of three ways to make the month's money last, never on top of the nightly limit.** Making the month's money last is one selection by the user, `budget.spread` (F-200): `expected`, `calendar` or `pacing`. This feature is what `pacing` means:
   - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the absolute maximum (D-58), the tank and the controller's limits.
   - Under `expected` or `calendar`, this rule does nothing; the nightly limit (F-200) does the spreading.
@@ -88,21 +88,21 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-065 YOLO
 - **Want:** I want to be able to switch every money limit off.
 - **Rules:**
-  - When care is YOLO, then no money check, no spacing and no shares apply.
-  - Everything else (weather, tank, waits) still does.
-- **Status:** Shipped ≤ 0.3.0
+  - When care is YOLO, then no money check, no spacing and no nightly limit (F-200) apply.
+  - Everything else (weather, tank, waits, the absolute maximum per night) still does.
+- **Status:** Shipped ≤ 0.3.0; no nightly limit and the absolute maximum (D-58) built, not released
 - **Settings:** care select
 - **Shows in:** `binary_sensor.sprink_o_matic_yolo`
-- **Tests:** `core/test_budget.py::test_yolo_lifts_every_money_limit`, `core/test_planner.py::test_yolo_waters_past_the_money`
+- **Tests:** `core/test_budget.py::test_yolo_lifts_every_money_limit`, `core/test_planner.py::test_yolo_waters_past_the_money`, `core/test_allot.py::test_yolo_has_no_calculated_limit`
 
 ### F-066 Extreme dry spell
 - **Want:** I want a long dry spell noticed, so the zone I care most about is protected.
 - **Rules:**
   - When the watched zone's deficit has been at or over the extreme mark for 5 days, then "extreme" turns on.
   - After 3 days under it, it turns off.
-  - While on, extreme shares apply (F-062) and missing rain figures don't stop the watched zone (F-008).
-- **Status:** Shipped ≤ 0.3.0
-- **Changes with one pool (decided, D-58):** extreme shares go with the shares (F-202). "Extreme" keeps only its F-008 role. When it turns on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself.
+  - While on, missing rain figures don't stop the watched zone (F-008).
+- **Status:** Shipped ≤ 0.3.0; extreme shares removed with F-202, not released
+- **Changes with one pool (decided, D-58):** extreme shares go with the shares (F-202); built. "Extreme" keeps only its F-008 role. Not built yet: when it turns on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself.
 - **Settings:** `extreme.mm` 15, `extreme.days_in` 5, `extreme.days_out` 3; per zone `watch_extreme` false (none set = the first zone)
 - **Shows in:** deficit attribute `extreme`; trace `weather.extreme`
 - **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`
@@ -112,15 +112,15 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules (today, built for shares; replaced by D-58 below):**
   - When it is extreme and the watched zone's money pays fewer waterings than asked, then it suggests pausing the others and says how many litres that frees.
   - It never pauses a zone itself.
-- **Status:** Built, not wired. `planner.decide` returns it and `report.advice` words it, but the runtime drops it (`_advice` is unused).
+- **Status:** The pause advice was built, not wired; it went with the shares (F-202), not released. The rewrite below is decided, not built.
 - **Rewritten for weights (decided, D-58), not built:**
   - After a short night, a zone is uneven when its dryness × weight is more than 25% above the other zones'. Full nights don't count.
   - When that happens on at least 6 of the last 10 short nights, a notice suggests a higher weight for that zone: the weight that would have evened those nights, rounded to 0.5.
   - A weight chosen by the owner is never uneven by this test.
   - It never changes a weight itself. Dismissed, it stays quiet until the zone or the suggested weight changes.
 - **Settings:** none
-- **Shows in:** nothing yet (message `advice.pause`)
-- **Tests:** `core/test_planner.py::test_advice_to_pause_the_other_zone`
+- **Shows in:** nothing yet
+- **Tests:** none yet
 
 ### F-068 Plan cost
 - **Want:** I want to see what tonight's plan would add to the bill.

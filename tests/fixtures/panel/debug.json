@@ -86,14 +86,16 @@
         "dose_max_mm": 10.0,
         "dose_min_mm": 5.0,
         "due_mm": 9.0,
-        "kc": 0.7
+        "kc": 0.7,
+        "weight": 1.0
        },
        "verge": {
         "area_m2": 200.0,
         "dose_max_mm": 10.0,
         "dose_min_mm": 5.0,
         "due_mm": 7.0,
-        "kc": 0.7
+        "kc": 0.7,
+        "weight": 1.0
        }
       }
      },
@@ -103,56 +105,46 @@
     },
     {
      "at": null,
-     "check": "distribution",
+     "check": "limit",
      "effect": "",
      "inputs": {
-      "extreme": false,
-      "last_week": false,
-      "zones": {
-       "lawn": {
-        "left_l": 21428.4,
-        "left_min": 857.1,
-        "left_mm": 71.4,
-        "set": 0.6,
-        "share": 0.6,
-        "waterings": 7.9
-       },
-       "verge": {
-        "left_l": 14285.6,
-        "left_min": 571.4,
-        "left_mm": 71.4,
-        "set": 0.4,
-        "share": 0.4,
-        "waterings": 10.2
-       }
-      }
+      "absolute_l": 6000,
+      "ahead_days": 0,
+      "ahead_scale": null,
+      "ahead_source": "",
+      "asked": 11,
+      "catch_up_l": 500.0,
+      "days_left": 21,
+      "even_l": 4464,
+      "even_min": 179,
+      "limit_l": 4964,
+      "limit_min": 199,
+      "limit_off": "",
+      "mean_lpm": 25.0,
+      "nights": 8,
+      "paid": 8,
+      "reached_max": false,
+      "room_by": "budget",
+      "room_l": 4964,
+      "room_min": 199,
+      "split": false,
+      "spread": "expected"
      },
      "outcome": "info",
-     "rule": "the month's litres split by share (extreme shares on an extreme day; a paused zone's share goes to the others); in the last 7 days the first zone may use what the others left",
-     "text": "Lawn 60% -> 21,428.4 L = 71.4 mm = 857.1 min, ~7.9 waterings; Verge 40% -> 14,285.6 L = 71.4 mm = 571.4 min, ~10.2 waterings. A share a zone doesn't use tonight stays its own for later nights"
+     "rule": "even night = money left / watering nights left (budget.spread); + the smaller of x factor and + minutes; the night never passes it, the money left or the absolute maximum (F-200, D-58)",
+     "text": "even night 4,464.2 L (~178.6 min) = the money left over 8 watering nights left: the smaller of 11 the weather will ask and 8 the money pays; catch-up up to 500 L (~20 min): tonight's limit 4,964.2 L (~198.6 min); the night may use 4,964.2 L (~198.6 min), set by tonight's limit (absolute maximum 6,000 L (~240 min))"
     },
     {
      "at": null,
-     "check": "split",
+     "check": "allot",
      "effect": "",
      "inputs": {
-      "after_l": 35714.0,
-      "zones": {
-       "lawn": {
-        "could_l": 21428.4,
-        "took_l": 0.0,
-        "why": "watered_last_night"
-       },
-       "verge": {
-        "could_l": 14285.6,
-        "took_l": 0.0,
-        "why": "watered_last_night"
-       }
-      }
+      "level": null,
+      "zones": {}
      },
      "outcome": "info",
-     "rule": "each zone may use its share, at most what is left of the month's litres after the zones before it tonight",
-     "text": "Lawn takes nothing (watered_last_night); Verge takes nothing (watered_last_night); 35,714 L of the month's litres stay for later nights"
+     "rule": "the zones that water share the night by weighted water-filling on dryness",
+     "text": "no zone waters tonight"
     },
     {
      "at": null,
@@ -254,19 +246,21 @@
      {
       "at": null,
       "check": "pace",
-      "effect": "due mark 9 -> 11.1 mm",
+      "effect": "",
       "inputs": {
-       "affordable": 7,
+       "affordable": 8,
        "asked": 9,
        "days_left": 21,
        "due_mm": 9.0,
-       "money_left_l": 21428.4,
+       "joint_l": 4100.0,
+       "money_left_l": 35714.0,
        "normal_dose_l": 2700.0,
-       "threshold_mm": 11.1
+       "spread": "expected",
+       "threshold_mm": 9.0
       },
-      "outcome": "adjust",
-      "rule": "if the money pays fewer waterings than the month asks, raise tonight's due mark (to the floor)",
-      "text": "the money left pays 7 of the 9 waterings the month asks; due mark raised 9 -> 11.1 mm"
+      "outcome": "info",
+      "rule": "pacing (budget.spread = pacing): if the pool pays fewer waterings of every zone than the month asks, raise tonight's due mark (to the floor)",
+      "text": "budget.spread is expected: the nightly limit spreads the money, no pacing; the pool pays 8 waterings of every zone, the month asks 9 of this one; due mark stays"
      },
      {
       "at": null,
@@ -276,10 +270,12 @@
        "deficit_mm": 21.0,
        "due_mm": 9.0,
        "et_mm_day": 3.1,
+       "join_mm": 7.2,
+       "joins": false,
        "to_go_mm": 0.0
       },
       "outcome": "pass",
-      "rule": "deficit >= due",
+      "rule": "deficit >= due (or, on a night another zone opened, >= the join mark: 80% of due)",
       "text": "passes: deficit 21 mm reached the due 9 mm"
      },
      {
@@ -287,11 +283,12 @@
       "check": "last_night",
       "effect": "",
       "inputs": {
+       "cut": null,
        "last_watered": "2026-01-10",
        "rest_nights": 1
       },
       "outcome": "decided",
-      "rule": "not watered (to a minimum dose) last night",
+      "rule": "not watered (to a minimum dose) last night; a watering cut short doesn't rest (F-207)",
       "text": "decides: watered last night, rests 1"
      },
      {
@@ -342,11 +339,11 @@
       "effect": "",
       "inputs": {
        "min_dose_l": 1500.0,
-       "money_left_l": 21428.4
+       "money_left_l": 35714.0
       },
       "outcome": "would_pass",
-      "rule": "the zone's money pays a minimum dose",
-      "text": "would pass: 21,428.4 L left for this zone covers a minimum dose of 1,500 L"
+      "rule": "the pool pays this zone a minimum dose",
+      "text": "would pass: 35,714 L left in the pool covers a minimum dose of 1,500 L"
      },
      {
       "at": null,
@@ -354,11 +351,11 @@
       "effect": "",
       "inputs": {
        "deficit_mm": 21.0,
-       "threshold_mm": 11.1
+       "threshold_mm": 9.0
       },
       "outcome": "would_pass",
       "rule": "deficit >= the paced due mark",
-      "text": "would pass: deficit 21 reached the paced mark 11.1 mm"
+      "text": "would pass: budget.spread is expected: no pacing"
      },
      {
       "at": null,
@@ -457,19 +454,21 @@
      {
       "at": null,
       "check": "pace",
-      "effect": "due mark 7 -> 7.6 mm",
+      "effect": "",
       "inputs": {
-       "affordable": 10,
+       "affordable": 8,
        "asked": 11,
        "days_left": 21,
        "due_mm": 7.0,
-       "money_left_l": 14285.6,
+       "joint_l": 4100.0,
+       "money_left_l": 35714.0,
        "normal_dose_l": 1400.0,
-       "threshold_mm": 7.6
+       "spread": "expected",
+       "threshold_mm": 7.0
       },
-      "outcome": "adjust",
-      "rule": "if the money pays fewer waterings than the month asks, raise tonight's due mark (to the floor)",
-      "text": "the money left pays 10 of the 11 waterings the month asks; due mark raised 7 -> 7.6 mm"
+      "outcome": "info",
+      "rule": "pacing (budget.spread = pacing): if the pool pays fewer waterings of every zone than the month asks, raise tonight's due mark (to the floor)",
+      "text": "budget.spread is expected: the nightly limit spreads the money, no pacing; the pool pays 8 waterings of every zone, the month asks 11 of this one; due mark stays"
      },
      {
       "at": null,
@@ -479,10 +478,12 @@
        "deficit_mm": 20.8,
        "due_mm": 7.0,
        "et_mm_day": 3.1,
+       "join_mm": 5.6,
+       "joins": false,
        "to_go_mm": 0.0
       },
       "outcome": "pass",
-      "rule": "deficit >= due",
+      "rule": "deficit >= due (or, on a night another zone opened, >= the join mark: 80% of due)",
       "text": "passes: deficit 20.8 mm reached the due 7 mm"
      },
      {
@@ -490,11 +491,12 @@
       "check": "last_night",
       "effect": "",
       "inputs": {
+       "cut": null,
        "last_watered": "2026-01-10",
        "rest_nights": 1
       },
       "outcome": "decided",
-      "rule": "not watered (to a minimum dose) last night",
+      "rule": "not watered (to a minimum dose) last night; a watering cut short doesn't rest (F-207)",
       "text": "decides: watered last night, rests 1"
      },
      {
@@ -545,11 +547,11 @@
       "effect": "",
       "inputs": {
        "min_dose_l": 1000.0,
-       "money_left_l": 14285.6
+       "money_left_l": 35714.0
       },
       "outcome": "would_pass",
-      "rule": "the zone's money pays a minimum dose",
-      "text": "would pass: 14,285.6 L left for this zone covers a minimum dose of 1,000 L"
+      "rule": "the pool pays this zone a minimum dose",
+      "text": "would pass: 35,714 L left in the pool covers a minimum dose of 1,000 L"
      },
      {
       "at": null,
@@ -557,11 +559,11 @@
       "effect": "",
       "inputs": {
        "deficit_mm": 20.8,
-       "threshold_mm": 7.6
+       "threshold_mm": 7.0
       },
       "outcome": "would_pass",
       "rule": "deficit >= the paced due mark",
-      "text": "would pass: deficit 20.8 reached the paced mark 7.6 mm"
+      "text": "would pass: budget.spread is expected: no pacing"
      },
      {
       "at": null,
@@ -637,10 +639,12 @@
   "learned": {},
   "memory": {
    "lawn": {
+    "cut": null,
     "forecast_holds": 0,
     "last_watered": "2026-01-10"
    },
    "verge": {
+    "cut": null,
     "forecast_holds": 0,
     "last_watered": "2026-01-10"
    }
@@ -658,6 +662,22 @@
    "force": "",
    "gap_until": null,
    "last_close": null,
+   "limit": {
+    "absolute_l": 6000,
+    "even_l": 4464,
+    "even_min": 179,
+    "limit_l": 4964,
+    "limit_min": 199,
+    "limit_off": "",
+    "mean_lpm": 25.0,
+    "nights": 8,
+    "reached_max": false,
+    "room_by": "budget",
+    "room_l": 4964,
+    "room_min": 199,
+    "split": false,
+    "spread": "expected"
+   },
    "limits": {
     "lawn": "spacing",
     "verge": "spacing"
@@ -720,6 +740,22 @@
     "dry_run": true,
     "estimated": true,
     "force": "",
+    "limit": {
+     "absolute_l": 6000,
+     "even_l": 4524,
+     "even_min": 181,
+     "limit_l": 5024,
+     "limit_min": 201,
+     "limit_off": "",
+     "mean_lpm": 25.0,
+     "nights": 9,
+     "reached_max": false,
+     "room_by": "budget",
+     "room_l": 5024,
+     "room_min": 201,
+     "split": false,
+     "spread": "expected"
+    },
     "limits": {
      "lawn": "dose_max",
      "verge": "dose_max"
@@ -861,6 +897,22 @@
     "dry_run": true,
     "estimated": false,
     "force": "",
+    "limit": {
+     "absolute_l": 6000,
+     "even_l": 4464,
+     "even_min": 179,
+     "limit_l": 4964,
+     "limit_min": 199,
+     "limit_off": "",
+     "mean_lpm": 25.0,
+     "nights": 8,
+     "reached_max": false,
+     "room_by": "budget",
+     "room_l": 4964,
+     "room_min": 199,
+     "split": false,
+     "spread": "expected"
+    },
     "limits": {
      "lawn": "spacing",
      "verge": "spacing"
@@ -896,6 +948,225 @@
   "probe_watch": {},
   "rain_gaps": [],
   "skip": [],
+  "station_days": [
+   [
+    "2025-12-12",
+    8.621738514610968,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-13",
+    8.62190686879832,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-14",
+    8.622060061462543,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-15",
+    8.622198157688274,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-16",
+    8.622321211399711,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-17",
+    8.622429265367675,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-18",
+    8.6225223512164,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-19",
+    8.622600489430104,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-20",
+    8.622663689359342,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-21",
+    8.622711949227213,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-22",
+    8.622745256135426,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-23",
+    8.622763586070269,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-24",
+    8.622766903908479,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-25",
+    8.62275516342303,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-26",
+    8.622728307288847,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-27",
+    8.622686267088428,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-28",
+    8.622628963317371,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-29",
+    8.622556305389805,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-30",
+    8.622468191643687,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2025-12-31",
+    8.622364509345944,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-01",
+    8.62226087007011,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-02",
+    8.62212733172266,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-03",
+    8.621977751131258,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-04",
+    8.62181196602399,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-05",
+    8.621629803324234,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-06",
+    8.62143107917026,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-07",
+    8.621215598933984,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-08",
+    8.620983157238774,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-09",
+    8.620733537976404,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-10",
+    8.620466514323148,
+    28.0,
+    28.0,
+    24
+   ],
+   [
+    "2026-01-11",
+    8.5296598858354,
+    28.0,
+    28.0,
+    23
+   ]
+  ],
   "tank": {
    "cycle_booked_l": 0.0,
    "cycle_inflow_l": 0.0,
@@ -942,14 +1213,16 @@
         "dose_max_mm": 10.0,
         "dose_min_mm": 5.0,
         "due_mm": 9.0,
-        "kc": 0.7
+        "kc": 0.7,
+        "weight": 1.0
        },
        "verge": {
         "area_m2": 200.0,
         "dose_max_mm": 10.0,
         "dose_min_mm": 5.0,
         "due_mm": 7.0,
-        "kc": 0.7
+        "kc": 0.7,
+        "weight": 1.0
        }
       }
      },
@@ -959,56 +1232,46 @@
     },
     {
      "at": null,
-     "check": "distribution",
+     "check": "limit",
      "effect": "",
      "inputs": {
-      "extreme": false,
-      "last_week": false,
-      "zones": {
-       "lawn": {
-        "left_l": 21428.4,
-        "left_min": 857.1,
-        "left_mm": 71.4,
-        "set": 0.6,
-        "share": 0.6,
-        "waterings": 7.9
-       },
-       "verge": {
-        "left_l": 14285.6,
-        "left_min": 571.4,
-        "left_mm": 71.4,
-        "set": 0.4,
-        "share": 0.4,
-        "waterings": 10.2
-       }
-      }
+      "absolute_l": 6000,
+      "ahead_days": 0,
+      "ahead_scale": null,
+      "ahead_source": "",
+      "asked": 11,
+      "catch_up_l": 500.0,
+      "days_left": 21,
+      "even_l": 4464,
+      "even_min": 179,
+      "limit_l": 4964,
+      "limit_min": 199,
+      "limit_off": "",
+      "mean_lpm": 25.0,
+      "nights": 8,
+      "paid": 8,
+      "reached_max": false,
+      "room_by": "budget",
+      "room_l": 4964,
+      "room_min": 199,
+      "split": false,
+      "spread": "expected"
      },
      "outcome": "info",
-     "rule": "the month's litres split by share (extreme shares on an extreme day; a paused zone's share goes to the others); in the last 7 days the first zone may use what the others left",
-     "text": "Lawn 60% -> 21,428.4 L = 71.4 mm = 857.1 min, ~7.9 waterings; Verge 40% -> 14,285.6 L = 71.4 mm = 571.4 min, ~10.2 waterings. A share a zone doesn't use tonight stays its own for later nights"
+     "rule": "even night = money left / watering nights left (budget.spread); + the smaller of x factor and + minutes; the night never passes it, the money left or the absolute maximum (F-200, D-58)",
+     "text": "even night 4,464.2 L (~178.6 min) = the money left over 8 watering nights left: the smaller of 11 the weather will ask and 8 the money pays; catch-up up to 500 L (~20 min): tonight's limit 4,964.2 L (~198.6 min); the night may use 4,964.2 L (~198.6 min), set by tonight's limit (absolute maximum 6,000 L (~240 min))"
     },
     {
      "at": null,
-     "check": "split",
+     "check": "allot",
      "effect": "",
      "inputs": {
-      "after_l": 35714.0,
-      "zones": {
-       "lawn": {
-        "could_l": 21428.4,
-        "took_l": 0.0,
-        "why": "watered_last_night"
-       },
-       "verge": {
-        "could_l": 14285.6,
-        "took_l": 0.0,
-        "why": "watered_last_night"
-       }
-      }
+      "level": null,
+      "zones": {}
      },
      "outcome": "info",
-     "rule": "each zone may use its share, at most what is left of the month's litres after the zones before it tonight",
-     "text": "Lawn takes nothing (watered_last_night); Verge takes nothing (watered_last_night); 35,714 L of the month's litres stay for later nights"
+     "rule": "the zones that water share the night by weighted water-filling on dryness",
+     "text": "no zone waters tonight"
     },
     {
      "at": null,
@@ -1110,19 +1373,21 @@
      {
       "at": null,
       "check": "pace",
-      "effect": "due mark 9 -> 11.1 mm",
+      "effect": "",
       "inputs": {
-       "affordable": 7,
+       "affordable": 8,
        "asked": 9,
        "days_left": 21,
        "due_mm": 9.0,
-       "money_left_l": 21428.4,
+       "joint_l": 4100.0,
+       "money_left_l": 35714.0,
        "normal_dose_l": 2700.0,
-       "threshold_mm": 11.1
+       "spread": "expected",
+       "threshold_mm": 9.0
       },
-      "outcome": "adjust",
-      "rule": "if the money pays fewer waterings than the month asks, raise tonight's due mark (to the floor)",
-      "text": "the money left pays 7 of the 9 waterings the month asks; due mark raised 9 -> 11.1 mm"
+      "outcome": "info",
+      "rule": "pacing (budget.spread = pacing): if the pool pays fewer waterings of every zone than the month asks, raise tonight's due mark (to the floor)",
+      "text": "budget.spread is expected: the nightly limit spreads the money, no pacing; the pool pays 8 waterings of every zone, the month asks 9 of this one; due mark stays"
      },
      {
       "at": null,
@@ -1132,10 +1397,12 @@
        "deficit_mm": 21.0,
        "due_mm": 9.0,
        "et_mm_day": 3.1,
+       "join_mm": 7.2,
+       "joins": false,
        "to_go_mm": 0.0
       },
       "outcome": "pass",
-      "rule": "deficit >= due",
+      "rule": "deficit >= due (or, on a night another zone opened, >= the join mark: 80% of due)",
       "text": "passes: deficit 21 mm reached the due 9 mm"
      },
      {
@@ -1143,11 +1410,12 @@
       "check": "last_night",
       "effect": "",
       "inputs": {
+       "cut": null,
        "last_watered": "2026-01-10",
        "rest_nights": 1
       },
       "outcome": "decided",
-      "rule": "not watered (to a minimum dose) last night",
+      "rule": "not watered (to a minimum dose) last night; a watering cut short doesn't rest (F-207)",
       "text": "decides: watered last night, rests 1"
      },
      {
@@ -1198,11 +1466,11 @@
       "effect": "",
       "inputs": {
        "min_dose_l": 1500.0,
-       "money_left_l": 21428.4
+       "money_left_l": 35714.0
       },
       "outcome": "would_pass",
-      "rule": "the zone's money pays a minimum dose",
-      "text": "would pass: 21,428.4 L left for this zone covers a minimum dose of 1,500 L"
+      "rule": "the pool pays this zone a minimum dose",
+      "text": "would pass: 35,714 L left in the pool covers a minimum dose of 1,500 L"
      },
      {
       "at": null,
@@ -1210,11 +1478,11 @@
       "effect": "",
       "inputs": {
        "deficit_mm": 21.0,
-       "threshold_mm": 11.1
+       "threshold_mm": 9.0
       },
       "outcome": "would_pass",
       "rule": "deficit >= the paced due mark",
-      "text": "would pass: deficit 21 reached the paced mark 11.1 mm"
+      "text": "would pass: budget.spread is expected: no pacing"
      },
      {
       "at": null,
@@ -1313,19 +1581,21 @@
      {
       "at": null,
       "check": "pace",
-      "effect": "due mark 7 -> 7.6 mm",
+      "effect": "",
       "inputs": {
-       "affordable": 10,
+       "affordable": 8,
        "asked": 11,
        "days_left": 21,
        "due_mm": 7.0,
-       "money_left_l": 14285.6,
+       "joint_l": 4100.0,
+       "money_left_l": 35714.0,
        "normal_dose_l": 1400.0,
-       "threshold_mm": 7.6
+       "spread": "expected",
+       "threshold_mm": 7.0
       },
-      "outcome": "adjust",
-      "rule": "if the money pays fewer waterings than the month asks, raise tonight's due mark (to the floor)",
-      "text": "the money left pays 10 of the 11 waterings the month asks; due mark raised 7 -> 7.6 mm"
+      "outcome": "info",
+      "rule": "pacing (budget.spread = pacing): if the pool pays fewer waterings of every zone than the month asks, raise tonight's due mark (to the floor)",
+      "text": "budget.spread is expected: the nightly limit spreads the money, no pacing; the pool pays 8 waterings of every zone, the month asks 11 of this one; due mark stays"
      },
      {
       "at": null,
@@ -1335,10 +1605,12 @@
        "deficit_mm": 20.8,
        "due_mm": 7.0,
        "et_mm_day": 3.1,
+       "join_mm": 5.6,
+       "joins": false,
        "to_go_mm": 0.0
       },
       "outcome": "pass",
-      "rule": "deficit >= due",
+      "rule": "deficit >= due (or, on a night another zone opened, >= the join mark: 80% of due)",
       "text": "passes: deficit 20.8 mm reached the due 7 mm"
      },
      {
@@ -1346,11 +1618,12 @@
       "check": "last_night",
       "effect": "",
       "inputs": {
+       "cut": null,
        "last_watered": "2026-01-10",
        "rest_nights": 1
       },
       "outcome": "decided",
-      "rule": "not watered (to a minimum dose) last night",
+      "rule": "not watered (to a minimum dose) last night; a watering cut short doesn't rest (F-207)",
       "text": "decides: watered last night, rests 1"
      },
      {
@@ -1401,11 +1674,11 @@
       "effect": "",
       "inputs": {
        "min_dose_l": 1000.0,
-       "money_left_l": 14285.6
+       "money_left_l": 35714.0
       },
       "outcome": "would_pass",
-      "rule": "the zone's money pays a minimum dose",
-      "text": "would pass: 14,285.6 L left for this zone covers a minimum dose of 1,000 L"
+      "rule": "the pool pays this zone a minimum dose",
+      "text": "would pass: 35,714 L left in the pool covers a minimum dose of 1,000 L"
      },
      {
       "at": null,
@@ -1413,11 +1686,11 @@
       "effect": "",
       "inputs": {
        "deficit_mm": 20.8,
-       "threshold_mm": 7.6
+       "threshold_mm": 7.0
       },
       "outcome": "would_pass",
       "rule": "deficit >= the paced due mark",
-      "text": "would pass: deficit 20.8 reached the paced mark 7.6 mm"
+      "text": "would pass: budget.spread is expected: no pacing"
      },
      {
       "at": null,

@@ -83,6 +83,21 @@ async def test_a_group_form_saves_and_comes_back_to_the_menu(hass: HomeAssistant
     assert entry.options["entities"] == ENTITIES
 
 
+async def test_the_absolute_maximum_is_stored_once_with_its_default(hass: HomeAssistant, options):
+    """D-58: mandatory; an install without one (new, or updated to it) gets its default stored as a number,
+    once: a later change of the zones doesn't recalculate it."""
+    del options["settings"]["night"]
+    entry = await _setup(hass, options)
+    assert entry.options["settings"]["night"] == {"max_l": 6000}
+    assert entry.runtime_data.settings.night.max_l == 6000
+    zones = [{**z, "dose_max_mm": 20} for z in entry.options["settings"]["zones"]]
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "settings": {
+        **entry.options["settings"], "zones": zones}})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.config_entries.async_get_entry(entry.entry_id).options["settings"]["night"] == {"max_l": 6000}
+
+
 async def test_an_emptied_field_goes_back_to_its_default(hass: HomeAssistant, options):
     entry = await _setup(hass, options)
     r = await _open(hass, entry, "waits")

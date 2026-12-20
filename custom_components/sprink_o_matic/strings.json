@@ -29,7 +29,8 @@
           "pause_while_on": "Pause while any is on",
           "wait_while_on": "Wait while any is on",
           "notify_action": "Safety message: notify action",
-          "notify_data": "Safety message: data"
+          "notify_data": "Safety message: data",
+          "et0_forecast": "ET0 forecast"
         },
         "data_description": {
           "temperature": "Required. Air temperature, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
@@ -49,7 +50,8 @@
           "pause_while_on": "Optional. While any is on, a running watering is cut and the night waits. Without them, nothing pauses it.",
           "wait_while_on": "Optional. While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it.",
           "notify_action": "Optional. A notify action (for example notify.notify) that gets a plain-text safety message in Live: back in Live after a restart, a night stopped for anything but a normal end, an alert turning on. Empty: nothing is sent. Everything else is announced as events (sprink_o_matic_event), which the shipped blueprint turns into messages.",
-          "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs."
+          "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs.",
+          "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals."
         }
       },
       "zone": {
@@ -116,7 +118,12 @@
           "budget_expected_house_m3": "House's month",
           "extreme_mm": "Extreme at",
           "extreme_days_in": "Days to begin",
-          "extreme_days_out": "Days to end"
+          "extreme_days_out": "Days to end",
+          "budget_spread": "Making the money last",
+          "night_max_l": "Absolute maximum per night",
+          "night_catch_up_factor": "Catch-up factor",
+          "night_catch_up_max_min": "Catch-up minutes",
+          "night_join_pct": "Join from"
         },
         "data_description": {
           "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
@@ -131,7 +138,12 @@
           "budget_expected_house_m3": "Optional; empty: the default. The house's own use in a month, when no bill or meter says.",
           "extreme_mm": "Optional; empty: the default. Dryness at which it is extreme.",
           "extreme_days_in": "Optional; empty: the default. Days at or past it before it is extreme.",
-          "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is."
+          "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is.",
+          "budget_spread": "Optional; empty: the default, expected. Expected: a nightly limit, the month's money over the waterings the weather will ask for. Calendar: a nightly limit, the money over the nights left. Pacing: no nightly limit; the waterings wait longer when the money is short. Never two at once.",
+          "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
+          "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
+          "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
+          "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off."
         }
       },
       "tank": {
@@ -239,13 +251,13 @@
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
           "dry_pct": "Probe reading when due",
-          "share": "Share",
-          "share_extreme": "Share in extreme",
           "watch_extreme": "Decides extreme",
           "overspray_to": "Also wets",
           "overspray_pct": "Also wets, part",
           "rest_nights": "Rest nights",
-          "trust": "Probe trust"
+          "trust": "Probe trust",
+          "weight": "Weight",
+          "max_night_l": "Most per night"
         },
         "data_description": {
           "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
@@ -263,13 +275,13 @@
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
           "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
-          "share": "Optional; empty: the default. The zone's part of the month's money, as a ceiling (0 to 1).",
-          "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
           "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
-          "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %."
+          "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
+          "weight": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
+          "max_night_l": "Optional; empty: no own maximum. The most this zone gets in one watering night, in litres. The night's absolute maximum (Budget) always applies."
         }
       },
       "user": {
@@ -360,7 +372,8 @@
           "pause_while_on": "Pause while any is on",
           "wait_while_on": "Wait while any is on",
           "notify_action": "Safety message: notify action",
-          "notify_data": "Safety message: data"
+          "notify_data": "Safety message: data",
+          "et0_forecast": "ET0 forecast"
         },
         "data_description": {
           "temperature": "Required. Air temperature, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
@@ -380,7 +393,8 @@
           "pause_while_on": "Optional. While any is on, a running watering is cut and the night waits. Without them, nothing pauses it.",
           "wait_while_on": "Optional. While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it.",
           "notify_action": "Optional. A notify action (for example notify.notify) that gets a plain-text safety message in Live: back in Live after a restart, a night stopped for anything but a normal end, an alert turning on. Empty: nothing is sent. Everything else is announced as events (sprink_o_matic_event), which the shipped blueprint turns into messages.",
-          "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs."
+          "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs.",
+          "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals."
         }
       },
       "zone": {
@@ -447,7 +461,12 @@
           "budget_expected_house_m3": "House's month",
           "extreme_mm": "Extreme at",
           "extreme_days_in": "Days to begin",
-          "extreme_days_out": "Days to end"
+          "extreme_days_out": "Days to end",
+          "budget_spread": "Making the money last",
+          "night_max_l": "Absolute maximum per night",
+          "night_catch_up_factor": "Catch-up factor",
+          "night_catch_up_max_min": "Catch-up minutes",
+          "night_join_pct": "Join from"
         },
         "data_description": {
           "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
@@ -462,7 +481,12 @@
           "budget_expected_house_m3": "Optional; empty: the default. The house's own use in a month, when no bill or meter says.",
           "extreme_mm": "Optional; empty: the default. Dryness at which it is extreme.",
           "extreme_days_in": "Optional; empty: the default. Days at or past it before it is extreme.",
-          "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is."
+          "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is.",
+          "budget_spread": "Optional; empty: the default, expected. Expected: a nightly limit, the month's money over the waterings the weather will ask for. Calendar: a nightly limit, the money over the nights left. Pacing: no nightly limit; the waterings wait longer when the money is short. Never two at once.",
+          "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
+          "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
+          "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
+          "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off."
         }
       },
       "tank": {
@@ -570,13 +594,13 @@
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
           "dry_pct": "Probe reading when due",
-          "share": "Share",
-          "share_extreme": "Share in extreme",
           "watch_extreme": "Decides extreme",
           "overspray_to": "Also wets",
           "overspray_pct": "Also wets, part",
           "rest_nights": "Rest nights",
-          "trust": "Probe trust"
+          "trust": "Probe trust",
+          "weight": "Weight",
+          "max_night_l": "Most per night"
         },
         "data_description": {
           "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
@@ -594,13 +618,13 @@
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
           "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
-          "share": "Optional; empty: the default. The zone's part of the month's money, as a ceiling (0 to 1).",
-          "share_extreme": "Optional; empty: the share above. The zone's part while it is extreme.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "overspray_to": "Optional; none: no other zone. Another zone this one's sprinklers reach.",
           "overspray_pct": "Optional; empty: the default. How much of this zone's water lands on that zone.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
-          "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %."
+          "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
+          "weight": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
+          "max_night_l": "Optional; empty: no own maximum. The most this zone gets in one watering night, in litres. The night's absolute maximum (Budget) always applies."
         }
       },
       "zones": {
@@ -814,6 +838,22 @@
     "no_statistics": {
       "title": "Sprink-O-Matic: {entity} keeps no statistics",
       "description": "The input {input} is read hourly from Home Assistant's statistics, but {entity} has no state class, so it keeps none and every hour of it is missing (the month's normal is used, or rain is unknown). Pick a sensor with a state class (measurement or total), or give this one a state class."
+    },
+    "night_max_under_doses": {
+      "title": "Sprink-O-Matic: the absolute maximum per night is under the zones' minimum doses",
+      "description": "The absolute maximum per night, {max_l} L, is under the sum of the zones' minimum doses, {than_l} L: a night can never give every zone a proper watering. Raise it in Configure → Budget, or ignore this if that is what you want."
+    },
+    "night_max_under_largest_dose": {
+      "title": "Sprink-O-Matic: the absolute maximum per night is under a zone's minimum dose",
+      "description": "The absolute maximum per night, {max_l} L, is under the largest zone's minimum dose, {than_l} L: that zone can never get a proper watering. Raise it in Configure → Budget, or ignore this if that is what you want."
+    },
+    "night_max_over_window": {
+      "title": "Sprink-O-Matic: the absolute maximum per night is more than the window can give",
+      "description": "The absolute maximum per night, {max_l} L, is more than the watering window can deliver, about {than_l} L: it can never bind, so it guards nothing. Lower it in Configure → Budget, or ignore this."
+    },
+    "night_max_reached": {
+      "title": "Sprink-O-Matic: a night reached the absolute maximum",
+      "description": "The night of {night} reached the absolute maximum per night, {max_l} L. It is a guard: reaching it suggests a wrong setting or a bug. Check the budget and the zones' doses in Configure, and the night's trace."
     }
   },
   "selector": {
@@ -892,6 +932,14 @@
       "options": {
         "now": "Now",
         "tonight": "Tonight"
+      }
+    },
+    "budget_spread": {
+      "options": {
+        "none": "Default (expected)",
+        "expected": "Expected waterings",
+        "calendar": "Calendar nights",
+        "pacing": "Pacing"
       }
     }
   },

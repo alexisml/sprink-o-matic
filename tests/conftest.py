@@ -11,9 +11,9 @@ GENERIC = {
                "whole_block_from": 15},
     "zones": [
         {"key": "lawn", "name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25,
-         "share": 0.6, "share_extreme": 0.75, "watch_extreme": True, "due_mm": 9},
+         "watch_extreme": True, "due_mm": 9},
         {"key": "verge", "name": "Verge", "valve": 2, "area_m2": 200, "estimate_lpm": 25,
-         "share": 0.4, "share_extreme": 0.25, "due_mm": 7},
+         "due_mm": 7},
     ],
     "budget": {"summer": 3000, "winter": 1500, "year": 15000,
                "et0_normal": [4.5, 3.8, 2.8, 1.8, 1.1, 0.8, 0.9, 1.2, 1.9, 2.6, 3.4, 4.2]},
@@ -21,6 +21,8 @@ GENERIC = {
     # the soak has its own tests; the rest test one thing at a time. A 14-minute run maximum, as an install
     # updated from a 15-minute controller limit gets (Q-95): the passes the night tests count on
     "waits": {"soak_min": 0, "block_max_min": 14},
+    # the absolute maximum per night (D-58), as an install stores it once: its default, 10 mm x 500 m2 x 1.2
+    "night": {"max_l": 6000},
 }
 
 

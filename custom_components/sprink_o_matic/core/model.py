@@ -26,6 +26,14 @@ class Mode(enum.StrEnum):
     LIVE = "live"            # valves open
 
 
+class Spread(enum.StrEnum):
+    """How the month's money is made to last (D-39): one of three, never stacked."""
+
+    EXPECTED = "expected"    # the nightly limit, nights counted from the waterings expected (B, the default)
+    CALENDAR = "calendar"    # the nightly limit, nights counted from the calendar (A)
+    PACING = "pacing"        # no nightly limit; the due mark is raised so waterings spread out (F-064)
+
+
 class Care(enum.StrEnum):
     """Budget care: how early the money backs off."""
 
@@ -77,8 +85,8 @@ class Zone:
     meter: bool = False             # a water meter on this zone alone
     estimate_lpm: float | None = None   # estimated flow; only when no meter covers the zone
     wet_mark: float | None = None   # soil % at or above which it is 'still wet'
-    share: float = 0.5              # of the month's money, as a ceiling
-    share_extreme: float | None = None
+    weight: float = 1.0             # how a short night is shared (F-201, D-29, D-30): above 0
+    max_night_l: float | None = None    # the most this zone gets in one watering night (D-58); None: no own maximum
     watch_extreme: bool = False     # this zone's dryness decides 'extreme'
     overspray_to: str | None = None # zone key this one also wets
     overspray_pct: float = 0.0
@@ -102,6 +110,25 @@ class Budget:
     reading_day: int = 1         # first day of the billing month
     floor_mm: float = 18.0       # backing off never leaves a zone drier than this
     expected_house_m3: float = 10.0  # the house's own month when no bill or meter says
+    spread: Spread = Spread.EXPECTED     # how the month's money is made to last (D-39)
+
+
+# The absolute maximum per watering night (D-58): its default is every zone's maximum dose x its area,
+# summed, x this.
+NIGHT_MAX_DEFAULT_FACTOR = 1.2
+
+
+@dataclass(frozen=True)
+class Night:
+    """One watering night's limits (F-200, F-203, D-28, D-33, D-58)."""
+
+    # The absolute maximum, litres: mandatory, a guard against a bug in the rules. Stored once at setup (or
+    # when an install is updated to it) and never recalculated; None only until then: the default is used.
+    max_l: float | None = None
+    catch_up_factor: float = 1.2         # a night may go over the even night by at most x this ...
+    catch_up_max_min: float = 20.0       # ... and at most + these minutes (at the weighted mean flow)
+    join_pct: float = 80.0               # a nearly-due zone joins a night another opened, from this % of its
+                                         # due mark (100 = off)
 
 
 @dataclass(frozen=True)
@@ -290,7 +317,9 @@ def upgrade(data: dict) -> dict:
     - a window edge given as "HH:MM" is short for {at: "HH:MM"};
     - the window of 2026.12.0 (`start` a clock time, `latest_end`, `before_sunrise_min`) becomes
       start {at: start} and end {sun: sunrise, offset_min: -before_sunrise_min, latest: latest_end},
-      the same window (F-220's migration, done when the settings are read)."""
+      the same window (F-220's migration, done when the settings are read).
+    Design E's settings get no migration (the owner, 2026-12-20): a zone's old `share` or `share_extreme`
+    is refused like any unknown key."""
     window = data.get("window")
     if not isinstance(window, dict):
         return data
@@ -329,6 +358,7 @@ class Settings:
     waits: Waits = field(default_factory=Waits)
     window: Window = field(default_factory=Window)
     probes: Probes = field(default_factory=Probes)
+    night: Night = field(default_factory=Night)
     supply_meter: str | None = None  # one meter for every zone: see water.py
     # "mains": before the tank (house + irrigation); learns from refill cycles
     # "pump":  after the tank's pump (house + irrigation); learns from one-zone runs
@@ -344,6 +374,15 @@ class Settings:
     def mains_meter(self) -> bool:
         """The house's monthly m3 can be read (any supply meter sees it)."""
         return self.supply_meter is not None
+
+    def night_max_default(self) -> float:
+        """The absolute maximum's default (D-58): every zone's maximum dose x its area, summed, x 1.2."""
+        return round(sum(z.dose_max_mm * z.area_m2 for z in self.zones) * NIGHT_MAX_DEFAULT_FACTOR)
+
+    @property
+    def night_max_l(self) -> float:
+        """The absolute maximum per watering night in use: the stored one, else (not stored yet) the default."""
+        return self.night.max_l if self.night.max_l is not None else self.night_max_default()
 
     def zone_setting(self, key: str, name: str):
         """A setting a zone may override (D-50): the zone's own value, else the general one."""
@@ -365,6 +404,7 @@ class Settings:
         saved it before the check existed must keep working: the core treats it safely)."""
         errors = ([] if self.zones else ["zones: at least one zone"]) + self.window.form_errors()
         errors += [f"zones.{z.key}.area_m2: must be above 0 m²" for z in self.zones if z.area_m2 <= 0]
+        errors += [f"zones.{z.key}.weight: must be above 0" for z in self.zones if z.weight <= 0]
         return errors + [f"zones.{z.key}.estimate_lpm: must be above 0 L/min" for z in self.zones
                          if z.estimate_lpm is not None and z.estimate_lpm <= 0]
 

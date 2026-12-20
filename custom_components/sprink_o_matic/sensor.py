@@ -83,8 +83,8 @@ def _summary_attrs(rt: Runtime, _z) -> dict:
     if not (p := _plan(rt)):
         n = rt.state.night
         last = {"night": n.night.isoformat(), "trace": n.trace.compact()} if n.night else {}
-        return {"plan": False, **pause} | last | _window_attr(rt)
-    return _window_attr(rt) | {
+        return {"plan": False, **pause} | last | _window_attr(rt) | _limit_attrs(rt)
+    return _window_attr(rt) | _limit_attrs(rt) | {
         "plan": True, **pause, "as_of": p.at.isoformat(timespec="minutes"), "night": p.summary.night.isoformat(),
             "cost": round(p.cost, 2), "assumes": "calm, the tank as reckoned now",
             "zones": report.zone_rows(rt.settings, p.summary), "trace": p.summary.trace.compact()}
@@ -113,10 +113,18 @@ def _left(rt: Runtime, _z) -> float:
 
 
 def _left_attrs(rt: Runtime, _z) -> dict:
+    """The one pool (F-202), in litres, and tonight's limit from it (F-200): litres with minutes beside them."""
     m = rt.money()
-    return {"litres": None if m.yolo else round(m.allowance_l),
-            "zone_litres": {k: None if m.yolo else round(v) for k, v in m.zone_left_l.items()},
-            "shares": {k: round(v, 2) for k, v in m.shares.items()}, "yolo": m.yolo, "estimated": m.estimated}
+    return {"litres": None if m.yolo else round(m.allowance_l), "yolo": m.yolo, "estimated": m.estimated,
+            "spread": str(rt.settings.budget.spread), "night_max_l": round(rt.settings.night_max_l)} | _limit_attrs(rt)
+
+
+def _limit_attrs(rt: Runtime) -> dict:
+    """Tonight's limit as the plan (else the night under way, else the last night) worked it out."""
+    p = _plan(rt)
+    lim = p.summary.limit if p else rt.state.night.limit
+    return {f"night_{k}": v for k, v in lim.items() if k in ("limit_l", "limit_min", "limit_off", "even_l", "even_min",
+                                                              "nights", "room_l", "room_min", "room_by")}
 
 
 def _tank(rt: Runtime, _z) -> float:

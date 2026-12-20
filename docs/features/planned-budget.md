@@ -5,6 +5,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 Statuses, design E and the example zones are explained under [Proposed, decided and parked](../FEATURES.md#proposed-decided-and-parked-not-shipped).
 
 ### F-200 Nightly limit, calculated from the budget (decided in part, D-28)
+- **Status:** Built, not released (design E, 2026-12-20).
 - **Want:** I want each night held to a fair part of what the month's money still pays, so a dry spell can't spend the month in a few nights. A fixed ceiling of my own is only for contingencies.
 - **Decided (D-28):**
   - The nightly limit is **calculated** by the integration from the budget. It is not a hand-set number.
@@ -25,11 +26,21 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **In litres (D-58, Q-48):** the even night, the catch-up room and tonight's limit are litres. Minutes are only a reference, shown beside the litres wherever that makes sense, at the zones' mean flow weighted by the weights.
 - **The absolute maximum (D-58, revises D-28's empty ceiling):**
   - **Mandatory** per watering night, in litres: it guards against a bug in the rules. Per zone per night: optional, empty by default. Whichever binds first wins.
-  - **Default:** filled in once, at setup or when an install is updated to it: every zone's maximum dose × its area, summed, × 1.2. Stored as a number, never recalculated.
+  - **Default:** filled in once, when it is missing (a new entry; no update case, D-59): every zone's maximum dose × its area, summed, × 1.2. Stored as a number, never recalculated.
   - **Warnings,** in the form and as a repair: under the sum of the zones' minimum doses; under the largest zone's minimum dose; more than the window can deliver. Each can be dismissed, and stays dismissed.
   - **Reached:** a night that reaches it shows an error (a repair and an alert), which can be dismissed.
-- **Settings (proposed names):** `night.max_l` (mandatory, default as above), per zone `night_max_l` none, `night.catch_up_factor` 1.2 and `night.catch_up_max_min` 20 (decided defaults; the minutes are turned into litres at the weighted mean flow).
-- **Shows in (proposed):** summary attribute `night_limit_l`, with its minutes beside it, what set it (`budget` / `absolute_max` / `zone_max` / `none`) and the even night; trace step `limit`.
+- **Settings (built):** `night.max_l` (mandatory, default as above), per zone `max_night_l` none, `night.catch_up_factor` 1.2 and `night.catch_up_max_min` 20 (decided defaults; the minutes are turned into litres at the weighted mean flow). All in the Budget form.
+- **Shows in (built):** summary and `budget_left` attributes `night_limit_l` with `night_limit_min` beside it, `night_room_l` and what set it (`night_room_by`: `budget` / `money` / `absolute_max` / `none`), the even night (`night_even_l`, `night_even_min`), the watering nights left (`night_nights`), and on `budget_left` also `spread` and `night_max_l`; trace step `limit`; repairs `night_max_under_doses`, `night_max_under_largest_dose`, `night_max_over_window`, `night_max_reached`; alert `night_max_reached`.
+- **Writer's defaults** (chosen in building it, not decided; each in one place in `core/limit.py` or `core/planner.py`):
+  - A forced night (F-233) has no calculated limit and no money bound; the absolute maximum still applies.
+  - The weighted mean flow counts the zones not paused whose flow is known.
+  - `expected` counts what the money pays as the money left ÷ the litres of one watering of every zone at its normal dose, rounded down; the count is at least 1 and at most the days left.
+  - The rest cycle (F-005) caps what the weather asks: at most one watering per rest cycle.
+  - Evaporation ahead: an ET0 forecast entity, when set, gives the coming day as its state and the days after it from a `forecast` attribute (a list of numbers, or of items with `et0`). Else the daily forecast's highs and lows (Hargreaves), scaled by the station's own ET0 over the Hargreaves estimate of its last 30 days with at least 20 hours, the scale held between 0.5 and 2, and 1 without a record. At most 7 days, then the month's normals. Forecast rain counts × its probability.
+  - Warnings: "more than the window can deliver" is the window's minutes × the fastest zone's flow. A dismissed warning stays dismissed while its value stands; a new value warns again.
+  - "Reached" is shown as an alert until the next night begins, and as a repair per night; not in mode Off. When the absolute maximum ties with the limit or the money, it is the one named.
+  - The Hargreaves scale reads only the station's measured hours: hours filled from the normals don't count.
+  - The window and the tank are not part of the level: they are still enforced live, pass by pass (see F-201).
 
 #### The even night (proposed)
 - **Budget left this month:** the litres the money still pays this billing month: `allowance_l` of F-060. It already counts the season's ceiling, the 12-month ceiling and the margin, and with F-202 it is one pool for all zones.
@@ -75,19 +86,10 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 | F-219 controller's daily limits | Not on paper. | Dropped (D-60): not read, not mirrored. The absolute maximum (D-58) binds on paper and in Live alike. |
 | D-07 dose band | Each zone's dose is its deficit clamped to the band. | Unchanged: a zone never gets more than its need, whatever the limit. |
 
-- **Tests (proposed, `core/test_budget.py`):**
-  - `test_the_even_night_is_the_money_left_over_the_watering_nights_left`
-  - `test_catch_up_is_the_smaller_of_the_factor_and_the_minutes` (50 → 60; 200 → 220; both bounds equal at 100)
-  - `test_the_absolute_maximum_is_always_set_and_caps_the_night`
-  - `test_a_zone_maximum_caps_that_zone_when_set`
-  - `test_reaching_the_absolute_maximum_raises_an_error`
-  - `test_no_brakes_has_no_calculated_limit_but_keeps_the_month`
-  - `test_minutes_not_used_tonight_raise_the_next_even_night`
-  - `test_the_last_night_of_the_month_never_spends_more_than_is_left`
-  - `test_yolo_has_no_calculated_limit`
-  - `test_the_watering_nights_left_come_from_the_spread_option`
+- **Tests:** `core/test_limit.py::test_the_even_night_is_the_money_left_over_the_watering_nights_left`, `::test_catch_up_is_the_smaller_of_the_factor_and_the_minutes`, `::test_the_minutes_are_turned_into_litres_at_the_weighted_mean_flow`, `::test_the_watering_nights_left_come_from_the_spread_option`, `::test_expected_is_at_most_what_the_money_pays`, `::test_expected_counts_the_forecast_evaporation_then_the_normals`, `::test_at_least_one_watering_night`, `::test_no_brakes_and_yolo_have_no_calculated_limit`, `::test_a_forced_night_has_no_calculated_limit`, `::test_the_absolute_maximum_default_is_the_max_doses_x_1_2`, `::test_the_absolute_maximum_warns_when_it_makes_no_sense`, `::test_hargreaves_and_its_scale_to_the_station`; `core/test_allot.py::test_tonights_limit_splits_a_short_night`, `::test_the_absolute_maximum_is_always_set_and_caps_the_night`, `::test_reaching_the_absolute_maximum_raises_an_error`, `::test_a_zone_maximum_caps_that_zone_when_set`, `::test_no_brakes_has_no_calculated_limit_but_keeps_the_month`, `::test_yolo_has_no_calculated_limit`, `::test_the_last_night_of_the_month_never_spends_more_than_is_left`; `ha/test_forms.py::test_the_absolute_maximum_is_stored_once_with_its_default`.
 
 ### F-201 A weight per zone: weighted water-filling (decided in part, D-27, D-29, D-30)
+- **Status:** Built, not released (design E, 2026-12-20).
 - **Want:** I want a short night split by need: the driest zone first, so the zones end about equally dry. A zone I give more weight should end less dry, without the other getting nothing.
 - **Decided (D-27, D-29):**
   - A short night is split by **weighted water-filling** on each zone's dryness in mm.
@@ -98,7 +100,13 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **Rules (proposed):** the exact rules below.
 - **Settings:** per zone `weight`, any number above 0; default 1 (decided). Its help text links to the manual's [How a short night is split](../manual/short-nights.md).
 - **Name (D-30):** first called *priority*. Renamed *weight* by the owner, because "priority" suggests a strict order, and strict order was rejected (D-29).
-- **Shows in (proposed):** trace step `allot`: the level, and per zone its dryness, weight, need, minutes, mm, what is left, and what bound it (`need` / `level` / `dropped`); summary attribute `split`.
+- **Shows in (built):** trace step `allot`: the level, and per zone its weight, litres, minutes, mm, what is left, and what bound it (`need` / `zone_max` / `level`), and whether it joined; a zone's own `part` step when the split mattered to it; a dropped zone's verdict `too_small`.
+- **Writer's defaults** (chosen in building it, not decided; in `core/allot.py`):
+  - A part is measured against its minimum dose in mm; the smallest part dropped first is the smallest in mm.
+  - The level is found by bisection over litres; the window and the tank are not part of it (enforced live). The controller's limits are not used (D-60, F-219 dropped); a zone's own maximum per night (`max_night_l`) is a bound.
+  - A zone with no flow or no area takes no part. A stored weight of 0 or less (the form refuses it) counts as next to nothing, so the zone still stays inside what there is.
+  - Rounding never leaves a part under its minimum dose: a part rounding took under it gets the minutes back if they fit, else drops out; when that leaves every part under its dose, the thin rule applies (each at least one shortest pass, in whole minutes).
+  - The night's order is by weight × dryness, the driest first (Q-52 as proposed).
 
 #### Exact rules (proposed)
 
@@ -114,8 +122,8 @@ Per zone taking part tonight:
 
 - **mm and minutes:** 1 mm on 1 m² is 1 L. A zone given *g* mm gets *g* × *A* litres, which take *g* × *A* ÷ *q* minutes.
 - **Who takes part:** the zones that pass every check of tonight's decision (due, not wet, not paused or skipped, not held by the rain forecast or by "not two nights running"). A zone that joins a night another zone opened takes part too (F-203, proposed). A zone that is not due and doesn't join takes no part. A joining zone is less dry than its due mark, so water-filling reaches it only once the due zones are level with it.
-- **The level:** for a level *L* of 0 or more, a zone gets *g* = *d* − *L* ÷ *w*. It never gets less than 0 or more than its need *n*. So a zone ends *L* ÷ *w* dry, unless its need stopped it first. The controller's per-zone daily limit is not read (D-60, F-219 dropped).
-- **What there is:** tonight's limit in litres (F-200, D-58), the money left in litres (F-063), and estimates at the window's start of the window's run time and the tank's water, from the same simulation the plan uses (D-22). The window and the tank are still enforced live, pass by pass.
+- **The level:** for a level *L* of 0 or more, a zone gets *g* = *d* − *L* ÷ *w*. It never gets less than 0, more than its need *n*, or more than its own maximum per night (`max_night_l`; the controller's limits are not used, D-60). So a zone ends *L* ÷ *w* dry, unless its need or its own maximum stopped it first.
+- **What there is:** the smallest of tonight's limit in litres (F-200, D-58), the money left in litres (F-063) and the absolute maximum per night; a zone's own maximum per night caps that zone. **As built (writer's default):** the window's run time and the tank's water are not part of it: they are enforced live, pass by pass. The controller's limits are not used (D-60, F-219 dropped).
 - **Finding the level:** the lowest *L* at which the zones' minutes and litres fit everything there is. Minutes and litres only grow as *L* falls, so that level is unique. A bisection, or a walk over the points where a zone starts or reaches its need, finds it.
 - **Enough for everyone:** when every zone's need fits at *L* = 0, each gets its need and the weights do nothing.
 - **Minimum part (decided, D-58):** when a zone's part is less than its minimum dose (a watering that would count, F-024), the zone with the smallest part drops out and the level is found again without it. One zone drops at a time. **Unless every zone's part is under its minimum dose:** then they all water, each part at least one minimum pass (`waits.run_min`, F-032); a part under one minimum pass is dropped. The last zone left takes what there is, if that is at least one minimum pass. This replaces F-206's rule.
@@ -153,7 +161,7 @@ The same night as example B (36 minutes) under each method:
 
 The same percentage of need leaves the driest zone 3 × as dry as the other: it doesn't rescue the driest.
 
-#### Tests it needs (proposed, `core/test_allot.py`)
+#### Tests (`core/test_allot.py`; built, some names differ from the list first proposed)
 - `test_enough_for_everyone_gives_each_its_need` (H)
 - `test_equal_weights_water_the_driest_first_until_level` (A)
 - `test_equal_weights_end_equally_dry` (B, before rounding)
@@ -165,12 +173,14 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - `test_when_every_part_is_under_its_dose_all_water_with_at_least_a_minimum_pass`
 - `test_the_money_left_can_bind_before_tonights_limit` (G)
 - `test_a_zone_never_gets_more_than_its_need_and_the_rest_goes_to_the_others`
+- `test_the_zone_maximum_caps_a_zone` (the controller's limits are not used, D-60)
 - `test_rounding_gives_spare_minutes_to_the_weighted_driest` (B, D)
 - `test_rounding_never_passes_the_limit_the_money_or_a_need`
-- `test_a_zone_not_due_and_not_joining_gets_nothing`
-- `test_a_joining_zone_is_reached_only_once_the_due_zones_are_level_with_it`
-- `test_weight_defaults_to_one_and_zero_or_less_is_refused`
-- `test_more_limit_never_gives_a_zone_less` (property)
+- `test_a_zone_under_the_threshold_stays_out`, `test_a_nearly_due_zone_alone_doesnt_water` (F-203)
+- `test_a_weight_of_zero_still_stays_inside_what_there_is`
+- `test_the_level_never_gives_a_zone_less_with_more_room` (property of the level; the drops and the rounding can take a part away)
+- `test_rounding_never_leaves_a_part_under_its_minimum_dose`, `test_the_last_zone_rounded_under_its_dose_still_takes_what_there_is`, `test_a_thin_part_is_at_least_one_whole_shortest_pass`, `test_a_dropped_zone_keeps_the_part_it_was_offered`
+- `test_mean_flow_is_weighted`
 - `test_the_trace_shows_the_level_and_what_bound_each_zone`
 
 ### F-202 Remove money shares: one pool (decided, D-27)
@@ -178,11 +188,13 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Rules:**
   - All zones draw from one monthly pool.
   - The weights (F-201) count only when there isn't enough.
-- **Status:** Decided 2026-12-17 (D-27). Not built.
+- **Status:** Decided 2026-12-17 (D-27). Built, not released.
 - **Replaces:** F-062. The last-week rule and the extreme shares go with it. Pacing (F-064), as the `pacing` option of `budget.spread` (D-39), is then based on the pool, and F-067's advice is rewritten for weights (D-58).
-- **Migration (proposed):** the `share` and `share_extreme` settings are dropped from stored settings when the entry is loaded, as other renamed settings are.
+- **No migration (D-59, the owner):** existing installations don't matter. Stored settings with `share` or `share_extreme` are refused like any unknown key.
+- **Tests:** `core/test_budget.py` (the pool; `::test_old_shares_are_refused_like_any_unknown_key`).
 
 ### F-203 Join rule (decided, D-33, D-50)
+- **Status:** Built, not released (design E, 2026-12-20).
 - **Want:** I want a zone that is nearly due to be watered on a night another zone waters.
 - **Decided (D-33):** "yes, 80%, configurable", after the numbers were run.
 - **Rules:**
@@ -190,7 +202,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - A joining zone takes part in the split like the others (F-201). Being less dry than its mark, it is reached only once the due zones are level with it.
   - A joining zone whose part is too small to count drops out (F-201, "Minimum part").
   - A threshold of 100% turns joining off.
-- **Settings:** `join_pct` 80 (% of the due mark; 100 = off; decided default). **Decided (D-50):** one general value for now, no per-zone override; to be revisited on request.
+- **Settings:** `night.join_pct` 80 (% of the due mark; 100 = off; decided default). **Decided (D-50):** one general value for now, no per-zone override; to be revisited on request.
 - **What the numbers showed** (an offline replay of the decided rules on recorded weather and on made-up dry spells, at thresholds from 100% down to 60%; in general terms):
   - Money, water and pump starts barely changed at any threshold. The budget, not joining, sets how much water there is.
   - At 80%, there were clearly fewer nights that water only one zone, and somewhat fewer nights with any watering.
@@ -198,9 +210,11 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - Below 80% nothing more was gained: the extra zones offered a place were mostly dropped as too small to count.
   - In long dry spells where the budget covers well under the need, both zones are due almost every night, so joining rarely applies.
   - How the watering nights left are counted (Q-47) changed the results more than the threshold did.
-- **Tests (proposed):** `core/test_allot.py::test_a_zone_at_the_join_threshold_joins`, `::test_a_zone_under_the_threshold_stays_out`, `::test_join_100_turns_joining_off`, `::test_a_joining_zone_too_small_to_count_drops_out`.
+- **Writer's defaults:** a nearly-due zone alone never waters: it joins only a night some zone owes; and when the joiners would push every due zone out of the split, nobody joins and the due zones are split again on their own. Under `budget.spread = pacing` nobody joins: pacing's raised marks would stop a joining zone anyway.
+- **Tests:** `core/test_allot.py::test_a_zone_at_the_join_threshold_joins`, `::test_a_nearly_due_zone_alone_doesnt_water`, `::test_a_heavy_joiner_never_cancels_the_due_zones_night`, `::test_joining_is_off_under_pacing`, `::test_a_zone_under_the_threshold_stays_out`, `::test_join_100_turns_joining_off`, `::test_a_joining_zone_too_small_to_count_drops_out`.
 
 ### F-206 Minimum part (decided, D-58)
+- **Status:** Built, not released (design E, 2026-12-20).
 - **Want:** I want a shortage never sliced so thin that each zone gets a pointless few minutes.
 - **Rules:**
   - When a zone's part is under its minimum dose, then it drops out and its part goes to the others, one zone at a time.
@@ -209,13 +223,14 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Note:** now written exactly as part of the water-filling rules (F-201, "Minimum part"); the threshold is the minimum dose, unless every part is under it (D-58).
 
 ### F-207 Next night after a capped night (decided, D-58)
+- **Status:** Built, not released (design E, 2026-12-20).
 - **Want:** I want a zone cut short by the nightly limit allowed to water again the next night.
 - **Rules:**
   - When a zone's last night was cut by the nightly limit (F-200) or a shortage, then the rest nights (F-005) don't hold it back the next night.
   - Cut short means the zone got less than its need.
   - With rest nights at 0 (D-37) this rule has nothing to do.
 - **Why (D-58):** a replay of the decided rules found it helps only in hot months on a tight budget, mostly the slower zone, at about one back-to-back watering a month with one rest night, more with two; no change otherwise. The minimum dose keeps those waterings from being thin.
-- **Tests (proposed):** `core/test_allot.py::test_a_zone_cut_short_does_not_rest_the_next_night`, `::test_a_zone_given_its_need_rests`
+- **Tests:** `core/test_allot.py::test_a_zone_cut_short_does_not_rest_the_next_night`, `::test_a_zone_given_its_need_rests`
 
 ### F-215 Show the advice (decided, D-58; not built)
 - **Want:** I want to see F-067's suggestion on the dashboard or in a notification.

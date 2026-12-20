@@ -1,8 +1,8 @@
-"""Money: the billing month, ceilings, shares, backing off, 'extreme'.
+"""Money: the billing month, ceilings, the one pool, backing off, 'extreme'.
 
 All money is irrigation's extra on the water bill (tariff.extra). Every
 ceiling is planned to (1 - margin) of its value. YOLO lifts every money
-limit and nothing else.
+limit and nothing else. All zones draw from one pool (F-202, D-27).
 """
 from __future__ import annotations
 
@@ -12,9 +12,6 @@ from dataclasses import dataclass, field
 
 from . import tariff
 from .model import Budget, Care, Extreme, Settings, Zone
-
-LAST_WEEK_DAYS = 7
-
 
 # ---- the ledger ----------------------------------------------------------------
 
@@ -137,25 +134,14 @@ class Money:
     spent_12: float             # this month + the 11 closed before it
     cap: float                  # what irrigation may cost in all this month
     limited_by: str             # 'month' | '12_months' | 'yolo'
-    allowance_l: float          # litres still affordable, both zones
-    shares: dict[str, float]
-    zone_left_l: dict[str, float]
+    allowance_l: float          # litres still affordable: the one pool, every zone (F-202)
 
     @property
     def yolo(self) -> bool:
         return self.limited_by == "yolo"
 
 
-def shares(settings: Settings, *, extreme_on: bool, paused: frozenset[str]) -> dict[str, float]:
-    raw = {z.key: 0.0 if z.key in paused
-           else (z.share_extreme if extreme_on and z.share_extreme is not None else z.share)
-           for z in settings.zones}
-    total = sum(raw.values())
-    return {k: (v / total if total else 0.0) for k, v in raw.items()}
-
-
-def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[ClosedMonth], *,
-          care: Care, extreme_on: bool = False, paused: frozenset[str] = frozenset()) -> Money:
+def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[ClosedMonth], *, care: Care) -> Money:
     b, t = settings.budget, settings.tariff
     start, nxt = billing_month(today, b.reading_day)
     days_left = (nxt - today).days
@@ -175,29 +161,20 @@ def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[Closed
     ceil_ = ceiling(start, b)
     effective = ceil_ * (1 - b.margin)
     room_12 = b.year * (1 - b.margin) - (spent_12 - spent)
-    sh = shares(settings, extreme_on=extreme_on, paused=paused)
     if care is Care.YOLO:
         return Money(start, days_left, ceil_, effective, house, estimated, irrigation_m3, spent, spent_12,
-                     math.inf, "yolo", math.inf, sh, {z.key: math.inf for z in settings.zones})
+                     math.inf, "yolo", math.inf)
     cap, limited_by = (effective, "month") if effective <= room_12 else (max(room_12, 0.0), "12_months")
     allowance_l = tariff.m3_affordable(house, irrigation_m3, cap, t) * 1000
-    whole_l = irrigation_m3 * 1000 + allowance_l
-    left = {k: max(sh[k] * whole_l - use.irrigation_l.get(k, 0.0), 0.0) for k in sh}
-    if days_left <= LAST_WEEK_DAYS:
-        # the last week: what the others left, the first zone may use
-        first = next((z.key for z in settings.zones if sh[z.key] > 0), None)
-        if first:
-            left[first] += sum(v for k, v in left.items() if k != first and sh[k] > 0)
-    left = {k: min(v, allowance_l) for k, v in left.items()}
     return Money(start, days_left, ceil_, effective, house, estimated, irrigation_m3, spent, spent_12,
-                 cap, limited_by, allowance_l, sh, left)
+                 cap, limited_by, allowance_l)
 
 
 # ---- backing off -------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Pace:
-    affordable: float           # waterings the zone's money still pays (inf in YOLO)
+    affordable: float           # waterings of every zone together the pool still pays (inf in YOLO)
     asked: int                  # waterings the rest of the month asks for
     threshold: float            # tonight's due mark, mm (inf: no money)
     stretched: bool
@@ -208,12 +185,15 @@ def normal_dose_mm(zone: Zone) -> float:
 
 
 def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_left: int,
-         left_l: float, forecast_rain_mm: float = 0.0, forecast_days: int = 2, rest_nights: int = 1) -> Pace:
+         left_l: float, forecast_rain_mm: float = 0.0, forecast_days: int = 2, rest_nights: int = 1,
+         joint_l: float | None = None) -> Pace:
     """Compare what the rest of the month asks with what the money pays and,
     if short, raise tonight's due mark so the affordable waterings spread
-    evenly over the days left (never past the floor). A zone waters at most once every rest nights + 1."""
+    evenly over the days left (never past the floor). A zone waters at most once every rest nights + 1.
+    `left_l`: the pool; `joint_l`: one proper watering of every zone not paused (F-202: pacing compares the
+    pool with all zones' waterings together). Without it, this zone's own watering."""
     dose_mm = normal_dose_mm(zone)
-    dose_l = dose_mm * zone.area_m2
+    dose_l = joint_l if joint_l is not None else dose_mm * zone.area_m2
     affordable = math.inf if math.isinf(left_l) or dose_l <= 0 else math.floor(left_l / dose_l)
     loss = zone.kc * b.et0_normal[month - 1] * (1.2 if care is Care.STRICT else 1.0)
     rain = 0.0
@@ -226,6 +206,8 @@ def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_
     if care in (Care.NO_BRAKES, Care.YOLO) or affordable >= asked:
         return Pace(affordable, asked, zone.due_mm, False)
     if affordable == 0:
+        if joint_l is not None and left_l >= dose_mm * zone.area_m2:     # the pool pays this zone, not all
+            return Pace(0, asked, round(max(b.floor_mm, zone.due_mm), 1), True)
         return Pace(0, asked, math.inf, True)
     more = loss * (days_left / affordable - days_left / asked)
     threshold = min(max(zone.due_mm + more, zone.due_mm), max(b.floor_mm, zone.due_mm))

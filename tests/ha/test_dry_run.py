@@ -114,7 +114,7 @@ async def test_the_trace_shows_how_each_decision_was_reached(hass: HomeAssistant
         return hass.states.get(entity).attributes["trace"]
 
     plan = trace("sensor.sprink_o_matic_summary")
-    assert [s["check"] for s in plan["inputs"]] == ["objectives", "distribution", "split", "weather", "window",
+    assert [s["check"] for s in plan["inputs"]] == ["objectives", "limit", "allot", "weather", "window",
                                                      "order"]
     assert [s["check"] for s in plan["zones"]["lawn"]][-1] == "if_watered"
     assert all(s.get("says") for part in (plan["inputs"], plan["run"], *plan["zones"].values()) for s in part)
@@ -125,7 +125,7 @@ async def test_the_trace_shows_how_each_decision_was_reached(hass: HomeAssistant
     assert {k: [s["check"] for s in v] for k, v in last["zones"].items()} == names
     assert last["run"][0]["did"].startswith("lawn ")
     assert hass.states.get("sensor.sprink_o_matic_summary").attributes["night"] == "2026-12-18"   # next plan
-    assert last["rules"]["due"] == "deficit >= due" and "rule" not in last["zones"]["lawn"][0]
+    assert last["rules"]["due"].startswith("deficit >= due") and "rule" not in last["zones"]["lawn"][0]
     size = len(json.dumps(last))
     assert size < 16_384, size
     await hass.async_add_executor_job(hass.data["recorder_instance"].block_till_done)

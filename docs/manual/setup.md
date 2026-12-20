@@ -39,14 +39,12 @@ zones:
     area_m2: 300
     estimate_lpm: 25
     due_mm: 9
-    share: 0.6
   - key: verge
     name: Verge
     valve: 2
     area_m2: 200
     estimate_lpm: 25
     due_mm: 7
-    share: 0.4
 budget:
   summer: 3000
   winter: 1500
@@ -123,8 +121,10 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `soaked_pct`, `dry_pct` | **Not in 2026.12.0 yet:** with soil probes: their reading when the soil is full (a day after a soaking) and when the zone has dried to its due mark. Empty: learned ([Soil probes](#soil-probes)). `soaked_pct` must be above `dry_pct`. 2026.12.0 refuses them. | % | empty |
 | `trust` | **Not in 2026.12.0 yet:** this zone's own probe trust; empty follows `probes.trust`. 2026.12.0 refuses it. | % | empty |
 | `wet_mark` | With a soil moisture sensor: at or above this reading, the zone is "still wet" and skipped ([F-006](../features/watering.md#f-006-soil-still-wet)). | % | null (off) |
-| `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.75 and 0.25 give 75 % and 25 %, and so do 3 and 1 ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). | | 0.5 |
-| `share_extreme` | The zone's share during a long dry spell. Empty = the same as `share`. | | null |
+| `share` | The zone's part of the month's money, as a ceiling. Shares are relative: 0.75 and 0.25 give 75 % and 25 %, and so do 3 and 1 ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). **Not in 2026.12.0 yet:** removed, all zones spend from one pool ([F-202](../features/planned-budget.md#f-202-remove-money-shares-one-pool-decided-d-27)); settings that still have it don't load: remove it. | | 0.5 |
+| `share_extreme` | The zone's share during a long dry spell. Empty = the same as `share`. **Not in 2026.12.0 yet:** removed with `share`. | | null |
+| `weight` | **Not in 2026.12.0 yet:** how much this zone counts when a night is too short for every zone: a zone with weight 2 ends half as dry as one with weight 1 ([How a short night is split](short-nights.md)). Above 0. | | 1 |
+| `max_night_l` | **Not in 2026.12.0 yet:** the most this zone may get in one night. Empty: no limit of its own; the night's absolute maximum still applies. | L | empty |
 | `watch_extreme` | `true` on the one zone whose deficit decides whether it is a long dry spell ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). If no zone has it, the first zone decides. | | false |
 | `overspray_to` | The `key` of another zone that this zone's sprinklers also wet. | | null |
 | `overspray_pct` | How much of this zone's watering, in percent, lands on that other zone ([F-023](../features/watering.md#f-023-overspray-credit)). | % | 0 |
@@ -149,6 +149,16 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `reading_day` | The day of the month your water meter is read: the billing month starts that day. Must be 1–28. A value outside that range is not refused when you save, but setup then fails or the money sensors error. | day | 1 |
 | `floor_mm` | When money is tight, waterings are spaced out by raising the due mark, but never above this (or the zone's own due mark, if higher) ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | mm | 18 |
 | `expected_house_m3` | The water the house uses in a month without irrigation. Irrigation's cost is counted on top of it. | m³ | 10 |
+| `spread` | **Not in 2026.12.0 yet:** how the month's money is made to last ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)). `expected`: each night is held to the money left over the watering nights the weather is expected to ask for; `calendar`: over every night left in the month; `pacing`: no nightly limit, waterings are spaced out instead (`floor_mm`). | | `expected` |
+
+**Not in 2026.12.0 yet: `night`, the most one night may use** (in the Budget form)
+
+| Setting | Meaning | Unit | Default |
+|---|---|---|---|
+| `max_l` | The absolute maximum per night, a guard against a wrong setting or a bug. Always set: empty is filled in once with every zone's maximum dose × its area, summed, × 1.2. A repair warns when it is under the zones' minimum doses or more than the window can deliver; a night that reaches it raises an error. | L | filled in once |
+| `catch_up_factor` | A night may pass the even night by this factor to catch up… | × | 1.2 |
+| `catch_up_max_min` | …or by these minutes, whichever is smaller (in litres at the zones' mean flow). | min | 20 |
+| `join_pct` | A zone at least this percent of its due mark dry joins a night another zone waters ([F-203](../features/planned-budget.md#f-203-join-rule-decided-d-33-d-50)). 100 turns joining off. | % | 80 |
 
 **Choosing the values**
 
@@ -158,7 +168,7 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 
 ### `extreme`: a long dry spell
 
-A long dry spell ("extreme") switches each zone to its `share_extreme`, and lets the zone marked `watch_extreme: true` water even when rain totals are unknown ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)).
+A long dry spell ("extreme") switches each zone to its `share_extreme` (**not in 2026.12.0 yet:** the shares are removed), and lets the zone marked `watch_extreme: true` water even when rain totals are unknown ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)).
 
 | Setting | Meaning | Unit | Default |
 |---|---|---|---|

@@ -102,16 +102,14 @@ def test_force_runs_past_the_budget_and_splits_budget_from_extra(settings):
     assert v.extra_l == pytest.approx(2700 - v.budget_l) and v.extra_l > 0
 
 
-def test_a_zone_short_of_its_own_money_leaves_the_rest_of_the_night_s_to_the_next(settings):
-    """What a forced zone takes from the night's money is its budget part, not its litres: the lawn, short
-    of its own money, pays 1000 L of its 2700 and books 1700 as extra; the verge still has 3000 L of the
-    night's 4000 to pay its 1800 with."""
+def test_the_pool_pays_the_forced_zones_in_order_and_the_rest_is_extra(settings):
+    """One pool (F-202): the lawn takes its 2700 L of the pool's 4000; the verge's 1800 gets the 1300 left,
+    and its other 500 L are booked as extra."""
     t = tonight(settings, {"lawn": 9.0, "verge": 9.0}, force=FORCE)
-    t = dataclasses.replace(t, money=dataclasses.replace(t.money, allowance_l=4000.0,
-                                                         zone_left_l={"lawn": 1000.0, "verge": 100_000.0}))
+    t = dataclasses.replace(t, money=dataclasses.replace(t.money, allowance_l=4000.0))
     v, _, _ = planner.decide(settings, t, {})
-    assert (v["lawn"].litres, v["lawn"].budget_l, v["lawn"].extra_l) == (2700, 1000, 1700)
-    assert (v["verge"].litres, v["verge"].budget_l, v["verge"].extra_l) == (1800, 1800, 0)
+    assert (v["lawn"].litres, v["lawn"].budget_l, v["lawn"].extra_l) == (2700, 2700, 0)
+    assert (v["verge"].litres, v["verge"].budget_l, v["verge"].extra_l) == (1800, 1300, 500)
 
 
 def test_within_the_budget_nothing_is_extra(settings):

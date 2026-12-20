@@ -29,7 +29,8 @@
           "pause_while_on": "Pausar mientras alguna esté prendida",
           "wait_while_on": "Esperar mientras alguna esté prendida",
           "notify_action": "Mensaje de seguridad: acción de notificación",
-          "notify_data": "Mensaje de seguridad: datos"
+          "notify_data": "Mensaje de seguridad: datos",
+          "et0_forecast": "Pronóstico de ET0"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -49,7 +50,8 @@
           "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
           "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
           "notify_action": "Opcional. Una acción de notificación (por ejemplo notify.notify) que recibe un mensaje de seguridad en texto en modo Real: de vuelta en Real tras un reinicio, una noche detenida por algo que no es un final normal, una alerta que se enciende. Vacío: no se envía nada. Todo lo demás se anuncia como eventos (sprink_o_matic_event), que el blueprint incluido convierte en mensajes.",
-          "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita."
+          "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita.",
+          "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes."
         }
       },
       "zone": {
@@ -116,7 +118,12 @@
           "budget_expected_house_m3": "Mes de la casa",
           "extreme_mm": "Extremo desde",
           "extreme_days_in": "Días para empezar",
-          "extreme_days_out": "Días para terminar"
+          "extreme_days_out": "Días para terminar",
+          "budget_spread": "Hacer durar el dinero",
+          "night_max_l": "Máximo absoluto por noche",
+          "night_catch_up_factor": "Factor de recuperación",
+          "night_catch_up_max_min": "Minutos de recuperación",
+          "night_join_pct": "Se suma desde"
         },
         "data_description": {
           "budget_summer": "Obligatorio. Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
@@ -131,7 +138,12 @@
           "budget_expected_house_m3": "Opcional; vacío: el valor por defecto. El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
           "extreme_mm": "Opcional; vacío: el valor por defecto. Sequedad desde la cual hay extremo.",
           "extreme_days_in": "Opcional; vacío: el valor por defecto. Días en esa sequedad o más antes de que haya extremo.",
-          "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo."
+          "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo.",
+          "budget_spread": "Opcional; vacío: el valor por defecto, esperado. Esperado: un límite por noche, el dinero del mes entre los riegos que pedirá el tiempo. Calendario: un límite por noche, el dinero entre las noches que quedan. Espaciado: sin límite por noche; los riegos esperan más cuando falta dinero. Nunca dos a la vez.",
+          "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
+          "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
+          "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
+          "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga."
         }
       },
       "tank": {
@@ -239,13 +251,13 @@
           "wet_mark": "Marca de húmedo",
           "soaked_pct": "Lectura de la sonda empapada",
           "dry_pct": "Lectura de la sonda al vencer",
-          "share": "Parte",
-          "share_extreme": "Parte en extremo",
           "watch_extreme": "Decide el extremo",
           "overspray_to": "También moja",
           "overspray_pct": "También moja, parte",
           "rest_nights": "Noches de descanso",
-          "trust": "Confianza en las sondas"
+          "trust": "Confianza en las sondas",
+          "weight": "Peso",
+          "max_night_l": "Máximo por noche"
         },
         "data_description": {
           "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
@@ -263,13 +275,13 @@
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
           "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
-          "share": "Opcional; vacío: el valor por defecto. La parte del dinero del mes para la zona, como tope (0 a 1).",
-          "share_extreme": "Opcional; vacío: la parte de arriba. La parte de la zona mientras hay extremo.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "overspray_to": "Opcional; ninguna: ninguna otra zona. Otra zona a la que llegan los aspersores de esta.",
           "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona.",
           "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
-          "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %."
+          "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
+          "weight": "Opcional; vacío: el valor por defecto, 1. Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1 (ver el manual, Cómo se reparte una noche corta). Mayor que 0.",
+          "max_night_l": "Opcional; vacío: sin máximo propio. Lo más que recibe esta zona en una noche de riego, en litros. El máximo absoluto de la noche (Presupuesto) se aplica siempre."
         }
       },
       "user": {
@@ -360,7 +372,8 @@
           "pause_while_on": "Pausar mientras alguna esté prendida",
           "wait_while_on": "Esperar mientras alguna esté prendida",
           "notify_action": "Mensaje de seguridad: acción de notificación",
-          "notify_data": "Mensaje de seguridad: datos"
+          "notify_data": "Mensaje de seguridad: datos",
+          "et0_forecast": "Pronóstico de ET0"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -380,7 +393,8 @@
           "pause_while_on": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
           "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
           "notify_action": "Opcional. Una acción de notificación (por ejemplo notify.notify) que recibe un mensaje de seguridad en texto en modo Real: de vuelta en Real tras un reinicio, una noche detenida por algo que no es un final normal, una alerta que se enciende. Vacío: no se envía nada. Todo lo demás se anuncia como eventos (sprink_o_matic_event), que el blueprint incluido convierte en mensajes.",
-          "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita."
+          "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita.",
+          "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes."
         }
       },
       "zone": {
@@ -447,7 +461,12 @@
           "budget_expected_house_m3": "Mes de la casa",
           "extreme_mm": "Extremo desde",
           "extreme_days_in": "Días para empezar",
-          "extreme_days_out": "Días para terminar"
+          "extreme_days_out": "Días para terminar",
+          "budget_spread": "Hacer durar el dinero",
+          "night_max_l": "Máximo absoluto por noche",
+          "night_catch_up_factor": "Factor de recuperación",
+          "night_catch_up_max_min": "Minutos de recuperación",
+          "night_join_pct": "Se suma desde"
         },
         "data_description": {
           "budget_summer": "Obligatorio. Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
@@ -462,7 +481,12 @@
           "budget_expected_house_m3": "Opcional; vacío: el valor por defecto. El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
           "extreme_mm": "Opcional; vacío: el valor por defecto. Sequedad desde la cual hay extremo.",
           "extreme_days_in": "Opcional; vacío: el valor por defecto. Días en esa sequedad o más antes de que haya extremo.",
-          "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo."
+          "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo.",
+          "budget_spread": "Opcional; vacío: el valor por defecto, esperado. Esperado: un límite por noche, el dinero del mes entre los riegos que pedirá el tiempo. Calendario: un límite por noche, el dinero entre las noches que quedan. Espaciado: sin límite por noche; los riegos esperan más cuando falta dinero. Nunca dos a la vez.",
+          "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
+          "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
+          "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
+          "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga."
         }
       },
       "tank": {
@@ -570,13 +594,13 @@
           "wet_mark": "Marca de húmedo",
           "soaked_pct": "Lectura de la sonda empapada",
           "dry_pct": "Lectura de la sonda al vencer",
-          "share": "Parte",
-          "share_extreme": "Parte en extremo",
           "watch_extreme": "Decide el extremo",
           "overspray_to": "También moja",
           "overspray_pct": "También moja, parte",
           "rest_nights": "Noches de descanso",
-          "trust": "Confianza en las sondas"
+          "trust": "Confianza en las sondas",
+          "weight": "Peso",
+          "max_night_l": "Máximo por noche"
         },
         "data_description": {
           "key": "Obligatorio. El identificador de la zona: minúsculas, dígitos y _. No se cambia en estos formularios: su historia se guarda bajo ella.",
@@ -594,13 +618,13 @@
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
           "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
-          "share": "Opcional; vacío: el valor por defecto. La parte del dinero del mes para la zona, como tope (0 a 1).",
-          "share_extreme": "Opcional; vacío: la parte de arriba. La parte de la zona mientras hay extremo.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "overspray_to": "Opcional; ninguna: ninguna otra zona. Otra zona a la que llegan los aspersores de esta.",
           "overspray_pct": "Opcional; vacío: el valor por defecto. Cuánto del agua de esta zona cae en esa zona.",
           "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
-          "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %."
+          "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
+          "weight": "Opcional; vacío: el valor por defecto, 1. Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1 (ver el manual, Cómo se reparte una noche corta). Mayor que 0.",
+          "max_night_l": "Opcional; vacío: sin máximo propio. Lo más que recibe esta zona en una noche de riego, en litros. El máximo absoluto de la noche (Presupuesto) se aplica siempre."
         }
       },
       "zones": {
@@ -814,6 +838,22 @@
     "no_statistics": {
       "title": "Sprink-O-Matic: {entity} no guarda estadísticas",
       "description": "La entrada {input} se lee cada hora de las estadísticas de Home Assistant, pero {entity} no tiene clase de estado, así que no guarda ninguna y le faltan todas las horas (se usa el valor normal del mes, o la lluvia queda desconocida). Elige un sensor con clase de estado (measurement o total), o dale una a este."
+    },
+    "night_max_under_doses": {
+      "title": "Sprink-O-Matic: el máximo absoluto por noche está bajo las dosis mínimas",
+      "description": "El máximo absoluto por noche, {max_l} L, está por debajo de la suma de las dosis mínimas de las zonas, {than_l} L: una noche nunca puede dar un riego como corresponde a todas. Súbelo en Configurar → Presupuesto, o ignora este aviso si es lo que quieres."
+    },
+    "night_max_under_largest_dose": {
+      "title": "Sprink-O-Matic: el máximo absoluto por noche está bajo la dosis mínima de una zona",
+      "description": "El máximo absoluto por noche, {max_l} L, está por debajo de la dosis mínima de la zona más grande, {than_l} L: esa zona nunca puede recibir un riego como corresponde. Súbelo en Configurar → Presupuesto, o ignora este aviso si es lo que quieres."
+    },
+    "night_max_over_window": {
+      "title": "Sprink-O-Matic: el máximo absoluto por noche es más de lo que da la ventana",
+      "description": "El máximo absoluto por noche, {max_l} L, es más de lo que la ventana de riego puede dar, unos {than_l} L: nunca limita, así que no protege nada. Bájalo en Configurar → Presupuesto, o ignora este aviso."
+    },
+    "night_max_reached": {
+      "title": "Sprink-O-Matic: una noche alcanzó el máximo absoluto",
+      "description": "La noche del {night} alcanzó el máximo absoluto por noche, {max_l} L. Es una protección: alcanzarlo sugiere un ajuste mal puesto o un error. Revisa el presupuesto y las dosis de las zonas en Configurar, y la traza de la noche."
     }
   },
   "selector": {
@@ -892,6 +932,14 @@
       "options": {
         "now": "Ahora",
         "tonight": "Esta noche"
+      }
+    },
+    "budget_spread": {
+      "options": {
+        "none": "Por defecto (esperado)",
+        "expected": "Riegos esperados",
+        "calendar": "Noches del calendario",
+        "pacing": "Espaciado"
       }
     }
   },

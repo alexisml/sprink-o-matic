@@ -69,12 +69,12 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | **Money** | | |
 | [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0; forced waterings' extra kept apart (D-49, D-56), built with F-233, not released |
 | [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0 |
-| [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removal decided (F-202) |
+| [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removed by F-202, not released |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone its money can't pay for | Shipped ≤ 0.3.0 |
-| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, decided (D-39) |
-| [F-065](features/money-and-tank.md#f-065-yolo) | Switch money limits off when I choose (YOLO) | Shipped ≤ 0.3.0 |
-| [F-066](features/money-and-tank.md#f-066-extreme-dry-spell) | Notice a long dry spell ("extreme") | Shipped ≤ 0.3.0 |
-| [F-067](features/money-and-tank.md#f-067-advice-on-the-zones-split) | Advice on the zones' split: today pause a zone; to be a higher weight (D-58) | Built, not wired |
+| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread` (D-39), built, not released |
+| [F-065](features/money-and-tank.md#f-065-yolo) | Switch money limits off when I choose (YOLO) | Shipped ≤ 0.3.0; drops the money limits only, the absolute maximum stays (D-58), built, not released |
+| [F-066](features/money-and-tank.md#f-066-extreme-dry-spell) | Notice a long dry spell ("extreme") | Shipped ≤ 0.3.0; extreme shares removed with F-202, not released; the suggestion decided (D-58) |
+| [F-067](features/money-and-tank.md#f-067-advice-on-the-zones-split) | Advice on the zones' split: a higher weight (D-58) | Decided (D-58); the pause advice went with the shares (F-202), not released |
 | [F-068](features/money-and-tank.md#f-068-plan-cost) | Show what tonight's plan would cost | Shipped 0.4.0 |
 | **Tank** | | |
 | [F-070](features/money-and-tank.md#f-070-reckoned-tank) | Keep count of the tank without a level sensor | Shipped ≤ 0.3.0 |
@@ -99,14 +99,14 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | **Code rules** | | |
 | [F-104](features/modes-and-reporting.md#f-104-clean-portable-code) | Keep the code clean and portable | Shipped (tests) |
 | **Proposed and parked** (not shipped; see the end of this file) | | |
-| [F-200](features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28) | A nightly limit calculated from the budget | Decided in part (D-28) |
-| [F-201](features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30) | A weight per zone: weighted water-filling on a short night | Decided in part (D-27, D-29, D-30) |
-| [F-202](features/planned-budget.md#f-202-remove-money-shares-one-pool-decided-d-27) | Remove per-zone money shares: one pool | Decided (D-27) |
-| [F-203](features/planned-budget.md#f-203-join-rule-decided-d-33-d-50) | A nearly-due zone joins a night another zone waters | Decided (D-33, D-50) |
+| [F-200](features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28) | A nightly limit calculated from the budget | Decided in part (D-28). Built, not released; writer's defaults listed under it |
+| [F-201](features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30) | A weight per zone: weighted water-filling on a short night | Decided in part (D-27, D-29, D-30). Built, not released; writer's defaults listed under it |
+| [F-202](features/planned-budget.md#f-202-remove-money-shares-one-pool-decided-d-27) | Remove per-zone money shares: one pool | Decided (D-27). Built, not released |
+| [F-203](features/planned-budget.md#f-203-join-rule-decided-d-33-d-50) | A nearly-due zone joins a night another zone waters | Decided (D-33, D-50). Built, not released |
 | [F-204](features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-d-60-released-in-2026121) | Blocks of continuous watering up to a maximum, a short gap between zones | Decided in part (D-31, D-32, D-42, D-43, D-60). Released in 2026.12.1 |
 | [F-205](features/planned-night.md#f-205-full-blocks-first-decided-d-32) | Full blocks first | Decided (D-32) |
-| [F-206](features/planned-budget.md#f-206-minimum-part-decided-d-58) | Never slice a shortage too thin | Decided (D-58), part of F-201 |
-| [F-207](features/planned-budget.md#f-207-next-night-after-a-capped-night-decided-d-58) | Water again the next night after a capped night | Decided (D-58) |
+| [F-206](features/planned-budget.md#f-206-minimum-part-decided-d-58) | Never slice a shortage too thin | Decided (D-58), part of F-201. Built, not released |
+| [F-207](features/planned-budget.md#f-207-next-night-after-a-capped-night-decided-d-58) | Water again the next night after a capped night | Decided (D-58). Built, not released |
 | [F-208](features/planned-night.md#f-208-alternate-zones-pass-by-pass-parked) | Alternate zones pass by pass | Parked |
 | [F-210](features/planned-night.md#f-210-actuator-decided-b4-released-in-2026122) | Drive the valves (actuator) | Decided (B4). Released in 2026.12.2 |
 | [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-released-in-2026122) | Stop the night if another valve opens during our pass, or in the gap between zones | Decided (B4, D-53). Released in 2026.12.2 |
@@ -141,13 +141,13 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 |---|---|---|
 | Shipped (integration) | 56 | |
 | Shipped (tests) | 1 | F-104 |
-| Built, not wired | 4 | F-051, F-052, F-067, F-073 |
-| Decided | 30 | F-082, F-200–F-207, F-210–F-215, F-217, F-220–F-228, F-230, F-232–F-235 |
+| Built, not wired | 3 | F-051, F-052, F-073 |
+| Decided | 31 | F-067, F-082, F-200–F-207 (F-200–F-203, F-206, F-207 built, not released), F-210–F-215, F-217, F-220–F-228, F-230, F-232–F-235 |
 | Proposed | 0 | |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 3 | F-216, F-219, F-231 |
 
-F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224 and F-230 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum, F-040's removal and F-050's wait, released in 2026.12.1. F-062 counts as shipped until F-202 removes it, and F-023 until its removal (D-60).
+F-021 counts once, as shipped. Its meter part is built, not wired. F-005, F-035, F-036 and F-060 count as shipped; F-005's setting (D-37, D-44), F-035's per-zone limits (D-50), F-036's change (D-35) and F-060's extras (D-49) are decided, not built. F-200, F-201, F-204, F-221, F-223, F-224 and F-230 count as decided: their core is the owner's decision, and the details written under them that he did not decide are still proposed ("decided in part"). F-002, F-008, F-030, F-040, F-050 and F-064 count as shipped; their changes (D-39, D-42) are decided, not built, except F-030's run maximum, F-040's removal and F-050's wait, released in 2026.12.1. F-062 counts as shipped until a release carries F-202, which removes it, and F-023 until its removal (D-60). F-064's `budget.spread` and F-065's change are built, not released.
 
 ### Roadmap: what is not built yet
 
@@ -173,7 +173,7 @@ Many of the decided features lean on one another, so the order follows those lin
 | 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Decided in part (D-31, D-32, D-42, D-43); Decided (D-32). Released in 2026.12.1; Q-52 and Q-60–Q-64 accepted as built (D-60), Q-66 as proposed | Changes the night loop (a clock in seconds); before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
 | 6 | The irrigation window of my choice | F-220 | Decided (D-25, D-40). Released in 2026.12.1; Q-116 to Q-119 accepted as built (D-60) | Bounds the blocks; gives the watering nights the nightly limit counts. |
 | 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4, D-51–D-54). Released in 2026.12.2, except F-213 (outside waterings), not built | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
-| 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39, D-58); F-206, F-207 decided (D-58) | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (D-58). Q-52 accepted as built (D-60); F-201's remaining rules as proposed. |
+| 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39, D-58); F-206, F-207 decided (D-58). Built, not released, with writer's defaults listed under F-200 and F-201; F-066's suggestion and F-067's rewrite not built | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (D-58), built with it. Q-52 accepted as built (D-60); F-201's remaining rules as proposed. |
 | 9 | Budget gone: a notification | F-230 | Decided in part (D-38, D-46, D-60) | Reads the even night of row 8; its button opens Force full's page (row 4, F-233). The top-up (F-231) is dropped for Force full (D-56). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 decided (D-60) | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |

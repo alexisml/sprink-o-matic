@@ -31,6 +31,7 @@ EN: dict[str, str] = {
     "why.under_minimum": "under the minimum dose ({deficit} of {minimum} mm)",
     "why.nothing_short": "nothing short",
     "why.night_max": "already had its maximum dose that night",
+    "why.too_small": "its part of a short night was too small to count ({litres} L)",
     "force.kind.force": "Force",
     "force.kind.full": "Force full",
     "force.kind.amount": "Force full, {mm} mm",
@@ -92,12 +93,12 @@ EN: dict[str, str] = {
     "budget.spaced": " Spaced out: waters from {threshold} mm instead of {due}.",
     "budget.yolo": "{zone}: no money limit (YOLO).",
     "budget.tail": "Care: {care}. Last 12 months: {spent_12} of {year}.",
-    "advice.pause": "At {split} the budget doesn't reach for {zone}. Pause {pause}? It frees about {litres} L.",
     # alerts
     "alert.rain_unknown": ("No rain data from {input} for more than 2 of the last 24 hours: no automatic watering "
                            "tonight."),
     "alert.no_rain_input": "no rain sensor or forecast set",
     "alert.night_stopped": "Tonight's watering stopped: {reason}.",
+    "alert.night_max_reached": "Tonight reached the absolute maximum per night ({max_l} L): check the settings.",
     "alert.valve_left_open": ("{zones}: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it "
                               "off. Check it now: only the controller's own timer can close it."),
     "alert.night_unreachable": ("Tonight's watering stopped: {inputs} couldn't be read for 15 minutes, or dropped "
