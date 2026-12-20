@@ -1,0 +1,182 @@
+// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 2). Every sentence
+// arrives ready in the user's language; the page decides nothing (D-57).
+
+export const PANEL_VERSION = 2;
+
+export interface Call {
+  domain: string;
+  service: string;
+  data: Record<string, unknown>;
+}
+
+/** A press: what it calls, what stands before it, and why it can't be pressed now. */
+export interface Action {
+  label: string;
+  call: Call;
+  asks: "nothing" | "question" | "page";
+  confirm: string | null;
+  refused: string | null;
+}
+
+export interface Choice {
+  value: string;
+  current: boolean;
+  action: Action;
+}
+
+export interface Picker {
+  label: string;
+  value: string;
+  choices: Choice[] | null;
+}
+
+export interface Window {
+  night: string;
+  start: string;
+  end: string;
+  problem: string | null;
+}
+
+export interface Tonight {
+  night: string | null;
+  phase: string;
+  doing: string | null;
+  plan: boolean;
+  under_way: boolean;
+  dry_run: boolean;
+  forced: boolean;
+  cost: string | null;
+  as_of: string | null;
+  window: Window | null;
+  cut: Action | null;
+}
+
+export interface Probe {
+  name: string;
+  entity: string;
+  status: string;
+  says: string;
+}
+
+export interface Probes {
+  model_mm: number;
+  probe_mm: number | null;
+  trust: number;
+  trust_used: number;
+  probes: Probe[];
+}
+
+export interface Zone {
+  key: string;
+  name: string;
+  deficit_mm: number;
+  due_mm: number;
+  fraction: number;
+  water_l: number;
+  paused: boolean;
+  skipped: boolean;
+  valve: string | null;
+  valve_open: boolean;
+  watering: {until: string; dry_run: boolean} | null;
+  last_watering: {at: string; minutes: number; litres: number; estimated: boolean} | null;
+  tonight: {why: string; says: string; start: string | null; end: string | null; minutes: number; litres: number;
+            owed_l: number | null} | null;
+  probes: Probes | null;
+  skip: Action;
+  pause: Action;
+}
+
+export interface Figures {
+  litres: number;
+  minutes: number;
+  cost: string;
+  budget_cost: string;
+  extra_cost: string;
+  extra: boolean;
+  start: string | null;
+  as_of: string | null;
+  zones: {key: string; name: string; mm: number; litres: number; minutes: number; says: string}[];
+}
+
+export interface ForceChoice {
+  key: string;
+  kind: "force" | "full";
+  when: "now" | "tonight";
+  label: string;
+  /** Force full's only: an amount of the user's own, and the field's limits. */
+  amount: {mm: number | null; min: number; step: number; max: number} | null;
+  figures: Figures | null;
+  press: Action;
+}
+
+export interface Force {
+  choices: ForceChoice[];
+  set: {label: string; night: string; cancel: Action} | null;
+}
+
+export interface LastNight {
+  night: string;
+  dry_run: boolean;
+  forced: boolean;
+  estimated: boolean;
+  stopped: string | null;
+  waits: {says: string; minutes: number}[];
+  zones: {key: string; name: string; says: string; minutes: number; litres: number; mm: number;
+          start: string | null; end: string | null}[];
+}
+
+export interface Money {
+  month: string;
+  spent: string;
+  cap: string;
+  left: string;
+  days_left: number;
+  fraction: number;
+  spent_12: string;
+  year: string;
+  fraction_12: number;
+  extra: string;
+  extra_12: string;
+  estimated: boolean;
+  limit: string | null;
+  care: Picker;
+}
+
+export interface Tank {
+  level_l: number;
+  available_l: number;
+  capacity_l: number;
+  reserve_l: number;
+  fraction: number;
+  filling: boolean;
+  full_at: string | null;
+  full: Action;
+}
+
+export interface View {
+  version: number;
+  loaded: boolean;
+  at?: string;
+  entry_id?: string;
+  admin?: boolean;
+  mode?: Picker;
+  alert?: {kind: string; text: string} | null;
+  tonight?: Tonight;
+  zones?: Zone[];
+  force?: Force;
+  last_night?: LastNight | null;
+  money?: Money;
+  tank?: Tank | null;
+}
+
+/** The little of Home Assistant's `hass` object the page uses. */
+export interface Hass {
+  language: string;
+  locale?: {language: string};
+  connection: {
+    subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>):
+      Promise<() => Promise<void> | void>;
+  };
+  callWS<T>(message: Record<string, unknown>): Promise<T>;
+  callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
+}

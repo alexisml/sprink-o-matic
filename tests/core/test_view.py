@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 
 import pytest
 from sprink_o_matic.core import alerts, codec, dryness, force, guard, messages, rain, report, view
@@ -533,3 +534,29 @@ def test_a_pass_whose_zone_left_the_settings_says_its_key(settings, after):
     gone = dataclasses.replace(settings, zones=settings.zones[1:])
     said = messages.render(view._doing(gone, begun, at))
     assert settings.zones[0].key in said and settings.zones[0].name not in said
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_recorded_words_are_what_the_backend_gives(lang):
+    """The page's own words, as `sprink_o_matic/words` sends them: the frontend's tests draw with these."""
+    text = json.dumps(view.words(_table(lang)), indent=1, ensure_ascii=False, sort_keys=True) + "\n"
+    path = FIXTURES / f"words.{lang}.json"
+    if os.environ.get("UPDATE_PANEL_FIXTURES"):
+        path.write_text(text)
+    assert path.read_text() == text, "run with UPDATE_PANEL_FIXTURES=1 after a deliberate change"
+
+
+def test_every_word_the_page_asks_for_is_in_every_language():
+    """The frontend says `page.<key>`: each key it uses is in English and in Spanish."""
+    used = set(re.findall(r'this\.t\("([a-z_0-9]+)"', (pathlib.Path(__file__).parents[2] / "frontend" / "src"
+                                                       / "panel.ts").read_text()))
+    assert used
+    for lang in ("en", "es"):
+        have = view.words(_table(lang))
+        assert {f"page.{k}" for k in used} <= set(have), lang
+        if lang == "es":
+            assert all(have[f"page.{k}"] != messages.EN[f"panel.page.{k}"] or k in SAME_IN_ES for k in used), \
+                [k for k in used if have[f"page.{k}"] == messages.EN[f"panel.page.{k}"] and k not in SAME_IN_ES]
+
+
+SAME_IN_ES = {"force_zone", "probe"}              # only figures, units and names

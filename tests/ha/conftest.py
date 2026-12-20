@@ -51,6 +51,15 @@ def no_defaults_file(hass):
     path.unlink(missing_ok=True)
 
 
+@pytest.fixture(autouse=True)
+def no_built_panel(monkeypatch, tmp_path_factory):
+    """Every test starts as a checkout does, with no built panel, whatever `npm run build` left in the working
+    tree: the test server's router is frozen once it runs, unlike Home Assistant's own, so registering the
+    panel's files late fails there only. A test that wants the panel builds its own (test_panel.py)."""
+    from custom_components.sprink_o_matic import panel
+    monkeypatch.setattr(panel, "FILES", tmp_path_factory.mktemp("no_panel"))
+
+
 @pytest.fixture
 def options():
     return {"settings": copy.deepcopy(GENERIC), "entities": copy.deepcopy(ENTITIES)}

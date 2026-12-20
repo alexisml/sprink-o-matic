@@ -34,6 +34,21 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - uses: actions/setup-node@v7
+        if: steps.tag_check.outputs.exists == 'false'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the panel
+        if: steps.tag_check.outputs.exists == 'false'
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          test -s ../custom_components/sprink_o_matic/panel/panel.js
+
       - name: Update manifest version
         if: steps.tag_check.outputs.exists == 'false'
         run: |
