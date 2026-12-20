@@ -325,7 +325,7 @@
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
       "probe_points_order": "The soaked reading must be above the dry one.",
-      "unknown_zone": "Not another zone's key.",
+      "unknown_zone": "No such zone.",
       "window_edge": "Each edge: a clock time or a sunrise or sunset, exactly one of the two.",
       "window_empty_all_year": "The window is empty every night of the year.",
       "window_into_next_night": "The window runs into the next night's start on some nights of the year.",
@@ -677,7 +677,7 @@
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
       "probe_points_order": "The soaked reading must be above the dry one.",
-      "unknown_zone": "Not another zone's key.",
+      "unknown_zone": "No such zone.",
       "window_edge": "Each edge: a clock time or a sunrise or sunset, exactly one of the two.",
       "window_empty_all_year": "The window is empty every night of the year.",
       "window_into_next_night": "The window runs into the next night's start on some nights of the year.",
@@ -870,11 +870,6 @@
         "none": "None",
         "mains": "Before the tank (mains)",
         "pump": "After the tank's pump"
-      }
-    },
-    "zone_ref": {
-      "options": {
-        "none": "None"
       }
     },
     "zone_action": {

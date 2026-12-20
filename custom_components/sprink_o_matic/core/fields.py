@@ -26,7 +26,7 @@ GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probe
 
 # kinds: number, integer, boolean, text, key (a zone key), time, months (a set of 1..12),
 # monthly (12 numbers), rows (pairs of (upper, value), the last upper may be inf),
-# choice (one of `choices`), zone (another zone's key)
+# choice (one of `choices`)
 
 
 @dataclass(frozen=True)
@@ -274,7 +274,7 @@ def parse(f: Field, raw):
         if isinstance(raw, bool):
             return raw
         raise ValueError("on or off")
-    if f.kind in ("text", "key", "zone", "choice"):
+    if f.kind in ("text", "key", "choice"):
         if not isinstance(raw, str):
             raise ValueError("text")
         return raw.strip() or None

@@ -325,7 +325,7 @@
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
       "probe_points_order": "La lectura de empapado debe ser mayor que la de seco.",
-      "unknown_zone": "No es la clave de otra zona.",
+      "unknown_zone": "No existe esa zona.",
       "window_edge": "Cada borde: una hora o un amanecer o atardecer, exactamente uno de los dos.",
       "window_empty_all_year": "La ventana está vacía todas las noches del año.",
       "window_into_next_night": "La ventana llega al inicio de la noche siguiente en algunas noches del año.",
@@ -677,7 +677,7 @@
       "no_zones": "Hace falta al menos una zona.",
       "dose_order": "La dosis mínima es mayor que la máxima.",
       "probe_points_order": "La lectura de empapado debe ser mayor que la de seco.",
-      "unknown_zone": "No es la clave de otra zona.",
+      "unknown_zone": "No existe esa zona.",
       "window_edge": "Cada borde: una hora o un amanecer o atardecer, exactamente uno de los dos.",
       "window_empty_all_year": "La ventana está vacía todas las noches del año.",
       "window_into_next_night": "La ventana llega al inicio de la noche siguiente en algunas noches del año.",
@@ -870,11 +870,6 @@
         "none": "Ninguno",
         "mains": "Antes del tanque (red)",
         "pump": "Después de la bomba del tanque"
-      }
-    },
-    "zone_ref": {
-      "options": {
-        "none": "Ninguna"
       }
     },
     "zone_action": {

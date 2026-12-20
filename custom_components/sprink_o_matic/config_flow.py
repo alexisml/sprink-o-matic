@@ -99,7 +99,7 @@ def _is_action(hass, action: str) -> bool:
 NOTIFY_DOMAINS = ("notify", "script")       # the safety message goes to a notify action or a script (C-86)
 
 
-def _selector(f: F.Field, zones: list[str]):
+def _selector(f: F.Field):
     if f.kind in ("number", "integer"):
         return selector.NumberSelector(selector.NumberSelectorConfig(
             mode=selector.NumberSelectorMode.BOX, step=1 if f.kind == "integer" else "any",
@@ -116,9 +116,6 @@ def _selector(f: F.Field, zones: list[str]):
     if f.kind == "choice":
         return selector.SelectSelector(selector.SelectSelectorConfig(
             options=[NONE, *f.choices], translation_key=f.key, mode=selector.SelectSelectorMode.DROPDOWN))
-    if f.kind == "zone":
-        return selector.SelectSelector(selector.SelectSelectorConfig(
-            options=[NONE, *zones], translation_key="zone_ref", mode=selector.SelectSelectorMode.DROPDOWN))
     return selector.TextSelector(selector.TextSelectorConfig(multiline=f.kind in ("rows", "monthly")))
 
 
@@ -128,7 +125,6 @@ def form_schema(specs: tuple[F.Field, ...], data: dict, zone: str | None = None,
     field emptied and saved goes back to its default. The site shows only what was set: an empty site
     value is Home Assistant's own, which the step's description gives. A form refused is shown again
     as it was `typed`."""
-    zones = [z.get("key") for z in data.get("zones") or [] if z.get("key") != zone]
     out = {}
     for f in specs:
         if f.path in hidden:
@@ -137,13 +133,13 @@ def form_schema(specs: tuple[F.Field, ...], data: dict, zone: str | None = None,
             value = typed.get(f.key)
         else:
             value = F.get(data, f.path, zone) if f.group == "site" else F.shown(data, f, zone)
-            if f.kind in ("choice", "zone") and value is None:
+            if f.kind == "choice" and value is None:
                 value = NONE
             elif f.kind == "months" and value is not None:
                 value = [str(m) for m in value]
             value = F.format_value(f, value)
         mark = vol.Required if f.required else vol.Optional
-        out[mark(f.key, description={"suggested_value": value} if value is not None else None)] = _selector(f, zones)
+        out[mark(f.key, description={"suggested_value": value} if value is not None else None)] = _selector(f)
     return vol.Schema(out)
 
 

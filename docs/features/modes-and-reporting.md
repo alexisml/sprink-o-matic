@@ -159,7 +159,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - Setup has three steps: the settings as one object, then the global entities, then the entities per zone.
   - When `/config/sprink_o_matic/defaults.json` exists, then both flows start from it.
-  - Bad settings are refused with the reason. **Not in 2026.12.0 yet:** the reading day, the window's order, zone keys (unique, lower case), the tariff's last block, the doses' order and the overspray zone are checked too (`fields.check`). Until then, some are not checked: `budget.reading_day` (1–28), the order of `window.start` and `window.latest_end`, zone keys, and the tariff's last block (DESIGN.md X-13).
+  - Bad settings are refused with the reason. **Not in 2026.12.0 yet:** the reading day, the window's order, zone keys (unique, lower case), the tariff's last block, the doses' order is checked too (`fields.check`). Until then, some are not checked: `budget.reading_day` (1–28), the order of `window.start` and `window.latest_end`, zone keys, and the tariff's last block (DESIGN.md X-13).
   - The options flow shows every setting, defaults included.
   - An entry saved before a new setting existed gets that setting's default.
   - Only one entry is allowed.
