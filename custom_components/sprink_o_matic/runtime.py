@@ -10,9 +10,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime as dt
-import json
 import logging
-import pathlib
 from collections.abc import Callable
 from typing import Any
 
@@ -38,7 +36,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import actuator, const, history, notifier, sun
+from . import actuator, const, history, notifier, sun, words
 from . import probes as probes_mod
 from .config_flow import home_site
 from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, water
@@ -99,7 +97,7 @@ class Runtime:
     # ---- life cycle ---------------------------------------------------------------------
 
     async def async_start(self) -> None:
-        self.table = await self.hass.async_add_executor_job(_load_table, self.hass.config.language)
+        self.table = await words.async_messages(self.hass, self.hass.config.language)
         if names := input_table.unknown(self.entities):
             _LOGGER.warning("unknown input names, never read (misspelt, or from a newer release): %s", ", ".join(names))
         saved = await self.store.async_load()
@@ -603,8 +601,8 @@ class Runtime:
                                   amount_mm: float | None = None) -> dict:
         """What `async_force` with the same arguments would water and cost, pressed now. Nothing is pressed."""
         plan = (await self.async_force_plans({"it": (_force(kind, amount_mm), when)}))["it"]
-        return {"kind": kind.value, "when": when.value, "amount_mm": amount_mm, "refused": self.force_refused(when),
-                "litres": round(sum(plan.summary.delivered_l.values()))} | report.force_rows(self.settings, plan)
+        return {"kind": kind.value, "when": when.value, "amount_mm": amount_mm,
+                "refused": self.force_refused(when)} | report.force_rows(self.settings, plan)
 
     async def async_force(self, kind: force_mod.Kind, when: force_mod.When, amount_mm: float | None = None) -> None:
         """A force press (F-233), from a button or the action. Refused in Off, and 'now' while a night is under
@@ -782,12 +780,3 @@ def _moved(was: dict[str, float], now: dict[str, float]) -> bool:
     for, so a failing forecast is not asked again every minute: the next hour's refresh tries again."""
     return was.keys() != now.keys() or any(abs(now[z] - was[z]) >= DRYNESS_STEP_MM - 1e-9 for z in now)
 
-
-def _load_table(language: str) -> dict[str, str]:
-    """The sentence table for HA's language: es-419 -> es-419.json, else es.json; English otherwise."""
-    folder = pathlib.Path(__file__).parent / "messages"
-    for name in (language, language.split("-")[0]):
-        path = folder / f"{name}.json"
-        if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
-    return messages.EN

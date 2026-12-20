@@ -1,15 +1,18 @@
-"""What the dashboard, the logbook and the notifications say, as Messages.
+"""What the dashboard, the panel, the logbook and the notifications say, as Messages, and the rows of figures
+the sensors' attributes and the panel share.
 
 Words come from messages.py's tables; numbers are formatted there too.
 """
 from __future__ import annotations
 
+import datetime as dt
 import math
 
 from .budget import Money
+from .dryness import Dryness
 from .messages import Join, Message, mm, money, suffix_estimated
 from .model import Care, Mode, Settings, per_m2
-from .night import Summary
+from .night import NightWindow, Summary
 from .planner import Advice, Verdict, Why
 from .state import Plan
 
@@ -65,7 +68,8 @@ def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
 
 
 def force_rows(settings: Settings, p: Plan) -> dict:
-    """What a force press would do (F-233), from its plan: the minutes, the cost split between the month's
+    """What a force press would do (F-233), from its plan: the litres in all (the one total: the zones' own are
+    rounded each, so their sum can differ by a litre), the minutes, the cost split between the month's
     money and the extra past it, and each zone's share."""
     s, zones = p.summary, {}
     for z in settings.zones:
@@ -75,10 +79,26 @@ def force_rows(settings: Settings, p: Plan) -> dict:
                         "minutes": round(sum(x.minutes for x in ps)), "passes": len(ps),
                         "budget_litres": round(p.budget_l.get(z.key, 0.0)),
                         "extra_litres": round(p.extra_l.get(z.key, 0.0)), "why": s.verdicts.get(z.key)}
-    return {"night": s.night.isoformat(), "start": p.start.isoformat(timespec="minutes") if p.start else None,
+    return {"litres": round(sum(s.delivered_l.values())), "night": s.night.isoformat(),
+            "start": p.start.isoformat(timespec="minutes") if p.start else None,
             "as_of": p.at.isoformat(timespec="minutes"), "minutes": round(sum(x.minutes for x in s.passes)),
             "cost": round(p.cost, 2), "budget_cost": round(p.budget_cost, 2), "extra_cost": round(p.extra_cost, 2),
             "assumes": "calm, the tank as reckoned now", "zones": zones}
+
+
+def probe_rows(d: Dryness) -> list[dict]:
+    """A zone's soil probes (F-221), each with its reading and whether it was used."""
+    return [{"entity": p.entity, "reading": p.value, "age_min": p.age_min,
+             "mm": None if p.mm is None else round(p.mm, 1), "soaked": p.soaked, "dry": p.dry,
+             "status": p.status.value} for p in d.probes]
+
+
+def window(w: NightWindow, tz: dt.tzinfo) -> dict:
+    """A resolved window (F-220): its edges, local, what set each, and why there is none."""
+    def edge(t: dt.datetime | None) -> str | None:
+        return t.astimezone(tz).isoformat(timespec="minutes") if t else None
+    return {"night": w.night.isoformat(), "start": edge(w.start), "end": edge(w.end),
+            "set_by": {"start": w.start_by, "end": w.end_by}, "problem": w.problem.value if w.problem else None}
 
 
 def plan(settings: Settings, p: Plan, *, off: bool) -> Message:

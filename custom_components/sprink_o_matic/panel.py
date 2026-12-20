@@ -1,29 +1,43 @@
 """The panel (D-45, F-232): a sidebar page and the websocket commands it reads.
 
-The simple view is for every user; the debug view (the whole trace, each input, the raw state) only for
-administrators (D-47). The data is the core's (`core/view.py`); here it is read, put in Home Assistant's
-language and sent. The page is the built file `panel/panel.js` (made by the release workflow, not kept in
-the repository). Without it (a source checkout, or a release before the frontend) there is no sidebar
-entry; the commands are there all the same.
+The everyday view is for every user, its presses for those who may control entities; the debug view (the
+whole trace, each input, the raw state) only for administrators (D-47). The data is the core's
+(`core/view.py`); here it is read, put in the asking user's language (each command's `language`; Home
+Assistant's without it) and sent. The page is the built file `panel/panel.js` (made by the release workflow,
+not kept in the repository). Without it (a source checkout, or a release before the frontend) there is no
+sidebar entry; the commands are there all the same.
 
-Sizes: the simple view is about 1-2 kB and is pushed only when its content changes. The debug view (tens
+Sizes: the everyday view is about 10 kB and is pushed only when its content changes. The debug view (tens
 of kB, more as the ledger grows without it) is asked for, on opening and on refresh; the runs ledger
 comes paged (`ledger`)."""
 from __future__ import annotations
 
+import logging
 import pathlib
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.auth.models import User
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from . import words
+from .const import DOMAIN, SIGNAL_UPDATE
+from .core import force as force_mod
 from .core import view
+
+_LOGGER = logging.getLogger(__name__)
 
 URL_PATH = "sprink-o-matic"                         # the page: /sprink-o-matic
 ELEMENT = "sprink-o-matic-panel"
@@ -43,6 +57,8 @@ def _whole(low: int, high: int):
             raise vol.Invalid(f"expected {low} to {high}")
         return value
     return check
+
+
 TITLE = {"es": "Riego"}                              # the sidebar's title by language; English otherwise
 _REGISTERED = f"{DOMAIN}_panel_commands"
 _SERVED = f"{DOMAIN}_panel_static"
@@ -59,7 +75,7 @@ async def async_register(hass: HomeAssistant, version: str) -> None:
     """The commands (once), and the page in the sidebar for every user when the built file is there."""
     if not hass.data.get(_REGISTERED):
         hass.data[_REGISTERED] = True
-        for command in (ws_simple, ws_debug, ws_ledger, ws_subscribe):
+        for command in (ws_subscribe, ws_words, ws_force, ws_debug, ws_ledger):
             websocket_api.async_register_command(hass, command)
     if (mtime := await hass.async_add_executor_job(built_mtime)) is None:
         return                                       # no folder to serve either: a checkout has no panel/
@@ -78,40 +94,146 @@ def async_unregister(hass: HomeAssistant) -> None:
     frontend.async_remove_panel(hass, URL_PATH, warn_if_unknown=False)
 
 
+def _entry(hass: HomeAssistant) -> ConfigEntry | None:
+    """The installation the page shows: a loaded one first, else the one that is reloading or failed."""
+    entries = hass.config_entries.async_entries(DOMAIN, include_ignore=False, include_disabled=False)
+    return next((e for e in entries if e.state is ConfigEntryState.LOADED), entries[0] if entries else None)
+
+
 def _runtime(hass: HomeAssistant):
-    entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
-    return entries[0].runtime_data if entries else None
+    entry = _entry(hass)
+    return entry.runtime_data if entry and entry.state is ConfigEntryState.LOADED else None
 
 
-def data(rt, name: str) -> dict:
-    """View `name` ('simple' or 'debug'), in Home Assistant's language."""
+def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
+    """What the view needs from Home Assistant. An entity is known by its unique id, `<entry>_<key>[_<zone>]`.
+    What the user may control is Home Assistant's own check, as its services and our actions (actions.py) make it."""
+    entries = er.async_entries_for_config_entry(er.async_get(hass), rt.entry_id)
+    ids = {e.unique_id: e.entity_id for e in entries if e.disabled_by is None}
+    denied = frozenset(e.entity_id for e in entries if not user.permissions.check_entity(e.entity_id, POLICY_CONTROL))
+    keys = {"mode": "mode", "budget_care": "budget_care", "cut": "cut", "tank_full": "tank_full"} | {
+        f"{k}.{z.key}": f"{k}_{z.key}" for k in ("zone_paused", "zone_skip_tonight") for z in rt.settings.zones}
+    probes = {p.entity for d in rt.dryness.values() for p in d.probes}
+    return view.Read(
+        entry_id=rt.entry_id, admin=user.is_admin, acts=len(denied) < len(entries), denied=denied,
+        alert=rt.alert_message(), window=rt.shown_window(), dryness=rt.dryness,
+        ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
+        names={e: st.name for e in probes if (st := hass.states.get(e))}, force=rt.force_plans,
+        refused={w: why for w in force_mod.When if (why := rt.force_refused(w))})
+
+
+def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:
     now = dt_util.now(rt.tz)
-    if name == "simple":
-        got = view.simple(rt.settings, rt.state, now, alert=rt.alert_message())
-    else:
-        got = view.debug(rt.settings, rt.state, now, inputs=rt.inputs.read_all(now))
-    return view.render(got, rt.table)
+    return view.render(view.everyday(rt.settings, rt.state, now, _read(hass, rt, user)), table)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/simple"})
-@callback
-def ws_simple(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The simple view: for every user."""
-    if (rt := _runtime(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Sprink-O-Matic isn't loaded")
+LANGUAGE = {vol.Optional("language"): words.LANGUAGE}
+
+
+def _language(hass: HomeAssistant, msg: dict[str, Any]) -> str:
+    return msg.get("language") or hass.config.language
+
+
+def _not_loaded(connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    connection.send_error(msg["id"], "not_loaded", "Sprink-O-Matic isn't loaded")
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe", **LANGUAGE})
+@websocket_api.async_response
+async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The everyday view now, then again whenever its content changes, until the page unsubscribes. While the
+    integration reloads (or failed, or was removed) it says so (`loaded` false), and the view comes back by
+    itself, with another entry too. The debug view isn't pushed: the page asks for it."""
+    if _entry(hass) is None:
+        _not_loaded(connection, msg)
         return
-    connection.send_result(msg["id"], data(rt, "simple"))
+    table = await words.async_table(hass, _language(hass, msg))
+    last: dict = {}
+    unsubs: list = []                                    # to the entry it shows
+
+    @callback
+    def send() -> None:
+        rt = _runtime(hass)                              # a reload makes a new one; the signal stays the same
+        try:
+            got = everyday(hass, rt, table, connection.user) if rt else view.UNLOADED
+        except Exception:                                # noqa: BLE001 - the page keeps its last view, and stays
+            if last.get("failed"):                       # one traceback a subscription, until it works again
+                _LOGGER.debug("the panel's view failed again", exc_info=True)
+            else:
+                _LOGGER.exception("the panel's view failed; the next change sends it again")
+            last["failed"] = True
+            return
+        last["failed"] = False
+        content = view.push_key(got)
+        if content == last.get("sent"):
+            return
+        last["sent"] = content
+        connection.send_message(websocket_api.event_message(msg["id"], got))
+
+    @callback
+    def leave() -> None:
+        while unsubs:
+            unsubs.pop()()
+
+    @callback
+    def follow(change: ConfigEntryChange = ConfigEntryChange.ADDED, changed: ConfigEntry | None = None) -> None:
+        """To the entry there is: called now, and when one of ours is added."""
+        if change is not ConfigEntryChange.ADDED or changed is not None and changed.domain != DOMAIN:
+            return
+        leave()
+        if (entry := _entry(hass)) is not None:
+            unsubs.extend((async_dispatcher_connect(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}", send),
+                           entry.async_on_state_change(send)))
+    follow()
+    unfollow = async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, follow)
+
+    @callback
+    def stop() -> None:
+        unfollow()
+        leave()
+    connection.subscriptions[msg["id"]] = stop
+    connection.send_result(msg["id"])
+    send()
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/words", **LANGUAGE})
+@websocket_api.async_response
+async def ws_words(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The page's own words (`panel.*`), from the tables every other sentence comes from."""
+    connection.send_result(msg["id"], view.words(await words.async_messages(hass, _language(hass, msg))))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/force_figures", vol.Required("when"): vol.In([w.value for w in force_mod.When]),
+    vol.Required("amount_mm"): vol.All(vol.Coerce(float), vol.Range(
+        min=0, max=force_mod.AMOUNT_MAX_MM, min_included=False)),
+    **LANGUAGE})
+@websocket_api.async_response
+async def ws_force(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Force full with an amount (F-233): what it would water and cost, and its press. Nothing is pressed. Each
+    call reads the weather forecast, so the page asks once typing has stopped, not at every key."""
+    if (rt := _runtime(hass)) is None:
+        _not_loaded(connection, msg)
+        return
+    table = await words.async_table(hass, _language(hass, msg))
+    f, when = force_mod.Force(force_mod.Kind.FULL, msg["amount_mm"]), force_mod.When(msg["when"])
+    plan = (await rt.async_force_plans({"asked": (f, when)}))["asked"]
+    read = _read(hass, rt, connection.user)
+    connection.send_result(msg["id"], view.render(view.force_choice(rt.settings, read, f, when, plan), table))
 
 
 @websocket_api.require_admin
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/debug"})
-@callback
-def ws_debug(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The debug view: administrators only."""
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/debug", **LANGUAGE})
+@websocket_api.async_response
+async def ws_debug(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The debug view: administrators only. A trace's own words are in English in every language."""
+    table = await words.async_table(hass, _language(hass, msg))
     if (rt := _runtime(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Sprink-O-Matic isn't loaded")
+        _not_loaded(connection, msg)
         return
-    connection.send_result(msg["id"], data(rt, "debug"))
+    now = dt_util.now(rt.tz)
+    got = view.debug(rt.settings, rt.state, now, inputs=rt.inputs.read_all(now))
+    connection.send_result(msg["id"], view.render(got, table))
 
 
 @websocket_api.require_admin
@@ -122,32 +244,6 @@ def ws_debug(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 def ws_ledger(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The booked runs, newest first, a page at a time: administrators only."""
     if (rt := _runtime(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Sprink-O-Matic isn't loaded")
+        _not_loaded(connection, msg)
         return
     connection.send_result(msg["id"], view.ledger(rt.state, offset=msg["offset"], limit=msg["limit"]))
-
-
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
-@callback
-def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The simple view now, then again whenever its content changes, until the panel unsubscribes. The
-    debug view isn't pushed: the panel asks for it."""
-    if (rt := _runtime(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Sprink-O-Matic isn't loaded")
-        return
-    last: dict = {}
-
-    @callback
-    def send() -> None:
-        if (now_rt := _runtime(hass)) is None:       # a reload makes a new runtime; the signal stays the same
-            return
-        got = data(now_rt, "simple")
-        content = view.push_key(got)
-        if content == last.get("sent"):
-            return
-        last["sent"] = content
-        connection.send_message(websocket_api.event_message(msg["id"], got))
-
-    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, rt.signal, send)
-    connection.send_result(msg["id"])
-    send()

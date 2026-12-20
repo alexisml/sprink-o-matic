@@ -27,5 +27,5 @@ target-version = "py314"
 select = ["E", "F", "W", "I"]
 
 [tool.codespell]
-skip = ".git,.venv,uv.lock,*/translations/*,*/messages/*,./tests/oracle/si_hourly_et.py"
+skip = ".git,.venv,uv.lock,*/translations/*,*/messages/*,./tests/oracle/si_hourly_et.py,./tests/fixtures/panel/es/*"
 ignore-words-list = "hass,BU,TE,ETo,hace"

@@ -565,6 +565,11 @@ def starting_up(snap: Snapshot) -> bool:
     return snap.started_at is not None and snap.now - snap.started_at < dt.timedelta(minutes=START_GRACE_MIN)
 
 
+def mode_ends(state: NightState, mode: Mode) -> bool:
+    """A night under way ends in `mode`: in Off any does, a dry run's in Live, and a real one in Dry run."""
+    return mode is Mode.OFF or (mode is Mode.DRY_RUN) != state.dry_run
+
+
 def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
          flows: dict[str, Flow | None]) -> tuple[NightState, list[Action]]:
     if state.night is None or state.phase is Phase.DONE:
@@ -574,7 +579,7 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         return _finish(state, Stop(state.no_window), now, "a window with time in it (F-220)")
     if mode is Mode.OFF and state.phase is Phase.IDLE:
         return state, []                         # a night begun in OFF only shows its verdicts
-    if mode is Mode.OFF or (mode is Mode.DRY_RUN) != state.dry_run:
+    if mode_ends(state, mode):
         return cut(state, now, Stop.MODE_CHANGED)
     if snap.pause_on:
         state = dataclasses.replace(state, pause_last_on=now)

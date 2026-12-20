@@ -924,7 +924,7 @@
       "message": "La simulación tardó más de {seconds} segundos y se detuvo."
     },
     "sim_stopped": {
-      "message": "La simulación se detuvo (Home Assistant se está apagando o la instalación se descargó)."
+      "message": "La simulación se detuvo (a pedido, porque Home Assistant se está apagando o porque la instalación se descargó)."
     },
     "admin_only": {
       "message": "Solo un administrador puede cambiar el modo."

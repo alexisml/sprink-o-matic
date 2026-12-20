@@ -28,7 +28,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import history, sun
+from . import history, sun, words
 from .config_flow import home_site
 from .const import DOMAIN
 from .core import codec, messages, rain, sim, sim_report
@@ -197,6 +197,11 @@ def response(report: sim_report.Report, table: dict[str, str]) -> dict:
     return codec.dump(sim_report.response(report)) | {"notes": notes(report, table), "note_keys": list(report.notes)}
 
 
+def whole(report: sim_report.Report, table: dict[str, str]) -> dict:
+    """For the panel: everything, its notes in words."""
+    return codec.dump(report) | {"notes": notes(report, table), "note_keys": list(report.notes)}
+
+
 def summary(report: sim_report.Report, table: dict[str, str]) -> dict:
     """For the sensor's attributes and diagnostics: no day rows."""
     d = codec.dump(report)
@@ -238,29 +243,48 @@ async def async_setup(hass: HomeAssistant) -> None:
                                  vol.Schema({vol.Required("config_entry_id"): cv.string} | fields),
                                  SupportsResponse.OPTIONAL)
 
+    language = {vol.Optional("language"): words.LANGUAGE}
+
+    async def table(msg: dict) -> dict[str, str]:
+        return await words.async_table(hass, msg.get("language") or hass.config.language)
+
     @websocket_api.require_admin
     @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/simulate",
-                                      vol.Required("entry_id"): str} | fields)
+                                      vol.Required("entry_id"): str} | fields | language)
     @websocket_api.async_response
     async def ws_simulate(hass: HomeAssistant, connection, msg: dict) -> None:
+        """A run, and its whole report; an error in the asking user's language."""
+        said = await table(msg)
         try:
             report = await async_simulate(hass, msg["entry_id"], {k: msg[k] for k in FIELDS if k in msg})
         except HomeAssistantError as err:
-            connection.send_error(msg["id"], "simulation_failed", str(err))
+            connection.send_error(msg["id"], err.translation_key or "simulation_failed", words.error(err, said))
             return
-        table = entry_for(hass, msg["entry_id"]).runtime_data.table
-        connection.send_result(msg["id"], codec.dump(report) | {"notes": notes(report, table),
-                                                                "note_keys": list(report.notes)})
+        connection.send_result(msg["id"], whole(report, said))
 
     @websocket_api.require_admin
-    @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/simulation", vol.Required("entry_id"): str})
+    @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/simulation",
+                                      vol.Required("entry_id"): str} | language)
+    @websocket_api.async_response
+    async def ws_simulation(hass: HomeAssistant, connection, msg: dict) -> None:
+        """The last report, and whether a run is under way."""
+        sims, said = simulations(hass), await table(msg)
+        report = sims.reports.get(msg["entry_id"])
+        connection.send_result(msg["id"], {"running": msg["entry_id"] in sims.running,
+                                           "report": report and whole(report, said)})
+
+    @websocket_api.require_admin
+    @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/simulate_stop", vol.Required("entry_id"): str})
     @callback
-    def ws_simulation(hass: HomeAssistant, connection, msg: dict) -> None:
-        report = simulations(hass).reports.get(msg["entry_id"])
-        connection.send_result(msg["id"], None if report is None else codec.dump(report))
+    def ws_stop(hass: HomeAssistant, connection, msg: dict) -> None:
+        """Ends the run under way at its next day; the last report stays."""
+        sims = simulations(hass)
+        connection.send_result(msg["id"], {"stopping": msg["entry_id"] in sims.running})
+        sims.stop(msg["entry_id"])
 
     websocket_api.async_register_command(hass, ws_simulate)
     websocket_api.async_register_command(hass, ws_simulation)
+    websocket_api.async_register_command(hass, ws_stop)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, on_stop(simulations(hass)))
 
 

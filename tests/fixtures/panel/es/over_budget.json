@@ -1,0 +1,579 @@
+{
+ "admin": true,
+ "alert": null,
+ "at": "2026-01-12T20:00:00-03:00",
+ "entry_id": "entry",
+ "force": {
+  "choices": [
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 1",
+     "cost": "$ 150",
+     "extra": true,
+     "extra_cost": "$ 149",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-12T20:00-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega 3000 L (10 mm) (estimado)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega 2000 L (10 mm) (estimado)"
+      }
+     ]
+    },
+    "key": "force_now",
+    "kind": "force",
+    "label": "Forzar ahora",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar ahora",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 1",
+     "cost": "$ 150",
+     "extra": true,
+     "extra_cost": "$ 149",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-13T00:05-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega 3000 L (10 mm) (estimado)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega 2000 L (10 mm) (estimado)"
+      }
+     ]
+    },
+    "key": "force_tonight",
+    "kind": "force",
+    "label": "Forzar esta noche",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar esta noche",
+     "refused": null
+    },
+    "when": "tonight"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 1",
+     "cost": "$ 150",
+     "extra": true,
+     "extra_cost": "$ 149",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-12T20:00-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega 3000 L (10 mm) (estimado)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega 2000 L (10 mm) (estimado)"
+      }
+     ]
+    },
+    "key": "force_full_now",
+    "kind": "full",
+    "label": "Forzar completo ahora",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar completo ahora",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 1",
+     "cost": "$ 150",
+     "extra": true,
+     "extra_cost": "$ 149",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-13T00:05-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega 3000 L (10 mm) (estimado)"
+      },
+      {
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega 2000 L (10 mm) (estimado)"
+      }
+     ]
+    },
+    "key": "force_full_tonight",
+    "kind": "full",
+    "label": "Forzar completo esta noche",
+    "press": {
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar completo esta noche",
+     "refused": null
+    },
+    "when": "tonight"
+   }
+  ],
+  "set": null
+ },
+ "last_night": {
+  "dry_run": true,
+  "estimated": false,
+  "forced": false,
+  "night": "2026-01-11",
+  "stopped": null,
+  "waits": [],
+  "zones": [
+   {
+    "end": null,
+    "key": "lawn",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Lawn",
+    "says": "regó anoche",
+    "short_l": 0,
+    "start": null
+   },
+   {
+    "end": null,
+    "key": "verge",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Verge",
+    "says": "regó anoche",
+    "short_l": 0,
+    "start": null
+   }
+  ]
+ },
+ "loaded": true,
+ "mode": {
+  "choices": [
+   {
+    "action": {
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "off"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "¿Cambiar a Apagado? No corre ninguna noche hasta que lo vuelvas a cambiar.",
+     "label": "Apagado",
+     "refused": null
+    },
+    "current": false,
+    "value": "off"
+   },
+   {
+    "action": {
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "dry_run"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "¿Cambiar a Simulacro? Las noches corren solo en papel: no se abre ninguna válvula.",
+     "label": "Simulacro",
+     "refused": null
+    },
+    "current": true,
+    "value": "dry_run"
+   },
+   {
+    "action": {
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "live"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "¿Cambiar a Real? Desde ese momento Sprink-O-Matic abre las válvulas por su cuenta.",
+     "label": "Real",
+     "refused": null
+    },
+    "current": false,
+    "value": "live"
+   }
+  ],
+  "label": "Simulacro",
+  "value": "dry_run"
+ },
+ "money": {
+  "cap": "$ 51",
+  "care": {
+   "choices": [
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "strict"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "¿Cambiar el cuidado del presupuesto a Estricto?",
+      "label": "Estricto",
+      "refused": null
+     },
+     "current": false,
+     "value": "strict"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "normal"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "¿Cambiar el cuidado del presupuesto a Normal?",
+      "label": "Normal",
+      "refused": null
+     },
+     "current": true,
+     "value": "normal"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "relaxed"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "¿Cambiar el cuidado del presupuesto a Suave?",
+      "label": "Suave",
+      "refused": null
+     },
+     "current": false,
+     "value": "relaxed"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "no_brakes"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "¿Cambiar el cuidado del presupuesto a Sin freno?",
+      "label": "Sin freno",
+      "refused": null
+     },
+     "current": false,
+     "value": "no_brakes"
+    },
+    {
+     "action": {
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "yolo"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "¿Cambiar el cuidado del presupuesto a YOLO? La plata deja de ser un límite.",
+      "label": "YOLO",
+      "refused": null
+     },
+     "current": false,
+     "value": "yolo"
+    }
+   ],
+   "label": "Normal",
+   "value": "normal"
+  },
+  "days_left": 20,
+  "estimated": true,
+  "extra": "$ 0",
+  "extra_12": "$ 0",
+  "fraction": 0.98,
+  "fraction_12": 0.0,
+  "left": "$ 1",
+  "limit": null,
+  "month": "enero",
+  "month_start": "2026-01-01",
+  "spent": "$ 50",
+  "spent_12": "$ 50",
+  "year": "$ 15 000"
+ },
+ "tank": {
+  "available_l": 468,
+  "capacity_l": 2000,
+  "filling": false,
+  "fraction": 0.73,
+  "full": {
+   "asks": "question",
+   "call": {
+    "data": {
+     "entity_id": "button.sprink_o_matic_tank_full"
+    },
+    "domain": "button",
+    "service": "press"
+   },
+   "confirm": "¿Marcar el tanque como lleno (2000 L)? Solo si lo viste lleno.",
+   "label": "Tanque lleno",
+   "refused": null
+  },
+  "full_at": "2026-01-11T17:22-03:00",
+  "level_l": 1468,
+  "reserve_l": 1000
+ },
+ "tonight": {
+  "as_of": "2026-01-12T20:00-03:00",
+  "cost": "$ 0",
+  "cut": null,
+  "doing": null,
+  "dry_run": true,
+  "forced": false,
+  "night": "2026-01-13",
+  "phase": "Terminado",
+  "plan": true,
+  "under_way": false,
+  "window": {
+   "end": "2026-01-13T06:30-03:00",
+   "night": "2026-01-13",
+   "problem": null,
+   "start": "2026-01-13T00:05-03:00"
+  }
+ },
+ "version": 2,
+ "zones": [
+  {
+   "deficit_mm": 25.0,
+   "due_mm": 9.0,
+   "fraction": 1.0,
+   "key": "lawn",
+   "last_watering": {
+    "at": "2026-01-10T01:57-03:00",
+    "estimated": true,
+    "litres": 200,
+    "minutes": 8
+   },
+   "name": "Lawn",
+   "pause": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pausar",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Saltar esta noche",
+    "refused": null
+   },
+   "skipped": false,
+   "tonight": {
+    "end": null,
+    "litres": 0,
+    "minutes": 0,
+    "owed_l": null,
+    "says": "no alcanza el presupuesto (20 de 3000 L)",
+    "start": null,
+    "why": "no_budget"
+   },
+   "valve": null,
+   "valve_open": false,
+   "water_l": 3000,
+   "watering": null
+  },
+  {
+   "deficit_mm": 25.0,
+   "due_mm": 7.0,
+   "fraction": 1.0,
+   "key": "verge",
+   "last_watering": {
+    "at": "2026-01-10T03:22-03:00",
+    "estimated": true,
+    "litres": 100,
+    "minutes": 4
+   },
+   "name": "Verge",
+   "pause": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pausar",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Saltar esta noche",
+    "refused": null
+   },
+   "skipped": false,
+   "tonight": {
+    "end": null,
+    "litres": 0,
+    "minutes": 0,
+    "owed_l": null,
+    "says": "no alcanza el presupuesto (13 de 2000 L)",
+    "start": null,
+    "why": "no_budget"
+   },
+   "valve": null,
+   "valve_open": false,
+   "water_l": 2000,
+   "watering": null
+  }
+ ]
+}

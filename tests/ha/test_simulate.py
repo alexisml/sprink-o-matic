@@ -366,7 +366,34 @@ async def test_the_last_report_survives_a_restart_and_shows_in_diagnostics(hass:
 
     await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulation", "entry_id": world.entry.entry_id})
     msg = await ws.receive_json()
-    assert msg["success"] and msg["result"]["period"] == got["period"] and len(msg["result"]["days"]) == 4
+    report = msg["result"]["report"]
+    assert msg["success"] and report["period"] == got["period"] and len(report["days"]) == 4
+    assert msg["result"]["running"] is False and report["notes"] == got["notes"]        # in words, as a run gives
+    await ws.send_json({"id": 2, "type": f"{DOMAIN}/simulation", "entry_id": world.entry.entry_id, "language": "es"})
+    said = (await ws.receive_json())["result"]["report"]
+    assert said["note_keys"] == report["note_keys"] and said["notes"] != report["notes"]
+
+
+async def test_the_websocket_stops_a_run_and_says_so_in_the_users_language(
+        hass: HomeAssistant, world: World, options, hass_ws_client, hass_read_only_access_token):
+    ws = await hass_ws_client(hass)
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    await world.install(options, at=AT)
+    entry = {"entry_id": world.entry.entry_id}
+    started, slow_run = _slow_run()
+    with patch.object(simulate.sim, "run", slow_run):
+        await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulate", "days": 3, "language": "es", **entry})
+        assert await hass.async_add_executor_job(started.wait, 10), "the run never started"
+        await reader.send_json({"id": 1, "type": f"{DOMAIN}/simulate_stop", **entry})
+        assert (await reader.receive_json())["error"]["code"] == "unauthorized"
+        await ws.send_json({"id": 2, "type": f"{DOMAIN}/simulation", **entry})
+        assert (await ws.receive_json())["result"] == {"running": True, "report": None}
+        await ws.send_json({"id": 3, "type": f"{DOMAIN}/simulate_stop", **entry})
+        got = {m["id"]: m for m in [await ws.receive_json(), await ws.receive_json()]}
+    assert got[3]["result"] == {"stopping": True}
+    assert got[1]["error"]["code"] == "sim_stopped" and got[1]["error"]["message"].startswith("La simulaci")
+    await ws.send_json({"id": 4, "type": f"{DOMAIN}/simulate_stop", **entry})
+    assert (await ws.receive_json())["result"] == {"stopping": False}
 
 
 async def test_the_websocket_runs_one_for_admins_only(hass: HomeAssistant, world: World, options, hass_ws_client,
