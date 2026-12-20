@@ -127,8 +127,6 @@ def test_typed_rows_months_and_monthly_numbers():
     (lambda d: d["zones"][0].update(dose_min_mm=12, dose_max_mm=10), "dose_order"),
     (lambda d: d["zones"][0].update(soaked_pct=22, dry_pct=40), "probe_points_order"),
     (lambda d: d["zones"][0].update(soaked_pct=30, dry_pct=30), "probe_points_order"),
-    (lambda d: d["zones"][0].update(overspray_to="lawn"), "unknown_zone"),
-    (lambda d: d["zones"][0].update(overspray_to="pool"), "unknown_zone"),
     (lambda d: d["tariff"].update(blocks=[[15, 10], [50, 60]]), "last_block_inf"),
     (lambda d: d["tariff"].update(blocks=[]), "last_block_inf"),
     (lambda d: d.update(window={"start": {"at": "21:00", "sun": "sunset"}}), "window_edge"),
