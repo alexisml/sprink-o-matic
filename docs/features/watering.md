@@ -207,10 +207,10 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want a zone credited for water another zone's sprinklers throw on it.
 - **Rules:**
   - When a zone is watered, then the zone it oversprays gets the set percentage of its mm as well.
-- **Status:** Shipped ≤ 0.3.0, default off (0%). Design E's brief says not to use it for picking splits (DESIGN.md D-17). **Removal decided (D-60, Q-10):** "i believe it overcomplicates the math, so remove". `overspray_to` and `overspray_pct` go.
-- **Settings:** per zone `overspray_to` none, `overspray_pct` 0
+- **Status:** Shipped ≤ 0.3.0, default off (0%). Design E's brief says not to use it for picking splits (DESIGN.md D-17). **Removal decided (D-60, Q-10):** "i believe it overcomplicates the math, so remove". `overspray_to` and `overspray_pct` go. **Removed, not released:** the settings and the credit code are gone; stored settings that still have them are refused like any unknown key (no migration, D-59). A watering credits only its own zone.
+- **Settings:** per zone `overspray_to` none, `overspray_pct` 0 (removed, not released)
 - **Shows in:** deficit sensors
-- **Tests:** `core/test_balance_tariff.py::test_credit_with_overspray`, `::test_credit_cannot_pass_surplus`
+- **Tests:** `core/test_balance_tariff.py::test_a_watering_credits_only_its_own_zone`, `::test_the_overspray_settings_are_refused_like_any_unknown_key`, `::test_credit_cannot_pass_surplus`
 
 ### F-024 Every real run counts
 - **Want:** I want every watering counted, whether it was mine, the controller's own program, or a dry run.

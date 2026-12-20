@@ -126,8 +126,8 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 | `weight` | **Not in 2026.12.0 yet:** how much this zone counts when a night is too short for every zone: a zone with weight 2 ends half as dry as one with weight 1 ([How a short night is split](short-nights.md)). Above 0. | | 1 |
 | `max_night_l` | **Not in 2026.12.0 yet:** the most this zone may get in one night. Empty: no limit of its own; the night's absolute maximum still applies. | L | empty |
 | `watch_extreme` | `true` on the one zone whose deficit decides whether it is a long dry spell ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). If no zone has it, the first zone decides. | | false |
-| `overspray_to` | The `key` of another zone that this zone's sprinklers also wet. | | null |
-| `overspray_pct` | How much of this zone's watering, in percent, lands on that other zone ([F-023](../features/watering.md#f-023-overspray-credit)). | % | 0 |
+| `overspray_to` | The `key` of another zone that this zone's sprinklers also wet. **Not in 2026.12.0 yet:** removed (D-60); settings that still have it don't load: remove it. | | null |
+| `overspray_pct` | How much of this zone's watering, in percent, lands on that other zone ([F-023](../features/watering.md#f-023-overspray-credit)). **Not in 2026.12.0 yet:** removed with `overspray_to`. | % | 0 |
 
 **Choosing the values**
 

@@ -20,13 +20,9 @@ def hour(deficit: float, zone: Zone, *, et0_mm: float, rain_mm: float) -> float:
 
 
 def watered_mm(settings: Settings, zone_key: str, litres: float) -> dict[str, float]:
-    """mm each zone gets from `litres` put on `zone_key` (including overspray)."""
+    """mm each zone gets from `litres` put on `zone_key`: that zone alone (no overspray credit, D-60)."""
     zone = settings.zone(zone_key)
-    mm = per_m2(litres, zone.area_m2) or 0.0      # no area: the water credits nothing
-    out = {zone.key: mm}
-    if zone.overspray_to and zone.overspray_pct:
-        out[zone.overspray_to] = out.get(zone.overspray_to, 0.0) + mm * zone.overspray_pct / 100
-    return out
+    return {zone.key: per_m2(litres, zone.area_m2) or 0.0}      # no area: the water credits nothing
 
 
 def credit(deficits: dict[str, float], settings: Settings, zone_key: str, litres: float) -> dict[str, float]:

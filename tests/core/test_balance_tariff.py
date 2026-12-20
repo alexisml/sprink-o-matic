@@ -17,11 +17,20 @@ def test_hour_is_clamped(settings):
     assert balance.hour(0.0, z, et0_mm=0, rain_mm=30) == -z.surplus_mm
 
 
-def test_credit_with_overspray(settings):
-    s = settings.with_zone("verge", overspray_to="lawn", overspray_pct=10)
-    out = balance.credit({"lawn": 10.0, "verge": 10.0}, s, "verge", 2000)    # 10 mm on 200 m2
-    assert out["verge"] == pytest.approx(0.0)
-    assert out["lawn"] == pytest.approx(9.0)                                # 10 % of 10 mm
+def test_a_watering_credits_only_its_own_zone(settings):
+    out = balance.credit({"lawn": 10.0, "verge": 10.0}, settings, "verge", 2000)    # 10 mm on 200 m2
+    assert out == {"lawn": 10.0, "verge": pytest.approx(0.0)}
+
+
+@pytest.mark.parametrize("key", ["overspray_to", "overspray_pct"])
+def test_the_overspray_settings_are_refused_like_any_unknown_key(key):
+    """Removed by the owner (D-60, Q-10), with no migration (D-59)."""
+    from sprink_o_matic.core.model import Settings
+
+    from tests.conftest import GENERIC
+
+    with pytest.raises(ValueError, match=key):
+        Settings.from_dict({**GENERIC, "zones": [{**GENERIC["zones"][0], key: "lawn"}, *GENERIC["zones"][1:]]})
 
 
 def test_credit_cannot_pass_surplus(settings):

@@ -60,7 +60,7 @@ flowchart LR
 | `input_table.py` | Every input as data: entity domains, required or optional, how it is read (hourly statistic or current state), its age limit, its fallback. The form, the hourly statistics and the age checks come from it. |
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
-| `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering (with overspray). |
+| `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering, to the watered zone alone (overspray removed, D-60). |
 | `water.py` | Where a zone's flow comes from (zone meter, supply meter, estimate) and learning it. |
 | `tank.py` | The reckoned tank: bookings, the house's draw, the reserve, the assumed float refill, refill cycles. |
 | `tariff.py` | The water bill: what irrigation adds, what more water would add (`added`, for plans, verdicts and bookings alike), and how much it can still afford. |

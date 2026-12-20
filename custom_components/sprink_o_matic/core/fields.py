@@ -94,8 +94,6 @@ FIELDS: tuple[Field, ...] = (
     _n("zones.*.weight", "zones", 0, 100, above_low=True),
     _n("zones.*.max_night_l", "zones", 0, 10_000_000, "L", nullable=True, above_low=True),
     Field("zones.*.watch_extreme", "zones", "boolean"),
-    Field("zones.*.overspray_to", "zones", "zone", nullable=True),
-    _n("zones.*.overspray_pct", "zones", 0, 100, "%"),
     # budget, and the 'extreme' it relaxes for
     _n("budget.summer", "budget", 0, None, required=True),
     _n("budget.winter", "budget", 0, None, required=True),
@@ -591,9 +589,6 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
         if None not in pts and pts[0] <= pts[1]:                 # F-221: soaked reads wetter than dry
             out.append(Problem(f"zones.{z.get('key')}.soaked_pct", "probe_points_order",
                                "the soaked reading must be above the dry one"))
-        if (to := z.get("overspray_to")) is not None and (to == z.get("key") or to not in keys):
-            out.append(Problem(f"zones.{z.get('key')}.overspray_to", "unknown_zone",
-                               "another zone's key"))
     blocks = (data.get("tariff") or {}).get("blocks")
     if not blocks or blocks[-1][0] not in ("inf", "Infinity", math.inf):
         out.append(Problem("tariff.blocks", "last_block_inf",

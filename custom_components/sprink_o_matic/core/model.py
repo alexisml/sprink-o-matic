@@ -88,8 +88,6 @@ class Zone:
     weight: float = 1.0             # how a short night is shared (F-201, D-29, D-30): above 0
     max_night_l: float | None = None    # the most this zone gets in one watering night (D-58); None: no own maximum
     watch_extreme: bool = False     # this zone's dryness decides 'extreme'
-    overspray_to: str | None = None # zone key this one also wets
-    overspray_pct: float = 0.0
     # Soil probes (F-221): the two reference points of this zone's probes, typed; None: learned per probe
     soaked_pct: float | None = None     # a probe's reading when the soil is full (0 mm of dryness)
     dry_pct: float | None = None        # its reading when the zone has dried to its due mark
