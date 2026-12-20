@@ -14,7 +14,7 @@
 - **Force** waters every zone whose dryness has reached its minimum dose (`dose_min_mm`): it gets what it is short. A zone under its minimum gets nothing, as on any night ("too little to bother").
 - **Force full** waters every zone that is short by any amount, the minimum dose aside. It is not a fixed full dose: a zone that is not short gets nothing. One limit stays: a watering shorter than the shortest pass (`run_min`, [setup](setup.md#waits-when-the-night-waits)) is not run, so a zone short by a few tenths of a millimetre shows its verdict as water but gets 0 L, on its sensor too.
 - **Both** give a zone at most its maximum dose (`dose_max_mm`) for the night, counting what it already had that night. Pressing twice can't go past it.
-- **Every user may press them.** In mode Off they are unavailable. So in Live, any user of your Home Assistant can water each zone up to its maximum dose per night, at any hour, and book the cost past the month's money as extra: the owner's choice ([D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)). Keep that in mind before giving others access.
+- **Every user who may control entities can press them**, administrator or not. A read-only user (Home Assistant's "read only" group) can't: not the buttons, and not the actions below. In mode Off they are unavailable. So in Live, any user who isn't read-only can water each zone up to its maximum dose per night, at any hour, and book the cost past the month's money as extra: the owner's choice ([D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)). Keep that in mind before giving others access.
 
 ## What a forced watering skips, and what still holds
 
@@ -89,7 +89,7 @@ response_variable: figures
 
 The answer has `litres` (in all), `kind`, `when`, `amount_mm`, `refused`, and the rest of the sensors' table above: `minutes`, `cost`, `budget_cost`, `extra_cost`, `zones`, `night`, `start` and `as_of`. The zones' `mm` shows where the maximum dose holds an amount back. It is the calculation the press itself uses, reckoned calm; rain, wind or someone else's watering can still change what a night does.
 
-`force`, `force_figures` and `cancel_force` are open to every user.
+Whoever may press the buttons may call `force` and `cancel_force`; a read-only user is refused, as with the buttons. `force_figures` only answers, so every user may call it. An automation may call all three.
 
 ## The money: extra
 

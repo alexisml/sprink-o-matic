@@ -34,6 +34,13 @@ def test_single_choke_points():
     assert calls.get("inputs.py") == [('"weather"', '"get_forecasts"')]
 
 
+def test_actions_are_registered_in_one_place():
+    """actions.py checks who calls; the simulator's action is registered for administrators."""
+    plain = [f.name for f in SOURCES if re.search(r"services\s*\.async_register\(", f.read_text())]
+    admin = [f.name for f in SOURCES if "async_register_admin_service(" in f.read_text()]
+    assert (plain, admin) == (["actions.py"], ["simulate.py"])
+
+
 def test_code_is_english_only():
     """Other languages live in messages/<lang>.json and translations/<lang>.json only."""
     for f in SOURCES:
