@@ -10,7 +10,7 @@ Add the integration from **Settings → Devices & services → Add integration �
 
 It is always created in **Off**: it keeps its books but never runs a night until you choose Dry run ([Modes](modes.md)).
 
-To change anything later: **Settings → Devices & services → Sprink-O-Matic → Configure**. The same three steps open, filled in with every setting, including the ones you left at their defaults. Saving reloads the integration in a second; no restart is needed. Two things can't be done there today: an optional input, once set, can't be removed (clearing the field puts it back), and changing a zone's `key` makes a new zone that starts from zero ([F-225](../features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed)).
+To change anything later: **Settings → Devices & services → Sprink-O-Matic → Configure**. The same three steps open, filled in with every setting, including the ones you left at their defaults. Saving reloads the integration in a second; no restart is needed. Two things can't be done there today: an optional input, once set, can't be removed (clearing the field puts it back), and changing a zone's `key` makes a new zone that starts from zero ([F-225](../features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-decided-d-60)).
 
 **Not in 2026.12.0 yet: what a save stores.** Only the settings that differ from their defaults (the required ones and the site are kept as given), so a default improved in a later release reaches you. The stored settings can look much shorter after a save; the settings in use are the same. The window's old names (`latest_end`, `before_sunrise_min`) are still read; they go too when the window is the default one. A setting name this release doesn't know is never dropped silently: the integration doesn't load, and the log names it. **Configure doesn't open either** until that name is gone, so it can't be fixed from the form: install the release that knows it, or restore a backup from before. An *input* name it doesn't know is never read; a warning in the log names it each time the integration loads, and it goes when the form that holds it is saved.
 
@@ -186,7 +186,7 @@ Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you 
 
 - **With a float valve:** set both `float_band_l` and `fill_lpm`. A new install then starts with the tank full, and the refill is assumed from then on.
 - **Without them,** the tank only becomes full when you press the **Tank full** button, and it never refills by itself. Until you press it, the tank counts as empty, and a night only waits ("tank refilling"). Press it after every refill.
-- **No tank at all** (watering straight from the mains): the integration has no "no tank" setting. A very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup. A supply setting, tank or unlimited, is proposed ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-proposed)). Don't leave `capacity_l` empty (`null`): the integration then fails once the tank is counted full.
+- **No tank at all** (watering straight from the mains): the integration has no "no tank" setting. A very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup. A supply setting is decided, not built: unlimited by default, or a tank ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60)). Don't leave `capacity_l` empty (`null`): the integration then fails once the tank is counted full.
 
 ### `waits`: when the night waits
 
@@ -305,7 +305,7 @@ The entities it reads. **Nothing here is ever switched or written.** **Not in 20
 
 ### Soil probes
 
-**Not in 2026.12.0 yet** ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50)). Any sensor that reports soil moisture in % can be a probe; a zone may have several.
+**Not in 2026.12.0 yet** ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes-decided-in-part-d-26-d-41-d-50-d-60)). Any sensor that reports soil moisture in % can be a probe; a zone may have several.
 
 - **Two reference points turn a reading into mm.** Soaked (`soaked_pct`) is 0 mm of dryness; dry (`dry_pct`) is the zone's `due_mm`. Readings in between are on a straight line; wetter than soaked counts as 0, drier than dry goes on up to `cap_mm`.
 - **The points are learned, or typed.** Soaked: the reading 12 hours after a soaking (more than 20 mm of rain in a day, or a real watering that leaves the balance full), with no rain or watering since; the median of the last 5 soakings. Dry: the reading once the balance has dried by `due_mm` since that soaking, with nothing wet in between. A dry-run watering never teaches a point. Typed points (the zone's `soaked_pct` and `dry_pct`) win, for all of the zone's probes. Each learned point is logged.

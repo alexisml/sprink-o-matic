@@ -24,6 +24,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - In Dry run, the night runs minute by minute with every wait and stop.
   - Each pass it would make is written to the logbook as "would open …" and booked as a dry-run run.
   - No valve moves and nothing is sent.
+  - **No memory between nights (decided, D-60, Q-9):** "B, its basically a one night simulator ish". Its waterings don't set "watered last night", so on paper a zone may water night after night where Live would rest it (F-005). Questions over several nights are the simulator's (F-217).
 - **Status:** Shipped 0.3.0
 - **Settings:** mode select
 - **Shows in:** logbook; last-night sensor `dry_run: true`; message `night.open_dry_run`

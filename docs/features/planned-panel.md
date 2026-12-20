@@ -130,7 +130,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 └──────────────────────────────────────────────────────┘
 ```
 
-- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
+- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221), soil and sprinkler type (F-235).
 - **Per-zone overrides (D-50):** each zone's card has an "Overrides" part, empty by default, for the settings that may differ by zone: rest nights, probe trust, the wind limits. Empty means the general value, which is shown greyed beside it.
 - **Each field:** its unit and range, its default, its help text, and whether it is required. Inputs also show their entity's current value, its age, and the fallback in use when it is missing or stale (F-223, F-224).
 - **Before saving:** what tonight's plan would be with the new values beside the current one, from the same planner the sensors use, run on the candidate settings without saving them.
@@ -207,7 +207,7 @@ The owner tried a dashboard tab of built-in cards with seven sections: tonight w
 | Soil and money | Simple: zones, this month, tank; Debug: balance, budget |
 | Comparison with another integration | Not in the panel: a personal check, kept as a dashboard card |
 | Wind and gusts | Debug: inputs (value, age, limit) |
-| Controller limits and counters | Debug: inputs; the daily limits once F-219 reads them |
+| Controller limits and counters | Debug: inputs (the daily limits are not read: F-219 dropped, D-60) |
 | Trace | Debug: tonight and last night as trees |
 
 #### The manual
