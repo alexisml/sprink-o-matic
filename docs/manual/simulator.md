@@ -2,7 +2,7 @@
 
 **Not in 2026.12.0 yet:** this page describes the simulator built on `main` for the next release. 2026.12.0 has no simulator.
 
-The simulator replays Sprink-O-Matic's own rules over your recorder's history: what it would have watered, and what that would have cost, with your settings as they are now or with some changed. It runs the same code as the integration's nights ([F-217](../features/planned-budget.md#f-217-simulator-proposed-engine-built-not-released)), day by day, in a second or so for a year.
+The simulator replays Sprink-O-Matic's own rules over your recorder's history: what it would have watered, and what that would have cost, with your settings as they are now or with some changed. It runs the same code as the integration's nights ([F-217](../features/planned-budget.md#f-217-simulator-proposed-engine-released-in-2026121)), day by day, in a second or so for a year.
 
 **It never moves a valve and never sends anything.** It works on a copy of the integration's state and never changes the real one. The only entity it changes is `sensor.sprink_o_matic_simulation`.
 

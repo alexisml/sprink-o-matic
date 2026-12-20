@@ -163,4 +163,4 @@ These appear in **Settings → System → Logs**, in English:
 
 ## Messages you won't see in this release
 
-They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live (**not in 2026.12.0 yet:** sent as the safety message), the monthly budget summary, and the advice to pause a zone when money runs short ([F-067](../features/money-and-tank.md#f-067-advice-to-pause-a-zone)). See [Not yet](not-yet.md).
+They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live (**not in 2026.12.0 yet:** sent as the safety message), the monthly budget summary, and the advice to pause a zone when money runs short ([F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split)). See [Not yet](not-yet.md).

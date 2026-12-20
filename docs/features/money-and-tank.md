@@ -74,11 +74,11 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
     - YOLO drops money limits (F-065).
 - **Status:** Shipped ≤ 0.3.0
 - **Decided (D-39): one of three ways to make the month's money last, never on top of the nightly limit.** Making the month's money last is one selection by the user, `budget.spread` (F-200): `expected`, `calendar` or `pacing`. This feature is what `pacing` means:
-  - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the contingency ceiling and the controller's limits.
+  - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the absolute maximum (D-58), the tank and the controller's limits.
   - Under `expected` or `calendar`, this rule does nothing; the nightly limit (F-200) does the spreading.
   - **Why they never stack:** an offline replay found that the raised due mark and the nightly limit together brake twice: in a hot month they left part of the month's money unspent and the turf drier than either one alone.
   - **Not `calendar`:** pacing decides *how often* a zone waters (it waits longer between proper waterings); `calendar` decides *how much* a night gives (thin waterings every night). They behave differently, so pacing is its own option.
-  - **Care levels** keep their meaning for the assumptions (Strict: +20% evaporation and no forecast; Normal: the forecast; Relaxed: also normal rain), under all three options. No brakes and YOLO: Q-88.
+  - **Care levels** keep their meaning for the assumptions (Strict: +20% evaporation and no forecast; Normal: the forecast; Relaxed: also normal rain), under all three options. No brakes and YOLO stay care levels and override the option (D-58): No brakes has no nightly limit and no pacing, and keeps the month's and the year's money; YOLO also drops the money.
 - **Settings:** `budget.floor_mm` 18, `budget.rain_normal` none; care via `select.sprink_o_matic_budget_care` (Normal)
 - **Shows in:** trace `pace`, `spacing`; message `why.spaced_out`
 - **Tests:**
@@ -102,17 +102,22 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - After 3 days under it, it turns off.
   - While on, extreme shares apply (F-062) and missing rain figures don't stop the watched zone (F-008).
 - **Status:** Shipped ≤ 0.3.0
-- **Changes with one pool (proposed, Q-53):** extreme shares go with the shares (F-202, decided). "Extreme" then keeps only its F-008 role, unless it is given a new one (for example a higher weight for the watched zone while it is on).
+- **Changes with one pool (decided, D-58):** extreme shares go with the shares (F-202). "Extreme" keeps only its F-008 role. When it turns on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself.
 - **Settings:** `extreme.mm` 15, `extreme.days_in` 5, `extreme.days_out` 3; per zone `watch_extreme` false (none set = the first zone)
 - **Shows in:** deficit attribute `extreme`; trace `weather.extreme`
 - **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`
 
-### F-067 Advice to pause a zone
-- **Want:** I want to be told when, in a dry spell, pausing the other zones would let the watched one get what it needs.
-- **Rules:**
+### F-067 Advice on the zones' split
+- **Want:** I want to be told when the zones' split leaves one zone short, and what I could change.
+- **Rules (today, built for shares; replaced by D-58 below):**
   - When it is extreme and the watched zone's money pays fewer waterings than asked, then it suggests pausing the others and says how many litres that frees.
   - It never pauses a zone itself.
-- **Status:** Built, not wired. `planner.decide` returns it and `report.advice` words it, but the runtime drops it (`_advice` is unused). Its premise, the other zones' shares, goes with F-202 (decided); see Q-13.
+- **Status:** Built, not wired. `planner.decide` returns it and `report.advice` words it, but the runtime drops it (`_advice` is unused).
+- **Rewritten for weights (decided, D-58), not built:**
+  - After a short night, a zone is uneven when its dryness × weight is more than 25% above the other zones'. Full nights don't count.
+  - When that happens on at least 6 of the last 10 short nights, a notice suggests a higher weight for that zone: the weight that would have evened those nights, rounded to 0.5.
+  - A weight chosen by the owner is never uneven by this test.
+  - It never changes a weight itself. Dismissed, it stays quiet until the zone or the suggested weight changes.
 - **Settings:** none
 - **Shows in:** nothing yet (message `advice.pause`)
 - **Tests:** `core/test_planner.py::test_advice_to_pause_the_other_zone`
