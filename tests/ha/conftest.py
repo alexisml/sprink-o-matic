@@ -42,13 +42,12 @@ def auto_enable_custom_integrations(recorder_mock, enable_custom_integrations):
 
 
 @pytest.fixture(autouse=True)
-def no_defaults_file(hass):
-    """The defaults file lives in the shared test config folder: no test may see another's."""
-    from custom_components.sprink_o_matic.const import DEFAULTS_FILE
-    path = pathlib.Path(hass.config.path(DEFAULTS_FILE))
-    path.unlink(missing_ok=True)
-    yield
-    path.unlink(missing_ok=True)
+def own_config_folder(hass, tmp_path):
+    """Each test gets its own config folder. The test plugin's is one folder in site-packages, shared by every
+    test and, under pytest-xdist, by every worker at once: a defaults file written there by one test was seen,
+    or deleted, by another."""
+    hass.config.config_dir = str(tmp_path / "config")
+    pathlib.Path(hass.config.config_dir).mkdir()
 
 
 @pytest.fixture(autouse=True)

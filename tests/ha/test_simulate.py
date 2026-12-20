@@ -8,7 +8,7 @@ import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -36,7 +36,7 @@ async def test_a_simulation_answers_and_touches_nothing_live(hass: HomeAssistant
     live = codec.dump(world.rt.state)
     stored = json.dumps(hass_storage.get(live_key), sort_keys=True, default=str)
     changed: list[str] = []
-    hass.bus.async_listen("state_changed", lambda e: changed.append(e.data["entity_id"]))
+    hass.bus.async_listen("state_changed", callback(lambda e: changed.append(e.data["entity_id"])))
     with patch("homeassistant.core.ServiceRegistry.async_call",
                AsyncMock(side_effect=RuntimeError("no service calls"))) as calls:
         report = await simulate.async_simulate(hass, world.entry.entry_id, {"days": 5})

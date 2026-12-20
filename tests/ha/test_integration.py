@@ -5,7 +5,7 @@ import pathlib
 from unittest.mock import patch
 
 from homeassistant import config_entries
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -129,7 +129,7 @@ async def test_state_survives_a_reload(hass: HomeAssistant, options):
 
 async def test_it_calls_no_service_of_its_own(hass: HomeAssistant, options, freezer):
     calls = []
-    hass.bus.async_listen("call_service", lambda e: calls.append(e.data))
+    hass.bus.async_listen("call_service", callback(lambda e: calls.append(e.data)))
     with patch("custom_components.sprink_o_matic.history.statistics_during_period", return_value={}):
         entry = await _setup(hass, options)
         for _ in range(3):

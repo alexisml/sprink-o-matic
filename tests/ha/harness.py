@@ -144,11 +144,13 @@ class World:
                 self.hass.states.async_set(e, v)
         self.hass.services.async_register("weather", "get_forecasts", self._forecast,
                                           supports_response=SupportsResponse.ONLY)
-        self.hass.bus.async_listen("call_service", lambda e: self.calls.append((e.data["domain"],
-                                                                                 e.data["service"])))
-        self.hass.bus.async_listen("logbook_entry", lambda e: self.log.append(e.data["message"]))
+        # Every listener is a callback: a plain function would run in an executor thread, late under load
+        # (pytest-xdist), and a test would read its list before it was written.
+        self.hass.bus.async_listen("call_service", callback(lambda e: self.calls.append((e.data["domain"],
+                                                                                          e.data["service"]))))
+        self.hass.bus.async_listen("logbook_entry", callback(lambda e: self.log.append(e.data["message"])))
         self.hass.bus.async_listen("call_service", self._controller)       # the fake controller (Live)
-        self.hass.bus.async_listen(f"{DOMAIN}_event", lambda e: self.events.append(dict(e.data)))
+        self.hass.bus.async_listen(f"{DOMAIN}_event", callback(lambda e: self.events.append(dict(e.data))))
         self.entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
         self.entry.add_to_hass(self.hass)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)

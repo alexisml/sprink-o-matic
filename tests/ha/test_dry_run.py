@@ -4,7 +4,7 @@ import datetime as dt
 from unittest.mock import patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -20,7 +20,7 @@ from .harness import World, minutes
 async def test_a_dry_run_night_plans_logs_and_opens_nothing(hass: HomeAssistant, house, freezer):
     entry, calls, asked = house
     log = []
-    hass.bus.async_listen("logbook_entry", lambda e: log.append(e.data["message"]))
+    hass.bus.async_listen("logbook_entry", callback(lambda e: log.append(e.data["message"])))
     await minutes(hass, freezer, 7 * 60 + 30, each=lambda: (
         hass.states.get("switch.valve_1").state == "off" == hass.states.get("switch.valve_2").state) or pytest.fail())
     assert set(calls) == {("weather", "get_forecasts")} and asked        # it reads the forecast; nothing else

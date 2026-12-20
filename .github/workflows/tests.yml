@@ -27,7 +27,7 @@ jobs:
       - name: Run unit tests
         run: |
           mkdir -p results
-          uv run --frozen pytest -v --junitxml=results/junit.xml -o junit_family=legacy --cov=custom_components/sprink_o_matic --cov-report=xml:results/coverage.xml --cov-fail-under=90
+          uv run --frozen pytest -n auto -v --junitxml=results/junit.xml -o junit_family=legacy --cov=custom_components/sprink_o_matic --cov-report=xml:results/coverage.xml --cov-fail-under=90
 
       - name: Publish test results
         uses: EnricoMi/publish-unit-test-result-action@v2.26.0
