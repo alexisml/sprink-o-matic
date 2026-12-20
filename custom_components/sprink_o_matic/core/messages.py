@@ -48,6 +48,7 @@ EN: dict[str, str] = {
     "night.open_dry_run": "would open {zone} (zone {valve}) {minutes} min, about {litres} L{estimated}",
     "night.close_pause": "closes zone {valve}: paused while in use",
     "night.close_overdue": "closes zone {valve}: past its time",
+    "night.ended_early": "zone {valve} closed before its end: open {ran} of {minutes} min (booked as run)",
     "night.drop_no_flow": "{zone}: no flow known, not watered",
     "night.drop_remainder": "{zone}: {litres} L left, less than a minimum run",
     "night.stopped": "night stopped: {reason}",
@@ -98,6 +99,8 @@ EN: dict[str, str] = {
                            "tonight."),
     "alert.no_rain_input": "no rain sensor or forecast set",
     "alert.night_stopped": "Tonight's watering stopped: {reason}.",
+    "alert.run_ended_early": ("{zone}'s run closed before its end: open {ran} of {minutes} min. If the controller "
+                              "has its own run limit, raise it or lower the run maximum (waits.block_max_min)."),
     "alert.night_max_reached": "Tonight reached the absolute maximum per night ({max_l} L): check the settings.",
     "alert.valve_left_open": ("{zones}: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it "
                               "off. Check it now: only the controller's own timer can close it."),

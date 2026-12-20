@@ -632,10 +632,12 @@ def test_the_flag_and_rain_measured_wait(settings):
     assert summary(acts).waits_min == {"rain": 20}
 
 
-def test_with_no_rain_flag_set_measured_rain_doesnt_wait(settings):
-    """Q-76 open: an install with a gauge and no flag has no rain wait, as before."""
+def test_with_no_rain_flag_set_measured_rain_waits_by_itself(settings):
+    """Q-76 (D-60): an install with a gauge and no flag waits for measured rain at the minimum."""
     _, acts = run(settings, begin({"lawn": 300}), raining_set=False, raining=None, rain_rate_mmh=5.0, minutes=30)
-    assert of(acts, Open) and "rain" not in summary(acts).waits_min
+    assert not of(acts, Open)
+    _, acts = run(settings, begin({"lawn": 300}), raining_set=False, raining=None, rain_rate_mmh=0.1, minutes=30)
+    assert of(acts, Open)                               # under the minimum: no wait
 
 
 def test_the_rain_minimum_is_a_setting(settings):
@@ -893,3 +895,89 @@ def test_the_plan_and_the_night_make_the_same_runs_in_random_nights(settings):
             compared += 1
             assert plan == ran, (run_min, s.waits.block_max_min, owed, flows)
     assert compared > 1000
+
+
+class CappedDevice(Device):
+    """A controller whose own per-run limit is lower than ours: it closes every run after `cap` minutes."""
+
+    def __init__(self, cap):
+        super().__init__()
+        self.cap = cap
+
+    def apply(self, actions, now):
+        super().apply(actions, now)
+        for a in actions:
+            if isinstance(a, Open) and not a.dry_run:
+                self.until[a.valve] = now + min(a.minutes, self.cap) * MIN
+
+
+def test_a_run_the_controller_ends_early_is_booked_shown_and_the_block_goes_on(settings):
+    """Q-96 (D-60): the minutes it was open are booked, the trace and the logbook say so, an alert shows (the
+    night keeps it until the next begins), and the block goes on with the next zone after the gap."""
+    state, acts = run(settings, begin({"lawn": 350, "verge": 350}, Mode.LIVE), Mode.LIVE, device=CappedDevice(5),
+                      minutes=120)
+    opens = of(acts, Open)
+    assert [(o.zone, o.minutes) for o in opens[:2]] == [("lawn", 14), ("verge", 9)]   # the block's 9 min left
+    assert state.ended_early[0] == ("lawn", 5.0, 14)
+    lawn = state.passes[0]
+    assert (lawn.zone, lawn.minutes, lawn.litres) == ("lawn", 5.0, 125.0)       # booked as open: 5 min
+    assert opens[1].zone == "verge"                     # the next zone, same block, after the gap
+    assert ("lawn", 9) in [(o.zone, o.minutes) for o in opens[2:]]   # its rest in a later block
+    assert any("closed before its end: open 5 of 14 min" in render(a.message) for a in of(acts, Log))
+    assert "ended_early" in json.dumps(state.trace.compact())
+
+
+def test_a_run_closed_on_time_is_not_early(settings):
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, minutes=60)
+    assert state.ended_early == () and state.passes
+
+
+class LateDevice(Device):
+    """Closes every run `early` before its end (seconds; negative: after)."""
+
+    def __init__(self, early_s):
+        super().__init__()
+        self.early_s = early_s
+
+    def apply(self, actions, now):
+        super().apply(actions, now)
+        for a in actions:
+            if isinstance(a, Open) and not a.dry_run:
+                self.until[a.valve] = now + a.minutes * MIN - dt.timedelta(seconds=self.early_s)
+
+
+@pytest.mark.parametrize(("early_s", "flagged"), [(0, False), (30, False), (59, False), (61, False), (120, True)])
+def test_a_close_is_early_only_more_than_a_minute_before_its_end(settings, early_s, flagged):
+    """EARLY_MARGIN: the night steps on the minute, so a close up to a minute before the end is seen at the
+    end's own step (not early); 61 s before is seen a step earlier, at exactly a minute before (not more); 2
+    minutes before is early."""
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, device=LateDevice(early_s), minutes=60)
+    assert bool(state.ended_early) is flagged
+
+
+def test_a_pause_entity_closing_the_valve_itself_is_not_early(settings):
+    """A pause entity may close the valve itself in the same minute the night sees it on: that close is the
+    pause's (F-037), not the controller's limit."""
+    class Paused(Device):
+        def apply(self, actions, now):
+            super().apply(actions, now)
+            if now >= START + 5 * MIN:
+                self.until.clear()
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, device=Paused(), minutes=8,
+                   pause_on=lambda i: i >= 6)
+    assert state.ended_early == ()
+
+
+def test_a_valve_unread_just_after_a_restart_is_not_an_early_close(settings):
+    """In the first minutes after Home Assistant starts, a valve may not be read yet: missing from the open
+    valves then is not the controller ending the run early."""
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, minutes=3)
+    assert state.watering is not None and state.watering.seen_open
+    later = START + 3 * MIN
+    snap = Snapshot(now=later, tank_available_l=5000.0, open_valves=frozenset(), wind_mean_kmh=3.0, gust_kmh=8.0,
+                    started_at=later - MIN)
+    after, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
+    assert after.ended_early == ()
+    snap = dataclasses.replace(snap, started_at=None)
+    after, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
+    assert after.ended_early == (("lawn", 3.0, 14),)        # long after a start: early

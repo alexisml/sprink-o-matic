@@ -187,7 +187,7 @@ async def test_another_valve_opening_in_the_gap_between_zones_stops_the_night(
     """D-53 (Q-65): the lawn's pass ends and, in the 30-second gap before the verge's, someone opens the
     verge's valve: the night stops; nothing of ours is open, so nothing is closed, and nothing more opens."""
     options["settings"]["waits"] = {**options["settings"].get("waits", {}), "block_max_min": 60.0}
-    await world.install(with_message(options), at=AT)
+    await world.install(with_message(options), at=AT, limit="61")     # the controller never ends a run early
     await world.go_live()
     hit: list = []
 

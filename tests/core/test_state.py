@@ -329,3 +329,24 @@ def test_the_hours_due_and_the_catch_up_cap():
     assert last == top - H and last - first == dt.timedelta(days=30)                    # CATCH_UP_DAYS, pinned
     assert [h.start for h in older] == [long_ago + (i + 1) * H for i in range(round((first - long_ago) / H) - 1)]
     assert all(h.t_c is None and h.rain_mm is None for h in older)
+
+
+def test_a_second_budget_gone_needs_litres_added_not_a_dearer_extra(settings):
+    """F-230: after the first notice, more watering moves the month up the tariff's steps, so the forced night's
+    extra litres cost more with no money added. No second notice: the check counts the extra in litres."""
+    from sprink_o_matic.core import budget
+    from sprink_o_matic.core.budget import Run
+    s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, summer=5, winter=5))
+    t0 = dt.datetime(2026, 12, 2, 1, 0, tzinfo=TZ)
+    forced = Run(t0, "lawn", 40, 1000.0, "auto", night=t0.date(), extra_l=1000.0)        # past the budget
+    state = dataclasses.replace(S.new(s, t0), mode=Mode.DRY_RUN, deficits={"lawn": 20.0, "verge": 20.0},
+                                runs=(forced,))
+    first, _ = S.begin_night(state, s, dt.date(2026, 12, 10), None, S.Outlook())
+    assert first.gone.sent == 1
+    t1 = dt.datetime(2026, 12, 10, 1, 0, tzinfo=TZ)
+    more = dataclasses.replace(first, runs=first.runs + (Run(t1, "verge", 600, 15000.0, "auto", night=t1.date()),))
+    start, nxt = budget.billing_month(dt.date(2026, 12, 11), 1)
+    before, after = budget.extra(first.runs, start, nxt, s), budget.extra(more.runs, start, nxt, s)
+    assert after[0] > before[0] and after[1] == before[1]          # the extra dearer, its litres the same
+    second, _ = S.begin_night(more, s, dt.date(2026, 12, 11), None, S.Outlook())
+    assert second.gone.sent == 1                                   # no money added: no second notice

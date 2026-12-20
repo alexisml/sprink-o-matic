@@ -93,7 +93,6 @@ RISE_WINDOWS_MIN = (15, 30, 60)   # the trailing windows its rise is taken over;
 RISE_MIN_SPAN_MIN = 15        # a window with less than this of readings tells nothing (just started)
 HOLD_MIN = 15                 # rain measured stays measured this long
 RATE_TOLERANCE = 1e-9         # a rate at the minimum counts, whatever unit it was converted from
-MEASURED_ALONE_WAITS = False  # Q-76 (open): True makes measured rain wait by itself when no flag is set
 
 
 def rise_window(samples, now: dt.datetime) -> list[tuple[dt.datetime, float]]:
@@ -182,6 +181,6 @@ def raining_now(flag_set: bool, flag: bool | None, measured_now: bool | None,
         if measured_now:
             return True, "raining: rain flag on, and rain measured"
         return False, "rain flag on, but no rain measured: ignored (spray, not rain)"
-    if measured_now and MEASURED_ALONE_WAITS:
+    if measured_now:                                    # Q-76 (D-60): measured rain waits by itself
         return True, "raining: rain measured (no rain flag set)"
     return False, "not raining now"
