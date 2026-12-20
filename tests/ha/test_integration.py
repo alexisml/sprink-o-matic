@@ -41,6 +41,19 @@ async def _setup(hass: HomeAssistant, options) -> MockConfigEntry:
     return entry
 
 
+async def test_a_defaults_files_zone_without_a_key_is_numbered(hass: HomeAssistant, options):
+    """F-225: the defaults file's keys are kept; a zone without one gets the next number."""
+    path = pathlib.Path(hass.config.path(DEFAULTS_FILE))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    settings = copy.deepcopy(options["settings"])
+    del settings["zones"][1]["key"]
+    path.write_text(json.dumps({"settings": settings, "entities": options["entities"]}))
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})  # YAML
+    shown = next(iter(r["data_schema"].schema)).default()
+    assert [z["key"] for z in shown["zones"]] == ["lawn", "zone_1"]
+
+
 async def test_config_flow_prefills_from_the_defaults_file(hass: HomeAssistant, options, tmp_path):
     path = pathlib.Path(hass.config.path(DEFAULTS_FILE))
     path.parent.mkdir(parents=True, exist_ok=True)

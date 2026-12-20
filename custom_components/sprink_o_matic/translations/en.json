@@ -238,7 +238,6 @@
         "title": "Zone {zone}",
         "description": "The zone's settings; its inputs come next. {error}",
         "data": {
-          "key": "Key",
           "name": "Name",
           "valve": "Valve number",
           "area_m2": "Area",
@@ -260,8 +259,7 @@
           "max_night_l": "Most per night"
         },
         "data_description": {
-          "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
-          "name": "Required. The zone's name, as shown.",
+          "name": "Required. The zone's name: how it is shown everywhere, and what its entity ids are made from when first added. No two zones may share one.",
           "valve": "Required. The controller's zone number.",
           "area_m2": "Required. The watered area: litres from millimetres.",
           "kc": "Optional; empty: the default. How thirsty the plants are next to the reference grass (1: as thirsty).",
@@ -323,7 +321,9 @@
       "twelve_numbers": "12 numbers, January to December.",
       "bad_rows": "Each row two numbers, the limits rising, none negative.",
       "last_block_inf": "The last block's limit must be inf.",
+      "duplicate_name": "Another zone has this name.",
       "duplicate_key": "Another zone has this key.",
+      "missing_name": "Every zone needs a name.",
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
       "probe_points_order": "The soaked reading must be above the dry one.",
@@ -579,7 +579,6 @@
         "title": "Zone {zone}",
         "description": "The zone's settings; its inputs come next. {error}",
         "data": {
-          "key": "Key",
           "name": "Name",
           "valve": "Valve number",
           "area_m2": "Area",
@@ -601,8 +600,7 @@
           "max_night_l": "Most per night"
         },
         "data_description": {
-          "key": "Required. The zone's id: lower-case letters, digits and _. It can't be changed in these forms: its history is kept under it.",
-          "name": "Required. The zone's name, as shown.",
+          "name": "Required. The zone's name: how it is shown everywhere, and what its entity ids are made from when first added. No two zones may share one.",
           "valve": "Required. The controller's zone number.",
           "area_m2": "Required. The watered area: litres from millimetres.",
           "kc": "Optional; empty: the default. How thirsty the plants are next to the reference grass (1: as thirsty).",
@@ -677,7 +675,9 @@
       "twelve_numbers": "12 numbers, January to December.",
       "bad_rows": "Each row two numbers, the limits rising, none negative.",
       "last_block_inf": "The last block's limit must be inf.",
+      "duplicate_name": "Another zone has this name.",
       "duplicate_key": "Another zone has this key.",
+      "missing_name": "Every zone needs a name.",
       "no_zones": "At least one zone is needed.",
       "dose_order": "The smallest dose is above the largest.",
       "probe_points_order": "The soaked reading must be above the dry one.",

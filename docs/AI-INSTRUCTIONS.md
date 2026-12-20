@@ -34,7 +34,7 @@ Install it through HACS first ([Install](manual/install.md)); it starts in Off.
 
 | Find out | Where it goes |
 |---|---|
-| **The zones:** each part of the garden watered by one valve, its name, its area in m², and which controller valve number feeds it. | `zones.<zone>.key` (permanent: it is part of the zone's entity ids), `zones.<zone>.name`, `zones.<zone>.area_m2`, `zones.<zone>.valve` |
+| **The zones:** each part of the garden watered by one valve, its name, its area in m², and which controller valve number feeds it. | `zones.<zone>.key` (permanent; from F-225, given by number and never typed: leave it out for a new zone), `zones.<zone>.name`, `zones.<zone>.area_m2`, `zones.<zone>.valve` |
 | **Each zone's valve switch** in Home Assistant (the controller's switch entity for it). | `entities.zones.<zone>.valve` |
 | **What grows there**, as a crop factor (how thirsty the planting is next to a reference grass; default 0.7, and the FAO reference below explains it), how dry the soil may get before watering, and the smallest and largest dose worth giving. | `zones.<zone>.kc`, `zones.<zone>.due_mm`, `zones.<zone>.dose_min_mm`, `zones.<zone>.dose_max_mm` |
 | **Each zone's flow** in litres per minute: from a water meter read before and after a timed run, or the emitters' rated flow added up. | `zones.<zone>.estimate_lpm`; the controller's own count of the last run's minutes, if it has one, `entities.zones.<zone>.last_run_minutes` |

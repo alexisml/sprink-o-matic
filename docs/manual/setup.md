@@ -105,8 +105,8 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 
 | Setting | Meaning | Unit | Default |
 |---|---|---|---|
-| `key` | A short, permanent id, used in entity ids. Use lowercase letters, digits and `_` only, and make each one unique: this is not checked. | | required |
-| `name` | The name shown on screen and in messages. Change it freely. | | required |
+| `key` | A short, permanent id, used in entity ids. Use lowercase letters, digits and `_` only, and make each one unique. **Not in 2026.12.0 yet:** given by number (`zone_1`, `zone_2`, …) and never shown in the forms; in the YAML step leave it out for a new zone, and a changed key is refused. The entity ids come from the name instead. | | required |
+| `name` | The name shown on screen and in messages. Change it freely. **Not in 2026.12.0 yet:** no two zones may share one, or two that give the same entity ids ("Back yard" and "back-yard"), and a new zone's entity ids are made from it. | | required |
 | `valve` | The controller's number for this zone. Shown in messages ("zone 2"). | | required |
 | `area_m2` | The area the zone waters. Litres ÷ area = mm. **Not in 2026.12.0 yet:** must be above 0: the form refuses 0 or less, and a zone saved with one before waters nothing (in 2026.12.0 the night can't begin, and a run on that zone fails, with an error in the log). | m² | required |
 | `kc` | How thirsty the planting is compared with a reference grass: the hour's evaporation is multiplied by it. Higher = thirstier. | | 0.7 |
@@ -133,7 +133,7 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 
 - `estimate_lpm`: run the zone for a few minutes and read a water meter, or time how long a bucket takes to fill and scale it up. Every litre, millimetre and cost based on it is marked *(estimated)* ([F-022](../features/watering.md#f-022-estimated-flag)).
 - `due_mm`, `dose_min_mm`, `dose_max_mm`: the dose follows the deficit, kept between the minimum and the maximum. With the defaults, a zone is watered once it is 8 mm short, with 8 mm. Larger, rarer waterings (a higher due mark and a higher maximum) push water deeper. Smaller, more frequent ones suit shallow roots and sandy soil.
-- `key`: **don't change a zone's key once it is in use.** A new key is a new zone to the integration: it starts again at "full", without its history.
+- `key`: **don't change a zone's key once it is in use.** A new key is a new zone to the integration: it starts again at "full", without its history. **Not in 2026.12.0 yet:** a changed key is refused; to start a zone afresh, remove it and add it again.
 
 ### `budget`: the money and the climate
 

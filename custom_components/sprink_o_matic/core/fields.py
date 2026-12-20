@@ -547,6 +547,51 @@ def override(data: dict, changes: dict[str, typing.Any], *, new_only: bool = Fal
     return out
 
 
+def zone_number(key) -> int:
+    """F-225: a zone's key is `zone_<n>`, given in order; 0 for a key of another kind."""
+    head, _, n = str(key or "").partition("_")
+    return int(n) if head == "zone" and n.isascii() and n.isdigit() else 0
+
+
+def highest_zone(zones, used: int) -> int:
+    """The highest zone number given: the one stored, or a zone's there (kept from pasted settings)."""
+    return max([used, *(zone_number(z.get("key")) for z in zones if isinstance(z, dict))])
+
+
+def next_zone_key(zones, used: int) -> tuple[str, int]:
+    """The next zone's key and the highest number given since: never one given before, so a removed zone's
+    history doesn't pass to a new one (writer's default)."""
+    n = highest_zone(zones, used) + 1
+    return f"zone_{n}", n
+
+
+def number_zones(data: dict, known: set[str] | None, used: int) -> tuple[dict, int, list[Problem]]:
+    """F-225 for settings pasted as YAML: a zone without a key gets the next number; a key not among the zones
+    already there (`known`) is refused (a key change: to rename, remove the zone and add it again). With no
+    zones there yet (`known` None: a new entry), a pasted key is kept, as from another install (writer's
+    default): there is no history to keep apart."""
+    if not isinstance(data, dict):
+        return data, used, []                                            # refused by check()
+    out, problems = copy(data), []
+    zones = out.get("zones") if isinstance(out.get("zones"), list) else []
+    used = highest_zone(zones, used)
+    for i, z in enumerate(zones):
+        if not isinstance(z, dict):
+            continue
+        key = z.get("key")
+        if key in (None, ""):
+            key, used = next_zone_key(zones, used)
+            zones[i] = {"key": key, **{k: v for k, v in z.items() if k != "key"}}
+        elif not isinstance(key, str):
+            problems.append(Problem(f"zones.{i + 1}.key", "bad_key", "a key is text: lower-case letters, digits and _"))
+        elif known is not None and key not in known:
+            problems.append(Problem(f"zones.{key}.key", "key_given",
+                                    f"zone key {key} isn't one of the zones there: keys are given by number, "
+                                    "so leave it out for a new zone; to rename a key, remove the zone and add "
+                                    "it again"))
+    return out, used, problems
+
+
 def copy(x):
     """A deep copy of plain settings data."""
     if isinstance(x, dict):
@@ -560,6 +605,13 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
     """What the form refuses: each value against its row, then across settings (X-13), then whatever the
     model itself refuses. Stored settings that fail these still load (a check added later mustn't break
     an install)."""
+    if not isinstance(data, dict):
+        return [Problem("settings", "bad_value", "the settings are a mapping of groups")]
+    zones = data.get("zones")
+    if zones is not None and not (isinstance(zones, list) and all(isinstance(z, dict) for z in zones)):
+        return [Problem("zones", "bad_value", "a list of zones, each a mapping of its settings")]
+    if bad := [g for g in GROUPS if g != "zones" and data.get(g) is not None and not isinstance(data[g], dict)]:
+        return [Problem(g, "bad_value", "a mapping of its settings") for g in bad]
     data = model.upgrade(data)
     out: list[Problem] = []
     for f in FIELDS:
@@ -575,12 +627,22 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
                 continue
             if value is not None and (p := check_value(f, value, path)):
                 out.append(p)
+    if out:                                     # a value already refused: the checks across values would trip on it
+        return out
     zones = data.get("zones") or []
     keys = [z.get("key") for z in zones]
     if dupes := sorted({k for k in keys if keys.count(k) > 1}):
         out.append(Problem("zones", "duplicate_key", f"zone keys used twice: {', '.join(map(str, dupes))}"))
     if not zones:
         out.append(Problem("zones", "no_zones", "at least one zone"))
+    seen: set[str] = set()
+    for z in zones:                                     # F-225: the name is what's shown, so it tells zones apart
+        name = str(z.get("name") or "").strip().casefold()
+        if not name:
+            out.append(Problem(f"zones.{z.get('key')}.name", "missing_name", "every zone needs a name"))
+        elif name in seen:
+            out.append(Problem(f"zones.{z.get('key')}.name", "duplicate_name", "another zone has this name"))
+        seen.add(name)
     for z in zones:
         zf = {k: z.get(k, default(field(f"zones.*.{k}"))) for k in ("dose_min_mm", "dose_max_mm")}
         if None not in zf.values() and zf["dose_min_mm"] > zf["dose_max_mm"]:

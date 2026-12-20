@@ -2,7 +2,7 @@
 
 All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
-In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). With two zones there are 21 entities (**Not in 2026.12.0 yet:** 31, with the simulation sensor, the four force buttons, their four sensors and the extra cost sensor).
+In the ids below, `<zone>` is the zone's `key` from the settings (for example `lawn`). **Not in 2026.12.0 yet:** it is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. With two zones there are 21 entities (**Not in 2026.12.0 yet:** 31, with the simulation sensor, the four force buttons, their four sensors and the extra cost sensor).
 
 ## Controls
 

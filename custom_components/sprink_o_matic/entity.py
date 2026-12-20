@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
+from homeassistant.util import slugify
 
 from .const import DOMAIN, EXPLICIT_ENTITY_IDS, NAME
 from .runtime import Runtime
@@ -22,8 +23,9 @@ class SprinkEntity(Entity):
         self._attr_unique_id = f"{entry_id}_{key}" + (f"_{zone}" if zone else "")
         if zone:
             self._attr_translation_placeholders = {"zone": runtime.settings.zone(zone).name}
-        if EXPLICIT_ENTITY_IDS:
-            self.entity_id = f"{self.platform_domain}.{DOMAIN}_{key}" + (f"_{zone}" if zone else "")
+        if EXPLICIT_ENTITY_IDS:                  # a zone's part from its name (F-225: the key is a number)
+            part = (slugify(runtime.settings.zone(zone).name) or zone) if zone else ""
+            self.entity_id = f"{self.platform_domain}.{DOMAIN}_{key}" + (f"_{part}" if part else "")
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry_id)}, name=NAME,
                                             entry_type=DeviceEntryType.SERVICE, sw_version=runtime.version)
 
