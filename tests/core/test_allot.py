@@ -228,7 +228,7 @@ def test_a_heavy_joiner_never_cancels_the_due_zones_night(settings):
     t = money_left(s, {"lawn": 9.0, "verge": 6.5}, 2100)       # with verge, lawn's part drops under 5 mm
     v, _, _ = planner.decide(s, t, {})
     assert v["lawn"].why is Why.WATER and v["lawn"].litres > 0
-    assert v["verge"].why is Why.NOT_DUE and not v["verge"].joined
+    assert v["verge"].why is Why.NOT_DUE and not v["verge"].joined and v["verge"].litres == 0
     assert "verge" not in v["lawn"].night.split.given and v["verge"].trace[-1].check == "join"
 
 

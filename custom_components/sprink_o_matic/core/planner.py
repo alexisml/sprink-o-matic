@@ -231,7 +231,7 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
 
 def _unjoined(v: Verdict) -> Verdict:
     """A zone that joined a night every due zone then dropped out of: not due after all (F-203)."""
-    return dataclasses.replace(v, why=Why.NOT_DUE, joined=False, sized_by="", extra_l=0.0,
+    return dataclasses.replace(v, why=Why.NOT_DUE, joined=False, dose_mm=0.0, litres=0.0, sized_by="", extra_l=0.0,
                                trace=v.trace + (step("join", "stop", "a zone joins only a night a due zone "
                                                      "waters (F-203)", str(Why.NOT_DUE),
                                                      text="every due zone would drop out with it: it doesn't join"),))
