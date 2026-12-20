@@ -319,3 +319,17 @@ def test_malformed_zones_and_a_missing_name_are_refused_not_a_crash():
     _, _, problems = F.number_zones({"zones": [{"key": ["a"]}, {"key": {"b": 1}}]}, {"lawn"}, 0)
     assert [(p.path, p.code) for p in problems] == [("zones.1.key", "bad_key"), ("zones.2.key", "bad_key")]
     assert F.number_zones(["x"], {"lawn"}, 0) == (["x"], 0, [])
+
+
+@pytest.mark.parametrize("change", [
+    {"tariff": 5}, {"tariff": {"fixed": 0, "flat": [], "blocks": [[]]}}, {"zones.0.dose_min_mm": [1]},
+    {"zones.0.soaked_pct": "a"}])
+def test_odd_pasted_values_are_refused_not_a_crash(change):
+    data = copy.deepcopy(GENERIC)
+    for k, v in change.items():
+        if k.startswith("zones."):
+            _, i, name = k.split(".")
+            data["zones"][int(i)][name] = v
+        else:
+            data[k] = v
+    assert F.check(data, None)

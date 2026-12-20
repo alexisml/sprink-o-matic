@@ -610,6 +610,8 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
     zones = data.get("zones")
     if zones is not None and not (isinstance(zones, list) and all(isinstance(z, dict) for z in zones)):
         return [Problem("zones", "bad_value", "a list of zones, each a mapping of its settings")]
+    if bad := [g for g in GROUPS if g != "zones" and data.get(g) is not None and not isinstance(data[g], dict)]:
+        return [Problem(g, "bad_value", "a mapping of its settings") for g in bad]
     data = model.upgrade(data)
     out: list[Problem] = []
     for f in FIELDS:
@@ -625,6 +627,8 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
                 continue
             if value is not None and (p := check_value(f, value, path)):
                 out.append(p)
+    if out:                                     # a value already refused: the checks across values would trip on it
+        return out
     zones = data.get("zones") or []
     keys = [z.get("key") for z in zones]
     if dupes := sorted({k for k in keys if keys.count(k) > 1}):

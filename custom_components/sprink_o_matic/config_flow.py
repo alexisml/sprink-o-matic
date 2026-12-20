@@ -246,8 +246,9 @@ class _Steps:
                 if not problems and group == "window":                # only what this save adds, too
                     had = {q.code for q in window_problems(self.hass, self.settings)}
                     problems = [q for q in window_problems(self.hass, data) if q.code not in had]
-            if not problems and group == "zones":
-                problems = _same_ids(data)
+            if not problems and group == "zones":            # only a clash this save adds, as for the rest
+                had = {p.path for p in _same_ids(self.settings)}
+                problems = [p for p in _same_ids(data) if p.path not in had]
             for p in problems:
                 errors[self._key(p, specs)] = p.code
             error = _say(problems)

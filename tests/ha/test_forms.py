@@ -530,3 +530,13 @@ async def test_a_zone_is_named_in_its_forms_title_and_a_name_giving_its_ids_twic
     assert r["description_placeholders"]["zone"] == "Verge"
     r = await _go(hass, r, {**shown(r), "name": "Lawn?"})
     assert r["errors"] == {"name": "duplicate_name"}
+
+
+async def test_names_clashing_before_dont_block_saving_another_zone(hass: HomeAssistant, options):
+    """A check added later mustn't break an install: a clash already stored refuses nothing new."""
+    options["settings"]["zones"][1]["name"] = "Lawn!"
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
+    r = await _go(hass, r, shown(r))
+    assert r["step_id"] == "zone" and not r.get("errors")
