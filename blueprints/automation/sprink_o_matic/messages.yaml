@@ -4,7 +4,8 @@ blueprint:
     Sends what Sprink-O-Matic announces (the sprink_o_matic_event events) with the actions you choose:
     a notification to a phone, a message to a speaker, anything. In your actions, `{{ text }}` is the
     message in Home Assistant's language and `{{ event }}` is all of the event's data (type, zone,
-    minutes, end, stopped and the rest; see the manual's events page). The integration's own safety
+    minutes, end, stopped and the rest; see the manual's events page). A budget_gone event's
+    `{{ event.url }}` opens the panel's Force full page, for a notification's button. The integration's own safety
     message (in its options) is separate and says much less.
   domain: automation
   source_url: https://github.com/alexisml/sprink-o-matic/blob/main/blueprints/automation/sprink_o_matic/messages.yaml
@@ -12,7 +13,8 @@ blueprint:
     types:
       name: What to send
       description: The kinds of event that send a message.
-      default: [night_started, pass_started, night_ended, alert_on, live_restart, valve_switched_off, force_cancelled]
+      default: [night_started, pass_started, night_ended, alert_on, live_restart, valve_switched_off, force_cancelled,
+                budget_gone]
       selector:
         select:
           multiple: true
@@ -35,6 +37,8 @@ blueprint:
               value: valve_switched_off
             - label: A forced watering for tonight dropped or cancelled
               value: force_cancelled
+            - label: This month's budget is used up (at most twice a month)
+              value: budget_gone
     modes:
       name: In which modes
       description: >-

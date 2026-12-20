@@ -219,3 +219,95 @@ def test_pacing_asks_at_most_one_watering_per_rest_cycle(settings, rest, most):
     p = budget.pace(settings.zone("lawn"), 200.0, b=settings.budget, care=Care.NORMAL, month=12,
                     days_left=16, left_l=math.inf, rest_nights=rest)
     assert p.asked == most
+
+
+def test_extreme_remembers_the_day_its_spell_began():
+    ex, s = Extreme(), ExtremeState()
+    for i, d in enumerate((16, 16, 16, 16, 16)):
+        s = budget.extreme_day(s, d, ex, D(2026, 12, 1 + i))
+    assert s.on and s.since == D(2026, 12, 5)
+    s = budget.extreme_day(s, 10, ex, D(2026, 12, 6))
+    assert s.on and s.since == D(2026, 12, 5)          # still the same spell
+    for i in range(2):
+        s = budget.extreme_day(s, 10, ex, D(2026, 12, 7 + i))
+    assert not s.on and s.since is None
+
+
+# ---- the month's money gone (F-230) ---------------------------------------------------------------
+
+NIGHT = D(2026, 12, 10)
+AT = dt.datetime(2026, 12, 10, 22, 0, tzinfo=dt.UTC)
+
+
+def _m(*, spent=2000.0, cap=2550.0, allowance_l=1000.0, days_left=10, start=D(2026, 12, 1)):
+    return budget.Money(start, days_left, 3000, cap, 10, True, 50, spent, spent, cap, "month", allowance_l)
+
+
+def _gone(settings, g=None, *, m=None, dryness=None, mode=None, extra=0.0, forced=False, paused=frozenset(),
+          care=Care.NORMAL, night=NIGHT):
+    from sprink_o_matic.core import gone
+    from sprink_o_matic.core.model import Mode
+    return gone.check(settings, g or gone.Gone(), night=night, at=AT, mode=mode or Mode.LIVE, care=care,
+                      m=m or _m(), dryness={"lawn": 5.0, "verge": 3.0} if dryness is None else dryness,
+                      paused=paused, extra=extra, forced=forced)
+
+
+def test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering(settings):
+    # the verge's proper watering is the cheapest: 7 mm x 200 m2 = 1400 L
+    assert _gone(settings, m=_m(allowance_l=1399)).sent == 1
+    assert _gone(settings, m=_m(allowance_l=1400)).sent == 0
+    assert _gone(settings, m=_m(allowance_l=5000, spent=2550)).sent == 1         # the ceiling reached
+    g = _gone(settings, m=_m(allowance_l=1000))
+    assert (g.at, g.spent, g.cap, g.days_left) == (AT, 2000.0, 2550.0, 10)
+    # at the month's normal evaporation (4.2 mm/day in December, x kc 0.7): 10 days ahead
+    assert {z.zone: (z.dryness_mm, z.due_mm, z.month_end_mm) for z in g.zones} == {
+        "lawn": (5.0, 9, 34.4), "verge": (3.0, 7, 32.4)}
+
+
+def test_gone_counts_only_zones_not_paused(settings):
+    # the verge paused: the lawn's 2700 L is the cheapest proper watering left
+    assert _gone(settings, m=_m(allowance_l=2000), paused=frozenset({"verge"})).sent == 1
+    assert [z.zone for z in _gone(settings, m=_m(allowance_l=2000), paused=frozenset({"verge"})).zones] == ["lawn"]
+
+
+def test_gone_only_while_a_zone_is_due_or_will_be_this_month(settings):
+    # 3 days left, 2 after tonight: 3 x 4.2 x 0.7 = 8.82 mm to come
+    m = _m(days_left=3)
+    assert _gone(settings, m=m, dryness={"lawn": -4.0, "verge": -2.0}).sent == 0     # a month of rain: quiet
+    assert _gone(settings, m=m, dryness={"lawn": -4.0, "verge": -1.8}).sent == 1     # the verge reaches 7
+
+
+def test_gone_says_nothing_in_the_last_nights(settings):
+    assert _gone(settings, m=_m(days_left=3)).sent == 1
+    assert _gone(settings, m=_m(days_left=2)).sent == 0
+    assert _gone(settings, m=_m(days_left=1)).sent == 0
+
+
+def test_gone_at_most_twice_a_month_the_second_after_money_was_added(settings):
+    first = _gone(settings)
+    assert first.sent == 1
+    assert _gone(settings, first) == first                         # nothing added: no second
+    second = _gone(settings, first, extra=120.0)                   # a forced night paid past the budget
+    assert second.sent == 2 and second.at == first.at
+    assert _gone(settings, first, m=_m(cap=2600, spent=2600)).sent == 2     # a higher ceiling
+    assert _gone(settings, second, extra=500.0) == second          # twice is all
+    nxt = _gone(settings, second, m=_m(start=D(2027, 1, 1)), night=D(2027, 1, 10))
+    assert (nxt.month, nxt.sent) == (D(2027, 1, 1), 1)             # a new billing month starts again
+
+
+def test_gone_quiet_in_off_on_a_forced_night_in_yolo_or_with_the_setting_off(settings):
+    from sprink_o_matic.core.model import Mode
+    assert _gone(settings, mode=Mode.OFF).sent == 0
+    assert _gone(settings, mode=Mode.DRY_RUN).sent == 1
+    assert _gone(settings, forced=True).sent == 0
+    assert _gone(settings, care=Care.YOLO).sent == 0
+    off = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, notify_gone=False))
+    assert _gone(off).sent == 0
+
+
+def test_gone_says_what_it_found(settings):
+    from sprink_o_matic.core import gone, messages
+    text = messages.render(gone.message(_gone(settings), {"lawn": "Lawn", "verge": "Verge"}))
+    assert text == ("This month's irrigation budget is used up: $ 2 000 of $ 2 550, with 10 days left. "
+                    "Lawn: 5 of 9 mm now, 34.4 mm by the month's end without water · "
+                    "Verge: 3 of 7 mm now, 32.4 mm by the month's end without water")

@@ -354,28 +354,37 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - `ha/test_integration.py::test_the_statement_goes_to_the_logbook_once_a_month`
 - **Owner's decisions:** D-34, D-60 (Q-69–Q-75).
 
-### F-230 Notification when the month's budget is gone (decided in part, D-38, D-46, D-60)
-- **Want:** the owner's words: "B default, with a notification when budget is gone and a override function for it for the month." Decided as a want (D-38); the rules below are a proposal.
+### F-230 Notification when the month's budget is gone (decided, D-38, D-46, D-60; built, not released)
+- **Want:** the owner's words: "B default, with a notification when budget is gone and a override function for it for the month." Decided as a want (D-38).
+- **Status:** Built 2026-12-20, not released: `core/gone.py`, checked at each window's start (`state._begin`), announced by `runtime.update`.
 - **Guard (D-60, Q-81):** no automatic guard against spending the month's money early; this notification and Force full are the answer.
-- **Unlike F-228's coverage statement, this is a notification:** an event on the bus (F-212, D-51), which the shipped blueprint or the user's own automation sends. It is not an alert sensor, and not one of the three things the built-in safety message says (D-52).
+- **Unlike F-228's coverage statement, this is a notification:** the event `budget_gone` on the bus (F-212, D-51), which the shipped blueprint (in its defaults) or the user's own automation sends. It is not an alert sensor, and not one of the three things the built-in safety message says (D-52).
 - **When it fires (decided, D-60, Q-83: "allow twice a month"):**
   - At a window start, when the money left this billing month no longer pays one proper watering of the zone that is cheapest to water (its normal dose, F-064), or the month's spending has reached its ceiling.
   - And at least one zone is due tonight or will be before the month ends at the month's normal ET0, so a month of rain stays quiet.
-  - And at least 2 nights of the billing month remain; on the last night it says nothing.
-  - **At most twice per billing month.** **Writer's default:** the second only after money was added since the first (for example by Force full).
+  - And at least 2 nights of the billing month remain after tonight: the month's last 2 nights say nothing.
+  - **At most twice per billing month.** **Writer's default:** the second only after money was added since the first: a forced night's extra past the budget (F-233, D-49) grew, or the month's cap rose (a higher budget).
   - In either counting mode (F-200): with A it is rare, near the month's end; with B it can come early in a hot month, which is why it exists.
-- **What it says (proposed):**
-  - "This month's irrigation budget is used up: $spent of $ceiling, with N days left."
-  - Each zone: its dryness against its due mark, and how dry it would be at the month's end without water, at normals.
-  - **Proposed (D-56):** its button opens Force full's page in the panel (F-233, F-232), with what Force full would water and cost; the top-up view it opened before (D-46) is dropped with the top-up.
-- **Settings (proposed):** `budget.notify_gone` on.
-- **Shows in (proposed):** the notification; the logbook; summary attribute `budget_gone_at` (when this month's money ran out); message `notify.budget_gone`.
-- **Tests (proposed):**
+- **Writer's defaults (built):**
+  - The zones it counts: those not paused and with an area. "Due or will be": the dryness used now plus kc × the month's normal ET0 × the days left reaches the due mark; rain is not counted.
+  - Quiet in Off (nothing is watered or spent), on a forced night (money was just added), and in YOLO (no money limit).
+  - `budget_gone_at` is the window's start of the night it first fired this billing month.
+- **What it says (proposed wording, built as a writer's default):**
+  - "This month's irrigation budget is used up: $spent of $cap, with N days left." `cap` is what irrigation may cost this month (the ceiling less the margin, or the 12 months' room), as the panel's money page shows it.
+  - Each zone: its dryness against its due mark, and how dry it would be at the month's end without water, at the month's normal ET0.
+  - **Its button (D-56):** the event's `url` is the panel's Force full page, `/sprink-o-matic?page=force` (the panel opens that page when asked so), for the blueprint's notification action. The top-up view it opened before (D-46) is dropped with the top-up.
+- **Settings:** `budget.notify_gone` on (in the Budget form).
+- **Shows in:** the event `budget_gone` (`spent`, `cap`, `days_left`, `sent`, `zones`, `url`, `text`); summary attribute `budget_gone_at`; message `notify.budget_gone`; the logbook.
+- **Tests (built):**
   - `core/test_budget.py::test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering`
+  - `::test_gone_counts_only_zones_not_paused`
   - `::test_gone_only_while_a_zone_is_due_or_will_be_this_month`
   - `::test_gone_at_most_twice_a_month_the_second_after_money_was_added`
   - `::test_gone_says_nothing_in_the_last_nights`
-  - `ha/test_integration.py::test_budget_gone_goes_through_the_notifier_and_opens_force_full`
+  - `::test_gone_quiet_in_off_on_a_forced_night_in_yolo_or_with_the_setting_off`
+  - `::test_gone_says_what_it_found`
+  - `ha/test_budget_gone.py::test_budget_gone_goes_on_the_bus_with_force_fulls_page` (the logbook too), `::test_no_budget_gone_with_the_setting_off`
+  - `frontend/test/panel.spec.ts`: "opened at ?page=force (a budget-gone notice's button), the panel shows the force choices"
 
 ### F-234 Summary notification of what happened (decided, D-60; not built)
 - **Want:** the owner's words: "a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable".

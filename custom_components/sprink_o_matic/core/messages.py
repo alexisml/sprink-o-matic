@@ -119,6 +119,10 @@ EN: dict[str, str] = {
     # events (D-51): the `text` of each
     "event.night_started": "Tonight's watering begins.",
     "event.night_done": "Tonight's watering is done.",
+    # the month's money gone (F-230): proposed wording, a writer's default
+    "notify.budget_gone": ("This month's irrigation budget is used up: {spent} of {cap}, with {days} days left. "
+                           "{zones}"),
+    "notify.budget_gone.zone": "{zone}: {dryness} of {due} mm now, {month_end} mm by the month's end without water",
     "event.pass_started": "{zone}: watering {minutes} min, until {end}.",
     "event.pass_ended": "{zone}: watered {minutes} min, about {litres} L.",
     "event.alert_off": "Cleared: {alert}",

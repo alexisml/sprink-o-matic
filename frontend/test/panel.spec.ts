@@ -99,6 +99,12 @@ test("force: one button, the four choices, then the chosen one's page with the p
   expect(await calls()).toEqual([{...full.press.call, data: {...full.press.call.data, amount_mm: 6}}]);
 });
 
+test("opened at ?page=force (a budget-gone notice's button), the panel shows the force choices", async ({page}) => {
+  const view = scene("en", "planned");
+  await open(page, "en", view, {query: "?page=force"});
+  for (const c of view.force.choices) await expect(page.getByRole("button", {name: new RegExp(c.label)})).toBeVisible();
+});
+
 test("a force set for tonight is shown, and taken back after its question", async ({page}) => {
   const view = scene("en", "forced");
   const {calls} = await open(page, "en", view);

@@ -120,6 +120,7 @@
           "extreme_days_in": "Días para empezar",
           "extreme_days_out": "Días para terminar",
           "budget_spread": "Hacer durar el dinero",
+          "budget_notify_gone": "Avisar cuando se acaba el dinero",
           "night_max_l": "Máximo absoluto por noche",
           "night_catch_up_factor": "Factor de recuperación",
           "night_catch_up_max_min": "Minutos de recuperación",
@@ -140,6 +141,7 @@
           "extreme_days_in": "Opcional; vacío: el valor por defecto. Días en esa sequedad o más antes de que haya extremo.",
           "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo.",
           "budget_spread": "Opcional; vacío: el valor por defecto, esperado. Esperado: un límite por noche, el dinero del mes entre los riegos que pedirá el tiempo. Calendario: un límite por noche, el dinero entre las noches que quedan. Espaciado: sin límite por noche; los riegos esperan más cuando falta dinero. Nunca dos a la vez.",
+          "budget_notify_gone": "Opcional; vacío: el valor por defecto, encendido. Encendido: cuando el dinero del mes ya no paga un riego normal y una zona lo necesita, un evento lo avisa (como mucho dos veces al mes); lo envía el blueprint de mensajes.",
           "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
@@ -459,6 +461,7 @@
           "extreme_days_in": "Días para empezar",
           "extreme_days_out": "Días para terminar",
           "budget_spread": "Hacer durar el dinero",
+          "budget_notify_gone": "Avisar cuando se acaba el dinero",
           "night_max_l": "Máximo absoluto por noche",
           "night_catch_up_factor": "Factor de recuperación",
           "night_catch_up_max_min": "Minutos de recuperación",
@@ -479,6 +482,7 @@
           "extreme_days_in": "Opcional; vacío: el valor por defecto. Días en esa sequedad o más antes de que haya extremo.",
           "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo.",
           "budget_spread": "Opcional; vacío: el valor por defecto, esperado. Esperado: un límite por noche, el dinero del mes entre los riegos que pedirá el tiempo. Calendario: un límite por noche, el dinero entre las noches que quedan. Espaciado: sin límite por noche; los riegos esperan más cuando falta dinero. Nunca dos a la vez.",
+          "budget_notify_gone": "Opcional; vacío: el valor por defecto, encendido. Encendido: cuando el dinero del mes ya no paga un riego normal y una zona lo necesita, un evento lo avisa (como mucho dos veces al mes); lo envía el blueprint de mensajes.",
           "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
@@ -846,6 +850,10 @@
     "night_max_reached": {
       "title": "Sprink-O-Matic: una noche alcanzó el máximo absoluto",
       "description": "La noche del {night} alcanzó el máximo absoluto por noche, {max_l} L. Es una protección: alcanzarlo sugiere un ajuste mal puesto o un error. Revisa el presupuesto y las dosis de las zonas en Configurar, y la traza de la noche."
+    },
+    "extreme_suggest": {
+      "title": "Sprink-O-Matic: una sequía larga en {zone}",
+      "description": "{zone} está en la marca extrema ({mm} mm) o más desde el {since}. Si el presupuesto frena su riego, considerá Forzar completo en el panel de Sprink-O-Matic, o un peso mayor para {zone} en Configurar. Nada cambia solo. Ignorá este aviso para que no vuelva hasta la próxima sequía."
     }
   },
   "selector": {

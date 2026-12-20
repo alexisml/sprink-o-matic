@@ -31,7 +31,8 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
 
 /** The page with the panel in it, fed `view` in `lang`; Home Assistant's side is a stand-in that records
  * every service call and websocket command the page makes. */
-export async function open(page: Page, lang: string, view: any, opts: {narrow?: boolean; figures?: any} = {}) {
+export async function open(page: Page, lang: string, view: any,
+                           opts: {narrow?: boolean; figures?: any; query?: string} = {}) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -40,7 +41,7 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
     if (path === "/panel.js") return route.fulfill({body: readFileSync(BUILT), contentType: "text/javascript"});
     return route.fulfill({body: PAGE, contentType: "text/html"});
   });
-  await page.goto(`${ORIGIN}/`);
+  await page.goto(`${ORIGIN}/${opts.query ?? ""}`);
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
   await page.evaluate(({lang, view, words, narrow, figures, debug, ledger}) => {
     const w = window as any;

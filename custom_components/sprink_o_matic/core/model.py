@@ -109,6 +109,7 @@ class Budget:
     floor_mm: float = 18.0       # backing off never leaves a zone drier than this
     expected_house_m3: float = 10.0  # the house's own month when no bill or meter says
     spread: Spread = Spread.EXPECTED     # how the month's money is made to last (D-39)
+    notify_gone: bool = True     # say when the month's money is gone (F-230)
 
 
 # The absolute maximum per watering night (D-58): its default is every zone's maximum dose x its area,

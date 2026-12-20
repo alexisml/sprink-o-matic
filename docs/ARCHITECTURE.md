@@ -65,6 +65,7 @@ flowchart LR
 | `tank.py` | The reckoned tank: bookings, the house's draw, the reserve, the assumed float refill, refill cycles. |
 | `tariff.py` | The water bill: what irrigation adds, what more water would add (`added`, for plans, verdicts and bookings alike), and how much it can still afford. |
 | `budget.py` | The ledger of runs, the billing month, ceilings, shares, pacing (care) and the "extreme" counter. |
+| `gone.py` | The month's money gone (F-230): checked at a window's start, at most twice a billing month; its event's data and words. |
 | `planner.py` | Tonight's verdict per zone: every check evaluated in order, the first stop decides. Also the night-level trace inputs. |
 | `night.py` | The night as a state machine: one `step` per minute returns a new state and actions (`Open`, `Close`, `Book`, `Log`, `Finished`). Also the per-minute readings' rules: which controller inputs say it can't be reached, the wind mean, a valve run's minutes. |
 | `alerts.py` | The one alert, by priority, from the state, the settings and what is read now. |
@@ -140,7 +141,8 @@ One `State` dataclass, saved as JSON through HA's `Store`. It is saved right awa
 | `closed`, `month_start` | The last 13 closed billing months. |
 | `tank`, `dry_tank` | The reckoned tank, and the dry-run night's copy. |
 | `learned` | Flow samples per zone (unused until meters, B5). |
-| `extreme`, `memory` | The dry-spell counter; per zone the last night watered and the forecast holds. |
+| `extreme`, `memory` | The dry-spell counter (and the day its spell began, for its suggestion, F-066); per zone the last night watered and the forecast holds. |
+| `gone` | This billing month's budget-gone notices (F-230): how many, and the money when the last went. |
 | `night` | Tonight's `NightState`, including its trace. |
 | `nights` | The last 30 `Summary`s; only the newest keeps its trace. |
 | `plan` | The next night as simulated now (until it begins). |

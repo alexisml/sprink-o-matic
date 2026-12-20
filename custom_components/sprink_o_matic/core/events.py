@@ -10,11 +10,12 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import gone as gone_mod
 from .messages import Message
 from .night import Finished, NightState, Phase, Stop
 
 TYPES = ("night_started", "pass_started", "pass_ended", "night_ended", "alert_on", "alert_off", "live_restart",
-         "valve_switched_off", "force_cancelled")
+         "valve_switched_off", "force_cancelled", "budget_gone")
 
 # D-52: a normal end sends no safety message: finished with nothing owed, or out of time (the window's end,
 # no time for a pass, no window tonight)
@@ -86,6 +87,13 @@ def night(old: NightState, new: NightState, actions: list, names: dict[str, str]
                          Message("alert.night_stopped", {"reason": Message(f"stop.{new.stopped}")})
                          if new.stopped else Message("event.night_done")))
     return out
+
+
+def gone(old: gone_mod.Gone, new: gone_mod.Gone, names: dict[str, str], url: str) -> list[Event]:
+    """The month's money gone (F-230): a notice when the window's start sent one more this billing month."""
+    if new.sent == 0 or (new.month, new.sent) == (old.month, old.sent):
+        return []
+    return [Event("budget_gone", gone_mod.data(new, url), gone_mod.message(new, names))]
 
 
 def alert(old: Message | None, new: Message | None) -> list[Event]:

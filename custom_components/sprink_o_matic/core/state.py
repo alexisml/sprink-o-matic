@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from . import balance, budget, et0, planner, rain, tariff, water
 from . import dryness as dryness_mod
 from . import force as force_mod
+from . import gone as gone_mod
 from . import guard as guard_mod
 from . import limit as limit_mod
 from . import night as night_mod
@@ -95,6 +96,8 @@ class State:
     # the station's last days (local dates): (day, ET0 mm, highest °C, lowest °C, hours with a temperature),
     # to scale a forecast's Hargreaves ET0 to the station (F-200, D-58)
     station_days: tuple[tuple[dt.date, float, float, float, int], ...] = ()
+    # the month's money gone (F-230): this billing month's notices
+    gone: gone_mod.Gone = field(default_factory=gone_mod.Gone)
 
     @property
     def rain_known(self) -> bool:
@@ -356,7 +359,7 @@ def new_day(state: State, settings: Settings, today: dt.date) -> State:
     closes when a new one starts."""
     watch = next((z.key for z in settings.zones if z.watch_extreme), settings.zones[0].key if settings.zones else None)
     ex = state.extreme if watch is None else budget.extreme_day(state.extreme, used(state, settings, watch),
-                                                                settings.extreme)
+                                                                settings.extreme, today)
     start, _ = budget.billing_month(today, settings.budget.reading_day)
     closed = state.closed
     if state.month_start and start != state.month_start:
@@ -557,8 +560,12 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     forced = None if state.forced is None or state.forced.night is None or state.forced.night <= night \
         else state.forced                                    # 'tonight' is spent when its night begins
     skip = state.skip if force and state.forced is not force else frozenset()     # 'now' leaves tonight's skip
+    start, nxt = budget.billing_month(night, settings.budget.reading_day)
+    gone = gone_mod.check(settings, state.gone, night=night, at=window.start if window else None,
+                          mode=state.mode, care=state.care, m=t.money, dryness=t.deficits, paused=state.paused,
+                          extra=budget.extra(state.runs, start, nxt, settings)[0], forced=force is not None)
     return dataclasses.replace(state, night=ns, memory=memory, skip=skip, dry_tank=dry, plan=None,
-                               forced=forced), advice
+                               forced=forced, gone=gone), advice
 
 
 def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night_mod.NightWindow | None:

@@ -30,7 +30,9 @@ export class SprinkOMaticPanel extends LitElement {
 
   @state() private view?: View;
   @state() private words: Words = {};
-  @state() private page: Page = {name: "home"};
+  // opened from a notice's button (F-230: the money is gone) at ?page=force: Force full's page
+  @state() private page: Page = new URLSearchParams(window.location.search).get("page") === "force"
+    ? {name: "force"} : {name: "home"};
   @state() private error: string | null = null;
   @state() private asking: {text: string; action: Action} | null = null;
   @state() private picking: {title: string; picker: Picker} | null = null;

@@ -89,6 +89,8 @@
   "probe_point.dry": "seco",
   "event.night_started": "Empieza el riego de esta noche.",
   "event.night_done": "Terminó el riego de esta noche.",
+  "notify.budget_gone": "Se agotó el presupuesto de riego de este mes: {spent} de {cap}, quedan {days} días. {zones}",
+  "notify.budget_gone.zone": "{zone}: {dryness} de {due} mm ahora, {month_end} mm a fin de mes sin agua",
   "event.pass_started": "{zone}: riega {minutes} min, hasta las {end}.",
   "event.pass_ended": "{zone}: regó {minutes} min, unos {litres} L.",
   "event.alert_off": "Resuelto: {alert}",
