@@ -109,7 +109,7 @@ It lives outside `custom_components/`, so an update never overwrites it.
 [uv](https://docs.astral.sh/uv/) provides Python and the packages:
 
 ```bash
-uv run --group dev --group ha pytest
+uv run --group dev --group ha pytest -n auto
 ```
 
 The core (`core/`) imports nothing from Home Assistant, and its tests run
