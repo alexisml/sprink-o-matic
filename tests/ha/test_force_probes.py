@@ -227,3 +227,26 @@ async def test_a_refresh_under_way_ends_with_the_entry_and_none_starts_after(has
     assert task.cancelled() and not rt._tasks and rt._force_done is None
     rt._spawn(rt.async_refresh_force())                    # a late listener after the unload: nothing runs
     assert not rt._tasks
+
+
+async def test_a_refresh_awaited_directly_writes_nothing_after_the_unload(hass: HomeAssistant, world: World, options,
+                                                                          monkeypatch):
+    import asyncio
+
+    await _installed(hass, world, options)
+    rt, gate, started = world.rt, asyncio.Event(), asyncio.Event()
+    plans, before = rt.async_force_plans, rt.force_plans
+
+    async def slow(asked):
+        started.set()
+        await gate.wait()
+        return await plans(asked)
+    monkeypatch.setattr(rt, "async_force_plans", slow)
+    direct = hass.async_create_task(rt.async_refresh_force())     # as the hourly step and the actions call it
+    await started.wait()
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    gate.set()
+    await direct
+    assert rt.force_plans is before and rt._force_done is None
+    await rt.async_refresh_force()                                 # and none starts after
+    await rt.async_refresh_plan()

@@ -539,7 +539,7 @@ class Runtime:
     async def async_refresh_plan(self) -> None:
         """The next night as it looks now, on the summary until it begins. Not
         while a night is under way: that night's own state is what shows."""
-        if self.state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+        if self._stopped or self.state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
             return
         try:
             now = dt_util.now(self.tz)
@@ -550,11 +550,15 @@ class Runtime:
         except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
             _LOGGER.exception("tonight's plan failed; it is tried again next hour")
             return
+        if self._stopped:                       # the entry unloaded while the forecast was read
+            return
         self.update(dataclasses.replace(self.state, plan=plan))
 
     async def async_refresh_force(self) -> None:
         """The four force buttons' figures (F-233): what each would water if pressed now, "now" from now and
         "tonight" at the next night's window, by the same plan a night makes. Kept current with the plan."""
+        if self._stopped:
+            return
         if self._force_done is not None:        # one at a time; the one running goes again, and this waits for it
             self._force_again = True
             await asyncio.shield(self._force_done)
@@ -569,9 +573,11 @@ class Runtime:
                 except Exception:                            # noqa: BLE001 - the figures must not stop the rest
                     _LOGGER.exception("the force figures failed; they are tried again next hour")
                 else:
+                    if self._stopped:           # the entry unloaded meanwhile: its entities are gone
+                        return
                     self.force_plans = plans
                     async_dispatcher_send(self.hass, self.signal)
-                if not self._force_again:
+                if not self._force_again or self._stopped:
                     return
         finally:
             self._force_done.set_result(None)

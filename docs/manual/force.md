@@ -60,7 +60,7 @@ The sensors are for the buttons, which take no amount. For an amount of your own
 
 ## Water this much instead
 
-Force full takes an optional amount, in mm: each zone gets that much instead of what it is short, still at most its maximum dose for the night. The amount is your own figure, so the dryness and the rain totals don't decide it. It is for where you disagree with the reckoning: new grass, a dry patch, a probe you don't trust. The panel will offer it on Force full's page; until then use the action:
+Force full takes an optional amount, in mm: each zone gets that much instead of what it is short, still at most its maximum dose for the night. The amount is your own figure, so the dryness and the rain totals don't decide it. It is for where you disagree with the reckoning: new grass, a dry patch, a probe you don't trust. The panel offers it on Force full's page, in steps of 0.5 mm up to the largest maximum dose of your zones; the action takes any amount above 0 up to 100 mm (a larger one is still cut to each zone's maximum dose):
 
 ```yaml
 action: sprink_o_matic.force

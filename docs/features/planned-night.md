@@ -269,7 +269,7 @@ A second window doesn't earn its place yet:
 - **Decided (D-55, D-56):**
   - **Four buttons:** Force and Force full, each "now" and "tonight" (the usual window). Every user who may control entities can press them; a read-only user is refused, buttons and actions alike (D-56).
   - **Force:** skips rest nights, rain (measured and forecast) and wind. It keeps the minimum dose (a zone under it gets nothing), the tank and every safety limit.
-  - **Force full:** every zone short by any amount gets exactly what it is short; the minimum dose is ignored. It is not a fixed full dose ("reset to wet" was rejected). It takes an optional "water this much instead" amount, a parameter of the action; the panel will offer it on Force full's page.
+  - **Force full:** every zone short by any amount gets exactly what it is short; the minimum dose is ignored. It is not a fixed full dose ("reset to wet" was rejected). It takes an optional "water this much instead" amount, a parameter of the action (above 0, up to 100 mm), and offered on the panel's Force full page in 0.5 mm steps up to the largest maximum dose (`view.amount_limits`).
   - **The cap, always:** at most the zone's maximum dose (`dose_max_mm`) per night, the amount too.
   - **Money:** it runs past the month's budget. The month's money pays first; the rest is booked as extra (D-49), never against the month's limit or the 12-month ceiling.
   - **The figures are not on the buttons:** one sensor per button carries what pressing it would do (litres, minutes, the cost split between budget and extra; per zone in the attributes), "now" from now and "tonight" at the next window, kept current.
