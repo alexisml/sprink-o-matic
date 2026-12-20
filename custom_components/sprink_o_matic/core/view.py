@@ -27,6 +27,18 @@ PANEL_VERSION = 2           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
+def amount_limits(settings) -> dict[str, float]:
+    """What Force full's "this much instead" takes: steps of 0.5 mm, up to the largest maximum dose."""
+    return {"min": AMOUNT_STEP_MM, "step": AMOUNT_STEP_MM, "max": max(z.dose_max_mm for z in settings.zones)}
+
+
+def amount_taken(settings, mm: float) -> bool:
+    """An amount the page offers: within the limits, on a step."""
+    limits = amount_limits(settings)
+    steps = mm / limits["step"]
+    return limits["min"] <= mm <= limits["max"] and abs(steps - round(steps)) < 1e-9
+
+
 @dataclass(frozen=True)
 class Read:
     """What the Home Assistant layer reads for the view: the installation, who asks, its entities' ids (a user
@@ -289,8 +301,7 @@ def force_choice(settings: Settings, read: Read, f: force_mod.Force, when: force
                        **{k: rows["zones"][z.key][k] for k in ("mm", "litres", "minutes")}} for z in settings.zones]}
     return {"key": key, "kind": f.kind.value, "when": when.value, "label": Name(f"entity.button.{key}.name"),
             "figures": figures,
-            "amount": {"mm": f.amount_mm, "min": AMOUNT_STEP_MM, "step": AMOUNT_STEP_MM,
-                       "max": max(z.dose_max_mm for z in settings.zones)} if f.kind is force_mod.Kind.FULL else None,
+            "amount": {"mm": f.amount_mm, **amount_limits(settings)} if f.kind is force_mod.Kind.FULL else None,
             "press": _action("force", Name(f"entity.button.{key}.name"), "sprink_o_matic", "force", call,
                              refused=(why and Name(f"exceptions.force_{why}.message")) if read.acts else READ_ONLY)}
 

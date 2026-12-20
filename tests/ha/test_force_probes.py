@@ -206,3 +206,24 @@ async def test_refreshes_asked_together_run_one_at_a_time_and_end_on_the_latest(
     assert len(calls) == 2                                # the one running, then once more for all three
     assert calls[0] != calls[1]                           # the probe's move was seen
     assert calls[1] == world.rt._dryness_now()            # the figures end on the dryness now
+
+
+async def test_a_refresh_under_way_ends_with_the_entry_and_none_starts_after(hass: HomeAssistant, world: World,
+                                                                              options, monkeypatch):
+    import asyncio
+
+    await _installed(hass, world, options)
+    rt, gate, started = world.rt, asyncio.Event(), asyncio.Event()
+
+    async def stuck(_asked):
+        started.set()
+        await gate.wait()                                  # never set: only the unload ends it
+    monkeypatch.setattr(rt, "async_force_plans", stuck)
+    rt._spawn(rt.async_refresh_force())
+    await started.wait()
+    (task,) = rt._tasks
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    await asyncio.sleep(0)
+    assert task.cancelled() and not rt._tasks and rt._force_done is None
+    rt._spawn(rt.async_refresh_force())                    # a late listener after the unload: nothing runs
+    assert not rt._tasks

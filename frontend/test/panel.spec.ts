@@ -307,3 +307,15 @@ test("a reconnect keeps the amount being typed", async ({page}) => {
   await page.evaluate(() => (window as any).fire("ready"));
   await expect(page.getByRole("spinbutton")).toHaveValue("6");
 });
+
+test("an amount off the page's step leaves nothing to press and asks for nothing", async ({page}) => {
+  const view = scene("en", "planned");
+  const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
+  const {asked} = await open(page, "en", view, {figures: full});
+  await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
+  await page.getByRole("button", {name: new RegExp(full.label)}).click();
+  await page.getByRole("spinbutton").fill(String(full.amount.step * 3 + full.amount.step / 3));
+  await expect(page.getByRole("button", {name: full.press.label, exact: true})).toBeDisabled();
+  await page.waitForTimeout(800);
+  expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")).toEqual([]);
+});
