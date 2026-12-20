@@ -21,6 +21,7 @@ from . import balance, budget, et0, planner, rain, tariff, water
 from . import dryness as dryness_mod
 from . import force as force_mod
 from . import guard as guard_mod
+from . import limit as limit_mod
 from . import night as night_mod
 from . import tank as tank_mod
 from .budget import ClosedMonth, ExtremeState, Run
@@ -32,6 +33,8 @@ from .trace import NightTrace
 from .trace import step as tstep
 
 RAIN_GAP_HOURS = 2          # more unknown-rain hours than this in the last 24: rain unknown
+STATION_DAYS_KEPT = 31      # the station's daily record kept for the forecast's scale (limit.SCALE_DAYS)
+STATION_DAY_HOURS = 20      # a day with fewer hours of temperature isn't used for the scale
 LEDGER_DAYS = 400           # runs kept: 13 months
 NIGHTS_KEPT = 30
 FORECAST_RECORD_SHORT_H = 24    # a forecast record younger than this: the trace says it is short
@@ -89,6 +92,9 @@ class State:
     ours: dict[str, guard_mod.Ours] = field(default_factory=dict)
     # force irrigate (F-233): 'tonight' pressed, for the night it names, until that night begins
     forced: force_mod.Force | None = None
+    # the station's last days (local dates): (day, ET0 mm, highest °C, lowest °C, hours with a temperature),
+    # to scale a forecast's Hargreaves ET0 to the station (F-200, D-58)
+    station_days: tuple[tuple[dt.date, float, float, float, int], ...] = ()
 
     @property
     def rain_known(self) -> bool:
@@ -141,6 +147,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     the hour as a gap."""
     deficits, last = dict(state.deficits), state.last_hour
     filled, gaps, lacks = list(state.filled_hours), list(state.rain_gaps), list(state.gaps)
+    days = {d[0]: list(d) for d in state.station_days}
     for h in sorted(rows, key=lambda r: r.start):
         if last is not None and h.start <= last:
             continue
@@ -148,6 +155,10 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
         if e is None:
             e = et0.normal_hour(settings.budget.et0_normal, h.start.astimezone(tz).month)
             filled.append(h.start)
+        if h.t_c is not None:
+            local = h.start.astimezone(tz).date()
+            d = days.setdefault(local, [local, 0.0, h.t_c, h.t_c, 0])
+            d[1], d[2], d[3], d[4] = d[1] + e, max(d[2], h.t_c), min(d[3], h.t_c), d[4] + 1
         if h.rain_mm is None:
             gaps.append(h.start)
         lacks += [(h.start, key) for key in missing(settings, h, tz)]
@@ -158,7 +169,8 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     if last is None:
         return state
     since = last - dt.timedelta(hours=23)
-    return dataclasses.replace(state, deficits=deficits, last_hour=last,
+    kept = tuple(tuple(d) for _, d in sorted(days.items())[-STATION_DAYS_KEPT:])
+    return dataclasses.replace(state, deficits=deficits, last_hour=last, station_days=kept,
                                forecast_rain=tuple((t, mm) for t, mm in state.forecast_rain if t > last),
                                filled_hours=tuple(x for x in filled if x >= since),
                                rain_gaps=tuple(x for x in gaps if x >= since),
@@ -376,8 +388,7 @@ def shown_plan(state: State) -> Plan | None:
 def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
     start, nxt = budget.billing_month(today, settings.budget.reading_day)
     use = budget.month_use(list(state.runs), start, nxt)
-    return budget.money(settings, today, use, list(state.closed), care=state.care,
-                        extreme_on=state.extreme.on, paused=state.paused)
+    return budget.money(settings, today, use, list(state.closed), care=state.care)
 
 
 # ---- soil probes (F-221) -----------------------------------------------------------------------
@@ -453,6 +464,12 @@ class Outlook:
     rain_source: rain.Source | None = None
     rain_record_short: bool = False
     forecast_failed: bool = False      # set, but its call failed (F-224)
+    ahead: limit_mod.Ahead = field(default_factory=limit_mod.Ahead)   # the evaporation and rain ahead (F-200)
+
+
+def station_record(state: State, before: dt.date) -> list[tuple[dt.date, float, float, float]]:
+    """The station's whole days before `before`, as limit.make_ahead takes them."""
+    return [(d, e, tx, tn) for d, e, tx, tn, n in state.station_days if d < before and n >= STATION_DAY_HOURS]
 
 
 def fallbacks(state: State, outlook: Outlook) -> dict[str, str]:
@@ -487,7 +504,8 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
                            flows=water.flows(settings, state.learned), extreme=state.extreme.on,
                            probes={z: (state.deficits.get(z, 0.0), state.probe_now.get(z),
                                        settings.zone_setting(z, "trust")) for z in state.probe_watch},
-                           force=force, done_mm=done_mm(state, settings, night) if force else {})
+                           force=force, done_mm=done_mm(state, settings, night) if force else {},
+                           ahead=outlook.ahead)
 
 
 def forced_for(state: State, night: dt.date) -> force_mod.Force | None:
@@ -532,7 +550,8 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     ns = night_mod.begin(night, end, verdicts, state.mode, planner.inputs(settings, t, verdicts),
                          flows=water.flows(settings, state.learned), waits=settings.waits,
                          window=window, window_text=None if force or window is None or tz is None
-                         else night_mod.window_text(window, settings.window, tz), force=force)
+                         else night_mod.window_text(window, settings.window, tz), force=force,
+                         weights_of={z.key: z.weight for z in settings.zones})
     dry = state.tank if state.mode is Mode.DRY_RUN else None
     forced = None if state.forced is None or state.forced.night is None or state.forced.night <= night \
         else state.forced                                    # 'tonight' is spent when its night begins
@@ -627,7 +646,8 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
     text = night_mod.window_text(window, settings.window, tz) if window is not None and tz is not None \
         and not force else None
     ns = night_mod.begin(night, end or start, verdicts, Mode.DRY_RUN, inputs, flows=flows, waits=settings.waits,
-                         window=window, window_text=text, force=force)
+                         window=window, window_text=text, force=force,
+                         weights_of={z.key: z.weight for z in settings.zones})
     now, summary = start or dt.datetime.combine(night, dt.time(), tz or dt.UTC), None
 
     def apply(acts) -> None:

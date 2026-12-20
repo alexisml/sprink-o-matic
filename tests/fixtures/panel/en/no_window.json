@@ -511,7 +511,7 @@
     "litres": 0,
     "minutes": 0,
     "owed_l": null,
-    "says": "water 3000 L (10 mm) (estimated)",
+    "says": "water 2975 L (10 mm) (estimated)",
     "start": null,
     "why": "water"
    },
@@ -566,7 +566,7 @@
     "litres": 0,
     "minutes": 0,
     "owed_l": null,
-    "says": "water 2000 L (10 mm) (estimated)",
+    "says": "water 1975 L (10 mm) (estimated)",
     "start": null,
     "why": "water"
    },

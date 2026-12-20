@@ -57,8 +57,10 @@ Each step has these keys (empty ones are left out):
 | Check | Says |
 |---|---|
 | `objectives` | What the night aims for: each zone's due mark and dose range, the month's money, what is spent and what is left. |
-| `distribution` | How the month's water is split between zones by share ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). |
-| `split` | What each zone takes tonight, and what stays for later nights. |
+| `distribution` | How the month's water is split between zones by share ([F-062](../features/money-and-tank.md#f-062-money-shares-between-zones)). **Not in 2026.12.0 yet:** gone with the shares; `limit` and `allot` come instead. |
+| `split` | What each zone takes tonight, and what stays for later nights. **Not in 2026.12.0 yet:** gone, see `allot`. |
+| `limit` | **Not in 2026.12.0 yet:** tonight's limit in litres, minutes beside it: the even night (the money left over the watering nights left, by `budget.spread`), the catch-up room, what the night may use and what set it, and the absolute maximum ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)). |
+| `allot` | **Not in 2026.12.0 yet:** how the night is shared: enough for everyone, or the level of a short night and each zone's litres, minutes, mm, what is left and what bound it; a zone too small to count is dropped ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30)). |
 | `weather` | Whether rain totals are known, the forecast rain, and whether it is a long dry spell. |
 | `fallback` | **Not in 2026.12.0 yet:** only when an input can't be read: each one and the fallback it uses tonight, for example "solar: 3 h of the last 24 from the month's normal; forecast: unavailable: no rain hold" ([F-224](../features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42)). |
 | `window` | Until when the night may water, and in which mode. |
@@ -80,9 +82,10 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 | `soil` | Is the soil still wet? | [F-006](../features/watering.md#f-006-soil-still-wet) |
 | `rain_forecast` | Is enough rain coming? | [F-007](../features/watering.md#f-007-rain-forecast-hold) |
 | `dose` | How much: the deficit kept between the minimum and maximum dose. | [F-020](../features/watering.md#f-020-dose) |
-| `money` | Does the zone's money pay a minimum dose? | [F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose) |
+| `money` | Does the zone's money pay a minimum dose? **Not in 2026.12.0 yet:** the one pool's money. | [F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose) |
 | `spacing` | Has the deficit reached the raised due mark? | [F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) |
 | `size` | The litres, at most what the money pays. | [F-020](../features/watering.md#f-020-dose) |
+| `part` | **Not in 2026.12.0 yet:** only on a short night or when the zone's own maximum binds: the zone's part of the night, from `allot`. | [F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30) |
 | `flow` | Is a flow known? | [F-021](../features/watering.md#f-021-flow-sources) |
 | `if_watered` | If it waters: its passes, how much of the night they take with the pauses, and the cost. Assumes calm weather and enough tank. | [F-030](../features/passes-and-safety.md#f-030-passes) |
 

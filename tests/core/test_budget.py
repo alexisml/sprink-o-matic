@@ -50,26 +50,22 @@ def test_spent_is_irrigations_extra(settings):
     assert m.irrigation_m3 == pytest.approx(4)
 
 
-def test_shares_are_ceilings_in_litres(settings):
+def test_one_pool_for_every_zone(settings):
+    """F-202: no shares, no last-week rule; every zone draws from the month's one pool."""
     m = _money(settings, used={"lawn": 3000, "verge": 1000})
-    whole = 4000 + m.allowance_l
-    assert m.zone_left_l["lawn"] == pytest.approx(min(0.6 * whole - 3000, m.allowance_l))
-    assert m.zone_left_l["verge"] == pytest.approx(min(0.4 * whole - 1000, m.allowance_l))
-
-
-def test_extreme_and_paused_shares(settings):
-    assert _money(settings, extreme_on=True).shares == pytest.approx({"lawn": 0.75, "verge": 0.25})
-    m = _money(settings, paused=frozenset({"verge"}))
-    assert m.shares == {"lawn": 1.0, "verge": 0.0}
-    assert m.zone_left_l["verge"] == 0
-
-
-def test_last_week_the_first_zone_takes_what_is_left(settings):
-    early = _money(settings, day=D(2026, 12, 10))
+    assert not hasattr(m, "zone_left_l") and not hasattr(m, "shares")
     late = _money(settings, day=D(2026, 12, 26))
-    assert late.days_left == 6
-    assert late.zone_left_l["lawn"] == pytest.approx(late.allowance_l)
-    assert early.zone_left_l["lawn"] < early.allowance_l
+    assert late.allowance_l == pytest.approx(_money(settings).allowance_l)
+
+
+def test_old_shares_are_dropped_when_the_settings_are_read():
+    from sprink_o_matic.core.model import Settings
+
+    from tests.conftest import GENERIC
+
+    old = {**GENERIC, "zones": [{**z, "share": 0.6, "share_extreme": 0.75} for z in GENERIC["zones"]]}
+    s = Settings.from_dict(old)
+    assert all(z.weight == 1 for z in s.zones)
 
 
 def test_twelve_months_can_be_the_limit(settings):
@@ -88,7 +84,7 @@ def test_only_the_last_eleven_closed_months_count(settings):
 def test_yolo_lifts_every_money_limit(settings):
     closed = [ClosedMonth(D(2026, m, 1), 30, 20, 1500) for m in range(1, 12)]
     m = _money(settings, closed=closed, care=Care.YOLO)
-    assert m.yolo and math.isinf(m.allowance_l) and math.isinf(m.zone_left_l["verge"])
+    assert m.yolo and math.isinf(m.allowance_l)
 
 
 def test_mains_meter_plans_against_at_least_the_usual_house(settings):
@@ -128,6 +124,21 @@ def test_pace_when_money_covers_it(settings):
 
 def test_pace_no_money(settings):
     assert math.isinf(_pace(settings, left_l=100).threshold)
+
+
+def test_pacing_compares_the_pool_with_every_zones_watering(settings):
+    """F-202, D-39: the pool against one proper watering of all zones together."""
+    joint = 9 * 300 + 7 * 200
+    p = _pace(settings, left_l=2 * joint, joint_l=joint)
+    assert p.affordable == 2 and p.stretched
+    alone = _pace(settings, left_l=2 * joint)                 # this zone's own watering: more of them
+    assert alone.affordable > p.affordable
+
+
+def test_pacing_with_less_than_every_zones_watering_waits_for_the_floor(settings):
+    joint = 9 * 300 + 7 * 200
+    p = _pace(settings, left_l=9 * 300, joint_l=joint)        # pays this zone once, not all of them
+    assert p.affordable == 0 and p.threshold == 18
 
 
 def test_estricto_asks_more_and_ignores_forecast(settings):

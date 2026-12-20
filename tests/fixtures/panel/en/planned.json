@@ -447,7 +447,7 @@
  },
  "tonight": {
   "as_of": "2026-01-12T20:00-03:00",
-  "cost": "$ 150",
+  "cost": "$ 147",
   "cut": null,
   "doing": null,
   "dry_run": true,
@@ -507,11 +507,11 @@
    },
    "skipped": false,
    "tonight": {
-    "end": "2026-01-13T02:05-03:00",
-    "litres": 3000,
-    "minutes": 120,
+    "end": "2026-01-13T02:04-03:00",
+    "litres": 2975,
+    "minutes": 119,
     "owed_l": null,
-    "says": "water 3000 L (10 mm) (estimated)",
+    "says": "water 2975 L (10 mm) (estimated)",
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
@@ -562,12 +562,12 @@
    },
    "skipped": false,
    "tonight": {
-    "end": "2026-01-13T03:26-03:00",
-    "litres": 2000,
-    "minutes": 80,
+    "end": "2026-01-13T03:22-03:00",
+    "litres": 1925,
+    "minutes": 77,
     "owed_l": null,
-    "says": "water 2000 L (10 mm) (estimated)",
-    "start": "2026-01-13T02:05-03:00",
+    "says": "water 1975 L (10 mm) (estimated)",
+    "start": "2026-01-13T02:04-03:00",
     "why": "water"
    },
    "valve": null,

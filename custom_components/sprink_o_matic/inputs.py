@@ -14,7 +14,7 @@ from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 
-from .core import input_table, rain, units
+from .core import input_table, limit, rain, units
 from .core import night as night_mod
 from .core import state as S
 from .core import tank as tank_mod
@@ -156,6 +156,31 @@ class Inputs:
         rows = await self.forecast_rows()
         return None if rows is None else S.rain_ahead(rows, start)
 
+    async def daily_forecast(self) -> list[limit.Day]:
+        """The weather entity's daily forecast (F-200, D-58): each day's highs, lows and rain. Empty when
+        there is no forecast set, it has no daily forecast, or the call fails (the normals stand in)."""
+        entity = self.entities.get("forecast")
+        if not entity:
+            return []
+        try:
+            got = await self._forecasts(entity, "daily")
+        except Exception:                                    # noqa: BLE001 - no daily forecast: the normals
+            return []
+        st = self.hass.states.get(entity)
+        attrs = st.attributes if st else {}
+        return limit.parse_daily(got.get(entity, {}).get("forecast", []), attrs.get("temperature_unit"),
+                                 attrs.get("precipitation_unit"), dt_util.get_default_time_zone())
+
+    async def _forecasts(self, entity: str, kind: str) -> dict:
+        """The one service call: the weather entity's forecast of `kind` (hourly or daily)."""
+        return await self.hass.services.async_call("weather", "get_forecasts", {"type": kind},
+                                                   target={"entity_id": entity}, blocking=True, return_response=True)
+
+    def et0_days(self) -> list[float]:
+        """The ET0 forecast entity's days (limit.et0_entity_days); empty when none is set or it reads nothing."""
+        st = self._state(self.entities.get("et0_forecast"))
+        return limit.et0_entity_days(st.state, dict(st.attributes)) if st else []
+
     async def forecast_rows(self) -> list[tuple[dt.datetime, float | None, float | None]] | None:
         """The weather entity's hourly forecast as (time, mm, probability %) rows; None if there is none."""
         entity = self.entities.get("forecast")
@@ -163,9 +188,7 @@ class Inputs:
         if not entity:
             return None
         try:
-            got = await self.hass.services.async_call("weather", "get_forecasts", {"type": "hourly"},
-                                                      target={"entity_id": entity}, blocking=True,
-                                                      return_response=True)
+            got = await self._forecasts(entity, "hourly")
         except Exception:                                    # noqa: BLE001 - a failed call is a known case
             self.forecast_failed = True
             return None

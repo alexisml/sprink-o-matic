@@ -63,6 +63,8 @@ GLOBAL: tuple[Input, ...] = (
           fallback="rain_gap", live="rate"),
     Input("raining", ("binary_sensor",), Kind.STATE, fallback="no_rain_wait"),
     Input("forecast", ("weather",), Kind.STATE, fallback="no_forecast"),
+    # the evaporation ahead for budget.spread = expected (F-200, D-58): a sensor giving the coming day's ET0
+    Input("et0_forecast", ("sensor",), Kind.STATE, fallback="hargreaves_or_normals"),
     Input("device_online", ("binary_sensor",), Kind.STATE, fallback="counts_online"),
     Input("valve_stuck", ("binary_sensor",), Kind.STATE, fallback="counts_not_stuck"),
     Input("daily_cap", ("binary_sensor",), Kind.STATE, multiple=True, fallback="counts_not_reached"),

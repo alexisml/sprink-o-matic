@@ -21,9 +21,9 @@ class Run:
 
 
 def order(dryness: dict[str, float | None]) -> tuple[str, ...]:
-    """The night's zone order (Q-52, as proposed): the highest weighted remaining dryness first, so a night
-    cut short ends closer to the levels. Every weight is 1 until design E gives zones their weights; ties,
-    and a dryness that isn't known, keep the order given (the settings' order)."""
+    """The night's zone order (Q-52, as proposed): the highest weighted remaining dryness (weight x dryness,
+    given so) first, so a night cut short ends closer to the levels. Ties, and a dryness that isn't known,
+    keep the order given (the settings' order)."""
     keys = list(dryness)
     return tuple(sorted(keys, key=lambda k: (-(dryness[k] or 0.0), keys.index(k))))
 

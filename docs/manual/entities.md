@@ -10,7 +10,7 @@ In the ids below, `<zone>` is the zone's `key` from the settings (for example `l
 |---|---|---|
 | `select.sprink_o_matic_mode` | Mode | Off or Dry run (**not in 2026.12.0 yet:** or Live). Only an administrator changes it. See [Modes](modes.md). |
 | `select.sprink_o_matic_budget_care` | Budget care | Strict, Normal, Relaxed, No brakes or YOLO. See [Budget care](modes.md#budget-care). |
-| `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. Its money share goes to the other zones ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
+| `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. Its money share goes to the other zones (**not in 2026.12.0 yet:** one pool, no shares) ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
 | `number.sprink_o_matic_probe_trust` | Probe trust | **Not in 2026.12.0 yet:** only when a zone has soil probes. How much they count, 0–100 %; the same setting as Configure → Soil probes ([Soil probes](setup.md#soil-probes)). |
@@ -138,8 +138,10 @@ What is left of `cap` this month. Unknown under YOLO.
 | Attribute | Meaning |
 |---|---|
 | `litres` | The water the money left still buys, all zones together. |
-| `zone_litres` | Per zone: its share of the month's water, less what it used. |
-| `shares` | Each zone's share now, adding up to 1 (a paused zone has 0). |
+| `zone_litres` | Per zone: its share of the month's water, less what it used. **Not in 2026.12.0 yet:** gone with the shares (one pool). |
+| `shares` | Each zone's share now, adding up to 1 (a paused zone has 0). **Not in 2026.12.0 yet:** gone. |
+| `spread`, `night_max_l` | **Not in 2026.12.0 yet:** `budget.spread`, and the absolute maximum per night in litres. |
+| `night_limit_l`, `night_limit_min`, `night_limit_off`, `night_even_l`, `night_even_min`, `night_nights`, `night_room_l`, `night_room_min`, `night_room_by` | **Not in 2026.12.0 yet:** tonight's limit (from the plan, else the night under way): the limit and its minutes, why there is none (`pacing`, `no_brakes`, `yolo`, `force`), the even night, the watering nights left, what the night may use and what set it. Also on the summary sensor. |
 | `yolo` | `true` under YOLO. |
 | `estimated` | As above. |
 

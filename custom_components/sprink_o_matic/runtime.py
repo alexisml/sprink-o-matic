@@ -39,7 +39,7 @@ from homeassistant.util import dt as dt_util
 from . import actuator, const, history, notifier, sun, words
 from . import probes as probes_mod
 from .config_flow import home_site
-from .core import alerts, budget, clock, codec, fields, input_table, messages, rain, report, water
+from .core import alerts, budget, clock, codec, fields, input_table, limit, messages, rain, report, water
 from .core import dryness as dryness_mod
 from .core import events as events_mod
 from .core import force as force_mod
@@ -47,7 +47,7 @@ from .core import guard as guard_mod
 from .core import night as night_mod
 from .core import state as S
 from .core.messages import Message
-from .core.model import Mode, Settings, Site, block_max_pending, block_max_to_store
+from .core.model import Mode, Settings, Site, Spread, block_max_pending, block_max_to_store
 from .inputs import Inputs
 
 _LOGGER = logging.getLogger(__name__)
@@ -115,6 +115,7 @@ class Runtime:
             self.state = dataclasses.replace(self.state, mode=Mode.OFF)
         self._alert = self.alert_message()             # an alert already on isn't announced again
         self._watch_block_max()
+        self._store_night_max()
         self.state = S.without_unused_probes(self.state, self.probes.zones)    # probes taken off (P1)
         if self.probes.all:
             now = dt_util.utcnow()
@@ -365,13 +366,49 @@ class Runtime:
                 if ent.get("valve") and not ent.get("run_time"):
                     now[f"{self.entry_id}_no_run_time_{ent['valve']}"] = input_table.Issue(
                         "no_run_time", z.name, ent["valve"])
-        for issue_id in self._issues - now.keys():
+        own = self._night_max_issues()
+        for issue_id in self._issues - now.keys() - own.keys():
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         for issue_id, issue in now.items():
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
                                   severity=ir.IssueSeverity.WARNING, translation_key=issue.kind,
                                   translation_placeholders={"entity": issue.entity, "input": issue.key})
-        self._issues = set(now)
+        for issue_id, (kind, severity, placeholders) in own.items():
+            ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False, severity=severity,
+                                  translation_key=kind, translation_placeholders=placeholders)
+        self._issues = set(now) | set(own)
+
+    def _night_max_issues(self) -> dict[str, tuple[str, ir.IssueSeverity, dict[str, str]]]:
+        """The absolute maximum's warnings, and the error when last night reached it (D-58). Each issue's id
+        holds the value it is about, so one the owner dismissed (Home Assistant's Ignore) stays dismissed
+        while that value stands, and a new value or a new night asks again."""
+        out = {}
+        flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
+        window_min = self.shown_window().minutes or None
+        for warn in limit.warnings(self.settings, window_min, flows):
+            out[f"{self.entry_id}_night_max_{warn.kind}_{warn.max_l:g}"] = (
+                f"night_max_{warn.kind}", ir.IssueSeverity.WARNING,
+                {"max_l": f"{warn.max_l:.0f}", "than_l": f"{warn.than_l:.0f}"})
+        lim = self.state.night.limit
+        if lim.get("reached_max") and self.state.night.night is not None:
+            out[f"{self.entry_id}_night_max_reached_{self.state.night.night.isoformat()}"] = (
+                "night_max_reached", ir.IssueSeverity.ERROR,
+                {"max_l": f"{lim.get('absolute_l') or 0:.0f}", "night": self.state.night.night.isoformat()})
+        return out
+
+    @callback
+    def _store_night_max(self) -> None:
+        """The absolute maximum per night is mandatory (D-58): an install without one (new, or updated to it)
+        gets its default stored once, as a number, never recalculated."""
+        if self.settings.night.max_l is not None:
+            return
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        settings = dict(entry.options["settings"])
+        value = self.settings.night_max_default()
+        settings["night"] = {**(settings.get("night") or {}), "max_l": value}
+        _LOGGER.info("absolute maximum per night set to its default, %g L", value)
+        self.hass.config_entries.async_update_entry(entry, options={**entry.options, "settings": settings})
+        self.settings = self.inputs.settings = Settings.from_dict(fields.resolve(settings, self.home()))
 
     # ---- timers -------------------------------------------------------------------------------
 
@@ -519,6 +556,7 @@ class Runtime:
                 if z.key in new.night.reasons:
                     self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
             self.update(new, now=True)
+            self.check_repairs()                       # the absolute maximum reached tonight (D-58)
         finally:
             self._beginning = None
 
@@ -678,8 +716,12 @@ class Runtime:
         soil = {z.key: self.inputs.number("soil", z.key, now=now) for z in self.settings.zones}
         src = rain.source(self.entities)
         ahead = await self.inputs.rain_ahead(start)
-        return S.Outlook(forecast_rain_mm=ahead, soil=soil, rain_source=src,
-                         forecast_failed=self.inputs.forecast_failed,
+        failed = self.inputs.forecast_failed
+        night = start.astimezone(dt_util.get_default_time_zone()).date()
+        days = await self.inputs.daily_forecast() if self.settings.budget.spread is Spread.EXPECTED else []
+        evap = limit.make_ahead(night, self.settings.site.latitude, days, self.inputs.et0_days(),
+                                S.station_record(self.state, night))
+        return S.Outlook(forecast_rain_mm=ahead, soil=soil, rain_source=src, forecast_failed=failed, ahead=evap,
                          rain_record_short=src is rain.Source.FORECAST and S.forecast_record_short(self.state, now))
 
     # ---- valve runs -----------------------------------------------------------------------------

@@ -176,6 +176,7 @@ class Summary:
     limits: dict[str, str] = field(default_factory=dict)    # zone -> Verdict.limit
     trace: NightTrace = NightTrace()
     force: str = ""                          # a forced night (F-233): its kind, else ""
+    limit: dict = field(default_factory=dict)    # tonight's limit and split (F-200, planner.NightSplit.summary)
 
 
 @dataclass(frozen=True)
@@ -213,6 +214,7 @@ class NightState:
     watering_pause: Waits = Waits(soak_min=0.0)   # the last run's wait rules (settings when it opened)
     no_window: str = ""                      # F-220: no time tonight (a NoWindow); its first step stops it
     force: str = ""                          # a forced night (F-233): its kind ('force', 'full'), else ""
+    limit: dict = field(default_factory=dict)       # tonight's limit and split (F-200), for the summary
     budget_l: dict[str, float] = field(default_factory=dict)   # forced: each zone's litres the month's money
                                              # still pays tonight; what is booked past it is extra (D-49)
 
@@ -426,11 +428,13 @@ def year(w: Window, tz: dt.tzinfo, sun: SunTable, first: dt.date, run_min: float
 def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Verdict], mode: Mode,
           inputs: tuple[Step, ...] = (), *, flows: dict[str, Flow | None] | None = None,
           waits: Waits | None = None, window: NightWindow | None = None,
-          window_text: str | None = None, force: Force | None = None) -> NightState:
+          window_text: str | None = None, force: Force | None = None,
+          weights_of: dict[str, float] | None = None) -> NightState:
     """The window opens. In OFF the verdicts are kept for show and nothing is owed. With `flows` and
     `waits`, the trace's order step also lays out the night's blocks, calm and the tank allowing. With the
     resolved `window` (F-220) the window step says how each edge was set (`window_text`). A `force` (F-233)
-    makes it a forced night: it doesn't wait for rain or wind, and it keeps each zone's budget part."""
+    makes it a forced night: it doesn't wait for rain or wind, and it keeps each zone's budget part. `weights_of`:
+    each zone's weight, for the order (Q-52)."""
     problem = window.problem if window is not None else None
     runs = mode is not Mode.OFF and problem is None
     until = f"until {window_end:%H:%M}" if window_end is not None else "no time tonight"
@@ -441,17 +445,21 @@ def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Ve
                    + (f"; forced ({force.name}): no wait for rain or wind" if force else ""),
                    end=window_end, mode=mode, **extra)
     owed = {k: v.litres for k, v in verdicts.items() if v.owes and runs}
-    order = blocks_mod.order({k: verdicts[k].deficit for k in owed})
+    weights = weights_of or {}
+    order = blocks_mod.order({k: None if verdicts[k].deficit is None else weights.get(k, 1.0) * verdicts[k].deficit
+                              for k in owed})
+    split = next((v.night for v in verdicts.values() if v.night is not None), None)
     steps = inputs + (window,)
     laid = ()
     if order and flows is not None and waits is not None:
         laid = blocks_mod.lay([(k, owed[k], usable(flows.get(k)).lpm) for k in order if usable(flows.get(k))],
                               waits.block_max_min, waits.run_min)
     if order:
-        steps += (tstep("order", "info", "zones in order of weighted remaining dryness, the driest first (Q-52; "
-                        "every weight is 1 until design E); a zone's minutes stay together",
+        steps += (tstep("order", "info", "zones in order of weighted remaining dryness (weight x dryness), the "
+                        "driest first (Q-52); a zone's minutes stay together",
                         text="zone order tonight, the driest first: " + ", ".join(
                             f"{k} {num(verdicts[k].deficit, ' mm') if verdicts[k].deficit is not None else '?'}"
+                            + (f" x {num(weights.get(k, 1.0))}" if weights.get(k, 1.0) != 1 else "")
                             for k in order) + (f"; {len(laid)} blocks, calm and the tank allowing: "
                                                + _blocks_text(laid) if laid else ""),
                         order=order, blocks=len(laid)),)
@@ -462,7 +470,8 @@ def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Ve
                       limits={k: v.limit for k, v in verdicts.items()}, trace=trace,
                       phase=Phase.WAITING if runs or problem else Phase.IDLE,
                       no_window=problem.value if problem else "", force=str(force.kind) if force else "",
-                      budget_l={k: verdicts[k].budget_l for k in owed} if force else {})
+                      budget_l={k: verdicts[k].budget_l for k in owed} if force else {},
+                      limit=split.summary() if split is not None else {})
 
 
 def _blocks_text(laid) -> str:
@@ -957,7 +966,7 @@ def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str
     summary = Summary(state.night, dict(state.verdicts), dict(state.reasons), dict(state.delivered_l),
                       {k: v for k, v in state.owed_l.items() if v > 0}, dict(state.waits_min),
                       str(stopped) if stopped else None, state.dry_run, state.estimated, state.passes,
-                      dict(state.limits), trace, state.force)
+                      dict(state.limits), trace, state.force, dict(state.limit))
     done = dataclasses.replace(state, owed_l={}, watering=None, phase=Phase.DONE, trace=trace,
                                reason=str(stopped or ""), stopped=str(stopped) if stopped else None)
     acts: list[Action] = [Finished(summary)]

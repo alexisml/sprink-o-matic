@@ -5,7 +5,7 @@ import pytest
 from sprink_o_matic.core import budget, planner, report
 from sprink_o_matic.core.budget import MonthUse
 from sprink_o_matic.core.messages import render
-from sprink_o_matic.core.model import Care
+from sprink_o_matic.core.model import Care, Spread
 from sprink_o_matic.core.planner import Tonight, Why, ZoneMemory
 from sprink_o_matic.core.water import Flow, Source
 
@@ -14,8 +14,7 @@ FLOWS = {"lawn": Flow(25, Source.ZONE_METER), "verge": Flow(25, Source.ZONE_METE
 
 
 def tonight(settings, deficits, *, care=Care.NORMAL, used=None, **kw):
-    money = budget.money(settings, NIGHT, MonthUse(used or {}), [], care=care,
-                         extreme_on=kw.get("extreme", False), paused=kw.get("paused", frozenset()))
+    money = budget.money(settings, NIGHT, MonthUse(used or {}), [], care=care)
     return Tonight(NIGHT, deficits, money, care=care, flows=kw.pop("flows", FLOWS), **kw)
 
 
@@ -25,10 +24,10 @@ def decide(settings, deficits, memory=None, **kw):
 
 
 def test_due_zone_waters_a_dose_that_follows_the_deficit(settings):
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 6.0})
+    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 5.0})
     assert v["lawn"].why is Why.WATER and v["lawn"].litres == 9 * 300
     assert v["verge"].why is Why.NOT_DUE
-    assert render(report.verdicts(settings, v)) == "Lawn: water 2700 L (9 mm) · Verge: not needed (6 of 7 mm)"
+    assert render(report.verdicts(settings, v)) == "Lawn: water 2700 L (9 mm) · Verge: not needed (5 of 7 mm)"
 
 
 def test_dose_is_clamped(settings):
@@ -103,11 +102,22 @@ def test_no_money(settings):
     assert render(report.verdict(settings, v["verge"])).startswith("Verge: the budget doesn't reach (")
 
 
+def pacing(settings):
+    return dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=Spread.PACING))
+
+
 def test_backing_off_spaces_waterings(settings):
-    # most of the lawn's money spent early: it must get drier before the next watering
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": 0.6 * allowance(settings) - 4000})
+    # under pacing (D-39), most of the pool spent early: the zones must get drier before the next watering
+    s = pacing(settings)
+    v, _, _ = decide(s, {"lawn": 9.0, "verge": 0.0}, used={"lawn": allowance(s) - 5000})
     assert v["lawn"].why is Why.SPACED_OUT
     assert v["lawn"].pace.affordable == 1 and v["lawn"].threshold == 18
+
+
+def test_pacing_does_nothing_under_the_nightly_limit(settings):
+    """D-39: expected or calendar never pace; the nightly limit spreads the money instead."""
+    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": allowance(settings) - 5000})
+    assert v["lawn"].why is Why.WATER and v["lawn"].threshold == 9
 
 
 def test_yolo_waters_past_the_money(settings):
@@ -124,15 +134,6 @@ def test_the_first_zone_spends_from_the_same_allowance(settings):
     assert owed <= t.money.allowance_l + 1
 
 
-def test_advice_to_pause_the_other_zone(settings):
-    used = {"lawn": 0.75 * allowance(settings) - 4000}
-    v, _, advice = decide(settings, {"lawn": 16.0, "verge": 0.0}, used=used, extreme=True)
-    assert advice and advice.zone == "lawn" and advice.pause == ("verge",)
-    money = tonight(settings, {}, used=used, extreme=True).money
-    assert render(report.advice(settings, advice, money)).startswith(
-        "At 75 / 25 the budget doesn't reach for Lawn. Pause Verge?")
-
-
 def test_an_estimated_flow_waters_flagged(settings):
     flows = {"lawn": Flow(25, Source.ESTIMATE), "verge": None}
     v, _, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows=flows)
@@ -141,12 +142,12 @@ def test_an_estimated_flow_waters_flagged(settings):
 
 
 def test_each_verdict_says_what_held_the_zone_back(settings):
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 6.0})
+    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 5.0})
     assert (v["lawn"].limit, v["verge"].limit) == ("deficit", "deficit")      # the dose follows it; not due
     v, _, _ = decide(settings, {"lawn": 22.0, "verge": 12.0}, care=Care.YOLO)
     assert v["lawn"].limit == "dose_max"
     a = allowance(settings)
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": 0.6 * a - 2000}, care=Care.NO_BRAKES)
+    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": a - 2000}, care=Care.NO_BRAKES)
     assert v["lawn"].why is Why.WATER and v["lawn"].litres == 2000 and v["lawn"].limit == "money"
     v, _, _ = decide(settings, {"lawn": 0.0, "verge": 12.0}, used={"lawn": 0.6 * a, "verge": 0.4 * a - 800})
     assert v["verge"].limit == "money"
@@ -199,16 +200,18 @@ def test_an_unknown_deficit_still_says_why_for_each_check(settings):
     assert {s.text for s in v["lawn"].trace[4:]} == {"not checked: needs the deficit, which is unknown"}
 
 
-def test_the_night_opens_with_objectives_distribution_and_split(settings):
-    t = tonight(settings, {"lawn": 12.0, "verge": 6.0}, forecast_rain_mm=1.0)
+def test_the_night_opens_with_objectives_the_limit_and_the_split(settings):
+    t = tonight(settings, {"lawn": 12.0, "verge": 5.0}, forecast_rain_mm=1.0)
     v, _, _ = planner.decide(settings, t, {})
-    objectives, distribution, split, weather = planner.inputs(settings, t, v)
+    objectives, limit, allot, weather = planner.inputs(settings, t, v)
     assert objectives.inputs["cap"] == pytest.approx(t.money.cap, abs=0.1)
     assert objectives.inputs["zones"]["verge"] == {"due_mm": 7, "dose_min_mm": 5.0, "dose_max_mm": 10.0,
-                                                   "area_m2": 200, "kc": 0.7}
-    assert distribution.inputs["zones"]["lawn"]["share"] == 0.6 and distribution.text.startswith("Lawn 60% -> ")
-    assert split.inputs["zones"]["lawn"]["took_l"] == 3000 and split.inputs["zones"]["verge"]["took_l"] == 0
-    assert "Verge takes nothing (not_due)" in split.text
+                                                   "area_m2": 200, "kc": 0.7, "weight": 1.0}
+    assert limit.check == "limit" and limit.inputs["spread"] == "expected" and limit.inputs["limit_l"] > 0
+    assert limit.inputs["limit_min"] == pytest.approx(limit.inputs["limit_l"] / 25, abs=1)    # minutes beside
+    assert limit.text.startswith("even night ")
+    assert allot.inputs["enough"] and allot.inputs["zones"]["lawn"]["litres_l"] == 3000
+    assert "verge" not in allot.inputs["zones"]
     assert weather.inputs["forecast_mm"] == 1.0
 
 

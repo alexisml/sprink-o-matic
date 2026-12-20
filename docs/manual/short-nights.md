@@ -1,6 +1,6 @@
 # How a short night is split
 
-> **Not in release 2026.12.0.** This page explains how a short night will be shared between zones, and what each zone's **weight** setting does. The method was decided by the owner on 2026-12-17 ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30)). Some details, such as rounding and the smallest watering worth doing, are still proposed and may change. Today's release waters the zones one after the other, in the order of your settings.
+> **Not in release 2026.12.0; built, not released yet.** This page explains how a short night is shared between zones, and what each zone's **weight** setting does. The method was decided by the owner on 2026-12-17 ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30)); rounding and the smallest watering worth doing on 2026-12-19 (D-58). Today's release waters the zones one after the other, in the order of your settings.
 
 ## When this matters
 
@@ -10,8 +10,9 @@ A night is **short** when the zones together need more than the night can give. 
 
 - tonight's limit, which is worked out from the money left this month ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28));
 - the money left;
-- your controller's daily limits;
-- the time in the window, and the water in the tank.
+- the absolute maximum per night, and a zone's own maximum when set;
+- your controller's daily limits (not counted yet);
+- the time in the window, and the water in the tank (these are still checked pass by pass, during the night).
 
 Only then does the split below decide who gets what.
 

@@ -79,7 +79,8 @@ These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), 
 | watered last night | It got at least a minimum dose yesterday from real runs ([F-005](../features/watering.md#f-005-not-two-nights-running)). | Nothing. |
 | the soil is still wet | Its soil sensor reads at or above `wet_mark` ([F-006](../features/watering.md#f-006-soil-still-wet)). | Nothing; check `wet_mark` if it happens too often. |
 | rain expected | Enough rain is forecast in the next 48 hours ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | Nothing. It waits at most `forecast_max_holds` nights in a row. |
-| the budget doesn't reach (*left* of *needed* L) | The zone's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the ceilings or the zone's share, or choose YOLO for a while. |
+| the budget doesn't reach (*left* of *needed* L) | The zone's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the ceilings or the zone's share (**not in 2026.12.0 yet:** one pool, no shares), or choose YOLO for a while. |
+| its part of a short night was too small to count (*L* L) | **Not in 2026.12.0 yet:** the night was short and this zone's part was under its minimum dose, so it dropped out and the others got its part ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30)). | Nothing; a higher `weight` gives the zone more of a short night. |
 | spaced out (*D* of *mark* mm) | Money is tight, so the due mark was raised for now ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | Nothing, or a different Budget care. |
 | no flow known: set up a meter or an estimate (would need *L* L) | The zone has no flow figure ([F-021](../features/watering.md#f-021-flow-sources)). | Set the zone's `estimate_lpm`. |
 | water *L* L (*mm* mm) | It waters tonight. | Nothing. |
@@ -134,6 +135,7 @@ The Alert sensor shows the first that applies:
 | **Not in 2026.12.0 yet:** No soil probe has given a usable reading for a day (*zones*): the own balance alone. | A zone's probes have all been missing, stale, stuck or on a low battery for 24 hours. | Check the probes. Watering carries on with the balance. |
 | **Not in 2026.12.0 yet:** Soil probes and the balance disagree in *zone*: probes *P* mm, balance *B* mm, for 3 days. … | More than 8 mm apart for 3 days. Nothing stops. | Check the probes (their points, where they sit), or lower the probe trust. |
 | **Not in 2026.12.0 yet:** The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
+| **Not in 2026.12.0 yet:** Tonight reached the absolute maximum per night (*N* L): check the settings. | The night reached `night.max_l`, a guard against a wrong setting or a bug ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)). Shown until the next night begins. | Check the budget and the zones' doses, and the night's `limit` step in the trace. |
 
 ## Repairs
 
@@ -145,6 +147,15 @@ The Alert sensor shows the first that applies:
 | Sprink-O-Matic: *entity* is disabled | The input's entity is disabled, so it is never read. | Enable it, or pick another entity in Configure. |
 | Sprink-O-Matic: *entity* has no hourly forecast | The weather entity offers no hourly forecast, which rain (without a rain sensor) and the forecast hold are read from. | Pick a weather entity with an hourly forecast. |
 | Sprink-O-Matic: *entity* keeps no statistics | An hourly input's sensor has no state class, so every hour of it is missing. | Pick a sensor with a state class, or give it one. |
+
+**Not in 2026.12.0 yet:** the absolute maximum per night (`night.max_l`, [F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)) has its own repairs. Each can be ignored, and stays ignored while the value stands:
+
+| Repair | Meaning | What to do |
+|---|---|---|
+| Sprink-O-Matic: the absolute maximum per night is under the zones' minimum doses | A night can never give every zone a proper watering. | Raise it in Configure → Budget, or ignore it. |
+| Sprink-O-Matic: the absolute maximum per night is under a zone's minimum dose | The largest zone can never get a proper watering. | Raise it, or ignore it. |
+| Sprink-O-Matic: the absolute maximum per night is more than the window can give | It can never bind, so it guards nothing. | Lower it, or ignore it. |
+| Sprink-O-Matic: a night reached the absolute maximum | An error: a wrong setting, or a bug. One per night. | Check the budget, the doses and the night's trace. |
 
 They are checked when Home Assistant has started and every hour, and clear by themselves once fixed.
 

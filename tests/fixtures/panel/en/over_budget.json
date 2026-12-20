@@ -511,7 +511,7 @@
     "litres": 0,
     "minutes": 0,
     "owed_l": null,
-    "says": "the budget doesn't reach (20 of 3000 L)",
+    "says": "the budget doesn't reach (33 of 3000 L)",
     "start": null,
     "why": "no_budget"
    },
@@ -566,7 +566,7 @@
     "litres": 0,
     "minutes": 0,
     "owed_l": null,
-    "says": "the budget doesn't reach (13 of 2000 L)",
+    "says": "the budget doesn't reach (33 of 2000 L)",
     "start": null,
     "why": "no_budget"
    },

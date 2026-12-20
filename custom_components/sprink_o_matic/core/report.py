@@ -13,7 +13,7 @@ from .dryness import Dryness
 from .messages import Join, Message, mm, money, suffix_estimated
 from .model import Care, Mode, Settings, per_m2
 from .night import NightWindow, Summary
-from .planner import Advice, Verdict, Why
+from .planner import Verdict, Why
 from .state import Plan
 
 
@@ -139,14 +139,6 @@ def budget(settings: Settings, m: Money, vs: dict[str, Verdict], care: Care) -> 
     lines.append(Message("budget.tail", {"care": Message(f"care.{care}"), "spent_12": money(m.spent_12),
                                          "year": money(settings.budget.year)}))
     return lines
-
-
-def advice(settings: Settings, a: Advice, m: Money) -> Message:
-    return Message("advice.pause", {
-        "split": " / ".join(f"{m.shares[z.key] * 100:.0f}" for z in settings.zones),
-        "zone": settings.zone(a.zone).name,
-        "pause": Join(tuple(settings.zone(k).name for k in a.pause), "and"),
-        "litres": f"{a.freed_l:.0f}"})
 
 
 def after_restart(mode: Mode) -> Message | None:

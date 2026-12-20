@@ -136,7 +136,7 @@ def test_the_whole_state_round_trips_through_json(settings):
 
 def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
     s = S.tank_full(S.new(settings, NOW), settings, NOW)
-    s = dataclasses.replace(s, deficits={"lawn": 9.0, "verge": 6.0})
+    s = dataclasses.replace(s, deficits={"lawn": 9.0, "verge": 5.0})       # 71% of its due: doesn't join
     night = S.next_night(NOW, settings, NOW.tzinfo, NO_SUN).night
     start = dt.datetime.combine(night, settings.window.start.at, NOW.tzinfo)
     p = S.plan(s, settings, NOW, (start, start + dt.timedelta(hours=5)), S.Outlook())
@@ -147,7 +147,7 @@ def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
     with_plan = dataclasses.replace(s, plan=p)
     assert codec.load(S.State, json.loads(json.dumps(codec.dump(with_plan)))) == with_plan     # it is stored
     text = render(report.plan(settings, p, off=True))
-    assert text.startswith("Off. If it were on: Plan for tonight (as of ") and "Verge: not needed (6 of 7 mm)" in text
+    assert text.startswith("Off. If it were on: Plan for tonight (as of ") and "Verge: not needed (5 of 7 mm)" in text
 
 
 def test_only_the_newest_night_keeps_its_trace(settings):

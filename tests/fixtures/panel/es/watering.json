@@ -522,8 +522,8 @@
     "end": null,
     "litres": 0,
     "minutes": 0,
-    "owed_l": 3000,
-    "says": "riega 3000 L (10 mm) (estimado)",
+    "owed_l": 2975,
+    "says": "riega 2975 L (10 mm) (estimado)",
     "start": null,
     "why": "water"
    },
@@ -580,8 +580,8 @@
     "end": null,
     "litres": 0,
     "minutes": 0,
-    "owed_l": 2000,
-    "says": "riega 2000 L (10 mm) (estimado)",
+    "owed_l": 1975,
+    "says": "riega 1975 L (10 mm) (estimado)",
     "start": null,
     "why": "water"
    },
