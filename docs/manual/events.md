@@ -1,6 +1,6 @@
 # Events, the blueprint and the safety message
 
-**Not in 2026.12.0 yet** ([F-212](../features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-built-not-released), DESIGN.md D-51 and D-52).
+**Not in 2026.12.0 yet** ([F-212](../features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-released-in-2026122), DESIGN.md D-51 and D-52).
 
 Sprink-O-Matic tells you what it does in three ways:
 

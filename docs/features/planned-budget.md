@@ -8,12 +8,12 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 - **Want:** I want each night held to a fair part of what the month's money still pays, so a dry spell can't spend the month in a few nights. A fixed ceiling of my own is only for contingencies.
 - **Decided (D-28):**
   - The nightly limit is **calculated** by the integration from the budget. It is not a hand-set number.
-  - A hand-set ceiling may exist for contingencies, as an optional override. It is **empty by default**.
+  - A hand-set ceiling may exist for contingencies, as an optional override. It is **empty by default**. **Revised by D-58:** an absolute maximum per night is mandatory, with a default (below).
   - A night may go over the even night to catch up, by at most **× 1.2** and at most **+ 20 minutes**, whichever is smaller. Making both numbers settings, with those defaults, is proposed. The owner's example: an even night of 200 minutes gives 220, not 240.
-- **Decided (D-28):** the *even night* = the budget left this month ÷ the watering nights left, in minutes.
+- **Decided (D-28):** the *even night* = the budget left this month ÷ the watering nights left, in minutes; **in litres since D-58**.
 - **Rules (proposed):**
   - At the window's start, tonight's limit is the smallest of:
-    - the calculated limit: even + the smaller of (factor − 1) × even and the catch-up minutes;
+    - the calculated limit: even + the smaller of (factor − 1) × even and the catch-up minutes (in litres at the weighted mean flow);
     - the absolute maximum per night (D-58): always set; and a zone's own maximum per night, when set;
     - the controller's daily total, when known (F-219).
   - The limit is fixed for the night once it begins. The night can still end sooner (wind, tank, window).
@@ -29,7 +29,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - **Warnings,** in the form and as a repair: under the sum of the zones' minimum doses; under the largest zone's minimum dose; more than the window can deliver. Each can be dismissed, and stays dismissed.
   - **Reached:** a night that reaches it shows an error (a repair and an alert), which can be dismissed.
 - **Settings (proposed names):** `night.max_l` (mandatory, default as above), per zone `night_max_l` none, `night.catch_up_factor` 1.2 and `night.catch_up_max_min` 20 (decided defaults; the minutes are turned into litres at the weighted mean flow).
-- **Shows in (proposed):** summary attribute `night_limit_min` with what set it (`budget` / `contingency` / `controller` / `none`) and the even night; trace step `limit`.
+- **Shows in (proposed):** summary attribute `night_limit_l`, with its minutes beside it, what set it (`budget` / `absolute_max` / `zone_max` / `controller` / `none`) and the even night; trace step `limit`.
 
 #### The even night (proposed)
 - **Budget left this month:** the litres the money still pays this billing month: `allowance_l` of F-060. It already counts the season's ceiling, the 12-month ceiling and the margin, and with F-202 it is one pool for all zones.
@@ -116,7 +116,7 @@ Per zone taking part tonight:
 - **mm and minutes:** 1 mm on 1 m² is 1 L. A zone given *g* mm gets *g* × *A* litres, which take *g* × *A* ÷ *q* minutes.
 - **Who takes part:** the zones that pass every check of tonight's decision (due, not wet, not paused or skipped, not held by the rain forecast or by "not two nights running"). A zone that joins a night another zone opened takes part too (F-203, proposed). A zone that is not due and doesn't join takes no part. A joining zone is less dry than its due mark, so water-filling reaches it only once the due zones are level with it.
 - **The level:** for a level *L* of 0 or more, a zone gets *g* = *d* − *L* ÷ *w*. It never gets less than 0, more than its need *n*, or more than the controller's per-zone daily limit (F-219). So a zone ends *L* ÷ *w* dry, unless its need or the controller stopped it first.
-- **What there is:** tonight's limit in minutes (F-200), the money left in litres (F-063), and estimates at the window's start of the window's run time and the tank's water, from the same simulation the plan uses (D-22). The window and the tank are still enforced live, pass by pass.
+- **What there is:** tonight's limit in litres (F-200, D-58), the money left in litres (F-063), and estimates at the window's start of the window's run time and the tank's water, from the same simulation the plan uses (D-22). The window and the tank are still enforced live, pass by pass.
 - **Finding the level:** the lowest *L* at which the zones' minutes and litres fit everything there is. Minutes and litres only grow as *L* falls, so that level is unique. A bisection, or a walk over the points where a zone starts or reaches its need, finds it.
 - **Enough for everyone:** when every zone's need fits at *L* = 0, each gets its need and the weights do nothing.
 - **Minimum part (decided, D-58):** when a zone's part is less than its minimum dose (a watering that would count, F-024), the zone with the smallest part drops out and the level is found again without it. One zone drops at a time. **Unless every zone's part is under its minimum dose:** then they all water, each part at least one minimum pass (`waits.run_min`, F-032); a part under one minimum pass is dropped. The last zone left takes what there is, if that is at least one minimum pass. This replaces F-206's rule.
@@ -164,7 +164,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - `test_a_part_under_the_minimum_dose_drops_out_and_the_level_is_found_again` (F)
 - `test_the_last_zone_left_takes_what_there_is_if_at_least_a_minimum_pass`
 - `test_when_every_part_is_under_its_dose_all_water_with_at_least_a_minimum_pass`
-- `test_money_in_litres_can_bind_before_the_limit_in_minutes` (G)
+- `test_the_money_left_can_bind_before_tonights_limit` (G)
 - `test_a_zone_never_gets_more_than_its_need_and_the_rest_goes_to_the_others`
 - `test_the_controller_per_zone_limit_caps_a_zone`
 - `test_rounding_gives_spare_minutes_to_the_weighted_driest` (B, D)
@@ -202,11 +202,12 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - How the watering nights left are counted (Q-47) changed the results more than the threshold did.
 - **Tests (proposed):** `core/test_allot.py::test_a_zone_at_the_join_threshold_joins`, `::test_a_zone_under_the_threshold_stays_out`, `::test_join_100_turns_joining_off`, `::test_a_joining_zone_too_small_to_count_drops_out`.
 
-### F-206 Minimum part (proposed, design E)
+### F-206 Minimum part (decided, D-58)
 - **Want:** I want a shortage never sliced so thin that each zone gets a pointless few minutes.
 - **Rules:**
-  - When a zone's part is under one minimum watering, then it drops out and its part goes to the others.
-  - When only one zone is left, then it takes what there is.
+  - When a zone's part is under its minimum dose, then it drops out and its part goes to the others, one zone at a time.
+  - When every zone's part is under its minimum dose, then they all water, each part at least one minimum pass.
+  - When only one zone is left, then it takes what there is, if at least one minimum pass.
 - **Note:** now written exactly as part of the water-filling rules (F-201, "Minimum part"); the threshold is the minimum dose, unless every part is under it (D-58).
 
 ### F-207 Next night after a capped night (decided, D-58)
@@ -216,9 +217,9 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - Cut short means the zone got less than its need.
   - With rest nights at 0 (D-37) this rule has nothing to do.
 - **Why (D-58):** a replay of the decided rules found it helps only in hot months on a tight budget, mostly the slower zone, at about one back-to-back watering a month with one rest night, more with two; no change otherwise. The minimum dose keeps those waterings from being thin.
-- **Tests:** `core/test_allot.py::test_a_zone_cut_short_does_not_rest_the_next_night`, `::test_a_zone_given_its_need_rests`
+- **Tests (proposed):** `core/test_allot.py::test_a_zone_cut_short_does_not_rest_the_next_night`, `::test_a_zone_given_its_need_rests`
 
-### F-215 Show the advice (proposed)
+### F-215 Show the advice (decided, D-58; not built)
 - **Want:** I want to see F-067's suggestion on the dashboard or in a notification.
 - **Decided (D-58):** the advice is rewritten for weights (F-067) and shown as a notice that can be dismissed.
 

@@ -13,7 +13,7 @@ Most controllers cap how long a single run may last. Sprink-O-Matic doesn't need
 - A zone that needs more than one pass gets several, each followed by the soak pause ([F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass)). **Not in 2026.12.0 yet:** zones share blocks: the next zone follows after a short gap, and the soak comes after the block ([Blocks of watering](blocks.md)).
 - **Updating from an earlier version:** passes used to be the controller's limit less a minute. On update, the run maximum is set once to that, kept between `run_min` (at least 1) and 120 minutes, so your passes keep their length. Sprink-O-Matic waits up to 15 minutes after start-up for the limit to report a value that gives at least `run_min` (and at least 1 minute) (a controller often reads 0, or nothing, until the device connects). If none comes, the run maximum is 15 (or `run_min`, if that is longer); a limit of 121 minutes or more gives 120. Meanwhile a night uses 15, and the alert about the controller's limit stays off. Saving the Configure form during that wait doesn't end it; typing a `block_max_min` there does, with your value. You can change it in the settings afterwards; emptying it there goes back to the default.
 
-Blocks of continuous watering are decided, not built ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [explained here](blocks.md)). With them, the same run maximum bounds a whole block.
+Blocks of continuous watering are decided, not built ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-released-in-2026121), [explained here](blocks.md)). With them, the same run maximum bounds a whole block.
 
 A longer run maximum gives longer, fewer passes; a shorter one gives shorter, more frequent ones. Change `waits.block_max_min`, and the controller's limit with it if needed.
 
@@ -56,7 +56,7 @@ A dry run can't tell whether the controller would really accept a run of the len
 
 ## In Live
 
-**Not in 2026.12.0 yet** ([F-210](../features/planned-night.md#f-210-actuator-decided-b4-built-not-released), [F-211](../features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-built-not-released), DESIGN.md D-53 and D-54).
+**Not in 2026.12.0 yet** ([F-210](../features/planned-night.md#f-210-actuator-decided-b4-released-in-2026122), [F-211](../features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-released-in-2026122), DESIGN.md D-53 and D-54).
 
 - **Opening a pass:** when the zone has a **run time** number (the zone page's optional "Run time" field: the controller's own run time for that zone, in minutes), it is set to the pass's minutes rounded up; then the zone's valve switch is turned on. The controller's own timer then closes the valve, as when you start a run by hand. The number must be in minutes (`min`) or have no unit: the zone's page refuses another unit, and a valve whose number has changed to another unit since is not opened.
 - **Without a run-time number,** the night switches the valve off itself at the pass's end. Keep the controller's own run limit set anyway: it is what closes a valve while Home Assistant can't reach the controller. In Live, each zone without one raises a repair ("no run-time number"), until you set one or leave Live.

@@ -147,7 +147,7 @@ In Live only (F-051, F-052):
 
 ## Variant: design E (core decided, not built)
 
-Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. **Its core was decided on 2026-12-17:** one money pool, a nightly limit calculated from the budget, and weighted water-filling to split a short night ([DESIGN.md D-27–D-29](DESIGN.md#d-27-design-e-accepted-one-money-pool-a-weight-per-zone)). The details drawn here (the minimum part, rounding, the order of zones) are **still proposed**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-core-decided) and the open questions in [DESIGN.md](DESIGN.md#open-questions).
+Design E (F-200–F-207) would change trees 2 and 5. Trees 1, 3 and 4 stay the same. **Its core was decided on 2026-12-17:** one money pool, a nightly limit calculated from the budget, and weighted water-filling to split a short night ([DESIGN.md D-27–D-29](DESIGN.md#d-27-design-e-accepted-one-money-pool-a-weight-per-zone)). The minimum part and rounding drawn here were decided with [D-58](DESIGN.md#d-58-design-es-open-details-settled-the-limit-in-litres-an-absolute-maximum-the-minimum-part-rounding-rest-after-a-cut-night-extreme-and-the-advice); the order of zones (Q-52) is built as proposed and other details are **still proposed**; see [DESIGN.md D-23](DESIGN.md#d-23-zone-split-priority-and-night-cap-design-e-core-decided) and the open questions in [DESIGN.md](DESIGN.md#open-questions).
 
 ### E-2. Which zones join, and how much each gets
 
@@ -162,12 +162,15 @@ flowchart TD
   IN --> NEED
   OUT --> NEED
   NEED[Each zone's need = its dose in mm,<br/>at most the controller's per-zone daily limit]
-  NEED --> LIM[Tonight's limit = the smallest of: the calculated limit<br/>even night + the smaller of 20% and 20 min,<br/>the contingency ceiling if set, the controller's daily total ‹limit · F-200›]
+  NEED --> LIM[Tonight's limit in litres = the smallest of: the calculated limit<br/>even night + the smaller of 20% and 20 min of the weighted mean flow,<br/>the absolute maximum, a zone's maximum if set, the controller's daily total ‹limit · F-200›]
   LIM --> EN{Do all the needs fit the limit, the money,<br/>and the estimated window and tank?}
   EN -- yes --> ALL([Every zone gets its need])
   EN -- no --> WF[Weighted water-filling: find the lowest level L that fits.<br/>Each zone gets its dryness minus L ÷ its weight,<br/>between 0 and its need ‹allot · F-201›]
   WF --> MP{Is a zone's part under its minimum dose?}
-  MP -- yes --> DROP[The smallest part drops out, find L again.<br/>The last zone left takes what there is, if at least a minimum pass ‹F-201›]
+  MP -- yes --> EVERY{Is every part under its minimum dose?}
+  EVERY -- yes --> KEEP[All water; a part under one minimum pass drops ‹F-201, D-58›]
+  KEEP --> RND
+  EVERY -- no --> DROP[The smallest part drops out, find L again.<br/>The last zone left takes what there is, if at least a minimum pass ‹F-201›]
   MP -- no --> RND[Round down to whole minutes; spare minutes go one by one<br/>to the zone with the highest weight × remaining dryness]
   DROP --> MP
   RND --> GIVE([Each zone gets its part])

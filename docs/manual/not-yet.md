@@ -7,14 +7,14 @@
 | What | Feature |
 |---|---|
 | **A panel of its own** in the sidebar: a simple view of tonight, the zones, the month and the tank with the everyday actions; an advanced view with every setting; a debug view with the trace and the inputs' ages. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45) |
-| **Live**: opening and closing the valves itself, through the controller, with Live offered in the Mode select. | [F-082](../features/modes-and-reporting.md#f-082-live), [F-210](../features/planned-night.md#f-210-actuator-decided-b4-built-not-released) |
-| In Live, stopping the night if another valve opens during one of its passes, or in the short gap between two zones. | [F-211](../features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-built-not-released) |
+| **Live**: opening and closing the valves itself, through the controller, with Live offered in the Mode select. | [F-082](../features/modes-and-reporting.md#f-082-live), [F-210](../features/planned-night.md#f-210-actuator-decided-b4-released-in-2026122) |
+| In Live, stopping the night if another valve opens during one of its passes, or in the short gap between two zones. | [F-211](../features/planned-night.md#f-211-another-valve-opens-during-our-pass-decided-b4-d-53-released-in-2026122) |
 | In Live, stopping if a valve it opened never reports open, and making sure its valve closes: switched off again every 30 seconds for 2 minutes, then the night stops. | [F-051](../features/passes-and-safety.md#f-051-valve-that-never-opens), [F-052](../features/passes-and-safety.md#f-052-our-valve-closes) |
-| **Events and a safety message**: what happens, as events on the bus in every mode, with a blueprint that sends them with the actions you choose; and, in Live, one optional plain-text message for a restart, a night stopped and an alert ([Events](events.md)). | [F-212](../features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-built-not-released) |
+| **Events and a safety message**: what happens, as events on the bus in every mode, with a blueprint that sends them with the actions you choose; and, in Live, one optional plain-text message for a restart, a night stopped and an alert ([Events](events.md)). | [F-212](../features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-released-in-2026122) |
 | **Force irrigate** (built, not released): "now" and "tonight" buttons, force and force full, through rest nights, rain and wind and past the month's budget, with a sensor per button showing what it would water ([Force irrigate](force.md)). | [F-233](../features/planned-night.md#f-233-force-irrigate-decided-d-55-d-56-built-not-released) |
 | A watering someone else does during the night lowers what is still owed. | [F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night-decided-b4-not-built) |
 | **Water meters**: measured flows and tank refills, replacing estimates. | [F-214](../features/planned-night.md#f-214-meters-decided-b5), [F-073](../features/money-and-tank.md#f-073-refills-and-flows-from-a-supply-meter) |
-| **Blocks**: continuous watering up to a maximum of your own, always filled to the maximum, with zones following one another after a short gap (30 seconds by default) and the long wait only after a block. | [F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32), [how it works](blocks.md) |
+| **Blocks**: continuous watering up to a maximum of your own, always filled to the maximum, with zones following one another after a short gap (30 seconds by default) and the long wait only after a block. | [F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum-decided-in-part-d-31-d-32-d-42-d-43-released-in-2026121), [F-205](../features/planned-night.md#f-205-full-blocks-first-decided-d-32), [how it works](blocks.md) |
 | **Joining**: a zone that is nearly due (80% of its due mark by default, a setting) is watered on a night another zone waters. | [F-203](../features/planned-budget.md#f-203-join-rule-decided-d-33-d-50) |
 | **Raining now, checked against measured rain**: the on/off rain sensor makes the night wait only when a rain rate or a rising rain total also shows rain (at least 0.2 mm/h by default), so sprinkler spray on the sensor doesn't stop a night. | [F-036](../features/passes-and-safety.md#f-036-raining-now) |
 | **Rest nights**: how many nights a zone rests after watering, 1 by default (today's fixed rule), 0 to let it water every night it is due; one number for all zones, which a zone can override. | [F-005](../features/watering.md#f-005-not-two-nights-running) |
@@ -35,10 +35,10 @@
 | What | Feature |
 |---|---|
 | Removing an input once set, and keeping a zone's history when its key is renamed. | [F-225](../features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-proposed) |
-| The rest of "design E": watering again the night after a night cut short. | [F-207](../features/planned-budget.md#f-207-next-night-after-a-capped-night-proposed-design-e) |
+| The rest of "design E": watering again the night after a night cut short. | [F-207](../features/planned-budget.md#f-207-next-night-after-a-capped-night-decided-d-58) |
 | **Water supply: a tank or unlimited.** For a tank: its size, a fill rate fixed or from a flow sensor, and an optional tank level sensor in place of the reckoned count. | [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-proposed) |
 | The dry run and the plan stop where the controller's daily limits would stop a real night. | [F-219](../features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-proposed) |
-| Showing the advice to pause a zone when money runs short. | [F-215](../features/planned-budget.md#f-215-show-the-advice-proposed) |
+| Showing the advice to raise a zone's weight when short nights keep leaving it drier than its weight asks. | [F-215](../features/planned-budget.md#f-215-show-the-advice-decided-d-58-not-built) |
 | The dry run remembering its own waterings for "watered last night". | DESIGN.md Q-9 |
 
 ## Parked

@@ -183,7 +183,7 @@ Contents:
 - **Features:** F-090, F-068.
 
 ### D-23 Zone split, priority and night cap: design E (core decided)
-- **Status:** proposed 2026-12-17. **Its core was decided the same day** (D-27, D-28, D-29). Since then F-203 (D-33) and F-205 (D-32) are decided, F-204 is decided in part (D-31, D-32, D-42), and F-206 and F-207 are still proposed.
+- **Status:** proposed 2026-12-17. **Its core was decided the same day** (D-27, D-28, D-29). Since then F-203 (D-33) and F-205 (D-32) are decided, F-204 is decided in part (D-31, D-32, D-42), and F-206 and F-207 were decided with D-58.
 - **The problem:** a dry-run night planned far more water for one zone than the owner wanted, while the other zone, a hair under its due mark, got nothing. The owner's own hand-set night had been a fixed total split between the zones, in short passes with a wait after each.
 - **The conversation, in order:**
   1. **Design A:** per-zone caps through the existing `dose_max_mm`. Values only. Rejected as the long-term answer: no total cap, priority is just list order, and "not two nights running" halves a capped zone's rate.
@@ -247,7 +247,7 @@ Contents:
   - The integration calculates each night's limit from the budget.
   - A hand-set ceiling may exist as an optional override for contingencies, empty by default. **Revised by D-58:** an absolute maximum in litres per watering night is mandatory, with a default; per zone it is optional.
 - **The catch-up bound, decided the same day:** "Not 1.5, more like 1.2 with a cap of +20 minutes. Aka, if 200 minutes, instead of 240, cap at 220." A night may go over the even night by at most × 1.2 and at most + 20 minutes, whichever is smaller. Making both numbers settings, with those defaults, is proposed.
-- **Decided with it:** the even night = the budget left this month ÷ the watering nights left, in minutes. The owner answered that proposal by correcting only the multiple (1.5 to 1.2), and then chose how its watering nights are counted (D-36, D-38, D-39). How it fits pacing, care and the month and season ceilings is worked out in F-200 and is a proposal; Q-48 and Q-49 were settled by D-58 (Q-47 by D-38, Q-50 by D-39).
+- **Decided with it:** the even night = the budget left this month ÷ the watering nights left, in minutes (in litres since D-58). The owner answered that proposal by correcting only the multiple (1.5 to 1.2), and then chose how its watering nights are counted (D-36, D-38, D-39). How it fits pacing, care and the month and season ceilings is worked out in F-200 and is a proposal; Q-48 and Q-49 were settled by D-58 (Q-47 by D-38, Q-50 by D-39).
 - **Rejected:** a hand-set number as the night's limit (the earlier F-200, and Q-1's suggested default "the last hand-set night's total"); a catch-up multiple of 1.5.
 - **Settles** Q-1.
 - **Features:** F-200, F-064, F-060.
