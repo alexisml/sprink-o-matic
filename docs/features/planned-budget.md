@@ -383,6 +383,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - `::test_gone_says_nothing_in_the_last_nights`
   - `::test_gone_quiet_in_off_on_a_forced_night_in_yolo_or_with_the_setting_off`
   - `::test_gone_says_what_it_found`
+  - `core/test_state.py::test_a_second_budget_gone_needs_litres_added_not_a_dearer_extra` (fails if the second notice compares the extra's cost)
   - `ha/test_budget_gone.py::test_budget_gone_goes_on_the_bus_with_force_fulls_page` (the logbook too), `::test_no_budget_gone_with_the_setting_off`
   - `frontend/test/panel.spec.ts`: "opened at ?page=force (a budget-gone notice's button), the panel shows the force choices"
 
