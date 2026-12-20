@@ -57,7 +57,7 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
           w.asked.push(msg);
           w.listener = cb;
           setTimeout(() => cb(view), 0);
-          return () => { w.listener = undefined; };
+          return () => { w.listener = undefined; w.unsubscribed = (w.unsubscribed ?? 0) + 1; };
         },
       },
       callWS: async (msg: any) => {

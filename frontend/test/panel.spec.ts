@@ -247,6 +247,7 @@ test("after Home Assistant comes back the page subscribes again, and says when i
   await expect(page.locator(".banner")).toHaveCount(0);
   await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/subscribe").length)
     .toBe(2);
+  expect(await page.evaluate(() => (window as any).unsubscribed)).toBe(1);
 });
 
 test("loading the page's script twice defines it once", async ({page}) => {
@@ -254,4 +255,55 @@ test("loading the page's script twice defines it once", async ({page}) => {
   await page.addScriptTag({url: "http://panel.test/panel.js?v=2", type: "module"});
   await page.waitForTimeout(200);
   expect(errors).toEqual([]);
+});
+
+test("a question opened from the mode picker has the focus, and gives it back to the chip", async ({page}) => {
+  const view = scene("en", "planned");
+  const off = view.mode.choices.find((c: any) => c.value === "off");
+  await open(page, "en", view);
+  const chip = page.getByRole("button", {name: `${words("en")["page.mode"]}: ${view.mode.label}`});
+  await chip.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("button").first()).toBeFocused();
+  await page.getByRole("dialog").getByRole("button", {name: off.action.label}).click();
+  await expect(page.getByRole("alertdialog").getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");                      // round the dialog, not out of it
+  await expect(page.getByRole("alertdialog").getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(chip).toBeFocused();
+});
+
+test("Escape closes the picker and gives the focus back", async ({page}) => {
+  const view = scene("en", "planned");
+  const {calls} = await open(page, "en", view);
+  const chip = page.getByRole("button", {name: `${words("en")["page.mode"]}: ${view.mode.label}`});
+  await chip.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(chip).toBeFocused();
+  expect(await calls()).toEqual([]);
+});
+
+test("text the amount field can't read leaves nothing to press", async ({page}) => {
+  const view = scene("en", "planned");
+  const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
+  await open(page, "en", view, {figures: full});
+  await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
+  await page.getByRole("button", {name: new RegExp(full.label)}).click();
+  await page.getByRole("spinbutton").pressSequentially("6e");
+  await expect(page.getByRole("button", {name: full.press.label, exact: true})).toBeDisabled();
+});
+
+test("a reconnect keeps the amount being typed", async ({page}) => {
+  const view = scene("en", "planned");
+  const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
+  await open(page, "en", view, {figures: full});
+  await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
+  await page.getByRole("button", {name: new RegExp(full.label)}).click();
+  await page.getByRole("spinbutton").fill("6");
+  await page.evaluate(() => (window as any).fire("ready"));
+  await expect(page.getByRole("spinbutton")).toHaveValue("6");
 });

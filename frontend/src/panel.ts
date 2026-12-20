@@ -34,6 +34,7 @@ export class SprinkOMaticPanel extends LitElement {
   @state() private picking: {title: string; picker: Picker} | null = null;
   @state() private busy = false;
   @state() private amount = "";
+  @state() private amountBad = false;                      // the field holds text the browser can't read
   @state() private asked: ForceChoice | null = null;       // the chosen choice's figures for the amount typed
   @state() private lost = false;                           // the websocket to Home Assistant is down
 
@@ -48,9 +49,18 @@ export class SprinkOMaticPanel extends LitElement {
   private readonly onReady = () => { this.lost = false; this.stop(); void this.start(); };
   private readonly onDisconnected = () => { this.lost = true; };
   private readonly onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
-    if (this.asking) this.answer(false);
-    else if (this.picking) this.picking = null;
+    if (!this.asking && !this.picking) return;
+    if (e.key === "Escape") {
+      if (this.asking) this.answer(false);
+      else this.dismiss();
+    } else if (e.key === "Tab") {                         // the focus stays in the dialog while it is open
+      const buttons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>(".dialog button:not([disabled])")];
+      if (!buttons.length) return;
+      const at = buttons.indexOf((this.renderRoot as ShadowRoot).activeElement as HTMLButtonElement);
+      const next = e.shiftKey ? (at <= 0 ? buttons.length - 1 : at - 1) : (at + 1) % buttons.length;
+      e.preventDefault();
+      buttons[next].focus();
+    }
   };
 
   // ---- life cycle --------------------------------------------------------------------------------------
@@ -60,6 +70,7 @@ export class SprinkOMaticPanel extends LitElement {
     this.removeEventListener("keydown", this.onKey);
     this.watch(undefined);
     this.stop();
+    this.forget();
   }
 
   connectedCallback(): void {
@@ -129,7 +140,6 @@ export class SprinkOMaticPanel extends LitElement {
 
   private stop(): void {
     this.run++;
-    this.forget();
     if (this.retry) window.clearTimeout(this.retry);
     this.retry = undefined;
     const unsubscribe = this.unsubscribe;
@@ -187,21 +197,20 @@ export class SprinkOMaticPanel extends LitElement {
 
   private pick(choice: Choice): void {
     this.picking = null;
+    if (!choice.current) this.press(choice.action);       // its question keeps the opener: the chip
     this.close();
-    if (!choice.current) this.press(choice.action);
   }
 
-  /** A dialog takes the focus, and gives it back to what had it when it closes. */
+  /** A dialog takes the focus, and gives it back to what had it before the first one opened. */
   private open(): void {
-    if (!this.asking && !this.picking) {
-      this.opener = (this.renderRoot as ShadowRoot).activeElement as HTMLElement | null;
-    }
+    if (!this.opener) this.opener = (this.renderRoot as ShadowRoot).activeElement as HTMLElement | null;
   }
 
   private close(): void {
+    if (this.asking || this.picking) return;
     const opener = this.opener;
     this.opener = null;
-    if (opener && !this.asking && !this.picking) void this.updateComplete.then(() => opener.focus?.());
+    if (opener) void this.updateComplete.then(() => { if (!this.asking && !this.picking) opener.focus?.(); });
   }
 
   private choose(title: string, picker: Picker): void {
@@ -230,11 +239,13 @@ export class SprinkOMaticPanel extends LitElement {
     window.clearTimeout(this.amountTimer);
     this.amountAsk++;
     this.amount = "";
+    this.amountBad = false;
     this.asked = null;
   }
 
   /** The amount typed, in mm: null when none is; NaN when it is not one the choice takes. */
   private typedMm(choice: ForceChoice): number | null {
+    if (this.amountBad) return NaN;
     if (!this.amount.trim()) return null;
     const mm = Number(this.amount.replace(",", "."));
     const limits = choice.amount;
@@ -242,8 +253,9 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   /** Force full with an amount: its figures, asked once typing has stopped (F-233). */
-  private typed(choice: ForceChoice, value: string): void {
-    this.amount = value;
+  private typed(choice: ForceChoice, input: HTMLInputElement): void {
+    this.amount = input.value;
+    this.amountBad = input.validity.badInput;
     window.clearTimeout(this.amountTimer);
     const ask = ++this.amountAsk;
     this.asked = null;                                    // the figures shown are for no amount, or for this one
@@ -422,7 +434,7 @@ export class SprinkOMaticPanel extends LitElement {
             <span class="input"><input type="number" inputmode="decimal" .value=${this.amount}
               min=${base.amount.min} max=${base.amount.max} step=${base.amount.step}
               placeholder=${base.amount.mm ?? ""}
-              @input=${(e: Event) => this.typed(base, (e.target as HTMLInputElement).value)}> mm</span></label>
+              @input=${(e: Event) => this.typed(base, e.target as HTMLInputElement)}> mm</span></label>
           <p class="quiet small">${this.t("amount_hint")}</p>
         </section>` : nothing}
       <div class="actions end">
