@@ -10,6 +10,7 @@ import {property, state} from "lit/decorators.js";
 import {day, number, say, share, time, when, type Words} from "./format";
 import {PANEL_VERSION, type Action, type Choice, type ForceChoice, type Hass, type Picker, type View, type Zone}
   from "./types";
+import "./debug";
 
 type Page =
   | {name: "home"}
@@ -17,7 +18,8 @@ type Page =
   | {name: "choice"; key: string}
   | {name: "last_night"}
   | {name: "money"}
-  | {name: "tank"};
+  | {name: "tank"}
+  | {name: "debug"};
 
 const AMOUNT_WAIT_MS = 600;       // the figures for an amount are asked once typing stops: each reads the forecast
 const RETRY_MS = 15_000;          // a subscription refused (nothing loaded yet) is tried again
@@ -310,6 +312,7 @@ export class SprinkOMaticPanel extends LitElement {
       case "last_night": return this.lastNightPage();
       case "money": return this.moneyPage();
       case "tank": return this.tankPage();
+      case "debug": return this.debugPage();
       default: return this.home();
     }
   }
@@ -343,6 +346,8 @@ export class SprinkOMaticPanel extends LitElement {
         ${v.tank ? html`<button class="link" @click=${() => this.go({name: "tank"})}>
             ${this.t("tank")}<span class="quiet">${number(v.tank.level_l, this.language)} L</span>${chevron}</button>`
           : nothing}
+        ${v.admin ? html`<button class="link" @click=${() => this.go({name: "debug"})}>
+            ${this.t("debug")}<span class="quiet">${this.t("debug_hint")}</span>${chevron}</button>` : nothing}
       </nav>`;
   }
 
@@ -500,6 +505,15 @@ export class SprinkOMaticPanel extends LitElement {
         ${k.full_at ? html`<p class="quiet">${this.t("tank_full_at", {when: when(k.full_at, this.language)})}</p>` : nothing}
         <div class="actions">${this.button(k.full)}</div>
       </section>`;
+  }
+
+  /** For administrators only: the commands behind it refuse anyone else. */
+  private debugPage(): TemplateResult {
+    const v = this.view!;
+    if (!v.admin) return this.home();
+    return html`<h2 class="page">${this.t("debug")}</h2>
+      <sprink-o-matic-debug .hass=${this.hass} .words=${this.words} .language=${this.language}
+        .names=${Object.fromEntries((v.zones ?? []).map((z) => [z.key, z.name]))}></sprink-o-matic-debug>`;
   }
 
   /** A press as a button; a refused one is disabled with its reason beside it, never hidden. */

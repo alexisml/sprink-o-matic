@@ -1,6 +1,6 @@
 # The panel
 
-**Not in 2026.12.0 yet.** Sprink-O-Matic adds its own page to Home Assistant's sidebar: **Irrigation** ("Riego" in Spanish), with a sprinkler icon. It shows what is happening tonight and lets you do the few everyday things, in Home Assistant's own look, light or dark, on a phone or a computer. It is the simple view of [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45); the settings and debug views come later.
+**Not in 2026.12.0 yet.** Sprink-O-Matic adds its own page to Home Assistant's sidebar: **Irrigation** ("Riego" in Spanish), with a sprinkler icon. It shows what is happening tonight and lets you do the few everyday things, in Home Assistant's own look, light or dark, on a phone or a computer. It is the simple view, and for administrators the debug view, of [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views-decided-in-part-d-45); the settings view comes later.
 
 Everything it says comes from the integration, in your user's language (English or Spanish): the same sentences as the sensors and the logbook.
 
@@ -27,6 +27,18 @@ A forced watering set for tonight shows on the first page, and on the force page
 ## Who may do what
 
 Every user of your Home Assistant may open the panel. A read-only user sees everything, with each button greyed and the reason beside it. Changing the mode needs an administrator; everything else is for every user who isn't read-only ([D-47](../DESIGN.md#d-47-who-may-act-the-top-up-and-the-mode-for-administrators-the-rest-for-everyone), [D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)).
+
+## The debug view
+
+For administrators, the first page has one more line: **Debug**, why it decided what it decided. Its tabs:
+
+- **Tonight** and **Last night:** the night's trace, step by step: each check, its outcome (✓ passes, ✗ stops, ⏸ waits, ~ adjusts, → decides, ▶ runs, • notes, ? unknown; a plan's steps are paler), its sentence; tap a step for its rule and numbers. Before a night begins, Tonight is the plan's trace.
+- **Inputs:** every entity you set, as read now: its value and unit, how long ago it reported, and whether it is fresh, stale past its age limit, or unavailable.
+- **Gaps:** the last hour counted, the hours filled from the month's normals, the hours with no rain reading, the hours an input was missing.
+- **Runs:** every booked run, newest first, fifty at a time.
+- **State:** the stored state, raw.
+
+The traces are the integration's working notes, in English in every language. It is read when you open it and when you press **Refresh**, not kept live. It is the same as the diagnostics download, shown, and it is what to send with a question about a night (see [The debug trace](trace.md)).
 
 ## When it can't show anything
 

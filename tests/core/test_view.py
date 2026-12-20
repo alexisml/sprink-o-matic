@@ -454,6 +454,7 @@ def test_the_recorded_fixtures_are_what_the_backend_gives(settings, after, lang)
     if lang == "en":
         state = dataclasses.replace(state, mode=Mode.DRY_RUN)
         got["debug"] = view.render(view.debug(settings, state, now, inputs=INPUTS), None)
+        got["ledger"] = view.ledger(state, offset=0, limit=5)          # the debug view's runs, a page of them
     if not os.environ.get("UPDATE_PANEL_FIXTURES"):                       # none left over from a scene gone
         assert {p.stem for p in (FIXTURES / lang).glob("*.json")} == set(scenes(settings, after))
     for name, data in got.items():
@@ -548,7 +549,7 @@ def test_the_recorded_words_are_what_the_backend_gives(lang):
 
 def test_every_word_the_page_asks_for_is_in_every_language():
     """The frontend says `page.<key>`: each key it uses is in English and in Spanish."""
-    source = (pathlib.Path(__file__).parents[2] / "frontend" / "src" / "panel.ts").read_text()
+    source = "".join(p.read_text() for p in (pathlib.Path(__file__).parents[2] / "frontend" / "src").glob("*.ts"))
     used = {*re.findall(r'this\.t\("([a-z_0-9]+)"', source), *re.findall(r'words\["page\.([a-z_0-9]+)"\]', source)}
     assert {"title", "loading", "menu", "lost"} <= used
     for lang in ("en", "es"):
@@ -559,4 +560,4 @@ def test_every_word_the_page_asks_for_is_in_every_language():
                 [k for k in used if have[f"page.{k}"] == messages.EN[f"panel.page.{k}"] and k not in SAME_IN_ES]
 
 
-SAME_IN_ES = {"force_zone", "probe"}              # only figures, units and names
+SAME_IN_ES = {"force_zone", "probe", "debug_fresh"}              # only figures, units and names
