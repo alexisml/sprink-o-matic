@@ -222,8 +222,9 @@ def test_a_rainy_hour_reads_its_total_as_the_rate(settings):
 
 
 def test_nights_whose_rain_was_decided_inside_an_hour_are_counted(settings):
-    """Inside an hour the real rule reads the flag and the rain of the last minutes, which hours don't keep:
-    a night that met rain in its window, or in the hour before, is marked as assumed; dry nights aren't."""
+    """Inside an hour the real rule reads the rain of the last minutes (and the flag, when set), which hours
+    don't keep: a night that met rain in its window, or in the hour before, is marked as assumed; dry nights
+    aren't. With no flag set too, since measured rain alone decides (Q-76)."""
     wet = dt.datetime.combine(FIRST + dt.timedelta(days=2), dt.time(1), TZ).astimezone(dt.UTC)   # night 2 rests
     rows = weather(FIRST, 3, rain=lambda h: 0.05 if h == wet else 0.0)
     r = run(settings, FIRST, 3, rows=rows)
@@ -232,7 +233,7 @@ def test_nights_whose_rain_was_decided_inside_an_hour_are_counted(settings):
     r = run(settings, FIRST, 3, rows=weather(FIRST, 3, rain=lambda h: 0.05 if h == before else 0.0))
     assert [("rain" in d.assumed) for d in r.days] == [False, False, True]
     no_flag = sim.run(settings, dataclasses.replace(inputs(rows), raining_set=False), first=FIRST, days=3, tz=TZ)
-    assert not any("rain" in d.assumed for d in no_flag.days)                  # no flag: the rule is certain
+    assert [("rain" in d.assumed) for d in no_flag.days] == [False, False, True]   # no flag: rain alone decides
 
 
 def test_nights_whose_wind_was_decided_inside_an_hour_are_counted(settings):

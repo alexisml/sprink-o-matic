@@ -930,3 +930,39 @@ def test_a_run_the_controller_ends_early_is_booked_shown_and_the_block_goes_on(s
 def test_a_run_closed_on_time_is_not_early(settings):
     state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, minutes=60)
     assert state.ended_early == () and state.passes
+
+
+class LateDevice(Device):
+    """Closes every run `early` before its end (seconds; negative: after)."""
+
+    def __init__(self, early_s):
+        super().__init__()
+        self.early_s = early_s
+
+    def apply(self, actions, now):
+        super().apply(actions, now)
+        for a in actions:
+            if isinstance(a, Open) and not a.dry_run:
+                self.until[a.valve] = now + a.minutes * MIN - dt.timedelta(seconds=self.early_s)
+
+
+@pytest.mark.parametrize(("early_s", "flagged"), [(0, False), (30, False), (59, False), (61, False), (120, True)])
+def test_a_close_is_early_only_more_than_a_minute_before_its_end(settings, early_s, flagged):
+    """EARLY_MARGIN: the night steps on the minute, so a close up to a minute before the end is seen at the
+    end's own step (not early); 61 s before is seen a step earlier, at exactly a minute before (not more); 2
+    minutes before is early."""
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, device=LateDevice(early_s), minutes=60)
+    assert bool(state.ended_early) is flagged
+
+
+def test_a_pause_entity_closing_the_valve_itself_is_not_early(settings):
+    """A pause entity may close the valve itself in the same minute the night sees it on: that close is the
+    pause's (F-037), not the controller's limit."""
+    class Paused(Device):
+        def apply(self, actions, now):
+            super().apply(actions, now)
+            if now >= START + 5 * MIN:
+                self.until.clear()
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, device=Paused(), minutes=8,
+                   pause_on=lambda i: i >= 6)
+    assert state.ended_early == ()

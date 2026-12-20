@@ -53,7 +53,7 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
         return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
     if stopped == Stop.NO_SUN_TIMES:              # F-220, Q-23: until the next night begins
         return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
-    if state.night.ended_early:                   # Q-96: a run closed before its end; until the next night
+    if state.night.ended_early and state.mode is not Mode.OFF:     # Q-96: a run closed early; until the next night
         zone, ran, minutes = state.night.ended_early[-1]
         name = next((z.name for z in settings.zones if z.key == zone), zone)
         return Message("alert.run_ended_early", {"zone": name, "ran": f"{ran:.0f}", "minutes": minutes})

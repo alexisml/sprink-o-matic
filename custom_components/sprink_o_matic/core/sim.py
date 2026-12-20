@@ -165,14 +165,15 @@ def snapshot(inputs: Inputs, settings: Settings, st: S.State, at: dt.datetime,
         rain_gauge_set=inputs.rain_source is rain.Source.GAUGE)
 
 
-def assumed(w: Minute, before: Minute, settings: Settings, raining_set: bool) -> frozenset[str]:
+def assumed(w: Minute, before: Minute, settings: Settings) -> frozenset[str]:
     """What a night's minute decides inside an hour that hours don't keep, so the replay assumed it.
-    - rain: the flag set and rain in this hour or the one before (the real rule reads the flag and the
-      rain of the last minutes; a replay has the hour's total, and the flag as on whenever it rained);
+    - rain: rain in this hour or the one before (the real rule reads the rain of the last minutes, and the
+      flag when one is set; a replay has the hour's total, and the flag as on whenever it rained; with no
+      flag, measured rain alone decides, Q-76);
     - wind: the hour's recorded lowest and highest readings straddle the limit, or aren't known (every
       10-minute mean lies between them, so on one side the replay decided as the night would)."""
     w_ = settings.waits
-    rain = raining_set and any(m.rain_mmh for m in (w, before))
+    rain = any(m.rain_mmh for m in (w, before))
     wind = w.wind_kmh is not None and (w.wind_range is None or w.wind_range[0] <= w_.wind_mean_kmh < w.wind_range[1])
     return frozenset(k for k, on in (("rain", rain), ("wind", wind)) if on)
 
@@ -314,7 +315,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                 snap = snapshot(inputs, settings, st, now, wind)
                 if any(v > n.delivered_l.get(z, 0.0) for z, v in n.owed_l.items()):     # water left to decide
                     guessed[n.night] = guessed.get(n.night, frozenset()) | assumed(
-                        w, inputs.minute(now - HOUR), settings, inputs.raining_set)
+                        w, inputs.minute(now - HOUR), settings)
                 flows = water.flows(settings, st.learned)
 
                 def apply(night, actions) -> None:

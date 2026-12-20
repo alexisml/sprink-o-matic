@@ -94,3 +94,20 @@ def test_station_gaps_from_before_the_named_gaps_say_no_empty_list(quiet, settin
     gaps = dataclasses.replace(quiet, filled_hours=tuple(NOW - i * HOUR for i in range(7)), gaps=())
     says = text(gaps, settings)
     assert "missing data: 7" in says and "missing:" not in says and says.endswith("normal.")
+
+
+def test_a_run_closed_early_shows_until_the_next_night_begins(quiet, settings):
+    """Q-96: the last run closed before its end, named, after a stopped night but before the rain alerts; not
+    in Off; gone when the next night begins (a new night state has none)."""
+    from sprink_o_matic.core import night
+    from sprink_o_matic.core.model import Mode
+    early = dataclasses.replace(quiet, mode=Mode.DRY_RUN, night=dataclasses.replace(
+        quiet.night, ended_early=(("lawn", 5.0, 14), ("verge", 6.0, 9))))
+    assert text(early, settings) == ("Verge's run closed before its end: open 6 of 9 min. If the controller has its "
+                                     "own run limit, raise it or lower the run maximum (waits.block_max_min).")
+    gaps = dataclasses.replace(early, rain_gaps=tuple(NOW - i * HOUR for i in range(5)))
+    assert text(gaps, settings).startswith("Verge's run closed")                  # before rain unknown
+    assert text(stopped(gaps, "valve_stuck"), settings).startswith("Tonight's watering stopped: ")
+    assert text(dataclasses.replace(early, mode=Mode.OFF), settings) is None
+    nxt = dataclasses.replace(early, night=night.begin(NOW.date(), None, {}, Mode.DRY_RUN))
+    assert text(nxt, settings) is None

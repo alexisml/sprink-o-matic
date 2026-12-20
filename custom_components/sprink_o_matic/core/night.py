@@ -721,13 +721,14 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
 
 
 def _rain(snap: Snapshot, w, measured_at: dt.datetime | None = None) -> tuple[bool, str, str, dict]:
-    """The rain wait (F-036, D-35): the flag counts only with rain measured, now or in the last
-    rain.HOLD_MIN minutes."""
+    """The rain wait (F-036, D-35, Q-76): a set flag counts only with rain measured, now or in the last
+    rain.HOLD_MIN minutes; with no flag set, rain measured alone waits."""
     measured = rain_mod.held(rain_mod.measured(w.rain_min_mmh, snap.rain_rate_mmh, snap.rain_rise),
                              measured_at, snap.now)
     wait, says = rain_mod.raining_now(snap.raining_set, snap.raining, measured, snap.rain_gauge_set,
                                       snap.rain_total_silent_min)
-    return (wait, f"not raining: the rain flag counts only with rain measured at {num(w.rain_min_mmh)} mm/h or more",
+    return (wait, f"not raining: rain measured at {num(w.rain_min_mmh)} mm/h or more (with a rain flag set, "
+            "only while the flag is on too)",
             says, {"raining": snap.raining, "rate_mmh": snap.rain_rate_mmh,
                    "rise_mm": snap.rain_rise[0] if snap.rain_rise else None,
                    "rise_min": snap.rain_rise[1] if snap.rain_rise else None, "min_mmh": w.rain_min_mmh,
@@ -900,7 +901,9 @@ def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
             return _end_watering(state, now, book=True)
         return state, []
     if w.valve not in snap.open_valves:
-        if w.seen_open and not w.closing and now < w.ends - EARLY_MARGIN:
+        # closed early, not by us: not a pause entity's own close, nor a valve unread just after a restart
+        if w.seen_open and not w.closing and not snap.pause_on and not starting_up(snap) \
+                and now < w.ends - EARLY_MARGIN:
             return _ended_early(state, now)
         if w.seen_open or w.closing:
             return _end_watering(state, now)
