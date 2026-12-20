@@ -11,7 +11,7 @@ import asyncio
 import dataclasses
 import datetime as dt
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from homeassistant.const import (
@@ -93,6 +93,8 @@ class Runtime:
         self._force_dryness: dict[str, float] | None = None      # the dryness those were reckoned from
         self._force_done: asyncio.Future | None = None   # a refresh of the figures under way: done when it ends
         self._force_again = False               # ... and another was asked for meanwhile
+        self._tasks: set[asyncio.Task] = set()  # refreshes under way: cancelled when the entry unloads
+        self._stopped = False
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -139,7 +141,22 @@ class Runtime:
         else:                                                # other integrations' entities load first
             self._on_started = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, self._started)
 
+    def _spawn(self, coro: Coroutine[Any, Any, None]) -> None:
+        """A refresh in the background, owned by this entry: async_stop cancels it, and none starts after."""
+        if self._stopped:
+            coro.close()
+            return
+        task = self.hass.async_create_background_task(coro, f"{const.DOMAIN} {coro.__qualname__}")
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
     async def async_stop(self) -> None:
+        self._stopped = True
+        tasks = list(self._tasks)
+        self._tasks.clear()
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)  # ended before the entry is gone
         if self._gap_unsub:
             self._gap_unsub()
             self._gap_unsub = None
@@ -204,8 +221,8 @@ class Runtime:
                                                                      {"night": dropped.night.isoformat()}))
         if "mode" in changes and self._on_started is None:     # once Home Assistant has started
             self.check_repairs()
-        self.hass.async_create_task(self.async_refresh_plan())
-        self.hass.async_create_task(self.async_refresh_force())
+        self._spawn(self.async_refresh_plan())
+        self._spawn(self.async_refresh_force())
 
     def apply_night(self, night: night_mod.NightState, actions: list[night_mod.Action],
                     state: S.State | None = None) -> None:
@@ -230,7 +247,7 @@ class Runtime:
         self.update(new, now=True, actions=actions)
         self._arm_gap()
         if any(isinstance(a, night_mod.Finished) for a in actions):      # a night done: the figures move on
-            self.hass.async_create_task(self.async_refresh_force())
+            self._spawn(self.async_refresh_force())
 
     @callback
     def _guard(self, _now: dt.datetime | None = None) -> None:
@@ -522,7 +539,7 @@ class Runtime:
     async def async_refresh_plan(self) -> None:
         """The next night as it looks now, on the summary until it begins. Not
         while a night is under way: that night's own state is what shows."""
-        if self.state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+        if self._stopped or self.state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
             return
         try:
             now = dt_util.now(self.tz)
@@ -533,11 +550,15 @@ class Runtime:
         except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
             _LOGGER.exception("tonight's plan failed; it is tried again next hour")
             return
+        if self._stopped:                       # the entry unloaded while the forecast was read
+            return
         self.update(dataclasses.replace(self.state, plan=plan))
 
     async def async_refresh_force(self) -> None:
         """The four force buttons' figures (F-233): what each would water if pressed now, "now" from now and
         "tonight" at the next night's window, by the same plan a night makes. Kept current with the plan."""
+        if self._stopped:
+            return
         if self._force_done is not None:        # one at a time; the one running goes again, and this waits for it
             self._force_again = True
             await asyncio.shield(self._force_done)
@@ -552,9 +573,11 @@ class Runtime:
                 except Exception:                            # noqa: BLE001 - the figures must not stop the rest
                     _LOGGER.exception("the force figures failed; they are tried again next hour")
                 else:
+                    if self._stopped:           # the entry unloaded meanwhile: its entities are gone
+                        return
                     self.force_plans = plans
                     async_dispatcher_send(self.hass, self.signal)
-                if not self._force_again:
+                if not self._force_again or self._stopped:
                     return
         finally:
             self._force_done.set_result(None)
@@ -577,7 +600,7 @@ class Runtime:
             _LOGGER.exception("reading the dryness for the force figures failed")
             return
         if moved:
-            self.hass.async_create_task(self.async_refresh_force())
+            self._spawn(self.async_refresh_force())
 
     async def async_force_plans(self, asked: dict[str, tuple[force_mod.Force, force_mod.When]]
                                 ) -> dict[str, S.Plan]:
@@ -758,7 +781,7 @@ class Runtime:
                                                     minor_version=const.ENTRY_MINOR_VERSION)
         self.settings = self.inputs.settings = Settings.from_dict(fields.resolve(settings, self.home()))
         self._block_max_pending = False
-        self.hass.async_create_task(self.async_refresh_plan())
+        self._spawn(self.async_refresh_plan())
         return True
 
 

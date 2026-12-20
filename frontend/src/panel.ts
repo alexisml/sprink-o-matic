@@ -249,7 +249,8 @@ export class SprinkOMaticPanel extends LitElement {
     if (!this.amount.trim()) return null;
     const mm = Number(this.amount.replace(",", "."));
     const limits = choice.amount;
-    return limits && Number.isFinite(mm) && mm >= limits.min && mm <= limits.max ? mm : NaN;
+    const onStep = limits && Math.abs(mm / limits.step - Math.round(mm / limits.step)) < 1e-9;
+    return limits && Number.isFinite(mm) && mm >= limits.min && mm <= limits.max && onStep ? mm : NaN;
   }
 
   /** Force full with an amount: its figures, asked once typing has stopped (F-233). */

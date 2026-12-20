@@ -36,7 +36,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - Same as Dry run, but `Open`/`Close` go to the actuator (F-210).
   - A pass ends when the valve reports closed, and it is booked like any run.
-- **Status:** Decided (B4). Built, not released: Live is offered (`AVAILABLE_MODES` = Off, Dry run, Live) and drives the valves through the actuator (F-210); an administrator selects it (D-47). An install keeps its own mode through an update.
+- **Status:** Decided (B4). Released in 2026.12.2: Live is offered (`AVAILABLE_MODES` = Off, Dry run, Live) and drives the valves through the actuator (F-210); an administrator selects it (D-47). An install keeps its own mode through an update.
 - **Settings:** mode select
 - **Shows in:** message `night.open`
 - **Tests:** `core/test_night.py::test_real_night_waits_for_the_valve` (engine only)

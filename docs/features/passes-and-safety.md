@@ -12,11 +12,11 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - It is also limited by what the tank holds above its reserve and by the time left in the window.
   - Blocks of continuous watering, with a short gap between zones and the soak only after a block, are decided (F-204).
   - The trace says which of these set each pass.
-- **Built, not released (D-42):** the controller's per-run limit no longer bounds a pass. The integration's own run maximum does: the block maximum of F-204, which bounds each pass until blocks are built. The controller's limit, if it has one, is the owner's to set at least a minute above it; `device_limit` stays an optional input, for information only: when it is set and would cut a pass short, an alert says so.
+- **Released in 2026.12.1 (D-42):** the controller's per-run limit no longer bounds a pass. The integration's own run maximum does: the block maximum of F-204, which bounds each pass until blocks are built. The controller's limit, if it has one, is the owner's to set at least a minute above it; `device_limit` stays an optional input, for information only: when it is set and would cut a pass short, an alert says so.
   - A new install gets 15 minutes, or `run_min` if that is longer (Q-58, proposed).
   - An install made before the run maximum gets, once, the controller's limit less a minute, at most 120, so its passes keep their length (Q-95, proposed). A limit that can't give a valid maximum (unknown, or at or below `run_min`, such as a 0 read before the device reports) counts as not readable yet: it waits up to 15 minutes after start-up, then takes the default. Meanwhile a night uses the default and the controller-limit alert stays off; the Configure form doesn't write the run maximum, so saving it doesn't end the wait, unless the owner types one.
   - The range, the default and the update rule are kept in one place, `core/model.py`.
-- **Status:** Shipped ≤ 0.3.0; the run maximum (D-42) built, not released.
+- **Status:** Shipped ≤ 0.3.0; the run maximum (D-42) released in 2026.12.1.
 - **Settings:** `waits.block_max_min` (minutes, from `waits.run_min`, at least 1, to 120; 15 for a new install; emptied in the form, the default); entity map `device_limit` (information only)
 - **Shows in:** trace `pass` ("set by owed / block_max / tank / window", with `block_max_min` and `controller_limit_min` in its inputs); message `night.open_dry_run`; alert `alert.controller_limit`
 - **Tests:**
@@ -42,7 +42,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When what is left for a zone is less than a minimum pass, then that zone is done for tonight.
   - Passes are whole minutes, so a minimum pass is never under 1 minute, whatever `run_min` says.
-- **Status:** Shipped ≤ 0.3.0. The 1-minute floor built, not released: before it, `run_min` below 1 could make the pass sizing loop forever.
+- **Status:** Shipped ≤ 0.3.0. The 1-minute floor released in 2026.12.1: before it, `run_min` below 1 could make the pass sizing loop forever.
 - **Settings:** `waits.run_min` 3 (not validated: a stored value below 1, 0 included, still loads and works as 1)
 - **Shows in:** trace `remainder`, `if_watered` ("the last N L is under a 3-min pass and is dropped"); message `night.drop_remainder`
 - **Tests:**
@@ -57,7 +57,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When a factor is set, then it waits the factor times the pass's minutes instead, if that is longer.
   - When the tank also needs time, then the longer wait counts, not both added.
   - The plan and the night use the same rule.
-- **Status:** Shipped 0.5.0 (minimum); 0.6.0 (factor). **Built, not released:** with blocks (F-204), this wait comes after every block instead of every pass, and the factor applies to the block's watering minutes (Q-60).
+- **Status:** Shipped 0.5.0 (minimum); 0.6.0 (factor). **Released in 2026.12.1:** with blocks (F-204), this wait comes after every block instead of every pass, and the factor applies to the block's watering minutes (Q-60).
 - **Settings:** `waits.soak_min` 30 (0–120, 0 = off); `waits.soak_factor` 0 (0–10, 0 = off)
 - **Shows in:**
   - trace `soak` ("set by the 30-min minimum" or "set by 2.5 x the 14-min pass")
@@ -128,7 +128,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `::test_without_a_measured_input_the_flag_counts_alone`
   - `::test_rain_never_cuts_a_running_pass`
 - **Note for later (the owner's request, not designed):** a rain sensor may sit inside a zone's spray. The integration could know which zone the sensor belongs to and account for what it detects per zone, telling our own water from rain; where no trustworthy sensor applies, it would use the forecast. Kept as F-229 (parked).
-- **Status:** Shipped ≤ 0.3.0; the change is decided (D-35) and built, not released. Built to the decision: Q-76 is open, so with no flag set there is still no rain wait (`rain.MEASURED_ALONE_WAITS`, one line, would make measured rain wait by itself); Q-77 as proposed: the flag counts alone when no gauge can be read. The daily total is read every minute, all day (`Inputs.sample_rain`), kept for the last hour across a settings save; its rise is compared as a rate: the largest over the trailing 15, 30 and 60 minutes (`rain.RISE_WINDOWS_MIN`), each over the minutes its readings cover, and needs 15 min of readings (`rain.RISE_MIN_SPAN_MIN`): until then, after a restart, the flag counts alone and the trace says the rain measured is not known yet. With no reading for 15 minutes (the input table's age limit) the rise is unknown too, and the trace says the total hasn't reported and must report at least every 15 minutes (`Snapshot.rain_total_silent_min`). Rises count from the running maximum: a drop to under half of it is the midnight reset; a smaller one, and its return, add nothing. Rain measured stays measured for 15 minutes (`rain.HOLD_MIN`, `NightState.rain_measured_at`). A rate at the minimum counts whatever unit it came in. The trace notes each time the flag starts being ignored. Tests: `core/test_rain.py` (the rule), `core/test_night.py::test_the_flag_with_no_rain_measured_doesnt_wait_and_the_trace_says_so`, `::test_the_flag_and_rain_measured_wait`, `::test_the_rain_minimum_is_a_setting`, `::test_rain_never_cuts_a_running_pass`; `ha/test_e2e.py::test_the_rain_flag_without_measured_rain_is_ignored`, `::test_the_rain_flag_with_rain_measured_waits`, `::test_rain_from_the_windows_start_stops_the_passes_as_soon_as_it_can_be_measured`, `::test_a_tipping_bucket_stops_the_passes_from_its_first_tip`, `::test_a_total_near_the_minimum_doesnt_flip_the_night_every_few_minutes`, `::test_a_daily_total_that_stops_reporting_isnt_read_as_no_rain`; `ha/test_dry_run.py::test_a_raining_flag_on_with_the_gauge_still_is_ignored`, `::test_a_raining_flag_with_no_gauge_to_read_counts_alone`.
+- **Status:** Shipped ≤ 0.3.0; the change is decided (D-35) and released in 2026.12.1. Built to the decision: Q-76 is open, so with no flag set there is still no rain wait (`rain.MEASURED_ALONE_WAITS`, one line, would make measured rain wait by itself); Q-77 as proposed: the flag counts alone when no gauge can be read. The daily total is read every minute, all day (`Inputs.sample_rain`), kept for the last hour across a settings save; its rise is compared as a rate: the largest over the trailing 15, 30 and 60 minutes (`rain.RISE_WINDOWS_MIN`), each over the minutes its readings cover, and needs 15 min of readings (`rain.RISE_MIN_SPAN_MIN`): until then, after a restart, the flag counts alone and the trace says the rain measured is not known yet. With no reading for 15 minutes (the input table's age limit) the rise is unknown too, and the trace says the total hasn't reported and must report at least every 15 minutes (`Snapshot.rain_total_silent_min`). Rises count from the running maximum: a drop to under half of it is the midnight reset; a smaller one, and its return, add nothing. Rain measured stays measured for 15 minutes (`rain.HOLD_MIN`, `NightState.rain_measured_at`). A rate at the minimum counts whatever unit it came in. The trace notes each time the flag starts being ignored. Tests: `core/test_rain.py` (the rule), `core/test_night.py::test_the_flag_with_no_rain_measured_doesnt_wait_and_the_trace_says_so`, `::test_the_flag_and_rain_measured_wait`, `::test_the_rain_minimum_is_a_setting`, `::test_rain_never_cuts_a_running_pass`; `ha/test_e2e.py::test_the_rain_flag_without_measured_rain_is_ignored`, `::test_the_rain_flag_with_rain_measured_waits`, `::test_rain_from_the_windows_start_stops_the_passes_as_soon_as_it_can_be_measured`, `::test_a_tipping_bucket_stops_the_passes_from_its_first_tip`, `::test_a_total_near_the_minimum_doesnt_flip_the_night_every_few_minutes`, `::test_a_daily_total_that_stops_reporting_isnt_read_as_no_rain`; `ha/test_dry_run.py::test_a_raining_flag_on_with_the_gauge_still_is_ignored`, `::test_a_raining_flag_with_no_gauge_to_read_counts_alone`.
 - **Settings:** entity map `raining`; proposed `waits.rain_min_mmh`, read with `rain_rate` and `rain_daily`.
 - **Shows in:** trace `rain`; message `wait.rain`
 - **Tests:** `core/test_night.py::test_delays`
@@ -166,8 +166,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want no pass started without knowing the controller's own limit.
 - **Rules:**
   - When the controller's per-run limit can't be read, then the night waits.
-- **Removed, not released (D-42): this wait is gone.** No controller limit is needed: passes are bounded by the integration's own run maximum (F-030), so an unset or unavailable limit changes nothing. Disagreement X-6 went with it.
-- **Status:** Shipped ≤ 0.3.0; removed, not released (D-42).
+- **Removed, released in 2026.12.1 (D-42): this wait is gone.** No controller limit is needed: passes are bounded by the integration's own run maximum (F-030), so an unset or unavailable limit changes nothing. Disagreement X-6 went with it.
+- **Status:** Shipped ≤ 0.3.0; removed, released in 2026.12.1 (D-42).
 - **Settings:** none
 - **Shows in:** nothing. The message `wait.no_limit` stays only to word nights kept from an earlier version.
 - **Tests:**
@@ -193,9 +193,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When the "valve stuck" sensor is on, then the night stops.
   - When any "daily limit reached" sensor is on, then the night stops.
   - Any valve we opened is asked to close.
-  - **Built, not released:** a pass running when the night stops for a fault ends as "End tonight" ends it: its minutes so far count in the night's summary, and in Dry run it is booked in the ledger. In Live the ledger books what the controller reports when the valve closes, as for any run (F-024). Before, a dry-run pass stopped by a fault was dropped: no pass and no ledger entry.
+  - **Released in 2026.12.1:** a pass running when the night stops for a fault ends as "End tonight" ends it: its minutes so far count in the night's summary, and in Dry run it is booked in the ledger. In Live the ledger books what the controller reports when the valve closes, as for any run (F-024). Before, a dry-run pass stopped by a fault was dropped: no pass and no ledger entry.
   - An unset input counts as fine (F-224); a set one that is unknown or unavailable counts as unreachable.
-- **Built, not released (D-42):** the owner's words: "yes, wait and resume but only like 15 minutes once".
+- **Released in 2026.12.1 (D-42):** the owner's words: "yes, wait and resume but only like 15 minutes once".
   - **Before a run,** when the controller is unreachable (online off, unknown, unavailable or missing), or its "valve stuck" or "daily limit reached" sensors can't be read (unknown, unavailable or missing): the night waits and checks again, and resumes when they are back. Only inputs that are set count.
   - **At most 15 minutes, once a night:** when they aren't back within 15 minutes, or they drop out a second time that night, the night stops, and an alert says why.
   - **During a run:** nothing can be done while the controller can't be reached; the pass is left to run its course. When it is back, the night reads the valve's state again and the valve's last run is booked as usual. **Built to Q-97's proposed answer:** that outage is the night's one; not back within 15 minutes, the night stops (our valve is asked to close; a dry run books the pass up to then).
@@ -208,7 +208,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - **The window's end comes first:** with no pass running, a night whose window has closed or that owes nothing ends as usual (`window_closed` or done), even while the controller can't be reached; a wait never carries a night past its window. A dry-run pass ending by the clock during an outage is treated the same.
   - **Live, mid-pass:** while the controller can't be reached, nothing can be sent, so the run maximum isn't enforced; only the controller's own timer closes the valve. This matters for safety only in that case, and must be settled before Live is offered (an open question for the owner: send the duration with the open, or require the controller's own limit).
   - The 15 minutes, the one outage, the 2 minutes and the 5-minute grace are `UNREACHABLE_WAIT_MIN`, `OUTAGES_PER_NIGHT`, `OUTAGE_MIN_MIN` and `START_GRACE_MIN` in `core/night.py`.
-- **Status:** Shipped ≤ 0.3.0; the controller wait (D-42) built, not released. The 5-minute offline stop is gone.
+- **Status:** Shipped ≤ 0.3.0; the controller wait (D-42) released in 2026.12.1. The 5-minute offline stop is gone.
 - **Settings:** entity map `device_online`, `valve_stuck`, `daily_cap`
 - **Shows in:** wait `unreachable` (trace `unreachable` with what was down and since when, and a `pass` step when it is back); stop `device_unreachable`; alert `alert.night_stopped` for this stop and for `valve_stuck` and `daily_cap`, until the next night begins. The stop `device_offline` is only in nights kept from earlier versions.
 - **Tests:**
@@ -220,7 +220,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want the night stopped if a valve we asked to open doesn't.
 - **Rules:**
   - When a valve hasn't reported open 2 minutes after we asked, then the night stops and it is asked to close, in case it opens late.
-- **Status:** Built, not wired. The engine does it; it applies only in Live (F-082).
+- **Status:** Built; wired with Live, released in 2026.12.2. The engine does it; it applies only in Live (F-082).
 - **Settings:** none
 - **Shows in:** trace `end`; message `stop.valve_did_not_open`. **Not in 2026.12.0 yet:** the alert too, until the next night begins, like a controller stop (F-050).
 - **Tests:**
@@ -232,7 +232,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When a pass is 2 minutes past its end and the valve is still open, then we ask it to close.
   - We keep asking while it stays open.
-- **Status:** Built, not wired (Live only)
+- **Status:** Built; wired with Live, released in 2026.12.2 (Live only)
 - **Settings:** none
 - **Shows in:** message `night.close_overdue`
 - **Tests:**
@@ -253,7 +253,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want a mode change mid-night to end that night cleanly.
 - **Rules:**
   - When the mode changes during a night (or is set to Off), then the night ends "the mode changed" and our valve is asked to close.
-  - **Leaving Live** (built, not released): the night is cut before the mode changes, while still in Live, so the Close passes the gate and the stop's safety message is sent. A Close of a valve we opened passes the gate in any mode anyway (F-210).
+  - **Leaving Live** (released in 2026.12.2): the night is cut before the mode changes, while still in Live, so the Close passes the gate and the stop's safety message is sent. A Close of a valve we opened passes the gate in any mode anyway (F-210).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none
 - **Shows in:** message `stop.mode_changed`

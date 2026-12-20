@@ -14,8 +14,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When not even a minimum pass fits, then the night stops ("no time").
   - When water is still owed at the end, then the night stops ("the window closed with water still owed").
   - Start and end fall on the same date. A window across midnight, or starting after sunrise, never waters (proposed fix: F-220).
-  - **Built, not released (F-220's daylight-saving rule, D-40):** the window's start and the new day (00:00:10) are scheduled by instant (`core/clock.py`). On the day clocks go forward, a start the clock skips moves forward by the change (00:05 on a 00:00 → 01:00 day opens at 01:05); before, that day had no night and no new day. On the day clocks go back, a start in the repeated hour comes once.
-  - **Built, not released:** a night is its date: a second start for the night already begun changes nothing (`state.begin_night`). Before, the window's start in the repeated hour fired twice and the second reset what was owed, so a zone got its water twice. The next date's start is a new night; a restart inside the window doesn't start one (nothing but the window's start begins a night).
+  - **Released in 2026.12.1 (F-220's daylight-saving rule, D-40):** the window's start and the new day (00:00:10) are scheduled by instant (`core/clock.py`). On the day clocks go forward, a start the clock skips moves forward by the change (00:05 on a 00:00 → 01:00 day opens at 01:05); before, that day had no night and no new day. On the day clocks go back, a start in the repeated hour comes once.
+  - **Released in 2026.12.1:** a night is its date: a second start for the night already begun changes nothing (`state.begin_night`). Before, the window's start in the repeated hour fired twice and the second reset what was owed, so a zone got its water twice. The next date's start is a new night; a restart inside the window doesn't start one (nothing but the window's start begins a night).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** `window.start` 00:05; `window.latest_end` 07:00; `window.before_sunrise_min` 15
 - **Shows in:** trace `window`, `end`; messages `stop.no_time`, `stop.window_closed`
@@ -50,7 +50,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-003 Missing station hours
 - **Want:** I want the count to keep going when the station drops out.
 - **Rules:**
-  - When an hour has no temperature, humidity or wind, then it uses the month's normal evaporation. Built, not released: no solar figure too (F-224); before, the hour counted as dark.
+  - When an hour has no temperature, humidity or wind, then it uses the month's normal evaporation. Released in 2026.12.1: no solar figure too (F-224); before, the hour counted as dark.
   - When an hour has no rain figure, then it counts as no rain and is marked as a gap.
   - When more than 6 of the last 24 hours used the normal, then an alert says the station is missing data.
   - When hours were missed (a restart), then they are caught up from the recorder, at most 30 days back. Older ones use the normal.
@@ -89,7 +89,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Each zone still rests on its own count, as today; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18). **Decided (D-44):** one general number with an optional per-zone override; a zone left empty follows the general number.
   - Pacing's "at most one every other night" and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
   - F-207 still applies on top: a zone cut short by the nightly limit or a shortage may water the next night whatever the setting. With 0 it has nothing to do.
-- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37, D-44) and built, not released. `waits.rest_nights` (0–14, default 1) and per zone `rest_nights` (empty: the general one), resolved by `Settings.zone_setting`, the one override mechanism (D-50). A zone resting past last night shows `resting`. Pacing asks at most one watering every rest nights + 1. F-207 isn't built, so a zone cut short has no exception yet. Tests: `core/test_planner.py::test_rest_nights`, `::test_a_zone_overrides_the_rest_nights`; `core/test_budget.py::test_pacing_asks_at_most_one_watering_per_rest_cycle`; `ha/test_e2e.py::test_rest_nights_general_and_per_zone`; in the simulator, `core/test_sim_report.py::test_rest_nights_by_zone_flow_through_the_replay_and_its_counts`.
+- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37, D-44) and released in 2026.12.1. `waits.rest_nights` (0–14, default 1) and per zone `rest_nights` (empty: the general one), resolved by `Settings.zone_setting`, the one override mechanism (D-50). A zone resting past last night shows `resting`. Pacing asks at most one watering every rest nights + 1. F-207 isn't built, so a zone cut short has no exception yet. Tests: `core/test_planner.py::test_rest_nights`, `::test_a_zone_overrides_the_rest_nights`; `core/test_budget.py::test_pacing_asks_at_most_one_watering_per_rest_cycle`; `ha/test_e2e.py::test_rest_nights_general_and_per_zone`; in the simulator, `core/test_sim_report.py::test_rest_nights_by_zone_flow_through_the_replay_and_its_counts`.
 - **Settings:** per zone `dose_min_mm` 5 (the threshold); decided: a general number, default 1, 0 = off, with an optional per-zone override (D-37, D-44); proposed names `waits.rest_nights` and per zone `rest_nights`
 - **Shows in:** trace `last_night` (proposed: with `rest_nights` and the last watered night); message `why.watered_last_night`
 - **Tests:**

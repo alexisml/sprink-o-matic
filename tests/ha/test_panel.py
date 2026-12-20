@@ -263,7 +263,8 @@ async def test_the_figures_for_an_amount_press_nothing(hass: HomeAssistant, worl
                                           blocking=True, return_response=True)
     assert call_data["amount_mm"] == 3 and told["litres"] == got["figures"]["litres"]      # the action's answer too
     for bad in ({"amount_mm": 0}, {"amount_mm": -1}, {"amount_mm": "x"}, {"amount_mm": 100.5}, {},
-                {"amount_mm": "nan"}, {"amount_mm": "inf"}):
+                {"amount_mm": "nan"}, {"amount_mm": "inf"}, {"amount_mm": 3.3},       # off the page's 0.5 mm step
+                {"amount_mm": max(z.dose_max_mm for z in world.rt.settings.zones) + 0.5}):  # past its max
         got = await user.ask(hass, type="sprink_o_matic/force_figures", when="now", **bad)
         assert got["error"]["code"] == "invalid_format", bad
 

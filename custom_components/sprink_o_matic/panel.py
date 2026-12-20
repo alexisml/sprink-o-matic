@@ -215,6 +215,9 @@ async def ws_force(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     if (rt := _runtime(hass)) is None:
         _not_loaded(connection, msg)
         return
+    if not view.amount_taken(rt.settings, msg["amount_mm"]):   # the page's own limits, not only the action's
+        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, "Not an amount Force full takes")
+        return
     table = await words.async_table(hass, _language(hass, msg))
     f, when = force_mod.Force(force_mod.Kind.FULL, msg["amount_mm"]), force_mod.When(msg["when"])
     plan = (await rt.async_force_plans({"asked": (f, when)}))["asked"]
