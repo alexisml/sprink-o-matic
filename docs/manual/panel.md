@@ -32,7 +32,7 @@ Every user of your Home Assistant may open the panel. A read-only user sees ever
 
 For administrators, the first page has one more line: **Debug**, why it decided what it decided. Its tabs:
 
-- **Tonight** and **Last night:** the night's trace, step by step: each check, its outcome (✓ passes, ✗ stops, ⏸ waits, ~ adjusts, → decides), its sentence; tap a step for its rule and numbers. Before a night begins, Tonight is the plan's trace.
+- **Tonight** and **Last night:** the night's trace, step by step: each check, its outcome (✓ passes, ✗ stops, ⏸ waits, ~ adjusts, → decides, ▶ runs, • notes, ? unknown; a plan's steps are paler), its sentence; tap a step for its rule and numbers. Before a night begins, Tonight is the plan's trace.
 - **Inputs:** every entity you set, as read now: its value and unit, how long ago it reported, and whether it is fresh, stale past its age limit, or unavailable.
 - **Gaps:** the last hour counted, the hours filled from the month's normals, the hours with no rain reading, the hours an input was missing.
 - **Runs:** every booked run, newest first, fifty at a time.

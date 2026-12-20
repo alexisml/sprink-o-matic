@@ -7,7 +7,7 @@ const TABS = ["tonight", "last_night", "inputs", "gaps", "runs", "state"];
 async function debugPage(page: any, lang: string, narrow = false) {
   const got = await open(page, lang, scene(lang, "planned"), {narrow});
   await page.getByRole("button", {name: new RegExp(words(lang)["page.debug"])}).click();
-  await expect(page.getByRole("tab").first()).toBeVisible();
+  await expect(page.locator("sprink-o-matic-debug .tab").first()).toBeVisible();
   return got;
 }
 
@@ -27,8 +27,9 @@ for (const lang of LANGUAGES) {
       const {errors} = await debugPage(page, lang, width === "phone");
       const w = words(lang);
       for (const tab of TABS) {
-        await page.getByRole("tab", {name: w[`page.debug_${tab}`]}).click();
-        await expect(page.getByRole("tab", {name: w[`page.debug_${tab}`]})).toHaveAttribute("aria-selected", "true");
+        await page.getByRole("button", {name: w[`page.debug_${tab}`], exact: true}).click();
+        await expect(page.getByRole("button", {name: w[`page.debug_${tab}`], exact: true}))
+          .toHaveAttribute("aria-pressed", "true");
         const said = await text(page);
         expect(said, tab).not.toMatch(/page\.[a-z_]+|\{[a-z_]+\}|undefined|NaN|\[object/);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -56,7 +57,7 @@ test("an input past its age limit is marked stale with the limit; one with no re
   const debug = fixture("debug");
   const w = words("en");
   await debugPage(page, "en");
-  await page.getByRole("tab", {name: w["page.debug_inputs"]}).click();
+  await page.getByRole("button", {name: w["page.debug_inputs"], exact: true}).click();
   const rows = Object.values(debug.inputs).flat() as any[];
   const stale = rows.find((x) => !x.fresh && x.max_age_min !== null);
   const gone = rows.find((x) => !x.fresh && x.max_age_min === null);
@@ -69,14 +70,33 @@ test("an input past its age limit is marked stale with the limit; one with no re
 test("the runs come a page at a time, newest first", async ({page}) => {
   const ledger = fixture("ledger");
   const {asked} = await debugPage(page, "en");
-  await page.getByRole("tab", {name: words("en")["page.debug_runs"]}).click();
+  await page.getByRole("button", {name: words("en")["page.debug_runs"], exact: true}).click();
   const runs = page.locator("sprink-o-matic-debug .runs li");
-  await expect(runs).toHaveCount(ledger.runs.length);
+  await expect(runs).toHaveCount(ledger.total);                 // fewer than a page: all of them
   await expect(runs.first()).toContainText(ledger.runs[0].when);
+  // pages of the recorded size: set the page to 5 by making the stand-in's whole ledger 2 pages of 50 + 5
+  await page.evaluate(() => { (window as any).ledgerTotal = 55; });
+  await page.getByRole("button", {name: words("en")["page.debug_refresh"]}).click();
+  await expect(runs).toHaveCount(50);
   await page.getByRole("button", {name: words("en")["page.debug_more"]}).click();
-  await expect(runs).toHaveCount(ledger.runs.length * 2);
+  await expect(runs).toHaveCount(55);
+  await expect(runs.nth(50)).toContainText("n=50");             // the next page, not the first again
+  await expect(page.getByRole("button", {name: words("en")["page.debug_more"]})).toHaveCount(0);
   const pages = (await asked()).filter((m: any) => m.type === "sprink_o_matic/ledger").map((m: any) => m.offset);
-  expect(pages).toEqual([0, ledger.runs.length]);
+  expect(pages).toEqual([0, 0, 50]);
+});
+
+test("a run booked between pages starts the runs again, so none shows twice", async ({page}) => {
+  const {asked} = await debugPage(page, "en");
+  await page.evaluate(() => { (window as any).ledgerTotal = 60; });
+  await page.getByRole("button", {name: words("en")["page.debug_refresh"]}).click();
+  await page.getByRole("button", {name: words("en")["page.debug_runs"], exact: true}).click();
+  await expect(page.locator("sprink-o-matic-debug .runs li")).toHaveCount(50);
+  await page.evaluate(() => { (window as any).ledgerTotal = 61; });          // a run booked
+  await page.getByRole("button", {name: words("en")["page.debug_more"]}).click();
+  await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/ledger")
+    .map((m: any) => m.offset)).toEqual([0, 0, 50, 0]);
+  await expect(page.locator("sprink-o-matic-debug .runs li")).toHaveCount(50);
 });
 
 test("refresh reads the debug view again; a refusal says why", async ({page}) => {
@@ -88,4 +108,26 @@ test("refresh reads the debug view again; a refusal says why", async ({page}) =>
   });
   await page.getByRole("button", {name: words("en")["page.debug_refresh"]}).click();
   await expect(page.locator("sprink-o-matic-debug .banner.error")).toContainText("Unauthorized");
+});
+
+test("an input whose entity is gone is unavailable, whatever its age limit", async ({page}) => {
+  const debug = fixture("debug");
+  const gone = {entity: "sensor.gone", state: null, unit: null, age_min: null, fresh: false, max_age_min: 15};
+  await debugPage(page, "en");
+  await page.evaluate((d) => {
+    const hass = (document.querySelector("sprink-o-matic-panel") as any).hass;
+    const ask = hass.callWS;
+    hass.callWS = async (m: any) => m.type === "sprink_o_matic/debug" ? d : ask(m);
+  }, {...debug, inputs: {...debug.inputs, humidity: [gone]}});
+  await page.getByRole("button", {name: words("en")["page.debug_refresh"]}).click();
+  await page.getByRole("button", {name: words("en")["page.debug_inputs"], exact: true}).click();
+  await expect(page.locator("sprink-o-matic-debug .reading", {hasText: "sensor.gone"}).locator(".stale"))
+    .toHaveText(words("en")["page.debug_unavailable"]);
+});
+
+test("a step says its outcome to a screen reader, not by its mark alone", async ({page}) => {
+  const debug = fixture("debug");
+  await debugPage(page, "en");
+  const first = page.locator("sprink-o-matic-debug .step summary").first();
+  await expect(first).toContainText(`${debug.tonight.trace.inputs[0].outcome}:`);
 });

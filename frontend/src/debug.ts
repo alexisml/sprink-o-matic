@@ -4,7 +4,7 @@
 // `sprink_o_matic/ledger` give them. The traces' own words are in English in every language (they are the
 // integration's working notes); the page's headings are in the user's.
 
-import {LitElement, css, html, nothing, type TemplateResult} from "lit";
+import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
 import {property, state} from "lit/decorators.js";
 
 import {say, when} from "./format";
@@ -63,6 +63,7 @@ const PAGE = 50;                              // runs a page
 /** How a step's outcome is marked: a plan's ("would_…") as the night's own, dimmed. */
 const MARKS: Record<string, string> = {
   pass: "✓", info: "•", adjust: "~", decided: "→", run: "▶", wait: "⏸", stop: "✗", fail: "✗", skip: "–",
+  block: "▶", unknown: "?",
 };
 
 export class SprinkOMaticDebug extends LitElement {
@@ -82,6 +83,14 @@ export class SprinkOMaticDebug extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     if (!this.data) void this.load();
+  }
+
+  protected updated(changed: PropertyValues): void {
+    // The phase and the headings follow the user's language; and hass may come after the element is placed.
+    const lateHass = changed.has("hass") && !this.data && !this.loading && !this.error;
+    if ((changed.has("language") && changed.get("language") !== undefined) || lateHass) {
+      void this.load();
+    }
   }
 
   private t(key: string, vars: Record<string, string | number> = {}): string {
@@ -115,7 +124,12 @@ export class SprinkOMaticDebug extends LitElement {
     try {
       const next = await this.hass.callWS<Ledger>(
         {type: "sprink_o_matic/ledger", offset: had.runs.length, limit: PAGE});
-      if (this.ledger === had) this.ledger = {...next, offset: 0, runs: [...had.runs, ...next.runs]};
+      if (this.ledger !== had) return;                  // a refresh came first
+      if (next.total !== had.total) {                   // a run was booked since: every offset moved
+        await this.load();
+        return;
+      }
+      this.ledger = {...next, offset: 0, runs: [...had.runs, ...next.runs]};
     } catch (err) {
       this.error = this.t("debug_failed", {error: (err as {message?: string})?.message ?? String(err)});
     }
@@ -129,11 +143,11 @@ export class SprinkOMaticDebug extends LitElement {
         <button class="outline" ?disabled=${this.loading} @click=${() => this.load()}>${this.t("debug_refresh")}</button>
       </div>
       ${this.error ? html`<div class="banner error" role="alert">${this.error}</div>` : nothing}
-      <div class="tabs" role="tablist">
-        ${TABS.map((t) => html`<button role="tab" aria-selected=${this.tab === t ? "true" : "false"}
+      <div class="tabs" role="group" aria-label=${this.t("debug")}>
+        ${TABS.map((t) => html`<button aria-pressed=${this.tab === t ? "true" : "false"}
             class=${this.tab === t ? "tab on" : "tab"} @click=${() => { this.tab = t; }}>${this.t(`debug_${t}`)}</button>`)}
       </div>
-      <section class="card" role="tabpanel">${d ? this.body(d) : html`<p class="quiet">…</p>`}</section>`;
+      <section class="card">${d ? this.body(d) : html`<p class="quiet">…</p>`}</section>`;
   }
 
   private body(d: Debug): TemplateResult {
@@ -175,6 +189,7 @@ export class SprinkOMaticDebug extends LitElement {
       return html`<li class=${`step ${outcome}${would ? " would" : ""}`}>
         <details>
           <summary><span class="mark" aria-hidden="true">${MARKS[outcome] ?? "•"}</span>
+            <span class="sr">${s.outcome}:</span>
             <span class="check">${s.check}</span><span class="text">${s.text || s.outcome}</span>
             ${s.at ? html`<span class="quiet small at">${s.at.slice(11, 16)}</span>` : nothing}</summary>
           <dl>
@@ -199,7 +214,7 @@ export class SprinkOMaticDebug extends LitElement {
             <span>${r.state ?? "—"}${r.unit ? ` ${r.unit}` : ""}</span>
             <span class="quiet">${r.age_min === null ? "" : this.t("debug_age", {minutes: Math.round(r.age_min)})}</span>
             <span class=${r.fresh ? "ok" : "stale"}>${r.fresh ? this.t("debug_fresh")
-              : r.max_age_min === null ? this.t("debug_unavailable")      // no reading, or none it can use
+              : r.state === null || r.max_age_min === null ? this.t("debug_unavailable")   // gone, or unusable
               : this.t("debug_stale", {limit: r.max_age_min})}</span></div>`)
           : html`<span class="quiet" role="cell">${this.t("debug_unset")}</span>`}
       </div>`)}</div>`;
@@ -280,6 +295,7 @@ export class SprinkOMaticDebug extends LitElement {
       .step summary { flex-wrap: wrap; }
     }
     .runs li { padding: 4px 0; border-top: 1px solid var(--divider-color, #e0e0e0); font-size: 12px; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .raw { font-size: 12px; white-space: pre-wrap; margin: 0; max-height: 70vh; overflow: auto; }
   `;
 }

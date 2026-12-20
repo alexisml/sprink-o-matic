@@ -45,6 +45,7 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
   await page.evaluate(({lang, view, words, narrow, figures, debug, ledger}) => {
     const w = window as any;
     w.calls = [];
+    w.ledgerTotal = ledger.total;
     w.asked = [];
     w.push = (v: any) => w.listener?.(v);
     const listeners: Record<string, Array<() => void>> = {};
@@ -69,8 +70,10 @@ export async function open(page: Page, lang: string, view: any, opts: {narrow?: 
         if (msg.type === "sprink_o_matic/words") return words;
         if (msg.type === "sprink_o_matic/debug") return debug;
         if (msg.type === "sprink_o_matic/ledger") {            // the recorded page, offset as asked
-          return {...ledger, offset: msg.offset, runs: ledger.runs.slice(0, Math.max(0, Math.min(msg.limit,
-                    ledger.total - msg.offset)))};
+          // the recorded runs stand for the whole ledger: run i is recorded run i % n, numbered so pages differ
+          const count = Math.max(0, Math.min(msg.limit, w.ledgerTotal - msg.offset));
+          return {total: w.ledgerTotal, offset: msg.offset, runs: Array.from({length: count}, (_, k) =>
+            ({...ledger.runs[(msg.offset + k) % ledger.runs.length], n: msg.offset + k}))};
         }
         if (msg.type === "sprink_o_matic/force_figures") {        // as the backend: the press carries the amount
           const press = {...figures.press, call: {...figures.press.call,
