@@ -113,11 +113,36 @@ def test_rounding_never_passes_the_limit_the_money_or_a_need(room):
     assert all(g.litres <= p.most_l + 1e-6 for p in (lawn(12), verge(8)) if (g := s.given[p.zone]))
 
 
-def test_weight_must_be_above_zero():
-    assert split([lawn(12, 0), verge(8)], 1000).given.keys() == {"verge"}
+def test_a_weight_of_zero_still_stays_inside_what_there_is():
+    s = split([lawn(12, 0), verge(8)], 1000)          # the form refuses it; a stored one is next to nothing
+    assert s.litres <= 1000 + 1e-6 and s.given["verge"].bound == "need"
 
 
-def test_more_room_never_gives_a_zone_less():
+def test_rounding_never_leaves_a_part_under_its_minimum_dose():
+    s = split([lawn(12), verge(12)], 701)               # Lawn's floor would leave it under 5 mm
+    for p in (lawn(12), verge(12)):
+        g = s.given[p.zone]
+        assert g.bound == "dropped" or g.litres >= p.min_dose_mm * p.area_m2 - 1e-6
+    assert s.litres <= 701 + 1e-6
+
+
+def test_the_last_zone_rounded_under_its_dose_still_takes_what_there_is():
+    s = split([lawn(12)], 500)                          # 5 mm = 12.5 min: 12 min, a thin night
+    assert s.given["lawn"].minutes == 12 and s.given["lawn"].bound == "level"
+
+
+def test_a_thin_part_is_at_least_one_whole_shortest_pass():
+    s = allot.split([lawn(12), verge(12)], 250, 2.5)    # a pass of 2.5 min is 3 whole minutes
+    assert all(g.bound == "dropped" or g.minutes >= 3 for g in s.given.values())
+
+
+def test_a_dropped_zone_keeps_the_part_it_was_offered():
+    s = split([lawn(12), verge(8)], 1080)
+    assert s.given["verge"].bound == "dropped" and s.given["verge"].offered_l > 0
+
+
+def test_the_level_never_gives_a_zone_less_with_more_room():
+    """The level alone (before the drops and the rounding, which can take a part away)."""
     parts = [lawn(14, 2), verge(11, 1)]
     before = {"lawn": 0.0, "verge": 0.0}
     for room in range(0, 1500, 25):
@@ -178,6 +203,28 @@ def test_a_joining_zone_too_small_to_count_drops_out(settings):
     t = money_left(settings, {"lawn": 12.0, "verge": 6.0}, 3200)        # the lawn's 3000 L and 200 to spare
     v, _, _ = planner.decide(settings, t, {})
     assert v["verge"].why is Why.TOO_SMALL and v["lawn"].why is Why.WATER
+    assert v["verge"].text.params["litres"] == f"{v['verge'].part.offered_l:.0f}" != "0"
+
+
+def test_joining_is_off_under_pacing(settings):
+    s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=Spread.PACING))
+    v, _, _ = decide(s, {"lawn": 9.0, "verge": 5.6})
+    assert not v["verge"].joined and v["verge"].why is not Why.WATER
+
+
+def test_a_joined_zone_doesnt_water_alone(settings):
+    s = settings.with_zone("verge", weight=50)          # verge takes most of a short night, lawn drops out
+    t = money_left(s, {"lawn": 9.0, "verge": 6.5}, 2100)
+    v, _, _ = planner.decide(s, t, {})
+    assert v["lawn"].why is Why.TOO_SMALL
+    assert v["verge"].why is Why.NOT_DUE and not v["verge"].joined and v["verge"].litres == 0
+
+
+def test_a_weight_of_zero_never_passes_the_absolute_maximum(settings):
+    s = dataclasses.replace(settings.with_zone("verge", weight=0),
+                            night=dataclasses.replace(settings.night, max_l=3000))
+    v, _, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
+    assert sum(x.litres for x in v.values() if x.owes) <= 3000
 
 
 def test_tonights_limit_splits_a_short_night(settings):

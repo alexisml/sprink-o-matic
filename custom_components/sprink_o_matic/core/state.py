@@ -152,10 +152,11 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
         if last is not None and h.start <= last:
             continue
         e = _et0(settings, h, tz)
+        measured = e is not None
         if e is None:
             e = et0.normal_hour(settings.budget.et0_normal, h.start.astimezone(tz).month)
             filled.append(h.start)
-        if h.t_c is not None:
+        if measured and h.t_c is not None:          # only measured hours scale Hargreaves (F-200)
             local = h.start.astimezone(tz).date()
             d = days.setdefault(local, [local, 0.0, h.t_c, h.t_c, 0])
             d[1], d[2], d[3], d[4] = d[1] + e, max(d[2], h.t_c), min(d[3], h.t_c), d[4] + 1

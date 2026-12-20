@@ -130,6 +130,11 @@ def test_the_whole_state_round_trips_through_json(settings):
     from sprink_o_matic.core.messages import Message
     s = S.remember_night(s, N.Summary(NOW.date(), {"lawn": "water"}, {"verge": Message("why.paused")},
                                       {"lawn": 350.0}, {}, {"wind": 3}, "cut", True, True))
+    s = dataclasses.replace(                       # design E's own fields (F-200, F-207)
+        s, station_days=((NOW.date(), 5.5, 31.0, 18.0, 22),),
+        memory={**s.memory, "lawn": dataclasses.replace(s.memory.get("lawn", S.ZoneMemory()), cut=NOW.date())},
+        night=dataclasses.replace(s.night, limit={"limit_l": 4500, "limit_min": 180, "room_by": "budget",
+                                                  "reached_max": False}))
     data = json.loads(json.dumps(codec.dump(s)))
     assert codec.load(S.State, data, strict=False) == s
 

@@ -390,7 +390,7 @@ class Runtime:
                 f"night_max_{warn.kind}", ir.IssueSeverity.WARNING,
                 {"max_l": f"{warn.max_l:.0f}", "than_l": f"{warn.than_l:.0f}"})
         lim = self.state.night.limit
-        if lim.get("reached_max") and self.state.night.night is not None:
+        if lim.get("reached_max") and self.state.night.night is not None and self.state.mode is not Mode.OFF:
             out[f"{self.entry_id}_night_max_reached_{self.state.night.night.isoformat()}"] = (
                 "night_max_reached", ir.IssueSeverity.ERROR,
                 {"max_l": f"{lim.get('absolute_l') or 0:.0f}", "night": self.state.night.night.isoformat()})
@@ -398,8 +398,8 @@ class Runtime:
 
     @callback
     def _store_night_max(self) -> None:
-        """The absolute maximum per night is mandatory (D-58): an install without one (new, or updated to it)
-        gets its default stored once, as a number, never recalculated."""
+        """The absolute maximum per night is mandatory (D-58): an entry without one gets its default stored
+        once, as a number, never recalculated. That is how a new entry gets it; no update case (D-59)."""
         if self.settings.night.max_l is not None:
             return
         entry = self.hass.config_entries.async_get_entry(self.entry_id)

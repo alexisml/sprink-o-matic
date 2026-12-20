@@ -5,7 +5,7 @@ from __future__ import annotations
 from . import guard, rain
 from . import state as S
 from .messages import Message
-from .model import Settings
+from .model import Mode, Settings
 from .night import Stop
 from .state import State
 
@@ -53,7 +53,8 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
         return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
     if stopped == Stop.NO_SUN_TIMES:              # F-220, Q-23: until the next night begins
         return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
-    if state.night.limit.get("reached_max"):      # D-58: a wrong setting or a bug; until the next night begins
+    # D-58: a wrong setting or a bug; until the next night begins
+    if state.night.limit.get("reached_max") and state.mode is not Mode.OFF:
         return Message("alert.night_max_reached", {"max_l": f"{state.night.limit.get('absolute_l') or 0:.0f}"})
     if not state.rain_known:
         return Message("alert.rain_unknown", {"input": names.get("rain") or Message("alert.no_rain_input")})

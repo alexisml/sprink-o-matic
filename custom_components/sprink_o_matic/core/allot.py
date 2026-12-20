@@ -18,9 +18,11 @@ Pure: no clock, no settings; the planner hands it the zones and the room.
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 from dataclasses import dataclass, field
 
+MIN_WEIGHT = 1e-6          # what a weight of 0 or less counts as
 EPS = 1e-9
 
 
@@ -57,6 +59,7 @@ class Given:
     mm: float
     left_mm: float              # its dryness after it: d − mm
     bound: str                  # 'need' | 'zone_max' | 'level' | 'dropped'
+    offered_l: float = 0.0      # a dropped zone: the part it was offered before it dropped out
 
     @property
     def cut(self) -> bool:
@@ -102,11 +105,15 @@ def find_level(parts: list[Part], room_l: float) -> float:
 def split(parts: list[Part], room_l: float, shortest_min: float) -> Split:
     """Tonight's parts for `parts` (in the settings' order) within `room_l` litres. `shortest_min`: the
     shortest pass, whole minutes (model.shortest_pass)."""
-    parts = [p for p in parts if p.area_m2 > 0 and p.lpm > 0 and p.weight > 0]
+    # a weight of 0 or less (the form refuses it; stored settings may hold one) counts as next to nothing,
+    # so the zone still stays inside what there is
+    parts = [p if p.weight > 0 else dataclasses.replace(p, weight=MIN_WEIGHT)
+             for p in parts if p.area_m2 > 0 and p.lpm > 0]
+    shortest = math.ceil(shortest_min - EPS)          # a run is whole minutes (blocks.lay drops a shorter one)
     room_l = max(room_l, 0.0)
     if sum(p.most_l for p in parts) <= room_l + EPS:
         return Split(room_l, True, None, given={p.zone: _given(p, p.most_l, None) for p in parts})
-    active, dropped, thin = list(parts), [], False
+    active, dropped, thin = list(parts), {}, False
     while True:
         level = find_level(active, room_l)
         got = {p.zone: _at(p, level) for p in active}
@@ -115,30 +122,52 @@ def split(parts: list[Part], room_l: float, shortest_min: float) -> Split:
             out = min(under, key=lambda p: (got[p.zone] / p.area_m2, -active.index(p)))
         elif under:
             thin = True
-            small = [p for p in active if got[p.zone] < shortest_min * p.lpm - EPS]
+            small = [p for p in active if got[p.zone] < shortest * p.lpm - EPS]
             if not small:
                 break
             out = min(small, key=lambda p: (got[p.zone] / p.area_m2, -active.index(p)))
         else:
             break
         active.remove(out)
-        dropped.append(out.zone)
+        dropped[out.zone] = got[out.zone]
         if not active:
             level = None
             break
-    given = _round(active, {p.zone: _at(p, level) for p in active} if active else {}, room_l, shortest_min)
-    for z in dropped:
+    given, late = _round(active, {p.zone: _at(p, level) for p in active} if active else {}, room_l,
+                         shortest, thin)
+    dropped |= late
+    for z, offered in dropped.items():
         p = next(x for x in parts if x.zone == z)
-        given[z] = Given(z, 0.0, 0, 0.0, p.dryness_mm, "dropped")
+        given[z] = Given(z, 0.0, 0, 0.0, p.dryness_mm, "dropped", offered)
     order = [p.zone for p in parts]
-    return Split(room_l, False, level, thin, {z: given[z] for z in order if z in given}, tuple(dropped))
+    return Split(room_l, False, level, thin, {z: given[z] for z in order if z in given},
+                 tuple(z for z in order if z in dropped))
 
 
-def _round(active: list[Part], litres: dict[str, float], room_l: float, shortest_min: float
-           ) -> dict[str, Given]:
-    """Whole minutes: each part rounded down, then the spare minutes one at a time to the weighted driest."""
+def _round(active: list[Part], litres: dict[str, float], room_l: float, shortest: int, thin: bool
+           ) -> tuple[dict[str, Given], dict[str, float]]:
+    """Whole minutes: each part rounded down; a part rounding took under its least (its minimum dose, or one
+    shortest pass on a thin night) gets that least back if it fits, else drops out; then the spare minutes
+    go one at a time to the weighted driest. Returns the parts and the zones dropped here (with their part)."""
     minutes = {p.zone: math.floor(litres[p.zone] / p.lpm + EPS) for p in active}
     used = sum(minutes[p.zone] * p.lpm for p in active)
+    fails = []
+    for p in sorted(active, key=lambda p: (-p.weight * p.dryness_mm, active.index(p))):
+        least = shortest if thin else math.ceil(p.min_dose_mm * p.area_m2 / p.lpm - EPS)
+        if minutes[p.zone] >= least:
+            continue
+        more = (least - minutes[p.zone]) * p.lpm
+        if used + more <= room_l + EPS and least * p.lpm <= p.most_l + EPS:
+            minutes[p.zone], used = least, used + more
+        else:
+            fails.append(p)
+    if fails and not thin and len(fails) == len(active):      # every part now under its dose: the thin rule
+        fails = [p for p in fails if minutes[p.zone] < shortest]
+    late: dict[str, float] = {}
+    for p in fails:
+        late[p.zone] = litres[p.zone]
+        used -= minutes.pop(p.zone) * p.lpm
+    active = [p for p in active if p.zone in minutes]
     while True:
         fits = [p for p in active
                 if used + p.lpm <= room_l + EPS and (minutes[p.zone] + 1) * p.lpm <= p.most_l + EPS]
@@ -153,7 +182,7 @@ def _round(active: list[Part], litres: dict[str, float], room_l: float, shortest
         litres_ = minutes[p.zone] * p.lpm
         full = p.most_l - litres_ < p.lpm - EPS          # not a whole minute short of its most: it has it
         out[p.zone] = _given(p, litres_, minutes[p.zone], None if full else "level")
-    return out
+    return out, late
 
 
 def _given(p: Part, litres: float, minutes: int | None, bound: str | None = None) -> Given:

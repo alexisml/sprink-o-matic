@@ -175,7 +175,7 @@ class Verdict:
         elif self.why is Why.UNDER_MINIMUM:
             p = {"deficit": mm(self.deficit), "minimum": mm(self.threshold)}
         elif self.why is Why.TOO_SMALL:
-            p = {"litres": f"{self.litres:.0f}"}
+            p = {"litres": f"{self.part.offered_l if self.part else 0.0:.0f}"}
         return Message(f"why.{self.why}", p)
 
 
@@ -208,19 +208,31 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
         else:
             v = _zone(settings, z, d, t, mem, yesterday, allowance, yolo, joint)
         verdicts[z.key] = v
-    if t.force is None and any(v.owes for v in verdicts.values()) and settings.night.join_pct < 100:
+    # joining (F-203); not under pacing, whose raised marks would stop a joining zone anyway (writer's default)
+    if (t.force is None and any(v.owes for v in verdicts.values()) and settings.night.join_pct < 100
+            and settings.budget.spread is not Spread.PACING):
         for z in settings.zones:
             v, d = verdicts[z.key], t.deficits.get(z.key)
             if v.why is Why.NOT_DUE and d is not None and d >= settings.night.join_pct / 100 * z.due_mm - 1e-9:
                 verdicts[z.key] = _zone(settings, z, d, t, memory.get(z.key, ZoneMemory()), yesterday, allowance,
                                         yolo, joint, join=True)
     verdicts = _split(settings, t, verdicts)
+    if not any(v.owes and not v.joined for v in verdicts.values()):   # no due zone left: nobody joins
+        verdicts = {k: _unjoined(v) if v.joined else v for k, v in verdicts.items()}
     for z in settings.zones:
         mem, v = memory.get(z.key, ZoneMemory()), verdicts[z.key]
         holds = mem.forecast_holds + 1 if v.why is Why.RAIN_FORECAST else 0
         cut = (t.night if v.cut else None) if v.owes else mem.cut
         new_memory[z.key] = dataclasses.replace(mem, forecast_holds=holds, cut=cut)
     return verdicts, new_memory, _advice(settings, t, verdicts)
+
+
+def _unjoined(v: Verdict) -> Verdict:
+    """A zone that joined a night every due zone then dropped out of: not due after all (F-203)."""
+    return dataclasses.replace(v, why=Why.NOT_DUE, joined=False, litres=0.0, part=None, sized_by="", extra_l=0.0,
+                               trace=v.trace + (step("join", "stop", "a zone joins only a night a due zone "
+                                                     "waters (F-203)", str(Why.NOT_DUE),
+                                                     text="every due zone dropped out: it doesn't join"),))
 
 
 def night_limit(settings: Settings, t: Tonight) -> limit_mod.Limit:
@@ -239,7 +251,8 @@ def _split(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> dict
     forced = t.force is not None
     money_l = math.inf if forced or t.care is Care.YOLO else max(t.money.allowance_l, 0.0)
     absolute = settings.night_max_l
-    room, by = min((lim.limit_l, "budget"), (money_l, "money"), (absolute, "absolute_max"), key=lambda x: x[0])
+    # on a tie the absolute maximum is named: reaching it is what must be seen (D-58)
+    room, by = min((absolute, "absolute_max"), (lim.limit_l, "budget"), (money_l, "money"), key=lambda x: x[0])
     if math.isinf(room):
         by = "none"
     owing = [z for z in settings.zones if verdicts[z.key].owes and usable(t.flows.get(z.key)) and z.area_m2 > 0]
@@ -256,6 +269,8 @@ def _split(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> dict
     out = {}
     for k, v in verdicts.items():
         g = sp.given.get(k)
+        if g is None and any(z.key == k for z in owing):        # never outside what there is (cannot happen)
+            g = allot.Given(k, 0.0, 0, 0.0, v.deficit or 0.0, "dropped")
         if g is None:
             out[k] = dataclasses.replace(v, night=night)
             continue
