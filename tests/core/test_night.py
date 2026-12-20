@@ -966,3 +966,18 @@ def test_a_pause_entity_closing_the_valve_itself_is_not_early(settings):
     state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, device=Paused(), minutes=8,
                    pause_on=lambda i: i >= 6)
     assert state.ended_early == ()
+
+
+def test_a_valve_unread_just_after_a_restart_is_not_an_early_close(settings):
+    """In the first minutes after Home Assistant starts, a valve may not be read yet: missing from the open
+    valves then is not the controller ending the run early."""
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, minutes=3)
+    assert state.watering is not None and state.watering.seen_open
+    later = START + 3 * MIN
+    snap = Snapshot(now=later, tank_available_l=5000.0, open_valves=frozenset(), wind_mean_kmh=3.0, gust_kmh=8.0,
+                    started_at=later - MIN)
+    after, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
+    assert after.ended_early == ()
+    snap = dataclasses.replace(snap, started_at=None)
+    after, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
+    assert after.ended_early == (("lawn", 3.0, 14),)        # long after a start: early
