@@ -133,8 +133,8 @@ def split(parts: list[Part], room_l: float, shortest_min: float) -> Split:
         if not active:
             level = None
             break
-    given, late = _round(active, {p.zone: _at(p, level) for p in active} if active else {}, room_l,
-                         shortest, thin)
+    given, late, thin = _round(active, {p.zone: _at(p, level) for p in active} if active else {}, room_l,
+                               shortest, thin)
     dropped |= late
     for z, offered in dropped.items():
         p = next(x for x in parts if x.zone == z)
@@ -145,29 +145,36 @@ def split(parts: list[Part], room_l: float, shortest_min: float) -> Split:
 
 
 def _round(active: list[Part], litres: dict[str, float], room_l: float, shortest: int, thin: bool
-           ) -> tuple[dict[str, Given], dict[str, float]]:
-    """Whole minutes: each part rounded down; a part rounding took under its least (its minimum dose, or one
-    shortest pass on a thin night) gets that least back if it fits, else drops out; then the spare minutes
-    go one at a time to the weighted driest. Returns the parts and the zones dropped here (with their part)."""
+           ) -> tuple[dict[str, Given], dict[str, float], bool]:
+    """Whole minutes: each part rounded down; a part rounding took under its least (its minimum dose and one
+    shortest pass; on a thin night one shortest pass) gets that least back if it fits. When some can't, the
+    smallest of them drops out and the others try again; when none can, the thin rule applies. Then the spare
+    minutes go one at a time to the weighted driest. Returns the parts, the zones dropped here (with their
+    part) and whether the night ended thin."""
+    active = list(active)
     minutes = {p.zone: math.floor(litres[p.zone] / p.lpm + EPS) for p in active}
     used = sum(minutes[p.zone] * p.lpm for p in active)
-    fails = []
-    for p in sorted(active, key=lambda p: (-p.weight * p.dryness_mm, active.index(p))):
-        least = shortest if thin else math.ceil(p.min_dose_mm * p.area_m2 / p.lpm - EPS)
-        if minutes[p.zone] >= least:
-            continue
-        more = (least - minutes[p.zone]) * p.lpm
-        if used + more <= room_l + EPS and least * p.lpm <= p.most_l + EPS:
-            minutes[p.zone], used = least, used + more
-        else:
-            fails.append(p)
-    if fails and not thin and len(fails) == len(active):      # every part now under its dose: the thin rule
-        fails = [p for p in fails if minutes[p.zone] < shortest]
     late: dict[str, float] = {}
-    for p in fails:
-        late[p.zone] = litres[p.zone]
-        used -= minutes.pop(p.zone) * p.lpm
-    active = [p for p in active if p.zone in minutes]
+    while active:
+        fails = []
+        for p in sorted(active, key=lambda p: (-p.weight * p.dryness_mm, active.index(p))):
+            least = shortest if thin else max(shortest, math.ceil(p.min_dose_mm * p.area_m2 / p.lpm - EPS))
+            if minutes[p.zone] >= least:
+                continue
+            more = (least - minutes[p.zone]) * p.lpm
+            if used + more <= room_l + EPS and least * p.lpm <= p.most_l + EPS:
+                minutes[p.zone], used = least, used + more
+            else:
+                fails.append(p)
+        if not fails:
+            break
+        if not thin and len(fails) == len(active):        # every part under its dose: the thin rule
+            thin = True
+            continue
+        out = min(fails, key=lambda p: (minutes[p.zone] * p.lpm / p.area_m2, -active.index(p)))
+        late[out.zone] = litres[out.zone]
+        used -= minutes.pop(out.zone) * out.lpm
+        active.remove(out)
     while True:
         fits = [p for p in active
                 if used + p.lpm <= room_l + EPS and (minutes[p.zone] + 1) * p.lpm <= p.most_l + EPS]
@@ -182,7 +189,7 @@ def _round(active: list[Part], litres: dict[str, float], room_l: float, shortest
         litres_ = minutes[p.zone] * p.lpm
         full = p.most_l - litres_ < p.lpm - EPS          # not a whole minute short of its most: it has it
         out[p.zone] = _given(p, litres_, minutes[p.zone], None if full else "level")
-    return out, late
+    return out, late, thin
 
 
 def _given(p: Part, litres: float, minutes: int | None, bound: str | None = None) -> Given:

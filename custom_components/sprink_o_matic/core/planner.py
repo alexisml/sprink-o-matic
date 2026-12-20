@@ -216,9 +216,11 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
             if v.why is Why.NOT_DUE and d is not None and d >= settings.night.join_pct / 100 * z.due_mm - 1e-9:
                 verdicts[z.key] = _zone(settings, z, d, t, memory.get(z.key, ZoneMemory()), yesterday, allowance,
                                         yolo, joint, join=True)
-    verdicts = _split(settings, t, verdicts)
-    if not any(v.owes and not v.joined for v in verdicts.values()):   # no due zone left: nobody joins
-        verdicts = {k: _unjoined(v) if v.joined else v for k, v in verdicts.items()}
+    split = _split(settings, t, verdicts)
+    if any(v.joined for v in split.values()) and not any(v.owes and not v.joined for v in split.values()):
+        # every due zone dropped out: nobody joins, and the due zones are split again on their own (F-203)
+        split = _split(settings, t, {k: _unjoined(v) if v.joined else v for k, v in verdicts.items()})
+    verdicts = split
     for z in settings.zones:
         mem, v = memory.get(z.key, ZoneMemory()), verdicts[z.key]
         holds = mem.forecast_holds + 1 if v.why is Why.RAIN_FORECAST else 0
@@ -229,10 +231,10 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
 
 def _unjoined(v: Verdict) -> Verdict:
     """A zone that joined a night every due zone then dropped out of: not due after all (F-203)."""
-    return dataclasses.replace(v, why=Why.NOT_DUE, joined=False, litres=0.0, part=None, sized_by="", extra_l=0.0,
+    return dataclasses.replace(v, why=Why.NOT_DUE, joined=False, sized_by="", extra_l=0.0,
                                trace=v.trace + (step("join", "stop", "a zone joins only a night a due zone "
                                                      "waters (F-203)", str(Why.NOT_DUE),
-                                                     text="every due zone dropped out: it doesn't join"),))
+                                                     text="every due zone would drop out with it: it doesn't join"),))
 
 
 def night_limit(settings: Settings, t: Tonight) -> limit_mod.Limit:

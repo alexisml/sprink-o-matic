@@ -212,7 +212,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - In long dry spells where the budget covers well under the need, both zones are due almost every night, so joining rarely applies.
   - How the watering nights left are counted (Q-47) changed the results more than the threshold did.
 - **Writer's defaults:** a nearly-due zone alone never waters: it joins only a night some zone owes; and when every due zone then drops out of the split, the joined zones don't water either. Under `budget.spread = pacing` nobody joins: pacing's raised marks would stop a joining zone anyway.
-- **Tests:** `core/test_allot.py::test_a_zone_at_the_join_threshold_joins`, `::test_a_nearly_due_zone_alone_doesnt_water`, `::test_a_joined_zone_doesnt_water_alone`, `::test_joining_is_off_under_pacing`, `::test_a_zone_under_the_threshold_stays_out`, `::test_join_100_turns_joining_off`, `::test_a_joining_zone_too_small_to_count_drops_out`.
+- **Tests:** `core/test_allot.py::test_a_zone_at_the_join_threshold_joins`, `::test_a_nearly_due_zone_alone_doesnt_water`, `::test_a_heavy_joiner_never_cancels_the_due_zones_night`, `::test_joining_is_off_under_pacing`, `::test_a_zone_under_the_threshold_stays_out`, `::test_join_100_turns_joining_off`, `::test_a_joining_zone_too_small_to_count_drops_out`.
 
 ### F-206 Minimum part (decided, D-58)
 - **Status:** Built, not released (design E, 2026-12-20).

@@ -136,6 +136,17 @@ def test_a_thin_part_is_at_least_one_whole_shortest_pass():
     assert all(g.bound == "dropped" or g.minutes >= 3 for g in s.given.values())
 
 
+def test_a_part_with_no_minimum_dose_is_still_one_whole_pass():
+    p = Part("z2", 8, 8, 40, 18, 1.0, 0.0)              # 18 L/min: 1 min is 18 L, under a 2-minute pass
+    s = allot.split([lawn(12), p], 1018, 1.58)
+    assert s.given["z2"].bound == "dropped" or s.given["z2"].minutes >= 2
+
+
+def test_rounding_under_the_last_dose_says_the_night_is_thin():
+    s = split([Part("lawn", 20, 20, 100, 16.67, 1.0, 5.0)], 490)   # 5 mm needs 30 min; 29 fit
+    assert s.thin and s.given["lawn"].minutes == 29
+
+
 def test_a_dropped_zone_keeps_the_part_it_was_offered():
     s = split([lawn(12), verge(8)], 1080)
     assert s.given["verge"].bound == "dropped" and s.given["verge"].offered_l > 0
@@ -212,12 +223,13 @@ def test_joining_is_off_under_pacing(settings):
     assert not v["verge"].joined and v["verge"].why is not Why.WATER
 
 
-def test_a_joined_zone_doesnt_water_alone(settings):
-    s = settings.with_zone("verge", weight=50)          # verge takes most of a short night, lawn drops out
-    t = money_left(s, {"lawn": 9.0, "verge": 6.5}, 2100)
+def test_a_heavy_joiner_never_cancels_the_due_zones_night(settings):
+    s = settings.with_zone("verge", weight=50)
+    t = money_left(s, {"lawn": 9.0, "verge": 6.5}, 2100)       # with verge, lawn's part drops under 5 mm
     v, _, _ = planner.decide(s, t, {})
-    assert v["lawn"].why is Why.TOO_SMALL
-    assert v["verge"].why is Why.NOT_DUE and not v["verge"].joined and v["verge"].litres == 0
+    assert v["lawn"].why is Why.WATER and v["lawn"].litres > 0
+    assert v["verge"].why is Why.NOT_DUE and not v["verge"].joined
+    assert "verge" not in v["lawn"].night.split.given and v["verge"].trace[-1].check == "join"
 
 
 def test_a_weight_of_zero_never_passes_the_absolute_maximum(settings):
