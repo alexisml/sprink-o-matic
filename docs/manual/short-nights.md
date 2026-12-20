@@ -11,7 +11,6 @@ A night is **short** when the zones together need more than the night can give. 
 - tonight's limit, which is worked out from the money left this month ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28));
 - the money left;
 - the absolute maximum per night, and a zone's own maximum when set;
-- your controller's daily limits (not counted yet);
 - the time in the window, and the water in the tank (these are still checked pass by pass, during the night).
 
 Only then does the split below decide who gets what.
