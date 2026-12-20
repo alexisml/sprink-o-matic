@@ -22,7 +22,7 @@ A longer run maximum gives longer, fewer passes; a shorter one gives shorter, mo
 Some controllers also cap the minutes per zone per day, or in total. Sprink-O-Matic doesn't know those numbers. It only knows when one is reached, through the **"Daily limits reached"** binary sensors (you can list several).
 
 - **When any of them turns on, the night stops**: "the controller's daily limit was reached" ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)).
-- **In a dry run they never turn on**, because no valve really opens. A dry run can therefore show more minutes in a day than the controller would allow. Compare the last night's minutes per zone (the Last night sensor's `zones` attribute) with your controller's daily limits. A proposal to count them on paper is [F-219](../features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-dropped-d-60).
+- **In a dry run they never turn on**, because no valve really opens. A dry run can therefore show more minutes in a day than the controller would allow. Compare the last night's minutes per zone (the Last night sensor's `zones` attribute) with your controller's daily limits. Counting them on paper was dropped ([F-219](../features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan-dropped-d-60)): the controller's limits are out of the integration's scope. Set the integration's own absolute maximum per night at or below them.
 - Many controllers reset their daily count at midnight. The default window starts after midnight, so a whole night falls in one controller day.
 
 ## Online and stuck valves

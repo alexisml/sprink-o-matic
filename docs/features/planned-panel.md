@@ -130,7 +130,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 └──────────────────────────────────────────────────────┘
 ```
 
-- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221).
+- **Groups:** the same as F-226's menu: site, zones, inputs, budget (tariff, ceilings, `budget.spread`, care), window (F-220), blocks and waits (block maximum, gap, soak, wind, rain minimum, rest nights), supply and tank (F-227), probes (trust and each probe's two reference points, F-221), soil and sprinkler type (F-235).
 - **Per-zone overrides (D-50):** each zone's card has an "Overrides" part, empty by default, for the settings that may differ by zone: rest nights, probe trust, the wind limits. Empty means the general value, which is shown greyed beside it.
 - **Each field:** its unit and range, its default, its help text, and whether it is required. Inputs also show their entity's current value, its age, and the fallback in use when it is missing or stale (F-223, F-224).
 - **Before saving:** what tonight's plan would be with the new values beside the current one, from the same planner the sensors use, run on the candidate settings without saving them.

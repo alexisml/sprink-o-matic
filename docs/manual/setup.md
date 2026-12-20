@@ -186,7 +186,7 @@ Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you 
 
 - **With a float valve:** set both `float_band_l` and `fill_lpm`. A new install then starts with the tank full, and the refill is assumed from then on.
 - **Without them,** the tank only becomes full when you press the **Tank full** button, and it never refills by itself. Until you press it, the tank counts as empty, and a night only waits ("tank refilling"). Press it after every refill.
-- **No tank at all** (watering straight from the mains): the integration has no "no tank" setting. A very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup. A supply setting, tank or unlimited, is proposed ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60)). Don't leave `capacity_l` empty (`null`): the integration then fails once the tank is counted full.
+- **No tank at all** (watering straight from the mains): the integration has no "no tank" setting. A very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup. A supply setting is decided, not built: unlimited by default, or a tank ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60)). Don't leave `capacity_l` empty (`null`): the integration then fails once the tank is counted full.
 
 ### `waits`: when the night waits
 
