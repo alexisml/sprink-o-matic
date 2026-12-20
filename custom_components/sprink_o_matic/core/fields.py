@@ -570,6 +570,8 @@ def number_zones(data: dict, known: set[str] | None, used: int) -> tuple[dict, i
     already there (`known`) is refused (a key change: to rename, remove the zone and add it again). With no
     zones there yet (`known` None: a new entry), a pasted key is kept, as from another install (writer's
     default): there is no history to keep apart."""
+    if not isinstance(data, dict):
+        return data, used, []                                            # refused by check()
     out, problems = copy(data), []
     zones = out.get("zones") if isinstance(out.get("zones"), list) else []
     used = highest_zone(zones, used)
@@ -580,6 +582,8 @@ def number_zones(data: dict, known: set[str] | None, used: int) -> tuple[dict, i
         if key in (None, ""):
             key, used = next_zone_key(zones, used)
             zones[i] = {"key": key, **{k: v for k, v in z.items() if k != "key"}}
+        elif not isinstance(key, str):
+            problems.append(Problem(f"zones.{i + 1}.key", "bad_key", "a key is text: lower-case letters, digits and _"))
         elif known is not None and key not in known:
             problems.append(Problem(f"zones.{key}.key", "key_given",
                                     f"zone key {key} isn't one of the zones there: keys are given by number, "
@@ -601,6 +605,11 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
     """What the form refuses: each value against its row, then across settings (X-13), then whatever the
     model itself refuses. Stored settings that fail these still load (a check added later mustn't break
     an install)."""
+    if not isinstance(data, dict):
+        return [Problem("settings", "bad_value", "the settings are a mapping of groups")]
+    zones = data.get("zones")
+    if zones is not None and not (isinstance(zones, list) and all(isinstance(z, dict) for z in zones)):
+        return [Problem("zones", "bad_value", "a list of zones, each a mapping of its settings")]
     data = model.upgrade(data)
     out: list[Problem] = []
     for f in FIELDS:
@@ -625,7 +634,9 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
     seen: set[str] = set()
     for z in zones:                                     # F-225: the name is what's shown, so it tells zones apart
         name = str(z.get("name") or "").strip().casefold()
-        if name and name in seen:
+        if not name:
+            out.append(Problem(f"zones.{z.get('key')}.name", "missing_name", "every zone needs a name"))
+        elif name in seen:
             out.append(Problem(f"zones.{z.get('key')}.name", "duplicate_name", "another zone has this name"))
         seen.add(name)
     for z in zones:

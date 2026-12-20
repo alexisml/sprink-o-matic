@@ -306,3 +306,16 @@ def test_two_zones_with_one_name_are_refused():
     data = copy.deepcopy(GENERIC)
     data["zones"][1]["name"] = " lawn"
     assert [(p.path, p.code) for p in F.check(data, None)] == [("zones.verge.name", "duplicate_name")]
+
+
+def test_malformed_zones_and_a_missing_name_are_refused_not_a_crash():
+    """Review of F-225: pasted YAML can be anything; each is refused with a reason."""
+    assert [p.code for p in F.check(["x"], None)] == ["bad_value"]
+    data = copy.deepcopy(GENERIC)
+    assert [p.code for p in F.check({**data, "zones": ["x"]}, None)] == ["bad_value"]
+    assert [p.code for p in F.check({**data, "zones": {"a": 1}}, None)] == ["bad_value"]
+    data["zones"][1]["name"] = "  "
+    assert [(p.path, p.code) for p in F.check(data, None)] == [("zones.verge.name", "missing_name")]
+    _, _, problems = F.number_zones({"zones": [{"key": ["a"]}, {"key": {"b": 1}}]}, {"lawn"}, 0)
+    assert [(p.path, p.code) for p in problems] == [("zones.1.key", "bad_key"), ("zones.2.key", "bad_key")]
+    assert F.number_zones(["x"], {"lawn"}, 0) == (["x"], 0, [])

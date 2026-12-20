@@ -105,8 +105,8 @@ A list, one entry per zone. Zones water **one at a time, in the order you list t
 
 | Setting | Meaning | Unit | Default |
 |---|---|---|---|
-| `key` | A short, permanent id, used in entity ids. Use lowercase letters, digits and `_` only, and make each one unique: this is not checked. **Not in 2026.12.0 yet:** given by number (`zone_1`, `zone_2`, …) and never shown in the forms; in the YAML step leave it out for a new zone, and a changed key is refused. The entity ids come from the name instead. | | required |
-| `name` | The name shown on screen and in messages. Change it freely. **Not in 2026.12.0 yet:** no two zones may share one, and a new zone's entity ids are made from it. | | required |
+| `key` | A short, permanent id, used in entity ids. Use lowercase letters, digits and `_` only, and make each one unique. **Not in 2026.12.0 yet:** given by number (`zone_1`, `zone_2`, …) and never shown in the forms; in the YAML step leave it out for a new zone, and a changed key is refused. The entity ids come from the name instead. | | required |
+| `name` | The name shown on screen and in messages. Change it freely. **Not in 2026.12.0 yet:** no two zones may share one, or two that give the same entity ids ("Back yard" and "back-yard"), and a new zone's entity ids are made from it. | | required |
 | `valve` | The controller's number for this zone. Shown in messages ("zone 2"). | | required |
 | `area_m2` | The area the zone waters. Litres ÷ area = mm. **Not in 2026.12.0 yet:** must be above 0: the form refuses 0 or less, and a zone saved with one before waters nothing (in 2026.12.0 the night can't begin, and a run on that zone fails, with an error in the log). | m² | required |
 | `kc` | How thirsty the planting is compared with a reference grass: the hour's evaporation is multiplied by it. Higher = thirstier. | | 0.7 |

@@ -142,6 +142,7 @@
   "problem.duplicate_key": "otra zona tiene esta clave",
   "problem.no_zones": "hace falta al menos una zona",
   "problem.duplicate_name": "otra zona tiene este nombre",
+  "problem.missing_name": "cada zona necesita un nombre",
   "problem.key_given": "la clave de una zona se da por número: dejala fuera para una zona nueva",
   "sim.note.rain_in_hour": "Noches con lluvia en su ventana: {nights}. Ahí la simulación toma la lluvia de cada hora como una tasa pareja y el indicador de lluvia como encendido siempre que llovió; la regla real lee el indicador y la lluvia de los últimos minutos, así que pudo decidir distinto.",
   "sim.note.cost_estimated": "Los costos son estimados: la casa se toma con su consumo esperado del mes.",

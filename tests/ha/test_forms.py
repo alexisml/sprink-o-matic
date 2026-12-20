@@ -507,3 +507,26 @@ async def test_the_zone_list_shows_names_not_keys(hass: HomeAssistant, options):
     r = await _open(hass, entry, "zones")
     sel = r["data_schema"].schema["zone"].config["options"]
     assert sel == [{"value": "lawn", "label": "Lawn"}, {"value": "verge", "label": "Verge"}]
+
+
+async def test_the_yaml_step_refuses_a_key_that_isnt_text_and_names_giving_one_id(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r, shown_ = await _yaml(hass, entry)
+    bad = F.copy(shown_)
+    bad["zones"][1]["key"] = ["verge"]
+    r = await _go(hass, r, {"settings": bad})
+    assert r["errors"] == {"settings": "invalid_settings"} and "zones.2.key" in r["description_placeholders"]["error"]
+    alike = F.copy(shown_)
+    alike["zones"][1]["name"] = "Lawn!"                                   # the same id part as "Lawn"
+    r = await _go(hass, r, {"settings": alike})
+    assert "zones.verge.name: another zone's name gives the same entity ids" in \
+        r["description_placeholders"]["error"]
+
+
+async def test_a_zone_is_named_in_its_forms_title_and_a_name_giving_its_ids_twice_refused(hass, options):
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "verge", "action": "edit"})
+    assert r["description_placeholders"]["zone"] == "Verge"
+    r = await _go(hass, r, {**shown(r), "name": "Lawn?"})
+    assert r["errors"] == {"name": "duplicate_name"}

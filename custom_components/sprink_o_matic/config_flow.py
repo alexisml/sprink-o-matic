@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 
 from . import const
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
@@ -188,6 +189,19 @@ def _typed(value):
     return None if value == NONE else value
 
 
+def _same_ids(data: dict) -> list[F.Problem]:
+    """Two zone names that make the same entity id part ("Back yard" and "back-yard"): refused like one name twice."""
+    seen: set[str] = set()
+    out = []
+    for z in data.get("zones") or []:
+        part = slugify(str(z.get("name") or ""))
+        if part and part in seen:
+            out.append(F.Problem(f"zones.{z.get('key')}.name", "duplicate_name",
+                                 "another zone's name gives the same entity ids"))
+        seen.add(part)
+    return out
+
+
 def _say(problems: list[F.Problem]) -> str:
     return "; ".join(f"{p.path or 'settings'}: {p.detail}" for p in problems)
 
@@ -232,6 +246,8 @@ class _Steps:
                 if not problems and group == "window":                # only what this save adds, too
                     had = {q.code for q in window_problems(self.hass, self.settings)}
                     problems = [q for q in window_problems(self.hass, data) if q.code not in had]
+            if not problems and group == "zones":
+                problems = _same_ids(data)
             for p in problems:
                 errors[self._key(p, specs)] = p.code
             error = _say(problems)
@@ -249,9 +265,13 @@ class _Steps:
                 zone = None
         return self.async_show_form(
             step_id=step, data_schema=form_schema(specs, self.settings, zone, self.hidden, user_input), errors=errors,
-            description_placeholders={"error": error, "zone": zone or "", **self._site_text(),
+            description_placeholders={"error": error, "zone": self._zone_name(zone), **self._site_text(),
                                       "window_year": window_text(self.hass, self.settings) if group == "window"
                                       else ""})
+
+    def _zone_name(self, key: str | None) -> str:
+        """A zone as shown: by its name, never its key (F-225)."""
+        return next((str(z.get("name") or "") for z in self.settings.get("zones") or [] if z.get("key") == key), "")
 
     def _ours(self, p: F.Problem, group: str) -> bool:
         """A new entry is checked group by group: only this group's problems (all of them at the inputs)."""
@@ -363,14 +383,16 @@ class _Steps:
         if user_input is not None:
             known = None if self.creating else {z.get("key") for z in self.settings.get("zones") or []}
             pasted, numbered, refused = F.number_zones(user_input["settings"], known, self.zones_numbered)
-            keys = {z.get("key") for z in pasted.get("zones") or [] if isinstance(z, dict)}
+            zs = pasted.get("zones") if isinstance(pasted, dict) else None
+            keys = {z.get("key") for z in (zs if isinstance(zs, list) else []) if isinstance(z, dict)
+                    and isinstance(z.get("key"), str)}
             if refused:                                         # F-225: a key isn't changed here either
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = _say(refused)
             elif gone := sorted(self._tonight() - keys):
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = f"zones {', '.join(gone)}: tonight's night still needs them; remove after it"
-            elif problems := F.check(pasted, home_site(self.hass)) or \
+            elif problems := F.check(pasted, home_site(self.hass)) or _same_ids(pasted) or \
                     window_problems(self.hass, upgrade(pasted)):
                 errors["settings"] = "invalid_settings"
                 placeholders["error"] = _say(problems)
