@@ -79,7 +79,12 @@ export class SprinkOMaticPanel extends LitElement {
     super.connectedCallback();
     this.addEventListener("keydown", this.onKey);
     // opened from a notice's button (F-230: the money is gone) at ?page=force: Force full's page, each time shown
-    if (new URLSearchParams(window.location.search).get("page") === "force") this.page = {name: "force"};
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("page") === "force") {
+      this.page = {name: "force"};
+      url.searchParams.delete("page");                  // once: coming back to the panel later starts at home
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
     if (this.hass) this.watch(this.hass.connection);
     if (this.hass && this.language && !this.unsubscribe) void this.start();    // back after being taken off
   }
