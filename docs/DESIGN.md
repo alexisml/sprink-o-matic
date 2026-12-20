@@ -245,9 +245,9 @@ Contents:
 ### D-28 The nightly limit is calculated from the budget
 - **Decided 2026-12-17 by the owner:** "The limit should be there for contingency. Then the actual limit calculated by the integration, taking into account the budget limits", and "That ceiling depends on budget, as I told you. It's calculated."
   - The integration calculates each night's limit from the budget.
-  - A hand-set ceiling may exist as an optional override for contingencies, empty by default.
+  - A hand-set ceiling may exist as an optional override for contingencies, empty by default. **Revised by D-58:** an absolute maximum in litres per watering night is mandatory, with a default; per zone it is optional.
 - **The catch-up bound, decided the same day:** "Not 1.5, more like 1.2 with a cap of +20 minutes. Aka, if 200 minutes, instead of 240, cap at 220." A night may go over the even night by at most × 1.2 and at most + 20 minutes, whichever is smaller. Making both numbers settings, with those defaults, is proposed.
-- **Decided with it:** the even night = the budget left this month ÷ the watering nights left, in minutes. The owner answered that proposal by correcting only the multiple (1.5 to 1.2), and then chose how its watering nights are counted (D-36, D-38, D-39). How it fits pacing, care and the month and season ceilings is worked out in F-200 and is a proposal; Q-48 and Q-49 are open (Q-47 settled by D-38, Q-50 by D-39).
+- **Decided with it:** the even night = the budget left this month ÷ the watering nights left, in minutes. The owner answered that proposal by correcting only the multiple (1.5 to 1.2), and then chose how its watering nights are counted (D-36, D-38, D-39). How it fits pacing, care and the month and season ceilings is worked out in F-200 and is a proposal; Q-48 and Q-49 were settled by D-58 (Q-47 by D-38, Q-50 by D-39).
 - **Rejected:** a hand-set number as the night's limit (the earlier F-200, and Q-1's suggested default "the last hand-set night's total"); a catch-up multiple of 1.5.
 - **Settles** Q-1.
 - **Features:** F-200, F-064, F-060.
@@ -262,7 +262,7 @@ Contents:
   - strict priority order: it starves the lower zone, even when that zone is much the driest (F-201, example E);
   - the same percentage of need for all: it doesn't rescue the driest zone (F-201, the comparison table);
   - minutes divided in proportion to the weights (2 : 1 → two thirds and one third of the minutes), the earlier reading of design E: it ignores how dry each zone is. This decision replaces it.
-- **Proposed, not decided:** the exact rules in F-201 (who takes part, the level, minimum part, leftover minutes, rounding to whole minutes and passes) and Q-51–Q-52.
+- **Proposed, not decided:** the exact rules in F-201 (who takes part, the level, leftover minutes, passes) and Q-52. Minimum part (Q-51) and rounding: decided in D-58.
 - **Settles** Q-5 (neither priority alone nor priority × need: water-filling on dryness, weighted per zone).
 - **Features:** F-201, F-206.
 
@@ -364,7 +364,7 @@ Contents:
   - `calendar` (A): the nightly limit, nights counted from the calendar;
   - `pacing`: today's pacing (F-064, on the pool), with no budget-based nightly limit.
 - **Why pacing is a third option, not A:** pacing decides how often (it raises the due mark, so proper waterings come further apart); A decides how much (a thin share every night). They behave differently.
-- **On update (proposed, Q-87):** an existing install gets `pacing`, its behaviour today, and the release notes point to `expected`.
+- **On update (D-58, Q-87):** no special case: an updated install gets the default, `expected`.
 - **The finding behind it:** an offline replay found that pacing and the nightly limit together brake twice, leaving money unspent and the turf drier.
 - **Rejected:**
   - retiring pacing outright once the nightly limit exists;
@@ -614,23 +614,36 @@ Contents:
 - **Writer's defaults:** "all others" covers every change of mode and of budget care, not only to Live. The page follows each user's language. The page decides nothing: what a rule decides comes from `core/view.py`.
 - **Features:** F-232, F-233.
 
+### D-58 Design E's open details settled: the limit in litres, an absolute maximum, the minimum part, rounding, rest after a cut night, extreme and the advice
+- **Decided 2026-12-19 by the owner,** one question at a time:
+  - **The limit is in litres (Q-48):** "minutes doesn't matter per se, its just a reference point (and should be shown as the equivalent whenever we see liters and makes sense, just as FYI)". The even night, the catch-up room and tonight's limit are litres; minutes are shown beside them, at the zones' mean flow weighted by the weights. The catch-up setting stays in minutes, as the owner gave it (+ 20), and is turned into litres at that mean flow.
+  - **No brakes (Q-49, Q-88):** "ignores nightly limit, but not month/year. That's the whole idea of it. YOLO is the only one with no limit at all", then "technically not 'at all', it depends on tank size, and we will have an absolute max anyway". No brakes has no calculated nightly limit and keeps the month's and the 12-month money limits. YOLO drops the money limits; the tank, the absolute maximum and the controller's limits still bind. Both stay care levels and override `budget.spread`.
+  - **An absolute maximum, mandatory (revises D-28's empty contingency ceiling):** "the absolute max is not optional, it prevents logical bugs on the code, so mandatory (at least the max total); comes with a default value, shows warnings when it doesn't make sense", then "the warnings can be dismissed (and remember they are dismissed); then we will show an error if we ever reach them (and that can be dismissed obviously)".
+    - A total per watering night, in litres, always set; and per zone per night, optional, empty by default. Whichever binds first wins.
+    - **The default (writer's, accepted):** filled in once at setup, and once for an install updated to it, as every zone's maximum dose × its area, summed, × 1.2. It is stored as a number and never recalculated.
+    - **Warnings (writer's, accepted),** in the form and as a repair: under the sum of the zones' minimum doses; under the largest zone's minimum dose; more than the window can deliver. Each can be dismissed, and a dismissed one stays dismissed.
+    - **A night that reaches the absolute maximum** shows an error (a repair and an alert), which can be dismissed: reaching it suggests a bug or a wrong setting.
+  - **Minimum part (Q-51):** "dose is better, but we can do it if all are below it", and, between the two readings offered, the first. A zone whose part is under its minimum dose drops out, one zone at a time, and the level is found again. **Unless every zone's part is under its minimum dose:** then they all water, each part at least one minimum pass; a part under one minimum pass is dropped.
+  - **Rounding:** as proposed in F-201. Minutes freed by rounding down go one at a time to the zone with the highest weighted remaining dryness, within the limit, the money and each zone's need.
+  - **Next night after a cut night (Q-7, F-207):** "this is a very interesting problem, run some simulations", then, on the results, "skip rest". A zone whose watering was cut short (it got less than its need) does not rest the next night. A toy replay of the decided rules (two zones of different flows, 300 random months per weather and budget) found it helps only in hot months on a tight budget, mostly the slower zone, at about one back-to-back watering a month with one rest night; more with two rest nights; no change in typical or wet months or with money to spare. The minimum dose still applies, so the back-to-back waterings are never thin.
+  - **Extreme without shares (Q-53):** "A, and suggest the user either a force mode, or changing the priority, or exta budget (force mode)". Extreme keeps only its rain-figures role (F-008). When it turns on, the integration suggests Force full (money past the budget, F-233) or a higher weight for the watched zone.
+  - **The advice (Q-13):** kept and rewritten for weights, and "that suggestion should be able to be dismissed". **The rule (writer's, accepted):** after a short night, a zone is uneven when its dryness × weight is more than 25% above the other zones'; when that happens on at least 6 of the last 10 short nights, a notice suggests a higher weight for that zone: the weight that would have evened those nights, rounded to 0.5. Full nights don't count. A weight the owner chose is never uneven by this test. Dismissed, it stays quiet until the zone or the suggested weight changes. The numbers are in the code, not settings.
+  - **Evaporation ahead (Q-79, Q-80):** as proposed. An ET0 forecast entity when set; otherwise Hargreaves from the daily forecast's highest and lowest temperature, scaled by the station's own ET0 over the last 30 days. All the days the forecast gives, at most 7, then the month's normals.
+  - **On update (Q-87):** "do not build a special case for this". An updated install gets the default, `expected`, like any setting not set.
+- **Settles** Q-7, Q-13, Q-48, Q-49, Q-51, Q-53, Q-79, Q-80, Q-87 and Q-88.
+- **Features:** F-200, F-201, F-206, F-207, F-064, F-065, F-066, F-067, F-215.
+
 ## Open questions
 
 All are for the owner unless marked.
 
 | Id | Question | Suggested default | Features |
 |---|---|---|---|
-| Q-7 | After a night cut by the cap, may the zone water the next night? | yes | F-207 |
 | Q-9 | Dry-run waterings never set "watered last night", so on paper a zone can water night after night where Live would skip. Make the dry run remember its own nights? | yes: dry-run memory, kept apart from the real one | F-005, F-081 |
 | Q-10 | Remove `overspray_to`/`overspray_pct` (D-17), or keep it default-off for others? | keep default-off | F-023 |
 | Q-11 | Daily limits in the dry run and the plan (F-219): read them from the controller if it exposes them, else mirror them as options? | read if exposed | F-219 |
-| Q-13 | Show the advice (F-067), or drop it? Its premise, the other zones' shares, goes with D-27. | drop it | F-067, F-215 |
 | Q-37 | Another integration's water-balance sensor: treat it as a probe already in mm, weighed by the same trust, or drop it? | treat it as a probe in mm, same trust | F-221 |
-| Q-48 | Money left in litres to minutes, for the even night: divide by the zones' mean flow weighted by the zones' weights, or keep the limit in litres and only show minutes? | mean flow weighted by the weights; the money is still checked in litres | F-200 |
-| Q-49 | Care **No brakes**: does the calculated limit apply? | no: No brakes never paces, so only the contingency ceiling and the controller's limits apply | F-200, F-064 |
-| Q-51 | Water-filling's minimum part: drop a zone whose part is under its minimum dose (a watering that counts), or only under one minimum pass? | its minimum dose; the last zone left takes what there is if at least a minimum pass | F-201, F-206 |
 | Q-52 | Order of passes on a split night: the zone with the highest weighted remaining dryness first (a cut-short night then ends closer to the levels, F-208's aim), or the highest weight first, as design E had it? | weighted remaining dryness. **Built as proposed, not released** (weights are 1 until design E; ties in the settings' order; logged in the trace's `order` step). | F-201, F-205, F-208 |
-| Q-53 | "Extreme" without shares: keep only its rain-figures role (F-008), or also raise the watched zone's weight while it is on? | only F-008, for now | F-066 |
 | Q-54 | Supply type: no default for a new entry (it must be chosen), and existing entries become `tank`? | yes | F-227 |
 | Q-55 | Tank level sensor: accept litres or %; after how long does it count as stale and the count carry on from the last reading? | both units; stale after 30 min | F-227, F-224 |
 | Q-56 | A fill flow sensor and a supply meter before the tank: one input, sharing F-073's refill code? | yes | F-227, F-073, F-214 |
@@ -651,12 +664,8 @@ All are for the owner unless marked.
 | Q-76 | Measured rain with no "raining now" flag set: should it make the night wait by itself? | yes: measured rain at the minimum is enough | F-036 |
 | Q-77 | The flag on, but no measured input set or all of them unknown: count the flag alone (as today), or ignore it? | count it alone, and say so in the trace | F-036, F-224 |
 | Q-78 | "Configurable at code": an ordinary setting with a default (`waits.rain_min_mmh` 0.2), or a constant in the code? | an ordinary setting | F-036 |
-| Q-79 | Evaporation ahead: estimate ET0 from the daily forecast's highest and lowest temperature (Hargreaves), scaled to the station, or also accept an ET0 forecast entity? | both: the entity when set, the estimate otherwise | F-200 |
-| Q-80 | How many forecast days to use before the normals take over: all the forecast gives, or a fixed number? | all it gives, at most 7 | F-200 |
 | Q-81 | Besides the notification and Force full (D-38, D-56), does B also need an automatic guard against spending the month's money early, such as a floor on the waterings left? A spend-by-date guard was tried and starved the lower-weight zone. | no automatic guard for now | F-200 |
 | Q-83 | When "budget gone" fires: when the money left can't pay the cheapest zone's proper watering (or the ceiling is reached), while a zone is or will be due, not in the month's last 2 nights; once a month? Its button opens Force full's page (D-56). | yes | F-230 |
-| Q-87 | On update, should an existing install keep `pacing` (its behaviour today) or move to `expected` (the new default)? | keep `pacing`; the release notes and a repair notice point to `expected` | F-064, F-200 |
-| Q-88 | Care levels No brakes and YOLO with `budget.spread`: No brakes turns off whichever option is chosen (no limit, no pacing), YOLO also drops money; or should they become options of `budget.spread`? | they stay care levels and override the option | F-064, F-065 |
 | Q-90 | At 100% probe trust with usable probes, should "rain totals unknown" (F-008) still stop automatic watering? | no: the balance has no weight then; it still applies below 100% | F-221, F-008 |
 | Q-91 | Rain from the forecast: count the hour's forecast amount as given, or × its probability (as the rain ahead does)? | as given: for the hour just ending it is the service's best estimate of what fell | F-223 |
 | Q-92 | With a rain gauge set, fill its gap hours from the forecast? | no: one source at a time; a gauge's gaps stay gaps (F-008) | F-223, F-008 |
@@ -760,3 +769,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-19 | D-57, the owner's: what asks first in the panel, one force page, Home Assistant's look, a short first page. The panel's data built for it (`core/view.py`), not released; the page itself not yet. |
 | 2026-12-19 | The panel's simple view built (F-232, D-57), not released: a short first page (alert, tonight, zones, Force…), last night, the money and the tank a page each, the four force choices and each one's own page with Force full's amount; skip and pause act at once, every other press asks first; refused presses greyed with the reason. Lit and TypeScript in `frontend/`, built by CI and the release workflows (the release fails before tagging if the build does); browser tests on every recorded scene. |
 | 2026-12-19 | The panel's debug view built (F-232), not released: for administrators, from the existing `debug` and `ledger` commands; traces, inputs, gaps, runs, raw state, read on open and on Refresh. The 48-hour balance and the budget tabs of the mockup are left for a command of their own. |
+| 2026-12-19 | D-58, the owner's, one question at a time: the nightly limit in litres, minutes shown beside it (Q-48); No brakes without the nightly limit, keeping the month and the year (Q-49, Q-88); a mandatory absolute maximum per night with a default, dismissable warnings and an error when reached (revises D-28); the minimum part, with all zones watering when every part is under its dose (Q-51); rounding as proposed; no rest after a cut night, after a replay (Q-7, F-207); extreme keeps only F-008 and suggests Force full or a weight (Q-53); the advice rewritten for weights, dismissable (Q-13); evaporation ahead as proposed (Q-79, Q-80); no special case on update (Q-87). Not built. |
