@@ -1,12 +1,17 @@
-"""The reckoned tank: no level sensor, so it keeps count.
+"""The tank's count (F-070, F-227): only with a tank (`supply.type: tank`); an unlimited supply has none.
 
-- full when a refill ends (mains meter) or by the 'Tank full' button;
-- minus every booked run (minutes x flow);
-- plus inflow while a refill lasts: measured by a supply meter, or, without
-  one, assumed (`assume_fill`): the float opens once its band is gone and
-  the tank fills at `fill_lpm` until full;
-- 'available' leaves the reserve and the house's assumed draw since the
-  tank was last known full. Never seen full = empty.
+The count is set, each minute, by the best way that works (`minute`), the level sensor first, then the fill
+flow sensor, then the fixed rate; a stale or untrusted one hands over to the next, which carries on from the
+last good figure (`calculated`):
+- a level sensor (`read_level`): each new report sets the count; booked runs still come off between
+  reports. Not trusted for the rest of the night once zones ran LEVEL_FROZEN_RUN_MIN minutes and it didn't move;
+- a fill flow sensor (`read_fill`): while it reads at or over the refill rate the tank is filling and its
+  litres are added (F-073's refill watch); a refill that flowed and then stopped, the sensor still
+  available, is full;
+- the fixed rate (`assume_fill`): the float opens once its band is gone and the tank fills at `fill_lpm`
+  until full.
+Also full by the 'Tank full' button; minus every booked run (minutes x flow). 'available' leaves the reserve
+and the house's assumed draw since the count was last known (full, or a level report). Never known = empty.
 
 A cycle runs from one 'full' to the next. Closing it compares the refill
 with what was booked: that gives a flow sample for water.learn (only on
@@ -26,6 +31,16 @@ from .water import MIN_FLOW_LPM, MIN_RUN_MINUTES
 
 HOUSE_MAX_SHARE = 0.25
 SUSPICIOUS_MIN_L = 300.0
+LEVEL_FROZEN_RUN_MIN = 10.0    # zones ran this long and the level didn't move: not trusted that night (Q-55)
+
+
+class Source(enum.StrEnum):
+    """What set the count this minute (F-227)."""
+
+    LEVEL = "level"
+    FLOW = "flow"
+    RATE = "rate"
+    NONE = "none"          # no way works: the count only changes by booked runs and the 'Tank full' button
 
 
 class CycleCheck(enum.StrEnum):
@@ -45,18 +60,32 @@ class Tank:
     cycle_minutes: dict[str, float] = field(default_factory=dict)
     cycle_booked_l: float = 0.0
     cycle_inflow_l: float = 0.0
-    filling: bool = False            # an assumed refill is under way
+    filling: bool = False            # a refill is under way: from the fill flow sensor, or assumed
+    known_at: dt.datetime | None = None  # the count was last known: full, or a level report (None: see full_at)
+    source: Source = Source.NONE     # what sets the count now
+    calculated: bool = False         # a better way is set but stale or untrusted: carrying on without it
+    fill_lpm: float | None = None    # the fill flow sensor's reading while it fills
+    level_seen: float | None = None  # the level sensor's last reading, litres
+    level_at: dt.datetime | None = None  # ... and when it was reported
+    ran_min: float = 0.0             # minutes zones ran since the level last moved
+    level_frozen: bool = False       # the level didn't move while zones ran: not trusted until the next night
+    watch: RefillWatch = field(default_factory=lambda: RefillWatch())
+
+
+def known(t: Tank) -> dt.datetime | None:
+    """When the count was last known: a level report or full."""
+    return t.known_at or t.full_at
 
 
 def house_draw_l(t: Tank, now: dt.datetime, s: TankSettings) -> float:
-    if not s.house_on_tank or t.full_at is None:
+    if not s.house_on_tank or known(t) is None:
         return 0.0
-    return s.house_lph * max((now - t.full_at).total_seconds(), 0.0) / 3600
+    return s.house_lph * max((now - known(t)).total_seconds(), 0.0) / 3600
 
 
 def available_l(t: Tank, now: dt.datetime, s: TankSettings) -> float:
     """What a watering may use now."""
-    if t.full_at is None:
+    if known(t) is None:
         return 0.0
     keep = (s.reserve_l if s.house_on_tank else 0.0) + house_draw_l(t, now, s)
     return max(t.estimate_l - keep, 0.0)
@@ -67,7 +96,7 @@ def book(t: Tank, zone: str, minutes: float, litres: float | None) -> Tank:
     mins = dict(t.cycle_minutes)
     mins[zone] = mins.get(zone, 0.0) + minutes
     return dataclasses.replace(t, estimate_l=max(t.estimate_l - used, 0.0), cycle_minutes=mins,
-                               cycle_booked_l=t.cycle_booked_l + used)
+                               cycle_booked_l=t.cycle_booked_l + used, ran_min=t.ran_min + minutes)
 
 
 def inflow(t: Tank, litres: float, s: TankSettings) -> Tank:
@@ -82,7 +111,7 @@ def level_l(t: Tank, now: dt.datetime, s: TankSettings) -> float:
 
 def assume_fill(t: Tank, now: dt.datetime, minutes: float, s: TankSettings) -> Tank:
     """`minutes` more of the float's assumed behaviour (no supply meter)."""
-    if s.float_band_l is None or not s.fill_lpm or t.full_at is None:
+    if s.float_band_l is None or not s.fill_lpm or known(t) is None:
         return t
     filling = t.filling or s.capacity_l - level_l(t, now, s) >= s.float_band_l
     if not filling:
@@ -95,8 +124,70 @@ def assume_fill(t: Tank, now: dt.datetime, minutes: float, s: TankSettings) -> T
 
 
 def full(t: Tank, now: dt.datetime, s: TankSettings) -> Tank:
-    """Known full now; a new cycle starts."""
-    return Tank(estimate_l=s.capacity_l, full_at=now)
+    """Known full now; a new cycle starts. The sensors' own memory (the level's, the refill watch) stays."""
+    return dataclasses.replace(Tank(estimate_l=s.capacity_l, full_at=now, known_at=now), source=t.source,
+                               calculated=t.calculated, level_seen=t.level_seen, level_at=t.level_at,
+                               ran_min=t.ran_min, level_frozen=t.level_frozen, watch=t.watch)
+
+
+# ---- the sensors (F-227) -----------------------------------------------------------------------
+
+def read_level(t: Tank, litres: float, reported_at: dt.datetime, s: TankSettings) -> Tank:
+    """A fresh level reading, in litres. A new report sets the count (the house's draw counts from it); the
+    same report again changes nothing, so the runs booked since still come off. When zones ran
+    LEVEL_FROZEN_RUN_MIN minutes and the level didn't move, it is frozen: not trusted until the next night."""
+    moved = t.level_seen is None or litres != t.level_seen
+    if not moved and t.ran_min >= LEVEL_FROZEN_RUN_MIN:
+        return dataclasses.replace(t, level_frozen=True)
+    t = dataclasses.replace(t, ran_min=0.0 if moved else t.ran_min, source=Source.LEVEL, calculated=False)
+    if reported_at == t.level_at:
+        return t
+    return dataclasses.replace(t, estimate_l=min(max(litres, 0.0), s.capacity_l), known_at=reported_at,
+                               level_seen=litres, level_at=reported_at)
+
+
+def read_fill(t: Tank, lpm: float, now: dt.datetime, s: TankSettings, *, count: bool = True) -> Tank:
+    """A minute of the fill flow sensor, in L/min (F-073's refill watch): a refill starts once it reads at or
+    over the refill rate for `refill_min_minutes` minutes (their litres count) and ends at the first minute
+    under it; the tank is then full. With `count` false (a level sensor counts) it only says whether it is
+    filling."""
+    w, event, _ = refill_minute(t.watch, lpm, s)
+    if count and event == "start":
+        t = inflow(t, sum(w.recent), s)
+    elif count and w.active:
+        t = inflow(t, lpm, s)
+    if count and event == "end":
+        t = full(t, now, s)
+    return dataclasses.replace(t, watch=w, filling=w.active, fill_lpm=lpm if w.active else None,
+                               **({"source": Source.FLOW} if count else {}))
+
+
+def minute(t: Tank, now: dt.datetime, s: TankSettings, *, level: tuple[float, dt.datetime] | None = None,
+           fill: float | None = None, level_set: bool = False, fill_set: bool = False,
+           assume: bool = True) -> Tank:
+    """A minute of the tank: the best way that works sets the count (F-227). `level` is the level sensor's
+    fresh reading (litres, when reported) and `fill` the fill flow sensor's (L/min): None when not set, stale
+    or unavailable; `level_set` and `fill_set` say whether they are set, so a fallback is marked `calculated`.
+    `assume` false: no fixed rate (a supply meter brings its own refills, B5)."""
+    if level is not None and not t.level_frozen:
+        t = read_level(t, level[0], level[1], s)
+        if not t.level_frozen:
+            return read_fill(t, fill, now, s, count=False) if fill is not None else \
+                dataclasses.replace(t, watch=RefillWatch(), filling=False, fill_lpm=None)
+    if fill is not None:
+        return dataclasses.replace(read_fill(t, fill, now, s), calculated=level_set)
+    t = dataclasses.replace(t, watch=RefillWatch(), fill_lpm=None)     # unavailable: no 'full' from it
+    if t.source is Source.FLOW:
+        t = dataclasses.replace(t, filling=False)
+    if assume and s.fill_lpm:
+        t = assume_fill(t, now, 1, s)
+    return dataclasses.replace(t, source=Source.RATE if assume and s.fill_lpm else Source.NONE,
+                               calculated=level_set or fill_set)
+
+
+def new_night(t: Tank) -> Tank:
+    """A night begins: a level frozen last night is trusted again, and counts its run minutes afresh."""
+    return dataclasses.replace(t, level_frozen=False, ran_min=0.0) if t.level_frozen or t.ran_min else t
 
 
 @dataclass(frozen=True)

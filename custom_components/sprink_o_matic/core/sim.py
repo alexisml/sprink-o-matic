@@ -37,7 +37,6 @@ from typing import Callable
 from . import budget, clock, rain, water
 from . import night as night_mod
 from . import state as S
-from . import tank as tank_mod
 from .model import Care, Mode, Settings
 
 MINUTE = dt.timedelta(minutes=1)
@@ -159,7 +158,7 @@ def snapshot(inputs: Inputs, settings: Settings, st: S.State, at: dt.datetime,
     fires, on the minute's tick or between ticks), the wind's mean over its window, and the tank."""
     w, tank = inputs.minute(at), S.night_tank(st)
     return night_mod.Snapshot(
-        now=at, tank_available_l=tank_mod.available_l(tank, at, settings.tank), tank_filling=tank.filling,
+        now=at, tank_available_l=(t := S.tank_now(settings, tank, at))[0], tank_filling=t[1],
         wind_mean_kmh=night_mod.wind_mean(wind), gust_kmh=w.gust_kmh, raining=w.raining,
         raining_set=inputs.raining_set, rain_rate_mmh=w.rain_mmh,
         rain_gauge_set=inputs.rain_source is rain.Source.GAUGE)

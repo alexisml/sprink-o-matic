@@ -248,6 +248,73 @@ async def test_a_new_entry_by_forms(hass: HomeAssistant, options):
     assert rt.settings.site.latitude == hass.config.latitude and rt.settings.waits.gust_kmh == 25
 
 
+
+async def _by_forms(hass: HomeAssistant, options, tank: dict, inputs: dict | None = None):
+    """A new entry by forms, with the tank form as given; the inputs step's answer comes back if refused."""
+    s = options["settings"]
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    flow = r["flow_id"]
+
+    async def go(data):
+        return await hass.config_entries.flow.async_configure(flow, data)
+
+    await go({"next_step_id": "forms"})
+    await go({})
+    await go({"tariff_fixed": 100, "tariff_flat": "", "tariff_blocks": "15 10\ninf 60"})
+    r = await go({"budget_summer": 3000, "budget_winter": 1500, "budget_year": 15000,
+                  "budget_et0_normal": ", ".join(map(str, s["budget"]["et0_normal"]))})
+    assert r["step_id"] == "tank"
+    r = await go(tank)
+    assert r["step_id"] == "waits", r.get("errors")
+    await go({})
+    await go({})
+    await go({"name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25})
+    await go(ENTITIES["zones"]["lawn"])
+    await go({"next_step_id": "inputs"})
+    r = await go({k: v for k, v in ENTITIES.items() if k != "zones"} | (inputs or {}))
+    await hass.async_block_till_done()
+    return r, go
+
+
+async def test_a_new_entry_defaults_to_unlimited(hass: HomeAssistant, options):
+    """F-227 (Q-54): the tank form left empty is an unlimited supply: no tank count, no Tank sensor or button."""
+    r, _ = await _by_forms(hass, options, {})
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    assert "supply" not in r["options"]["settings"] and "tank" not in r["options"]["settings"]
+    assert not hass.config_entries.async_get_entry(r["result"].entry_id).runtime_data.settings.has_tank
+    assert hass.states.get("sensor.sprink_o_matic_tank") is None
+    assert hass.states.get("button.sprink_o_matic_tank_full") is None
+
+
+async def test_a_tank_needs_a_level_a_flow_or_a_rate(hass: HomeAssistant, options):
+    """F-227: a tank without its size is refused at its form; one with no way to be counted, at the inputs (where
+    both are known), and at Save. A level sensor, a fill flow sensor or a fixed rate each will do."""
+    s = options["settings"]
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    tariff = {"tariff_fixed": 100, "tariff_flat": "", "tariff_blocks": "15 10\ninf 60"}
+    for data in ({"next_step_id": "forms"}, {}, tariff,
+                 {"budget_summer": 3000, "budget_winter": 1500, "budget_year": 15000,
+                  "budget_et0_normal": ", ".join(map(str, s["budget"]["et0_normal"]))}):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], data)
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"supply_type": "tank"})
+    assert r["step_id"] == "tank" and r["errors"] == {"tank_capacity_l": "required"}     # no size
+    hass.config_entries.flow.async_abort(r["flow_id"])
+    r, go = await _by_forms(hass, options, {"supply_type": "tank", "tank_capacity_l": 2000})
+    assert r["step_id"] == "inputs" and r["errors"] == {"base": "tank_needs_a_count"}
+    r = await go({k: v for k, v in ENTITIES.items() if k != "zones"} | {"tank_level": "sensor.tank_level"})
+    await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY and r["options"]["settings"]["supply"] == {"type": "tank"}
+    for given in ({"tank_fill": "sensor.tank_fill"}, {}):
+        await hass.config_entries.async_remove(r["result"].entry_id)        # one entry at a time
+        tank = {"supply_type": "tank", "tank_capacity_l": 2000} | ({} if given else {"tank_fill_lpm": 40})
+        r, _ = await _by_forms(hass, options, tank, given)
+        assert r["type"] is FlowResultType.CREATE_ENTRY, r.get("errors")
+    entry = hass.config_entries.async_get_entry(r["result"].entry_id)       # counted by its fixed rate
+    r = await _open(hass, entry, "tank")
+    r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "tank_fill_lpm"})      # emptied
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert r["step_id"] == "save" and "a tank needs a level sensor" in r["description_placeholders"]["error"]
+
 def _strings(path):
     return json.loads((ROOT / path).read_text())
 

@@ -277,7 +277,21 @@ zones:
 ### F-227 Water supply: a tank or unlimited (decided, D-60)
 - **Want:** the owner's words: "we should have it, like a tank option and a no limit option, if tank, then support a size and a filling flow rate, with a sensor or hardcoded, and also a tank sensor".
 - **Decided (D-60):** "this should be a setting yes, and in my case the tank is filled from mains, but the thing is that the pump is faster than mains, more flow; existing installs dont matter, but default to unlimited", then "the tank can have: a level sensor; a flow sensor from other place that tells us when its filling (and speed), and we know its full when no flow; or a hardcoded sensor of estimated flow and we calculate".
-- **Status:** Proposed 2026-12-17; decided 2026-12-20 (D-60). Not built.
+- **Status:** Proposed 2026-12-17; decided 2026-12-20 (D-60). Built 2026-12-21, not released, with the writer's defaults below. The meters (F-214) and the coverage warning (Q-73, F-228) are not part of it.
+
+#### Built 2026-12-21: writer's defaults, each open to the owner
+- **Where the sensors are picked:** with the other entities, in the inputs step, as `entities.tank_level` and `entities.tank_fill` (the spec's `tank.level_entity` and `tank.fill_entity`): the settings hold no entity ids, and the inputs table gives each its help text, age limit and fallback (F-223).
+- **"A tank needs a level, a flow or a rate"** is refused where both the settings and the inputs are known: at the inputs step (a new entry, and the YAML route) and at **Save**. A tank without its size is refused at the tank form, and stored settings with one don't load.
+- **The fill flow sensor's staleness:** like the level, silent for 6 hours or unavailable. A flow sensor that reports only when it changes may read 0 for hours on a full tank: it then goes stale and the fixed rate (if set) counts, which assumes the float's refill as before.
+- **A new install with a fill flow sensor starts full,** as with a fixed rate: the flow says nothing until the next refill, and a float keeps the tank full meanwhile. With a level sensor alone, its first report sets the count.
+- **The house's draw** counts from the count's last known moment: full, or the level's last report (the level sees the house's use).
+- **"Didn't move"** is the same reading reported again; any change, up or down, counts as moving. The 10 minutes are the real runs booked since the level last moved; they and the "not trusted" mark start again when the next night begins.
+- **A dry run's own tank (F-072) and tonight's plan** are calculated only, from the fixed rate: a reading of the real tank would undo what the dry run drew on paper. With a sensor and no fixed rate, they assume no refill.
+- **The Tank sensor's attributes:** `source` is `level`, `flow`, `rate` or `none` (only the runs and the button); `calculated` is a separate `true`/`false`, so `source` always says which way counts; `fill_lpm` with `fill_from` (`flow` while the sensor reads a refill, `rate` for the fixed one).
+- **The trace:** with an unlimited supply, each pass step reads "no tank" (input `tank`), and its text "no tank" where it gave the tank's litres.
+- **Units:** a level in litres or another volume Home Assistant reports (m³, gal, ft³, CCF), or in %; a flow in L/min or another flow (L/h, L/s, m³/h, gal/min, …). Another unit reads as unavailable.
+- **Changing a tank to unlimited:** the Tank sensor and the **Tank full** button are no longer provided; Home Assistant lists them as such until they are removed by hand.
+- **The pinned AI-instructions tank row** (F-212's reviewed text) changes with it: it now tells the AI about the supply type and the three ways to count a tank; its test checks for "unlimited" in place of the "No tank at all" workaround.
 
 #### What exists today (2026.12.0)
 - **There is always a tank.** `tank.capacity_l` is required: settings without it don't load. No setting says "no tank", and leaving the size empty doesn't mean "no tank":
@@ -318,6 +332,7 @@ zones:
 - **Fixed fill rate** (`fill_lpm`): the estimated rate, calculated as today (F-071).
 - **Settings:** `supply.type` (`tank` / `unlimited`, default `unlimited`); `tank.level_entity` none; `tank.fill_entity` none; the rest of `tank.*` as today. A tank needs at least one of `level_entity`, `fill_entity` and `fill_lpm`.
 - **Shows in (proposed):** tank sensor attributes `source` (`level` / `flow` / `rate`, and `calculated` when it carries on from a reading), `fill_lpm` (the rate in use, and from where); trace `tank`.
+- **Tests (as built, 2026-12-21):** the list below, with `core/test_settings.py::test_the_supply_is_unlimited_by_default`, `ha/test_integration.py::test_a_tank_level_in_percent_sets_the_count_and_says_so`; `test_a_new_entry_defaults_to_unlimited` and `test_a_tank_needs_a_level_a_flow_or_a_rate` are in `ha/test_forms.py`.
 - **Tests (proposed):**
   - `core/test_tank.py::test_unlimited_supply_never_waits_for_the_tank`
   - `::test_the_fill_sensor_marks_a_refill_and_adds_its_litres`

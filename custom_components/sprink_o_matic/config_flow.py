@@ -202,6 +202,17 @@ def _same_ids(data: dict) -> list[F.Problem]:
     return out
 
 
+def tank_count_problems(settings: dict, entities: dict) -> list[F.Problem]:
+    """F-227: a tank is counted by a level sensor, a fill flow sensor or a fixed fill rate, at least one. Asked
+    where both the settings and the inputs are known: the inputs step, and Save."""
+    if ((settings.get("supply") or {}).get("type") or "unlimited") != "tank":
+        return []
+    if (settings.get("tank") or {}).get("fill_lpm") or entities.get("tank_level") or entities.get("tank_fill"):
+        return []
+    return [F.Problem("supply.type", "tank_needs_a_count",
+                      "a tank needs a level sensor, a fill flow sensor (inputs) or a fixed fill rate (tank.fill_lpm)")]
+
+
 def _say(problems: list[F.Problem]) -> str:
     return "; ".join(f"{p.path or 'settings'}: {p.detail}" for p in problems)
 
@@ -429,6 +440,8 @@ class _Steps:
                 errors["base"] = "no_rain_source"
             elif weather and not rain.offers_hourly(weather.attributes.get("supported_features")):
                 errors["forecast"] = "no_hourly_forecast"
+            elif tank_count_problems(self.settings, self.entities):
+                errors["base"] = "tank_needs_a_count"
             elif self.forms and self.creating and (problems := F.check(self.settings, home_site(self.hass))):
                 errors["base"], error = "invalid_settings", _say(problems)     # a new entry: the whole, last
             elif self.forms:
@@ -565,7 +578,8 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         """The whole settings checked, then saved; what is still refused is named (sent again: the menu)."""
         if user_input is not None:
             return await self._next()
-        if problems := F.check(self.settings, home_site(self.hass)):
+        if problems := F.check(self.settings, home_site(self.hass)) or \
+                tank_count_problems(self.settings, self.entities):
             return self.async_show_form(step_id="save", data_schema=vol.Schema({}),
                                         errors={"base": "invalid_settings"},
                                         description_placeholders={"error": _say(problems)})

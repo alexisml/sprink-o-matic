@@ -59,7 +59,11 @@ def no_built_panel(monkeypatch, tmp_path_factory):
 
 @pytest.fixture
 def options():
-    return {"settings": copy.deepcopy(GENERIC), "entities": copy.deepcopy(ENTITIES)}
+    """An entry's options: the made-up site, its tank counted by a fixed fill rate (F-227: a tank needs a way to
+    be counted, and the forms refuse one without)."""
+    settings = copy.deepcopy(GENERIC)
+    settings["tank"]["fill_lpm"] = 40
+    return {"settings": settings, "entities": copy.deepcopy(ENTITIES)}
 
 
 from .harness import house, world  # noqa: E402, F401 - the end-to-end fixtures, for every HA test

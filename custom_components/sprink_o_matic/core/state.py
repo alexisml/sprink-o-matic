@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import math
 from dataclasses import dataclass, field
 
 from . import balance, budget, et0, planner, rain, tariff, water
@@ -119,14 +120,16 @@ class Plan:
     start: dt.datetime | None = None    # when its night would begin
 
 
-def new(settings: Settings, now: dt.datetime) -> State:
+def new(settings: Settings, now: dt.datetime, fill_sensor: bool = False) -> State:
     """A fresh install. The balance starts full SPIN_UP_DAYS ago and catches
     up on history; the money starts at zero today (12 months from install).
-    With the float's refill assumed, the tank starts full too: the float
-    keeps it so between waterings. With a supply meter it waits to be seen full."""
+    With a tank refilled by its float, a fixed fill rate or a fill flow sensor (`fill_sensor`), the tank
+    starts full too: the float keeps it so between waterings, and the flow says nothing until the next refill.
+    With a supply meter it waits to be seen full; with a level sensor, its first report sets it."""
     start = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=SPIN_UP_DAYS, hours=1)
     t = settings.tank
-    tank = tank_mod.full(tank_mod.Tank(), now, t) if t.fill_lpm and not settings.supply_meter else tank_mod.Tank()
+    tank = tank_mod.full(tank_mod.Tank(), now, t) if settings.has_tank and (t.fill_lpm or fill_sensor) \
+        and not settings.supply_meter else tank_mod.Tank()
     return State(installed=now.date(), deficits={z.key: 0.0 for z in settings.zones}, last_hour=start, tank=tank)
 
 
@@ -294,12 +297,28 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
 
 # ---- the tank ----------------------------------------------------------------------------------
 
-def tank_minute(state: State, settings: Settings, now: dt.datetime) -> State:
-    if settings.supply_meter:
-        return state                       # measured refills come with the meter (B5)
-    t = tank_mod.assume_fill(state.tank, now, 1, settings.tank)
-    d = state.dry_tank and tank_mod.assume_fill(state.dry_tank, now, 1, settings.tank)
+def tank_minute(state: State, settings: Settings, now: dt.datetime, *,
+                level: tuple[float, dt.datetime] | None = None, fill: float | None = None,
+                level_set: bool = False, fill_set: bool = False) -> State:
+    """A minute of the tank (F-227): the level sensor's fresh reading (litres, when reported) and the fill flow
+    sensor's (L/min), None when not set, stale or unavailable (tank_mod.minute). No tank, nothing. A dry run's
+    own tank is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on
+    paper. With a supply meter the fixed rate is not assumed: measured refills come with the meter (B5)."""
+    if not settings.has_tank:
+        return state
+    t = tank_mod.minute(state.tank, now, settings.tank, level=level, fill=fill, level_set=level_set,
+                        fill_set=fill_set, assume=not settings.supply_meter)
+    d = state.dry_tank and (state.dry_tank if settings.supply_meter
+                            else tank_mod.assume_fill(state.dry_tank, now, 1, settings.tank))
     return state if (t, d) == (state.tank, state.dry_tank) else dataclasses.replace(state, tank=t, dry_tank=d)
+
+
+def tank_now(settings: Settings, t: tank_mod.Tank, now: dt.datetime) -> tuple[float, bool]:
+    """What the night reads of the tank: the litres above its reserve, and whether it is refilling. An
+    unlimited supply (no tank, F-227) never runs short: infinite, never refilling."""
+    if not settings.has_tank:
+        return math.inf, False
+    return tank_mod.available_l(t, now, settings.tank), t.filling
 
 
 def night_tank(state: State) -> tank_mod.Tank:
@@ -308,6 +327,9 @@ def night_tank(state: State) -> tank_mod.Tank:
 
 
 def tank_full(state: State, settings: Settings, now: dt.datetime) -> State:
+    """'Tank full' pressed: counted full (with a level sensor, until its next report). No tank: nothing."""
+    if not settings.has_tank:
+        return state
     return dataclasses.replace(state, tank=tank_mod.full(state.tank, now, settings.tank))
 
 
@@ -565,7 +587,7 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
                           mode=state.mode, care=state.care, m=t.money, dryness=t.deficits, paused=state.paused,
                           extra_l=budget.extra(state.runs, start, nxt, settings)[1], forced=force is not None)
     return dataclasses.replace(state, night=ns, memory=memory, skip=skip, dry_tank=dry, plan=None,
-                               forced=forced, gone=gone), advice
+                               forced=forced, gone=gone, tank=tank_mod.new_night(state.tank)), advice
 
 
 def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night_mod.NightWindow | None:
@@ -667,9 +689,11 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
                 summary = a.summary
 
     while ns.phase is not night_mod.Phase.DONE:
-        tank = tank_mod.assume_fill(tank, now, 1, settings.tank)
-        snap = night_mod.Snapshot(now=now, tank_available_l=tank_mod.available_l(tank, now, settings.tank),
-                                  tank_filling=tank.filling, wind_mean_kmh=wind(now),
+        if settings.has_tank:
+            tank = tank_mod.assume_fill(tank, now, 1, settings.tank)
+        available, filling = tank_now(settings, tank, now)
+        snap = night_mod.Snapshot(now=now, tank_available_l=available,
+                                  tank_filling=filling, wind_mean_kmh=wind(now),
                                   gust_kmh=0.0)
         ns, acts = night_mod.step(ns, snap, settings, Mode.DRY_RUN, flows)
         apply(acts)

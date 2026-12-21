@@ -34,6 +34,13 @@ class Spread(enum.StrEnum):
     PACING = "pacing"        # no nightly limit; the due mark is raised so waterings spread out (F-064)
 
 
+class SupplyType(enum.StrEnum):
+    """Where the zones' water comes from (F-227, D-60)."""
+
+    UNLIMITED = "unlimited"  # mains or any supply that never runs out: no tank count and no tank wait (the default)
+    TANK = "tank"            # a tank of `tank.capacity_l`, counted from a level sensor, a fill flow sensor or a rate
+
+
 class Care(enum.StrEnum):
     """Budget care: how early the money backs off."""
 
@@ -138,8 +145,13 @@ class Extreme:
 
 
 @dataclass(frozen=True)
+class Supply:
+    type: SupplyType = SupplyType.UNLIMITED
+
+
+@dataclass(frozen=True)
 class TankSettings:
-    capacity_l: float
+    capacity_l: float | None = None  # required, above 0, with a tank (`supply.type: tank`); unused without one
     reserve_l: float = 0.0
     house_on_tank: bool = True
     house_lph: float = 0.0           # assumed unseen house draw since last full
@@ -147,9 +159,9 @@ class TankSettings:
     refill_min_minutes: int = 5
     pump_max_lpm: float = 80.0
     flow_samples: int = 7            # learned flow = median of the last N
-    # Without a supply meter the refill is assumed: once `float_band_l` is gone
-    # the float opens and the tank fills at `fill_lpm` until full. None = no
-    # assumption: the tank only refills by the 'Tank full' button.
+    # The fixed fill rate (F-227): with neither a fresh level sensor nor a fill flow sensor the refill is
+    # calculated: once `float_band_l` is gone the float opens and the tank fills at `fill_lpm` until full.
+    # None = no calculation: the tank only refills by the 'Tank full' button (or a sensor).
     float_band_l: float | None = None
     fill_lpm: float | None = None
 
@@ -352,7 +364,8 @@ class Settings:
     tariff: Tariff
     zones: tuple[Zone, ...]
     budget: Budget
-    tank: TankSettings
+    tank: TankSettings = field(default_factory=TankSettings)
+    supply: Supply = field(default_factory=Supply)
     extreme: Extreme = field(default_factory=Extreme)
     waits: Waits = field(default_factory=Waits)
     window: Window = field(default_factory=Window)
@@ -365,9 +378,16 @@ class Settings:
     def __post_init__(self):
         if self.supply_meter not in (None, "mains", "pump"):
             raise ValueError(f"supply_meter: {self.supply_meter!r} is not mains, pump or null")
+        if self.has_tank and not (self.tank.capacity_l is not None and self.tank.capacity_l > 0):
+            raise ValueError("tank.capacity_l: a tank needs its size, above 0 L")
         for z in self.zones:
             if z.estimate_lpm is not None and (z.meter or self.supply_meter):
                 raise ValueError(f"{z.key}: a flow estimate is only for a zone no meter covers")
+
+    @property
+    def has_tank(self) -> bool:
+        """The zones draw from a tank (F-227); without one the supply is unlimited: no tank count or wait."""
+        return self.supply.type is SupplyType.TANK
 
     @property
     def mains_meter(self) -> bool:

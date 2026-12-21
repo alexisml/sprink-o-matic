@@ -116,8 +116,10 @@ FIELDS: tuple[Field, ...] = (
     _n("extreme.mm", "budget", 0, 300, "mm"),
     _i("extreme.days_in", "budget", 1, 60, "d"),
     _i("extreme.days_out", "budget", 1, 60, "d"),
-    # tank, and where the meters are
-    _n("tank.capacity_l", "tank", 0, 1_000_000, "L", required=True, above_low=True),
+    # the water supply (F-227): unlimited by default; a tank and its count, and where the meters are
+    Field("supply.type", "tank", "choice", choices=("unlimited", "tank")),
+    # required with a tank (the model refuses a tank without it), unused without one
+    _n("tank.capacity_l", "tank", 0, 1_000_000, "L", nullable=True, above_low=True),
     _n("tank.reserve_l", "tank", 0, 1_000_000, "L"),
     Field("tank.house_on_tank", "tank", "boolean"),
     _n("tank.house_lph", "tank", 0, 1000, "L/h"),
@@ -652,6 +654,8 @@ def check(data: dict, home: Site | None = None) -> list[Problem]:
         if None not in pts and pts[0] <= pts[1]:                 # F-221: soaked reads wetter than dry
             out.append(Problem(f"zones.{z.get('key')}.soaked_pct", "probe_points_order",
                                "the soaked reading must be above the dry one"))
+    if (data.get("supply") or {}).get("type") == "tank" and (data.get("tank") or {}).get("capacity_l") is None:
+        out.append(Problem("tank.capacity_l", "required", "a tank needs its size"))       # F-227
     blocks = (data.get("tariff") or {}).get("blocks")
     if not blocks or blocks[-1][0] not in ("inf", "Infinity", math.inf):
         out.append(Problem("tariff.blocks", "last_block_inf",

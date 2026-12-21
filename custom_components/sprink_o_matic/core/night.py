@@ -802,7 +802,8 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
     zone, flow = names[head.zone], usable(flows.get(head.zone))
     owed_l = state.owed_l[zone.key]
     run_l = head.litres
-    tank = dict(tank_l=snap.tank_available_l, filling=snap.tank_filling)
+    no_tank = math.isinf(snap.tank_available_l)              # an unlimited supply (F-227): never short
+    tank = dict(tank="no tank") if no_tank else dict(tank_l=snap.tank_available_l, filling=snap.tank_filling)
     if going and snap.tank_available_l < run_l:
         return _end_block(state, f"the tank ({snap.tank_available_l:.0f} L above its reserve) doesn't hold "
                           f"{zone.name}'s {run_l:.0f} L"), []
@@ -833,7 +834,8 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
                 "count), the tank (above reserve) and the window", f"{zone.key} {minutes} min, "
                 f"{minutes * flow.lpm:.0f} L (set by {bound})", snap.now,
                 text=f"{zone.name}: {minutes} min, {minutes * flow.lpm:.0f} L at {num(flow.lpm)} L/min, set by "
-                     f"{bound} ({where}owed {owed_l:.0f} L, tank {snap.tank_available_l:.0f} L, "
+                     f"{bound} ({where}owed {owed_l:.0f} L, "
+                     f"{'no tank' if no_tank else f'tank {snap.tank_available_l:.0f} L'}, "
                      f"{room:.0f} min of window left)",
                 owed_l=owed_l, flow_lpm=flow.lpm, source="estimate" if flow.estimated else "meter",
                 block_max_min=w.block_max_min, **({"block_used_min": state.block_min} if going else {}),
