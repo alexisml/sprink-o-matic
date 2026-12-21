@@ -456,6 +456,17 @@ def test_no_short_night_kept_is_none(settings, after):
     assert view._short_night(s, old) == view._short_night(s, short)   # from before the parts: the trace's
 
 
+def test_a_short_night_that_ran_no_pass_is_passed_over(settings, after):
+    """No window, or stopped before its first pass: its split was only planned, so the one before it shows."""
+    s, short = _short(settings)
+    assert all(n.passes for n in short.nights[-2:])
+    dry = dataclasses.replace(short.nights[-1], passes=(), stopped="no_window")
+    got = view._short_night(s, dataclasses.replace(short, nights=(*short.nights[:-1], dry)))
+    assert got["night"] == short.nights[-2].night.isoformat()
+    only = dataclasses.replace(short, nights=(dry,))
+    assert view._short_night(s, only) is None
+
+
 def test_a_short_night_still_shows_after_a_normal_one(settings, after):
     """Only the newest night keeps its trace: the short one before it is read from its summary's parts."""
     s, short = _short(settings)

@@ -271,9 +271,10 @@ def _times(passes: list[Pass]) -> dict:
 def _short_night(settings: Settings, state: S.State) -> dict | None:
     """The last short night (F-201, D-58): the newest night kept with less than the zones needed, and how it
     was split by weight (its summary's `parts`; a night kept from before them: its trace's `allot` step, which
-    only the newest night keeps). None when no night kept was short, or its split can't be read."""
+    only the newest night keeps). A night that ran no pass (no window, stopped before its first) is passed
+    over: its split was planned, not watered. None when no night kept was short, or its split can't be read."""
     for s in reversed(state.nights):
-        if not s.limit.get("split"):
+        if not s.limit.get("split") or not s.passes:
             continue
         parts = s.limit.get("parts") or _traced_parts(s)
         if not parts:
@@ -290,7 +291,7 @@ def _traced_parts(s) -> dict:
     if not rows:
         return {}
     dropped = set(got.inputs.get("dropped") or ())
-    return {k: {"weight": r["weight"], "litres": round(r["litres_l"]), "left_mm": r["left_mm"],
+    return {k: {"weight": r["weight"], "litres": round(r["litres_l"]), "left_mm": round(r["left_mm"], 1),
                 "dropped": k in dropped or r["bound"] == "dropped"} for k, r in rows.items()}
 
 

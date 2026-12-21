@@ -145,7 +145,7 @@
  "room_by.none": "nada",
  "skip": "Saltar esta noche",
  "spread.calendar": "Noches del calendario: un límite por noche, la plata del mes entre las noches que quedan.",
- "spread.expected": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el tiempo.",
+ "spread.expected": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el clima.",
  "spread.pacing": "Espaciado: sin límite por noche; los riegos esperan más cuando falta plata.",
  "unskip": "No saltar",
  "valve.closing": "se está cerrando su válvula",
