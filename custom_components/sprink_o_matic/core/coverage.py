@@ -30,7 +30,7 @@ HOT_DAY = 15                   # the hottest month's night checked: its 15th
 class Coverage:
     month: int                          # the hottest month, 1..12
     need_l: float                       # the zones checked, one average day of it
-    window_pct: float                   # what the window can water, % of the need
+    window_pct: float                   # the window, % of the time watering the need takes (soaks too)
     tank_pct: float | None              # what the tank can give, % of the need; None: not checked
     left_out: tuple[str, ...] = ()      # zones without a flow estimate (by name)
 
@@ -90,7 +90,7 @@ def say(c: Coverage) -> str:
     month = dt.date(2000, c.month, 1).strftime("%B")
     parts = []
     if "window" in c.causes:
-        parts.append(f"the window is too short: it can water {c.window_pct:.0f}% of it")
+        parts.append(f"the window is too short: it is {c.window_pct:.0f}% of the time that takes")
     if "tank" in c.causes:
         parts.append(f"the tank fills too slowly: it can give {c.tank_pct:.0f}% of it")
     text = (f"On an average day of the hottest month ({month}), the zones need {c.need_l:.0f} L; "
