@@ -30,6 +30,11 @@ export function number(value: number, language: string, digits = 0): string {
     .format(value);
 }
 
+/** A number with as many decimals as it has, up to `most`: a weight of 1, 1.5 or 0.25. */
+export function decimal(value: number, language: string, most = 2): string {
+  return new Intl.NumberFormat(language, {maximumFractionDigits: most}).format(value);
+}
+
 /** A bar's share, 0 to 1, whatever comes in. */
 export function share(value: number | null | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;

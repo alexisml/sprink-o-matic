@@ -2,6 +2,7 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "dry_spell": null,
  "entry_id": "entry",
  "force": {
   "choices": [
@@ -307,14 +308,21 @@
   "extra_12": "$ 0",
   "fraction": 0.02,
   "fraction_12": 0.0,
+  "gone": {
+   "at": null,
+   "says": "not sent this month",
+   "sent": 0
+  },
   "left": "$ 2 500",
   "limit": null,
   "month": "January",
   "month_start": "2026-01-01",
   "spent": "$ 50",
   "spent_12": "$ 50",
+  "spread": "Expected waterings: a nightly limit, the month's money over the waterings the weather will ask for.",
   "year": "$ 15 000"
  },
+ "short_night": null,
  "tank": {
   "available_l": 468,
   "capacity_l": 2000,
@@ -344,6 +352,16 @@
   "doing": "Off: no night runs. This is what tonight would be.",
   "dry_run": true,
   "forced": false,
+  "limit": {
+   "by": "tonight's limit",
+   "litres": 4964,
+   "max_l": 6000,
+   "minutes": 199,
+   "off": null,
+   "reached": null,
+   "room_l": 4964,
+   "room_min": 199
+  },
   "night": "2026-01-13",
   "phase": "Done",
   "plan": true,
@@ -355,7 +373,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 2,
+ "version": 3,
  "zones": [
   {
    "deficit_mm": 25.0,
@@ -410,7 +428,8 @@
    "valve": null,
    "valve_open": false,
    "water_l": 3000,
-   "watering": null
+   "watering": null,
+   "weight": 1.0
   },
   {
    "deficit_mm": 25.0,
@@ -465,7 +484,8 @@
    "valve": null,
    "valve_open": false,
    "water_l": 2000,
-   "watering": null
+   "watering": null,
+   "weight": 1.0
   }
  ]
 }

@@ -2,6 +2,7 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "dry_spell": null,
  "entry_id": "entry",
  "force": {
   "choices": [
@@ -276,14 +277,21 @@
   "extra_12": "$ 0",
   "fraction": 0.0,
   "fraction_12": 0.0,
+  "gone": {
+   "at": null,
+   "says": "no se envió este mes",
+   "sent": 0
+  },
   "left": "$ 2 550",
   "limit": null,
   "month": "enero",
   "month_start": "2026-01-01",
   "spent": "$ 0",
   "spent_12": "$ 0",
+  "spread": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el clima.",
   "year": "$ 15 000"
  },
+ "short_night": null,
  "tank": {
   "available_l": 1000,
   "capacity_l": 2000,
@@ -313,6 +321,7 @@
   "doing": null,
   "dry_run": false,
   "forced": false,
+  "limit": null,
   "night": null,
   "phase": "Inactivo",
   "plan": false,
@@ -324,7 +333,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 2,
+ "version": 3,
  "zones": [
   {
    "deficit_mm": 0.0,
@@ -366,7 +375,8 @@
    "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null
+   "watering": null,
+   "weight": 1.0
   },
   {
    "deficit_mm": 0.0,
@@ -408,7 +418,8 @@
    "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null
+   "watering": null,
+   "weight": 1.0
   }
  ]
 }

@@ -142,9 +142,10 @@ test("the view pushed later is drawn at once", async ({page}) => {
 
 test("while the integration is away the page says so, and a newer integration asks for a reload",
      async ({page}) => {
-  await open(page, "en", {version: 2, loaded: false});
+  const version = scene("en", "planned").version;              // the backend's, as recorded
+  await open(page, "en", {version, loaded: false});
   expect(await text(page)).toContain(words("en")["page.unloaded"]);
-  await page.evaluate(() => (window as any).push({version: 3, loaded: true}));
+  await page.evaluate((newer) => (window as any).push({version: newer, loaded: true}), version + 1);
   await expect(page.locator(".banner")).toContainText(words("en")["page.too_old"]);
 });
 
@@ -324,4 +325,123 @@ test("an amount off the page's step leaves nothing to press and asks for nothing
   await expect(page.getByRole("button", {name: full.press.label, exact: true})).toBeDisabled();
   await page.waitForTimeout(800);
   expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")).toEqual([]);
+});
+
+// ---- design E's figures (F-200, F-201, F-230, Q-96, F-066): each drawn as the backend says it ----
+
+/** A page word with its fields filled, numbers as the page formats them (in the browser's own Intl). */
+async function filled(page: any, lang: string, key: string, vars: Record<string, string | number>,
+                      figures: Record<string, [number, number?]> = {}): Promise<string> {
+  const formatted = await page.evaluate(([l, f]: [string, Record<string, [number, number?]>]) =>
+    Object.fromEntries(Object.entries(f).map(([k, [n, d]]) => [k, d === undefined
+      ? new Intl.NumberFormat(l, {maximumFractionDigits: 0, minimumFractionDigits: 0}).format(n)
+      : d < 0 ? new Intl.NumberFormat(l, {maximumFractionDigits: -d}).format(n)
+      : new Intl.NumberFormat(l, {maximumFractionDigits: d, minimumFractionDigits: d}).format(n)])), [lang, figures]);
+  const all = {...vars, ...formatted};
+  return words(lang)[key].replace(/\{(\w+)\}/g, (x: string, k: string) => (k in all ? String(all[k]) : x));
+}
+
+for (const lang of LANGUAGES) {
+  test(`each zone shows its weight, and the last short night its split by weight, in ${lang}`, async ({page}) => {
+    const view = scene(lang, "short_night");
+    await open(page, lang, view);
+    for (const z of view.zones) {
+      await expect(page.locator(".zone", {hasText: z.name}).locator(".weight"))
+        .toHaveText(await filled(page, lang, "page.weight", {}, {weight: [z.weight, -2]}));
+    }
+    const s = view.short_night;
+    const night = await page.evaluate(([l, iso]) => new Intl.DateTimeFormat(l, {weekday: "short", day: "numeric",
+      month: "short", timeZone: "UTC"}).format(new Date(`${iso}T12:00:00Z`)), [lang, s.night] as const);
+    const summary = page.locator(".short-night summary");
+    await expect(summary).toHaveText(await filled(page, lang, "page.short_night_min",
+                                                  {night, minutes: s.minutes}, {litres: [s.litres]}));
+    await summary.click();
+    const rows = page.locator(".short-night li");
+    await expect(rows).toHaveCount(s.zones.length);
+    expect(s.zones.some((z: any) => z.dropped) && s.zones.some((z: any) => !z.dropped)).toBe(true);
+    for (const [i, z] of s.zones.entries()) {
+      await expect(rows.nth(i)).toHaveText(z.dropped
+        ? await filled(page, lang, "page.short_night_dropped", {name: z.name}, {weight: [z.weight, -2]})
+        : await filled(page, lang, "page.short_night_zone", {name: z.name},
+                       {weight: [z.weight, -2], litres: [z.litres], left: [z.left_mm, 1]}));
+    }
+  });
+
+  test(`tonight shows its limit with minutes, what set it, the absolute maximum and the plan held there, in ${lang}`,
+       async ({page}) => {
+    const view = scene(lang, "short_night");
+    const l = view.tonight.limit;
+    await open(page, lang, view);
+    const lines = page.locator(".limit li");
+    await expect(lines).toHaveText([
+      await filled(page, lang, "page.night_limit_min", {minutes: l.minutes}, {litres: [l.litres]}),
+      await filled(page, lang, "page.night_room_min", {minutes: l.room_min, by: l.by}, {litres: [l.room_l]}),
+      await filled(page, lang, "page.night_max", {}, {litres: [l.max_l]}),
+    ]);
+    await expect(page.locator(".reached")).toHaveText(l.reached);
+    await expect(page.getByRole("alert")).toHaveCount(0);       // a plan's: no alert to a screen reader
+  });
+}
+
+test("tonight without a nightly limit says why, and nothing about the maximum unless reached", async ({page}) => {
+  const view = scene("en", "ended_early");
+  const l = view.tonight.limit;
+  expect(l.litres).toBeNull();
+  expect(l.reached).toBeNull();
+  await open(page, "en", view);
+  await expect(page.locator(".limit li")).toHaveText([
+    await filled(page, "en", "page.night_no_limit", {why: l.off}),
+    await filled(page, "en", "page.night_room_min", {minutes: l.room_min, by: l.by}, {litres: [l.room_l]}),
+    await filled(page, "en", "page.night_max", {}, {litres: [l.max_l]}),
+  ]);
+  await expect(page.locator(".reached")).toHaveCount(0);
+});
+
+test("a page without a plan or a night under way shows no limit", async ({page}) => {
+  const view = scene("en", "fresh");
+  expect(view.tonight.limit).toBeNull();
+  await open(page, "en", view);
+  await expect(page.locator(".limit")).toHaveCount(0);
+});
+
+for (const [name, sent] of [["short_night", 1], ["ended_early", 2], ["planned", 0]] as const) {
+  test(`the money page shows the spread in use and the money-gone notice sent ${sent} times`, async ({page}) => {
+    const view = scene("es", name);
+    await open(page, "es", view);
+    await page.getByRole("button", {name: new RegExp(words("es")["page.money"])}).click();
+    await expect(page.locator(".spread")).toHaveText(view.money.spread);
+    expect(view.money.gone.sent).toBe(sent);
+    const said = await filled(page, "es", "page.gone", {says: view.money.gone.says});
+    const at = view.money.gone.at;
+    const time = at ? await page.evaluate(([iso]) => {
+      const noon = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+      return `${new Intl.DateTimeFormat("es", {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"})
+        .format(noon)} ${iso.slice(11, 16)}`;
+    }, [at] as const) : "";
+    await expect(page.locator(".gone")).toHaveText(!at ? said : sent > 1
+      ? `${said} · ${await filled(page, "es", "page.gone_first", {when: time})}` : `${said} · ${time}`);
+  });
+}
+
+test("a run closed early is the alert, beside the others (Q-96)", async ({page}) => {
+  const view = scene("es", "ended_early");
+  expect(view.alert.kind).toBe("run_ended_early");
+  await open(page, "es", view);
+  await expect(page.locator(".card.alert")).toContainText(view.alert.text);
+  await expect(page.locator(".card.alert h2")).toHaveText(words("es")["page.alert"]);
+});
+
+test("a dry-spell suggestion is a line that opens Home Assistant's repairs (F-066)", async ({page}) => {
+  const view = scene("en", "short_night");
+  await open(page, "en", view);
+  const line = page.locator(".dry-spell");
+  await expect(line.locator("p")).toHaveText(view.dry_spell.says);
+  await page.evaluate(() => window.addEventListener("location-changed", () => { (window as any).moved = true; }));
+  await line.getByRole("button", {name: words("en")["page.dry_spell"]}).click();
+  expect(await page.evaluate(() => [location.pathname, (window as any).moved])).toEqual([view.dry_spell.path, true]);
+});
+
+test("no dry-spell line without a suggestion", async ({page}) => {
+  await open(page, "en", scene("en", "planned"));
+  await expect(page.locator(".dry-spell")).toHaveCount(0);
 });

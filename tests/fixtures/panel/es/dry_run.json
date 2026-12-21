@@ -2,6 +2,7 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-13T00:13:00-03:00",
+ "dry_spell": null,
  "entry_id": "entry",
  "force": {
   "choices": [
@@ -415,14 +416,21 @@
   "extra_12": "$ 0",
   "fraction": 0.02,
   "fraction_12": 0.0,
+  "gone": {
+   "at": null,
+   "says": "no se envió este mes",
+   "sent": 0
+  },
   "left": "$ 2 500",
   "limit": null,
   "month": "enero",
   "month_start": "2026-01-01",
   "spent": "$ 50",
   "spent_12": "$ 50",
+  "spread": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el clima.",
   "year": "$ 15 000"
  },
+ "short_night": null,
  "tank": {
   "available_l": 383,
   "capacity_l": 2000,
@@ -464,6 +472,16 @@
   "doing": "Simulacro, no se abre ninguna válvula: Lawn regaría 14 min, hasta las 00:24.",
   "dry_run": true,
   "forced": false,
+  "limit": {
+   "by": "el límite de esta noche",
+   "litres": 4964,
+   "max_l": 6000,
+   "minutes": 199,
+   "off": null,
+   "reached": null,
+   "room_l": 4964,
+   "room_min": 199
+  },
   "night": "2026-01-13",
   "phase": "Regando",
   "plan": false,
@@ -475,7 +493,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 2,
+ "version": 3,
  "zones": [
   {
    "deficit_mm": 25.0,
@@ -533,7 +551,8 @@
    "watering": {
     "dry_run": true,
     "until": "2026-01-13T00:24-03:00"
-   }
+   },
+   "weight": 1.0
   },
   {
    "deficit_mm": 25.0,
@@ -588,7 +607,8 @@
    "valve": null,
    "valve_open": false,
    "water_l": 2000,
-   "watering": null
+   "watering": null,
+   "weight": 1.0
   }
  ]
 }

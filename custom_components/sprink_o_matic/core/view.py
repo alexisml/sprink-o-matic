@@ -16,6 +16,7 @@ from typing import Any
 
 from . import budget, codec, messages, report, tank
 from . import force as force_mod
+from . import gone as gone_mod
 from . import state as S
 from .dryness import Dryness
 from .messages import Join, Message, Name
@@ -23,7 +24,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Phase, Watering, mode_ends
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 2           # the shape below; the page checks it
+PANEL_VERSION = 3           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -55,9 +56,11 @@ class Read:
     dryness: dict[str, Dryness] = field(default_factory=dict)      # the zones with soil probes
     force: dict[str, S.Plan] = field(default_factory=dict)         # each force button's plan, by its key
     refused: dict[force_mod.When, str] = field(default_factory=dict)     # why a force press is refused now
+    dry_spell: int = 0                         # the dry-spell suggestions open in Home Assistant's repairs (F-066)
 
 
 READ_ONLY = Message("panel.refused.read_only")
+REPAIRS_PATH = "/config/repairs"            # where Home Assistant lists its repairs, the dry-spell suggestion's
 UNLOADED = {"version": PANEL_VERSION, "loaded": False}             # the integration is reloading, or failed
 
 
@@ -71,9 +74,12 @@ def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
         "entry_id": read.entry_id,
         "admin": read.admin,
         "alert": read.alert and {"kind": read.alert.key.removeprefix("alert."), "text": read.alert},
+        "dry_spell": {"says": Message("panel.dry_spell"), "path": REPAIRS_PATH} if read.dry_spell and read.admin
+        else None,                             # Home Assistant's repairs are for administrators
         "mode": _mode(state, read),
         "tonight": _tonight(settings, state, now, read),
         "zones": [_zone(settings, state, now, read, z) for z in settings.zones],
+        "short_night": _short_night(settings, state),
         "force": _force(settings, state, read),
         "last_night": _last_night(settings, state),
         "money": _money(settings, state, now, read),
@@ -154,7 +160,8 @@ def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
            "dry_run": plan.summary.dry_run if plan else n.dry_run, "window": _window(read, now),
            "under_way": _under_way(state), "phase": Name(f"entity.sensor.phase.state.{n.phase.value}"),
            "forced": bool(plan.summary.force if plan else n.force), "doing": None, "cost": None, "as_of": None,
-           "cut": None}
+           "cut": None, "limit": _limit(plan.summary.limit if plan else n.limit if _under_way(state) else None,
+                                         planned=plan is not None, off=state.mode is Mode.OFF)}
     if plan:
         return out | {"as_of": plan.at.isoformat(timespec="minutes"), "cost": messages.money(plan.cost),
                       "doing": Message("panel.off") if state.mode is Mode.OFF else _no_window(read)}
@@ -162,6 +169,23 @@ def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
         out["cut"] = _on_entity(read, "cut", "cut", Name("entity.button.cut.name"), "button", "press",
                                 confirm=Message("panel.confirm.cut_dry_run" if n.dry_run else "panel.confirm.cut"))
     return out | {"doing": _doing(settings, state, now) or (None if _under_way(state) else _no_window(read))}
+
+
+def _limit(lim: dict | None, *, planned: bool = False, off: bool = False) -> dict | None:
+    """Tonight's limit (F-200) in litres with its minutes beside it, what set the night's room, and the absolute
+    maximum: the error when a night under way reached it, or, for a plan, that it will be held there (D-58).
+    Neither in Off, as the alert and the repair. None without a plan or a night under way."""
+    if not lim:
+        return None
+    reached = None
+    if lim.get("reached_max") and not off:
+        max_l = {"max_l": f"{lim.get('absolute_l') or 0:.0f}"}
+        reached = Message("panel.limit_plan_max", max_l) if planned else Message("alert.night_max_reached", max_l)
+    return {"litres": lim.get("limit_l"), "minutes": lim.get("limit_min"),
+            "off": Message(f"panel.limit_off.{lim['limit_off']}") if lim.get("limit_off") else None,
+            "room_l": lim.get("room_l"), "room_min": lim.get("room_min"),
+            "by": Message(f"panel.room_by.{lim.get('room_by') or 'none'}"), "max_l": lim.get("absolute_l"),
+            "reached": reached}
 
 
 def _window(read: Read, now: dt.datetime) -> dict | None:
@@ -210,7 +234,7 @@ def _zone(settings: Settings, state: S.State, now: dt.datetime, read: Read, z) -
     def toggle(kind: str, entity: str, on: bool, undo: str) -> dict:
         return _on_entity(read, f"{entity}.{z.key}", kind, Message(f"panel.{undo if on else kind}"), "switch",
                           "turn_off" if on else "turn_on")
-    return {"key": z.key, "name": z.name, "deficit_mm": round(used, 1), "due_mm": z.due_mm,
+    return {"key": z.key, "name": z.name, "weight": z.weight, "deficit_mm": round(used, 1), "due_mm": z.due_mm,
             "fraction": _fraction(used, z.due_mm), "paused": paused, "skipped": skipped,
             "tonight": _zone_tonight(state, z.key), "valve": _held(state, z.key),
             "valve_open": ours is not None and ours.seen_on,           # one we opened, as last read
@@ -242,6 +266,34 @@ def _times(passes: list[Pass]) -> dict:
     return {"minutes": round(sum(p.minutes for p in passes)),
             "start": passes[0].start.isoformat(timespec="minutes") if passes else None,
             "end": passes[-1].end.isoformat(timespec="minutes") if passes else None}
+
+
+def _short_night(settings: Settings, state: S.State) -> dict | None:
+    """The last short night (F-201, D-58): the newest night kept with less than the zones needed, and how it
+    was split by weight (its summary's `parts`; a night kept from before them: its trace's `allot` step, which
+    only the newest night keeps). A night that ran no pass (no window, stopped before its first) is passed
+    over: its split was planned, not watered. None when no night kept was short, or its split can't be read."""
+    for s in reversed(state.nights):
+        if not s.limit.get("split") or not s.passes:
+            continue
+        parts = s.limit.get("parts") or _traced_parts(s)
+        if not parts:
+            return None
+        return {"night": s.night.isoformat(), "litres": s.limit.get("room_l"), "minutes": s.limit.get("room_min"),
+                "zones": [{"key": z.key, "name": z.name, **parts[z.key]} for z in settings.zones if z.key in parts]}
+    return None
+
+
+def _traced_parts(s) -> dict:
+    """The parts from the night's trace (`allot`), for a night kept from before the summary held them. The
+    trace's figures were rounded already, so these may differ from the summary's by a litre or 0.1 mm."""
+    got = next((st for st in s.trace.inputs if st.check == "allot"), None)
+    rows = got.inputs.get("zones") if got else None
+    if not rows:
+        return {}
+    dropped = set(got.inputs.get("dropped") or ())
+    return {k: {"weight": r["weight"], "litres": round(r["litres_l"]), "left_mm": round(r["left_mm"], 1),
+                "dropped": k in dropped or r["bound"] == "dropped"} for k, r in rows.items()}
 
 
 def _held(state: S.State, zone: str) -> Message | None:
@@ -328,7 +380,13 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
     def ask(c: Care) -> Message:
         return Message("panel.confirm.care_yolo" if c is Care.YOLO else "panel.confirm.care",
                        {"care": Name(f"entity.select.budget_care.state.{c.value}")})
+    g = state.gone.this_month(m.start)
     return {"month": Message(f"month.{m.start.month}"), "month_start": m.start.isoformat(), "days_left": m.days_left,
+            "spread": Message(f"panel.spread.{settings.budget.spread}"),
+            "gone": {"sent": g.sent, "at": g.at.astimezone(now.tzinfo).isoformat(timespec="minutes")
+                     if g.at and settings.budget.notify_gone else None,
+                     "says": Message(f"panel.gone.{min(g.sent, gone_mod.MAX_A_MONTH)}" if settings.budget.notify_gone
+                                     else "panel.gone.off")},
             "spent": messages.money(m.spent), "cap": None if m.yolo else messages.money(m.cap),
             "left": None if left is None else messages.money(left),
             "fraction": None if m.yolo else _fraction(m.spent, m.cap),

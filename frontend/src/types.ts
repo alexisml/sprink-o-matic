@@ -1,7 +1,7 @@
-// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 2). Every sentence
+// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 3). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 2;
+export const PANEL_VERSION = 3;
 
 export interface Call {
   domain: string;
@@ -49,6 +49,27 @@ export interface Tonight {
   as_of: string | null;
   window: Window | null;
   cut: Action | null;
+  limit: NightLimit | null;
+}
+
+/** Tonight's limit (F-200, D-58): litres with minutes beside them; null minutes when no flow is known. */
+export interface NightLimit {
+  litres: number | null;         // null: no nightly limit, `off` says why
+  minutes: number | null;
+  off: string | null;
+  room_l: number | null;         // what the night may use; null: no limit at all
+  room_min: number | null;
+  by: string;                    // what set it: tonight's limit, the money left, the absolute maximum, nothing
+  max_l: number;
+  reached: string | null;        // the absolute maximum bound the night: the error
+}
+
+/** The last short night, split by weight (F-201, D-58). */
+export interface ShortNight {
+  night: string;
+  litres: number;
+  minutes: number | null;
+  zones: {key: string; name: string; weight: number; litres: number; left_mm: number; dropped: boolean}[];
 }
 
 export interface Probe {
@@ -69,6 +90,7 @@ export interface Probes {
 export interface Zone {
   key: string;
   name: string;
+  weight: number;
   deficit_mm: number;
   due_mm: number;
   fraction: number;
@@ -140,6 +162,9 @@ export interface Money {
   estimated: boolean;
   limit: string | null;
   care: Picker;
+  spread: string;
+  /** This billing month's money-gone notices (F-230): how many went, when the first did, in words. */
+  gone: {sent: number; at: string | null; says: string};
 }
 
 export interface Tank {
@@ -161,6 +186,8 @@ export interface View {
   admin?: boolean;
   mode?: Picker;
   alert?: {kind: string; text: string} | null;
+  dry_spell?: {says: string; path: string} | null;
+  short_night?: ShortNight | null;
   tonight?: Tonight;
   zones?: Zone[];
   force?: Force;
