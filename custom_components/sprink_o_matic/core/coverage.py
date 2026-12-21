@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from .model import Settings
 from .night import WINDOW_MARGIN_MIN
+from .warn import COVERAGE, Warn
 
 HOT_DAY = 15                   # the hottest month's night checked: its 15th
 
@@ -83,6 +84,12 @@ def check(settings: Settings, window_min: float) -> Coverage | None:
         tank_pct = 100.0 * max(start + t.fill_lpm * window_min - house, 0.0) / need_l
     left_out = tuple(z.name or z.key for z in settings.zones if z not in flowed)
     return Coverage(month, need_l, window_pct, tank_pct, left_out)
+
+
+def warn(c: Coverage) -> Warn:
+    """The repair, and the panel's line (D-62)."""
+    return Warn(COVERAGE, {"need_l": f"{c.need_l:.0f}", "window_pct": f"{min(c.window_pct, 100):.0f}%",
+                           "tank_pct": "—" if c.tank_pct is None else f"{c.tank_pct:.0f}%"})
 
 
 def say(c: Coverage) -> str:

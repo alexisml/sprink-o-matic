@@ -103,25 +103,27 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - While on, missing rain figures don't stop the watched zone (F-008).
 - **Status:** Shipped ≤ 0.3.0; extreme shares removed with F-202, not released
 - **Changes with one pool (decided, D-58):** extreme shares go with the shares (F-202); built. "Extreme" keeps only its F-008 role. While it is on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself. Built 2026-12-20, not released.
-- **The suggestion (writer's defaults, built):** a Home Assistant repair (a warning), "a long dry spell at *zone*", raised while "extreme" is on, in every mode. Dismissable: its id holds the zone and the day "extreme" turned on (`extreme.days_in` days after the dryness first reached the mark), so Home Assistant's Ignore keeps it quiet for that spell, also over a reload or a restart (unloading leaves it; the next start clears one whose spell ended meanwhile), and the next spell asks again. It goes when "extreme" turns off, or with the installation. Checked at the day's change and every hour. A spell already on when this was installed has no start day stored, so it gets no suggestion; the next spell does.
+- **The suggestion (writer's defaults, built):** a Home Assistant repair (a warning), "a long dry spell at *zone*", raised while "extreme" is on, in every mode, and a line on the panel's main page. It goes when "extreme" turns off, or with the installation. Checked at the day's change and every hour. A spell already on when this was installed has no start day stored, so it gets no suggestion; the next spell does.
+- **Dismissed for good (D-62), built, not released:** Ignore, or Dismiss in the panel, moves it to the panel's dismissed list for good: a new spell only updates its entry (the zone and the day it began), with no new notice. Restore brings it back. Before D-62 the next spell asked again.
 - **Settings:** `extreme.mm` 15, `extreme.days_in` 5, `extreme.days_out` 3; per zone `watch_extreme` false (none set = the first zone)
 - **Shows in:** deficit attribute `extreme`; trace `weather.extreme`; the repair `extreme_suggest` (not in 2026.12.0 yet)
-- **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`, `::test_extreme_remembers_the_day_its_spell_began`; `ha/test_budget_gone.py::test_a_long_dry_spell_suggests_force_full_or_a_higher_weight`, `::test_an_ignored_suggestion_stays_ignored_over_a_reload_until_the_spell_ends`, `::test_removing_the_installation_clears_its_suggestion`
+- **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`, `::test_extreme_remembers_the_day_its_spell_began`; `ha/test_warnings.py::test_the_dry_spell_suggestion_is_one_repair_per_zone`, `::test_ignore_dismisses_for_good_and_the_list_keeps_the_latest`, `::test_the_panel_shows_dismisses_and_restores`; `ha/test_budget_gone.py::test_removing_the_installation_clears_its_suggestion`
 
 ### F-067 Advice on the zones' split
 - **Want:** I want to be told when the zones' split leaves one zone short, and what I could change.
 - **Rules (today, built for shares; replaced by D-58 below):**
   - When it is extreme and the watched zone's money pays fewer waterings than asked, then it suggests pausing the others and says how many litres that frees.
   - It never pauses a zone itself.
-- **Status:** The pause advice was built, not wired; it went with the shares (F-202), not released. The rewrite below is decided, not built.
-- **Rewritten for weights (decided, D-58), not built:**
+- **Status:** The pause advice was built, not wired; it went with the shares (F-202), not released. The rewrite below is decided (D-58, D-62) and built 2026-12-21, not released.
+- **Rewritten for weights (decided, D-58, D-62), built, not released:**
   - After a short night, a zone is uneven when its dryness × weight is more than 25% above the other zones'. Full nights don't count.
   - When that happens on at least 6 of the last 10 short nights, a notice suggests a higher weight for that zone: the weight that would have evened those nights, rounded to 0.5.
-  - A weight chosen by the owner is never uneven by this test.
-  - It never changes a weight itself. Dismissed, it stays quiet until the zone or the suggested weight changes.
-- **Settings:** none
-- **Shows in:** nothing yet
-- **Tests:** none yet
+  - Every weight is judged, the owner's too (D-62).
+  - It never changes a weight itself. It is a dismissable repair (D-62): Ignore, or Dismiss in the panel, dismisses it for good; a new suggested weight only updates its entry in the dismissed list.
+- **Writer's defaults (D-62):** a zone is uneven only on a night it dropped out of the split (its part under its minimum dose), as only then would a higher weight have given it more; "the other zones'" is the mean of their dryness left × weight that night; a night where they were all watered in full doubles that night's weight; the suggestion is the median, over the uneven nights, of that night's weight × its ratio, rounded up to 0.5, and holds while the weight now is under it; the short nights are those kept (30 nights), each with a pass, read from their summaries' parts.
+- **Settings:** none (the numbers are in the code, `core/uneven.py`)
+- **Shows in:** the repair `uneven_weight` and the panel's main page (not in 2026.12.0 yet)
+- **Tests:** `core/test_warn.py::test_a_zone_left_drier_by_weight_on_6_of_10_short_nights_gets_a_higher_weight`, `::test_five_uneven_nights_or_full_nights_say_nothing`, `::test_only_the_last_10_short_nights_count`, `::test_25_percent_is_not_enough`, `::test_a_zone_given_its_dose_or_held_by_its_own_maximum_is_not_uneven`, `::test_the_suggestion_taken_ends_it_though_the_old_nights_remain`, `::test_the_others_fully_watered_double_the_weight`, `::test_a_weight_the_owner_chose_is_judged_too`
 
 ### F-068 Plan cost
 - **Want:** I want to see what tonight's plan would add to the bill.

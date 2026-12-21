@@ -336,6 +336,11 @@ async def test_a_tank_or_window_short_of_the_hottest_day_is_warned_once(hass: Ho
     assert "the window is too short" in r["description_placeholders"]["error"]
     await _save(hass, await _go(hass, r, short))
     assert hass.config_entries.async_get_entry(entry.entry_id).options["settings"]["tank"]["fill_lpm"] == 0.1
+    await hass.async_block_till_done()
+    rt = hass.config_entries.async_get_entry(entry.entry_id).runtime_data
+    rt.check_repairs()                          # saved past the warning: accepted, so dismissed already (D-62)
+    assert "coverage_short" in rt.state.dismissed
+    assert "coverage_short" not in [w.kind for w in rt.active_warnings()]
 
 def _strings(path):
     return json.loads((ROOT / path).read_text())

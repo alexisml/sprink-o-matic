@@ -5,7 +5,7 @@
   "text": "El riego de Lawn se cerró antes de su fin: abierto 6 de 14 min. Si el controlador tiene su propio límite por riego, subilo o bajá el máximo por riego (waits.block_max_min)."
  },
  "at": "2026-01-12T20:00:00-03:00",
- "dry_spell": null,
+ "dismissed": [],
  "entry_id": "entry",
  "force": {
   "choices": [
@@ -484,7 +484,8 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 3,
+ "version": 4,
+ "warnings": [],
  "zones": [
   {
    "deficit_mm": 25.0,

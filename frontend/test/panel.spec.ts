@@ -431,17 +431,37 @@ test("a run closed early is the alert, beside the others (Q-96)", async ({page})
   await expect(page.locator(".card.alert h2")).toHaveText(words("es")["page.alert"]);
 });
 
-test("a dry-spell suggestion is a line that opens Home Assistant's repairs (F-066)", async ({page}) => {
+test("the warnings not dismissed are on the main page, with Dismiss for an administrator (D-62)", async ({page}) => {
   const view = scene("en", "short_night");
-  await open(page, "en", view);
-  const line = page.locator(".dry-spell");
-  await expect(line.locator("p")).toHaveText(view.dry_spell.says);
-  await page.evaluate(() => window.addEventListener("location-changed", () => { (window as any).moved = true; }));
-  await line.getByRole("button", {name: words("en")["page.dry_spell"]}).click();
-  expect(await page.evaluate(() => [location.pathname, (window as any).moved])).toEqual([view.dry_spell.path, true]);
+  const got = await open(page, "en", view);
+  const rows = page.locator(".warnings .warning");
+  await expect(rows).toHaveCount(view.warnings.length);
+  await expect(rows.first().locator("p")).toHaveText(view.warnings[0].says);
+  await rows.first().getByRole("button", {name: words("en")["page.dismiss"]}).click();
+  expect((await got.asked()).at(-1)).toEqual({type: "sprink_o_matic/dismiss", key: view.warnings[0].key});
 });
 
-test("no dry-spell line without a suggestion", async ({page}) => {
+test("a user sees the warnings without Dismiss, and no dismissed list", async ({page}) => {
+  const view = {...scene("en", "short_night"), admin: false, dismissed: null};
+  await open(page, "en", view);
+  await expect(page.locator(".warnings .warning")).toHaveCount(view.warnings.length);
+  await expect(page.locator(".warnings button")).toHaveCount(0);
+  await expect(page.getByRole("button", {name: new RegExp(words("en")["page.dismissed"])})).toHaveCount(0);
+});
+
+test("the dismissed list says each entry, whether it holds now, and restores it (D-62)", async ({page}) => {
+  const view = scene("en", "short_night");
+  const got = await open(page, "en", view);
+  await page.getByRole("button", {name: new RegExp(words("en")["page.dismissed"])}).click();
+  const rows = page.locator(".row.dismissed");
+  await expect(rows).toHaveCount(view.dismissed.length);
+  await expect(rows.first()).toContainText(view.dismissed[0].says);
+  await expect(rows.first()).toContainText(words("en")["page.not_holding"]);
+  await rows.first().getByRole("button", {name: words("en")["page.restore"]}).click();
+  expect((await got.asked()).at(-1)).toEqual({type: "sprink_o_matic/restore", key: view.dismissed[0].key});
+});
+
+test("no warnings card without a warning", async ({page}) => {
   await open(page, "en", scene("en", "planned"));
-  await expect(page.locator(".dry-spell")).toHaveCount(0);
+  await expect(page.locator(".warnings")).toHaveCount(0);
 });

@@ -375,6 +375,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - **Its button (D-56):** the event's `url` is the panel's Force full page, `/sprink-o-matic?page=force` (the panel opens that page when asked so), for the blueprint's notification action. The top-up view it opened before (D-46) is dropped with the top-up.
 - **Settings:** `budget.notify_gone` on (in the Budget form).
 - **Shows in:** the event `budget_gone` (`spent`, `cap`, `days_left`, `sent`, `zones`, `url`, `text`); summary attribute `budget_gone_at`; message `notify.budget_gone`; the logbook.
+- **A repair too (D-62), built, not released:** while a window's start finds the month's money gone, a repair "this month's money is gone" stands, and a line on the panel's main page, whatever `budget.notify_gone` says; it goes when a window's start finds money again or the billing month turns. Dismissing it moves it to the panel's dismissed list, for good; the notices themselves stay governed by `budget.notify_gone`. Test: `ha/test_warnings.py::test_the_money_gone_stands_as_a_repair_while_it_is`.
 - **Tests (built):**
   - `core/test_budget.py::test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering`
   - `::test_gone_counts_only_zones_not_paused`

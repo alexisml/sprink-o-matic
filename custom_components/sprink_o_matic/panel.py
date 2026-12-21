@@ -29,7 +29,6 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
@@ -76,7 +75,7 @@ async def async_register(hass: HomeAssistant, version: str) -> None:
     """The commands (once), and the page in the sidebar for every user when the built file is there."""
     if not hass.data.get(_REGISTERED):
         hass.data[_REGISTERED] = True
-        for command in (ws_subscribe, ws_words, ws_force, ws_debug, ws_ledger):
+        for command in (ws_subscribe, ws_words, ws_force, ws_debug, ws_ledger, ws_dismiss, ws_restore):
             websocket_api.async_register_command(hass, command)
     if (mtime := await hass.async_add_executor_job(built_mtime)) is None:
         return                                       # no folder to serve either: a checkout has no panel/
@@ -120,14 +119,8 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
         alert=rt.alert_message(), window=rt.shown_window(), dryness=rt.dryness,
         ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
         names={e: st.name for e in probes if (st := hass.states.get(e))}, force=rt.force_plans,
-        refused={w: why for w in force_mod.When if (why := rt.force_refused(w))}, dry_spell=_dry_spell(hass, rt))
-
-
-def _dry_spell(hass: HomeAssistant, rt) -> int:
-    """The entry's dry-spell suggestions (F-066) in Home Assistant's repairs, not ignored: the page points there."""
-    prefix = f"{rt.entry_id}_extreme_"
-    return sum(1 for (d, i), issue in ir.async_get(hass).issues.items()
-               if d == DOMAIN and i.startswith(prefix) and issue.active and issue.dismissed_version is None)
+        refused={w: why for w in force_mod.When if (why := rt.force_refused(w))},
+        warnings=rt.active_warnings())
 
 
 def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:
@@ -196,16 +189,8 @@ async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConn
     unfollow = async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, follow)
 
     @callback
-    def repaired(event) -> None:
-        """A dry-spell suggestion raised, ignored or gone (F-066): the line on the page follows it."""
-        if event.data.get("domain") == DOMAIN and "_extreme_" in event.data.get("issue_id", ""):
-            send()
-    unrepair = hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, repaired)
-
-    @callback
     def stop() -> None:
         unfollow()
-        unrepair()
         leave()
     connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])
@@ -239,6 +224,31 @@ async def ws_force(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     plan = (await rt.async_force_plans({"asked": (f, when)}))["asked"]
     read = _read(hass, rt, connection.user)
     connection.send_result(msg["id"], view.render(view.force_choice(rt.settings, read, f, when, plan), table))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/dismiss", vol.Required("key"): str})
+@callback
+def ws_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Dismiss a warning that holds now, for good (D-62): administrators, as Home Assistant's Ignore."""
+    _keyed(hass, connection, msg, "dismiss")
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/restore", vol.Required("key"): str})
+@callback
+def ws_restore(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Take a warning off the dismissed list (D-62): a repair again while it holds."""
+    _keyed(hass, connection, msg, "restore")
+
+
+def _keyed(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any], what: str) -> None:
+    if (rt := _runtime(hass)) is None:
+        _not_loaded(connection, msg)
+    elif getattr(rt, what)(msg["key"]):
+        connection.send_result(msg["id"])
+    else:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, f"No such warning to {what}")
 
 
 @websocket_api.require_admin

@@ -7,10 +7,11 @@ Everything it says comes from the integration, in your user's language (English 
 ## The first page
 
 - **The alert,** when there is one, in words, at the top. It is the same one alert as the alert sensor, the first by priority: a valve left open, a night stopped, a run the controller closed early, the absolute maximum reached, and the rest.
-- **A long dry spell,** for an administrator, when Home Assistant's repairs have the dry-spell suggestion for a zone: a line saying so, and **Open repairs**. The suggestion itself, and ignoring it, stay in Home Assistant's repairs.
+- **Warnings:** the warnings not dismissed (the absolute maximum's, a long dry spell, the money gone, the settings' coverage, a zone left drier on short nights), the same as Home Assistant's repairs. An administrator can **Dismiss** each, for good ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)); see [Repairs](messages.md#repairs).
 - **Tonight:** the window, what the night is doing now (watering, waiting and why, done), and what each zone will do, with the cost. Under it, tonight's limit in litres with its minutes beside it (or why there is none), what the night may use and what set that (tonight's limit, the money left, or the absolute maximum), and the absolute maximum per night. If the night reached the absolute maximum, or the plan is held there, that is said in red: check the settings (not in Off). **Cut** ends a night under way.
 - **The zones:** each zone's dryness against its due mark, as a bar with the figures beside it; its weight; whether it is paused, skipped or watering; when it last watered; its soil probes, if it has any. **Skip tonight** and **Pause** are here. Below the zones, the last short night: tap it to see how it was shared by weight, each zone's litres and how dry it was left (see [Short nights](short-nights.md)).
 - **Force…** opens force irrigate.
+- **Dismissed warnings,** for an administrator, when any are: each with when it was dismissed, its latest figures, whether it holds now, and **Restore**.
 - **Last night, This month, Tank:** a page each, one tap away (Tank only with a tank as the water supply, [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60)). This month also shows how the money is made to last (`budget.spread`) and whether this month's "money is gone" notice went, once or twice, and when the first did.
 
 The mode is the button at the top right. Only an administrator may change it; others see it greyed.

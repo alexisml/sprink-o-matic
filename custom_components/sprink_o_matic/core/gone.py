@@ -10,6 +10,7 @@ the answer. It is an event on the bus (F-212, D-51), which the shipped blueprint
 sends; never the built-in safety message (D-52)."""
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 from dataclasses import dataclass
 
@@ -48,6 +49,10 @@ class Gone:
     spent: float = 0.0
     days_left: int = 0
     zones: tuple[ZoneEnd, ...] = ()
+    # D-62: the money seen gone at the last window's start, whatever the notices: the repair stands while it is
+    now: bool = False
+    now_spent: float = 0.0
+    now_cap: float = 0.0
 
     def this_month(self, start: dt.date) -> Gone:
         return self if self.month == start else Gone(month=start)
@@ -82,8 +87,9 @@ def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | N
           dryness: dict[str, float | None], paused: frozenset[str], extra_l: float, forced: bool) -> Gone:
     """At a window's start: this month's notices, one more when tonight sends one. Nothing in Off (nothing
     is watered, nor spent), on a forced night (money was just added), with the setting off, or in YOLO. `at`:
-    the window's start, kept as when the month's money was first seen gone."""
-    g = gone.this_month(m.start)
+    the window's start, kept as when the month's money was first seen gone. Whether the money is gone now is
+    kept apart, notices or not, for the repair (D-62): not in Off or YOLO, nor on a forced night."""
+    g = _seen(settings, gone.this_month(m.start), mode=mode, care=care, m=m, paused=paused, forced=forced)
     if mode is Mode.OFF or forced or care is Care.YOLO or not settings.budget.notify_gone:
         return g
     if g.sent >= MAX_A_MONTH or m.days_left - 1 < NIGHTS_AFTER:
@@ -96,8 +102,17 @@ def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | N
     zs = ends(settings, dryness, zones, night.month, m.days_left)
     if not any(z.month_end_mm >= z.due_mm for z in zs):
         return g                                        # nothing is due, nor will be this month: quiet
-    return Gone(month=m.start, sent=g.sent + 1, at=g.at or at, cap=m.cap, extra_l=extra_l, spent=m.spent,
-                days_left=m.days_left, zones=zs)
+    return dataclasses.replace(g, sent=g.sent + 1, at=g.at or at, cap=m.cap, extra_l=extra_l, spent=m.spent,
+                               days_left=m.days_left, zones=zs)
+
+
+def _seen(settings: Settings, g: Gone, *, mode: Mode, care: Care, m: Money, paused: frozenset[str],
+          forced: bool) -> Gone:
+    if forced:
+        return g                                # a forced night says nothing new of the month's money: kept
+    zones = [z.key for z in settings.zones if z.key not in paused and z.area_m2]
+    now = mode is not Mode.OFF and care is not Care.YOLO and money_gone(settings, m, zones)
+    return dataclasses.replace(g, now=now, now_spent=m.spent if now else 0.0, now_cap=m.cap if now else 0.0)
 
 
 def message(g: Gone, names: dict[str, str]) -> Message:

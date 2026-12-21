@@ -11,7 +11,7 @@ import pathlib
 import re
 
 import pytest
-from sprink_o_matic.core import alerts, codec, dryness, force, gone, guard, messages, rain, report, view
+from sprink_o_matic.core import alerts, codec, dryness, force, gone, guard, messages, rain, report, view, warn
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import Join, Message
 from sprink_o_matic.core.model import Care, Mode, Spread
@@ -36,7 +36,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (3, "86b764dbeca4")                    # the shape's version, and a digest of its keys
+SHAPE = (4, "2bf2effa6820")                    # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -164,9 +164,20 @@ def scenes(settings, after) -> dict:
         "paused": E(settings, _planned(settings, watered, now), now),
         "off": E(settings, _planned(settings, dataclasses.replace(state, mode=Mode.OFF), now), now),
         "fresh": E(settings, fresh, now),
-        "short_night": E(short_s, _planned(short_s, _gone(short, short_s, now, 1), now), now, dry_spell=1),
+        "short_night": E(short_s, _dismissed_one(_planned(short_s, _gone(short, short_s, now, 1), now), now), now,
+                         warnings=(DRY_SPELL,)),
         "ended_early": E(early_s, _planned(early_s, early, now), now, alert=alerts.current(early, early_s)),
     }
+
+
+DRY_SPELL = warn.Warn("extreme_suggest", {"zone": "Lawn", "mm": "15", "since": "2026-01-10"}, zone="lawn")
+UNEVEN = warn.Warn("uneven_weight", {"zone": "Verge", "weight": "2", "suggested": "3", "nights": "6", "of": "10"},
+                   zone="verge")
+
+
+def _dismissed_one(state, now):
+    """One warning dismissed, that no longer holds (D-62)."""
+    return dataclasses.replace(state, dismissed={UNEVEN.key: warn.Dismissed(UNEVEN, now, now, holds=False)})
 
 
 def _short(settings):
@@ -513,10 +524,27 @@ def test_the_absolute_maximum_is_an_error_for_a_night_under_way_and_never_in_off
     assert view._limit(lim | {"reached_max": False})["reached"] is None
 
 
-def test_the_dry_spell_line_is_for_administrators(settings, after):
+def test_the_warnings_are_for_everyone_and_the_dismissed_list_for_administrators(settings, after):
+    """D-62: the warnings not dismissed show on the main page to every user; the dismissed list, with its
+    Restore, only to administrators (who dismiss, as in Home Assistant's repairs)."""
     state, now = after
-    assert _everyday(settings, state, now, dry_spell=1, admin=False)["dry_spell"] is None
-    assert _everyday(settings, state, now, dry_spell=1)["dry_spell"]["path"] == "/config/repairs"
+    state = _dismissed_one(state, now)
+    for admin in (True, False):
+        v = view.render(_everyday(settings, state, now, warnings=(DRY_SPELL,), admin=admin), None)
+        assert v["warnings"] == [{"key": "extreme_suggest_lawn", "error": False, "says": messages.render(
+            Message("panel.warn.extreme_suggest", DRY_SPELL.params))}]
+        assert (v["dismissed"] is None) != admin
+    got = view.render(_everyday(settings, state, now), None)["dismissed"]
+    assert got == [{"key": "uneven_weight_verge", "holds": False, "at": now.date().isoformat(),
+                    "says": messages.render(Message("panel.warn.uneven_weight", UNEVEN.params))}]
+
+
+def test_every_dismissable_warning_has_words_in_every_language():
+    kinds = ["night_max_under_doses", "night_max_under_largest_dose", "night_max_over_window", "night_max_reached",
+             "extreme_suggest", "budget_gone", "coverage_short", "uneven_weight"]
+    for lang in ("en", "es"):
+        for k in kinds:
+            assert f"panel.warn.{k}" in _table(lang)
 
 
 @pytest.mark.parametrize("room_by", ["budget", "money", "absolute_max", "none"])
@@ -562,10 +590,9 @@ def test_a_run_closed_early_is_the_alert_the_page_shows(settings, after):
     assert shown["kind"] == "run_ended_early" and "Lawn" in shown["text"]
 
 
-def test_the_dry_spell_line_only_with_a_suggestion_open(settings, after):
+def test_the_warnings_line_only_with_a_warning(settings, after):
     v = scenes(settings, after)
-    assert v["planned"]["dry_spell"] is None
-    assert v["short_night"]["dry_spell"] == {"says": Message("panel.dry_spell"), "path": "/config/repairs"}
+    assert v["planned"]["warnings"] == [] and v["short_night"]["warnings"][0]["key"] == "extreme_suggest_lawn"
 
 
 def test_money_without_a_limit_has_no_bar(settings, after):

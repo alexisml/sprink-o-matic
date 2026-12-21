@@ -5,7 +5,7 @@
   "text": "Lawn's run closed before its end: open 6 of 14 min. If the controller has its own run limit, raise it or lower the run maximum (waits.block_max_min)."
  },
  "at": "2026-01-12T20:00:00-03:00",
- "dry_spell": null,
+ "dismissed": [],
  "entry_id": "entry",
  "force": {
   "choices": [
@@ -484,7 +484,8 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 3,
+ "version": 4,
+ "warnings": [],
  "zones": [
   {
    "deficit_mm": 25.0,
