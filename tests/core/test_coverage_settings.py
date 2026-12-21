@@ -26,20 +26,24 @@ def test_enough_window_and_tank_warn_of_nothing(settings):
 
 
 def test_a_short_window_is_named(settings):
-    """63 minutes of watering (1575 L at 25 L/min) in a 30-minute window, less the 2-minute margin."""
+    """63 minutes of watering (1575 L at 25 L/min, one block of 14 after another, no soak) and the 2-minute
+    margin in a 30-minute window."""
     free = dataclasses.replace(settings, supply=Supply(SupplyType.UNLIMITED))
     c = C.check(free, 30)
     assert c.causes == ("window",) and c.tank_pct is None
-    assert c.window_pct == pytest.approx(100 * 28 / (_need(free) / 25))
+    assert c.window_pct == pytest.approx(100 * 30 / 65)
     assert "the window is too short" in C.say(c) and "January" in C.say(c)
 
 
-def test_the_soak_takes_its_share_of_the_window(settings):
-    """A 14-minute block then a 30-minute soak: 14 of every 44 minutes water."""
+def test_the_soaks_between_blocks_take_window_time(settings):
+    """63 minutes of watering in 14-minute blocks: 5 blocks and 4 soaks of 30 minutes between them (none after
+    the last), and the 2-minute margin: 185 minutes fit exactly, 184 don't."""
     soaked = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, soak_min=30),
                                  supply=Supply(SupplyType.UNLIMITED))
-    c = C.check(soaked, 102)
-    assert c.window_pct == pytest.approx(100 * 100 * 14 / 44 / (_need(soaked) / 25))
+    assert _need(soaked) / 25 == pytest.approx(63)
+    assert C.check(soaked, 185).causes == ()
+    c = C.check(soaked, 184)
+    assert c.causes == ("window",) and c.window_pct == pytest.approx(100 * 184 / 185)
 
 
 def test_a_tank_that_fills_too_slowly_is_named(settings):

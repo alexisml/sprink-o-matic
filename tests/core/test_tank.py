@@ -274,3 +274,16 @@ def test_the_simulator_starts_a_tank_counted_by_a_sensor_full(settings):
     tz = NOW.tzinfo
     assert T.known(sim.start(settings, NOW.date(), tz).tank) is None
     assert sim.start(settings, NOW.date(), tz, tank_sensor=True).tank.estimate_l == 2000
+
+
+def test_a_stuck_level_that_keeps_reporting_has_the_run_taken_off_then_is_not_trusted(settings):
+    """A level that reports every minute but never moves saw none of the run: all of it comes off, and the
+    count carries on from there once the level is not trusted."""
+    s = settings.tank
+    t = T.minute(T.Tank(), NOW, s, level=(1500.0, NOW), level_set=True)
+    for i in range(1, 16):
+        t = T.minute(t, NOW + i * M, s, level=(1500.0, NOW + i * M), level_set=True)
+    t = T.book(t, "lawn", 15, 150, end=NOW + 15 * M)
+    assert t.estimate_l == 1350 and t.ran_min == 15
+    t = T.minute(t, NOW + 16 * M, s, level=(1500.0, NOW + 16 * M), level_set=True)
+    assert t.level_frozen and t.estimate_l == 1350 and t.calculated

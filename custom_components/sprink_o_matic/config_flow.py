@@ -247,6 +247,7 @@ class _Steps:
     zones_numbered: int = 0                # F-225: the highest zone number given (never given again)
     site_warned: dict | None = None
     coverage_warned: dict | None = None       # the settings last warned of short coverage (F-227): kept if sent again
+    coverage_stored: str | None = None        # the warning the stored settings already had (the YAML route's)
 
     # --- the group forms ---
 
@@ -465,7 +466,8 @@ class _Steps:
             elif tank_count_problems(self.settings, self.entities):
                 errors["base"] = "tank_needs_a_count"
             elif (self.creating or not self.forms) and self.settings != self.coverage_warned \
-                    and (warn := coverage_warning(self.hass, self.settings)):     # the whole settings: once
+                    and (warn := coverage_warning(self.hass, self.settings)) \
+                    and warn != self.coverage_stored:                       # the whole settings: once, if new
                 self.coverage_warned = F.copy(self.settings)
                 errors["base"], error = "coverage_short", warn
             elif self.forms and self.creating and (problems := F.check(self.settings, home_site(self.hass))):
@@ -589,6 +591,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
             del self.settings["waits"]["block_max_min"]     # not the form's to write: the update step's
             self.hidden = frozenset({"waits.block_max_min"})
         self.entities = json.loads(json.dumps(self.config_entry.options.get("entities", {})))
+        self.coverage_stored = coverage_warning(self.hass, self.settings)
         self.zones_numbered = F.highest_zone(self.settings.get("zones") or [],
                                              self.config_entry.options.get("zones_numbered", 0))
         self.zone_keys = []

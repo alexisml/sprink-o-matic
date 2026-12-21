@@ -94,8 +94,8 @@ def available_l(t: Tank, now: dt.datetime, s: TankSettings) -> float:
 
 def book(t: Tank, zone: str, minutes: float, litres: float | None, end: dt.datetime | None = None) -> Tank:
     """A run of `minutes` that ended at `end` (None: counted whole). With a level sensor, only the part of the
-    run after its last report comes off the count (the reports during the run already saw the rest), and only
-    the minutes after the level last moved count towards its freeze test."""
+    run after the level last moved comes off the count (a report that moved already saw the rest; one that
+    didn't move saw none of it), and only those minutes count towards its freeze test."""
     used = litres or 0.0
     mins = dict(t.cycle_minutes)
     mins[zone] = mins.get(zone, 0.0) + minutes
@@ -105,9 +105,10 @@ def book(t: Tank, zone: str, minutes: float, litres: float | None, end: dt.datet
             return minutes
         return min(max((end - since).total_seconds() / 60, 0.0), minutes)
 
-    off = used * after(t.level_at) / minutes if minutes > 0 else used
+    unseen = after(t.level_moved_at)
+    off = used * unseen / minutes if minutes > 0 else used
     return dataclasses.replace(t, estimate_l=max(t.estimate_l - off, 0.0), cycle_minutes=mins,
-                               cycle_booked_l=t.cycle_booked_l + used, ran_min=t.ran_min + after(t.level_moved_at))
+                               cycle_booked_l=t.cycle_booked_l + used, ran_min=t.ran_min + unseen)
 
 
 def inflow(t: Tank, litres: float, s: TankSettings) -> Tank:

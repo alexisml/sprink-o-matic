@@ -5,9 +5,9 @@ The nightly warning about real nights is F-228's (row 13), not this.
 - **The hottest month:** the month with the highest normal ET0 (`budget.et0_normal`); its night is the 15th.
 - **The need:** each zone's crop factor x that month's normal ET0 x its area, in litres: the figure the
   planner already uses for "the month's normal ET x kc" (no rain counted: an average dry day).
-- **The window:** the zones run one after another, each at its flow; after every block of
-  `waits.block_max_min` minutes comes the pause, max(`soak_min`, `soak_factor` x the block). Of the window
-  (less the margin a pass ends before it) that share can water.
+- **The window:** the zones run one after another, each at its flow, in blocks of `waits.block_max_min`
+  minutes; between two blocks comes the pause, max(`soak_min`, `soak_factor` x the block), none after the
+  last; the last pass ends the margin before the window does. The window's share of the time that takes.
 - **The tank:** what it holds above its reserve at the window's start, full, plus its fixed fill rate over the
   window, less the house's draw over it. Without a fixed rate (a sensor counts it) the rate isn't known here,
   so the tank isn't checked.
@@ -17,6 +17,7 @@ Pure: the window's minutes come in from the caller (Home Assistant's sun)."""
 from __future__ import annotations
 
 import datetime as dt
+import math
 from dataclasses import dataclass
 
 from .model import Settings
@@ -70,8 +71,9 @@ def check(settings: Settings, window_min: float) -> Coverage | None:
     w = settings.waits
     block = w.block_max_min
     pause = max(w.soak_min, w.soak_factor * block)
-    usable = max(window_min - WINDOW_MARGIN_MIN, 0.0) * block / (block + pause) if block > 0 else 0.0
-    window_pct = 100.0 * usable / minutes if minutes > 0 else 100.0
+    blocks = math.ceil(minutes / block - 1e-9) if block > 0 else 1
+    takes = minutes + max(blocks - 1, 0) * pause + WINDOW_MARGIN_MIN
+    window_pct = 100.0 * min(window_min / takes, 1.0) if minutes > 0 else 100.0
     tank_pct = None
     t = settings.tank
     if settings.has_tank and t.fill_lpm and need_l > 0:

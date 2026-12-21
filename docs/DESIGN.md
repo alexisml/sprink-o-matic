@@ -691,10 +691,10 @@ Contents:
 - **Writer's defaults (built 2026-12-21, not released), each open to the owner:**
   - the hottest month is the one with the highest normal ET0 (`budget.et0_normal`); the night checked is its 15th, its window resolved as any night's;
   - the need is each zone's crop factor × that month's normal ET0 × its area (the planner's "the month's normal ET x kc"), no rain;
-  - the window: the zones run one after another at their flow estimates; after each block (`waits.block_max_min`) comes the pause, max(`soak_min`, `soak_factor` × the block), and a pass ends 2 minutes before the window;
+  - the window: the zones run one after another at their flow estimates, in blocks of `waits.block_max_min`; between two blocks comes the pause, max(`soak_min`, `soak_factor` × the block), none after the last, and the last pass ends 2 minutes before the window;
   - the tank: full at the window's start, above its reserve, plus `fill_lpm` over the window, less the house's draw; a tank counted by sensors alone (no fixed rate) isn't checked, as its fill rate isn't known to the form;
   - zones without a flow estimate are left out, and named; with none, nothing is checked;
-  - a warning, not a refusal: said once, the same settings sent again are kept (as the site far from home); a save that leaves the warning as it was says nothing again (a form saved untouched, say); for a new entry, and the YAML route, it is said at the inputs step, where the whole settings are known;
+  - a warning, not a refusal: said once, the same settings sent again are kept (as the site far from home); a save that leaves the warning as the stored settings had it says nothing again (a form saved untouched, say; in the YAML route too); for a new entry, and the YAML route, it is said at the inputs step, where the whole settings are known;
   - the text is English, like the forms' other messages.
 - **Features:** F-227, F-228.
 
