@@ -1191,6 +1191,7 @@
    "known_at": "2026-01-11T17:22:30-03:00",
    "level_at": null,
    "level_frozen": false,
+   "level_moved_at": null,
    "level_seen": null,
    "ran_min": 0.0,
    "source": "rate",

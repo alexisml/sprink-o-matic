@@ -67,6 +67,7 @@ class Tank:
     fill_lpm: float | None = None    # the fill flow sensor's reading while it fills
     level_seen: float | None = None  # the level sensor's last reading, litres
     level_at: dt.datetime | None = None  # ... and when it was reported
+    level_moved_at: dt.datetime | None = None  # when its reading last changed
     ran_min: float = 0.0             # minutes zones ran since the level last moved
     level_frozen: bool = False       # the level didn't move while zones ran: not trusted until the next night
     watch: RefillWatch = field(default_factory=lambda: RefillWatch())
@@ -91,12 +92,22 @@ def available_l(t: Tank, now: dt.datetime, s: TankSettings) -> float:
     return max(t.estimate_l - keep, 0.0)
 
 
-def book(t: Tank, zone: str, minutes: float, litres: float | None) -> Tank:
+def book(t: Tank, zone: str, minutes: float, litres: float | None, end: dt.datetime | None = None) -> Tank:
+    """A run of `minutes` that ended at `end` (None: counted whole). With a level sensor, only the part of the
+    run after its last report comes off the count (the reports during the run already saw the rest), and only
+    the minutes after the level last moved count towards its freeze test."""
     used = litres or 0.0
     mins = dict(t.cycle_minutes)
     mins[zone] = mins.get(zone, 0.0) + minutes
-    return dataclasses.replace(t, estimate_l=max(t.estimate_l - used, 0.0), cycle_minutes=mins,
-                               cycle_booked_l=t.cycle_booked_l + used, ran_min=t.ran_min + minutes)
+
+    def after(since: dt.datetime | None) -> float:
+        if end is None or since is None:
+            return minutes
+        return min(max((end - since).total_seconds() / 60, 0.0), minutes)
+
+    off = used * after(t.level_at) / minutes if minutes > 0 else used
+    return dataclasses.replace(t, estimate_l=max(t.estimate_l - off, 0.0), cycle_minutes=mins,
+                               cycle_booked_l=t.cycle_booked_l + used, ran_min=t.ran_min + after(t.level_moved_at))
 
 
 def inflow(t: Tank, litres: float, s: TankSettings) -> Tank:
@@ -127,6 +138,7 @@ def full(t: Tank, now: dt.datetime, s: TankSettings) -> Tank:
     """Known full now; a new cycle starts. The sensors' own memory (the level's, the refill watch) stays."""
     return dataclasses.replace(Tank(estimate_l=s.capacity_l, full_at=now, known_at=now), source=t.source,
                                calculated=t.calculated, level_seen=t.level_seen, level_at=t.level_at,
+                               level_moved_at=t.level_moved_at,
                                ran_min=t.ran_min, level_frozen=t.level_frozen, watch=t.watch)
 
 
@@ -139,7 +151,8 @@ def read_level(t: Tank, litres: float, reported_at: dt.datetime, s: TankSettings
     moved = t.level_seen is None or litres != t.level_seen
     if not moved and t.ran_min >= LEVEL_FROZEN_RUN_MIN:
         return dataclasses.replace(t, level_frozen=True)
-    t = dataclasses.replace(t, ran_min=0.0 if moved else t.ran_min, source=Source.LEVEL, calculated=False)
+    t = dataclasses.replace(t, ran_min=0.0 if moved else t.ran_min, source=Source.LEVEL, calculated=False,
+                            level_moved_at=reported_at if moved else t.level_moved_at)
     if reported_at == t.level_at:
         return t
     return dataclasses.replace(t, estimate_l=min(max(litres, 0.0), s.capacity_l), known_at=reported_at,

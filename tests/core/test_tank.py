@@ -197,8 +197,9 @@ def test_the_level_sensor_sets_the_count(settings):
     assert new.estimate_l == 1390 and new.known_at == NOW + 2 * M
 
 
-def test_level_in_percent_uses_the_capacity():
-    """inputs.py reads a level in % as that share of `capacity_l`; litres in another volume are converted."""
+def test_a_level_or_a_flow_in_another_unit_is_converted():
+    """A level in m³ or a flow in m³/h reads in litres and L/min; % is not a volume (inputs.py takes it as a share
+    of `capacity_l`: `ha/test_integration.py::test_a_tank_level_in_percent_sets_the_count_and_says_so`)."""
     from sprink_o_matic.core import units
     assert units.convert("volume", 1.5, "m³") == 1500 and units.convert("volume", 1, "%") is None
     assert units.convert("flow", 1.2, "m³/h") == pytest.approx(20) and units.convert("flow", 20, "L/min") == 20
@@ -238,3 +239,38 @@ def test_the_level_wins_then_the_flow_then_the_rate(settings):
     assert by_flow.source is T.Source.FLOW and by_flow.calculated and by_flow.estimate_l == 1000
     by_rate = T.minute(t, NOW, s, level=None, fill=None, **both)
     assert by_rate.source is T.Source.RATE and by_rate.calculated and by_rate.estimate_l == 1040
+
+
+def test_a_level_that_moves_during_a_run_stays_trusted_and_the_run_is_not_taken_off_twice(settings):
+    """The run is booked when it ends: the reports during it already took its litres off, and the level moved."""
+    s = settings.tank
+    t = T.minute(T.Tank(), NOW, s, level=(1500.0, NOW), level_set=True)
+    for i in range(1, 16):                                              # 10 L a minute, a report each minute
+        t = T.minute(t, NOW + i * M, s, level=(1500.0 - 10 * i, NOW + i * M), level_set=True)
+    t = T.book(t, "lawn", 15, 150, end=NOW + 15 * M)
+    assert t.estimate_l == 1350 and t.ran_min == 0
+    t = T.minute(t, NOW + 16 * M, s, level=(1350.0, NOW + 15 * M), level_set=True)
+    assert t.source is T.Source.LEVEL and not t.level_frozen and t.estimate_l == 1350
+    late = T.book(t, "lawn", 10, 100, end=NOW + 25 * M)                  # no report during this one
+    assert late.estimate_l == 1250 and late.ran_min == 10
+
+
+def test_a_tank_added_to_an_unlimited_supply_starts_full_like_a_new_install(settings):
+    """Configure can turn an unlimited supply into a tank: a tank never known starts full when a fixed rate or a
+    fill flow sensor counts it, as a new install does; with a level sensor alone, its first report sets it."""
+    from sprink_o_matic.core import state as S
+    free = _unlimited(settings)
+    s = S.new(free, NOW)
+    assert T.known(s.tank) is None
+    with_sensor = S.tank_minute(s, settings, NOW, fill=0.0, fill_set=True)
+    assert with_sensor.tank.full_at == NOW and S.tank_now(settings, with_sensor.tank, NOW)[0] == 1000
+    assert T.known(S.tank_minute(s, settings, NOW).tank) is None        # no way to count it: waits to be told
+    rate = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=40))
+    assert S.tank_minute(s, rate, NOW).tank.full_at == NOW
+
+
+def test_the_simulator_starts_a_tank_counted_by_a_sensor_full(settings):
+    from sprink_o_matic.core import sim
+    tz = NOW.tzinfo
+    assert T.known(sim.start(settings, NOW.date(), tz).tank) is None
+    assert sim.start(settings, NOW.date(), tz, tank_sensor=True).tank.estimate_l == 2000

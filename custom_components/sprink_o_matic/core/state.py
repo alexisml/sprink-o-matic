@@ -127,9 +127,8 @@ def new(settings: Settings, now: dt.datetime, fill_sensor: bool = False) -> Stat
     starts full too: the float keeps it so between waterings, and the flow says nothing until the next refill.
     With a supply meter it waits to be seen full; with a level sensor, its first report sets it."""
     start = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=SPIN_UP_DAYS, hours=1)
-    t = settings.tank
-    tank = tank_mod.full(tank_mod.Tank(), now, t) if settings.has_tank and (t.fill_lpm or fill_sensor) \
-        and not settings.supply_meter else tank_mod.Tank()
+    tank = tank_mod.full(tank_mod.Tank(), now, settings.tank) if starts_full(settings, fill_sensor) \
+        else tank_mod.Tank()
     return State(installed=now.date(), deficits={z.key: 0.0 for z in settings.zones}, last_hour=start, tank=tank)
 
 
@@ -283,7 +282,7 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
         if state.dry_tank is None:
             return state
         return dataclasses.replace(state, dry_tank=tank_mod.book(state.dry_tank, zone, minutes, litres))
-    state = dataclasses.replace(state, tank=tank_mod.book(state.tank, zone, minutes, litres))
+    state = dataclasses.replace(state, tank=tank_mod.book(state.tank, zone, minutes, litres, end))
     # it counts as a watering once that day's runs add up to a minimum dose (a test run doesn't)
     z, day = settings.zone(zone), run.watering_night
     if sum(r.litres or 0 for r in state.runs if r.zone == zone and r.real and r.watering_night == day) \
@@ -306,11 +305,21 @@ def tank_minute(state: State, settings: Settings, now: dt.datetime, *,
     paper. With a supply meter the fixed rate is not assumed: measured refills come with the meter (B5)."""
     if not settings.has_tank:
         return state
+    if tank_mod.known(state.tank) is None and starts_full(settings, fill_set):
+        state = dataclasses.replace(state, tank=tank_mod.full(state.tank, now, settings.tank))   # a tank added later
     t = tank_mod.minute(state.tank, now, settings.tank, level=level, fill=fill, level_set=level_set,
                         fill_set=fill_set, assume=not settings.supply_meter)
     d = state.dry_tank and (state.dry_tank if settings.supply_meter
                             else tank_mod.assume_fill(state.dry_tank, now, 1, settings.tank))
     return state if (t, d) == (state.tank, state.dry_tank) else dataclasses.replace(state, tank=t, dry_tank=d)
+
+
+def starts_full(settings: Settings, fill_sensor: bool) -> bool:
+    """A tank never known is counted full (a new install, or a tank added to an unlimited supply) when its float
+    is assumed (a fixed fill rate) or a fill flow sensor counts it: the float keeps it full between waterings, and
+    the flow says nothing until the next refill. With a supply meter it waits to be seen full; with a level
+    sensor alone, its first report sets it."""
+    return settings.has_tank and bool(settings.tank.fill_lpm or fill_sensor) and not settings.supply_meter
 
 
 def tank_now(settings: Settings, t: tank_mod.Tank, now: dt.datetime) -> tuple[float, bool]:

@@ -170,7 +170,8 @@ def inputs(hours: list[S.Hour], gusts: dict[dt.datetime, float], winds: dict[dt.
     has one (D-35); the forecast is none or perfect (S-4)."""
     forecast = sim.perfect_forecast(hours) if request.forecast == "perfect" else sim.no_forecast
     return (sim.Inputs(hours=tuple(hours), minute=sim.minutes_from_hours(hours, gusts, winds), forecast=forecast,
-                       sun=lambda d: sun.get(d, night_mod.Sun()), raining_set=bool(entities.get("raining"))),
+                       sun=lambda d: sun.get(d, night_mod.Sun()), raining_set=bool(entities.get("raining")),
+                       tank_sensor=bool(entities.get("tank_level") or entities.get("tank_fill"))),
             "recorded" if gusts else "estimated")
 
 

@@ -171,7 +171,7 @@
         },
         "data_description": {
           "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
-          "tank_capacity_l": "Opcional; vacío: sin tanque. Obligatorio con un tanque como suministro: su tamaño.",
+          "tank_capacity_l": "Opcional; obligatorio con un tanque como suministro: su tamaño. No se usa con un suministro ilimitado.",
           "tank_reserve_l": "Opcional; vacío: el valor por defecto. Nunca se usa para regar.",
           "tank_house_on_tank": "Opcional; vacío: el valor por defecto. Encendido si la casa también toma del tanque.",
           "tank_house_lph": "Opcional; vacío: el valor por defecto. El consumo de la casa que se supone, no medido, desde el tanque.",
@@ -520,7 +520,7 @@
         },
         "data_description": {
           "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
-          "tank_capacity_l": "Opcional; vacío: sin tanque. Obligatorio con un tanque como suministro: su tamaño.",
+          "tank_capacity_l": "Opcional; obligatorio con un tanque como suministro: su tamaño. No se usa con un suministro ilimitado.",
           "tank_reserve_l": "Opcional; vacío: el valor por defecto. Nunca se usa para regar.",
           "tank_house_on_tank": "Opcional; vacío: el valor por defecto. Encendido si la casa también toma del tanque.",
           "tank_house_lph": "Opcional; vacío: el valor por defecto. El consumo de la casa que se supone, no medido, desde el tanque.",

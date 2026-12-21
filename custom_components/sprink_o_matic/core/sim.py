@@ -77,6 +77,7 @@ class Inputs:
     sun: Callable[[dt.date], night_mod.Sun]                     # a date's sunrise and sunset (F-220)
     raining_set: bool = True                                    # a 'raining' flag is set (D-35)
     rain_source: rain.Source = rain.Source.GAUGE                # where the hours' rain came from (F-223)
+    tank_sensor: bool = False   # the tank is counted by a level or fill flow sensor (F-227): starts full, as with one
 
 
 @dataclass(frozen=True)
@@ -238,10 +239,12 @@ def events(start: dt.datetime, end: dt.datetime, starts=()):
 
 # ---- a run ---------------------------------------------------------------------------------------
 
-def start(settings: Settings, first: dt.date, tz: dt.tzinfo, care: Care = Care.NORMAL) -> S.State:
-    """A new install at the first day's midnight, in Dry run (S-5), in the given care."""
-    return dataclasses.replace(S.new(settings, dt.datetime.combine(first, dt.time(), tz)), mode=Mode.DRY_RUN,
-                               care=care)
+def start(settings: Settings, first: dt.date, tz: dt.tzinfo, care: Care = Care.NORMAL,
+          tank_sensor: bool = False) -> S.State:
+    """A new install at the first day's midnight, in Dry run (S-5), in the given care. A tank counted by a sensor
+    starts full: the sensors aren't replayed, so it then refills only by the fixed rate (F-227)."""
+    return dataclasses.replace(S.new(settings, dt.datetime.combine(first, dt.time(), tz), fill_sensor=tank_sensor),
+                               mode=Mode.DRY_RUN, care=care)
 
 
 def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt.tzinfo,
@@ -258,7 +261,8 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
     by_hour = {_key(h.start): h for h in inputs.hours}
     st = state
     if st is None:                                                # Home Assistant starting: it catches up at once
-        st = _hourly(start(settings, first, tz, care), settings, by_hour, dt.datetime.combine(first, dt.time(), tz), tz)
+        st = _hourly(start(settings, first, tz, care, inputs.tank_sensor), settings, by_hour,
+                     dt.datetime.combine(first, dt.time(), tz), tz)
         st = _before_the_range(st, settings, dt.datetime.combine(first, dt.time(), tz), tz, inputs)
     elif (w := st.night.watering) is not None and w.start.microsecond:
         # a night under way (one across midnight, F-220), taken from Home Assistant, whose timers fire a few ms
