@@ -7,9 +7,9 @@
 import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
 import {property, state} from "lit/decorators.js";
 
-import {day, number, say, share, time, when, type Words} from "./format";
-import {PANEL_VERSION, type Action, type Choice, type ForceChoice, type Hass, type Picker, type View, type Zone}
-  from "./types";
+import {day, decimal, number, say, share, time, when, type Words} from "./format";
+import {PANEL_VERSION, type Action, type Choice, type ForceChoice, type Hass, type NightLimit, type Picker,
+  type ShortNight, type View, type Zone} from "./types";
 import "./debug";
 
 type Page =
@@ -239,6 +239,12 @@ export class SprinkOMaticPanel extends LitElement {
     this.renderRoot.querySelector("main")?.scrollTo?.(0, 0);
   }
 
+  /** Somewhere else in Home Assistant, as its own links go: the address, then its router is told. */
+  private navigate(path: string): void {
+    history.pushState(null, "", path);
+    window.dispatchEvent(new CustomEvent("location-changed", {detail: {replace: false}}));
+  }
+
   private menu(): void {
     this.dispatchEvent(new Event("hass-toggle-menu", {bubbles: true, composed: true}));
   }
@@ -336,10 +342,14 @@ export class SprinkOMaticPanel extends LitElement {
     return html`
       ${v.alert ? html`<section class="card alert" role="alert">
           <h2>${this.t("alert")}</h2><p>${v.alert.text}</p></section>` : nothing}
+      ${v.dry_spell ? html`<section class="card row dry-spell"><p>${v.dry_spell.says}</p>
+          <button class="text" @click=${() => this.navigate(v.dry_spell!.path)}>${this.t("dry_spell")}</button>
+        </section>` : nothing}
       ${this.tonightCard()}
       <section class="card">
         <h2>${this.t("zones")}</h2>
         ${(v.zones ?? []).map((z) => this.zone(z))}
+        ${v.short_night ? this.shortNight(v.short_night) : nothing}
       </section>
       ${v.force ? html`<section class="card row">
           ${v.force.set ? html`<p>${this.t("force_set", {label: v.force.set.label})}</p>` : nothing}
@@ -371,8 +381,42 @@ export class SprinkOMaticPanel extends LitElement {
         ${(this.view!.zones ?? []).filter((z) => z.tonight).map((z) => html`<li><b>${z.name}</b>: ${z.tonight!.says}</li>`)}
       </ul>
       ${n.cost ? html`<p class="quiet">${this.t("cost", {cost: n.cost})}</p>` : nothing}
+      ${n.limit ? this.limit(n.limit) : nothing}
       ${n.cut ? html`<div class="actions">${this.button(n.cut, "danger")}</div>` : nothing}
     </section>`;
+  }
+
+  /** Tonight's limit with its minutes, what set the night's room, and the absolute maximum (F-200, D-58). */
+  private limit(l: NightLimit): TemplateResult {
+    const litres = (x: number) => number(x, this.language);
+    const limit = l.off !== null ? this.t("night_no_limit", {why: l.off})
+      : l.litres === null ? null
+      : l.minutes === null ? this.t("night_limit", {litres: litres(l.litres)})
+      : this.t("night_limit_min", {litres: litres(l.litres), minutes: l.minutes});
+    const room = l.room_l === null ? this.t("night_room_open")
+      : l.room_min === null ? this.t("night_room", {litres: litres(l.room_l), by: l.by})
+      : this.t("night_room_min", {litres: litres(l.room_l), minutes: l.room_min, by: l.by});
+    return html`<ul class="plain quiet small limit">
+        ${limit ? html`<li>${limit}</li>` : nothing}
+        <li>${room}</li>
+        <li>${this.t("night_max", {litres: litres(l.max_l)})}</li>
+      </ul>
+      ${l.reached ? html`<p class="error" role="alert">${l.reached}</p>` : nothing}`;
+  }
+
+  /** The last short night: what there was, and each zone's part of it by weight (F-201). */
+  private shortNight(s: ShortNight): TemplateResult {
+    const at = day(s.night, this.language);
+    const litres = number(s.litres, this.language);
+    return html`<details class="short-night"><summary class="quiet small">${s.minutes === null
+        ? this.t("short_night", {night: at, litres}) : this.t("short_night_min", {night: at, litres, minutes: s.minutes})}
+      </summary>
+      <ul class="plain small">${s.zones.map((z) => html`<li>${z.dropped
+          ? this.t("short_night_dropped", {name: z.name, weight: decimal(z.weight, this.language)})
+          : this.t("short_night_zone", {name: z.name, weight: decimal(z.weight, this.language),
+                                        litres: number(z.litres, this.language),
+                                        left: number(z.left_mm, this.language, 1)})}</li>`)}</ul>
+    </details>`;
   }
 
   private zone(z: Zone): TemplateResult {
@@ -384,7 +428,8 @@ export class SprinkOMaticPanel extends LitElement {
                                        due: number(z.due_mm, this.language, 1)});
     return html`<div class="zone">
       <div class="zone-head"><b>${z.name}</b>
-        <span class="quiet">${dryness}${due ? html` · <span class="due">${this.t("due")}</span>` : nothing}</span></div>
+        <span class="quiet">${dryness}${due ? html` · <span class="due">${this.t("due")}</span>` : nothing}
+          · <span class="weight">${this.t("weight", {weight: decimal(z.weight, this.language)})}</span></span></div>
       ${bar(z.fraction, `${z.name}: ${dryness}`)}
       ${marks.length ? html`<p class="marks">${marks.join(" · ")}</p>` : nothing}
       ${z.last_watering ? html`<p class="quiet small">${z.last_watering.litres === null
@@ -488,6 +533,12 @@ export class SprinkOMaticPanel extends LitElement {
         ${bar(m.fraction_12, `${m.spent_12} / ${m.year}`)}
         <p class="quiet">${this.t("money_extra", {extra: m.extra, extra_12: m.extra_12})}</p>
         ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}
+      </section>
+      <section class="card">
+        <h3>${this.t("spread")}</h3>
+        <p class="quiet spread">${m.spread}</p>
+        <p class="gone">${this.t("gone", {says: m.gone.says})}${m.gone.at
+          ? ` · ${this.t("gone_first", {when: when(m.gone.at, this.language)})}` : ""}</p>
       </section>
       <section class="card row">
         <p>${this.t("care")}</p>
@@ -598,6 +649,7 @@ export class SprinkOMaticPanel extends LitElement {
     .tag { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px;
            background: var(--secondary-background-color, #e5e5e5); color: var(--primary-text-color, #212121); }
     .due { color: var(--warning-color, #ffa600); font-weight: 500; }
+    .error { color: var(--error-color, #db4437); font-weight: 500; }
     .extra { color: var(--warning-color, #ffa600); }
     .refused { color: var(--secondary-text-color, #727272); display: block; }
     ul.plain { list-style: none; padding: 0; margin: 6px 0; }

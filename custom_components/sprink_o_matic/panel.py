@@ -29,6 +29,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
@@ -119,7 +120,14 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
         alert=rt.alert_message(), window=rt.shown_window(), dryness=rt.dryness,
         ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
         names={e: st.name for e in probes if (st := hass.states.get(e))}, force=rt.force_plans,
-        refused={w: why for w in force_mod.When if (why := rt.force_refused(w))})
+        refused={w: why for w in force_mod.When if (why := rt.force_refused(w))}, dry_spell=_dry_spell(hass, rt))
+
+
+def _dry_spell(hass: HomeAssistant, rt) -> int:
+    """The entry's dry-spell suggestions (F-066) in Home Assistant's repairs, not ignored: the page points there."""
+    prefix = f"{rt.entry_id}_extreme_"
+    return sum(1 for (d, i), issue in ir.async_get(hass).issues.items()
+               if d == DOMAIN and i.startswith(prefix) and issue.active and issue.dismissed_version is None)
 
 
 def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:

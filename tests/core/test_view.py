@@ -11,10 +11,10 @@ import pathlib
 import re
 
 import pytest
-from sprink_o_matic.core import alerts, codec, dryness, force, guard, messages, rain, report, view
+from sprink_o_matic.core import alerts, codec, dryness, force, gone, guard, messages, rain, report, view
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import Join, Message
-from sprink_o_matic.core.model import Care, Mode
+from sprink_o_matic.core.model import Care, Mode, Spread
 from sprink_o_matic.core.night import NightWindow, Phase, Watering
 
 from tests.core.test_sim import FIRST, TZ, run
@@ -36,7 +36,8 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (2, "be42d40b3d33")                    # the shape's version, and a digest of its keys
+SHAPE = (3, "86b764dbeca4")                    # the shape's version, and a digest of its keys
+SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
 
@@ -141,6 +142,10 @@ def scenes(settings, after) -> dict:
     alert = alerts.current(held, settings)
     watered = dataclasses.replace(spent, nights=tuple(n for n in state.nights if sum(n.delivered_l.values())))
     tonight = _window(now)                     # a night under way keeps its own window
+    short_s, short = _short(settings)
+    early_s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=Spread.PACING))
+    early = _gone(dataclasses.replace(live, night=dataclasses.replace(live.night, ended_early=(("lawn", 6.0, 14),))),
+                  early_s, now, 2)
     E = _everyday
     return {
         "planned": E(settings, plan, now),
@@ -159,7 +164,24 @@ def scenes(settings, after) -> dict:
         "paused": E(settings, _planned(settings, watered, now), now),
         "off": E(settings, _planned(settings, dataclasses.replace(state, mode=Mode.OFF), now), now),
         "fresh": E(settings, fresh, now),
+        "short_night": E(short_s, _planned(short_s, _gone(short, short_s, now, 1), now), now, dry_spell=1),
+        "ended_early": E(early_s, _planned(early_s, early, now), now, alert=alerts.current(early, early_s)),
     }
+
+
+def _short(settings):
+    """Two nights short of water: the absolute maximum holds them under what the zones need, and Verge weighs
+    twice as much as Lawn (F-201, D-58)."""
+    s = dataclasses.replace(settings, night=dataclasses.replace(settings.night, max_l=SHORT_MAX_L), zones=(
+        settings.zones[0], dataclasses.replace(settings.zones[1], weight=2.0), *settings.zones[2:]))
+    return s, dataclasses.replace(run(s, FIRST, 2).state, mode=Mode.DRY_RUN)
+
+
+def _gone(state, settings, now, sent):
+    """This billing month's money-gone notice sent `sent` times, the first at 00:05 on the month's 9th (F-230)."""
+    start = S.money(state, settings, now.date()).start
+    at = dt.datetime.combine(start + dt.timedelta(days=8), dt.time(0, 5), TZ)
+    return dataclasses.replace(state, gone=gone.Gone(month=start, sent=sent, at=at if sent else None))
 
 
 def actions(obj) -> list[dict]:
@@ -401,6 +423,100 @@ def test_an_entity_disabled_in_home_assistant_is_a_press_refused_with_why(settin
     v = _everyday(settings, state, now, ids={})
     assert {messages.render(a["refused"]) for a in actions(v) if a["call"]["domain"] in (
         "switch", "button", "select")} == {"Its entity is disabled or gone in Home Assistant."}
+
+
+def test_each_zone_has_its_weight(settings, after):
+    shown = scenes(settings, after)["short_night"]
+    assert [z["weight"] for z in shown["zones"]] == [1.0, 2.0]
+    assert [z["weight"] for z in scenes(settings, after)["planned"]["zones"]] == [1.0, 1.0]
+
+
+def test_the_last_short_night_is_its_split_by_weight(settings, after):
+    """From the newest night kept that was short: what there was, and each zone's part (F-201, D-58)."""
+    s, state = _short(settings)
+    got = view._short_night(s, state)
+    night = state.nights[-1]
+    allot = next(st for st in night.trace.inputs if st.check == "allot")
+    assert night.limit["split"] and got["night"] == night.night.isoformat() and got["litres"] == SHORT_MAX_L
+    assert got["minutes"] == night.limit["room_min"]
+    assert {z["key"]: (z["weight"], z["litres"], z["dropped"]) for z in got["zones"]} == {
+        k: (r["weight"], round(r["litres_l"]), r["bound"] == "dropped") for k, r in allot.inputs["zones"].items()}
+    assert sum(z["litres"] for z in got["zones"]) <= SHORT_MAX_L
+
+
+def test_no_short_night_kept_is_none(settings, after):
+    state, _ = after
+    assert not any(n.limit.get("split") for n in state.nights) and view._short_night(settings, state) is None
+    s, short = _short(settings)
+    untraced = dataclasses.replace(short, nights=tuple(dataclasses.replace(n, trace=type(n.trace)())
+                                                       for n in short.nights))
+    assert view._short_night(s, untraced) is None          # a night kept from before its split was traced
+
+
+def test_tonights_limit_its_minutes_what_set_it_and_the_maximums_error(settings, after):
+    """Litres with minutes beside them (D-58); what set the night's room; the absolute maximum's error when
+    the night reached it. None with no plan and no night under way."""
+    v = {k: view.render(x, _table("en")) for k, x in scenes(settings, after).items()}
+    planned = v["planned"]["tonight"]["limit"]
+    assert planned["litres"] > 0 and planned["minutes"] > 0 and planned["by"] == "tonight's limit"
+    assert planned["reached"] is None and planned["max_l"] == round(settings.night_max_l)
+    short = v["short_night"]["tonight"]["limit"]
+    assert short["by"] == "the absolute maximum" and short["room_l"] == SHORT_MAX_L == short["max_l"]
+    assert short["reached"] == messages.render(Message("alert.night_max_reached", {"max_l": f"{SHORT_MAX_L:.0f}"}))
+    assert v["over_budget"]["tonight"]["limit"]["by"] == "the money left this month"
+    paced = v["ended_early"]["tonight"]["limit"]
+    assert paced["litres"] is None and paced["off"] == messages.EN["panel.limit_off.pacing"]
+    assert v["forced"]["tonight"]["limit"]["off"] == messages.EN["panel.limit_off.force"]
+    assert v["fresh"]["tonight"]["limit"] is None
+    assert v["watering"]["tonight"]["limit"]["litres"] > 0                  # a night under way: its own
+
+
+@pytest.mark.parametrize("room_by", ["budget", "money", "absolute_max", "none"])
+@pytest.mark.parametrize("off", ["", "pacing", "no_brakes", "yolo", "force"])
+def test_every_limit_has_words(room_by, off):
+    got = view.render(view._limit({"limit_l": 100, "limit_min": None, "limit_off": off, "room_l": None,
+                                   "room_min": None, "room_by": room_by, "absolute_l": 600}), _table("es"))
+    assert got["by"] and (got["off"] is None) == (not off) and got["minutes"] is None
+    assert not re.search(r"panel\.", f"{got['by']} {got['off']}")
+
+
+@pytest.mark.parametrize("spread", list(Spread))
+def test_the_money_says_the_spread_in_use(settings, after, spread):
+    state, now = after
+    s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=spread))
+    for lang in ("en", "es"):
+        got = view.render(_everyday(s, state, now), _table(lang))["money"]["spread"]
+        assert got == _table(lang)[f"panel.spread.{spread}"]
+
+
+@pytest.mark.parametrize("sent", [0, 1, 2])
+def test_the_money_says_whether_this_months_notice_went(settings, after, sent):
+    """F-230: not yet, once or twice this billing month, with when the first went; last month's don't count."""
+    state, now = after
+    got = view.render(_everyday(settings, _gone(state, settings, now, sent), now), _table("en"))["money"]["gone"]
+    assert got["sent"] == sent and got["says"] == messages.EN[f"panel.gone.{sent}"]
+    assert (got["at"] is not None) == bool(sent)
+    last = dataclasses.replace(_gone(state, settings, now, 2), gone=dataclasses.replace(
+        _gone(state, settings, now, 2).gone, month=dt.date(2000, 1, 1)))
+    assert view.render(_everyday(settings, last, now), None)["money"]["gone"]["sent"] == 0
+
+
+def test_the_notice_turned_off_says_so(settings, after):
+    state, now = after
+    s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, notify_gone=False))
+    assert view.render(_everyday(s, state, now), None)["money"]["gone"]["says"] == messages.EN["panel.gone.off"]
+
+
+def test_a_run_closed_early_is_the_alert_the_page_shows(settings, after):
+    """Q-96 is one of the alerts (core/alerts.py): the page shows whichever is first."""
+    shown = view.render(scenes(settings, after)["ended_early"], None)["alert"]
+    assert shown["kind"] == "run_ended_early" and "Lawn" in shown["text"]
+
+
+def test_the_dry_spell_line_only_with_a_suggestion_open(settings, after):
+    v = scenes(settings, after)
+    assert v["planned"]["dry_spell"] is None
+    assert v["short_night"]["dry_spell"] == {"says": Message("panel.dry_spell"), "path": "/config/repairs"}
 
 
 def test_money_without_a_limit_has_no_bar(settings, after):
