@@ -478,7 +478,6 @@ def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Ve
                       limit=split.summary() | _parts(split, weights) if split is not None else {})
 
 
-
 def _parts(split, weights: dict[str, float]) -> dict:
     """A short night's parts, each zone's weight and what the split gave it (F-201), kept in the night's
     summary: the panel shows the last short night, and only the newest night keeps its trace."""
@@ -486,6 +485,7 @@ def _parts(split, weights: dict[str, float]) -> dict:
         return {}
     return {"parts": {k: {"weight": weights.get(k, 1.0), "litres": round(g.litres), "left_mm": round(g.left_mm, 1),
                           "dropped": g.bound == "dropped"} for k, g in split.split.given.items()}}
+
 
 def _blocks_text(laid) -> str:
     """The blocks in short, a repeated block once with its count: 'lawn 14 x8 | lawn 8 + verge 6'."""

@@ -435,7 +435,7 @@ test("a dry-spell suggestion is a line that opens Home Assistant's repairs (F-06
   const view = scene("en", "short_night");
   await open(page, "en", view);
   const line = page.locator(".dry-spell");
-  await expect(line).toContainText(view.dry_spell.says);
+  await expect(line.locator("p")).toHaveText(view.dry_spell.says);
   await page.evaluate(() => window.addEventListener("location-changed", () => { (window as any).moved = true; }));
   await line.getByRole("button", {name: words("en")["page.dry_spell"]}).click();
   expect(await page.evaluate(() => [location.pathname, (window as any).moved])).toEqual([view.dry_spell.path, true]);
