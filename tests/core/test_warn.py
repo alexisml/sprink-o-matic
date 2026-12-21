@@ -129,3 +129,10 @@ def test_the_codec_keeps_the_dismissed_list(settings):
     from sprink_o_matic.core import state as S
     st = dataclasses.replace(S.new(settings, NOW), dismissed=warn.dismiss({}, W(since="x"), NOW), weekly_last=NOW)
     assert codec.load(S.State, codec.dump(st)) == st
+
+
+def test_a_low_weight_still_gets_a_higher_suggestion(settings):
+    """Rounded up: weight 0.5, left 30% drier by weight, gets 1."""
+    s = settings.with_zone("verge", weight=0.5)
+    (w,) = uneven.advice(s, [_Night(_parts(4, 10.4, verge_w=0.5))] * 6)
+    assert w.params["suggested"] == "1"

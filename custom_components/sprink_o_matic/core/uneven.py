@@ -11,7 +11,7 @@ drier than its weight asks: it dropped out (its part under its minimum dose), or
   other zone, or no pass.
 - **The notice:** a zone uneven on at least `NIGHTS_UNEVEN` (6) of the last `NIGHTS_LOOKED` (10) short nights
   kept gets a suggested weight: the median, over those uneven nights, of that night's weight × its product ÷
-  the others' mean, rounded to 0.5. A night where the others' mean is 0 (all others fully watered) doubles
+  the others' mean, rounded up to 0.5. A night where the others' mean is 0 (all others fully watered) doubles
   that night's weight. It holds while the weight now is under the suggestion: taken, it goes, though the old
   nights are still among the last 10. Writer's defaults (D-62).
 - **Always:** a weight the owner chose is judged too (D-62 drops D-58's exception). It never changes a weight
@@ -20,6 +20,7 @@ drier than its weight asks: it dropped out (its part under its minimum dose), or
 Pure: it reads the nights kept (their summaries' `parts`)."""
 from __future__ import annotations
 
+import math
 import statistics
 
 from .model import Settings
@@ -57,7 +58,7 @@ def advice(settings: Settings, nights) -> list[Warn]:
         got = [parts[z.key]["weight"] * r for parts in short if (r := ratios(parts, z.key)) is not None]
         if len(got) < NIGHTS_UNEVEN:
             continue
-        weight = round(statistics.median(got) * 2) / 2
+        weight = math.ceil(statistics.median(got) * 2 - 1e-9) / 2   # up: a low weight still gets a step
         if weight <= z.weight:
             continue                                    # the weight now is that high already: taken
         out.append(Warn(KIND, {"zone": z.name, "weight": f"{z.weight:g}", "suggested": f"{weight:g}",

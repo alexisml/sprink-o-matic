@@ -594,6 +594,8 @@ class Runtime:
     def _weekly(self, now: dt.datetime) -> None:
         """The weekly reminder (D-62): at the day and time set, when a warning isn't dismissed, one notification
         to the notify action points to the panel. Started at the first minute, so nothing goes out at once."""
+        if self._on_started is not None:
+            return                                      # Home Assistant still starting: the warnings aren't known yet
         now = now.astimezone(self.tz)
         if self.state.weekly_last is None:
             self.update(dataclasses.replace(self.state, weekly_last=now))
