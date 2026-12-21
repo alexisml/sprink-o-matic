@@ -491,7 +491,7 @@
    "max_l": 1800,
    "minutes": 185,
    "off": null,
-   "reached": "Esta noche llegó al máximo absoluto por noche (1800 L): revisá la configuración.",
+   "reached": "El plan queda en el máximo absoluto por noche (1800 L): revisá la configuración.",
    "room_l": 1800,
    "room_min": 72
   },

@@ -490,3 +490,23 @@ async def test_a_dry_spell_suggestion_open_in_repairs_is_a_line_on_the_page(hass
     assert got == {"says": view.render(view.Message("panel.dry_spell"), None), "path": "/config/repairs"}
     ir.async_ignore_issue(hass, DOMAIN, f"{entry}_extreme_lawn_2026-01-02", True)
     assert (await _view(hass, admin))["dry_spell"] is None
+
+
+async def test_an_open_page_follows_the_dry_spell_suggestion_and_only_administrators_see_it(
+        hass: HomeAssistant, world: World, options):
+    """Raised or ignored while the page is open, the line follows at once; not for a user who can't open
+    Home Assistant's repairs."""
+    await world.install(options)
+    admin, user = await _users(hass)
+    sub = (await admin.ask(hass, type="sprink_o_matic/subscribe"))["id"]
+    assert admin.events(sub)[-1]["dry_spell"] is None
+    issue = f"{world.entry.entry_id}_extreme_lawn_2026-01-02"
+    ir.async_create_issue(hass, DOMAIN, issue, is_fixable=False, severity=ir.IssueSeverity.WARNING,
+                          translation_key="extreme_suggest",
+                          translation_placeholders={"zone": "Lawn", "mm": "40", "since": "2026-01-02"})
+    await hass.async_block_till_done()
+    assert admin.events(sub)[-1]["dry_spell"]["path"] == "/config/repairs"
+    assert (await _view(hass, user))["dry_spell"] is None
+    ir.async_ignore_issue(hass, DOMAIN, issue, True)
+    await hass.async_block_till_done()
+    assert admin.events(sub)[-1]["dry_spell"] is None

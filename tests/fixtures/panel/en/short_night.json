@@ -491,7 +491,7 @@
    "max_l": 1800,
    "minutes": 185,
    "off": null,
-   "reached": "Tonight reached the absolute maximum per night (1800 L): check the settings.",
+   "reached": "The plan is held at the absolute maximum per night (1800 L): check the settings.",
    "room_l": 1800,
    "room_min": 72
   },

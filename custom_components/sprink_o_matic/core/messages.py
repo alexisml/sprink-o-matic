@@ -341,7 +341,8 @@ EN: dict[str, str] = {
     "panel.page.night_max": "Absolute maximum {litres} L a night",
     "panel.page.spread": "Making the money last",
     "panel.page.gone": "Money-gone notice: {says}",
-    "panel.page.gone_first": "first {when}",
+    "panel.page.gone_first": "the first {when}",
+    "panel.limit_plan_max": "The plan is held at the absolute maximum per night ({max_l} L): check the settings.",
     "panel.page.dry_spell": "Open repairs",
 }
 

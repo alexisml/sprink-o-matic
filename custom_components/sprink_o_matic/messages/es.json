@@ -293,17 +293,18 @@
   "panel.page.weight": "peso {weight}",
   "panel.page.short_night": "Última noche corta, {night}: {litres} L repartidos por peso",
   "panel.page.short_night_min": "Última noche corta, {night}: {litres} L (~{minutes} min) repartidos por peso",
-  "panel.page.short_night_zone": "{name}, peso {weight}: {litres} L, quedó {left} mm seca",
+  "panel.page.short_night_zone": "{name}, peso {weight}: {litres} L, le quedaron {left} mm de déficit",
   "panel.page.short_night_dropped": "{name}, peso {weight}: nada, su parte no llegaba a su dosis mínima",
   "panel.page.night_limit": "Límite por noche {litres} L",
   "panel.page.night_limit_min": "Límite por noche {litres} L (~{minutes} min)",
   "panel.page.night_no_limit": "Sin límite por noche: {why}",
-  "panel.page.night_room": "Esta noche puede usar {litres} L, por {by}",
-  "panel.page.night_room_min": "Esta noche puede usar {litres} L (~{minutes} min), por {by}",
+  "panel.page.night_room": "Esta noche puede usar {litres} L; lo fija {by}",
+  "panel.page.night_room_min": "Esta noche puede usar {litres} L (~{minutes} min); lo fija {by}",
   "panel.page.night_room_open": "Sin límite para el agua de esta noche",
   "panel.page.night_max": "Máximo absoluto {litres} L por noche",
-  "panel.page.spread": "Cómo dura la plata",
+  "panel.page.spread": "Hacer durar la plata",
   "panel.page.gone": "Aviso de plata agotada: {says}",
   "panel.page.gone_first": "el primero {when}",
-  "panel.page.dry_spell": "Abrir reparaciones"
+  "panel.page.dry_spell": "Abrir reparaciones",
+  "panel.limit_plan_max": "El plan queda en el máximo absoluto por noche ({max_l} L): revisá la configuración."
 }

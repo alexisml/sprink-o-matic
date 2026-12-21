@@ -196,8 +196,16 @@ async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConn
     unfollow = async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, follow)
 
     @callback
+    def repaired(event) -> None:
+        """A dry-spell suggestion raised, ignored or gone (F-066): the line on the page follows it."""
+        if event.data.get("domain") == DOMAIN and "_extreme_" in event.data.get("issue_id", ""):
+            send()
+    unrepair = hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, repaired)
+
+    @callback
     def stop() -> None:
         unfollow()
+        unrepair()
         leave()
     connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])

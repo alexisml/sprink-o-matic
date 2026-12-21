@@ -401,7 +401,7 @@ export class SprinkOMaticPanel extends LitElement {
         <li>${room}</li>
         <li>${this.t("night_max", {litres: litres(l.max_l)})}</li>
       </ul>
-      ${l.reached ? html`<p class="error" role="alert">${l.reached}</p>` : nothing}`;
+      ${l.reached ? html`<p class="error reached">${l.reached}</p>` : nothing}`;
   }
 
   /** The last short night: what there was, and each zone's part of it by weight (F-201). */
@@ -537,8 +537,9 @@ export class SprinkOMaticPanel extends LitElement {
       <section class="card">
         <h3>${this.t("spread")}</h3>
         <p class="quiet spread">${m.spread}</p>
-        <p class="gone">${this.t("gone", {says: m.gone.says})}${m.gone.at
-          ? ` · ${this.t("gone_first", {when: when(m.gone.at, this.language)})}` : ""}</p>
+        <p class="gone">${this.t("gone", {says: m.gone.says})}${!m.gone.at ? ""
+          : m.gone.sent > 1 ? ` · ${this.t("gone_first", {when: when(m.gone.at, this.language)})}`
+          : ` · ${when(m.gone.at, this.language)}`}</p>
       </section>
       <section class="card row">
         <p>${this.t("care")}</p>

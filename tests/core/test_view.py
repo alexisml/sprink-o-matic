@@ -448,9 +448,22 @@ def test_no_short_night_kept_is_none(settings, after):
     state, _ = after
     assert not any(n.limit.get("split") for n in state.nights) and view._short_night(settings, state) is None
     s, short = _short(settings)
-    untraced = dataclasses.replace(short, nights=tuple(dataclasses.replace(n, trace=type(n.trace)())
-                                                       for n in short.nights))
-    assert view._short_night(s, untraced) is None          # a night kept from before its split was traced
+    bare = dataclasses.replace(short, nights=tuple(dataclasses.replace(
+        n, trace=type(n.trace)(), limit={k: v for k, v in n.limit.items() if k != "parts"}) for n in short.nights))
+    assert view._short_night(s, bare) is None              # neither parts kept nor a trace: nothing to show
+    old = dataclasses.replace(short, nights=tuple(dataclasses.replace(
+        n, limit={k: v for k, v in n.limit.items() if k != "parts"}) for n in short.nights))
+    assert view._short_night(s, old) == view._short_night(s, short)   # from before the parts: the trace's
+
+
+def test_a_short_night_still_shows_after_a_normal_one(settings, after):
+    """Only the newest night keeps its trace: the short one before it is read from its summary's parts."""
+    s, short = _short(settings)
+    was = view._short_night(s, short)
+    normal = dataclasses.replace(short.nights[-1], night=short.nights[-1].night + dt.timedelta(days=1),
+                                 limit={"split": False}, trace=type(short.nights[-1].trace)())
+    later = S.remember_night(short, normal)
+    assert later.nights[-2].trace.inputs == () and was and view._short_night(s, later) == was
 
 
 def test_tonights_limit_its_minutes_what_set_it_and_the_maximums_error(settings, after):
@@ -462,13 +475,33 @@ def test_tonights_limit_its_minutes_what_set_it_and_the_maximums_error(settings,
     assert planned["reached"] is None and planned["max_l"] == round(settings.night_max_l)
     short = v["short_night"]["tonight"]["limit"]
     assert short["by"] == "the absolute maximum" and short["room_l"] == SHORT_MAX_L == short["max_l"]
-    assert short["reached"] == messages.render(Message("alert.night_max_reached", {"max_l": f"{SHORT_MAX_L:.0f}"}))
+    assert short["reached"] == messages.render(Message("panel.limit_plan_max", {"max_l": f"{SHORT_MAX_L:.0f}"}))
     assert v["over_budget"]["tonight"]["limit"]["by"] == "the money left this month"
     paced = v["ended_early"]["tonight"]["limit"]
     assert paced["litres"] is None and paced["off"] == messages.EN["panel.limit_off.pacing"]
     assert v["forced"]["tonight"]["limit"]["off"] == messages.EN["panel.limit_off.force"]
     assert v["fresh"]["tonight"]["limit"] is None
     assert v["watering"]["tonight"]["limit"]["litres"] > 0                  # a night under way: its own
+
+
+def test_the_absolute_maximum_is_an_error_for_a_night_under_way_and_never_in_off():
+    """A plan says it will be held there; a night under way that reached it, the alert's own sentence; Off
+    neither, as the alert and the repair (D-58)."""
+    lim = {"limit_l": 900, "limit_min": 36, "room_l": 400, "room_min": 16, "room_by": "absolute_max",
+           "absolute_l": 400, "reached_max": True}
+    said = {k: messages.render(view._limit(lim, planned=p, off=o)["reached"]) if view._limit(lim, planned=p, off=o)[
+        "reached"] else None for k, (p, o) in {"plan": (True, False), "night": (False, False),
+                                                "plan_off": (True, True), "night_off": (False, True)}.items()}
+    assert said == {"plan": messages.render(Message("panel.limit_plan_max", {"max_l": "400"})),
+                    "night": messages.render(Message("alert.night_max_reached", {"max_l": "400"})),
+                    "plan_off": None, "night_off": None}
+    assert view._limit(lim | {"reached_max": False})["reached"] is None
+
+
+def test_the_dry_spell_line_is_for_administrators(settings, after):
+    state, now = after
+    assert _everyday(settings, state, now, dry_spell=1, admin=False)["dry_spell"] is None
+    assert _everyday(settings, state, now, dry_spell=1)["dry_spell"]["path"] == "/config/repairs"
 
 
 @pytest.mark.parametrize("room_by", ["budget", "money", "absolute_max", "none"])
@@ -504,7 +537,8 @@ def test_the_money_says_whether_this_months_notice_went(settings, after, sent):
 def test_the_notice_turned_off_says_so(settings, after):
     state, now = after
     s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, notify_gone=False))
-    assert view.render(_everyday(s, state, now), None)["money"]["gone"]["says"] == messages.EN["panel.gone.off"]
+    got = view.render(_everyday(s, _gone(state, s, now, 1), now), None)["money"]["gone"]
+    assert got["says"] == messages.EN["panel.gone.off"] and got["at"] is None       # off: no time beside it
 
 
 def test_a_run_closed_early_is_the_alert_the_page_shows(settings, after):

@@ -74,7 +74,8 @@ def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
         "entry_id": read.entry_id,
         "admin": read.admin,
         "alert": read.alert and {"kind": read.alert.key.removeprefix("alert."), "text": read.alert},
-        "dry_spell": {"says": Message("panel.dry_spell"), "path": REPAIRS_PATH} if read.dry_spell else None,
+        "dry_spell": {"says": Message("panel.dry_spell"), "path": REPAIRS_PATH} if read.dry_spell and read.admin
+        else None,                             # Home Assistant's repairs are for administrators
         "mode": _mode(state, read),
         "tonight": _tonight(settings, state, now, read),
         "zones": [_zone(settings, state, now, read, z) for z in settings.zones],
@@ -159,7 +160,8 @@ def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
            "dry_run": plan.summary.dry_run if plan else n.dry_run, "window": _window(read, now),
            "under_way": _under_way(state), "phase": Name(f"entity.sensor.phase.state.{n.phase.value}"),
            "forced": bool(plan.summary.force if plan else n.force), "doing": None, "cost": None, "as_of": None,
-           "cut": None, "limit": _limit(plan.summary.limit if plan else n.limit if _under_way(state) else None)}
+           "cut": None, "limit": _limit(plan.summary.limit if plan else n.limit if _under_way(state) else None,
+                                         planned=plan is not None, off=state.mode is Mode.OFF)}
     if plan:
         return out | {"as_of": plan.at.isoformat(timespec="minutes"), "cost": messages.money(plan.cost),
                       "doing": Message("panel.off") if state.mode is Mode.OFF else _no_window(read)}
@@ -169,17 +171,21 @@ def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
     return out | {"doing": _doing(settings, state, now) or (None if _under_way(state) else _no_window(read))}
 
 
-def _limit(lim: dict | None) -> dict | None:
+def _limit(lim: dict | None, *, planned: bool = False, off: bool = False) -> dict | None:
     """Tonight's limit (F-200) in litres with its minutes beside it, what set the night's room, and the absolute
-    maximum with its error when the night reached it (D-58). None without a plan or a night under way."""
+    maximum: the error when a night under way reached it, or, for a plan, that it will be held there (D-58).
+    Neither in Off, as the alert and the repair. None without a plan or a night under way."""
     if not lim:
         return None
+    reached = None
+    if lim.get("reached_max") and not off:
+        max_l = {"max_l": f"{lim.get('absolute_l') or 0:.0f}"}
+        reached = Message("panel.limit_plan_max", max_l) if planned else Message("alert.night_max_reached", max_l)
     return {"litres": lim.get("limit_l"), "minutes": lim.get("limit_min"),
             "off": Message(f"panel.limit_off.{lim['limit_off']}") if lim.get("limit_off") else None,
             "room_l": lim.get("room_l"), "room_min": lim.get("room_min"),
             "by": Message(f"panel.room_by.{lim.get('room_by') or 'none'}"), "max_l": lim.get("absolute_l"),
-            "reached": Message("alert.night_max_reached", {"max_l": f"{lim.get('absolute_l') or 0:.0f}"})
-            if lim.get("reached_max") else None}
+            "reached": reached}
 
 
 def _window(read: Read, now: dt.datetime) -> dict | None:
@@ -263,21 +269,29 @@ def _times(passes: list[Pass]) -> dict:
 
 
 def _short_night(settings: Settings, state: S.State) -> dict | None:
-    """The last short night (F-201, D-58): the night there was less than the zones needed, and how it was
-    split by weight, from its trace's `allot` step. None when no night kept was short."""
+    """The last short night (F-201, D-58): the newest night kept with less than the zones needed, and how it
+    was split by weight (its summary's `parts`; a night kept from before them: its trace's `allot` step, which
+    only the newest night keeps). None when no night kept was short, or its split can't be read."""
     for s in reversed(state.nights):
         if not s.limit.get("split"):
             continue
-        got = next((st for st in s.trace.inputs if st.check == "allot"), None)
-        if got is None or not got.inputs.get("zones"):
-            return None                                 # a night kept from before its split was traced
-        rows, dropped = got.inputs["zones"], set(got.inputs.get("dropped") or ())
+        parts = s.limit.get("parts") or _traced_parts(s)
+        if not parts:
+            return None
         return {"night": s.night.isoformat(), "litres": s.limit.get("room_l"), "minutes": s.limit.get("room_min"),
-                "zones": [{"key": z.key, "name": z.name, "weight": rows[z.key]["weight"],
-                           "litres": round(rows[z.key]["litres_l"]), "left_mm": rows[z.key]["left_mm"],
-                           "dropped": z.key in dropped or rows[z.key]["bound"] == "dropped"}
-                          for z in settings.zones if z.key in rows]}
+                "zones": [{"key": z.key, "name": z.name, **parts[z.key]} for z in settings.zones if z.key in parts]}
     return None
+
+
+def _traced_parts(s) -> dict:
+    """The parts from the night's trace (`allot`), for a night kept from before the summary held them."""
+    got = next((st for st in s.trace.inputs if st.check == "allot"), None)
+    rows = got.inputs.get("zones") if got else None
+    if not rows:
+        return {}
+    dropped = set(got.inputs.get("dropped") or ())
+    return {k: {"weight": r["weight"], "litres": round(r["litres_l"]), "left_mm": r["left_mm"],
+                "dropped": k in dropped or r["bound"] == "dropped"} for k, r in rows.items()}
 
 
 def _held(state: S.State, zone: str) -> Message | None:
@@ -367,7 +381,8 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
     g = state.gone.this_month(m.start)
     return {"month": Message(f"month.{m.start.month}"), "month_start": m.start.isoformat(), "days_left": m.days_left,
             "spread": Message(f"panel.spread.{settings.budget.spread}"),
-            "gone": {"sent": g.sent, "at": g.at.astimezone(now.tzinfo).isoformat(timespec="minutes") if g.at else None,
+            "gone": {"sent": g.sent, "at": g.at.astimezone(now.tzinfo).isoformat(timespec="minutes")
+                     if g.at and settings.budget.notify_gone else None,
                      "says": Message(f"panel.gone.{min(g.sent, gone_mod.MAX_A_MONTH)}" if settings.budget.notify_gone
                                      else "panel.gone.off")},
             "spent": messages.money(m.spent), "cap": None if m.yolo else messages.money(m.cap),
