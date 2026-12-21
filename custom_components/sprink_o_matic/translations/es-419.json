@@ -30,7 +30,9 @@
           "wait_while_on": "Esperar mientras alguna esté prendida",
           "notify_action": "Mensaje de seguridad: acción de notificación",
           "notify_data": "Mensaje de seguridad: datos",
-          "et0_forecast": "Pronóstico de ET0"
+          "et0_forecast": "Pronóstico de ET0",
+          "tank_level": "Nivel del tanque",
+          "tank_fill": "Caudal de llenado del tanque"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -51,7 +53,9 @@
           "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
           "notify_action": "Opcional. Una acción de notificación (por ejemplo notify.notify) que recibe un mensaje de seguridad en texto en modo Real: de vuelta en Real tras un reinicio, una noche detenida por algo que no es un final normal, una alerta que se enciende. Vacío: no se envía nada. Todo lo demás se anuncia como eventos (sprink_o_matic_event), que el blueprint incluido convierte en mensajes.",
           "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita.",
-          "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes."
+          "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes.",
+          "tank_level": "Opcional. Solo con un tanque: un sensor del agua que tiene, en litros (u otro volumen) o en % del tamaño del tanque. Cada lectura fija la cuenta del tanque. Sin él, o callado 6 horas, o quieto mientras las zonas regaron 10 minutos (entonces no se confía en él hasta la noche siguiente), cuenta el sensor de caudal de llenado, si no el caudal de llenado fijo.",
+          "tank_fill": "Opcional. Solo con un tanque: un sensor de caudal en lo que lo llena, en L/min (u otro caudal). Desde el caudal de llenado se está llenando y sus litros se suman; cuando un llenado se corta, con el sensor todavía disponible, el tanque está lleno. Sin él, o no disponible o callado 6 horas, cuenta el caudal de llenado fijo."
         }
       },
       "zone": {
@@ -152,6 +156,7 @@
         "title": "Tanque y medidores",
         "description": "El tanque, y un medidor para todas las zonas si lo hay. {error}",
         "data": {
+          "supply_type": "Suministro de agua",
           "tank_capacity_l": "Capacidad",
           "tank_reserve_l": "Reserva",
           "tank_house_on_tank": "Casa en el tanque",
@@ -165,7 +170,8 @@
           "supply_meter": "Medidor de entrada"
         },
         "data_description": {
-          "tank_capacity_l": "Obligatorio. El tamaño del tanque.",
+          "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
+          "tank_capacity_l": "Opcional; obligatorio con un tanque como suministro: su tamaño. No se usa con un suministro ilimitado.",
           "tank_reserve_l": "Opcional; vacío: el valor por defecto. Nunca se usa para regar.",
           "tank_house_on_tank": "Opcional; vacío: el valor por defecto. Encendido si la casa también toma del tanque.",
           "tank_house_lph": "Opcional; vacío: el valor por defecto. El consumo de la casa que se supone, no medido, desde el tanque.",
@@ -174,7 +180,7 @@
           "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Un caudal por encima se toma como error, no se aprende.",
           "tank_flow_samples": "Opcional; vacío: el valor por defecto. El caudal aprendido de una zona es la mediana de esta cantidad de riegos.",
           "tank_float_band_l": "Opcional; vacío: el tanque se llena solo con el botón Tanque lleno. Sin medidor de entrada: los litros usados antes de que abra el flotador.",
-          "tank_fill_lpm": "Opcional; vacío: no se supone llenado. Con la banda del flotador: qué tan rápido se llena el tanque.",
+          "tank_fill_lpm": "Opcional; vacío: sin caudal de llenado fijo. Con un tanque: el caudal estimado con que se llena; con la banda del flotador, el llenado se calcula con él. Se usa cuando ningún sensor de nivel o de caudal de llenado cuenta el tanque (o el suyo no responde).",
           "supply_meter": "Opcional; ninguno: sin medidor para todas las zonas. Un medidor antes del tanque (red) o después de su bomba (bomba)."
         }
       },
@@ -334,7 +340,9 @@
       "site_far": "El lugar está lejos de la ubicación de Home Assistant: ver el mensaje arriba. Enviar de nuevo para conservarlo.",
       "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche.",
       "unknown_action": "Esa acción no existe en Home Assistant.",
-      "notify_data": "Los datos deben ser un mapa (clave: valor)."
+      "notify_data": "Los datos deben ser un mapa (clave: valor).",
+      "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
+      "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     },
     "abort": {
       "single_instance_allowed": "Sprink-O-Matic ya está configurado."
@@ -371,7 +379,9 @@
           "wait_while_on": "Esperar mientras alguna esté prendida",
           "notify_action": "Mensaje de seguridad: acción de notificación",
           "notify_data": "Mensaje de seguridad: datos",
-          "et0_forecast": "Pronóstico de ET0"
+          "et0_forecast": "Pronóstico de ET0",
+          "tank_level": "Nivel del tanque",
+          "tank_fill": "Caudal de llenado del tanque"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -392,7 +402,9 @@
           "wait_while_on": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
           "notify_action": "Opcional. Una acción de notificación (por ejemplo notify.notify) que recibe un mensaje de seguridad en texto en modo Real: de vuelta en Real tras un reinicio, una noche detenida por algo que no es un final normal, una alerta que se enciende. Vacío: no se envía nada. Todo lo demás se anuncia como eventos (sprink_o_matic_event), que el blueprint incluido convierte en mensajes.",
           "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita.",
-          "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes."
+          "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes.",
+          "tank_level": "Opcional. Solo con un tanque: un sensor del agua que tiene, en litros (u otro volumen) o en % del tamaño del tanque. Cada lectura fija la cuenta del tanque. Sin él, o callado 6 horas, o quieto mientras las zonas regaron 10 minutos (entonces no se confía en él hasta la noche siguiente), cuenta el sensor de caudal de llenado, si no el caudal de llenado fijo.",
+          "tank_fill": "Opcional. Solo con un tanque: un sensor de caudal en lo que lo llena, en L/min (u otro caudal). Desde el caudal de llenado se está llenando y sus litros se suman; cuando un llenado se corta, con el sensor todavía disponible, el tanque está lleno. Sin él, o no disponible o callado 6 horas, cuenta el caudal de llenado fijo."
         }
       },
       "zone": {
@@ -493,6 +505,7 @@
         "title": "Tanque y medidores",
         "description": "El tanque, y un medidor para todas las zonas si lo hay. {error}",
         "data": {
+          "supply_type": "Suministro de agua",
           "tank_capacity_l": "Capacidad",
           "tank_reserve_l": "Reserva",
           "tank_house_on_tank": "Casa en el tanque",
@@ -506,7 +519,8 @@
           "supply_meter": "Medidor de entrada"
         },
         "data_description": {
-          "tank_capacity_l": "Obligatorio. El tamaño del tanque.",
+          "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
+          "tank_capacity_l": "Opcional; obligatorio con un tanque como suministro: su tamaño. No se usa con un suministro ilimitado.",
           "tank_reserve_l": "Opcional; vacío: el valor por defecto. Nunca se usa para regar.",
           "tank_house_on_tank": "Opcional; vacío: el valor por defecto. Encendido si la casa también toma del tanque.",
           "tank_house_lph": "Opcional; vacío: el valor por defecto. El consumo de la casa que se supone, no medido, desde el tanque.",
@@ -515,7 +529,7 @@
           "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Un caudal por encima se toma como error, no se aprende.",
           "tank_flow_samples": "Opcional; vacío: el valor por defecto. El caudal aprendido de una zona es la mediana de esta cantidad de riegos.",
           "tank_float_band_l": "Opcional; vacío: el tanque se llena solo con el botón Tanque lleno. Sin medidor de entrada: los litros usados antes de que abra el flotador.",
-          "tank_fill_lpm": "Opcional; vacío: no se supone llenado. Con la banda del flotador: qué tan rápido se llena el tanque.",
+          "tank_fill_lpm": "Opcional; vacío: sin caudal de llenado fijo. Con un tanque: el caudal estimado con que se llena; con la banda del flotador, el llenado se calcula con él. Se usa cuando ningún sensor de nivel o de caudal de llenado cuenta el tanque (o el suyo no responde).",
           "supply_meter": "Opcional; ninguno: sin medidor para todas las zonas. Un medidor antes del tanque (red) o después de su bomba (bomba)."
         }
       },
@@ -688,7 +702,9 @@
       "site_far": "El lugar está lejos de la ubicación de Home Assistant: ver el mensaje arriba. Enviar de nuevo para conservarlo.",
       "zone_in_tonight": "La noche de hoy todavía riega esta zona o le debe agua: quitarla cuando termine la noche.",
       "unknown_action": "Esa acción no existe en Home Assistant.",
-      "notify_data": "Los datos deben ser un mapa (clave: valor)."
+      "notify_data": "Los datos deben ser un mapa (clave: valor).",
+      "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
+      "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     }
   },
   "entity": {
@@ -935,6 +951,13 @@
         "expected": "Riegos esperados",
         "calendar": "Noches del calendario",
         "pacing": "Espaciado"
+      }
+    },
+    "supply_type": {
+      "options": {
+        "none": "Por defecto (ilimitado)",
+        "unlimited": "Ilimitado",
+        "tank": "Tanque"
       }
     }
   },

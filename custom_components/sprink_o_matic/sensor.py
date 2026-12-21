@@ -142,7 +142,14 @@ def _tank_attrs(rt: Runtime, _z) -> dict:
     t, now, s = rt.state.tank, dt_util.now(rt.tz), rt.settings.tank
     return {"available": round(tank_mod.available_l(t, now, s)), "reserve": s.reserve_l,
             "full_at": t.full_at.isoformat() if t.full_at else None, "filling": t.filling,
-            "assumed_refill": rt.settings.supply_meter is None and s.fill_lpm is not None}
+            "assumed_refill": rt.settings.supply_meter is None and s.fill_lpm is not None
+            and t.source not in (tank_mod.Source.LEVEL, tank_mod.Source.FLOW),          # not while a sensor counts
+            # F-227: what sets the count (level, flow, rate or none), and whether a better way is set but stale
+            # or untrusted; the fill rate in use and where it comes from
+            "source": t.source.value, "calculated": t.calculated,
+            **({"fill_lpm": round(t.fill_lpm, 1), "fill_from": "flow"} if t.fill_lpm is not None
+               else {"fill_lpm": s.fill_lpm, "fill_from": "rate"} if t.source is tank_mod.Source.RATE
+               else {"fill_lpm": None, "fill_from": None})}
 
 
 def _deficit_attrs(rt: Runtime, z) -> dict:
@@ -232,7 +239,7 @@ SPECS: dict[str, Spec] = {
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     rt = entry.runtime_data
     async_add_entities([SprinkSensor(rt, entry.entry_id, key, z.key if spec.per_zone else None)
-                        for key, spec in SPECS.items()
+                        for key, spec in SPECS.items() if key != "tank" or rt.settings.has_tank   # F-227
                         for z in (rt.settings.zones if spec.per_zone else (None,))]
                        + [SimulationSensor(rt, entry.entry_id)])
 

@@ -398,7 +398,10 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
                      "choices": _choices(read, "budget_care", state.care.value, [(c.value, ask(c)) for c in Care])}}
 
 
-def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict:
+def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict | None:
+    """The tank's page; None with an unlimited supply (F-227): there is no tank to show."""
+    if not settings.has_tank:
+        return None
     t, ts = state.tank, settings.tank
     level = tank.level_l(t, now, ts)
     return {"level_l": round(level), "available_l": round(tank.available_l(t, now, ts)),

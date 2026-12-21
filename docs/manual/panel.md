@@ -11,7 +11,7 @@ Everything it says comes from the integration, in your user's language (English 
 - **Tonight:** the window, what the night is doing now (watering, waiting and why, done), and what each zone will do, with the cost. Under it, tonight's limit in litres with its minutes beside it (or why there is none), what the night may use and what set that (tonight's limit, the money left, or the absolute maximum), and the absolute maximum per night. If the night reached the absolute maximum, or the plan is held there, that is said in red: check the settings (not in Off). **Cut** ends a night under way.
 - **The zones:** each zone's dryness against its due mark, as a bar with the figures beside it; its weight; whether it is paused, skipped or watering; when it last watered; its soil probes, if it has any. **Skip tonight** and **Pause** are here. Below the zones, the last short night: tap it to see how it was shared by weight, each zone's litres and how dry it was left (see [Short nights](short-nights.md)).
 - **Force…** opens force irrigate.
-- **Last night, This month, Tank:** a page each, one tap away. This month also shows how the money is made to last (`budget.spread`) and whether this month's "money is gone" notice went, once or twice, and when the first did.
+- **Last night, This month, Tank:** a page each, one tap away (Tank only with a tank as the water supply, [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60)). This month also shows how the money is made to last (`budget.spread`) and whether this month's "money is gone" notice went, once or twice, and when the first did.
 
 The mode is the button at the top right. Only an administrator may change it; others see it greyed.
 

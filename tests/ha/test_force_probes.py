@@ -170,7 +170,7 @@ async def test_a_dryness_that_cannot_be_read_does_not_stop_the_minute(hass: Home
     monkeypatch.setattr(world.rt, "_dryness_now", broken)
     steps = []
     tank_minute = runtime.S.tank_minute
-    monkeypatch.setattr(runtime.S, "tank_minute", lambda *a: steps.append(a) or tank_minute(*a))
+    monkeypatch.setattr(runtime.S, "tank_minute", lambda *a, **k: steps.append(a) or tank_minute(*a, **k))
     await world.minutes(3)
     assert len(steps) >= 3
     had = world.rt.force_plans

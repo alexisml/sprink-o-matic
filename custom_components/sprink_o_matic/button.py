@@ -12,7 +12,8 @@ from .entity import SprinkEntity
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     rt = entry.runtime_data
-    async_add_entities([CutButton(rt, entry.entry_id, "cut"), TankFullButton(rt, entry.entry_id, "tank_full")]
+    tank = [TankFullButton(rt, entry.entry_id, "tank_full")] if rt.settings.has_tank else []    # F-227
+    async_add_entities([CutButton(rt, entry.entry_id, "cut"), *tank]
                        + [ForceButton(rt, entry.entry_id, key, kind, when) for kind, when, key in force_mod.BUTTONS])
 
 

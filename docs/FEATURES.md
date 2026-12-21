@@ -125,7 +125,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42) | Clear, safe fallbacks when an input is missing, unavailable or stale | Decided in part (D-42); age limits released in 2026.12.1 |
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration-decided-d-60) | Every setting can be changed after adding the integration | Decided (D-60). Released in 2026.12.1, except the zone keys (by number, a required name): built, not released |
 | [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field-decided-d-42) | Every setting has a form field | Decided (D-42). Released in 2026.12.1 |
-| [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Decided (D-60), not built |
+| [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Decided (D-60); built, not released |
 | [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-decided-d-34-d-60) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Decided (D-34, D-60), not built |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone-parked-a-note) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-d-38-d-46-d-60-built-not-released) | Notification when the month's budget is gone, at most twice a month | Decided (D-38, D-46, D-60); built, not released |
@@ -142,7 +142,7 @@ Facts below were read from the code and tests at **0.6.0**. "Not covered" means 
 | Shipped (integration) | 56 | |
 | Shipped (tests) | 1 | F-104 |
 | Built, not wired | 3 | F-051, F-052, F-073 |
-| Decided | 31 | F-067, F-082, F-200–F-207 (F-200–F-203, F-206, F-207 built, not released), F-210–F-215, F-217, F-220–F-228, F-230 (built, not released), F-232–F-235 |
+| Decided | 31 | F-067, F-082, F-200–F-207 (F-200–F-203, F-206, F-207 built, not released), F-210–F-215, F-217, F-220–F-228 (F-227 built, not released), F-230 (built, not released), F-232–F-235 |
 | Proposed | 0 | |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 3 | F-216, F-219, F-231 |
@@ -175,7 +175,7 @@ Many of the decided features lean on one another, so the order follows those lin
 | 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Decided (B4, D-51–D-54). Released in 2026.12.2, except F-213 (outside waterings), not built | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-202, F-201, F-203, F-200, F-064; F-206, F-207 | Decided in part (D-27–D-33, D-36–D-39, D-58); F-206, F-207 decided (D-58). Built, not released, with writer's defaults listed under F-200 and F-201; F-066's suggestion and F-067's rewrite not built | Needs rows 3, 5 and 6. The `expected` mode also needs the forecast's evaporation (D-58), built with it. Q-52 accepted as built (D-60); F-201's remaining rules as proposed. |
 | 9 | Budget gone: a notification | F-230 | Decided (D-38, D-46, D-60); built, not released, with F-066's suggestion | Reads row 8's one pool; its button opens Force full's page (row 4, F-233). The top-up (F-231) is dropped for Force full (D-56). |
-| 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 decided (D-60) | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
+| 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 decided (D-60), built, not released; F-214 and F-067 not built | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Decided in part (D-26, D-41, D-50, D-60). Released in 2026.12.1; Q-120 to Q-123 accepted as built; Q-37 and Q-90 decided (D-60), not built | Independent of the rest; trust 0 (observe only) can come earlier if wanted. |
 | 13 | Budget versus need, the summary notification, and the simulator | F-228, F-234, F-217 | Decided (D-34, D-60); F-234 decided (D-60); F-217 decided (D-60), released in 2026.12.1 | Budget versus need runs on the simulator's engine (D-60); best after row 8, so the replay uses the final rules. The coverage statement could come first, from normals alone. The summary gives the coverage. |

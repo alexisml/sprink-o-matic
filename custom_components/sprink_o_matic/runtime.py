@@ -107,7 +107,8 @@ class Runtime:
         if saved:
             self.state = codec.load(S.State, saved, strict=False)
         else:
-            self.state = S.new_day(S.new(self.settings, now), self.settings, now.date())
+            fresh = S.new(self.settings, now, fill_sensor=bool(self.entities.get("tank_fill")))
+            self.state = S.new_day(fresh, self.settings, now.date())
         self.state = S.without_removed_zones(self.state, self.settings)     # removed or renamed since
         self.state = dataclasses.replace(self.state, ours=guard_mod.loaded(self.state.ours, dt_util.utcnow()))
         if self.state.mode not in const.AVAILABLE_MODES:
@@ -512,7 +513,7 @@ class Runtime:
         self._announce(self._alert_events())            # an alert from an input, not from the state (D-51)
         self._guard()
         self._follow_dryness()
-        state = S.tank_minute(self.state, self.settings, now)
+        state = S.tank_minute(self.state, self.settings, now, **self.inputs.tank(now))
         if self._beginning is None and (due := S.night_due(state, self.settings, now, self.tz, self.sun)):
             self.update(state)                          # a start missed (a restart inside the window): late
             self._start_night(due, now)

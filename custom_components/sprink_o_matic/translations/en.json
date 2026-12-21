@@ -30,7 +30,9 @@
           "wait_while_on": "Wait while any is on",
           "notify_action": "Safety message: notify action",
           "notify_data": "Safety message: data",
-          "et0_forecast": "ET0 forecast"
+          "et0_forecast": "ET0 forecast",
+          "tank_level": "Tank level",
+          "tank_fill": "Tank fill flow"
         },
         "data_description": {
           "temperature": "Required. Air temperature, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
@@ -51,7 +53,9 @@
           "wait_while_on": "Optional. While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it.",
           "notify_action": "Optional. A notify action (for example notify.notify) that gets a plain-text safety message in Live: back in Live after a restart, a night stopped for anything but a normal end, an alert turning on. Empty: nothing is sent. Everything else is announced as events (sprink_o_matic_event), which the shipped blueprint turns into messages.",
           "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs.",
-          "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals."
+          "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals.",
+          "tank_level": "Optional. Only with a tank: a sensor of the water in it, in litres (or another volume) or in % of the tank's size. Its reports set the tank's count. Without it, or silent for 6 hours, or not moving while zones ran 10 minutes (then not trusted until the next night), the fill flow sensor counts, else the fixed fill rate.",
+          "tank_fill": "Optional. Only with a tank: a flow sensor on what fills it, in L/min (or another flow). At or over the refill rate it is filling and its litres are added; when a refill stops, with the sensor still available, the tank is full. Without it, or unavailable or silent for 6 hours, the fixed fill rate counts."
         }
       },
       "zone": {
@@ -152,6 +156,7 @@
         "title": "Tank and meters",
         "description": "The tank, and a meter for every zone if there is one. {error}",
         "data": {
+          "supply_type": "Water supply",
           "tank_capacity_l": "Capacity",
           "tank_reserve_l": "Reserve",
           "tank_house_on_tank": "House on the tank",
@@ -165,7 +170,8 @@
           "supply_meter": "Supply meter"
         },
         "data_description": {
-          "tank_capacity_l": "Required. The tank's size.",
+          "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both under inputs) or the fixed fill rate; at least one of the three.",
+          "tank_capacity_l": "Optional; required with a tank as the water supply: its size. Not used with an unlimited supply.",
           "tank_reserve_l": "Optional; empty: the default. Never used for watering.",
           "tank_house_on_tank": "Optional; empty: the default. On when the house draws from the tank too.",
           "tank_house_lph": "Optional; empty: the default. The house's assumed unseen draw from the tank.",
@@ -174,7 +180,7 @@
           "tank_pump_max_lpm": "Optional; empty: the default. A flow above this is read as wrong, not learned.",
           "tank_flow_samples": "Optional; empty: the default. A zone's learned flow is the median of this many last runs.",
           "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
-          "tank_fill_lpm": "Optional; empty: no assumed refill. With the float band: how fast the tank refills.",
+          "tank_fill_lpm": "Optional; empty: no fixed fill rate. With a tank: the estimated rate it refills at; with the float band, the refill is calculated from it. Used when no level or fill flow sensor counts the tank (or theirs is stale).",
           "supply_meter": "Optional; none: no meter for every zone. A meter before the tank (mains) or after its pump (pump)."
         }
       },
@@ -334,7 +340,9 @@
       "site_far": "The site is far from Home Assistant's location: see the message above. Send again to keep it.",
       "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends.",
       "unknown_action": "No such action in Home Assistant.",
-      "notify_data": "The data must be a mapping (key: value)."
+      "notify_data": "The data must be a mapping (key: value).",
+      "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
+      "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     },
     "abort": {
       "single_instance_allowed": "Sprink-O-Matic is already set up."
@@ -371,7 +379,9 @@
           "wait_while_on": "Wait while any is on",
           "notify_action": "Safety message: notify action",
           "notify_data": "Safety message: data",
-          "et0_forecast": "ET0 forecast"
+          "et0_forecast": "ET0 forecast",
+          "tank_level": "Tank level",
+          "tank_fill": "Tank fill flow"
         },
         "data_description": {
           "temperature": "Required. Air temperature, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
@@ -392,7 +402,9 @@
           "wait_while_on": "Optional. While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it.",
           "notify_action": "Optional. A notify action (for example notify.notify) that gets a plain-text safety message in Live: back in Live after a restart, a night stopped for anything but a normal end, an alert turning on. Empty: nothing is sent. Everything else is announced as events (sprink_o_matic_event), which the shipped blueprint turns into messages.",
           "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs.",
-          "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals."
+          "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals.",
+          "tank_level": "Optional. Only with a tank: a sensor of the water in it, in litres (or another volume) or in % of the tank's size. Its reports set the tank's count. Without it, or silent for 6 hours, or not moving while zones ran 10 minutes (then not trusted until the next night), the fill flow sensor counts, else the fixed fill rate.",
+          "tank_fill": "Optional. Only with a tank: a flow sensor on what fills it, in L/min (or another flow). At or over the refill rate it is filling and its litres are added; when a refill stops, with the sensor still available, the tank is full. Without it, or unavailable or silent for 6 hours, the fixed fill rate counts."
         }
       },
       "zone": {
@@ -493,6 +505,7 @@
         "title": "Tank and meters",
         "description": "The tank, and a meter for every zone if there is one. {error}",
         "data": {
+          "supply_type": "Water supply",
           "tank_capacity_l": "Capacity",
           "tank_reserve_l": "Reserve",
           "tank_house_on_tank": "House on the tank",
@@ -506,7 +519,8 @@
           "supply_meter": "Supply meter"
         },
         "data_description": {
-          "tank_capacity_l": "Required. The tank's size.",
+          "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both under inputs) or the fixed fill rate; at least one of the three.",
+          "tank_capacity_l": "Optional; required with a tank as the water supply: its size. Not used with an unlimited supply.",
           "tank_reserve_l": "Optional; empty: the default. Never used for watering.",
           "tank_house_on_tank": "Optional; empty: the default. On when the house draws from the tank too.",
           "tank_house_lph": "Optional; empty: the default. The house's assumed unseen draw from the tank.",
@@ -515,7 +529,7 @@
           "tank_pump_max_lpm": "Optional; empty: the default. A flow above this is read as wrong, not learned.",
           "tank_flow_samples": "Optional; empty: the default. A zone's learned flow is the median of this many last runs.",
           "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
-          "tank_fill_lpm": "Optional; empty: no assumed refill. With the float band: how fast the tank refills.",
+          "tank_fill_lpm": "Optional; empty: no fixed fill rate. With a tank: the estimated rate it refills at; with the float band, the refill is calculated from it. Used when no level or fill flow sensor counts the tank (or theirs is stale).",
           "supply_meter": "Optional; none: no meter for every zone. A meter before the tank (mains) or after its pump (pump)."
         }
       },
@@ -688,7 +702,9 @@
       "site_far": "The site is far from Home Assistant's location: see the message above. Send again to keep it.",
       "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends.",
       "unknown_action": "No such action in Home Assistant.",
-      "notify_data": "The data must be a mapping (key: value)."
+      "notify_data": "The data must be a mapping (key: value).",
+      "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
+      "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     }
   },
   "entity": {
@@ -935,6 +951,13 @@
         "expected": "Expected waterings",
         "calendar": "Calendar nights",
         "pacing": "Pacing"
+      }
+    },
+    "supply_type": {
+      "options": {
+        "none": "Default (unlimited)",
+        "unlimited": "Unlimited",
+        "tank": "Tank"
       }
     }
   },

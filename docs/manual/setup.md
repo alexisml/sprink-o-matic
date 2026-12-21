@@ -50,6 +50,8 @@ budget:
   winter: 1500
   year: 15000
   et0_normal: [4.5, 3.8, 2.8, 1.8, 1.1, 0.8, 0.9, 1.2, 1.9, 2.6, 3.4, 4.2]
+supply:
+  type: tank        # not in 2026.12.0 yet; leave supply and tank out for an unlimited supply
 tank:
   capacity_l: 2000
   reserve_l: 1000
@@ -181,23 +183,39 @@ The count is updated once a day, just after midnight.
 
 ### `tank`: the tank the water comes from
 
-Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you say so, minus every booked run, plus an assumed refill ([F-070](../features/money-and-tank.md#f-070-reckoned-tank), [F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). A pass never takes the tank below its reserve ([F-034](../features/passes-and-safety.md#f-034-tank-reserve)).
+**Not in 2026.12.0 yet: the water supply** ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60)). `supply.type` (the tank form's **Water supply**) is `unlimited` or `tank`; **empty means `unlimited`**:
+- **Unlimited** (the default): watering from the mains, or any supply that never runs out. There is no tank count, no wait for the tank and no reserve; the rest of `tank` is not used, and there is no Tank sensor, no **Tank full** button and no tank on the panel. A pass is still bounded by what is owed, the window and the block maximum, and the long wait after each block stays.
+- **Tank:** the zones draw from a tank. `capacity_l` is then required (above 0), and the tank needs **at least one way to be counted**, or the forms refuse it (at the inputs step, where both are known, and at **Save**):
+  - a **tank level** sensor (an input, [Step 2](#step-2-inputs)), in litres or in % of `capacity_l`;
+  - a **tank fill flow** sensor (an input), on what fills it, in L/min;
+  - a fixed fill rate, `fill_lpm` below.
+
+  **Not in 2026.12.0 yet, the coverage check:** saving the tank or the window works out an average day of the hottest month (the one with the highest `budget.et0_normal`): what the zones need (crop factor × that normal × area) against what the window, and a tank with a fixed fill rate, can deliver. When it falls short, the form says so once, and why: the window is too short, or the tank fills too slowly. Send it again to keep the settings ([D-61](../DESIGN.md#d-61-the-coverage-warning-a-settings-check-now-the-nightly-warning-with-f-228)).
+
+  The level sensor counts first, then the fill flow sensor, then the fixed rate; when the better one is stale or not trusted, the next one carries on from the last good figure, and the Tank sensor says so (attribute `calculated`). The Tank sensor's attribute `source` says which one counts now (`level`, `flow`, `rate`, or `none` with only the button), and `fill_lpm` and `fill_from` the fill rate in use and where it comes from.
+
+In 2026.12.0 there is always a tank, and Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you say so, minus every booked run, plus an assumed refill ([F-070](../features/money-and-tank.md#f-070-reckoned-tank), [F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). A pass never takes the tank below its reserve ([F-034](../features/passes-and-safety.md#f-034-tank-reserve)).
 
 | Setting | Meaning | Unit | Default |
 |---|---|---|---|
-| `capacity_l` | How much the tank holds. | L | required |
+| `capacity_l` | How much the tank holds. **Not in 2026.12.0 yet:** required with a tank only. | L | required |
 | `reserve_l` | Kept for the house: watering never uses it. Only applies when `house_on_tank` is true. | L | 0 |
 | `house_on_tank` | `true` if the house also draws from this tank. | | true |
-| `house_lph` | The house's assumed use per hour, counted since the tank was last full. | L/h | 0 |
+| `house_lph` | The house's assumed use per hour, counted since the tank was last full (**not in 2026.12.0 yet:** or since the level sensor's last report). | L/h | 0 |
 | `float_band_l` | How far the level must drop before the tank's float opens and refilling starts. | L | null |
-| `fill_lpm` | How fast the tank refills once the float opens. | L/min | null |
-| `refill_lpm`, `refill_min_minutes`, `pump_max_lpm`, `flow_samples` | For water meters. **They have no effect in this release.** | | 12, 5, 80, 7 |
+| `fill_lpm` | How fast the tank refills once the float opens. **Not in 2026.12.0 yet:** the fixed fill rate, used when no level or fill flow sensor counts. | L/min | null |
+| `refill_lpm`, `refill_min_minutes` | For water meters; **not in 2026.12.0 yet:** also for the tank fill flow sensor: a refill starts once it reads `refill_lpm` or more for `refill_min_minutes` minutes in a row, and ends at the first minute under it. **In 2026.12.0 they have no effect.** | L/min, min | 12, 5 |
+| `pump_max_lpm`, `flow_samples` | For water meters. **They have no effect in this release.** | | 80, 7 |
 
 **Choosing the values**
 
 - **With a float valve:** set both `float_band_l` and `fill_lpm`. A new install then starts with the tank full, and the refill is assumed from then on.
 - **Without them,** the tank only becomes full when you press the **Tank full** button, and it never refills by itself. Until you press it, the tank counts as empty, and a night only waits ("tank refilling"). Press it after every refill.
-- **No tank at all** (watering straight from the mains): the integration has no "no tank" setting. A very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup. A supply setting is decided, not built: unlimited by default, or a tank ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited-decided-d-60)). Don't leave `capacity_l` empty (`null`): the integration then fails once the tank is counted full.
+- **Not in 2026.12.0 yet, a tank level sensor:** each new report sets the count; the runs booked between reports still come off. Silent for 6 hours (or unavailable), it is stale. If zones ran 10 minutes and the level didn't move, it is not trusted for the rest of that night. A new install with one starts at its first report; the **Tank full** button is then only a fallback.
+- **Not in 2026.12.0 yet, a tank fill flow sensor:** at or over `refill_lpm` the tank is filling, the night waits for a whole block, and the litres it reads are added. When a refill that was flowing stops, with the sensor still available, the tank is full. Unavailable (a mains cut can do that) or silent for 6 hours, it says nothing: the fixed rate carries on, if set. A new install with one starts with the tank full, as the flow says nothing until the next refill.
+- **A dry run's own tank** (F-072) is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on paper. So is tonight's plan.
+- **No tank at all** (watering straight from the mains): in 2026.12.0 the integration has no "no tank" setting. A very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup. Don't leave `capacity_l` empty (`null`): the integration then fails once the tank is counted full. **Not in 2026.12.0 yet:** leave `supply` out (unlimited).
+- **Not in 2026.12.0 yet, changing a tank to unlimited:** the Tank sensor and the **Tank full** button are no longer provided; Home Assistant lists them as such, and you can remove them from its entity settings.
 
 ### `waits`: when the night waits
 
@@ -294,6 +312,8 @@ The entities it reads. **Nothing here is ever switched or written.** **Not in 20
 | A valve didn't close | binary_sensor | No | On stops the night. **Not in 2026.12.0 yet:** unknown or unavailable waits as for a controller that can't be reached (in 2026.12.0 it counts as off). |
 | Daily limits reached | binary_sensor, several | No | Any one on stops the night. **Not in 2026.12.0 yet:** any one unknown or unavailable waits as for a controller that can't be reached (in 2026.12.0 it counts as off). |
 | Controller's run limit (minutes) | number | No | **Not in 2026.12.0 yet:** information only. In 2026.12.0 it is needed: without it the night waits all night, and each pass is at most the limit less a minute. Here: the longest single run the controller allows. When it isn't at least a minute above `waits.block_max_min`, an alert warns that the controller may cut a pass short. See [Your controller's limits](controller.md). |
+| Tank level | sensor | No | **Not in 2026.12.0 yet:** only with a tank. The water in it, in litres (or another volume) or in % of `tank.capacity_l`; each report sets the tank's count. Age limit 6 hours; not trusted for the rest of the night once zones ran 10 minutes and it didn't move. Without it, the fill flow sensor counts, else the fixed fill rate ([`tank`](#tank-the-tank-the-water-comes-from)). |
+| Tank fill flow | sensor | No | **Not in 2026.12.0 yet:** only with a tank. The flow filling it, in L/min (or another flow): a refill and its litres, and full when a refill stops. Age limit 6 hours. Without it, the fixed fill rate counts. |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
 | Safety message: notify action | text | No | **Not in 2026.12.0 yet:** a notify action, for example `notify.notify`, that gets the plain-text safety message in Live; the form refuses an action Home Assistant doesn't have. Empty: nothing is sent ([Events](events.md#the-safety-message)). Not an entity: nothing is read from it. |

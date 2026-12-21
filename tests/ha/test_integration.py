@@ -4,6 +4,7 @@ import json
 import pathlib
 from unittest.mock import patch
 
+import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
@@ -94,6 +95,34 @@ async def test_entities_land_off_with_english_ids(hass: HomeAssistant, options):
     assert mode.state == "off" and mode.attributes["options"] == ["off", "dry_run", "live"]
     assert hass.states.get("sensor.sprink_o_matic_phase").state == "idle"
     assert hass.states.get("binary_sensor.sprink_o_matic_alert").state == "on"   # no station data yet
+
+
+async def test_unlimited_creates_no_tank_entities(hass: HomeAssistant, options):
+    """F-227: an unlimited supply (the default) has no Tank sensor or Tank full button, and no tank on the panel."""
+    del options["settings"]["supply"]
+    entry = await _setup(hass, options)
+    ids = {e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+    assert ids == EXPECTED_IDS - {"sensor.sprink_o_matic_tank", "button.sprink_o_matic_tank_full"}
+    assert not entry.runtime_data.settings.has_tank
+
+
+async def test_a_tank_level_in_percent_sets_the_count_and_says_so(hass: HomeAssistant, options, freezer):
+    """F-227: a level sensor in % of the tank's size sets the count each minute; gone, the fixed rate carries on
+    from it, marked calculated."""
+    hass.states.async_set("sensor.tank_level", "60", {"unit_of_measurement": "%"})
+    options["entities"]["tank_level"] = "sensor.tank_level"
+    await _setup(hass, options)
+    freezer.tick(dt.timedelta(minutes=1))
+    await fire(hass)
+    tank = hass.states.get("sensor.sprink_o_matic_tank")
+    assert float(tank.state) == 1200 and tank.attributes["source"] == "level" and not tank.attributes["calculated"]
+    hass.states.async_set("sensor.tank_level", "unavailable")
+    freezer.tick(dt.timedelta(minutes=1))
+    await fire(hass)
+    tank = hass.states.get("sensor.sprink_o_matic_tank")
+    assert tank.attributes["source"] == "rate" and tank.attributes["calculated"]
+    assert tank.attributes["fill_lpm"] == 40 and tank.attributes["fill_from"] == "rate"
+    assert float(tank.state) == pytest.approx(1200, abs=1)                 # carries on from the last reading
 
 
 async def test_a_valve_run_is_booked_estimated(hass: HomeAssistant, options, freezer):

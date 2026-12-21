@@ -17,6 +17,8 @@ GENERIC = {
     ],
     "budget": {"summer": 3000, "winter": 1500, "year": 15000,
                "et0_normal": [4.5, 3.8, 2.8, 1.8, 1.1, 0.8, 0.9, 1.2, 1.9, 2.6, 3.4, 4.2]},
+    # a tank (F-227: unlimited is the default), counted by its button alone unless a test gives it more
+    "supply": {"type": "tank"},
     "tank": {"capacity_l": 2000, "reserve_l": 1000, "house_lph": 20},
     # the soak has its own tests; the rest test one thing at a time. A 14-minute run maximum, as an install
     # updated from a 15-minute controller limit gets (Q-95): the passes the night tests count on

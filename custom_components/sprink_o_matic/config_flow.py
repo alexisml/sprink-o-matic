@@ -19,7 +19,7 @@ from homeassistant.util import slugify
 
 from . import const
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
-from .core import codec, input_table, rain
+from .core import codec, coverage, input_table, rain
 from .core import fields as F
 from .core import night as night_mod
 from .core.model import Settings, Site, block_max_pending, upgrade
@@ -172,6 +172,22 @@ def window_problems(hass: HomeAssistant, data: dict) -> list[F.Problem]:
     return out
 
 
+def coverage_warning(hass: HomeAssistant, data: dict) -> str | None:
+    """F-227 (D-61): the warning when the window or the tank can't deliver what the zones need on an average day
+    of the hottest month, naming the cause; None when they can, or it can't be told (the settings don't load,
+    no zone has a flow estimate, no window that night)."""
+    from . import sun
+
+    try:
+        settings = Settings.from_dict(F.resolve(data, home_site(hass)))
+    except (KeyError, TypeError, ValueError):
+        return None
+    tz = dt_util.get_time_zone(hass.config.time_zone)
+    w = night_mod.window(coverage.hot_night(settings, dt_util.now(tz).date()), settings.window, tz, sun.table(hass))
+    c = None if w.problem else coverage.check(settings, w.minutes)
+    return coverage.say(c) if c is not None and c.causes else None
+
+
 def window_text(hass: HomeAssistant, data: dict) -> str:
     """The window form's description: on how many nights of the coming year it is empty or too short."""
     y = window_year(hass, data)
@@ -202,6 +218,17 @@ def _same_ids(data: dict) -> list[F.Problem]:
     return out
 
 
+def tank_count_problems(settings: dict, entities: dict) -> list[F.Problem]:
+    """F-227: a tank is counted by a level sensor, a fill flow sensor or a fixed fill rate, at least one. Asked
+    where both the settings and the inputs are known: the inputs step, and Save."""
+    if ((settings.get("supply") or {}).get("type") or "unlimited") != "tank":
+        return []
+    if (settings.get("tank") or {}).get("fill_lpm") or entities.get("tank_level") or entities.get("tank_fill"):
+        return []
+    return [F.Problem("supply.type", "tank_needs_a_count",
+                      "a tank needs a level sensor, a fill flow sensor (inputs) or a fixed fill rate (tank.fill_lpm)")]
+
+
 def _say(problems: list[F.Problem]) -> str:
     return "; ".join(f"{p.path or 'settings'}: {p.detail}" for p in problems)
 
@@ -219,6 +246,8 @@ class _Steps:
     hidden: frozenset[str] = frozenset()   # settings the form mustn't write (the run maximum's update step)
     zones_numbered: int = 0                # F-225: the highest zone number given (never given again)
     site_warned: dict | None = None
+    coverage_warned: dict | None = None       # the settings last warned of short coverage (F-227): kept if sent again
+    coverage_stored: str | None = None        # the warning the stored settings already had (the YAML route's)
 
     # --- the group forms ---
 
@@ -257,6 +286,11 @@ class _Steps:
                 self.site_warned = data.get("site")                          # said once; saved if sent again
                 error = f"{far:.0f} km from Home Assistant's location, where sunrise comes from"
                 errors["base"] = "site_far"
+            if not errors and group in ("tank", "window") and not self.creating and data != self.coverage_warned \
+                    and (warn := coverage_warning(self.hass, data)) \
+                    and warn != coverage_warning(self.hass, self.settings):         # only what this save changes
+                self.coverage_warned = F.copy(data)                          # said once; saved if sent again
+                error, errors["base"] = warn, "coverage_short"
             if not errors:
                 self.settings = data
                 if new:
@@ -429,6 +463,13 @@ class _Steps:
                 errors["base"] = "no_rain_source"
             elif weather and not rain.offers_hourly(weather.attributes.get("supported_features")):
                 errors["forecast"] = "no_hourly_forecast"
+            elif tank_count_problems(self.settings, self.entities):
+                errors["base"] = "tank_needs_a_count"
+            elif (self.creating or not self.forms) and self.settings != self.coverage_warned \
+                    and (warn := coverage_warning(self.hass, self.settings)) \
+                    and warn != self.coverage_stored:                       # the whole settings: once, if new
+                self.coverage_warned = F.copy(self.settings)
+                errors["base"], error = "coverage_short", warn
             elif self.forms and self.creating and (problems := F.check(self.settings, home_site(self.hass))):
                 errors["base"], error = "invalid_settings", _say(problems)     # a new entry: the whole, last
             elif self.forms:
@@ -550,6 +591,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
             del self.settings["waits"]["block_max_min"]     # not the form's to write: the update step's
             self.hidden = frozenset({"waits.block_max_min"})
         self.entities = json.loads(json.dumps(self.config_entry.options.get("entities", {})))
+        self.coverage_stored = coverage_warning(self.hass, self.settings)
         self.zones_numbered = F.highest_zone(self.settings.get("zones") or [],
                                              self.config_entry.options.get("zones_numbered", 0))
         self.zone_keys = []
@@ -565,7 +607,8 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         """The whole settings checked, then saved; what is still refused is named (sent again: the menu)."""
         if user_input is not None:
             return await self._next()
-        if problems := F.check(self.settings, home_site(self.hass)):
+        if problems := F.check(self.settings, home_site(self.hass)) or \
+                tank_count_problems(self.settings, self.entities):
             return self.async_show_form(step_id="save", data_schema=vol.Schema({}),
                                         errors={"base": "invalid_settings"},
                                         description_placeholders={"error": _say(problems)})

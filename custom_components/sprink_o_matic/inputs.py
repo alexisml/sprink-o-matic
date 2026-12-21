@@ -64,6 +64,23 @@ class Inputs:
             return st
         return None
 
+    def tank(self, now: dt.datetime) -> dict:
+        """The tank's sensors for `S.tank_minute` (F-227): the level as (litres, when reported), in litres or in
+        % of the tank's size, and the fill flow in L/min; each None when not set, stale, unavailable or in a
+        unit that can't be read; and whether each is set."""
+        level = None
+        if (st := self._fresh("tank_level", now=now)) is not None:
+            try:
+                v = float(st.state)
+            except ValueError:
+                v = math.nan
+            unit = st.attributes.get("unit_of_measurement")
+            litres = v / 100 * (self.settings.tank.capacity_l or 0.0) if unit == "%" else \
+                units.convert("volume", v, unit) if math.isfinite(v) else None
+            level = (litres, st.last_reported) if litres is not None and math.isfinite(litres) else None
+        return {"level": level, "fill": self.number("tank_fill", now=now),
+                "level_set": bool(self.entities.get("tank_level")), "fill_set": bool(self.entities.get("tank_fill"))}
+
     def read_all(self, now: dt.datetime) -> dict[str, list[dict]]:
         """Every set input as read now, for the panel's debug view: each entity's state, unit, minutes since
         its last report, and whether it is within its age limit. Zone inputs as '<zone>.<input>'."""
@@ -93,9 +110,9 @@ class Inputs:
 
     def snapshot(self, now: dt.datetime, t: tank_mod.Tank) -> night_mod.Snapshot:
         """What the night looks at this minute; `t` is the tank tonight draws from."""
-        ts = self.settings.tank
+        available, filling = S.tank_now(self.settings, t, now)
         return night_mod.Snapshot(
-            now=now, tank_available_l=tank_mod.available_l(t, now, ts), tank_filling=t.filling,
+            now=now, tank_available_l=available, tank_filling=filling,
             controller_limit_min=self.number("device_limit"),
             open_valves=frozenset(z.valve for z in self.settings.zones if self.on("valve", z.key)),
             timed_valves=frozenset(z.valve for z in self.settings.zones

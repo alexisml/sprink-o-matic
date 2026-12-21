@@ -72,7 +72,7 @@ def test_the_stored_example_passes_every_row():
     ("waits.gust_kmh", "fast", "bad_value"),
     ("waits.gust_kmh", "inf", "out_of_range"),
     ("tank.capacity_l", 0, "out_of_range"),
-    ("tank.capacity_l", None, "required"),
+    ("supply.type", "pond", "bad_value"),
     ("zones.lawn.area_m2", 0, "out_of_range"),
     ("zones.lawn.key", "Front Lawn", "bad_key"),
     ("budget.et0_normal", "1, 2, 3", "twelve_numbers"),

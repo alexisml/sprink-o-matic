@@ -69,6 +69,10 @@ GLOBAL: tuple[Input, ...] = (
     Input("valve_stuck", ("binary_sensor",), Kind.STATE, fallback="counts_not_stuck"),
     Input("daily_cap", ("binary_sensor",), Kind.STATE, multiple=True, fallback="counts_not_reached"),
     Input("device_limit", ("number",), Kind.STATE, fallback="information_only"),
+    # the tank's count (F-227, Q-55): only with a tank. The level in litres or in % of the tank's size; the
+    # fill flow in L/min. Silent for 6 hours, the next way counts (the flow, then the fixed rate)
+    Input("tank_level", ("sensor",), max_age_min=360, fallback="tank_calculated", live="volume"),
+    Input("tank_fill", ("sensor",), max_age_min=360, fallback="tank_fixed_rate", live="flow"),
     Input("pause_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
     Input("wait_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
 )

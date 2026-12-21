@@ -279,4 +279,4 @@ def test_the_safety_rules_stay():
         assert told in live, told                    # what Live does, told before asking for it
     setup = _section("What to find out")
     tank = next(row for row in setup.splitlines() if "`tank.capacity_l`" in row)
-    assert "required" in tank and "`button.sprink_o_matic_tank_full`" in tank and "No tank at all" in tank
+    assert "required" in tank and "`button.sprink_o_matic_tank_full`" in tank and "unlimited" in tank   # F-227
