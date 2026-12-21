@@ -26,6 +26,7 @@ from . import guard as guard_mod
 from . import limit as limit_mod
 from . import night as night_mod
 from . import tank as tank_mod
+from . import warn as warn_mod
 from .budget import ClosedMonth, ExtremeState, Run
 from .messages import Message
 from .model import Care, Mode, Settings
@@ -99,6 +100,9 @@ class State:
     station_days: tuple[tuple[dt.date, float, float, float, int], ...] = ()
     # the month's money gone (F-230): this billing month's notices
     gone: gone_mod.Gone = field(default_factory=gone_mod.Gone)
+    # the dismissed warnings (D-62), by key, and when the weekly reminder last went (None: not started)
+    dismissed: dict[str, warn_mod.Dismissed] = field(default_factory=dict)
+    weekly_last: dt.datetime | None = None
 
     @property
     def rain_known(self) -> bool:

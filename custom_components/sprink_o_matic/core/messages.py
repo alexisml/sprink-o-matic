@@ -310,7 +310,6 @@ EN: dict[str, str] = {
     "panel.page.stopped": "Stopped early: {says}",
     "panel.page.dry_run_night": "A dry run: no valve opened.",
     "panel.page.forced_night": "A forced watering.",
-    "panel.dry_spell": "A long dry spell: Home Assistant's repairs have a suggestion for it.",
     "panel.limit_off.pacing": "pacing spreads the waterings instead",
     "panel.limit_off.no_brakes": "budget care is No brakes",
     "panel.limit_off.yolo": "budget care is YOLO",
@@ -342,8 +341,32 @@ EN: dict[str, str] = {
     "panel.page.spread": "Making the money last",
     "panel.page.gone": "Money-gone notice: {says}",
     "panel.page.gone_first": "the first {when}",
+    "panel.warn.night_max_under_doses": ("The absolute maximum per night, {max_l} L, is under the sum of "
+        "the zones' minimum doses, {than_l} L."),
+    "panel.warn.night_max_under_largest_dose": ("The absolute maximum per night, {max_l} L, is under the "
+        "largest zone's minimum dose, {than_l} L."),
+    "panel.warn.night_max_over_window": ("The absolute maximum per night, {max_l} L, is more than the "
+        "window can deliver, {than_l} L."),
+    "panel.warn.night_max_reached": ("The night of {night} reached the absolute maximum per night, "
+        "{max_l} L: a wrong setting or a bug."),
+    "panel.warn.extreme_suggest": ("{zone} has been at or past the extreme mark ({mm} mm) since "
+        "{since}: Force full, or a higher weight for it, may help."),
+    "panel.warn.budget_gone": "This month's money is gone: {spent} of {cap} spent.",
+    "panel.warn.coverage_short": ("On an average day of the hottest month the zones need {need_l} "
+        "L: the window is {window_pct} of the time that takes; the tank "
+        "can give {tank_pct} of it."),
+    "panel.warn.uneven_weight": ("{zone} was left drier than the other zones on {nights} of the "
+        "last {of} short nights: a weight of {suggested} (now {weight}) "
+        "would have evened them."),
+    "panel.page.warnings": "Warnings",
+    "panel.page.dismiss": "Dismiss",
+    "panel.page.restore": "Restore",
+    "panel.page.dismissed": "Dismissed warnings",
+    "panel.page.dismissed_none": "No dismissed warnings.",
+    "panel.page.dismissed_at": "Dismissed {at}",
+    "panel.page.not_holding": "doesn't hold now",
+    "notify.weekly": "Sprink-O-Matic: warnings not dismissed: {count}. They are in the panel: {url}",
     "panel.limit_plan_max": "The plan is held at the absolute maximum per night ({max_l} L): check the settings.",
-    "panel.page.dry_spell": "Open repairs",
 }
 
 

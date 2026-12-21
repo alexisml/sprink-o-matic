@@ -624,6 +624,7 @@
    "lawn": 25.0,
    "verge": 25.0
   },
+  "dismissed": {},
   "dry_tank": null,
   "extreme": {
    "on": false,
@@ -641,6 +642,9 @@
    "days_left": 0,
    "extra_l": 0.0,
    "month": "2026-01-01",
+   "now": false,
+   "now_cap": 0.0,
+   "now_spent": 0.0,
    "sent": 0,
    "spent": 0.0,
    "zones": []
@@ -1204,7 +1208,8 @@
   "water_l": {
    "lawn": 3000.0,
    "verge": 2000.0
-  }
+  },
+  "weekly_last": null
  },
  "tonight": {
   "night": "2026-01-11",
@@ -1769,5 +1774,5 @@
    }
   }
  },
- "version": 3
+ "version": 4
 }

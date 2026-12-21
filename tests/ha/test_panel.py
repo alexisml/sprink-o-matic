@@ -12,13 +12,11 @@ from homeassistant.components.frontend import DATA_PANELS
 from homeassistant.components.websocket_api import commands
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
 
 from custom_components.sprink_o_matic import panel
-from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import view
 
 from .harness import World
@@ -468,45 +466,3 @@ async def test_the_panels_files_are_served_once_and_only_when_built(hass: HomeAs
     (paths,), _ = hass.http.async_register_static_paths.call_args
     assert hass.http.async_register_static_paths.call_count == 1
     assert paths[0].url_path == panel.STATIC and paths[0].path == str(panel.FILES)
-
-
-async def test_a_dry_spell_suggestion_open_in_repairs_is_a_line_on_the_page(hass: HomeAssistant, world: World,
-                                                                            options):
-    """F-066's suggestion stays a Home Assistant repair; the page says there is one and points there. One the
-    owner ignored, or another entry's, isn't counted."""
-    await world.install(options)
-    admin, _ = await _users(hass)
-    assert (await _view(hass, admin))["dry_spell"] is None
-    entry = world.entry.entry_id
-
-    def raise_(issue_id: str) -> None:
-        ir.async_create_issue(hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING,
-                              translation_key="extreme_suggest",
-                              translation_placeholders={"zone": "Lawn", "mm": "40", "since": "2026-01-02"})
-    raise_("another_entry_extreme_lawn_2026-01-02")
-    assert (await _view(hass, admin))["dry_spell"] is None
-    raise_(f"{entry}_extreme_lawn_2026-01-02")
-    got = (await _view(hass, admin))["dry_spell"]
-    assert got == {"says": view.render(view.Message("panel.dry_spell"), None), "path": "/config/repairs"}
-    ir.async_ignore_issue(hass, DOMAIN, f"{entry}_extreme_lawn_2026-01-02", True)
-    assert (await _view(hass, admin))["dry_spell"] is None
-
-
-async def test_an_open_page_follows_the_dry_spell_suggestion_and_only_administrators_see_it(
-        hass: HomeAssistant, world: World, options):
-    """Raised or ignored while the page is open, the line follows at once; not for a user who can't open
-    Home Assistant's repairs."""
-    await world.install(options)
-    admin, user = await _users(hass)
-    sub = (await admin.ask(hass, type="sprink_o_matic/subscribe"))["id"]
-    assert admin.events(sub)[-1]["dry_spell"] is None
-    issue = f"{world.entry.entry_id}_extreme_lawn_2026-01-02"
-    ir.async_create_issue(hass, DOMAIN, issue, is_fixable=False, severity=ir.IssueSeverity.WARNING,
-                          translation_key="extreme_suggest",
-                          translation_placeholders={"zone": "Lawn", "mm": "40", "since": "2026-01-02"})
-    await hass.async_block_till_done()
-    assert admin.events(sub)[-1]["dry_spell"]["path"] == "/config/repairs"
-    assert (await _view(hass, user))["dry_spell"] is None
-    ir.async_ignore_issue(hass, DOMAIN, issue, True)
-    await hass.async_block_till_done()
-    assert admin.events(sub)[-1]["dry_spell"] is None

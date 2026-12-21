@@ -5,7 +5,7 @@
   "text": "Lawn: una válvula que abrió Sprink-O-Matic sigue encendida tras 2 minutos de apagarla. Revisala ya: solo el temporizador del propio controlador puede cerrarla."
  },
  "at": "2026-01-13T00:13:00-03:00",
- "dry_spell": null,
+ "dismissed": [],
  "entry_id": "entry",
  "force": {
   "choices": [
@@ -475,7 +475,8 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 3,
+ "version": 4,
+ "warnings": [],
  "zones": [
   {
    "deficit_mm": 25.0,

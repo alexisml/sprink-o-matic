@@ -149,7 +149,9 @@ The Alert sensor shows the first that applies:
 | Sprink-O-Matic: *entity* has no hourly forecast | The weather entity offers no hourly forecast, which rain (without a rain sensor) and the forecast hold are read from. | Pick a weather entity with an hourly forecast. |
 | Sprink-O-Matic: *entity* keeps no statistics | An hourly input's sensor has no state class, so every hour of it is missing. | Pick a sensor with a state class, or give it one. |
 
-**Not in 2026.12.0 yet:** the absolute maximum per night (`night.max_l`, [F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)) has its own repairs. Each can be ignored, and stays ignored while the value stands:
+**Not in 2026.12.0 yet:** these warnings are repairs too, and lines on the panel's main page. Each can be dismissed, with Home Assistant's **Ignore** or the panel's **Dismiss**, for good: it moves to the panel's **Dismissed warnings**, where its entry keeps the latest figures and **Restore** brings it back. The one exception: "a night reached the absolute maximum" asks again each night ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)).
+
+The absolute maximum per night (`night.max_l`, [F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)):
 
 | Repair | Meaning | What to do |
 |---|---|---|
@@ -158,11 +160,16 @@ The Alert sensor shows the first that applies:
 | Sprink-O-Matic: the absolute maximum per night is more than the window can give | It can never bind, so it guards nothing. | Lower it, or ignore it. |
 | Sprink-O-Matic: a night reached the absolute maximum | An error: a wrong setting, or a bug. One per night. | Check the budget, the doses and the night's trace. |
 
-**Not in 2026.12.0 yet:** a long dry spell has its own repair, a suggestion ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)):
+The others:
 
 | Repair | Meaning | What to do |
 |---|---|---|
-| Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone. It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or ignore it: it stays quiet until the next dry spell, restarts included. |
+| Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or dismiss it. |
+| Sprink-O-Matic: this month's money is gone | The money left doesn't pay a proper watering ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-d-38-d-46-d-60-built-not-released)). It stands whatever `notify_gone` says. | Force full in the panel waters anyway; or wait for the next billing month. |
+| Sprink-O-Matic: the settings can't water a hot day in full | An average day of the hottest month doesn't fit the window, or the tank's fill (D-61). Saving the form past its warning dismisses it already. | Lengthen the window, or check the tank's fill. |
+| Sprink-O-Matic: *zone* is left drier on short nights | On 6 or more of the last 10 short nights the zone was left drier, by weight, than the others ([F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split)). It never changes a weight. | Raise its weight in Configure → Zones to the one suggested, or dismiss it. |
+
+**The weekly reminder:** once a week (Monday 09:00 by default, `notices.weekly_day` and `notices.weekly_at`), when any of these is not dismissed, one notification goes to the notify action set with the inputs (the safety message's), with a link to the panel. Not in Off.
 
 They are checked when Home Assistant has started and every hour, and clear by themselves once fixed.
 
@@ -181,4 +188,4 @@ These appear in **Settings → System → Logs**, in English:
 
 ## Messages you won't see in this release
 
-They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live (**not in 2026.12.0 yet:** sent as the safety message), the monthly budget summary, and the advice to pause a zone when money runs short ([F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split)). See [Not yet](not-yet.md).
+They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live (**not in 2026.12.0 yet:** sent as the safety message), the monthly budget summary. See [Not yet](not-yet.md).

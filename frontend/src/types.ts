@@ -1,7 +1,7 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 3). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 3;
+export const PANEL_VERSION = 4;
 
 export interface Call {
   domain: string;
@@ -178,6 +178,21 @@ export interface Tank {
   full: Action;
 }
 
+/** A dismissable warning that holds now, not dismissed (D-62). */
+export interface Warning {
+  key: string;
+  says: string;
+  error: boolean;
+}
+
+/** An entry of the dismissed list (D-62): administrators only. */
+export interface Dismissed {
+  key: string;
+  says: string;
+  holds: boolean;
+  at: string;
+}
+
 export interface View {
   version: number;
   loaded: boolean;
@@ -186,7 +201,8 @@ export interface View {
   admin?: boolean;
   mode?: Picker;
   alert?: {kind: string; text: string} | null;
-  dry_spell?: {says: string; path: string} | null;
+  warnings?: Warning[];
+  dismissed?: Dismissed[] | null;
   short_night?: ShortNight | null;
   tonight?: Tonight;
   zones?: Zone[];

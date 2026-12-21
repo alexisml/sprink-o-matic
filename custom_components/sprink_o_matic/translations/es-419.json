@@ -128,7 +128,9 @@
           "night_max_l": "Máximo absoluto por noche",
           "night_catch_up_factor": "Factor de recuperación",
           "night_catch_up_max_min": "Minutos de recuperación",
-          "night_join_pct": "Se suma desde"
+          "night_join_pct": "Se suma desde",
+          "notices_weekly_day": "Recordatorio semanal: día",
+          "notices_weekly_at": "Recordatorio semanal: hora"
         },
         "data_description": {
           "budget_summer": "Obligatorio. Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
@@ -149,7 +151,9 @@
           "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
-          "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga."
+          "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
+          "notices_weekly_day": "Opcional; por defecto, el lunes. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
+          "notices_weekly_at": "Opcional; por defecto, 09:00, hora local."
         }
       },
       "tank": {
@@ -477,7 +481,9 @@
           "night_max_l": "Máximo absoluto por noche",
           "night_catch_up_factor": "Factor de recuperación",
           "night_catch_up_max_min": "Minutos de recuperación",
-          "night_join_pct": "Se suma desde"
+          "night_join_pct": "Se suma desde",
+          "notices_weekly_day": "Recordatorio semanal: día",
+          "notices_weekly_at": "Recordatorio semanal: hora"
         },
         "data_description": {
           "budget_summer": "Obligatorio. Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
@@ -498,7 +504,9 @@
           "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
-          "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga."
+          "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
+          "notices_weekly_day": "Opcional; por defecto, el lunes. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
+          "notices_weekly_at": "Opcional; por defecto, 09:00, hora local."
         }
       },
       "tank": {
@@ -869,7 +877,19 @@
     },
     "extreme_suggest": {
       "title": "Sprink-O-Matic: una sequía larga en {zone}",
-      "description": "{zone} está en la marca extrema ({mm} mm) o más desde el {since}. Si el presupuesto frena su riego, considerá Forzar completo en el panel de Sprink-O-Matic, o un peso mayor para {zone} en Configurar. Nada cambia solo. Ignorá este aviso para que no vuelva hasta la próxima sequía."
+      "description": "{zone} está en la marca extrema ({mm} mm) o más desde el {since}. Si el presupuesto frena su riego, considerá Forzar completo en el panel de Sprink-O-Matic, o un peso mayor para {zone} en Configurar. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "budget_gone": {
+      "title": "Sprink-O-Matic: se acabó el dinero de este mes",
+      "description": "Este mes de facturación gastó {spent} de {cap}: lo que queda no paga un riego como corresponde de ninguna zona. El presupuesto frena el riego hasta el próximo mes de facturación; Forzar completo en el panel puede regar igual. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "coverage_short": {
+      "title": "Sprink-O-Matic: los ajustes no alcanzan para regar del todo un día de calor",
+      "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alargá la ventana en Configurar → Ventana, o revisá el llenado del tanque en Configurar → Tanque. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "uneven_weight": {
+      "title": "Sprink-O-Matic: {zone} queda más seca en las noches cortas",
+      "description": "En {nights} de las últimas {of} noches cortas, {zone} quedó más de un 25% más seca, según su peso, que las otras zonas. Un peso de {suggested} (ahora {weight}) las habría igualado: cambialo en Configurar → Zonas si estás de acuerdo. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     }
   },
   "selector": {
@@ -958,6 +978,18 @@
         "none": "Por defecto (ilimitado)",
         "unlimited": "Ilimitado",
         "tank": "Tanque"
+      }
+    },
+    "notices_weekly_day": {
+      "options": {
+        "none": "Por defecto (lunes)",
+        "mon": "Lunes",
+        "tue": "Martes",
+        "wed": "Miércoles",
+        "thu": "Jueves",
+        "fri": "Viernes",
+        "sat": "Sábado",
+        "sun": "Domingo"
       }
     }
   },

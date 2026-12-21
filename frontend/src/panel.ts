@@ -19,6 +19,7 @@ type Page =
   | {name: "last_night"}
   | {name: "money"}
   | {name: "tank"}
+  | {name: "dismissed"}
   | {name: "debug"};
 
 const AMOUNT_WAIT_MS = 600;       // the figures for an amount are asked once typing stops: each reads the forecast
@@ -239,12 +240,6 @@ export class SprinkOMaticPanel extends LitElement {
     this.renderRoot.querySelector("main")?.scrollTo?.(0, 0);
   }
 
-  /** Somewhere else in Home Assistant, as its own links go: the address, then its router is told. */
-  private navigate(path: string): void {
-    history.pushState(null, "", path);
-    window.dispatchEvent(new CustomEvent("location-changed", {detail: {replace: false}}));
-  }
-
   private menu(): void {
     this.dispatchEvent(new Event("hass-toggle-menu", {bubbles: true, composed: true}));
   }
@@ -325,6 +320,7 @@ export class SprinkOMaticPanel extends LitElement {
       case "last_night": return this.lastNightPage();
       case "money": return this.moneyPage();
       case "tank": return this.tankPage();
+      case "dismissed": return this.dismissedPage();
       case "debug": return this.debugPage();
       default: return this.home();
     }
@@ -342,8 +338,11 @@ export class SprinkOMaticPanel extends LitElement {
     return html`
       ${v.alert ? html`<section class="card alert" role="alert">
           <h2>${this.t("alert")}</h2><p>${v.alert.text}</p></section>` : nothing}
-      ${v.dry_spell ? html`<section class="card row dry-spell"><p>${v.dry_spell.says}</p>
-          <button class="text" @click=${() => this.navigate(v.dry_spell!.path)}>${this.t("dry_spell")}</button>
+      ${v.warnings?.length ? html`<section class="card warnings">
+          <h2>${this.t("warnings")}</h2>
+          ${v.warnings.map((w) => html`<div class="row warning${w.error ? " error" : ""}"><p>${w.says}</p>
+            ${v.admin ? html`<button class="text" ?disabled=${this.busy}
+              @click=${() => void this.keyed("dismiss", w.key)}>${this.t("dismiss")}</button>` : nothing}</div>`)}
         </section>` : nothing}
       ${this.tonightCard()}
       <section class="card">
@@ -363,6 +362,8 @@ export class SprinkOMaticPanel extends LitElement {
         ${v.tank ? html`<button class="link" @click=${() => this.go({name: "tank"})}>
             ${this.t("tank")}<span class="quiet">${number(v.tank.level_l, this.language)} L</span>${chevron}</button>`
           : nothing}
+        ${v.dismissed?.length ? html`<button class="link" @click=${() => this.go({name: "dismissed"})}>
+            ${this.t("dismissed")}<span class="quiet">${v.dismissed.length}</span>${chevron}</button>` : nothing}
         ${v.admin ? html`<button class="link" @click=${() => this.go({name: "debug"})}>
             ${this.t("debug")}<span class="quiet">${this.t("debug_hint")}</span>${chevron}</button>` : nothing}
       </nav>`;
@@ -567,6 +568,35 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   /** For administrators only: the commands behind it refuse anyone else. */
+  /** The dismissed warnings (D-62), newest first, each with Restore: administrators only. */
+  private dismissedPage(): TemplateResult {
+    const list = this.view!.dismissed;
+    if (!list) return this.home();
+    return html`<h2 class="page">${this.t("dismissed")}</h2>
+      <section class="card">
+        ${list.length ? list.map((d) => html`<div class="row dismissed">
+            <p>${d.says}<span class="quiet"> · ${this.t("dismissed_at", {at: d.at})}${d.holds ? ""
+              : ` · ${this.t("not_holding")}`}</span></p>
+            <button class="text" ?disabled=${this.busy}
+              @click=${() => void this.keyed("restore", d.key)}>${this.t("restore")}</button></div>`)
+          : html`<p class="quiet">${this.t("dismissed_none")}</p>`}
+      </section>`;
+  }
+
+  /** Dismiss or restore a warning (D-62); the view that follows shows where it went. */
+  private async keyed(what: "dismiss" | "restore", key: string): Promise<void> {
+    if (!this.hass) return;
+    this.busy = true;
+    try {
+      await this.hass.callWS({type: `sprink_o_matic/${what}`, key});
+      this.error = null;
+    } catch (err) {
+      this.error = this.reason(err);
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private debugPage(): TemplateResult {
     const v = this.view!;
     if (!v.admin) return this.home();
@@ -639,6 +669,8 @@ export class SprinkOMaticPanel extends LitElement {
     .card.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .card.row p { margin: 0; flex: 1 1 200px; }
     .card.alert { border-color: var(--error-color, #db4437); border-width: 2px; }
+    .row.warning, .row.dismissed { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row.warning.error p { color: var(--error-color, #db4437); }
     .card.alert h2 { color: var(--error-color, #db4437); }
     h2 { font-size: 16px; font-weight: 500; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
     h2.page { font-size: 20px; font-weight: 400; margin: 4px 4px 12px; }

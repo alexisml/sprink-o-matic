@@ -77,6 +77,7 @@ export async function open(page: Page, lang: string, view: any,
           return {total: w.ledgerTotal, offset: msg.offset, runs: Array.from({length: count}, (_, k) =>
             ({...ledger.runs[(msg.offset + k) % ledger.runs.length], n: msg.offset + k}))};
         }
+        if (msg.type === "sprink_o_matic/dismiss" || msg.type === "sprink_o_matic/restore") return null;
         if (msg.type === "sprink_o_matic/force_figures") {        // as the backend: the press carries the amount
           const press = {...figures.press, call: {...figures.press.call,
                                                   data: {...figures.press.call.data, amount_mm: msg.amount_mm}}};

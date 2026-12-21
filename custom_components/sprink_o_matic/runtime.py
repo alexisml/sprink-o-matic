@@ -39,13 +39,15 @@ from homeassistant.util import dt as dt_util
 from . import actuator, const, history, notifier, sun, words
 from . import probes as probes_mod
 from .config_flow import home_site
-from .core import alerts, budget, clock, codec, fields, input_table, limit, messages, rain, report, water
+from .core import alerts, budget, clock, codec, fields, input_table, limit, messages, rain, report, uneven, water
+from .core import coverage as coverage_mod
 from .core import dryness as dryness_mod
 from .core import events as events_mod
 from .core import force as force_mod
 from .core import guard as guard_mod
 from .core import night as night_mod
 from .core import state as S
+from .core import warn as warn_mod
 from .core.messages import Message
 from .core.model import Mode, Settings, Site, Spread, block_max_pending, block_max_to_store
 from .inputs import Inputs
@@ -95,6 +97,8 @@ class Runtime:
         self._force_again = False               # ... and another was asked for meanwhile
         self._tasks: set[asyncio.Task] = set()  # refreshes under way: cancelled when the entry unloads
         self._stopped = False
+        self._active: dict[str, warn_mod.Warn] = {}      # the dismissable warnings raised now, by issue id (D-62)
+        self._accept_coverage = False                   # the coverage warning was accepted: dismissed when it holds
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -109,6 +113,7 @@ class Runtime:
         else:
             fresh = S.new(self.settings, now, fill_sensor=bool(self.entities.get("tank_fill")))
             self.state = S.new_day(fresh, self.settings, now.date())
+            self._accept_coverage = True                # a new entry was warned at its inputs step (D-62)
         self.state = S.without_removed_zones(self.state, self.settings)     # removed or renamed since
         self.state = dataclasses.replace(self.state, ours=guard_mod.loaded(self.state.ours, dt_util.utcnow()))
         if self.state.mode not in const.AVAILABLE_MODES:
@@ -128,6 +133,7 @@ class Runtime:
         await self.async_refresh_plan()
         await self.async_refresh_force()
         self._unsub += [
+            self.hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, self._repair_changed),
             async_track_time_change(self.hass, self._hourly, minute=clock.HOURLY_AT_MINUTE, second=0),
             async_track_time_change(self.hass, self._minute, second=clock.MINUTE_AT_SECOND),
         ]
@@ -175,7 +181,7 @@ class Runtime:
         if self._on_started:
             self._on_started()
             self._on_started = None
-        for issue_id in self._issues - set(self._extreme_ids()):    # an ignored suggestion stays ignored (F-066)
+        for issue_id in self._issues:                   # raised again at the next start; the dismissed are kept (D-62)
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         self._issues.clear()
         async with self._lock:                               # let a running hour finish
@@ -370,54 +376,103 @@ class Runtime:
                 if ent.get("valve") and not ent.get("run_time"):
                     now[f"{self.entry_id}_no_run_time_{ent['valve']}"] = input_table.Issue(
                         "no_run_time", z.name, ent["valve"])
-        own = self._night_max_issues() | self._extreme_issues()
-        for issue_id in (self._issues | set(self._extreme_ids())) - now.keys() - own.keys():
+        own = self._own_issues()
+        for issue_id in self._issues - now.keys() - own.keys():
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         for issue_id, issue in now.items():
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
                                   severity=ir.IssueSeverity.WARNING, translation_key=issue.kind,
                                   translation_placeholders={"entity": issue.entity, "input": issue.key})
-        for issue_id, (kind, severity, placeholders) in own.items():
-            ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False, severity=severity,
-                                  translation_key=kind, translation_placeholders=placeholders)
+        for issue_id, w in own.items():
+            ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
+                                  severity=ir.IssueSeverity.ERROR if w.error else ir.IssueSeverity.WARNING,
+                                  translation_key=w.kind, translation_placeholders=w.params)
         self._issues = set(now) | set(own)
 
-    def _night_max_issues(self) -> dict[str, tuple[str, ir.IssueSeverity, dict[str, str]]]:
-        """The absolute maximum's warnings, and the error when last night reached it (D-58). Each issue's id
-        holds the value it is about, so one the owner dismissed (Home Assistant's Ignore) stays dismissed
-        while that value stands, and a new value or a new night asks again."""
-        out = {}
+    def holding(self) -> list[warn_mod.Warn]:
+        """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
+        the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61) and the
+        zones' split (F-067). Never changes a setting itself."""
+        out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
         window_min = self.shown_window().minutes or None
-        for warn in limit.warnings(self.settings, window_min, flows):
-            out[f"{self.entry_id}_night_max_{warn.kind}_{warn.max_l:g}"] = (
-                f"night_max_{warn.kind}", ir.IssueSeverity.WARNING,
-                {"max_l": f"{warn.max_l:.0f}", "than_l": f"{warn.than_l:.0f}"})
+        for w in limit.warnings(self.settings, window_min, flows):
+            out.append(warn_mod.Warn(f"night_max_{w.kind}", {"max_l": f"{w.max_l:.0f}", "than_l": f"{w.than_l:.0f}"}))
         lim = self.state.night.limit
         if lim.get("reached_max") and self.state.night.night is not None and self.state.mode is not Mode.OFF:
-            out[f"{self.entry_id}_night_max_reached_{self.state.night.night.isoformat()}"] = (
-                "night_max_reached", ir.IssueSeverity.ERROR,
-                {"max_l": f"{lim.get('absolute_l') or 0:.0f}", "night": self.state.night.night.isoformat()})
-        return out
-
-    def _extreme_issues(self) -> dict[str, tuple[str, ir.IssueSeverity, dict[str, str]]]:
-        """F-066 (D-58): while 'extreme' is on, suggest Force full or a higher weight for the watched zone. Its
-        id holds the zone and the day the spell began, so Home Assistant's Ignore keeps it quiet for that
-        spell; the next spell asks again. Kept over a reload (async_stop leaves it), so an Ignore holds; in
-        every mode. Never changes a setting itself."""
+            out.append(warn_mod.Warn(warn_mod.REACHED, {"max_l": f"{lim.get('absolute_l') or 0:.0f}",
+                                                        "night": self.state.night.night.isoformat()},
+                                     night=self.state.night.night, error=True))
         ex = self.state.extreme
-        if not ex.on or ex.since is None or not self.settings.zones:
-            return {}
-        z = next((z for z in self.settings.zones if z.watch_extreme), self.settings.zones[0])
-        return {f"{self.entry_id}_extreme_{z.key}_{ex.since.isoformat()}": (
-            "extreme_suggest", ir.IssueSeverity.WARNING,
-            {"zone": z.name, "mm": f"{self.settings.extreme.mm:g}", "since": ex.since.isoformat()})}
+        if ex.on and ex.since is not None and self.settings.zones:
+            z = next((z for z in self.settings.zones if z.watch_extreme), self.settings.zones[0])
+            out.append(warn_mod.Warn("extreme_suggest", {"zone": z.name, "mm": f"{self.settings.extreme.mm:g}",
+                                                         "since": ex.since.isoformat()}, zone=z.key))
+        g = self.state.gone
+        if g.now and g.month == self.state.month_start:
+            out.append(warn_mod.Warn("budget_gone", {"spent": f"{g.now_spent:.2f}", "cap": f"{g.now_cap:.2f}"}))
+        if (c := sun.coverage(self.hass, self.settings)) is not None and c.causes:
+            out.append(coverage_mod.warn(c))
+        return out + uneven.advice(self.settings, self.state.nights)
 
-    def _extreme_ids(self) -> list[str]:
-        """This entry's dry-spell suggestions in Home Assistant's registry: kept over a reload, so one whose
-        spell ended meanwhile is found and cleared here."""
-        prefix = f"{self.entry_id}_extreme_"
-        return [i for (d, i) in ir.async_get(self.hass).issues if d == const.DOMAIN and i.startswith(prefix)]
+    def _own_issues(self) -> dict[str, warn_mod.Warn]:
+        """The warnings to raise as repairs: those that hold and aren't dismissed. A dismissed one only brings
+        its list entry up to date (D-62). The coverage warning accepted in a form goes straight to the list."""
+        if self.state is None:
+            return {}
+        now = dt_util.now(self.tz)
+        holding = self.holding()
+        dismissed = self.state.dismissed
+        if self._accept_coverage:
+            self._accept_coverage = False
+            for w in holding:
+                if w.kind == warn_mod.COVERAGE and w.key not in dismissed:
+                    dismissed = warn_mod.dismiss(dismissed, w, now)
+        got = warn_mod.sort(holding, dismissed, now)
+        if got.dismissed != self.state.dismissed:
+            self.update(dataclasses.replace(self.state, dismissed=got.dismissed))
+        self._active = {f"{self.entry_id}_{w.key}": w for w in got.active}
+        return self._active
+
+    def active_warnings(self) -> tuple[warn_mod.Warn, ...]:
+        """The dismissable warnings raised now, not dismissed (D-62): the panel's main page shows them."""
+        return tuple(self._active.values())
+
+    def accept_coverage(self, settings: Settings) -> None:
+        """A form saved past the coverage warning of `settings` (D-62): onto the dismissed list now, kept over
+        the reload the save makes."""
+        if (c := sun.coverage(self.hass, settings)) is not None and c.causes:
+            self.update(dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
+                self.state.dismissed, coverage_mod.warn(c), dt_util.now(self.tz))), now=True)
+
+    @callback
+    def _repair_changed(self, event: Event) -> None:
+        """Home Assistant's Ignore on one of our warnings: it is dismissed, for good (D-62)."""
+        if event.data.get("domain") != const.DOMAIN or (w := self._active.get(event.data.get("issue_id"))) is None:
+            return
+        issue = ir.async_get(self.hass).async_get_issue(const.DOMAIN, event.data["issue_id"])
+        if issue is not None and issue.dismissed_version is not None:
+            self.dismiss(w.key)
+
+    @callback
+    def dismiss(self, key: str) -> bool:
+        """Dismiss the warning `key` that holds now (Ignore, or the panel): onto the list, for good."""
+        w = next((w for w in self._active.values() if w.key == key), None)
+        if w is None:
+            return False
+        self.update(dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
+            self.state.dismissed, w, dt_util.now(self.tz))), now=True)
+        self.check_repairs()
+        return True
+
+    @callback
+    def restore(self, key: str) -> bool:
+        """Take `key` off the dismissed list: it is a repair again while it holds."""
+        if key not in self.state.dismissed:
+            return False
+        self.update(dataclasses.replace(self.state, dismissed=warn_mod.restore(self.state.dismissed, key)), now=True)
+        self.check_repairs()
+        return True
 
     @callback
     def _store_night_max(self) -> None:
@@ -510,6 +565,7 @@ class Runtime:
     def _minute(self, now: dt.datetime) -> None:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
         self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
+        self._weekly(now)
         self._announce(self._alert_events())            # an alert from an input, not from the state (D-51)
         self._guard()
         self._follow_dryness()
@@ -526,6 +582,20 @@ class Runtime:
         snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
         night, actions = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
         self.apply_night(night, actions, state)
+
+    @callback
+    def _weekly(self, now: dt.datetime) -> None:
+        """The weekly reminder (D-62): at the day and time set, when a warning isn't dismissed, one notification
+        to the notify action points to the panel. Started at the first minute, so nothing goes out at once."""
+        now = now.astimezone(self.tz)
+        if self.state.weekly_last is None:
+            self.update(dataclasses.replace(self.state, weekly_last=now))
+            return
+        n = self.settings.notices
+        if not warn_mod.due(now, n.weekly_day, n.weekly_at, self.state.weekly_last, len(self._active)):
+            return
+        self.update(dataclasses.replace(self.state, weekly_last=now), now=True)
+        self._spawn(notifier.async_remind(self, len(self._active)))
 
     def _every_day(self, key: str, at: dt.time, action: Callable) -> None:
         """`action` once a day at `at` by the wall clock, at core/clock.py's instant: a time the clock skips

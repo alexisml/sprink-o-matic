@@ -128,7 +128,9 @@
           "night_max_l": "Absolute maximum per night",
           "night_catch_up_factor": "Catch-up factor",
           "night_catch_up_max_min": "Catch-up minutes",
-          "night_join_pct": "Join from"
+          "night_join_pct": "Join from",
+          "notices_weekly_day": "Weekly reminder: day",
+          "notices_weekly_at": "Weekly reminder: time"
         },
         "data_description": {
           "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
@@ -149,7 +151,9 @@
           "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
-          "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off."
+          "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
+          "notices_weekly_day": "Optional; default Monday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
+          "notices_weekly_at": "Optional; default 09:00, local time."
         }
       },
       "tank": {
@@ -477,7 +481,9 @@
           "night_max_l": "Absolute maximum per night",
           "night_catch_up_factor": "Catch-up factor",
           "night_catch_up_max_min": "Catch-up minutes",
-          "night_join_pct": "Join from"
+          "night_join_pct": "Join from",
+          "notices_weekly_day": "Weekly reminder: day",
+          "notices_weekly_at": "Weekly reminder: time"
         },
         "data_description": {
           "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
@@ -498,7 +504,9 @@
           "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
-          "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off."
+          "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
+          "notices_weekly_day": "Optional; default Monday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
+          "notices_weekly_at": "Optional; default 09:00, local time."
         }
       },
       "tank": {
@@ -869,7 +877,19 @@
     },
     "extreme_suggest": {
       "title": "Sprink-O-Matic: a long dry spell at {zone}",
-      "description": "{zone} has been at or past the extreme mark ({mm} mm) since {since}. If the budget holds its watering back, consider Force full in the Sprink-O-Matic panel, or a higher weight for {zone} in Configure. Nothing is changed by itself. Ignore this to keep it quiet until the next dry spell."
+      "description": "{zone} has been at or past the extreme mark ({mm} mm) since {since}. If the budget holds its watering back, consider Force full in the Sprink-O-Matic panel, or a higher weight for {zone} in Configure. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "budget_gone": {
+      "title": "Sprink-O-Matic: this month's money is gone",
+      "description": "This billing month has spent {spent} of {cap}: what is left doesn't pay a proper watering of any zone. The budget holds watering back until the next billing month; Force full in the panel can water anyway. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "coverage_short": {
+      "title": "Sprink-O-Matic: the settings can't water a hot day in full",
+      "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Window, or check the tank's fill in Configure → Tank. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "uneven_weight": {
+      "title": "Sprink-O-Matic: {zone} is left drier on short nights",
+      "description": "On {nights} of the last {of} short nights, {zone} was left more than 25% drier, by weight, than the other zones. A weight of {suggested} (now {weight}) would have evened them: change it in Configure → Zones if you agree. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     }
   },
   "selector": {
@@ -958,6 +978,18 @@
         "none": "Default (unlimited)",
         "unlimited": "Unlimited",
         "tank": "Tank"
+      }
+    },
+    "notices_weekly_day": {
+      "options": {
+        "none": "Default (Monday)",
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
       }
     }
   },

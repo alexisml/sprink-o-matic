@@ -1,7 +1,13 @@
-"""The only code that may send a notification: the built-in plain-text safety message (D-51, D-52), to the
-notify action chosen in the options (with its optional data). Nothing set: nothing is sent. It stays closed
-unless the mode is Live and this build offers Live; Off and Dry run send nothing. Everything else the
-integration says goes out as events on the bus (const.EVENT), for automations and the blueprint."""
+"""The only code that may send a notification, to the notify action chosen in the options (with its optional
+data); nothing set: nothing is sent.
+
+- **The built-in plain-text safety message (D-51, D-52):** closed unless the mode is Live and this build
+  offers Live; Off and Dry run send nothing.
+- **The weekly reminder of the warnings not dismissed (D-62):** in any mode but Off (writer's default), with
+  a link to the panel.
+
+Everything else the integration says goes out as events on the bus (const.EVENT), for automations and the
+blueprint."""
 from __future__ import annotations
 
 import logging
@@ -9,6 +15,7 @@ from typing import TYPE_CHECKING
 
 import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from . import const
 from .actuator import is_open
@@ -44,5 +51,24 @@ async def async_send(rt: Runtime, message: Message, live: bool = False) -> bool:
         await rt.hass.services.async_call(domain, service, {**data, "message": rt.text(message)}, blocking=True)
     except (HomeAssistantError, vol.Invalid) as err:
         _LOGGER.warning("the safety message to %s.%s failed: %s", domain, service, err)
+        return False
+    return True
+
+
+async def async_remind(rt: Runtime, count: int) -> bool:
+    """The weekly reminder (D-62): `count` warnings not dismissed, and the panel's link (Home Assistant's
+    external URL when it has one, else the panel's path). Not in Off."""
+    if rt.state.mode is Mode.OFF or (to := target(rt.entities)) is None:
+        return False
+    try:
+        base = get_url(rt.hass, prefer_external=True)
+    except NoURLAvailableError:
+        base = ""
+    domain, service, data = to
+    text = rt.text(Message("notify.weekly", {"count": count, "url": f"{base}/{const.PANEL_URL}"}))
+    try:
+        await rt.hass.services.async_call(domain, service, {**data, "message": text}, blocking=True)
+    except (HomeAssistantError, vol.Invalid) as err:
+        _LOGGER.warning("the weekly reminder to %s.%s failed: %s", domain, service, err)
         return False
     return True

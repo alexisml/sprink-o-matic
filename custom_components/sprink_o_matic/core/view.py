@@ -18,13 +18,14 @@ from . import budget, codec, messages, report, tank
 from . import force as force_mod
 from . import gone as gone_mod
 from . import state as S
+from . import warn as warn_mod
 from .dryness import Dryness
 from .messages import Join, Message, Name
 from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Phase, Watering, mode_ends
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 3           # the shape below; the page checks it
+PANEL_VERSION = 4           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -56,11 +57,10 @@ class Read:
     dryness: dict[str, Dryness] = field(default_factory=dict)      # the zones with soil probes
     force: dict[str, S.Plan] = field(default_factory=dict)         # each force button's plan, by its key
     refused: dict[force_mod.When, str] = field(default_factory=dict)     # why a force press is refused now
-    dry_spell: int = 0                         # the dry-spell suggestions open in Home Assistant's repairs (F-066)
+    warnings: tuple[warn_mod.Warn, ...] = ()   # the dismissable warnings that hold, not dismissed (D-62)
 
 
 READ_ONLY = Message("panel.refused.read_only")
-REPAIRS_PATH = "/config/repairs"            # where Home Assistant lists its repairs, the dry-spell suggestion's
 UNLOADED = {"version": PANEL_VERSION, "loaded": False}             # the integration is reloading, or failed
 
 
@@ -74,8 +74,9 @@ def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
         "entry_id": read.entry_id,
         "admin": read.admin,
         "alert": read.alert and {"kind": read.alert.key.removeprefix("alert."), "text": read.alert},
-        "dry_spell": {"says": Message("panel.dry_spell"), "path": REPAIRS_PATH} if read.dry_spell and read.admin
-        else None,                             # Home Assistant's repairs are for administrators
+        "warnings": [{"key": w.key, "says": Message(f"panel.warn.{w.kind}", w.params), "error": w.error}
+                     for w in read.warnings],
+        "dismissed": _dismissed(state, read),
         "mode": _mode(state, read),
         "tonight": _tonight(settings, state, now, read),
         "zones": [_zone(settings, state, now, read, z) for z in settings.zones],
@@ -266,6 +267,15 @@ def _times(passes: list[Pass]) -> dict:
     return {"minutes": round(sum(p.minutes for p in passes)),
             "start": passes[0].start.isoformat(timespec="minutes") if passes else None,
             "end": passes[-1].end.isoformat(timespec="minutes") if passes else None}
+
+
+def _dismissed(state: S.State, read: Read) -> list | None:
+    """The dismissed list (D-62), newest first: for administrators (who dismiss and restore), else None."""
+    if not read.admin:
+        return None
+    return [{"key": k, "says": Message(f"panel.warn.{d.warn.kind}", d.warn.params), "holds": d.holds,
+             "at": d.at.date().isoformat()}
+            for k, d in sorted(state.dismissed.items(), key=lambda kd: kd[1].at, reverse=True)]
 
 
 def _short_night(settings: Settings, state: S.State) -> dict | None:

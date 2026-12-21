@@ -144,6 +144,22 @@ class Extreme:
     days_out: int = 3
 
 
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+@dataclass(frozen=True)
+class Notices:
+    """The weekly reminder of the warnings not dismissed (D-62): its day (mon..sun) and local time. Writer's
+    default: Monday 09:00."""
+
+    weekly_day: str = "mon"
+    weekly_at: dt.time = dt.time(9, 0)
+
+    def __post_init__(self):
+        if self.weekly_day not in WEEKDAYS:
+            raise ValueError(f"notices.weekly_day: {self.weekly_day!r} is not one of {', '.join(WEEKDAYS)}")
+
+
 @dataclass(frozen=True)
 class Supply:
     type: SupplyType = SupplyType.UNLIMITED
@@ -371,6 +387,7 @@ class Settings:
     window: Window = field(default_factory=Window)
     probes: Probes = field(default_factory=Probes)
     night: Night = field(default_factory=Night)
+    notices: Notices = field(default_factory=Notices)
     supply_meter: str | None = None  # one meter for every zone: see water.py
     # "mains": before the tank (house + irrigation); learns from refill cycles
     # "pump":  after the tank's pump (house + irrigation); learns from one-zone runs

@@ -1,0 +1,93 @@
+"""The dismissable warnings and the dismissed list (D-62).
+
+Every dismissable warning is one `Warn`: the absolute maximum's warnings and its error (D-58), the dry-spell
+suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61) and the zones' split (F-067).
+Home Assistant shows each as a repair while it holds; the panel shows the ones not dismissed on its main page.
+
+- **Dismissed for good, per kind and zone (D-62):** a warning dismissed (Home Assistant's Ignore, or the
+  panel) stays dismissed, whatever it later says: a new dry spell, a new value, a new suggested weight. Its
+  entry in the dismissed list keeps its latest figures, with no new notice. Restore takes it off the list.
+- **The exception:** the night that reached the absolute maximum is about that night: each new night asks
+  again. The list keeps the last `REACHED_KEPT` such nights.
+- **An entry whose warning no longer holds** stays on the list, marked as not holding now; it asks nothing.
+- **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
+  notification points to the panel (`due`).
+
+Pure: the caller says what holds now."""
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+from dataclasses import dataclass, field
+
+from .model import WEEKDAYS
+
+REACHED = "night_max_reached"       # the one kind keyed by its night
+REACHED_KEPT = 5
+COVERAGE = "coverage_short"
+
+
+@dataclass(frozen=True)
+class Warn:
+    kind: str                                   # the repair's translation key
+    params: dict[str, str] = field(default_factory=dict)
+    zone: str = ""                              # the zone it is about, by key ("": none)
+    night: dt.date | None = None                # REACHED only: the night it is about
+    error: bool = False                         # an error, not a warning (REACHED)
+
+    @property
+    def key(self) -> str:
+        return "_".join(p for p in (self.kind, self.zone, self.night.isoformat() if self.night else "") if p)
+
+
+@dataclass(frozen=True)
+class Dismissed:
+    """An entry of the dismissed list: the warning as it last held, and when it was dismissed."""
+
+    warn: Warn
+    at: dt.datetime                             # when it was dismissed
+    seen: dt.datetime                           # when it last held
+    holds: bool = True                          # it holds now
+
+
+@dataclass(frozen=True)
+class Sorted:
+    active: tuple[Warn, ...]                    # the warnings that hold and aren't dismissed
+    dismissed: dict[str, Dismissed]             # the list, its entries brought up to date
+
+
+def sort(holding: list[Warn], dismissed: dict[str, Dismissed], now: dt.datetime) -> Sorted:
+    """What holds now against the list: a dismissed one only updates its entry; the rest are active."""
+    out = {k: dataclasses.replace(d, holds=False) for k, d in dismissed.items()}
+    active = []
+    for w in holding:
+        if (d := dismissed.get(w.key)) is not None:
+            out[w.key] = Dismissed(w, d.at, now, True)
+        else:
+            active.append(w)
+    return Sorted(tuple(active), out)
+
+
+def dismiss(dismissed: dict[str, Dismissed], w: Warn, now: dt.datetime) -> dict[str, Dismissed]:
+    out = {**dismissed, w.key: Dismissed(w, now, now, True)}
+    reached = sorted((k for k, d in out.items() if d.warn.kind == REACHED), key=lambda k: out[k].warn.night)
+    for k in reached[:-REACHED_KEPT]:
+        del out[k]
+    return out
+
+
+def restore(dismissed: dict[str, Dismissed], key: str) -> dict[str, Dismissed]:
+    return {k: d for k, d in dismissed.items() if k != key}
+
+
+def due(now: dt.datetime, day: str, at: dt.time, last: dt.datetime | None, active: int) -> bool:
+    """The weekly reminder is due: this week's day and time have come, it wasn't sent since, and a warning is
+    active. A week passed with nothing active sends nothing, and isn't made up later. `last` None (never
+    sent): the caller starts it at the install's first check, so nothing goes out at once."""
+    if not active or day not in WEEKDAYS:
+        return False
+    back = (now.weekday() - WEEKDAYS.index(day)) % 7
+    slot = dt.datetime.combine(now.date() - dt.timedelta(days=back), at, now.tzinfo)
+    if slot > now:
+        slot -= dt.timedelta(days=7)
+    return last is not None and last < slot

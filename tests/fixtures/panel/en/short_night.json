@@ -2,10 +2,14 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
- "dry_spell": {
-  "path": "/config/repairs",
-  "says": "A long dry spell: Home Assistant's repairs have a suggestion for it."
- },
+ "dismissed": [
+  {
+   "at": "2026-01-12",
+   "holds": false,
+   "key": "uneven_weight_verge",
+   "says": "Verge was left drier than the other zones on 6 of the last 10 short nights: a weight of 3 (now 2) would have evened them."
+  }
+ ],
  "entry_id": "entry",
  "force": {
   "choices": [
@@ -506,7 +510,14 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 3,
+ "version": 4,
+ "warnings": [
+  {
+   "error": false,
+   "key": "extreme_suggest_lawn",
+   "says": "Lawn has been at or past the extreme mark (15 mm) since 2026-01-10: Force full, or a higher weight for it, may help."
+  }
+ ],
  "zones": [
   {
    "deficit_mm": 25.0,

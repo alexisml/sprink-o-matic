@@ -182,9 +182,7 @@ def coverage_warning(hass: HomeAssistant, data: dict) -> str | None:
         settings = Settings.from_dict(F.resolve(data, home_site(hass)))
     except (KeyError, TypeError, ValueError):
         return None
-    tz = dt_util.get_time_zone(hass.config.time_zone)
-    w = night_mod.window(coverage.hot_night(settings, dt_util.now(tz).date()), settings.window, tz, sun.table(hass))
-    c = None if w.problem else coverage.check(settings, w.minutes)
+    c = sun.coverage(hass, settings)
     return coverage.say(c) if c is not None and c.causes else None
 
 
@@ -625,6 +623,12 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         waits = self.settings.setdefault("waits", {})
         if self.hid_block_max and "block_max_min" not in waits and stored is not None:
             waits["block_max_min"] = stored
+        rt = getattr(self.config_entry, "runtime_data", None)
+        if rt is not None and rt.state is not None and self.coverage_warned is not None:
+            try:                                            # saved past the coverage warning: dismissed (D-62)
+                rt.accept_coverage(Settings.from_dict(F.resolve(self.settings, home_site(self.hass))))
+            except (KeyError, TypeError, ValueError):
+                pass
         settings = F.minimal(self.settings)                 # only what differs from the defaults
         if self.hid_block_max and "block_max_min" not in waits:
             settings.setdefault("waits", {})               # the update step still to write it
