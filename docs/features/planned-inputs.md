@@ -277,7 +277,7 @@ zones:
 ### F-227 Water supply: a tank or unlimited (decided, D-60)
 - **Want:** the owner's words: "we should have it, like a tank option and a no limit option, if tank, then support a size and a filling flow rate, with a sensor or hardcoded, and also a tank sensor".
 - **Decided (D-60):** "this should be a setting yes, and in my case the tank is filled from mains, but the thing is that the pump is faster than mains, more flow; existing installs dont matter, but default to unlimited", then "the tank can have: a level sensor; a flow sensor from other place that tells us when its filling (and speed), and we know its full when no flow; or a hardcoded sensor of estimated flow and we calculate".
-- **Status:** Proposed 2026-12-17; decided 2026-12-20 (D-60). Built 2026-12-21, not released, with the writer's defaults below. The meters (F-214) and the coverage warning (Q-73, F-228) are not part of it.
+- **Status:** Proposed 2026-12-17; decided 2026-12-20 (D-60). Built 2026-12-21, not released, with the writer's defaults below. The meters (F-214) are not part of it. The coverage warning (Q-73) is split by D-61: a settings check, built with it (below); the nightly warning stays with F-228.
 
 #### Built 2026-12-21: writer's defaults, each open to the owner
 - **Where the sensors are picked:** with the other entities, in the inputs step, as `entities.tank_level` and `entities.tank_fill` (the spec's `tank.level_entity` and `tank.fill_entity`): the settings hold no entity ids, and the inputs table gives each its help text, age limit and fallback (F-223).
@@ -291,6 +291,7 @@ zones:
 - **The trace:** with an unlimited supply, each pass step reads "no tank" (input `tank`), and its text "no tank" where it gave the tank's litres.
 - **Units:** a level in litres or another volume Home Assistant reports (m³, gal, ft³, CCF), or in %; a flow in L/min or another flow (L/h, L/s, m³/h, gal/min, …). Another unit reads as unavailable.
 - **Changing a tank to unlimited:** the Tank sensor and the **Tank full** button are no longer provided; Home Assistant lists them as such until they are removed by hand.
+- **The settings coverage check (D-61, decided; its details are the writer's, listed in D-61):** saving the tank or the window works out an average day of the hottest month (`core/coverage.py`): the zones' need (crop factor × the month's normal ET0 × area) against the window alone, or the window and the tank (full above its reserve, plus `fill_lpm` over the window, less the house). Below 100%, the form says once which: "the window is too short" or "the tank fills too slowly"; the same settings sent again are kept. Tests: `core/test_coverage_settings.py`, `ha/test_forms.py::test_a_tank_or_window_short_of_the_hottest_day_is_warned_once`.
 - **The pinned AI-instructions tank row** (F-212's reviewed text) changes with it: it now tells the AI about the supply type and the three ways to count a tank; its test checks for "unlimited" in place of the "No tank at all" workaround.
 
 #### What exists today (2026.12.0)

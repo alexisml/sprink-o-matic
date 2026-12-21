@@ -341,7 +341,8 @@
       "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends.",
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
-      "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings)."
+      "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
+      "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     },
     "abort": {
       "single_instance_allowed": "Sprink-O-Matic is already set up."
@@ -702,7 +703,8 @@
       "zone_in_tonight": "Tonight's night still waters this zone or owes it water: remove it after the night ends.",
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
-      "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings)."
+      "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
+      "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     }
   },
   "entity": {

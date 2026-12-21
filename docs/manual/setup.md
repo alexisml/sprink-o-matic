@@ -190,6 +190,8 @@ The count is updated once a day, just after midnight.
   - a **tank fill flow** sensor (an input), on what fills it, in L/min;
   - a fixed fill rate, `fill_lpm` below.
 
+  **Not in 2026.12.0 yet, the coverage check:** saving the tank or the window works out an average day of the hottest month (the one with the highest `budget.et0_normal`): what the zones need (crop factor × that normal × area) against what the window, and a tank with a fixed fill rate, can deliver. When it falls short, the form says so once, and why: the window is too short, or the tank fills too slowly. Send it again to keep the settings ([D-61](../DESIGN.md#d-61-the-coverage-warning-a-settings-check-now-the-nightly-warning-with-f-228)).
+
   The level sensor counts first, then the fill flow sensor, then the fixed rate; when the better one is stale or not trusted, the next one carries on from the last good figure, and the Tank sensor says so (attribute `calculated`). The Tank sensor's attribute `source` says which one counts now (`level`, `flow`, `rate`, or `none` with only the button), and `fill_lpm` and `fill_from` the fill rate in use and where it comes from.
 
 In 2026.12.0 there is always a tank, and Sprink-O-Matic has no tank level sensor. It **reckons** the tank: full when you say so, minus every booked run, plus an assumed refill ([F-070](../features/money-and-tank.md#f-070-reckoned-tank), [F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). A pass never takes the tank below its reserve ([F-034](../features/passes-and-safety.md#f-034-tank-reserve)).

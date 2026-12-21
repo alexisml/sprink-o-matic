@@ -684,6 +684,20 @@ Contents:
 - **Settles** Q-9, Q-10, Q-11, Q-37, Q-52, Q-54, Q-55, Q-56, Q-58, Q-60–Q-64, Q-67, Q-69–Q-78, Q-81, Q-83, Q-90–Q-94, Q-96, Q-97 and Q-116–Q-123; Q-95 as moot (D-59). No question is left open.
 - **Features:** F-227, F-225, F-228, F-234, F-219, F-217, F-005, F-081, F-023, F-221, F-204, F-235, F-230, F-200, F-201, F-008, F-036, F-050, F-220, F-223.
 
+### D-61 The coverage warning: a settings check now, the nightly warning with F-228
+- **Decided 2026-12-21 by the owner,** on Q-73's warning (D-60) as a gap left in F-227's build: "both, settings check now and nightly warning later".
+- **Now, with F-227:** when the supply (the tank form) or the window is saved, the coverage of an average day of the hottest month is worked out once: the zones' need against the window alone (an unlimited supply), or against the window and the tank's capacity plus its fill over the window. Below 100%, the form warns and names the cause: the window is too short, or the tank fills too slowly.
+- **Later, in row 13 with F-228:** the nightly warning about real nights (Q-73), as decided in D-60.
+- **Writer's defaults (built 2026-12-21, not released), each open to the owner:**
+  - the hottest month is the one with the highest normal ET0 (`budget.et0_normal`); the night checked is its 15th, its window resolved as any night's;
+  - the need is each zone's crop factor × that month's normal ET0 × its area (the planner's "the month's normal ET x kc"), no rain;
+  - the window: the zones run one after another at their flow estimates; after each block (`waits.block_max_min`) comes the pause, max(`soak_min`, `soak_factor` × the block), and a pass ends 2 minutes before the window;
+  - the tank: full at the window's start, above its reserve, plus `fill_lpm` over the window, less the house's draw; a tank counted by sensors alone (no fixed rate) isn't checked, as its fill rate isn't known to the form;
+  - zones without a flow estimate are left out, and named; with none, nothing is checked;
+  - a warning, not a refusal: said once, the same settings sent again are kept (as the site far from home); a save that leaves the warning as it was says nothing again (a form saved untouched, say); for a new entry, and the YAML route, it is said at the inputs step, where the whole settings are known;
+  - the text is English, like the forms' other messages.
+- **Features:** F-227, F-228.
+
 ## Open questions
 
 None are open: D-60 settled the last ones. A new question takes the next id, Q-124, and is for the owner unless marked.
@@ -782,3 +796,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-20 | Q-76 and Q-96 built, not released (D-60): measured rain at the minimum makes the night wait by itself when no raining flag is set (`rain.MEASURED_ALONE_WAITS` removed), with the help text "if your gauge is in a sprinkler's spray, set a raining flag or move it"; a run closed more than a minute before its end, not by us, is booked as open, shown (alert `run_ended_early` until the next night, a logbook line, the trace), and the block goes on with the next zone after the gap, the zone's rest in a later block. |
 | 2026-12-20 | Zone keys by number built, not released (F-225, D-60): `zone_<n>`, never in the forms; a changed key refused in YAML; a name of its own required; entity ids from it. Writer's defaults in F-225. |
 | 2026-12-21 | Water supply built, not released (F-227, D-60): `supply.type` unlimited by default (no tank count, wait, reserve, Tank sensor or button); a tank counted by a level sensor, then a fill flow sensor (F-073's refill watch), then the fixed rate, each falling back to the next; the form refuses a tank without its size or a way to count it. Writer's defaults in F-227. The meters (F-214), the coverage warning (Q-73) and F-067 not built. |
+| 2026-12-21 | D-61, the owner's: the coverage warning as a settings check now (built with F-227, not released: an average day of the hottest month against the window and the tank, warned once in the tank and window forms) and the nightly warning later with F-228. |

@@ -315,6 +315,28 @@ async def test_a_tank_needs_a_level_a_flow_or_a_rate(hass: HomeAssistant, option
     r = await _go(hass, r, {"next_step_id": "save"})
     assert r["step_id"] == "save" and "a tank needs a level sensor" in r["description_placeholders"]["error"]
 
+
+async def test_a_tank_or_window_short_of_the_hottest_day_is_warned_once(hass: HomeAssistant, options):
+    """F-227 (D-61): saving the tank or the window checks an average day of the hottest month; short, the form
+    names the cause once, and keeps the settings when sent again."""
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "tank")
+    slow = {**shown(r), "tank_fill_lpm": 0.1}
+    r = await _go(hass, r, slow)
+    assert r["step_id"] == "tank" and r["errors"] == {"base": "coverage_short"}
+    assert "the tank fills too slowly" in r["description_placeholders"]["error"]
+    r = await _go(hass, r, slow)                                          # sent again: kept
+    assert r["type"] is FlowResultType.MENU
+    r = await _go(hass, r, {"next_step_id": "window"})
+    short = {**shown(r), "window_end_sun": "none", "window_end_offset_min": 0, "window_end_latest": None,
+             "window_end_at": "00:20"}
+    short = {k: v for k, v in short.items() if v is not None}
+    r = await _go(hass, r, short)
+    assert r["errors"] == {"base": "coverage_short"}, r.get("errors")
+    assert "the window is too short" in r["description_placeholders"]["error"]
+    await _save(hass, await _go(hass, r, short))
+    assert hass.config_entries.async_get_entry(entry.entry_id).options["settings"]["tank"]["fill_lpm"] == 0.1
+
 def _strings(path):
     return json.loads((ROOT / path).read_text())
 
