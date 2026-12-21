@@ -453,7 +453,11 @@ def test_no_short_night_kept_is_none(settings, after):
     assert view._short_night(s, bare) is None              # neither parts kept nor a trace: nothing to show
     old = dataclasses.replace(short, nights=tuple(dataclasses.replace(
         n, limit={k: v for k, v in n.limit.items() if k != "parts"}) for n in short.nights))
-    assert view._short_night(s, old) == view._short_night(s, short)   # from before the parts: the trace's
+    traced, kept = view._short_night(s, old), view._short_night(s, short)   # from before the parts: the trace's,
+    assert {k: v for k, v in traced.items() if k != "zones"} == {k: v for k, v in kept.items() if k != "zones"}
+    for a, b in zip(traced["zones"], kept["zones"], strict=True):           # whose figures were rounded once already
+        assert (a["key"], a["weight"], a["dropped"]) == (b["key"], b["weight"], b["dropped"])
+        assert abs(a["litres"] - b["litres"]) <= 1 and abs(a["left_mm"] - b["left_mm"]) <= 0.1 + 1e-9
 
 
 def test_a_short_night_that_ran_no_pass_is_passed_over(settings, after):

@@ -285,7 +285,8 @@ def _short_night(settings: Settings, state: S.State) -> dict | None:
 
 
 def _traced_parts(s) -> dict:
-    """The parts from the night's trace (`allot`), for a night kept from before the summary held them."""
+    """The parts from the night's trace (`allot`), for a night kept from before the summary held them. The
+    trace's figures were rounded already, so these may differ from the summary's by a litre or 0.1 mm."""
     got = next((st for st in s.trace.inputs if st.check == "allot"), None)
     rows = got.inputs.get("zones") if got else None
     if not rows:
