@@ -429,9 +429,12 @@ class Runtime:
                 if w.kind == warn_mod.COVERAGE and w.key not in dismissed:
                     dismissed = warn_mod.dismiss(dismissed, w, now)
         got = warn_mod.sort(holding, dismissed, now)
+        active = {f"{self.entry_id}_{w.key}": w for w in got.active}
+        changed, self._active = active != self._active, active
         if got.dismissed != self.state.dismissed:
             self.update(dataclasses.replace(self.state, dismissed=got.dismissed))
-        self._active = {f"{self.entry_id}_{w.key}": w for w in got.active}
+        elif changed:
+            async_dispatcher_send(self.hass, self.signal)            # the panel's warnings follow at once
         return self._active
 
     def active_warnings(self) -> tuple[warn_mod.Warn, ...]:
@@ -460,9 +463,11 @@ class Runtime:
         w = next((w for w in self._active.values() if w.key == key), None)
         if w is None:
             return False
-        self.update(dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
-            self.state.dismissed, w, dt_util.now(self.tz))), now=True)
-        self.check_repairs()
+        self.state = dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
+            self.state.dismissed, w, dt_util.now(self.tz)))
+        self.check_repairs()                        # the warnings first, so the view that follows shows them
+        self.hass.async_create_task(self.store.async_save(codec.dump(self.state)))
+        async_dispatcher_send(self.hass, self.signal)
         return True
 
     @callback
@@ -470,8 +475,10 @@ class Runtime:
         """Take `key` off the dismissed list: it is a repair again while it holds."""
         if key not in self.state.dismissed:
             return False
-        self.update(dataclasses.replace(self.state, dismissed=warn_mod.restore(self.state.dismissed, key)), now=True)
+        self.state = dataclasses.replace(self.state, dismissed=warn_mod.restore(self.state.dismissed, key))
         self.check_repairs()
+        self.hass.async_create_task(self.store.async_save(codec.dump(self.state)))
+        async_dispatcher_send(self.hass, self.signal)
         return True
 
     @callback
@@ -592,10 +599,11 @@ class Runtime:
             self.update(dataclasses.replace(self.state, weekly_last=now))
             return
         n = self.settings.notices
-        if not warn_mod.due(now, n.weekly_day, n.weekly_at, self.state.weekly_last, len(self._active)):
+        if not warn_mod.due(now, n.weekly_day, n.weekly_at, self.state.weekly_last):
             return
-        self.update(dataclasses.replace(self.state, weekly_last=now), now=True)
-        self._spawn(notifier.async_remind(self, len(self._active)))
+        self.update(dataclasses.replace(self.state, weekly_last=now), now=True)       # this week's slot: used
+        if self._active:
+            self._spawn(notifier.async_remind(self, len(self._active)))
 
     def _every_day(self, key: str, at: dt.time, action: Callable) -> None:
         """`action` once a day at `at` by the wall clock, at core/clock.py's instant: a time the clock skips

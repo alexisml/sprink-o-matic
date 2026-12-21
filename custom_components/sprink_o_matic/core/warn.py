@@ -11,7 +11,7 @@ Home Assistant shows each as a repair while it holds; the panel shows the ones n
   again. The list keeps the last `REACHED_KEPT` such nights.
 - **An entry whose warning no longer holds** stays on the list, marked as not holding now; it asks nothing.
 - **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
-  notification points to the panel (`due`).
+  notification points to the panel. The week's slot is used up whether or not anything was up (`due`).
 
 Pure: the caller says what holds now."""
 from __future__ import annotations
@@ -62,14 +62,16 @@ def sort(holding: list[Warn], dismissed: dict[str, Dismissed], now: dt.datetime)
     active = []
     for w in holding:
         if (d := dismissed.get(w.key)) is not None:
-            out[w.key] = Dismissed(w, d.at, now, True)
+            out[w.key] = d if d.warn == w and d.holds else Dismissed(w, d.at, now, True)   # changed: kept up
         else:
             active.append(w)
     return Sorted(tuple(active), out)
 
 
 def dismiss(dismissed: dict[str, Dismissed], w: Warn, now: dt.datetime) -> dict[str, Dismissed]:
-    out = {**dismissed, w.key: Dismissed(w, now, now, True)}
+    """Onto the list; one there already keeps when it was dismissed."""
+    at = dismissed[w.key].at if w.key in dismissed else now
+    out = {**dismissed, w.key: Dismissed(w, at, now, True)}
     reached = sorted((k for k, d in out.items() if d.warn.kind == REACHED), key=lambda k: out[k].warn.night)
     for k in reached[:-REACHED_KEPT]:
         del out[k]
@@ -80,11 +82,12 @@ def restore(dismissed: dict[str, Dismissed], key: str) -> dict[str, Dismissed]:
     return {k: d for k, d in dismissed.items() if k != key}
 
 
-def due(now: dt.datetime, day: str, at: dt.time, last: dt.datetime | None, active: int) -> bool:
-    """The weekly reminder is due: this week's day and time have come, it wasn't sent since, and a warning is
-    active. A week passed with nothing active sends nothing, and isn't made up later. `last` None (never
-    sent): the caller starts it at the install's first check, so nothing goes out at once."""
-    if not active or day not in WEEKDAYS:
+def due(now: dt.datetime, day: str, at: dt.time, last: dt.datetime | None) -> bool:
+    """This week's slot (its day and time) has come and wasn't used since `last`, the last check that used
+    one. The caller uses it up whatever is active, and sends only when a warning is: a week with nothing up
+    sends nothing, and a warning raised later that week waits for the next slot. `last` None: the caller
+    starts it at the install's first check, so nothing goes out at once."""
+    if day not in WEEKDAYS:
         return False
     back = (now.weekday() - WEEKDAYS.index(day)) % 7
     slot = dt.datetime.combine(now.date() - dt.timedelta(days=back), at, now.tzinfo)

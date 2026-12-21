@@ -154,3 +154,26 @@ async def test_the_weekly_reminder_goes_once_a_week_while_a_warning_is_up(hass: 
     assert world.rt.dismiss("extreme_suggest_lawn")
     await world.until(dt.datetime(2027, 2, 1, 9, 5, tzinfo=world.rt.tz))
     assert len([m for m in sent if "not dismissed" in m["message"]]) == 1
+
+
+async def test_a_warning_raised_after_a_quiet_slot_waits_for_the_next_week(hass: HomeAssistant, world: World,
+                                                                          options, sent):
+    """Monday 09:00 had nothing up: the slot is used; a warning raised on Tuesday waits for next Monday."""
+    options["entities"]["notify"] = {"action": "notify.sprinklers_test"}
+    await world.install(options, at=dt.datetime(2027, 1, 24, 23, 0))
+    await world.until(dt.datetime(2027, 1, 26, 10, 0, tzinfo=world.rt.tz))
+    spell(world, dt.date(2027, 1, 18))
+    await world.until(dt.datetime(2027, 1, 27, 23, 0, tzinfo=world.rt.tz))
+    assert not [m for m in sent if "not dismissed" in m["message"]]
+
+
+async def test_an_open_page_follows_a_restore(hass: HomeAssistant, world: World, options):
+    await world.install(options, at=EVENING)
+    admin, _ = await _users(hass)
+    spell(world, dt.date(2027, 1, 18))
+    assert world.rt.dismiss("extreme_suggest_lawn")
+    sub = (await admin.ask(hass, type="sprink_o_matic/subscribe"))["id"]
+    assert admin.events(sub)[-1]["warnings"] == []
+    assert (await admin.ask(hass, type="sprink_o_matic/restore", key="extreme_suggest_lawn"))["success"]
+    await hass.async_block_till_done()
+    assert [w["key"] for w in admin.events(sub)[-1]["warnings"]] == ["extreme_suggest_lawn"]

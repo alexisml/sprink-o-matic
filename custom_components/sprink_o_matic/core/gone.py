@@ -108,8 +108,10 @@ def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | N
 
 def _seen(settings: Settings, g: Gone, *, mode: Mode, care: Care, m: Money, paused: frozenset[str],
           forced: bool) -> Gone:
+    if forced:
+        return g                                # a forced night says nothing new of the month's money: kept
     zones = [z.key for z in settings.zones if z.key not in paused and z.area_m2]
-    now = mode is not Mode.OFF and care is not Care.YOLO and not forced and money_gone(settings, m, zones)
+    now = mode is not Mode.OFF and care is not Care.YOLO and money_gone(settings, m, zones)
     return dataclasses.replace(g, now=now, now_spent=m.spent if now else 0.0, now_cap=m.cap if now else 0.0)
 
 

@@ -37,16 +37,24 @@ def test_the_night_that_reached_the_maximum_is_one_per_night_and_the_list_keeps_
     assert warn.sort([new], d, NOW).active == (new,)
 
 
-def test_the_weekly_reminder_is_due_once_a_week_after_its_day_and_time():
+def test_the_weekly_slot_comes_once_a_week_at_its_day_and_time():
     mon9 = dt.datetime(2027, 1, 25, 9, 0, tzinfo=dt.UTC)               # a Monday
-    n = Notices()
-    assert not warn.due(mon9, n.weekly_day, n.weekly_at, None, 1)       # never started: not at once
-    assert not warn.due(mon9 - dt.timedelta(minutes=1), "mon", n.weekly_at, mon9 - dt.timedelta(days=3), 1)
-    assert warn.due(mon9, "mon", n.weekly_at, mon9 - dt.timedelta(days=3), 1)
-    assert not warn.due(mon9 + dt.timedelta(hours=2), "mon", n.weekly_at, mon9, 1)          # sent this week
-    assert warn.due(mon9 + dt.timedelta(days=3), "mon", n.weekly_at, mon9 - dt.timedelta(days=8), 1)   # late
-    assert not warn.due(mon9, "mon", n.weekly_at, mon9 - dt.timedelta(days=3), 0)          # nothing up
-    assert warn.due(mon9 + dt.timedelta(days=2), "wed", dt.time(8, 0), mon9, 1)
+    at = Notices().weekly_at
+    assert not warn.due(mon9, "mon", at, None)                          # never started: not at once
+    assert not warn.due(mon9 - dt.timedelta(minutes=1), "mon", at, mon9 - dt.timedelta(days=3))
+    assert warn.due(mon9, "mon", at, mon9 - dt.timedelta(days=3))
+    assert not warn.due(mon9 + dt.timedelta(hours=2), "mon", at, mon9)                   # used this week
+    assert not warn.due(mon9 + dt.timedelta(days=2), "mon", at, mon9 + dt.timedelta(minutes=1))   # mid-week
+    assert warn.due(mon9 + dt.timedelta(days=2), "wed", dt.time(8, 0), mon9)
+
+
+def test_a_dismissed_entry_unchanged_is_left_as_it_was():
+    """No save or push every hour while a dismissed warning holds unchanged; a second dismissal keeps the first
+    one's date."""
+    d = warn.dismiss({}, W(since="x"), NOW)
+    assert warn.sort([W(since="x")], d, NOW + dt.timedelta(hours=5)).dismissed == d
+    again = warn.dismiss(d, W(since="y"), NOW + dt.timedelta(days=3))
+    assert again["extreme_suggest_lawn"].at == NOW and again["extreme_suggest_lawn"].warn.params == {"since": "y"}
 
 
 class _Night:
@@ -55,8 +63,10 @@ class _Night:
         self.passes = passes
 
 
-def _parts(lawn_left, verge_left, lawn_w=1.0, verge_w=1.0):
-    return {"lawn": {"weight": lawn_w, "left_mm": lawn_left}, "verge": {"weight": verge_w, "left_mm": verge_left}}
+def _parts(lawn_left, verge_left, lawn_w=1.0, verge_w=1.0, dropped=True):
+    """Verge dropped out of the split (its part under its minimum dose), unless `dropped` is False."""
+    return {"lawn": {"weight": lawn_w, "left_mm": lawn_left, "dropped": False},
+            "verge": {"weight": verge_w, "left_mm": verge_left, "dropped": dropped}}
 
 
 def test_a_zone_left_drier_by_weight_on_6_of_10_short_nights_gets_a_higher_weight(settings):
@@ -80,11 +90,25 @@ def test_only_the_last_10_short_nights_count(settings):
     assert uneven.advice(s, [_Night(_parts(4, 8))] * 6 + [_Night(_parts(4, 4))] * 10) == []
 
 
-def test_25_percent_is_not_enough_and_the_suggestion_is_at_least_half_a_point_higher(settings):
+def test_25_percent_is_not_enough(settings):
     s = settings.with_zone("verge", weight=1.0)
     assert uneven.advice(s, [_Night(_parts(4, 5))] * 10) == []                         # exactly 25% above
-    (w,) = uneven.advice(s, [_Night(_parts(4, 5.2))] * 10)
+    (w,) = uneven.advice(s, [_Night(_parts(4, 6))] * 10)
     assert w.params["suggested"] == "1.5"
+
+
+def test_a_zone_given_its_dose_or_held_by_its_own_maximum_is_not_uneven(settings):
+    """Left drier, but not dropped: its whole dose, or its own maximum, held it; a weight changes nothing."""
+    s = settings.with_zone("verge", weight=1.0)
+    assert uneven.advice(s, [_Night(_parts(4, 12, dropped=False))] * 10) == []
+
+
+def test_the_suggestion_taken_ends_it_though_the_old_nights_remain(settings):
+    """Suggested from each night's own weight: weight 2 taken, the same nights suggest 2, which is no more."""
+    nights = [_Night(_parts(4, 8))] * 6
+    (w,) = uneven.advice(settings.with_zone("verge", weight=1.0), nights)
+    assert w.params["suggested"] == "2"
+    assert uneven.advice(settings.with_zone("verge", weight=2.0), nights) == []
 
 
 def test_the_others_fully_watered_double_the_weight(settings):
@@ -96,7 +120,8 @@ def test_the_others_fully_watered_double_the_weight(settings):
 def test_a_weight_the_owner_chose_is_judged_too(settings):
     """D-62 drops D-58's exception: every weight is judged."""
     s = settings.with_zone("verge", weight=3.0)
-    assert uneven.advice(s, [_Night(_parts(4, 4, verge_w=3.0))] * 6)
+    (w,) = uneven.advice(s, [_Night(_parts(4, 4, verge_w=3.0))] * 6)
+    assert w.params["suggested"] == "9"
 
 
 def test_the_codec_keeps_the_dismissed_list(settings):
