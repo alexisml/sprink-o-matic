@@ -193,4 +193,4 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Status:** Merged, not in 2026.12.3 yet (D-63). The suspicious cycle is only told apart, so that nothing is learned from it: it isn't shown (open to the owner).
 - **Settings:** `tank.refill_lpm` 12, `tank.refill_min_minutes` 5, `tank.pump_max_lpm` 80; `supply_meter` `mains`; inputs `supply_flow`, `supply_total`
 - **Shows in:** the Tank sensor; the month's money; the zones' `flow_lpm`
-- **Tests:** `core/test_tank.py` (cycle and refill tests); `core/test_budget.py` (the house's month); `ha/test_meters.py::test_a_meter_before_the_tank_tells_the_refill_and_teaches_the_one_zone`, `::test_whole_nights_of_a_stuck_count_are_told`, `::test_the_houses_month_is_the_supply_meters`
+- **Tests:** `core/test_tank.py` (cycle and refill tests); `core/test_meter_nights.py` (whole nights of a count that sticks); `core/test_budget.py` (the house's month); `ha/test_meters.py::test_a_meter_before_the_tank_tells_the_refill_and_teaches_the_one_zone`, `::test_a_third_night_of_small_refills_is_told`, `::test_a_third_night_held_at_the_reserve_is_told`, `::test_the_houses_month_is_the_supply_meters`

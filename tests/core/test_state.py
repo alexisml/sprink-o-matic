@@ -408,6 +408,13 @@ def test_the_month_closes_with_the_supply_meters_total(settings):
     assert (c.total_m3, c.irrigation_m3, c.estimated) == (16, 1.5, False)
 
 
+def test_a_low_outlier_never_makes_the_tank_look_fuller(settings):
+    """The zone is credited its normal 25 L/min and billed the 18 measured; the tank gives the more of the two."""
+    s = dataclasses.replace(S.new(settings, NOW, fill_sensor=True), learned={"lawn": LEARNED})
+    s = S.book(s, settings, "lawn", NOW, 10, "auto", measured=Measured(180))
+    assert (s.runs[-1].litres, s.runs[-1].billed_l, s.tank.estimate_l) == (250, 180, 1750)
+
+
 def test_a_metered_month_closed_again_keeps_its_house(settings):
     """A forced run across the turn: its extra comes off the house once, however often the month is worked out."""
     s = S.new_day(read(S.new(settings, NOW), 0, total=0), settings, dt.date(2026, 11, 20))

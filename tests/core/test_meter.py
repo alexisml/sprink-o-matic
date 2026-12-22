@@ -96,6 +96,12 @@ def test_a_refused_reading_is_forgotten_once_the_total_is_back():
     assert b.total.litres == 60 and b.total.gaps == 0
 
 
+def test_a_rise_too_fast_is_forgotten_however_small():
+    """800 L in a minute: under what is remembered as a jump, but no pipe delivers it."""
+    m = totals(5000, 5800, 5010)
+    assert m.total.litres == 10 and m.total.gaps == 0
+
+
 def test_a_day_at_zero_is_no_flood():
     """So long at 0 that a pipe could have delivered it all: in one reading, back where it was, it didn't."""
     m = meter.read(totals(505_990, 506_000, 0), at(24 * 60), total=(TOTAL, 506_020))

@@ -182,7 +182,7 @@ Statuses, design E and the example zones are explained under [Design E and later
 - **Settings:** `supply_meter` none (`mains` or `pump`); `meter_factor` 1.5; `tank.pump_max_lpm` 80; inputs `supply_total`, `supply_flow`, and per zone `meter_total`, `meter_flow`
 - **Shows in:** `sensor.sprink_o_matic_zone_water_<zone>` attributes `flow_lpm`, `flow_from`; the panel's zones; trace `flow`; repairs `flow_changed`, `meter_silent`, `meter_off`, `estimate_missing`, `refill_small`
 - **How (built):** `core/meter.py` (a counter fed by a total or a flow, and a run's use between two readings), `core/water.py` (the normal rate, the bounds, the outliers, the warnings), `core/budget.py` `house_m3`.
-- **Tests:** `core/test_meter.py`, `core/test_water.py`, `core/test_budget.py`, `core/test_tank.py`; `ha/test_meters.py` end to end; `ha/test_forms.py::test_a_supply_meter_with_a_tank_needs_its_place`.
+- **Tests:** `core/test_meter.py`, `core/test_water.py`, `core/test_budget.py`, `core/test_tank.py`; `core/test_meter_nights.py` (wrong meters over whole nights); `ha/test_meters.py` end to end; `ha/test_forms.py::test_a_supply_meter_with_a_tank_needs_its_place`.
 
 <a id="f-219-daily-limits-in-the-dry-run-and-the-plan-dropped-d-60"></a>
 

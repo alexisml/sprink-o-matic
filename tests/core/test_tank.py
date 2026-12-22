@@ -130,6 +130,13 @@ def test_only_one_refusal_counts_in_a_night(settings):
     assert feed(t, s, [20] * 6 + [0]).estimate_l == 2000
 
 
+def test_a_night_counts_once_though_the_tank_was_full_in_between(settings):
+    t = dataclasses.replace(T.full(T.Tank(), NOW, settings.tank), refused=3)              # refills are taken again
+    for _ in range(2):
+        t = feed(T.book(t, "lawn", 60, 1500), settings.tank, [20] * 6 + [0])
+        assert (t.refused, t.estimate_l) == (4, 2000)
+
+
 @pytest.mark.parametrize("waited", [False, True])
 def test_a_night_with_the_tank_overdue_counts_without_a_refill(settings, waited):
     """Counted at its reserve, no zone runs, so nothing refills: the nights count all the same. Overdue after a
@@ -176,6 +183,21 @@ def test_after_three_nights_of_small_refills_the_next_fills(settings):
     assert t.cycle.flow_lpm == pytest.approx(25)               # and one alone teaches the zone's real flow
     t = feed(T.book(t, "lawn", 12, 480), s, [20] * 15 + [0])
     assert t.refused == 0 and t.estimate_l == 2000
+
+
+@pytest.mark.parametrize(("estimate", "pieces"), [(60, 1), (55, 1), (120, 1), (25, 3), (60, 3)])
+def test_a_right_meter_never_leaves_the_tank_stuck_below(settings, estimate, pieces):
+    """Whatever the estimate, and in however many pieces the float refills it: the real tank is full after every run,
+    and at most 3 nights go by before the count says so and stays with it. Only an estimate too high is told."""
+    t = T.full(T.Tank(), NOW, settings.tank)
+    counts, told = [], []
+    for _ in range(8):
+        t = T.book(T.new_night(t), "lawn", 12, 12 * estimate)                         # 300 L really
+        t = feed(t, settings.tank, ([20] * (15 // pieces) + [0, 0]) * pieces)
+        counts.append(t.estimate_l)
+        told.append(t.refused >= T.REFUSED_MAX)
+    assert min(counts[3:]) >= 1800, counts
+    assert any(told) is (estimate > 50), told
 
 
 def test_refill_detection(settings):

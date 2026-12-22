@@ -161,79 +161,41 @@ async def test_a_live_night_waters_by_the_measured_flow(hass: HomeAssistant, wor
 
 # ---- a wrong meter ------------------------------------------------------------------------------------------
 
-DOSE_L = 3000                                                   # the lawn's maximum dose: 10 mm on 300 m2
-
-
-async def night(world: World, days: int = 1) -> float:
-    """Live through `days` nights, none over 1.5 times its limit of real water (at 25 L/min, what
-    both draw): the most minutes the lawn's valve was open in one of them."""
+async def night(world: World) -> float:
+    """Live through a night, not over 1.5 times its limit of real water (at 25 L/min, what both draw): the
+    minutes the lawn's valve was open."""
     await world.go_live()
-    most = 0.0
-    for _ in range(days):
-        n = len(world.rt.state.runs)
-        await world.until(dt.time(9, 0))
-        ran = {z: sum(r.minutes for r in world.rt.state.runs[n:] if r.zone == z) for z in ("lawn", "verge")}
-        assert sum(ran.values()) * 25 <= 1.5 * world.rt.settings.night_max_l * 1.02
-        most = max(most, ran["lawn"])
-    return most
+    n = len(world.rt.state.runs)
+    await world.until(dt.time(9, 0))
+    ran = {z: sum(r.minutes for r in world.rt.state.runs[n:] if r.zone == z) for z in ("lawn", "verge")}
+    assert sum(ran.values()) * 25 <= 1.5 * world.rt.settings.night_max_l * 1.02
+    return ran["lawn"]
 
 
-@pytest.mark.parametrize("before", [1, 9])
-@pytest.mark.parametrize("scale", [0.1, 0.05, 0.5, 10.0, 1000.0])
-@pytest.mark.parametrize("kind", ["meter_total", "meter_flow", "supply_total"])
-async def test_a_wrong_meter_never_waters_past_the_bound(hass: HomeAssistant, world: World, options, kind, scale,
-                                                         before):
-    """The safety property (F-214): whatever it reads, from the first run or after good ones, the zone runs at
-    most 1.5 times the minutes its estimate gives for its maximum dose, and the night at most 1.5 times its
-    limit. The estimate is right here: 25 L/min."""
-    entity = "sensor." + kind.replace("meter", "lawn")
-    w = await start(world, with_meters(options, **{kind: entity}), lawn=25, verge=25)
-    if before > 1:
-        for _ in range(before - 3):
-            await water(world, minutes=6)
-    w.scale[entity] = scale
-    await world.minutes(30)
-    for _ in range(min(before, 3)):
-        await water(world, minutes=6)
-    minutes = await night(world, days=2)
-    assert minutes <= 1.5 * DOSE_L / 25 + 1
-    assert world.rt.money().irrigation_m3 < 20                       # and no reading is billed that can't be
-    if scale < 0.6:
-        assert minutes > DOSE_L / 25                                # it does stretch, and says so
-        assert f"{world.entry.entry_id}_meter_off_lawn" in ours(hass, "meter_off")
-
-
-@pytest.mark.parametrize("every", [5, 10, 30])
-async def test_a_slow_meter_never_waters_past_the_bound(hass: HomeAssistant, world: World, options, every):
+async def test_a_wrong_meter_is_told_and_never_waters_past_the_bound(hass: HomeAssistant, world: World, options):
+    """The safety property (F-214), on the lawn's own meter reading a tenth from its first run: the zone runs at most
+    1.5 times the minutes its estimate, right here, gives for its maximum dose (10 mm on 300 m2 at 25 L/min). Every
+    way to be wrong, over more nights: `core/test_meter_nights.py`."""
     w = await start(world, with_meters(options, meter_total="sensor.lawn_total"), lawn=25, verge=25)
-    w.every = every
-    await water(world, minutes=6)
-    assert await night(world, days=2) <= 1.5 * DOSE_L / 25 + 1
+    w.scale["sensor.lawn_total"] = 0.1
+    await world.minutes(30)
+    for _ in range(3):
+        await water(world, minutes=6)
+    assert 3000 / 25 < await night(world) <= 1.5 * 3000 / 25 + 1
+    assert f"{world.entry.entry_id}_meter_off_lawn" in ours(hass, "meter_off")
 
 
-@pytest.mark.parametrize("area", [5, 300])
-@pytest.mark.parametrize("mode", ["live", "dry_run"])
-@pytest.mark.parametrize(("kind", "scale"), [("meter_total", 1), ("meter_total", 0.06), ("supply_total", 0.1)])
-async def test_a_metered_zone_without_an_estimate_isnt_watered(hass: HomeAssistant, world: World, options, kind,
-                                                                 scale, mode, area):
+async def test_a_metered_zone_without_an_estimate_isnt_watered(hass: HomeAssistant, world: World, options):
     """The owner's rule (F-214): nothing says whether its meter is right, so it waits for its estimate, and a repair
     asks for it. The runs someone else starts are measured and billed all the same."""
     options["settings"]["zones"][0].pop("estimate_lpm")
-    options["settings"]["zones"][0]["area_m2"] = area
-    entity = "sensor." + kind.replace("meter", "lawn")
-    w = await start(world, with_meters(options, **{kind: entity}))
-    w.scale[entity] = scale
-    await world.minutes(30)
+    await start(world, with_meters(options, meter_total="sensor.lawn_total"))
     r = await water(world, minutes=6)
-    assert r.litres == r.billed_l == pytest.approx(180 * scale, abs=0.01) and not r.estimated
+    assert r.litres == r.billed_l == pytest.approx(180, abs=0.01) and not r.estimated
     world.rt.state = dataclasses.replace(world.rt.state, deficits={**world.rt.state.deficits, "lawn": 20.0})
     n = len(world.rt.state.runs)
-    if mode == "live":
-        await world.go_live()
-    else:
-        await world.select("select.sprink_o_matic_mode", mode)
-    for _ in range(3):
-        await world.until(dt.time(9, 0))
+    await world.go_live()
+    await world.until(dt.time(9, 0))
     assert {r.zone for r in world.rt.state.runs[n:]} == {"verge"}
     assert ours(hass, "estimate_missing") == {f"{world.entry.entry_id}_estimate_missing_lawn": {"zone": "Lawn"}}
 
@@ -349,104 +311,61 @@ async def test_house_use_is_no_refill(hass: HomeAssistant, world: World, options
         assert world.rt.state.learned == {}
 
 
-@pytest.mark.parametrize(("estimate", "pieces"), [(60, 1), (55, 1), (120, 1), (25, 3), (60, 3)])
-async def test_a_right_meter_never_leaves_the_tank_stuck_below(hass: HomeAssistant, world: World, options, estimate,
-                                                                pieces):
-    """Whatever the estimate, and in however many pieces the float refills it: the real tank is full after every
-    run, and at most 3 nights go by before the count says so and stays with it (F-073)."""
+def third_night(world: World, **tank) -> None:
+    """Two nights the tank wasn't counted full when it should have been are behind it."""
+    st = world.rt.state
+    world.rt.state = dataclasses.replace(st, tank=dataclasses.replace(st.tank, refused=2, **tank),
+                                         deficits=dict.fromkeys(st.deficits, 20.0))
+
+
+async def test_a_third_night_of_small_refills_is_told(hass: HomeAssistant, world: World, options):
+    """The estimates are over twice the real flow, so every refill of a real tank looks too small to have filled it.
+    Corrected, and Tank full pressed, it waters and the repair goes. Whole nights from the first, for each way the
+    count sticks: `core/test_meter_nights.py`."""
     options["settings"]["tank"]["house_lph"] = 0
-    options["settings"]["zones"][0]["estimate_lpm"] = estimate
-    w = await start(world, with_meters(options, tank=True, supply="mains", supply_flow="sensor.supply_flow"))
-    world.sensors["sensor.supply_flow"] = lambda _t: w.lpm["house"]
-    counts, repairs = [], []
-    for _ in range(8):
-        await water(world, minutes=12)                              # 300 L really
-        for _ in range(pieces):
-            w.lpm["house"] = 20.0
-            await world.minutes(15 // pieces)
-            w.lpm["house"] = 0.0
-            await world.minutes(2)
-        await world.until(dt.time(9, 0))
-        counts.append(float(hass.states.get("sensor.sprink_o_matic_tank").state))
-        repairs.append(bool(ours(hass, "refill_small")))
-    assert min(counts[3:]) >= 1800, counts
-    assert any(repairs) is (estimate > 50), repairs
-    world.rt.state = dataclasses.replace(world.rt.state, deficits=dict.fromkeys(world.rt.state.deficits, 20.0))
-    n = len(world.rt.state.runs)
-    await night(world)
-    assert "lawn" in {r.zone for r in world.rt.state.runs[n:]}         # no wait on a tank that is full
-
-
-@pytest.mark.parametrize(("estimate", "band", "house_lph", "rest", "told"), [
-    (55, 0, 0, 0, 3), (60, 0, 0, 0, 3), (120, 0, 0, 0, 3), (37.5, 700, 0, 0, 4),
-    (25, 0, 60, 0, 5), (25, 0, 20, 3, 8),
-    (25, 0, 0, 0, None), (37.5, 0, 0, 0, None), (25, 0, 20, 0, None)])
-async def test_whole_nights_of_a_stuck_count_are_told(hass: HomeAssistant, world: World, options, estimate, band,
-                                                       house_lph, rest, told):
-    """No run by hand and no house draw, a real tank whose float opens `band` litres down and fills at 20 L/min.
-    Counted at its reserve, the tank holds the watering while it is really full, by an estimate too high or by the
-    house's assumed use (after `rest` nights with nothing due): a repair says so by night `told`, None: never held. The
-    settings corrected and Tank full pressed, it waters again."""
-    options["settings"]["tank"]["house_lph"] = house_lph
     for z in options["settings"]["zones"]:
-        z["estimate_lpm"] = estimate
+        z["estimate_lpm"] = 60
     w = await start(world, with_meters(options, tank=True, supply="mains", supply_flow="sensor.supply_flow"),
                     lawn=25.0, verge=25.0)
-    real = {"l": 2000.0, "open": False, "used": 0.0}
+    real = {"missing": 0.0}
 
-    def flow(_t):
-        out = sum(w.lpm[v] for v in w.open)
-        real["used"] += out
-        real["l"] = max(real["l"] - out, 0)
-        real["open"] = real["l"] < (2000 if real["open"] else 2000 - band)
-        real["l"] = min(real["l"] + 20 * real["open"], 2000)
-        return 20.0 * real["open"]
+    def fill(_t):
+        real["missing"] += sum(w.lpm[v] for v in w.open)
+        lpm = min(real["missing"], 20.0)
+        real["missing"] -= lpm
+        return lpm
 
-    async def nights(n):
-        used, at = [], []
-        for _ in range(n):
-            before = real["used"]
-            if 1 <= len(used) <= rest:
-                world.rt.state = dataclasses.replace(world.rt.state, deficits={"lawn": 0.0, "verge": 0.0})
-            await world.minutes(24 * 60)
-            used.append(real["used"] - before)
-            at.append(bool(ours(hass, "refill_small")))
-        return used, at
-
-    world.sensors["sensor.supply_flow"] = flow
+    world.sensors["sensor.supply_flow"] = fill
     await world.go_live()
     await world.until(dt.time(23, 59))
-    last = told or 7
-    used, at = await nights(last)
-    assert at == [told is not None and n >= told for n in range(1, last + 1)]
-    assert used[0] > 0 and (sum(used[1:]) == 0) is (told is not None), used
-    if told:
-        s = world.rt.settings.with_zone("lawn", estimate_lpm=25).with_zone("verge", estimate_lpm=25)
-        world.rt.settings = dataclasses.replace(s, tank=dataclasses.replace(s.tank, house_lph=0))
-        rest = 0
-        await world.press("button.sprink_o_matic_tank_full")
-        used, at = await nights(2)
-        assert sum(used) > 1000 and not at[-1]
+    third_night(world)
+    assert ours(hass, "refill_small") == {}
+    await world.until(dt.time(9, 0))
+    assert ours(hass, "refill_small") == {f"{world.entry.entry_id}_refill_small": {"nights": "3"}}
+    n = len(world.rt.state.runs)
+    world.rt.settings = world.rt.settings.with_zone("lawn", estimate_lpm=25).with_zone("verge", estimate_lpm=25)
+    await world.press("button.sprink_o_matic_tank_full")
+    await world.until(dt.time(23, 59))
+    third_night(world)
+    await world.until(dt.time(9, 0))
+    assert len(world.rt.state.runs) > n and ours(hass, "refill_small") == {}
 
 
-async def test_a_refill_that_failed_is_told_a_day_before_the_count_goes_on(hass: HomeAssistant, world: World, options):
-    """The tank doesn't fill, and the house draws at the refill's rate 3 times in a night: no draw counts the tank
-    full before the repair has been up for a day (F-073)."""
-    options["settings"]["tank"]["house_lph"] = 0
-    w = await start(world, with_meters(options, tank=True, supply="mains", supply_flow="sensor.supply_flow"))
-    world.sensors["sensor.supply_flow"] = lambda _t: w.lpm["house"]
-    await water(world, minutes=60)                                 # 1500 L
-    told = []
-    for _ in range(3):
-        await world.until(dt.time(1, 0))
-        for _ in range(3):                                         # 9 x 78 L in all: under half
-            w.lpm["house"] = 13.0
-            await world.minutes(6)
-            w.lpm["house"] = 0.0
-            await world.minutes(24)
-            assert float(hass.states.get("sensor.sprink_o_matic_tank").state) == pytest.approx(500, abs=2)
-        told.append(bool(ours(hass, "refill_small")))
-    assert told == [False, False, True]
+@pytest.mark.parametrize(("house_lph", "tank"), [(0, {"estimate_l": 1000, "cycle_booked_l": 1000}), (60, {})],
+                         ids=["float_not_opened", "house_use"])
+async def test_a_third_night_held_at_the_reserve_is_told(hass: HomeAssistant, world: World, options, house_lph, tank):
+    """No refill comes to be judged: the night waits for a tank counted at its reserve, by the runs booked or by the
+    house's assumed use alone, and the next one's beginning says so."""
+    options["settings"]["tank"]["house_lph"] = house_lph
+    await start(world, with_meters(options, tank=True, supply="mains", supply_flow="sensor.supply_flow"))
+    world.sensors["sensor.supply_flow"] = lambda _t: 0.0
+    await world.go_live()
+    await world.until(dt.time(23, 59))
+    third_night(world, **tank or {"known_at": world.rt.state.tank.full_at - dt.timedelta(days=1)})
+    await world.until(dt.time(9, 0))
+    assert world.rt.state.runs == () and ours(hass, "refill_small") == {}
+    await world.until(dt.time(1, 0))
+    assert ours(hass, "refill_small") == {f"{world.entry.entry_id}_refill_small": {"nights": "3"}}
 
 
 async def test_small_refills_are_no_news_once_the_supply_meter_is_gone(hass: HomeAssistant, world: World, options):
