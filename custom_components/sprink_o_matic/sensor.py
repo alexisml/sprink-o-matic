@@ -109,7 +109,7 @@ def _last_night_attrs(rt: Runtime, _z) -> dict:
 
 def _money_attrs(rt: Runtime, _z) -> dict:
     m = rt.money()
-    return {"month_start": m.start.isoformat(), "ceiling": m.ceiling, "cap": round(m.cap, 2),
+    return {"month_start": m.start.isoformat(), "ceiling": m.ceiling, "cap": None if m.yolo else round(m.cap, 2),
             "limited_by": m.limited_by, "irrigation_m3": round(m.irrigation_m3, 3),
             "house_m3": m.house_m3, "estimated": m.estimated}
 
@@ -122,7 +122,8 @@ def _left(rt: Runtime, _z) -> float:
 def _left_attrs(rt: Runtime, _z) -> dict:
     """The one pool (F-202), in litres, and tonight's limit from it (F-200): litres with minutes beside them."""
     m = rt.money()
-    return {"litres": None if m.yolo else round(m.allowance_l), "yolo": m.yolo, "estimated": m.estimated,
+    return {"litres": None if m.unlimited else round(m.allowance_l), "unlimited": m.unlimited, "yolo": m.yolo,
+            "estimated": m.estimated,
             "spread": str(rt.settings.budget.spread), "night_max_l": round(rt.settings.night_max_l)} | _limit_attrs(rt)
 
 

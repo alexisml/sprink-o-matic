@@ -1,12 +1,15 @@
 import dataclasses
 import datetime as dt
 import json
+import random
+import time
 
 import pytest
 from sprink_o_matic.core import budget, codec, meter, report, tariff
 from sprink_o_matic.core import state as S
+from sprink_o_matic.core.force import Force, Kind
 from sprink_o_matic.core.messages import render
-from sprink_o_matic.core.model import Care, Mode
+from sprink_o_matic.core.model import Care, Mode, Spread, SupplyType, Tariff
 from sprink_o_matic.core.night import Sun
 from sprink_o_matic.core.water import Learned, Measured, Rate
 
@@ -157,6 +160,30 @@ def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
     assert codec.load(S.State, json.loads(json.dumps(codec.dump(with_plan)))) == with_plan     # it is stored
     text = render(report.plan(settings, p, off=True))
     assert text.startswith("Off. If it were on: Plan for tonight (as of ") and "Verge: not needed (5 of 7 mm)" in text
+
+
+@pytest.mark.parametrize("force", [None, "force", "full"])
+@pytest.mark.parametrize("seed", range(20))
+def test_a_plan_on_extreme_settings_comes_back_soon_and_is_plain_json(settings, seed, force):
+    """No loop of the planning turns more often because two settings are far apart: the split, the runs laid,
+    the money, and the night gone through minute by minute (as the simulator and the force figures do)."""
+    pick = random.Random(seed).choice
+    s = settings
+    for z in s.zones:
+        s = s.with_zone(z.key, estimate_lpm=pick([1e-9, 1e-6, 1e-3, 25, 1000, 1e6]), area_m2=pick([1e-3, 200, 1e5]),
+                        weight=pick([0, 1e-6, 1, 100]), max_night_l=pick([None, 1e-3, 1500]))
+    inf = float("inf")
+    s = dataclasses.replace(
+        s, night=dataclasses.replace(s.night, max_l=pick([1e-3, 3000, 3010, 1e7])),
+        supply=dataclasses.replace(s.supply, type=pick(list(SupplyType))),
+        waits=dataclasses.replace(s.waits, run_min=pick([0, 3, 60]), block_max_min=pick([60, 120]), soak_min=0),
+        tariff=Tariff(0, (), pick([((inf, 0),), ((inf, inf),), ((15, 10), (inf, 1e-9)), ()])),
+        budget=dataclasses.replace(s.budget, summer=pick([0, 3000, 1e15]), year=1e15, spread=pick(list(Spread))))
+    st = dataclasses.replace(S.tank_full(S.new(s, NOW), s, NOW), deficits={"lawn": 25.0, "verge": 12.0})
+    began = time.process_time()
+    p = S.plan(st, s, NOW, (NOW, NOW + 24 * H), S.Outlook(), force=force and Force(Kind(force)))
+    assert time.process_time() - began < 10
+    json.dumps([report.force_rows(s, p), p.summary.limit, p.cost], allow_nan=False, default=str)
 
 
 def test_only_the_newest_night_keeps_its_trace(settings):

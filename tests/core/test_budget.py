@@ -276,12 +276,30 @@ def test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering(settin
     # the verge's proper watering is the cheapest: 7 mm x 200 m2 = 1400 L
     assert _gone(settings, m=_m(allowance_l=1399)).sent == 1
     assert _gone(settings, m=_m(allowance_l=1400)).sent == 0
-    assert _gone(settings, m=_m(allowance_l=5000, spent=2550)).sent == 1         # the ceiling reached
+    # the ceiling reached, but what comes next is free: not gone
+    assert _gone(settings, m=_m(allowance_l=math.inf, spent=2550)).sent == 0
+    assert _gone(settings, m=_m(allowance_l=5000, spent=0.0, cap=0.0)).sent == 0
     g = _gone(settings, m=_m(allowance_l=1000))
     assert (g.at, g.spent, g.cap, g.days_left) == (AT, 2000.0, 2550.0, 10)
     # at the month's normal evaporation (4.2 mm/day in December, x kc 0.7): 10 days ahead
     assert {z.zone: (z.dryness_mm, z.due_mm, z.month_end_mm) for z in g.zones} == {
         "lawn": (5.0, 9, 34.4), "verge": (3.0, 7, 32.4)}
+
+
+def test_gone_with_every_zone_paused_is_told_by_the_spending(settings):
+    """No watering to pay for, so only the ceiling says it (the repair, D-62), unless what comes next is free."""
+    every = frozenset({"lawn", "verge"})
+    assert _gone(settings, m=_m(spent=2550), paused=every).now
+    assert not _gone(settings, m=_m(spent=2549), paused=every).now
+    assert not _gone(settings, m=_m(spent=2550, allowance_l=math.inf), paused=every).now
+
+
+def test_free_water_gives_no_second_notice_and_no_extra(settings):
+    """Money was added since the first notice, which would allow a second; but the water is free now."""
+    first = _gone(settings, m=_m(allowance_l=1000))
+    assert _gone(settings, first, m=_m(allowance_l=1000), extra_l=500).sent == 2
+    assert _gone(settings, first, m=_m(allowance_l=math.inf), extra_l=500).sent == 1
+    assert _gone(settings, first, m=_m(allowance_l=math.inf, cap=5000.0)).sent == 1
 
 
 def test_gone_counts_only_zones_not_paused(settings):

@@ -9,6 +9,8 @@ because every litre, house or irrigation, passes the same meter.
 """
 from __future__ import annotations
 
+import math
+
 from .model import Tariff
 
 
@@ -26,20 +28,22 @@ def charge(m3: float, t: Tariff) -> float:
         return round(t.fixed + (v + _by_block(x, floor, t.blocks)), 2)   # the macro's order: cents agree
     # the dearer reading: up to `whole` block by block, every m3 above it at
     # the price of the block the total reached
-    price = next((p for upper, p in t.blocks if x <= upper), None)
-    if price is None:
-        raise ValueError("tariff has no block for this volume (last upper must be inf)")
+    price = next((p for upper, p in t.blocks if x <= upper), _last(t))
     return round(t.fixed + (v + _by_block(whole, floor, t.blocks) + (x - whole) * price), 2)
 
 
+def _last(t: Tariff) -> float:
+    """The price above the last block. The form refuses a tariff that ends; one stored without its open
+    block goes on at its last price (0 without any), so it never stops a night."""
+    return t.blocks[-1][1] if t.blocks else 0.0
+
+
 def _by_block(x: float, floor: float, blocks: tuple[tuple[float, float], ...]) -> float:
-    if x > blocks[-1][0]:
-        raise ValueError("tariff has no block for this volume (last upper must be inf)")
     v, lo = 0.0, floor
-    for upper, price in blocks:
+    for upper, price in blocks[:-1]:
         v += max(min(x, upper) - lo, 0.0) * price
         lo = upper
-    return v
+    return v + max(x - lo, 0.0) * blocks[-1][1] if blocks else v       # the last one has no end
 
 
 def extra(total_m3: float, irrigation_m3: float, t: Tariff) -> float:
@@ -58,26 +62,39 @@ def added(house_m3: float, irrigation_m3: float, litres: float, t: Tariff) -> fl
                                                                                  irrigation_m3, t)
 
 
+MOST_M3 = 1e6                       # a month: money that pays more than this pays any amount
+
+
 def m3_affordable(house_m3: float, irrigation_m3: float, budget: float, t: Tariff) -> float:
     """The most extra irrigation (m3) that keeps irrigation's cost for the
     month within `budget`: the largest a >= 0 with
-        charge(house + irrigation + a) - charge(house) <= budget.
-    0 when the irrigation already used costs more. Rounded down to litres.
+        charge(house + irrigation + x) - charge(house) <= budget
+    for every x up to a. 0 when the irrigation already used costs more.
+    Rounded down to litres. inf when the money pays any amount: all the
+    water that follows is free, or the budget is beyond any use.
 
-    The charge never falls as volume grows, so bisection finds the edge.
+    Between two steps of the tariff the charge never falls, so the first
+    stretch whose end isn't paid holds the answer, and bisection finds it.
     """
     house, used = max(house_m3, 0.0), max(irrigation_m3, 0.0)
     base = charge(house, t)
-    if charge(house + used, t) - base > budget:
+
+    def paid(more: float) -> bool:
+        return charge(house + used + more, t) - base <= budget
+
+    if not paid(0.0):
         return 0.0
-    lo, hi = 0.0, 1.0
-    while charge(house + used + hi, t) - base <= budget:
-        lo, hi = hi, hi * 2
-        if hi > 1e6:
-            return float("inf")
-    for _ in range(40):
+    edges = {upper - house - used for upper, _ in (*t.flat, *t.blocks)}
+    lo = 0.0
+    for hi in [*sorted(e for e in edges if 0 < e < MOST_M3), MOST_M3]:
+        if not paid(hi):
+            break
+        lo = hi
+    else:
+        return math.inf
+    for _ in range(60):
         mid = (lo + hi) / 2
-        if charge(house + used + mid, t) - base <= budget:
+        if paid(mid):
             lo = mid
         else:
             hi = mid

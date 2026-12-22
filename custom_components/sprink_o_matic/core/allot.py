@@ -12,15 +12,20 @@ litres there are (tonight's limit, the money left, the absolute maximum: the sma
   then they all water, each at least one shortest pass, and a part under one shortest pass drops out.
 - **Rounding (D-58):** passes are whole minutes. Each part is rounded down, and the minutes that frees go one
   at a time to the zone with the highest *w* × (*d* − mm given so far) that can still take a whole minute
-  under its need, its own maximum and what there is. Ties go to the first zone in the list.
+  under its need, its own maximum and what there is. Ties go to the first zone in the list. No part is longer
+  than a day: a flow far too small beside the others then costs no more turns than that, and a part whose
+  least is longer drops out.
 
 Pure: no clock, no settings; the planner hands it the zones and the room.
 """
 from __future__ import annotations
 
 import dataclasses
+import heapq
 import math
 from dataclasses import dataclass, field
+
+from .blocks import DAY_MIN
 
 MIN_WEIGHT = 1e-6          # what a weight of 0 or less counts as
 EPS = 1e-9
@@ -152,17 +157,18 @@ def _round(active: list[Part], litres: dict[str, float], room_l: float, shortest
     minutes go one at a time to the weighted driest. Returns the parts, the zones dropped here (with their
     part) and whether the night ended thin."""
     active = list(active)
-    minutes = {p.zone: math.floor(litres[p.zone] / p.lpm + EPS) for p in active}
+    minutes = {p.zone: math.floor(min(litres[p.zone] / p.lpm, DAY_MIN) + EPS) for p in active}
     used = sum(minutes[p.zone] * p.lpm for p in active)
     late: dict[str, float] = {}
     while active:
         fails = []
         for p in sorted(active, key=lambda p: (-p.weight * p.dryness_mm, active.index(p))):
-            least = shortest if thin else max(shortest, math.ceil(p.min_dose_mm * p.area_m2 / p.lpm - EPS))
+            dose = min(p.min_dose_mm * p.area_m2 / p.lpm, DAY_MIN + 1)
+            least = shortest if thin else max(shortest, math.ceil(dose - EPS))
             if minutes[p.zone] >= least:
                 continue
             more = (least - minutes[p.zone]) * p.lpm
-            if used + more <= room_l + EPS and least * p.lpm <= p.most_l + EPS:
+            if least <= DAY_MIN and used + more <= room_l + EPS and least * p.lpm <= p.most_l + EPS:
                 minutes[p.zone], used = least, used + more
             else:
                 fails.append(p)
@@ -175,15 +181,22 @@ def _round(active: list[Part], litres: dict[str, float], room_l: float, shortest
         late[out.zone] = litres[out.zone]
         used -= minutes.pop(out.zone) * out.lpm
         active.remove(out)
-    while True:
-        fits = [p for p in active
-                if used + p.lpm <= room_l + EPS and (minutes[p.zone] + 1) * p.lpm <= p.most_l + EPS]
-        if not fits:
-            break
-        best = max(fits, key=lambda p: (p.weight * (p.dryness_mm - minutes[p.zone] * p.lpm / p.area_m2),
-                                        -active.index(p)))
-        minutes[best.zone] += 1
-        used += best.lpm
+
+    def turn(i: int, p: Part) -> tuple[float, int]:
+        return -p.weight * (p.dryness_mm - minutes[p.zone] * p.lpm / p.area_m2), i
+
+    turns = [turn(i, p) for i, p in enumerate(active)]
+    heapq.heapify(turns)
+    while turns:                        # the driest first; one a minute no longer fits is out for good
+        i = turns[0][1]
+        p = active[i]
+        n = minutes[p.zone] + 1
+        if n > DAY_MIN or used + p.lpm > room_l + EPS or n * p.lpm > p.most_l + EPS:
+            heapq.heappop(turns)
+            continue
+        minutes[p.zone] = n
+        used += p.lpm
+        heapq.heapreplace(turns, turn(i, p))
     out = {}
     for p in active:
         litres_ = minutes[p.zone] * p.lpm

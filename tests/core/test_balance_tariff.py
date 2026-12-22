@@ -1,7 +1,8 @@
 import math
 
 import pytest
-from sprink_o_matic.core import balance, tariff
+from sprink_o_matic.core import balance, codec, tariff
+from sprink_o_matic.core.model import PRICE_MAX, Tariff
 
 # ---- balance ----------------------------------------------------------------------------
 
@@ -94,11 +95,30 @@ def test_affordable_zero_when_already_over(settings):
     assert tariff.m3_affordable(10, 20, 10, settings.tariff) == 0
 
 
-def test_tariff_without_an_open_last_block_fails(settings):
-    t = tariff.Tariff(0, (), ((10, 1),), None)
-    with pytest.raises(ValueError):
-        tariff.charge(11, t)
-    assert math.isinf(tariff.m3_affordable(0, 0, 1e12, settings.tariff))
+def test_a_tariff_that_ends_goes_on_at_its_last_price(settings):
+    """The form refuses one; a stored one must still never stop a night."""
+    assert tariff.charge(12, tariff.Tariff(0, (), ((10, 1),), None)) == 12
+    assert tariff.charge(12, tariff.Tariff(0, (), ((10, 1),), 5)) == 12
+    assert tariff.charge(12, tariff.Tariff(3, ((10, 50),), (), None)) == 53         # no price at all: no more to pay
+    assert tariff.charge(12, tariff.Tariff(3, ((10, 50),), (), 5)) == 53
+
+
+INF = float("inf")
+
+
+@pytest.mark.parametrize(("blocks", "whole", "money", "m3"), [
+    (((INF, 0),), None, 0, INF),                                   # free water: any amount, even with no money
+    (((15, 10), (INF, 0)), None, 50, INF),                         # the last block is free and the money gets there
+    (((15, 10), (INF, 0)), None, 49, 4.9),                         # ... and doesn't
+    (((15, 0), (INF, 10)), None, 0, 5),                            # the first m3 free
+    (((15, 10), (30, 0), (INF, 10)), None, 50, 20),                # a free block in the middle
+    (((15, 10), (30, 50), (INF, 0)), 15, 300, 10),                 # past 30 m3 all is free again, but not up to it
+    (((INF, 1e-9),), None, 100, INF),                              # as good as free
+    (((INF, 10),), None, 1e12, INF),                               # more than anyone can use
+])
+def test_affordable_where_some_water_is_free(blocks, whole, money, m3):
+    """The house at 10 m3. The most that can be added without ever passing the money on the way."""
+    assert tariff.m3_affordable(10, 0, money, tariff.Tariff(100, (), blocks, whole)) == pytest.approx(m3, abs=0.0011)
 
 
 def test_whole_block_from_inside_a_block():
@@ -106,6 +126,20 @@ def test_whole_block_from_inside_a_block():
     assert tariff.charge(4, t) == 4
     assert tariff.charge(12, t) == 5 + 7 * 2           # up to 5 at 1, all 7 above at 2
     assert tariff.charge(8, t) == 5 + 3 * 1
+
+
+def test_affordable_stops_at_a_dear_flat_step_before_a_cheap_one():
+    """The house at 2 m3; the flat step up to 10 m3 isn't paid, though the one after it would be."""
+    t = tariff.Tariff(0, ((5, 50), (10, 200), (20, 50)), ((INF, 0),), None)
+    assert tariff.m3_affordable(2, 0, 100, t) == pytest.approx(3, abs=0.0011)
+
+
+@pytest.mark.parametrize("stored", [INF, None, 1e300])
+def test_a_stored_price_without_end_is_only_very_dear(stored):
+    """The form took one; the store writes infinity as null, so it comes back as None."""
+    t = codec.load(Tariff, {"fixed": stored, "flat": [[5, stored]], "blocks": [["inf", stored]]})
+    assert t.fixed == PRICE_MAX and t.flat == ((5, PRICE_MAX),) and t.blocks == ((INF, PRICE_MAX),)
+    assert math.isfinite(tariff.charge(1e6, t)) and tariff.m3_affordable(10, 0, 1e6, t) == 0
 
 
 def test_what_more_water_adds_to_the_bill(settings):

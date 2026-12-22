@@ -43,7 +43,7 @@ class Limit:
     """Tonight's limit and how it was reached, for the split, the trace and the sensors."""
 
     limit_l: float                  # math.inf: no calculated limit
-    off: str = ""                   # why there is none: 'pacing' | 'no_brakes' | 'yolo' | 'force'
+    off: str = ""                   # why there is none: 'pacing' | 'no_brakes' | 'yolo' | 'force' | 'unlimited'
     spread: str = ""
     even_l: float | None = None
     nights: int | None = None       # the watering nights left
@@ -96,12 +96,13 @@ def asked(z: Zone, dryness_mm: float, *, settings: Settings, care: Care, month: 
 def tonight(settings: Settings, *, care: Care, pool_l: float, days_left: int, month: int,
             dryness: dict[str, float | None], flows: dict[str, float | None], paused: frozenset[str] = frozenset(),
             ahead: Ahead = Ahead(), forecast_rain_mm: float | None = None, forced: bool = False) -> Limit:
-    """Tonight's calculated limit (F-200). `pool_l`: the litres the month's money still pays (inf in YOLO)."""
+    """Tonight's calculated limit (F-200). `pool_l`: the litres the month's money still pays (inf in YOLO, and
+    where it pays any amount)."""
     spread = settings.budget.spread
     q = mean_lpm(settings, flows, paused)
     base = dict(spread=str(spread), mean_lpm=q, days_left=days_left, ahead=ahead)
     off = ("force" if forced else "yolo" if care is Care.YOLO else "no_brakes" if care is Care.NO_BRAKES
-           else "pacing" if spread is Spread.PACING else "")
+           else "pacing" if spread is Spread.PACING else "unlimited" if math.isinf(pool_l) else "")
     if off:
         return Limit(math.inf, off, **base)
     zones = [z for z in settings.zones if z.key not in paused]

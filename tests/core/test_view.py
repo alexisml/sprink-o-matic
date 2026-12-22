@@ -552,7 +552,7 @@ def test_every_dismissable_warning_has_words_in_every_language():
 
 
 @pytest.mark.parametrize("room_by", ["budget", "money", "absolute_max", "none"])
-@pytest.mark.parametrize("off", ["", "pacing", "no_brakes", "yolo", "force"])
+@pytest.mark.parametrize("off", ["", "pacing", "no_brakes", "yolo", "force", "unlimited"])
 def test_every_limit_has_words(room_by, off):
     got = view.render(view._limit({"limit_l": 100, "limit_min": None, "limit_off": off, "room_l": None,
                                    "room_min": None, "room_by": room_by, "absolute_l": 600}), _table("es"))

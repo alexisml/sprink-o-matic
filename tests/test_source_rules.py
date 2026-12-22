@@ -21,7 +21,7 @@ def test_core_is_pure():
         assert not re.search(r"^\s*(from|import)\s+homeassistant", src, re.M), f
         for io in ("open(", "socket", "urllib", "requests", "subprocess", "os.environ"):
             assert io not in src, (f.name, io)
-        stdlib = "__future__|\\.|dataclasses|datetime|enum|math|statistics|string|types|typing"
+        stdlib = "__future__|\\.|dataclasses|datetime|enum|heapq|math|statistics|string|types|typing"
         assert not re.search(rf"^\s*(from|import)\s+(?!{stdlib})", src, re.M), f
 
 

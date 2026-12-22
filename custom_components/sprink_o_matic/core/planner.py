@@ -97,7 +97,7 @@ class NightSplit:
     room_l: float                          # what there was: the smallest of the three below
     room_by: str                           # 'budget' | 'absolute_max' | 'money' | 'none'
     absolute_l: float                      # the absolute maximum (D-58)
-    money_l: float                         # the pool left (inf in YOLO)
+    money_l: float                         # the pool left (inf: no limit by money)
     split: allot.Split | None = None       # None: no zone waters tonight
 
     @property
@@ -617,7 +617,8 @@ def _limit_step(night: NightSplit) -> Step:
     off = {"pacing": "budget.spread is pacing: no nightly limit, pacing spreads the waterings",
            "no_brakes": "care No brakes: no nightly limit; the month's and the 12 months' money still apply",
            "yolo": "care YOLO: no nightly limit and no money limit",
-           "force": "a forced night: no nightly limit (F-233)"}
+           "force": "a forced night: no nightly limit (F-233)",
+           "unlimited": "the money left pays any amount of water: no nightly limit (F-061)"}
     if lim.off:
         text = off[lim.off]
     else:

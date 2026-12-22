@@ -150,11 +150,16 @@ class Money:
     spent_12: float             # this month + the 11 closed before it
     cap: float                  # what irrigation may cost in all this month
     limited_by: str             # 'month' | '12_months' | 'yolo'
-    allowance_l: float          # litres still affordable: the one pool, every zone (F-202)
+    allowance_l: float          # litres still affordable: the one pool, every zone (F-202); inf: any amount
 
     @property
     def yolo(self) -> bool:
         return self.limited_by == "yolo"
+
+    @property
+    def unlimited(self) -> bool:
+        """The money sets no limit: YOLO, or a tariff and a budget under which it pays any amount (F-061)."""
+        return math.isinf(self.allowance_l)
 
 
 def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[ClosedMonth], *, care: Care) -> Money:

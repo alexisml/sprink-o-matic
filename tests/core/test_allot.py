@@ -1,6 +1,7 @@
 """Weighted water-filling (F-201, D-29, D-58), on the manual's example zones: Lawn 100 m² at 40 L/min and
 Verge 40 m² at 20 L/min, both with a 5-10 mm dose band."""
 import math
+import time
 
 import pytest
 from sprink_o_matic.core import allot
@@ -161,6 +162,23 @@ def test_the_level_never_gives_a_zone_less_with_more_room():
         now = {p.zone: allot._at(p, level) for p in parts}
         assert all(now[k] >= before[k] - 1e-6 for k in now)
         before = now
+
+
+@pytest.mark.parametrize("room_l", [1800, 3000, 3010, 1e9])
+@pytest.mark.parametrize("lpm", [1e-3, 1e-5, 1e-9, 5e-324, 1e6])
+def test_a_flow_far_from_the_others_never_takes_longer_to_split(lpm, room_l):
+    """The spare is handed out in at most a day of minutes a zone, whatever the flows' ratio."""
+    parts = [Part("lawn", 20, 10, 300, 25, 1.0, 5.0)] + [Part(f"z{i}", 20, 10, 200, lpm, 1.0, 5.0) for i in range(63)]
+    began = time.process_time()
+    s = split(parts, room_l, 3)
+    assert time.process_time() - began < 5
+    assert s.litres <= room_l + 1e-6 or s.enough
+    assert s.enough or all(g.minutes <= 24 * 60 for g in s.given.values())
+
+
+def test_a_zone_that_would_need_over_a_day_drops_out_and_the_other_takes_its_part():
+    s = split([Part("lawn", 20, 10, 300, 25, 1.0, 5.0), Part("verge", 20, 10, 200, 5e-324, 1.0, 5.0)], 3010, 3)
+    assert s.dropped == ("verge",) and s.given["lawn"].litres == 3000
 
 
 def test_mean_flow_is_weighted():

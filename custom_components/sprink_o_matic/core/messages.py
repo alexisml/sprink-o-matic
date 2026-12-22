@@ -317,6 +317,7 @@ EN: dict[str, str] = {
     "panel.limit_off.no_brakes": "budget care is No brakes",
     "panel.limit_off.yolo": "budget care is YOLO",
     "panel.limit_off.force": "a forced night",
+    "panel.limit_off.unlimited": "the money left pays any amount of water",
     "panel.room_by.budget": "tonight's limit",
     "panel.room_by.money": "the money left this month",
     "panel.room_by.absolute_max": "the absolute maximum",
