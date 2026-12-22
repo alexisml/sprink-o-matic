@@ -6,6 +6,7 @@ import datetime as dt
 import pytest
 from sprink_o_matic.core import coverage as C
 from sprink_o_matic.core.model import Supply, SupplyType
+from sprink_o_matic.core.warn import Dismissed
 
 
 def _need(settings):
@@ -33,6 +34,42 @@ def test_a_short_window_is_named(settings):
     assert c.causes == ("window",) and c.tank_pct is None
     assert c.window_pct == pytest.approx(100 * 30 / 65)
     assert "the window is too short" in C.say(c) and "January" in C.say(c)
+
+
+def _at(pct, tank=None):
+    return C.Coverage(1, 1000.0, pct, tank)
+
+
+def _entry(pct):
+    now = dt.datetime(2027, 1, 20, tzinfo=dt.UTC)
+    return Dismissed(C.warn(_at(pct or 50.0)), now, now, pct=pct)
+
+
+@pytest.mark.parametrize("now, kept", [
+    (70.0, True), (65.0, True), (60.1, True),
+    (60.0, False), (59.9, False),           # exactly 10 points lower: back
+    (95.0, True), (99.9, True),             # a rise short of 100% keeps it, at the figure dismissed
+    (100.0, False),                         # full: off the list
+])
+def test_dismissed_at_70_it_comes_back_at_60_and_goes_at_100(now, kept):
+    """D-62, the owner's: "if dismissed at 70, then lowers to 60, it comes back... but if lowers to 65, not"."""
+    d = _entry(70.0)
+    assert C.follow(_at(now), d) == (d if kept else None)
+
+
+def test_the_tank_counts_as_the_window_does():
+    d = _entry(70.0)
+    assert C.follow(_at(100.0, tank=60.1), d) == d and C.follow(_at(100.0, tank=60.0), d) is None
+
+
+def test_an_entry_without_a_figure_takes_the_coverage_found():
+    assert C.follow(_at(72.0), _entry(None)).pct == 72.0
+    assert C.follow(_at(100.0), _entry(None)) is None
+
+
+def test_coverage_that_cant_be_told_or_no_entry_changes_nothing():
+    assert C.follow(None, _entry(70.0)) == _entry(70.0) and C.follow(None, _entry(None)) == _entry(None)
+    assert C.follow(_at(10.0), None) is None
 
 
 def test_the_soaks_between_blocks_take_window_time(settings):

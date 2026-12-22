@@ -151,9 +151,9 @@ WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 @dataclass(frozen=True)
 class Notices:
     """The weekly reminder of the warnings not dismissed (D-62): its day (mon..sun) and local time. Writer's
-    default: Monday 09:00."""
+    default: Wednesday 09:00 (D-62)."""
 
-    weekly_day: str = "mon"
+    weekly_day: str = "wed"
     weekly_at: dt.time = dt.time(9, 0)
 
     def __post_init__(self):

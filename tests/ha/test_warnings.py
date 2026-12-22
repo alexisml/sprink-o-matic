@@ -5,11 +5,15 @@ repairs; and the weekly reminder."""
 import dataclasses
 import datetime as dt
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sprink_o_matic.const import DOMAIN
+from custom_components.sprink_o_matic.core import codec, warn
+from custom_components.sprink_o_matic.core import state as S
 from custom_components.sprink_o_matic.core.budget import ExtremeState
+from custom_components.sprink_o_matic.core.coverage import Coverage
 
 from .harness import World
 from .test_panel import _users, _view
@@ -115,14 +119,19 @@ def _short(options) -> None:
     options["settings"]["window"] = {"start": {"at": "00:05"}, "end": {"at": "00:20"}}
 
 
-async def test_a_new_entry_short_of_coverage_has_it_dismissed_already(hass: HomeAssistant, world: World, options):
-    """D-62: a new entry was warned at its inputs step, so creating it accepted the warning."""
+async def test_a_new_entry_short_of_coverage_is_warned_from_day_one(hass: HomeAssistant, world: World, options):
+    """D-62, the owner's: creating the entry accepts nothing; dismissed, it stays so over a restart."""
     _short(options)
     await world.install(options, at=EVENING)
     world.rt.check_repairs()
-    assert ours(hass, "coverage_short") == {}
-    d = world.rt.state.dismissed["coverage_short"]
-    assert d.holds and d.warn.params["window_pct"].endswith("%")
+    (placeholders,) = ours(hass, "coverage_short").values()
+    assert placeholders["window_pct"].endswith("%") and world.rt.state.dismissed == {}
+    assert world.rt.dismiss("coverage_short")
+    figure = world.rt.state.dismissed["coverage_short"].pct
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    await hass.async_block_till_done()
+    world.rt.check_repairs()
+    assert ours(hass, "coverage_short") == {} and world.rt.state.dismissed["coverage_short"].pct == figure > 0
     assert world.rt.restore("coverage_short")
     assert ours(hass, "coverage_short")                         # restored: a repair while it holds
 
@@ -139,31 +148,143 @@ async def test_coverage_short_without_a_save_is_an_active_repair(hass: HomeAssis
     assert ours(hass, "coverage_short") and "coverage_short" not in world.rt.state.dismissed
 
 
+@pytest.fixture
+def covers(monkeypatch, world: World):
+    """Set the settings' coverage, in %, and check the repairs."""
+    now = {"pct": 100.0}
+    monkeypatch.setattr("custom_components.sprink_o_matic.sun.coverage",
+                        lambda hass, settings: None if now["pct"] is None else Coverage(1, 1000.0, now["pct"], None))
+
+    def to(pct: float | None) -> None:
+        now["pct"] = pct
+        world.rt.check_repairs()
+    return to
+
+
+async def test_a_dismissed_coverage_warning_comes_back_10_points_lower(hass: HomeAssistant, world: World, options,
+                                                                      covers):
+    """D-62, the owner's: dismissed at 70% it is quiet at 65%, over a restart and a rise too, and a fresh repair,
+    not ignored, at 60%; dismissed again there, the next mark is 50%."""
+    await world.install(options, at=EVENING)
+    admin, _ = await _users(hass)
+
+    async def listed() -> tuple[list, list]:
+        v = await _view(hass, admin)
+        return [w["key"] for w in v["warnings"]], [d["key"] for d in v["dismissed"]]
+    covers(100.0)
+    covers(70.0)
+    (issue_id,) = ours(hass, "coverage_short")
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, True)
+    await hass.async_block_till_done()
+    assert world.rt.state.dismissed["coverage_short"].pct == 70.0
+    for pct in (65.0, 85.0, None):                                  # a rise, or not told: the figure stays
+        covers(pct)
+        assert ours(hass, "coverage_short") == {} and await listed() == ([], ["coverage_short"])
+    covers(65.0)
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    await hass.async_block_till_done()
+    covers(60.1)
+    d = world.rt.state.dismissed["coverage_short"]
+    assert await listed() == ([], ["coverage_short"]) and d.pct == 70.0 and d.warn.params["window_pct"] == "60%"
+    covers(60.0)
+    assert ours(hass, "coverage_short")[issue_id]["window_pct"] == "60%"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id).dismissed_version is None
+    assert await listed() == (["coverage_short"], [])
+    assert world.rt.dismiss("coverage_short")
+    assert world.rt.state.dismissed["coverage_short"].pct == 60.0
+    covers(50.1)
+    assert await listed() == ([], ["coverage_short"])
+    covers(50.0)
+    assert await listed() == (["coverage_short"], [])
+
+
+async def test_coverage_at_100_leaves_the_list_and_99_is_a_new_warning(hass: HomeAssistant, world: World, options,
+                                                                      covers):
+    await world.install(options, at=EVENING)
+    covers(100.0)
+    covers(70.0)
+    assert world.rt.dismiss("coverage_short")
+    covers(100.0)
+    assert world.rt.state.dismissed == {} and not world.rt.restore("coverage_short")
+    assert ours(hass, "coverage_short") == {}
+    covers(99.0)
+    assert ours(hass, "coverage_short") and world.rt.state.dismissed == {}
+
+
+async def test_the_weekly_reminder_counts_a_coverage_warning_that_came_back(hass: HomeAssistant, world: World,
+                                                                           options, sent, covers):
+    options["entities"]["notify"] = {"action": "notify.sprinklers_test"}
+    await world.install(options, at=dt.datetime(2027, 1, 26, 23, 0))           # a Tuesday
+    covers(100.0)
+    covers(70.0)
+    assert world.rt.dismiss("coverage_short")
+    covers(65.0)
+    await world.until(dt.datetime(2027, 1, 27, 9, 5, tzinfo=world.rt.tz))
+    assert not [m for m in sent if "not dismissed" in m["message"]]
+    covers(60.0)
+    await world.until(dt.datetime(2027, 2, 3, 9, 5, tzinfo=world.rt.tz))
+    assert len([m for m in sent if "not dismissed" in m["message"]]) == 1
+
+
+@pytest.mark.parametrize("holds", [True, False])
+async def test_an_entry_dismissed_before_the_rule_takes_the_coverage_found(hass: HomeAssistant, world: World, options,
+                                                                          covers, holds):
+    """A state saved with no figure, marked "doesn't hold now" or not: it loads, and the first check's coverage
+    is its figure."""
+    await world.install(options, at=EVENING)
+    at = dt.datetime(2027, 1, 20, tzinfo=dt.UTC)
+    entry = warn.Dismissed(warn.Warn(warn.COVERAGE, {"window_pct": "80%"}), at, at, holds=holds)
+    saved = codec.dump(dataclasses.replace(world.rt.state, dismissed={"coverage_short": entry}))
+    del saved["dismissed"]["coverage_short"]["pct"]
+    world.rt.state = codec.load(S.State, saved, strict=False)
+    assert world.rt.state.dismissed == {"coverage_short": entry}
+    covers(75.0)
+    assert ours(hass, "coverage_short") == {} and world.rt.state.dismissed["coverage_short"].pct == 75.0
+    covers(65.0)
+    assert ours(hass, "coverage_short") and world.rt.state.dismissed == {}
+
+
+async def test_saving_past_the_warning_remembers_the_new_figure(hass: HomeAssistant, world: World, options, covers):
+    """Accepted in a form at 62% with an entry dismissed at 70%: the 10 points count from 62%."""
+    await world.install(options, at=EVENING)
+    covers(100.0)
+    covers(70.0)
+    assert world.rt.dismiss("coverage_short")
+    covers(62.0)
+    world.rt.accept_coverage(world.rt.settings)
+    covers(62.0)
+    assert world.rt.state.dismissed["coverage_short"].pct == 62.0
+    covers(55.0)
+    assert ours(hass, "coverage_short") == {}
+    covers(52.0)
+    assert ours(hass, "coverage_short")
+
+
 async def test_the_weekly_reminder_goes_once_a_week_while_a_warning_is_up(hass: HomeAssistant, world: World,
                                                                          options, sent):
-    """D-62, writer's default Monday 09:00: one notification with the panel's link, not again that week;
+    """D-62, Wednesday 09:00: one notification with the panel's link, not again that week;
     nothing while every warning is dismissed."""
     options["entities"]["notify"] = {"action": "notify.sprinklers_test"}
-    await world.install(options, at=dt.datetime(2027, 1, 24, 23, 0))           # a Sunday
+    await world.install(options, at=dt.datetime(2027, 1, 26, 23, 0))           # a Tuesday
     spell(world, dt.date(2027, 1, 18))
-    await world.until(dt.datetime(2027, 1, 25, 9, 5, tzinfo=world.rt.tz))
+    await world.until(dt.datetime(2027, 1, 27, 9, 5, tzinfo=world.rt.tz))
     reminders = [m for m in sent if "not dismissed" in m["message"]]
     assert len(reminders) == 1 and "/sprink-o-matic" in reminders[0]["message"]
-    await world.until(dt.datetime(2027, 1, 25, 23, 0, tzinfo=world.rt.tz))
+    await world.until(dt.datetime(2027, 1, 27, 23, 0, tzinfo=world.rt.tz))
     assert len([m for m in sent if "not dismissed" in m["message"]]) == 1
     assert world.rt.dismiss("extreme_suggest_lawn")
-    await world.until(dt.datetime(2027, 2, 1, 9, 5, tzinfo=world.rt.tz))
+    await world.until(dt.datetime(2027, 2, 3, 9, 5, tzinfo=world.rt.tz))
     assert len([m for m in sent if "not dismissed" in m["message"]]) == 1
 
 
 async def test_a_warning_raised_after_a_quiet_slot_waits_for_the_next_week(hass: HomeAssistant, world: World,
                                                                           options, sent):
-    """Monday 09:00 had nothing up: the slot is used; a warning raised on Tuesday waits for next Monday."""
+    """Wednesday 09:00 had nothing up: the slot is used; a warning raised on Thursday waits for next Wednesday."""
     options["entities"]["notify"] = {"action": "notify.sprinklers_test"}
-    await world.install(options, at=dt.datetime(2027, 1, 24, 23, 0))
-    await world.until(dt.datetime(2027, 1, 26, 10, 0, tzinfo=world.rt.tz))
+    await world.install(options, at=dt.datetime(2027, 1, 26, 23, 0))
+    await world.until(dt.datetime(2027, 1, 28, 10, 0, tzinfo=world.rt.tz))
     spell(world, dt.date(2027, 1, 18))
-    await world.until(dt.datetime(2027, 1, 27, 23, 0, tzinfo=world.rt.tz))
+    await world.until(dt.datetime(2027, 1, 29, 23, 0, tzinfo=world.rt.tz))
     assert not [m for m in sent if "not dismissed" in m["message"]]
 
 

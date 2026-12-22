@@ -97,7 +97,6 @@ class Runtime:
         self._tasks: set[asyncio.Task] = set()  # refreshes under way: cancelled when the entry unloads
         self._stopped = False
         self._active: dict[str, warn_mod.Warn] = {}      # the dismissable warnings raised now, by issue id (D-62)
-        self._accept_coverage = False                   # the coverage warning was accepted: dismissed when it holds
 
     # ---- life cycle ---------------------------------------------------------------------
 
@@ -112,7 +111,6 @@ class Runtime:
         else:
             fresh = S.new(self.settings, now, fill_sensor=bool(self.entities.get("tank_fill")))
             self.state = S.new_day(fresh, self.settings, now.date())
-            self._accept_coverage = True                # a new entry was warned at its inputs step (D-62)
         self.state = S.without_removed_zones(self.state, self.settings)     # removed or renamed since
         self.state = dataclasses.replace(self.state, ours=guard_mod.loaded(self.state.ours, dt_util.utcnow()))
         if self.state.mode not in const.AVAILABLE_MODES:
@@ -416,17 +414,16 @@ class Runtime:
 
     def _own_issues(self) -> dict[str, warn_mod.Warn]:
         """The warnings to raise as repairs: those that hold and aren't dismissed. A dismissed one only brings
-        its list entry up to date (D-62). The coverage warning accepted in a form goes straight to the list."""
+        its list entry up to date (D-62). The coverage warning accepted in a form goes straight to the list; its
+        entry leaves it again as coverage.follow says."""
         if self.state is None:
             return {}
         now = dt_util.now(self.tz)
         holding = self.holding()
         dismissed = self.state.dismissed
-        if self._accept_coverage:
-            self._accept_coverage = False
-            for w in holding:
-                if w.kind == warn_mod.COVERAGE and w.key not in dismissed:
-                    dismissed = warn_mod.dismiss(dismissed, w, now)
+        if (d := dismissed.get(warn_mod.COVERAGE)) is not None:
+            kept = coverage_mod.follow(sun.coverage(self.hass, self.settings), d)
+            dismissed = {**dismissed, d.warn.key: kept} if kept else warn_mod.restore(dismissed, d.warn.key)
         got = warn_mod.sort(holding, dismissed, now)
         active = {f"{self.entry_id}_{w.key}": w for w in got.active}
         changed, self._active = active != self._active, active
