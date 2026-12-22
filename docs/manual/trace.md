@@ -96,6 +96,7 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 | `soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `unreachable` | `wait` | A wait began. One step per stretch of the same wait, not one per minute. `says` also lists any other wait that would have held it. |
 | `pause` | `stop` | A "pause while on" entity cut a running pass. |
 | `remainder` | `stop` | What a zone still owes is under a minimum pass: that zone is done. |
+| `outside` | `info` | **Not in 2026.12.4 yet.** Someone else's watering was counted: its litres, what the zone is still owed, and any zone that gets less to stay within the night's limit ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)). |
 | `no_flow` | `stop` | A zone with no flow is dropped for tonight. |
 | `end` | `pass` or `stop` | How the night ended: "done: nothing more owed", or the stop reason. |
 

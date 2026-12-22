@@ -113,7 +113,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-210](features/planned-night.md#f-210-actuator) | Drive the valves (actuator) | Shipped 2026.12.2 |
 | [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass) | Stop the night if another valve opens during our pass, or in the gap between zones | Shipped 2026.12.2 |
 | [F-212](features/planned-night.md#f-212-notifications) | Events on the bus, a blueprint, an optional safety message | Shipped 2026.12.2; the weekly reminder (D-62) 2026.12.4 |
-| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night-decided-b4-not-built) | Outside waterings lower what is still owed tonight | Decided (B4) |
+| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night) | Outside waterings lower what is still owed tonight | Merged, not in 2026.12.4 yet (B4), with writer's defaults |
 | [F-214](features/planned-night.md#f-214-meters) | Meters (supply or per zone): real litres, outliers set aside, a wrong or silent meter kept in bounds | Shipped 2026.12.4 (D-63), with writer's defaults |
 | [F-215](features/planned-budget.md#f-215-show-the-advice) | Show the advice: a higher weight for an uneven zone | Shipped 2026.12.4, with F-067 |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public) | Rename before going public | Dropped 2026-12-17 |
@@ -144,9 +144,9 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | Shipped | 85 |  |
 | Shipped in part | 1 | F-232 |
 | Shipped (tests) | 1 | F-104 |
-| Merged | 0 |  |
+| Merged | 1 | F-213 |
 | Built, not wired | 0 |  |
-| Decided | 4 | F-213, F-228, F-234, F-235 |
+| Decided | 3 | F-228, F-234, F-235 |
 | Proposed | 0 |  |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 3 | F-216, F-219, F-231 |
@@ -165,7 +165,7 @@ The order the owner's decisions were taken up in, and what is left. The order of
 | 4 | The panel, first part: a simple view with the everyday actions, and a debug view | F-232 (stages 1–3) | Shipped 2026.12.3 | Reads what the sensors already carry, and lets the nights of the later rows be checked by eye. |
 | 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Shipped 2026.12.1 | Before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
 | 6 | The irrigation window of my choice | F-220 | Shipped 2026.12.1 | Bounds the blocks; gives the watering nights the nightly limit counts. |
-| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Shipped 2026.12.2, except F-213 (outside waterings), not built | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
+| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Shipped 2026.12.2; F-213 (outside waterings) merged, not in 2026.12.4 yet | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-200–F-203, F-206, F-207, F-064 | Shipped 2026.12.3; F-067's advice 2026.12.4 | Needs rows 3, 5 and 6. |
 | 9 | Budget gone: a notification; Force irrigate | F-230, F-233 | Shipped 2026.12.3 | Reads row 8's one pool; its button opens Force full's page. The top-up (F-231) is dropped for Force full (D-56). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Shipped 2026.12.4 | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |

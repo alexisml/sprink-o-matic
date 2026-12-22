@@ -36,7 +36,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (5, "149a11f7f090")                    # the shape's version, and a digest of its keys
+SHAPE = (6, "7ab091cf5597")                    # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -146,6 +146,9 @@ def scenes(settings, after) -> dict:
     early_s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=Spread.PACING))
     early = _gone(dataclasses.replace(live, night=dataclasses.replace(live.night, ended_early=(("lawn", 6.0, 14),))),
                   early_s, now, 2)
+    helped = dataclasses.replace(
+        watering, night=dataclasses.replace(watering.night, outside_l={"lawn": 300.0}),
+        nights=(*state.nights[:-1], dataclasses.replace(state.nights[-1], outside_l={"lawn": 200.0})))
     E = _everyday
     return {
         "planned": E(settings, plan, now),
@@ -154,6 +157,7 @@ def scenes(settings, after) -> dict:
                        denied=frozenset(IDS.values())),
         "watering": E(settings, open_now, at, window=tonight),
         "dry_run": E(settings, on_paper, at, window=tonight),
+        "outside": E(settings, helped, at, window=tonight),
         "closing": E(settings, closing, at, window=tonight),
         "no_window": E(settings, _planned(settings, dry, now, none), now, window=none),
         "over_budget": E(poor, _planned(poor, dry, now), now),

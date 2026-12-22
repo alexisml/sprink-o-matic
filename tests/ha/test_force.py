@@ -269,6 +269,7 @@ async def test_now_is_refused_while_the_regular_night_is_being_begun(hass: HomeA
 async def test_now_after_tonight_s_night_waters_only_up_to_the_night_s_maximum(hass: HomeAssistant, world: World,
                                                                               options):
     """The night already watered (on paper) its maximum dose: a press the same night adds nothing."""
+    options["settings"]["supply"] = {"type": "unlimited"}                    # no run cut by the tank
     await world.install(options, at=EVENING)
     await world.until(NIGHT_OVER)
     assert last_night(world)["zones"]["lawn"]["why"] == "water"

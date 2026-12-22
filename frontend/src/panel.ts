@@ -379,7 +379,8 @@ export class SprinkOMaticPanel extends LitElement {
         : nothing}
       ${n.doing ? html`<p class="lead">${n.doing}</p>` : nothing}
       <ul class="plain">
-        ${(this.view!.zones ?? []).filter((z) => z.tonight).map((z) => html`<li><b>${z.name}</b>: ${z.tonight!.says}</li>`)}
+        ${(this.view!.zones ?? []).filter((z) => z.tonight).map((z) => html`<li><b>${z.name}</b>: ${z.tonight!.says}${
+          z.tonight!.outside ? html` <span class="quiet">· ${z.tonight!.outside}</span>` : nothing}</li>`)}
       </ul>
       ${n.cost ? html`<p class="quiet">${this.t("cost", {cost: n.cost})}</p>` : nothing}
       ${n.limit ? this.limit(n.limit) : nothing}
@@ -513,7 +514,8 @@ export class SprinkOMaticPanel extends LitElement {
           ${n.forced ? html`<p>${this.t("forced_night")}</p>` : nothing}
           ${n.stopped ? html`<p class="refused">${this.t("stopped", {says: n.stopped})}</p>` : nothing}
           <ul class="plain">${n.zones.map((z) => html`<li><b>${z.name}</b>: ${z.says}${z.start
-              ? html` <span class="quiet">(${time(z.start)}–${time(z.end)})</span>` : nothing}</li>`)}</ul>
+              ? html` <span class="quiet">(${time(z.start)}–${time(z.end)})</span>` : nothing}${
+              z.outside ? html` <span class="quiet">· ${z.outside}</span>` : nothing}</li>`)}</ul>
           ${n.waits.length ? html`<ul class="plain quiet">${n.waits.map((w) =>
               html`<li>${this.t("waited", {minutes: w.minutes, says: w.says})}</li>`)}</ul>` : nothing}
           ${n.estimated ? html`<p class="quiet small">${this.t("estimated")}</p>` : nothing}`}

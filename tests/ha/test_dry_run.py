@@ -27,8 +27,8 @@ async def test_a_dry_run_night_plans_logs_and_opens_nothing(hass: HomeAssistant,
     last = hass.states.get("sensor.sprink_o_matic_last_night")
     assert last.attributes["dry_run"] is True and last.attributes["stopped"] is None
     lawn, verge = last.attributes["zones"]["lawn"], last.attributes["zones"]["verge"]
-    assert lawn["why"] == "water" and lawn["limited_by"] == "dose_max" and lawn["mm"] == 10.0
-    assert (lawn["passes"], lawn["minutes"], lawn["litres"]) == (9, 120, 3000)
+    assert lawn["why"] == "water" and lawn["limited_by"] == "dose_max" and lawn["mm"] == 9.9
+    assert (lawn["passes"], lawn["minutes"], lawn["litres"]) == (9, 119, 2975)
     assert lawn["start"].startswith("2026-12-17T00:0") and verge["passes"] > 0     # the first tick after 00:05
     assert any(m.startswith("Lawn: water 3000 L") for m in log)                       # the verdict
     assert sum(m.startswith("would open Lawn") for m in log) == 9                     # each pass
@@ -73,12 +73,12 @@ async def test_an_outside_watering_is_booked_and_holds_the_dry_run(hass: HomeAss
 async def test_the_plan_shows_before_the_night_and_gives_way_to_it(hass: HomeAssistant, house, freezer):
     entry, calls, _ = house
     summary = hass.states.get("sensor.sprink_o_matic_summary")
-    assert summary.state == ("Plan for tonight (as of 23:00): Lawn 120 min in 9 passes, 00:05-02:05, 3000 L "
-                             "(estimated) · Verge 80 min in 7 passes, 02:05-03:26, 2000 L (estimated), ~$ 50")
+    assert summary.state == ("Plan for tonight (as of 23:00): Lawn 119 min in 9 passes, 00:05-02:04, 2975 L "
+                             "(estimated) · Verge 78 min in 6 passes, 02:04-03:22, 1950 L (estimated), ~$ 49")
     a = summary.attributes
     assert a["plan"] is True and a["night"] == "2026-12-17" and a["cost"] > 0
     assert (a["soak_min"], a["soak_factor"]) == (0, 0.0)
-    assert a["zones"]["lawn"]["litres"] == 3000 and a["zones"]["lawn"]["limited_by"] == "dose_max"
+    assert a["zones"]["lawn"]["litres"] == 2975 and a["zones"]["lawn"]["limited_by"] == "dose_max"
     rt = entry.runtime_data
     assert "lawn" not in rt.state.memory and rt.state.runs == ()                      # a plan saves nothing
     await hass.services.async_call("select", "select_option", {"entity_id": "select.sprink_o_matic_mode",

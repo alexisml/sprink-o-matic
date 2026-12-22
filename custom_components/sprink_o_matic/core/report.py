@@ -12,7 +12,7 @@ from .budget import Money
 from .dryness import Dryness
 from .messages import Join, Message, mm, money, suffix_estimated
 from .model import Care, Mode, Settings, per_m2
-from .night import NightWindow, Summary
+from .night import NightState, NightWindow, Summary
 from .planner import Verdict, Why
 from .state import Plan
 
@@ -28,16 +28,17 @@ def verdicts(settings: Settings, vs: dict[str, Verdict]) -> Join:
 def last_night(settings: Settings, s: Summary) -> Message:
     parts = []
     for z in settings.zones:
-        got = s.delivered_l.get(z.key, 0.0)
+        got, theirs = s.delivered_l.get(z.key, 0.0), outside(s, z.key)
         if got > 0:
             short = s.short_l.get(z.key)
             parts.append(Message("last_night.zone", {
                 "zone": z.name, "litres": f"{got:.0f}", "estimated": suffix_estimated(s.estimated),
-                "short": Message("last_night.short", {"litres": f"{short:.0f}"}) if short else ""}))
+                "short": Message("last_night.short", {"litres": f"{short:.0f}"}) if short else "",
+                "outside": Message("last_night.outside", {"outside": theirs}) if theirs else ""}))
         else:
             reason = s.reasons.get(z.key)
             if reason is None or s.verdicts.get(z.key) == Why.WATER:
-                reason = Message("last_night.didnt_water")
+                reason = theirs or Message("last_night.didnt_water")
             parts.append(Message("verdict", {"zone": z.name, "why": reason}))
     waits = Join(tuple(Message("last_night.wait", {"wait": Message(f"wait.{k}"), "minutes": v})
                        for k, v in sorted(s.waits_min.items())), "comma")
@@ -46,6 +47,12 @@ def last_night(settings: Settings, s: Summary) -> Message:
         "zones": Join(tuple(parts), "list"),
         "waits": Message("last_night.waits", {"waits": waits}) if s.waits_min else "",
         "stopped": Message("last_night.stopped", {"reason": Message(f"stop.{s.stopped}")}) if s.stopped else ""})
+
+
+def outside(s: Summary | NightState, zone: str) -> Message | None:
+    """What someone else gave the zone during the night (F-213), in words; None for nothing."""
+    litres = s.outside_l.get(zone, 0.0)
+    return Message("outside", {"litres": f"{litres:.0f}"}) if litres else None
 
 
 def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
@@ -63,7 +70,7 @@ def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
             "mm": None if (got := per_m2(litres, z.area_m2)) is None else round(got, 1),
             "start": ps[0].start.isoformat(timespec="minutes") if ps else None,
             "end": ps[-1].end.isoformat(timespec="minutes") if ps else None,
-            "short_l": round(s.short_l.get(z.key, 0))}
+            "short_l": round(s.short_l.get(z.key, 0)), "outside_l": round(s.outside_l.get(z.key, 0.0))}
     return rows
 
 

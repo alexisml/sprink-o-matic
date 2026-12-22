@@ -34,6 +34,8 @@ def is_open(rt: Runtime) -> bool:
 
 async def async_do(rt: Runtime, action: night_mod.Open | night_mod.Close) -> bool:
     """Carry out an Open or Close; False when refused (nothing is called) or a call failed."""
+    if rt.closed:                                       # unloaded: another runtime, or none, has the valves now
+        return False
     ours = isinstance(action, night_mod.Close) and action.zone in rt.state.ours
     if not (is_open(rt) or ours):
         _LOGGER.error("valve action refused in mode %s: %s", rt.state.mode, action)

@@ -251,6 +251,7 @@
     "minutes": 0,
     "mm": 0.0,
     "name": "Lawn",
+    "outside": null,
     "says": "watered last night",
     "short_l": 0,
     "start": null
@@ -262,6 +263,7 @@
     "minutes": 0,
     "mm": 0.0,
     "name": "Verge",
+    "outside": null,
     "says": "watered last night",
     "short_l": 0,
     "start": null
@@ -443,7 +445,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 5,
+ "version": 6,
  "warnings": [],
  "zones": [
   {
@@ -496,6 +498,7 @@
     "end": "2026-01-13T00:53-03:00",
     "litres": 1200,
     "minutes": 48,
+    "outside": null,
     "owed_l": null,
     "says": "water 1200 L (4 mm) (estimated)",
     "start": "2026-01-13T00:05-03:00",
@@ -557,6 +560,7 @@
     "end": "2026-01-13T01:26-03:00",
     "litres": 800,
     "minutes": 32,
+    "outside": null,
     "owed_l": null,
     "says": "water 800 L (4 mm) (estimated)",
     "start": "2026-01-13T00:53-03:00",

@@ -11,7 +11,7 @@ import dataclasses
 import datetime as dt
 import logging
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import Any, NamedTuple
 
 from homeassistant.const import (
     EVENT_HOMEASSISTANT_STARTED,
@@ -57,6 +57,7 @@ _LOGGER = logging.getLogger(__name__)
 
 STORE_VERSION = 1
 SAVE_DELAY_S = 10
+STOP_WAIT_S = 10             # an unload waits this long for a call to a valve under way, then drops it
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
 REPAIRS_RECHECK_S = 5 * 60   # repairs checked again after the start (late-loading integrations)
@@ -84,6 +85,7 @@ class Runtime:
         self._beginning: dt.date | None = None  # a night being begun (its outlook awaited)
         self._open_unsub: Callable[[], None] | None = None  # the timer at the next window's start (F-220)
         self._open_at: dt.datetime | None = None
+        self._valves_unsub: Callable[[], None] | None = None     # the valves' listener: the last to go (async_stop)
         self._gap_unsub: Callable[[], None] | None = None   # the wake at a zone gap's end (F-204)
         self._guard_unsub: Callable[[], None] | None = None  # the next close of a valve of ours (core/guard.py)
         self._lock = asyncio.Lock()
@@ -92,6 +94,7 @@ class Runtime:
         self.dryness: dict[str, dryness_mod.Dryness] = {}                  # each zone's, for its sensor
         self._meters: meter_mod.Meters = {}     # the water meters' counters as last read (F-214); see _keep_meters
         self._spans: meter_mod.Spans = {}       # the valves' runs under way, or not booked yet, as they saw them
+        self._unbooked: dict[tuple[str, dt.datetime], Unbooked] = {}    # by zone and when it opened (F-213)
         self._alert: Message | None = None      # the alert last announced (D-51)
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
         self.force_plans: dict[str, S.Plan] = {}   # F-233: what each force button would water, by its key
@@ -99,7 +102,9 @@ class Runtime:
         self._force_done: asyncio.Future | None = None   # a refresh of the figures under way: done when it ends
         self._force_again = False               # ... and another was asked for meanwhile
         self._tasks: set[asyncio.Task] = set()  # refreshes under way: cancelled when the entry unloads
-        self._stopped = False
+        self._driving: set[asyncio.Task] = set()        # calls to a valve under way
+        self._stopped = False                   # unloading: nothing new starts (async_stop)
+        self.closed = False                    # ... and the state is saved: nothing changes it any more
         self._active: dict[str, warn_mod.Warn] = {}      # the dismissable warnings raised now, by issue id (D-62)
 
     # ---- life cycle ---------------------------------------------------------------------
@@ -147,7 +152,7 @@ class Runtime:
         self._every_day("new_day", clock.NEW_DAY_AT, self._new_day)
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
-            self._unsub.append(async_track_state_change_event(self.hass, valves, self._valve_changed))
+            self._valves_unsub = async_track_state_change_event(self.hass, valves, self._valve_changed)
         self._guard()                                        # a valve of ours left on while it was down
         self._arm_gap()                                      # a gap under way when it stopped
         self._arm_window(dt_util.utcnow())
@@ -165,13 +170,19 @@ class Runtime:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
+    def _drive(self, action: night_mod.Open | night_mod.Close) -> None:
+        task = self.hass.async_create_task(actuator.async_do(self, action))
+        if not task.done():
+            self._driving.add(task)
+            task.add_done_callback(self._driving.discard)
+
     async def async_stop(self) -> None:
+        """The entry unloads. First nothing new starts: every timer is cancelled, `apply_night` refuses, and what
+        is awaited elsewhere (a forecast) finds `_stopped` when it returns. Then a call to a valve and an hour being
+        read may end; a run that ends meanwhile is still seen, as the next runtime isn't up yet. Last, with nothing
+        more to wait for, the runs not booked yet are booked and the state is saved: from then on `update` and the
+        actuator refuse too, as the next runtime may already run on that state."""
         self._stopped = True
-        tasks = list(self._tasks)
-        self._tasks.clear()
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)  # ended before the entry is gone
         if self._gap_unsub:
             self._gap_unsub()
             self._gap_unsub = None
@@ -188,12 +199,30 @@ class Runtime:
         if self._on_started:
             self._on_started()
             self._on_started = None
-        self._read_meters()
-        self.state = dataclasses.replace(self.state, meters=self._meters)
+        tasks = list(self._tasks)
+        self._tasks.clear()
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)  # ended before the entry is gone
         for issue_id in self._issues:                   # raised again at the next start; the dismissed are kept (D-62)
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         self._issues.clear()
+        if self._driving:
+            _, late = await asyncio.wait(self._driving, timeout=STOP_WAIT_S)
+            for task in late:
+                task.cancel()
         async with self._lock:                               # let a running hour finish
+            if self._valves_unsub:
+                self._valves_unsub()
+                self._valves_unsub = None
+            for run in list(self._unbooked.values()):
+                run.cancel()
+                run.book()
+            self.closed = True
+            if self.state is None:                           # never started
+                return
+            self._read_meters()
+            self.state = dataclasses.replace(self.state, meters=self._meters)
             await self.store.async_save(codec.dump(self.state))
 
     # ---- changing the state -----------------------------------------------------------------
@@ -201,7 +230,7 @@ class Runtime:
     def update(self, new: S.State, *, now: bool = False, actions: list | None = None) -> None:
         """Keep a new state, save it (at once after a booking or a choice), tell the entities, and announce
         what changed (D-51): the night's events (`actions`: the step's, for the night's summary), the alert."""
-        if new == self.state:
+        if self.closed or new == self.state:
             return
         old, self.state = self.state, new
         names = {z.key: z.name for z in self.settings.zones}
@@ -256,6 +285,8 @@ class Runtime:
                     state: S.State | None = None) -> None:
         """A new night state and its actions. A dry run's Open is only its log
         line; a real one goes to the actuator, which refuses unless in Live."""
+        if self._stopped:
+            return
         new = S.apply_night(state or self.state, self.settings, night, actions, "dry_run")
         for a in actions:                                    # a valve we open is ours until seen closed (L2)
             if isinstance(a, night_mod.Open) and not a.dry_run:
@@ -271,7 +302,7 @@ class Runtime:
             elif isinstance(a, night_mod.Finished):
                 self.log(report.last_night(self.settings, a.summary))
             elif isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
-                self.hass.async_create_task(actuator.async_do(self, a))
+                self._drive(a)
         self.update(new, now=True, actions=actions)
         self._arm_gap()
         if any(isinstance(a, night_mod.Finished) for a in actions):      # a night done: the figures move on
@@ -284,7 +315,7 @@ class Runtime:
         if self._guard_unsub:
             self._guard_unsub()
             self._guard_unsub = None
-        if not self.state.ours:
+        if self._stopped or not self.state.ours:
             return
         now = dt_util.utcnow()
         zones = self.entities.get("zones", {})
@@ -313,7 +344,7 @@ class Runtime:
                         c.zone, {}).get("valve"), "why": why, "until": o.until.isoformat() if o.until else None},
                     msg))
         for c in closes:
-            self.hass.async_create_task(actuator.async_do(self, c))
+            self._drive(c)
         if ours != self.state.ours:
             self.update(dataclasses.replace(self.state, ours=ours), now=True)
         self._announce(said)
@@ -345,7 +376,7 @@ class Runtime:
         the minute's step ends the block)."""
         self._gap_unsub = None
         state = self.state
-        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
+        snap = self._snapshot(state, now)
         night, actions = night_mod.wake(state.night, snap, self.settings, state.mode,
                                         water.flows(self.settings, state.learned))
         if night is not state.night:
@@ -375,6 +406,8 @@ class Runtime:
     def check_repairs(self) -> None:
         """Raise a repair for each input whose entity is gone or keeps no statistics; clear the ones fixed.
         The rule is the core's (input_table.issues); this only reads what Home Assistant knows."""
+        if self._stopped:
+            return
         reg = er.async_get(self.hass)
         present = {e for _, _, e in input_table.chosen(self.entities)
                    if self.hass.states.get(e) is not None or reg.async_get(e) is not None}
@@ -483,7 +516,7 @@ class Runtime:
     def dismiss(self, key: str) -> bool:
         """Dismiss the warning `key` that holds now (Ignore, or the panel): onto the list, for good."""
         w = next((w for w in self._active.values() if w.key == key), None)
-        if w is None:
+        if w is None or self._stopped:
             return False
         self.state = dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
             self.state.dismissed, w, dt_util.now(self.tz)))
@@ -495,7 +528,7 @@ class Runtime:
     @callback
     def restore(self, key: str) -> bool:
         """Take `key` off the dismissed list: it is a repair again while it holds."""
-        if key not in self.state.dismissed:
+        if key not in self.state.dismissed or self._stopped:
             return False
         self.state = dataclasses.replace(self.state, dismissed=warn_mod.restore(self.state.dismissed, key))
         self.check_repairs()
@@ -533,6 +566,8 @@ class Runtime:
         """Every hour (and at start): apply the station's complete hours since the last one, then the soil
         probes' step (F-221: it learns only when hours were applied, from their rain)."""
         async with self._lock:
+            if self.closed:
+                return
             rows = await self._apply_hours()
             self._probes_step(dt_util.utcnow(), rows)
 
@@ -594,6 +629,8 @@ class Runtime:
     @callback
     def _minute(self, now: dt.datetime) -> None:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
+        if self._stopped:
+            return
         self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
         self._weekly(now)
         alert = self._alert
@@ -613,9 +650,19 @@ class Runtime:
         if n.night is None or n.phase in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
             self.update(state)
             return
-        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
+        snap = self._snapshot(state, now)
         night, actions = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
         self.apply_night(night, actions, state)
+
+    def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
+        """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank
+        is read without it, and someone else's keeps the night waiting (F-213)."""
+        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
+        flows = water.flows(self.settings, state.learned)
+        drawn = sum(water.litres(m, flows.get(z)) or 0.0 for z, m in (
+            (z, run.minutes) for (z, _), run in self._unbooked.items()))
+        return dataclasses.replace(snap, tank_available_l=max(snap.tank_available_l - drawn, 0.0),
+                                   unbooked=any(run.source == "manual" for run in self._unbooked.values()))
 
     @callback
     def _weekly(self, now: dt.datetime) -> None:
@@ -684,6 +731,8 @@ class Runtime:
         try:
             self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(due.start or now, now)
+            if self._stopped:                   # unloaded meanwhile: the next runtime begins it
+                return
             new, _advice = S.begin_night(self.state, self.settings, due.night, due.end, outlook, window=due,
                                          tz=self.tz)
             for z in self.settings.zones:
@@ -817,6 +866,9 @@ class Runtime:
             w = S.now_window(self.state, self.settings, now, self.tz, self.sun)
             self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(now, now)
+            if self._stopped:                                # unloaded meanwhile: said, not silently dropped
+                raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key="sim_no_entry",
+                                             translation_placeholders={"entry": self.entry_id})
             if why := self.force_refused(when):             # the regular night may have begun meanwhile
                 raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
             new = S.begin_forced(self.state, self.settings, w, outlook, force, tz=self.tz)
@@ -882,6 +934,7 @@ class Runtime:
 
         @callback
         def book(_now=None) -> None:
+            self._unbooked.pop((zone, opened), None)
             self._read_meters()
             span = self._spans.pop((zone, opened), None)
             minutes = night_mod.run_minutes(self.inputs.number("last_run_minutes", zone), elapsed)
@@ -891,12 +944,20 @@ class Runtime:
             measured = None if by is None else meter_mod.used(span, self._meters, by)
             night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
             self._keep_meters()
-            self.update(S.book(self.state, self.settings, zone, end, minutes, source, night=night,
-                               measured=measured), now=True)
+            if source == "auto":
+                self.update(S.book(self.state, self.settings, zone, end, minutes, source, night=night,
+                                   measured=measured), now=True)
+            else:
+                state, said = S.book_outside(self.state, self.settings, zone, end, minutes, night=night,
+                                             measured=measured)
+                for a in said:
+                    self.log(a.message)
+                self.update(state, now=True)
             if measured is not None:                    # its flow changed, or its meter is silent (D-63)
                 self.check_repairs()
 
-        async_call_later(self.hass, LAST_RUN_WAIT_S, book)
+        self._unbooked[zone, opened] = Unbooked(source, elapsed, book, async_call_later(
+            self.hass, LAST_RUN_WAIT_S, book))
 
     @callback
     def _read_meters(self, _event: Event | None = None) -> None:
@@ -987,6 +1048,15 @@ class Runtime:
         self._block_max_pending = False
         self._spawn(self.async_refresh_plan())
         return True
+
+
+class Unbooked(NamedTuple):
+    """A run whose valve has closed, booked LAST_RUN_WAIT_S later, or as the entry unloads."""
+
+    source: str                         # 'auto' (ours) or 'manual'
+    minutes: float                      # as the valve reported it
+    book: Callable[[], None]
+    cancel: Callable[[], None]
 
 
 def _force(kind: force_mod.Kind, amount_mm: float | None) -> force_mod.Force:

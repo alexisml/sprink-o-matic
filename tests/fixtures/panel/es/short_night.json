@@ -241,6 +241,7 @@
     "minutes": 0,
     "mm": 0.0,
     "name": "Lawn",
+    "outside": null,
     "says": "su parte de una noche corta era muy chica para contar (0 L)",
     "short_l": 0,
     "start": null
@@ -252,6 +253,7 @@
     "minutes": 70,
     "mm": 8.8,
     "name": "Verge",
+    "outside": null,
     "says": "riega 1800 L (10 mm) (estimado)",
     "short_l": 0,
     "start": "2026-01-11T00:05-03:00"
@@ -510,7 +512,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 5,
+ "version": 6,
  "warnings": [
   {
    "error": false,
@@ -564,6 +566,7 @@
     "end": null,
     "litres": 0,
     "minutes": 0,
+    "outside": null,
     "owed_l": null,
     "says": "su parte de una noche corta era muy chica para contar (299 L)",
     "start": null,
@@ -625,6 +628,7 @@
     "end": "2026-01-13T01:15-03:00",
     "litres": 1750,
     "minutes": 70,
+    "outside": null,
     "owed_l": null,
     "says": "riega 1800 L (10 mm) (estimado)",
     "start": "2026-01-13T00:05-03:00",

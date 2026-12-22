@@ -76,6 +76,7 @@ async def test_rain_measured_in_a_gap_holds_the_next_zone(hass: HomeAssistant, w
     nothing measured. The next zone doesn't open when the gap ends as if the flag were spray: the block ends
     for the rain, and the night waits out the rain's hold."""
     options["entities"] |= {"raining": "binary_sensor.raining", "rain_rate": "sensor.rain_rate"}
+    options["settings"]["supply"] = {"type": "unlimited"}                    # the tank would end the block first
     await world.install(_blocks(options, zone_gap_s=600, soak_min=0))
     rate = {"mmh": "0"}
 

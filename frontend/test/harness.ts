@@ -9,7 +9,7 @@ export const FIXTURES = join(ROOT, "tests", "fixtures", "panel");
 export const ORIGIN = "http://panel.test";
 
 export const SCENES = ["alert", "closing", "dry_run", "ended_early", "forced", "fresh", "no_window", "off",
-                       "over_budget", "paused", "planned", "probes", "read_only", "short_night", "user", "waiting",
+                       "outside", "over_budget", "paused", "planned", "probes", "read_only", "short_night", "user", "waiting",
                        "watering"];
 export const LANGUAGES = ["en", "es"] as const;
 export const PHONE = {width: 375, height: 812};
