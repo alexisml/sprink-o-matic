@@ -46,8 +46,8 @@ def _entry(pct):
 
 
 @pytest.mark.parametrize("now, kept", [
-    (70.0, True), (65.0, True), (60.1, True),
-    (60.0, False), (59.9, False),           # exactly 10 points lower: back
+    (70.0, True), (65.0, True), (61.0, True),
+    (60.9, False), (60.0, False), (59.9, False),     # shown as 60%, 10 points lower: back
     (95.0, True), (99.9, True),             # a rise short of 100% keeps it, at the figure dismissed
     (100.0, False),                         # full: off the list
 ])
@@ -59,7 +59,23 @@ def test_dismissed_at_70_it_comes_back_at_60_and_goes_at_100(now, kept):
 
 def test_the_tank_counts_as_the_window_does():
     d = _entry(70.0)
-    assert C.follow(_at(100.0, tank=60.1), d) == d and C.follow(_at(100.0, tank=60.0), d) is None
+    assert C.follow(_at(100.0, tank=72.0), _entry(None)).pct == 72             # the lower of the two is remembered
+    assert C.follow(_at(100.0, tank=61.0), d) == d and C.follow(_at(100.0, tank=60.0), d) is None
+
+
+@pytest.mark.parametrize("dismissed, now, back", [(69.6, 60.4, False), (69.6, 59.9, True), (70.4, 60.6, True)])
+def test_the_rule_goes_by_the_whole_percents_shown(dismissed, now, back):
+    """Writer's default: 69% to 60% is 9 points, 70% to 60% is 10, whatever the decimals."""
+    assert (C.follow(_at(now), _entry(dismissed)) is None) is back
+
+
+@pytest.mark.parametrize("pct, shown", [(99.6, "99%"), (99.999, "99%"), (100.0, "100%"), (69.99, "69%"), (70.0, "70%")])
+def test_a_shown_figure_is_rounded_down(pct, shown):
+    c = _at(pct, tank=pct)
+    assert (C.warn(c).params["window_pct"], C.warn(c).params["tank_pct"]) == (shown, shown)
+    assert bool(c.causes) is (shown != "100%")
+    if c.causes:
+        assert C.say(c).count(shown) == 2
 
 
 def test_an_entry_without_a_figure_takes_the_coverage_found():

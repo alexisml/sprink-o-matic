@@ -183,16 +183,16 @@ async def test_a_dismissed_coverage_warning_comes_back_10_points_lower(hass: Hom
     covers(65.0)
     assert await hass.config_entries.async_reload(world.entry.entry_id)
     await hass.async_block_till_done()
-    covers(60.1)
+    covers(61.0)
     d = world.rt.state.dismissed["coverage_short"]
-    assert await listed() == ([], ["coverage_short"]) and d.pct == 70.0 and d.warn.params["window_pct"] == "60%"
+    assert await listed() == ([], ["coverage_short"]) and d.pct == 70.0 and d.warn.params["window_pct"] == "61%"
     covers(60.0)
     assert ours(hass, "coverage_short")[issue_id]["window_pct"] == "60%"
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id).dismissed_version is None
     assert await listed() == (["coverage_short"], [])
     assert world.rt.dismiss("coverage_short")
     assert world.rt.state.dismissed["coverage_short"].pct == 60.0
-    covers(50.1)
+    covers(51.0)
     assert await listed() == ([], ["coverage_short"])
     covers(50.0)
     assert await listed() == (["coverage_short"], [])
@@ -252,8 +252,7 @@ async def test_saving_past_the_warning_remembers_the_new_figure(hass: HomeAssist
     assert world.rt.dismiss("coverage_short")
     covers(62.0)
     world.rt.accept_coverage(world.rt.settings)
-    covers(62.0)
-    assert world.rt.state.dismissed["coverage_short"].pct == 62.0
+    assert world.rt.state.dismissed["coverage_short"].pct == 62.0          # at once, not at the next check
     covers(55.0)
     assert ours(hass, "coverage_short") == {}
     covers(52.0)
