@@ -201,3 +201,16 @@ async def test_the_waits_form_during_the_wait_leaves_the_run_maximum_to_the_upda
     assert "block_max_min" not in entry.options["settings"]["waits"] and entry.minor_version == 1
     await _settle_later(hass, freezer)
     assert entry.options["settings"]["waits"]["block_max_min"] == 19
+
+
+async def test_the_alert_from_a_limit_read_late_is_shown_by_the_next_minute(hass: HomeAssistant, world, options):
+    """The limit comes after our set-up and changes nothing in the saved state; the Alert sensor follows."""
+    await world.install(options)
+    world.rt.state = dataclasses.replace(world.rt.state, rain_gaps=(), filled_hours=())      # no other alert first
+    await world.restart(late={"number.limit": "unavailable"})
+    await world.minutes(2)
+    assert hass.states.get("binary_sensor.sprink_o_matic_alert").state == "off"
+    hass.states.async_set("number.limit", "10")
+    await world.minutes(1)
+    assert "block_max_min" in hass.states.get("binary_sensor.sprink_o_matic_alert").attributes["text"]
+    assert [e["key"] for e in world.events if e["type"] == "alert_on"] == ["alert.controller_limit"]

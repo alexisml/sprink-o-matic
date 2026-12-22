@@ -302,3 +302,50 @@ async def test_raining_now_still_waits_in_a_zone_its_probe_carries(hass: HomeAss
     ({"unit_of_measurement": "in", "state_class": "total_increasing"}, None), ({"unit_of_measurement": "m"}, None)])
 def test_a_rain_total_is_no_probe(attributes, of):
     assert probe_kind(attributes) is of
+
+
+@pytest.mark.parametrize("at_set_up", ["unavailable", "unknown", None])
+@pytest.mark.parametrize(("points", "shown"), [({}, "used"), ({"soaked_pct": None, "dry_pct": None}, "learning")])
+async def test_a_probe_back_after_a_restart_is_shown_at_once(hass: HomeAssistant, world: World, options, points,
+                                                             shown, at_set_up):
+    """The probe's integration loads after ours: its value, the same as before, comes after our set-up and
+    doesn't change again. A probe still learning changes nothing in the saved state, and is shown all the same."""
+    with_probe(world, options, trust=100, reading=31.0)
+    options["settings"]["zones"][0] |= points
+    await world.install(options)
+    await world.minutes(2)
+    said = lambda: (lambda p: (p["status"], p["reading"], p["age_min"]))(world.attrs(DEFICIT)["probes"][0])  # noqa: E731
+    assert said() == (shown, 31.0, 0.0)
+    await world.restart(late={PROBE: at_set_up})
+    assert said() == ("no_reading", None, None)
+    hass.states.async_set(PROBE, "31.0", {"unit_of_measurement": "%"})
+    await hass.async_block_till_done()
+    assert said() == (shown, 31.0, 0.0)
+
+
+async def test_the_night_after_such_a_restart_goes_by_the_probe(hass: HomeAssistant, world: World, options):
+    """The night reads the probe itself, not what the sensor shows: with no rain figures, the zone its probe
+    carries waters though the value never changed after the restart."""
+    with_probe(world, options, trust=80, reading=20.0)                # dry: 10 mm
+    without_rain(world)
+    await world.install(options)
+    await world.restart(late={PROBE: "unavailable"})
+    hass.states.async_set(PROBE, "20.0", {"unit_of_measurement": "%"})
+    await world.until(dt.time(1, 0))
+    assert world.rt.state.night.verdicts == {"lawn": "water", "verge": "rain_unknown"}
+
+
+@pytest.mark.parametrize("rain, verdict", [(True, "water"), (False, "rain_unknown")])
+async def test_a_night_begun_before_the_probe_is_back_goes_without_it(hass: HomeAssistant, world: World, options,
+                                                                      rain, verdict):
+    """Restarted inside the window, the night begins at the first minute, by the balance alone: a dry balance
+    waters though the probe would say soaked; with no rain figures either, the zone is held."""
+    with_probe(world, options, trust=100, reading=40.0)               # soaked
+    if not rain:
+        without_rain(world)
+    await world.install(options)
+    await world.restart(late={PROBE: "unavailable"})
+    await world.until(dt.time(1, 0))
+    hass.states.async_set(PROBE, "40.0", {"unit_of_measurement": "%"})
+    await world.minutes(5)
+    assert world.rt.state.night.verdicts["lawn"] == verdict
