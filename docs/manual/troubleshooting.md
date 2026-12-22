@@ -17,8 +17,7 @@ The reason is shown above the editor:
 | `Zone: unknown settings ['…']` (or `Budget:`, `Tank:` …) | A misspelt or unknown setting name in that section. |
 | `missing 1 required positional argument: '…'` | A required setting is missing. |
 | `waits.soak_min: … is not between 0 and 120 minutes` | Out of range. The same for `soak_factor` (0–10). |
-| `supply_meter: … is not mains, pump or null` | In 2026.12.3 leave `supply_meter` empty; later it is the [meter's place](setup.md#supply_meter). |
-| `<zone>: a flow estimate is only for a zone no meter covers` | Only up to 2026.12.3: a zone has both `estimate_lpm` and `meter: true` (or `supply_meter` is set). Remove the meter. |
+| `supply_meter: … is not mains, pump or null` | It is the [meter's place](setup.md#supply_meter), needed only with a tank: leave it empty otherwise. |
 
 ### It was set up, but fails to start
 
@@ -32,7 +31,7 @@ The balance reads the recorder's **hourly statistics**. Open **Developer tools �
 
 ### No rain data
 
-"No rain data", in the alert or as a verdict, means more than 2 of the last 24 hours had no rain figure, so nothing waters automatically ([F-008](../features/watering.md#f-008-rain-totals-unknown)). **Not in 2026.12.3 yet:** a zone whose soil probes alone say it is due still waters ([Soil probes](setup.md#soil-probes)). Check that:
+"No rain data", in the alert or as a verdict, means more than 2 of the last 24 hours had no rain figure, so nothing waters automatically ([F-008](../features/watering.md#f-008-rain-totals-unknown)). A zone whose soil probes alone say it is due still waters ([Soil probes](setup.md#soil-probes)). Check that:
 
 - a **Rain today** or **Rain rate** sensor is set in the Inputs step (or, without one, a **Weather forecast** whose service answers; see [Rain from the forecast](setup.md#rain-from-the-forecast));
 - it has statistics (a daily total needs state class `total_increasing` or `total`, a rate needs `measurement`);
@@ -70,13 +69,13 @@ A night kept from an earlier version may still show a wait "controller limit unk
 ### The night waits "tank refilling" all night
 
 - The tank was **never marked full**: press **Tank full**, or set `tank.float_band_l` and `tank.fill_lpm` so the refill is assumed.
-- **Not in 2026.12.3 yet:** with a supply meter before the tank, a zone's estimate or a `house_lph` that is too high can leave the count stuck at the reserve ([When the tank's count is stuck](setup.md#when-the-tanks-count-is-stuck)). Look whether the tank fills. If it is full, correct it and press **Tank full**, both.
+- With a supply meter before the tank, a zone's estimate or a `house_lph` that is too high can leave the count stuck at the reserve ([When the tank's count is stuck](setup.md#when-the-tanks-count-is-stuck)). Look whether the tank fills. If it is full, correct it and press **Tank full**, both.
 - The tank's **reserve** is close to its capacity, so little is left for watering.
 - `tank.house_lph` is high: the house's assumed use grows every hour since the tank was last full.
 
 ### "No flow known"
 
-The zone has no `estimate_lpm`, or it has `meter: true`, or `supply_meter` is set. Up to 2026.12.3 only `estimate_lpm` gives a flow. **Not in 2026.12.3 yet:** it has no `estimate_lpm`; a [meter](setup.md#water-meters) doesn't replace it. Set the estimate.
+The zone has no `estimate_lpm`; a [meter](setup.md#water-meters) doesn't replace it. Set the estimate.
 
 ### "Another watering running"
 
@@ -100,7 +99,7 @@ Home Assistant limits a state to 255 characters. The whole plan is in the sensor
 
 ### Everything says "(estimated)"
 
-Every flow is an estimate (`estimate_lpm`), so every litre, millimetre and cost derived from it is flagged. **Not in 2026.12.3 yet:** a [water meter](setup.md#water-meters) makes them measured. They stay flagged while the meter says less than the estimate allows.
+Every flow is an estimate (`estimate_lpm`), so every litre, millimetre and cost derived from it is flagged. A [water meter](setup.md#water-meters) makes them measured. They stay flagged while the meter says less than the estimate allows.
 
 ### The logbook is in Spanish and the log in English
 

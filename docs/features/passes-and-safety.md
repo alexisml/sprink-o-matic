@@ -79,7 +79,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - A pass uses only what the tank holds above its reserve (and above the house's assumed use since it was last full).
   - When the tank is refilling, then it waits until the whole block fits (F-204).
   - When no refill is coming, then it takes what is there, if that is at least a minimum pass.
-- **Status:** Shipped ≤ 0.3.0. Up to 2026.12.3 there is always a tank; the choice of an unlimited supply (F-227) is merged, not in 2026.12.3 yet.
+- **Status:** Shipped ≤ 0.3.0. Up to 2026.12.3 there is always a tank; the choice of an unlimited supply (F-227) came with 2026.12.4.
 - **Settings:** `supply.type` unlimited (F-227); `tank.capacity_l` (no default; required with a tank), `tank.reserve_l` 0, `tank.house_on_tank` true, `tank.house_lph` 0
 - **Shows in:** trace `tank`; message `wait.tank`; phase `refilling`
 - **Tests:**
@@ -267,7 +267,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want exactly one piece of code able to open a valve, and one able to send a message, and both shut unless Live.
 - **Rules:**
   - Only the actuator may move a valve, and only the notifier may send.
-  - Both refuse unless the mode is Live. Two exceptions: closing a valve we opened passes in every mode (F-210), and the weekly reminder of warnings not dismissed (D-62, not in 2026.12.3 yet) is sent in any mode but Off.
+  - Both refuse unless the mode is Live. Two exceptions: closing a valve we opened passes in every mode (F-210), and the weekly reminder of warnings not dismissed (D-62) is sent in any mode but Off.
   - The only outside service the integration calls is the weather forecast.
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none (`const.AVAILABLE_MODES`)

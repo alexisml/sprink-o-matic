@@ -35,7 +35,7 @@ The hourly balance reads the recorder's **hourly statistics**, not the live stat
 - **Optionally, a run-time number per zone** (the controller's own run time for that zone, in minutes). Recommended for Live: the controller's own timer then closes the valve ([In Live](controller.md#in-live)).
 - Optional: a "controller online" binary sensor, a "valve stuck" binary sensor, "daily limit reached" binary sensors, and a "last run minutes" sensor per zone.
 
-**A flow figure for each zone.** A zone waters only with an *estimated* flow (`estimate_lpm`, litres per minute) in its settings. Water meters aren't used, so a zone that relies on a meter never waters ([F-021](../features/watering.md#f-021-flow-sources)). **Not in 2026.12.3 yet:** [a meter](setup.md#water-meters) measures it, and the estimate is where it starts and what keeps the meter in bounds. A bucket and a stopwatch at the end of a hose, or the controller's own flow figure, is enough to start.
+**A flow figure for each zone.** A zone waters only with an *estimated* flow (`estimate_lpm`, litres per minute) in its settings. Without one it isn't watered, even with a meter ([F-021](../features/watering.md#f-021-flow-sources)): [a meter](setup.md#water-meters) then measures the flow, and the estimate is where it starts and what keeps the meter in bounds. A bucket and a stopwatch at the end of a hose, or the controller's own flow figure, is enough to start.
 
 ## Install through HACS
 
@@ -62,7 +62,7 @@ HACS shows an update when a new release is out. Before updating, read the releas
 1. In HACS, open Sprink-O-Matic and select **Update** (or **Redownload**, to pick a version).
 2. Restart Home Assistant.
 
-> **Warning, if you water from a tank (not in 2026.12.3 yet: it applies to the next release).** Settings saved by 2026.12.3 or earlier don't say what the water supply is, and the next release then takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
+> **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and 2026.12.4 then takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
 Your settings, the mode and everything it has learned are kept. A setting that is new in the update gets its default; the options flow shows it so you can change it ([F-099](../features/modes-and-reporting.md#f-099-setup-and-options-in-the-ui)).
 
@@ -70,9 +70,9 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 | Going back to | It refuses, or loses |
 |---|---|
-| 2026.12.3 | **From a release after it:** `supply` and `notices`; and a tank left out, as 2026.12.3 needs `tank.capacity_l`; `meter_factor`, and the water meters picked with the inputs. **A flow learned from a meter can't be read by 2026.12.3 at all:** it fails to load with `could not convert string to float: 'runs'`. Before going back, take every water meter out of the inputs and save: that forgets the flows learned. |
-| 2026.12.2 | `budget.spread`, `budget.notify_gone`, `night` (whose `max_l` is filled in once by itself), and a zone's `weight` and `max_night_l`. |
-| 2026.12.1 | The same. It has no Live either: an install in Live starts in Off ("mode live is not in this build; back to off"). The safety message's action and the zones' run-time numbers are kept but not used, and dropped when the options are saved. |
+| 2026.12.3 | `supply`, `notices`, `meter_factor` and a zone's `balance_negative_dry`; `supply_meter`, when a zone has an `estimate_lpm`; and a tank left out, as 2026.12.3 always needs `tank.capacity_l`. It doesn't read the water meters, a tank's sensors or a water balance picked as a soil probe, and forgets which warnings were dismissed. **A flow learned from a meter can't be read by 2026.12.3 at all:** it fails to load with `could not convert string to float: 'runs'`. Before going back, take every water meter out of the inputs and save: that forgets the flows learned. |
+| 2026.12.2 | All of the above, and `budget.spread`, `budget.notify_gone`, `night` (whose `max_l` is filled in once by itself), and a zone's `weight` and `max_night_l`. |
+| 2026.12.1 | All of the above. It has no Live either: an install in Live starts in Off ("mode live is not in this build; back to off"). The safety message's action and the zones' run-time numbers are kept but not used, and dropped when the options are saved. |
 | 2026.12.0 | All of the above, and `waits.block_max_min` (which the update sets once by itself), `rest_nights` (general or a zone's), `rain_min_mmh`, `zone_gap_s`, `probes`, a zone's `soaked_pct`, `dry_pct` and `trust`, a site left empty, and any window but the simplest. |
 
 More about 2026.12.0:

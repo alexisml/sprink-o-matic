@@ -1,12 +1,12 @@
 # Sprink-O-Matic architecture
 
-As built on `main`. What isn't in the latest release says **not in 2026.12.3 yet**. Feature ids (`F-nnn`) refer to [FEATURES.md](FEATURES.md); the reasons behind each choice are in [DESIGN.md](DESIGN.md).
+As built on `main`. What isn't in the latest release says **not in 2026.12.4 yet**. Feature ids (`F-nnn`) refer to [FEATURES.md](FEATURES.md); the reasons behind each choice are in [DESIGN.md](DESIGN.md).
 
 ## In one paragraph
 
 A Home Assistant custom integration that decides, once a night, whether and how much to water each zone. It then runs that night minute by minute: in Dry run on paper, in Live through the valves.
 
-All rules live in a **pure core** (`core/`, plain Python, no Home Assistant, no I/O) that is tested on its own. A **thin HA layer** reads entities and the recorder, calls the core, stores its state and shows it as entities. Two files are the only ways out to the world: `actuator.py` (valves) and `notifier.py` (messages). Both are shut unless the mode is Live, with two exceptions: closing a valve of ours passes in every mode, and the weekly reminder (D-62, not in 2026.12.3 yet) in every mode but Off.
+All rules live in a **pure core** (`core/`, plain Python, no Home Assistant, no I/O) that is tested on its own. A **thin HA layer** reads entities and the recorder, calls the core, stores its state and shows it as entities. Two files are the only ways out to the world: `actuator.py` (valves) and `notifier.py` (messages). Both are shut unless the mode is Live, with two exceptions: closing a valve of ours passes in every mode, and the weekly reminder (D-62) in every mode but Off.
 
 ## Components
 
@@ -61,9 +61,9 @@ flowchart LR
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
 | `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering, to the watered zone alone (overspray removed, D-60). |
-| `water.py` | A zone's flow (the median of its measured runs, bounded by its estimate; else the estimate), what a run is credited, the outliers, and the meters' warnings (F-214, not in 2026.12.3 yet). |
-| `meter.py` | A water meter's counter, fed by a running total or a flow, through resets, gaps and impossible readings; what a run used between two readings; which meter measures a zone, and which fills the tank (F-214, not in 2026.12.3 yet). |
-| `tank.py` | The tank, only with one (F-227): bookings, the house's draw, the reserve, the assumed float refill, refill cycles; its count from a level sensor, a fill flow sensor or a fixed rate (not in 2026.12.3 yet). |
+| `water.py` | A zone's flow (the median of its measured runs, bounded by its estimate; else the estimate), what a run is credited, the outliers, and the meters' warnings (F-214). |
+| `meter.py` | A water meter's counter, fed by a running total or a flow, through resets, gaps and impossible readings; what a run used between two readings; which meter measures a zone, and which fills the tank (F-214). |
+| `tank.py` | The tank, only with one (F-227): bookings, the house's draw, the reserve, the assumed float refill, refill cycles; its count from a level sensor, a fill flow sensor or a fixed rate. |
 | `tariff.py` | The water bill: what irrigation adds, what more water would add (`added`, for plans, verdicts and bookings alike), and how much it can still afford. |
 | `budget.py` | The ledger of runs, the billing month, ceilings, the one pool, pacing (care) and the "extreme" counter. |
 | `limit.py` | Tonight's limit (F-200): the even night, the catch-up room, the absolute maximum. |
@@ -72,9 +72,9 @@ flowchart LR
 | `dryness.py` | Soil probes (F-221): which readings count, the two points and learning them, the blend with the balance. |
 | `events.py` | The events on the bus and what goes in the safety message (F-212). |
 | `guard.py` | A valve of ours until it is seen closed: when to switch it off again, and when it stops being ours (F-052). |
-| `coverage.py` | Whether the window and the tank can water an average day of the hottest month (D-61; not in 2026.12.3 yet). |
-| `uneven.py` | The advice on a zone's weight after uneven short nights (F-067; not in 2026.12.3 yet). |
-| `warn.py` | The warnings that hold now, the dismissed ones, and the weekly reminder's moment (D-62; not in 2026.12.3 yet). |
+| `coverage.py` | Whether the window and the tank can water an average day of the hottest month (D-61). |
+| `uneven.py` | The advice on a zone's weight after uneven short nights (F-067). |
+| `warn.py` | The warnings that hold now, the dismissed ones, and the weekly reminder's moment (D-62). |
 | `units.py` | Units of the readings, converted to the core's. |
 | `gone.py` | The month's money gone (F-230): checked at a window's start, at most twice a billing month; its event's data and words. |
 | `planner.py` | Tonight's verdict per zone: every check evaluated in order, the first stop decides. Also the night-level trace inputs. |
@@ -99,11 +99,11 @@ flowchart LR
 | `runtime.py` | Owns the `State`. Runs the timers, calls the core, saves the state, fires the update signal and writes the logbook. Holds no rules of its own. |
 | `inputs.py` | Reads entities by their input-table key, treating one past its age limit as unavailable, into the night's `Snapshot` (including a 10-minute wind mean and which set controller inputs say it can't be reached) and calls `weather.get_forecasts`. That is its only service call. |
 | `history.py` | The recorder read of the station's hourly statistics (`values`), shared by the runtime and the simulator; the rows come from `core/hourly.py`. |
-| `panel.py` | The panel: the sidebar page for every user, only when its built file (`panel/panel.js`, made by the release workflow) is there; the websocket commands `sprink_o_matic/subscribe` (the everyday view, pushed when its content changes, and through a reload or a removal), `sprink_o_matic/words` (the page's own words) and `sprink_o_matic/force_figures` (Force full with an amount) for every user, `sprink_o_matic/debug` and `sprink_o_matic/ledger` (asked for, never pushed) for administrators; and, not in 2026.12.3 yet, `sprink_o_matic/dismiss` and `sprink_o_matic/restore` for the warnings, administrators too. Each answers in the asking user's language. |
+| `panel.py` | The panel: the sidebar page for every user, only when its built file (`panel/panel.js`, made by the release workflow) is there; the websocket commands `sprink_o_matic/subscribe` (the everyday view, pushed when its content changes, and through a reload or a removal), `sprink_o_matic/words` (the page's own words) and `sprink_o_matic/force_figures` (Force full with an amount) for every user, `sprink_o_matic/debug` and `sprink_o_matic/ledger` (asked for, never pushed) for administrators; and `sprink_o_matic/dismiss` and `sprink_o_matic/restore` for the warnings, administrators too. Each answers in the asking user's language. |
 | `words.py` | The words in a language: the message tables and, for the panel, the translations' names and errors under their own path. |
 | `actuator.py` | The only code that may move a valve (F-210): sets the zone's run-time number, switches its valve on and off. Opening is refused unless the mode is Live; closing a valve of ours passes in every mode. |
 | `actions.py` | Registers the integration's actions: one that acts refuses a read-only user; one that only answers is for every user. The simulator's is for administrators (`simulate.py`). |
-| `notifier.py` | The only code that may send: the safety message, in Live only (F-212), and the weekly reminder, in every mode but Off (D-62, not in 2026.12.3 yet). |
+| `notifier.py` | The only code that may send: the safety message, in Live only (F-212), and the weekly reminder, in every mode but Off (D-62). |
 | `config_flow.py` | Setup and options: a form per part made from `core/fields.py` and `core/input_table.py`, or the settings as one YAML object; prefilled from an optional defaults file if present. |
 | `sensor.py`, `select.py`, `switch.py`, `button.py`, `binary_sensor.py`, `entity.py` | The entities: one spec table each, English ids, translated names. |
 | `simulate.py` | The simulator in Home Assistant (F-217): the admin-only `sprink_o_matic.simulate` action and websocket commands, a copy of the state and options, the run in the executor with a stop flag (unload, Home Assistant stopping, a 30-second deadline), the report in its own store. Imports neither the runtime nor the actuator nor the notifier (a test checks it). |
@@ -251,7 +251,7 @@ The engine is the same in both modes; only these differ:
 - **No HA imports or I/O in `core/`.** A source test enforces it.
 - **No service calls** except the forecast read, the actuator and the notifier. A source test enforces it.
 - **No house values in code.** Tariff, places, zone sizes, entity ids and money come from options or an optional defaults file.
-- **No automatic pausing of zones.** Advice only (F-067, not in 2026.12.3 yet).
+- **No automatic pausing of zones.** Advice only (F-067).
 - **No forced Off after a restart.** The mode stays; the controller's own limits are the safety net.
 - **No cloud, no external API** besides HA's own weather entity.
 - **No `configuration.yaml`.** Everything goes through the config entry; its YAML editor is one form of it.

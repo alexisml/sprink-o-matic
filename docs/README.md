@@ -9,7 +9,7 @@
 | [DESIGN.md](DESIGN.md) | Decisions (`D-nn`) with the options weighed and rejected, open questions (`Q-nn`), code-vs-doc disagreements (`X-nn`), and a dated changelog. | You wonder why something is the way it is, or want to propose a change. |
 | [DECISIONS.md](DECISIONS.md) | The night as yes/no trees, each box tagged with its trace check and feature id. | You want to follow one night by hand, or read a trace. |
 
-These docs describe `main`. What is on `main` but not in the latest release is marked **not in 2026.12.3 yet**, and [FEATURES.md](FEATURES.md) says which release has each feature. Install and configuration are in the [main README](../README.md).
+These docs describe `main`. What is on `main` but not in the latest release is marked **not in 2026.12.4 yet**, and [FEATURES.md](FEATURES.md) says which release has each feature. Install and configuration are in the [main README](../README.md).
 
 ## Keeping them current
 

@@ -54,7 +54,7 @@ In the integration's options, **Inputs** step: **Safety message: notify action**
 - **Only in Live.** In Off and Dry run it isn't sent, whatever is set. A dry-run night never sends anything, even when its end comes from switching to Live. Leaving Live during a night stops that night first, while still in Live, so its stop is sent.
 - **The action must be a notify action** (`notify.…`) **or a script** (`script.…`); the form refuses anything else.
 - **Nothing set, nothing sent.**
-- **Not in 2026.12.3 yet:** the same action also gets the weekly reminder of warnings you haven't dismissed, in every mode but Off ([Repairs](messages.md#repairs)).
+- The same action also gets the weekly reminder of warnings you haven't dismissed, in every mode but Off ([Repairs](messages.md#repairs)).
 - **Sent for exactly three things:**
   - back in Live after a restart (once);
   - a night stopped for anything but a normal end: a fault, the controller unreachable, a valve that didn't open or didn't report closed, another valve opening, a cut by hand, a mode change;

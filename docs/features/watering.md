@@ -124,8 +124,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When more than 2 of the last 24 hours have no rain figure, then rain counts as unknown, no zone waters, and an alert shows.
   - When it is an extreme dry spell (F-066) and the zone is the one being watched, then it waters anyway.
 - **Since 2026.12.1 (D-42):** with the forecast as the rain source (F-223), an hour whose forecast couldn't be read is a gap, counted the same way. Hours before the forecast record began aren't counted (Q-93, accepted as built, D-60).
-- **With soil probes (D-60, Q-90; not in 2026.12.3 yet):** when a zone has usable probes of either kind, at any trust above 0, and they alone say it is due, then missing rain figures don't block its watering (F-221); when they say it isn't due, it waits, in a long dry spell too. The other zones are held as before, and the alert names them. The missed hours count as no rain in our balance's part, which only sets the amount: at most (1 − trust) × the rain missed too much, if the probes are right, within the maximum dose. Another integration's water balance on the same gauge misses the same rain, so it isn't right then. The trace says when this applies.
-- **Status:** Shipped ≤ 0.3.0; forecast gaps 2026.12.1; with probes, missing rain doesn't block watering (D-60), not in 2026.12.3 yet
+- **With soil probes (D-60, Q-90; since 2026.12.4):** when a zone has usable probes of either kind, at any trust above 0, and they alone say it is due, then missing rain figures don't block its watering (F-221); when they say it isn't due, it waits, in a long dry spell too. The other zones are held as before, and the alert names them. The missed hours count as no rain in our balance's part, which only sets the amount: at most (1 − trust) × the rain missed too much, if the probes are right, within the maximum dose. Another integration's water balance on the same gauge misses the same rain, so it isn't right then. The trace says when this applies.
+- **Status:** Shipped ≤ 0.3.0; forecast gaps 2026.12.1; with probes, missing rain doesn't block watering (D-60) 2026.12.4
 - **Settings:** none (threshold 2 hours in code)
 - **Shows in:** trace `rain_known`; message `why.rain_unknown`; alert `alert.rain_unknown` (with probes `alert.rain_unknown_some`, `alert.rain_unknown_probes`)
 - **Tests:**
@@ -182,7 +182,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When a zone has no estimate, then it has no flow, whatever a meter says (F-214): it is not watered and says why.
 - **Status:**
   - Estimates: Shipped ≤ 0.3.0.
-  - Meters: Merged, not in 2026.12.3 yet (F-214, D-63).
+  - Meters: Shipped 2026.12.4 (F-214, D-63).
 - **Settings:** per zone `estimate_lpm` none; inputs `supply_total`, `supply_flow`, per zone `meter_total`, `meter_flow`; `supply_meter` none ("mains" or "pump")
 - **Shows in:** trace `flow`; messages `why.no_flow`, `night.drop_no_flow`
 - **Tests:**
@@ -216,7 +216,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want every watering counted, whether it was mine, the controller's own program, or a dry run.
 - **Rules:**
   - When a zone's valve closes, then the run is booked from the controller's "last run minutes", or from the time it was open if that figure is missing or more than 2 minutes off.
-  - When a meter measured the run, then its litres are the meter's (F-214; not in 2026.12.3 yet); else the zone's flow × the minutes.
+  - When a meter measured the run, then its litres are the meter's (F-214); else the zone's flow × the minutes.
   - A real run lowers the deficit, adds to the zone's water and the month's money, and draws on the tank.
   - A dry-run pass is written to the ledger only. It changes no money, no deficit, and only the dry run's own tank (F-072).
 - **Status:** Shipped ≤ 0.3.0

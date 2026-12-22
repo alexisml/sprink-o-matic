@@ -101,4 +101,4 @@ When a zone's part of a short night would be less than its minimum dose, it gets
 ## Where to see it
 
 - **The debug trace:** its `allot` step has the level of the night and, for each zone, the litres, minutes and mm it gets, what it is left with and what bound it; a zone on a short night also has a `part` step ([The debug trace](trace.md)).
-- **Not in 2026.12.3 yet, the panel:** the zones' weights and the last short night, on its first page ([The panel](panel.md)). A repair suggests a higher weight when short nights keep leaving a zone drier than the others ([Repairs](messages.md#repairs)).
+- **The panel:** the zones' weights and the last short night, on its first page ([The panel](panel.md)). A repair suggests a higher weight when short nights keep leaving a zone drier than the others ([Repairs](messages.md#repairs)).
