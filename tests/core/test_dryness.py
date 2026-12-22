@@ -258,7 +258,7 @@ def test_tonight_decides_on_the_dryness_used_and_the_trace_shows_the_blend():
     st = calibrated_state(s, model=2.0, probe=22)                # the balance says 2 mm, the probe 9 (due)
     t = S.tonight(st, s, dt.date(2026, 3, 2), S.Outlook())
     assert t.deficits["lawn"] == pytest.approx(9.0) and t.deficits["verge"] == 2.0
-    verdicts, _, _ = S.planner.decide(s, t, st.memory)
+    verdicts, _ = S.planner.decide(s, t, st.memory)
     steps = {x.check: x for x in verdicts["lawn"].trace}
     assert "dryness" in steps and "balance 2 mm" in steps["dryness"].text and "probes 9 mm" in steps["dryness"].text
     assert steps["dryness"].inputs["used_mm"] == pytest.approx(9.0)

@@ -6,12 +6,10 @@ Words come from messages.py's tables; numbers are formatted there too.
 from __future__ import annotations
 
 import datetime as dt
-import math
 
-from .budget import Money
 from .dryness import Dryness
-from .messages import Join, Message, mm, money, suffix_estimated
-from .model import Care, Mode, Settings, per_m2
+from .messages import Join, Message, money, suffix_estimated
+from .model import Mode, Settings, per_m2
 from .night import NightState, NightWindow, Summary
 from .planner import Verdict, Why
 from .state import Plan
@@ -125,27 +123,6 @@ def plan(settings: Settings, p: Plan, *, off: bool) -> Message:
                                  "forced": Message("plan.forced") if s.force else "",
                                  "zones": Join(tuple(parts), "joiner"),
                                  "cost": Message("plan.cost", {"cost": money(p.cost)}) if p.cost > 0.5 else ""})
-
-
-def budget(settings: Settings, m: Money, vs: dict[str, Verdict], care: Care) -> list[Message]:
-    """The budget block, one sentence a line."""
-    lines = [Message("budget.head", {"month": Message(f"month.{m.start.month}"), "spent": money(m.spent),
-                                     "ceiling": money(m.ceiling), "estimated": suffix_estimated(m.estimated)})]
-    for z in settings.zones:
-        v = vs.get(z.key)
-        if not v or not v.pace:
-            continue
-        p = v.pace
-        if math.isinf(p.affordable):
-            lines.append(Message("budget.yolo", {"zone": z.name}))
-            continue
-        change = (Message("budget.spaced", {"threshold": mm(p.threshold), "due": mm(z.due_mm)}) if p.stretched
-                  else Message("budget.unchanged"))
-        lines.append(Message("budget.zone", {"zone": z.name, "affordable": f"{p.affordable:.0f}",
-                                             "asked": p.asked, "change": change}))
-    lines.append(Message("budget.tail", {"care": Message(f"care.{care}"), "spent_12": money(m.spent_12),
-                                         "year": money(settings.budget.year)}))
-    return lines
 
 
 def after_restart(mode: Mode) -> Message | None:

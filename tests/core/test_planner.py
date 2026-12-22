@@ -19,24 +19,24 @@ def tonight(settings, deficits, *, care=Care.NORMAL, used=None, **kw):
 
 
 def decide(settings, deficits, memory=None, **kw):
-    v, mem, advice = planner.decide(settings, tonight(settings, deficits, **kw), memory or {})
-    return v, mem, advice
+    v, mem = planner.decide(settings, tonight(settings, deficits, **kw), memory or {})
+    return v, mem
 
 
 def test_due_zone_waters_a_dose_that_follows_the_deficit(settings):
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 5.0})
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 5.0})
     assert v["lawn"].why is Why.WATER and v["lawn"].litres == 9 * 300
     assert v["verge"].why is Why.NOT_DUE
     assert render(report.verdicts(settings, v)) == "Lawn: water 2700 L (9 mm) · Verge: not needed (5 of 7 mm)"
 
 
 def test_dose_is_clamped(settings):
-    v, _, _ = decide(settings, {"lawn": 22.0, "verge": 10.0}, care=Care.YOLO)
+    v, _ = decide(settings, {"lawn": 22.0, "verge": 10.0}, care=Care.YOLO)
     assert v["lawn"].dose_mm == 10 and v["verge"].dose_mm == 10
 
 
 def test_unknown_flow_never_waters_and_says_why(settings):
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows={"lawn": None, "verge": None})
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows={"lawn": None, "verge": None})
     assert v["lawn"].why is Why.NO_FLOW and not v["lawn"].owes
     assert render(report.verdict(settings, v["lawn"])) == (
         "Lawn: no flow known: give the zone an estimated flow (would need 2700 L)")
@@ -52,41 +52,41 @@ def test_unknown_flow_never_waters_and_says_why(settings):
 ])
 def test_skips(settings, kw, why):
     s = settings.with_zone("lawn", wet_mark=50)
-    v, _, _ = decide(s, {"lawn": 9.0, "verge": 0.0}, **kw)
+    v, _ = decide(s, {"lawn": 9.0, "verge": 0.0}, **kw)
     assert v["lawn"].why is why
 
 
 def test_no_deficit_yet(settings):
-    v, _, _ = decide(settings, {"lawn": None, "verge": 0.0})
+    v, _ = decide(settings, {"lawn": None, "verge": 0.0})
     assert render(report.verdict(settings, v["lawn"])) == "Lawn: no deficit calculated yet"
 
 
 def test_rain_unknown_is_overridden_in_extreme(settings):
-    v, _, _ = decide(settings, {"lawn": 16.0, "verge": 0.0}, rain_known=False, extreme=True)
+    v, _ = decide(settings, {"lawn": 16.0, "verge": 0.0}, rain_known=False, extreme=True)
     assert v["lawn"].why is Why.WATER
 
 
 def test_never_two_nights_running(settings):
     mem = {"lawn": ZoneMemory(last_watered=NIGHT - dt.timedelta(days=1))}
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, mem)
+    v, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, mem)
     assert v["lawn"].why is Why.WATERED_LAST_NIGHT
 
 
 def test_forecast_hold_has_limits(settings):
     d = {"lawn": 9.0, "verge": 0.0}
-    v, mem, _ = decide(settings, d, forecast_rain_mm=6)
+    v, mem = decide(settings, d, forecast_rain_mm=6)
     assert v["lawn"].why is Why.RAIN_FORECAST and mem["lawn"].forecast_holds == 1
-    v, mem, _ = decide(settings, d, mem, forecast_rain_mm=6)
+    v, mem = decide(settings, d, mem, forecast_rain_mm=6)
     assert mem["lawn"].forecast_holds == 2
-    v, mem, _ = decide(settings, d, mem, forecast_rain_mm=6)
+    v, mem = decide(settings, d, mem, forecast_rain_mm=6)
     assert v["lawn"].why is Why.WATER and mem["lawn"].forecast_holds == 0   # third night: waters
-    v, _, _ = decide(settings, {"lawn": 14.0, "verge": 0.0}, forecast_rain_mm=6)
+    v, _ = decide(settings, {"lawn": 14.0, "verge": 0.0}, forecast_rain_mm=6)
     assert v["lawn"].why is Why.WATER          # expected rain under half the deficit
 
 
 def test_forecast_threshold_is_an_option(settings):
     s4 = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, forecast_skip_mm=4))
-    v, _, _ = decide(s4, {"lawn": 9.0, "verge": 0.0}, forecast_rain_mm=3)
+    v, _ = decide(s4, {"lawn": 9.0, "verge": 0.0}, forecast_rain_mm=3)
     assert v["lawn"].why is Why.WATER
 
 
@@ -97,7 +97,7 @@ def allowance(settings):
 
 def test_no_money(settings):
     a = allowance(settings)
-    v, _, _ = decide(settings, {"lawn": 0.0, "verge": 12.0}, used={"lawn": 0.6 * a, "verge": 0.4 * a - 800})
+    v, _ = decide(settings, {"lawn": 0.0, "verge": 12.0}, used={"lawn": 0.6 * a, "verge": 0.4 * a - 800})
     assert v["verge"].why is Why.NO_BUDGET                 # ~800 L left < 5 mm x 200 m2
     assert render(report.verdict(settings, v["verge"])).startswith("Verge: the budget doesn't reach (")
 
@@ -109,14 +109,14 @@ def pacing(settings):
 def test_backing_off_spaces_waterings(settings):
     # under pacing (D-39), most of the pool spent early: the zones must get drier before the next watering
     s = pacing(settings)
-    v, _, _ = decide(s, {"lawn": 9.0, "verge": 0.0}, used={"lawn": allowance(s) - 5000})
+    v, _ = decide(s, {"lawn": 9.0, "verge": 0.0}, used={"lawn": allowance(s) - 5000})
     assert v["lawn"].why is Why.SPACED_OUT
     assert v["lawn"].pace.affordable == 1 and v["lawn"].threshold == 18
 
 
 def test_pacing_does_nothing_under_the_nightly_limit(settings):
     """D-39: expected or calendar never pace; the nightly limit spreads the money instead."""
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": allowance(settings) - 5000})
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": allowance(settings) - 5000})
     assert v["lawn"].why is Why.WATER and v["lawn"].threshold == 9
 
 
@@ -129,27 +129,27 @@ def test_yolo_waters_past_the_money(settings):
 
 def test_the_first_zone_spends_from_the_same_allowance(settings):
     t = tonight(settings, {"lawn": 10.0, "verge": 10.0}, used={"lawn": 9000, "verge": 4000})
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     owed = sum(x.litres for x in v.values() if x.owes)
     assert owed <= t.money.allowance_l + 1
 
 
 def test_an_estimated_flow_waters_flagged(settings):
     flows = {"lawn": Flow(25, Source.ESTIMATE), "verge": None}
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows=flows)
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows=flows)
     assert v["lawn"].why is Why.WATER and v["lawn"].estimated
     assert render(report.verdict(settings, v["lawn"])) == "Lawn: water 2700 L (9 mm) (estimated)"
 
 
 def test_each_verdict_says_what_held_the_zone_back(settings):
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 5.0})
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 5.0})
     assert (v["lawn"].limit, v["verge"].limit) == ("deficit", "deficit")      # the dose follows it; not due
-    v, _, _ = decide(settings, {"lawn": 22.0, "verge": 12.0}, care=Care.YOLO)
+    v, _ = decide(settings, {"lawn": 22.0, "verge": 12.0}, care=Care.YOLO)
     assert v["lawn"].limit == "dose_max"
     a = allowance(settings)
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": a - 2000}, care=Care.NO_BRAKES)
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 0.0}, used={"lawn": a - 2000}, care=Care.NO_BRAKES)
     assert v["lawn"].why is Why.WATER and v["lawn"].litres == 2000 and v["lawn"].limit == "money"
-    v, _, _ = decide(settings, {"lawn": 0.0, "verge": 12.0}, used={"lawn": 0.6 * a, "verge": 0.4 * a - 800})
+    v, _ = decide(settings, {"lawn": 0.0, "verge": 12.0}, used={"lawn": 0.6 * a, "verge": 0.4 * a - 800})
     assert v["verge"].limit == "money"
 
 
@@ -162,7 +162,7 @@ ALL = ["paused", "skip_tonight", "deficit", "rain_known", "pace", "due", "last_n
 
 
 def test_every_check_is_shown_and_the_deciding_one_marked(settings):
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 3.0}, forecast_rain_mm=1.0)
+    v, _ = decide(settings, {"lawn": 12.0, "verge": 3.0}, forecast_rain_mm=1.0)
     for zone in ("lawn", "verge"):
         assert [c for c, _ in checks(v[zone])] == ALL                       # never short-circuited
     verge = dict(checks(v["verge"]))
@@ -172,7 +172,7 @@ def test_every_check_is_shown_and_the_deciding_one_marked(settings):
                         "(the month's normal ET x kc)")
     would = next(s for s in v["verge"].trace if s.check == "if_watered")
     assert would.text.startswith("would be: 1,000 L in 3 passes (14 + 14 + 12 min), about 40 min of night")
-    v2, _, _ = decide(settings, {"lawn": 12.0, "verge": 5.35}, forecast_rain_mm=1.0)
+    v2, _ = decide(settings, {"lawn": 12.0, "verge": 5.35}, forecast_rain_mm=1.0)
     would = next(s for s in v2["verge"].trace if s.check == "if_watered")
     assert would.text.startswith("would be: 1,050 L in 3 passes (14 + 14 + 14 min), about 42 min of night")
     assert "the last 20 L is under a 3-min pass and is dropped" in would.text
@@ -186,23 +186,23 @@ def test_the_deciding_check_names_its_verdict_and_later_stops_are_would(settings
              Why.RAIN_UNKNOWN: dict(rain_known=False), Why.RAIN_FORECAST: dict(forecast_rain_mm=8.0),
              Why.NO_FLOW: dict(flows={}), Why.NO_BUDGET: dict(used={"lawn": 10**7})}
     for why, kw in cases.items():
-        v, _, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, **kw)
+        v, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, **kw)
         assert v["lawn"].why is why, why
         outs = [s.outcome for s in v["lawn"].trace]
         assert outs.count("decided") == 1 and "stop" not in outs and "pass" not in outs[outs.index("decided"):]
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, paused=frozenset({"lawn"}), forecast_rain_mm=8.0)
+    v, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, paused=frozenset({"lawn"}), forecast_rain_mm=8.0)
     assert dict(checks(v["lawn"]))["rain_forecast"] == "would_stop"            # a second reason, still shown
 
 
 def test_an_unknown_deficit_still_says_why_for_each_check(settings):
-    v, _, _ = decide(settings, {"lawn": None, "verge": 0.0})
+    v, _ = decide(settings, {"lawn": None, "verge": 0.0})
     assert [c for c, _ in checks(v["lawn"])] == ALL and v["lawn"].why is Why.NO_DEFICIT
     assert {s.text for s in v["lawn"].trace[4:]} == {"not checked: needs the deficit, which is unknown"}
 
 
 def test_the_night_opens_with_objectives_the_limit_and_the_split(settings):
     t = tonight(settings, {"lawn": 12.0, "verge": 5.0}, forecast_rain_mm=1.0)
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     objectives, limit, allot, weather = planner.inputs(settings, t, v)
     assert objectives.inputs["cap"] == pytest.approx(t.money.cap, abs=0.1)
     assert objectives.inputs["zones"]["verge"] == {"due_mm": 7, "dose_min_mm": 5.0, "dose_max_mm": 10.0,
@@ -217,11 +217,11 @@ def test_the_night_opens_with_objectives_the_limit_and_the_split(settings):
 
 def test_a_forecast_that_cant_be_read_is_named_not_taken_for_none(settings):
     """F-224: a failed forecast call is 'forecast unavailable' in the trace, not 'no forecast'; no hold."""
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 3.0}, forecast_failed=True)
+    v, _ = decide(settings, {"lawn": 12.0, "verge": 3.0}, forecast_failed=True)
     (step,) = [s for s in v["lawn"].trace if s.check == "rain_forecast"]
     assert step.text == "passes: forecast unavailable (the weather service didn't answer): no hold"
     assert v["lawn"].why is Why.WATER
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 3.0})
+    v, _ = decide(settings, {"lawn": 12.0, "verge": 3.0})
     assert [s for s in v["lawn"].trace if s.check == "rain_forecast"][0].text == "passes: no forecast"
 
 
@@ -229,7 +229,7 @@ def test_inputs_on_their_fallback_get_a_step(settings):
     """F-224: the trace says which input and which fallback, after the weather; none in use, no step."""
     fallbacks = {"solar": "3 h of the last 24 from the month's normal", "forecast": "unavailable: no rain hold"}
     t = tonight(settings, {"lawn": 12.0, "verge": 6.0}, fallbacks=fallbacks)
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     fallback = planner.inputs(settings, t, v)[-1]
     assert fallback.check == "fallback" and fallback.inputs == t.fallbacks
     assert fallback.text == "solar: 3 h of the last 24 from the month's normal; forecast: unavailable: no rain hold"
@@ -245,7 +245,7 @@ def test_rest_nights(settings, rest, ago, rests):
     """F-005 (D-37, D-44): after a watering, a zone rests `waits.rest_nights` nights."""
     s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, rest_nights=rest))
     mem = {"lawn": ZoneMemory(last_watered=NIGHT - dt.timedelta(days=ago))}
-    v, _, _ = decide(s, {"lawn": 12.0, "verge": 0.0}, mem)
+    v, _ = decide(s, {"lawn": 12.0, "verge": 0.0}, mem)
     assert v["lawn"].why is (Why.WATERED_LAST_NIGHT if ago == 1 else Why.RESTING) if rests else Why.WATER
 
 
@@ -253,6 +253,6 @@ def test_a_zone_overrides_the_rest_nights(settings):
     """D-44, D-50: a zone's own number wins; a zone left empty follows the general one."""
     s = settings.with_zone("lawn", rest_nights=0)
     mem = {z: ZoneMemory(last_watered=NIGHT - dt.timedelta(days=1)) for z in ("lawn", "verge")}
-    v, _, _ = decide(s, {"lawn": 12.0, "verge": 12.0}, mem)
+    v, _ = decide(s, {"lawn": 12.0, "verge": 12.0}, mem)
     assert v["lawn"].why is Why.WATER and v["verge"].why is Why.WATERED_LAST_NIGHT
     assert s.zone_setting("lawn", "rest_nights") == 0 and s.zone_setting("verge", "rest_nights") == 1

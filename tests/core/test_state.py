@@ -118,7 +118,7 @@ def test_new_day_closes_the_billing_month(settings):
 def test_off_previews_tonight_without_learning(settings):
     s = dataclasses.replace(S.new(settings, NOW), deficits={"lawn": 9.0, "verge": 3.0},
                             skip=frozenset({"verge"}))
-    s2, _ = S.begin_night(s, settings, NOW.date(), NOW + 15 * H, S.Outlook())
+    s2 = S.begin_night(s, settings, NOW.date(), NOW + 15 * H, S.Outlook())
     assert s2.night.verdicts == {"lawn": "water", "verge": "skipped"} and s2.night.owed_l == {}
     assert s2.memory == s.memory and s2.skip == frozenset()
 
@@ -129,7 +129,7 @@ def test_the_whole_state_round_trips_through_json(settings):
     s = S.book(s, settings, "lawn", NOW, 14, "manual")
     s = dataclasses.replace(s, care=Care.YOLO, paused=frozenset({"verge"}), learned={"lawn": LEARNED},
                             meters={"": METER, "lawn": METER})
-    s, _ = S.begin_night(s, settings, NOW.date(), NOW + 15 * H, S.Outlook(forecast_rain_mm=1.0))
+    s = S.begin_night(s, settings, NOW.date(), NOW + 15 * H, S.Outlook(forecast_rain_mm=1.0))
     from sprink_o_matic.core import night as N
     from sprink_o_matic.core.messages import Message
     s = S.remember_night(s, N.Summary(NOW.date(), {"lawn": "water"}, {"verge": Message("why.paused")},
@@ -152,7 +152,7 @@ def test_a_plan_is_the_next_night_simulated_and_saves_nothing(settings):
     assert p.summary.night == night and p.summary.verdicts == {"lawn": "water", "verge": "not_due"}
     got = sum(x.litres for x in p.summary.passes)                  # no refill in these settings: the tank ends it
     assert 0 < got < 9 * 300 and p.summary.short_l["lawn"] == pytest.approx(9 * 300 - got) and p.cost > 0
-    assert s.memory == {} and S.begin_night(s, settings, night, start, S.Outlook())[0].plan is None
+    assert s.memory == {} and S.begin_night(s, settings, night, start, S.Outlook()).plan is None
     with_plan = dataclasses.replace(s, plan=p)
     assert codec.load(S.State, json.loads(json.dumps(codec.dump(with_plan)))) == with_plan     # it is stored
     text = render(report.plan(settings, p, off=True))
@@ -206,13 +206,13 @@ def test_a_second_start_of_the_same_night_is_ignored(settings):
     """The window's start can fire twice when it falls in the hour that repeats as clocks go back: the night
     (identified by its date) has begun, so the second start changes nothing; the next date's starts."""
     s = dataclasses.replace(S.new(settings, NOW), mode=Mode.DRY_RUN, deficits={"lawn": 20.0, "verge": 20.0})
-    s1, _ = S.begin_night(s, settings, NOW.date(), NOW + 5 * H, S.Outlook())
+    s1 = S.begin_night(s, settings, NOW.date(), NOW + 5 * H, S.Outlook())
     assert s1.night.owed_l["lawn"] > 0
     halfway = dataclasses.replace(s1, night=dataclasses.replace(
         s1.night, owed_l={**s1.night.owed_l, "lawn": 10.0}))
-    again, advice = S.begin_night(halfway, settings, NOW.date(), NOW + 5 * H, S.Outlook())
-    assert again == halfway and advice is None
-    nxt, _ = S.begin_night(halfway, settings, NOW.date() + dt.timedelta(days=1), NOW + 29 * H, S.Outlook())
+    again = S.begin_night(halfway, settings, NOW.date(), NOW + 5 * H, S.Outlook())
+    assert again == halfway
+    nxt = S.begin_night(halfway, settings, NOW.date() + dt.timedelta(days=1), NOW + 29 * H, S.Outlook())
     assert nxt.night.night == NOW.date() + dt.timedelta(days=1)
 
 
@@ -225,7 +225,7 @@ def _all_steps(settings):
     for z in settings.zones:
         s = S.book(s, settings, z.key, NOW, 10, "manual")
     s = S.new_day(s, settings, NOW.date())
-    s, _ = S.begin_night(s, settings, NOW.date(), NOW + 5 * H, S.Outlook(forecast_rain_mm=1.0))
+    s = S.begin_night(s, settings, NOW.date(), NOW + 5 * H, S.Outlook(forecast_rain_mm=1.0))
     S.money(s, settings, NOW.date())
     return s
 
@@ -346,14 +346,14 @@ def test_a_second_budget_gone_needs_litres_added_not_a_dearer_extra(settings):
     forced = Run(t0, "lawn", 40, 1000.0, "auto", night=t0.date(), extra_l=1000.0)        # past the budget
     state = dataclasses.replace(S.new(s, t0), mode=Mode.DRY_RUN, deficits={"lawn": 20.0, "verge": 20.0},
                                 runs=(forced,))
-    first, _ = S.begin_night(state, s, dt.date(2026, 12, 10), None, S.Outlook())
+    first = S.begin_night(state, s, dt.date(2026, 12, 10), None, S.Outlook())
     assert first.gone.sent == 1
     t1 = dt.datetime(2026, 12, 10, 1, 0, tzinfo=TZ)
     more = dataclasses.replace(first, runs=first.runs + (Run(t1, "verge", 600, 15000.0, "auto", night=t1.date()),))
     start, nxt = budget.billing_month(dt.date(2026, 12, 11), 1)
     before, after = budget.extra(first.runs, start, nxt, s), budget.extra(more.runs, start, nxt, s)
     assert after[0] > before[0] and after[1] == before[1]          # the extra dearer, its litres the same
-    second, _ = S.begin_night(more, s, dt.date(2026, 12, 11), None, S.Outlook())
+    second = S.begin_night(more, s, dt.date(2026, 12, 11), None, S.Outlook())
     assert second.gone.sent == 1                                   # no money added: no second notice
 
 
@@ -471,7 +471,7 @@ def test_a_night_that_waited_on_paper_says_nothing_of_the_real_tank(settings, dr
     before = dataclasses.replace(
         S.new(settings, NOW), tank=S.tank_mod.Tank(cycle_booked_l=700.0),
         night=S.night_mod.NightState(night=d, dry_run=dry_run, waits_min={"tank": 5}))
-    after, _ = S.begin_night(before, settings, d + dt.timedelta(days=1), None, S.Outlook())
+    after = S.begin_night(before, settings, d + dt.timedelta(days=1), None, S.Outlook())
     assert after.tank.refused == counted
 
 
@@ -484,6 +484,6 @@ def test_a_night_the_houses_assumed_use_still_holds_counts(settings, hours, coun
     before = dataclasses.replace(S.new(s, NOW), tank=S.tank_mod.full(S.tank_mod.Tank(), NOW - hours * H, s.tank),
                                  night=S.night_mod.NightState(night=night - dt.timedelta(days=1),
                                                               waits_min={"tank": 5}))
-    after, _ = S.begin_night(before, s, night, NOW + 5 * H, S.Outlook(),
+    after = S.begin_night(before, s, night, NOW + 5 * H, S.Outlook(),
                              window=S.night_mod.NightWindow(night, NOW, NOW + 5 * H))
     assert after.tank.refused == counted

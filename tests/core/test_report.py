@@ -3,16 +3,13 @@ import json
 import pathlib
 
 import pytest
-from sprink_o_matic.core import budget, messages, planner, report
-from sprink_o_matic.core.budget import MonthUse
+from sprink_o_matic.core import messages, report
 from sprink_o_matic.core.messages import EN, Join, Message, placeholders, render
-from sprink_o_matic.core.model import Care, Mode
+from sprink_o_matic.core.model import Mode
 from sprink_o_matic.core.night import Summary
-from sprink_o_matic.core.water import Flow, Source
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "sprink_o_matic"
 ES = json.loads((PACKAGE / "messages" / "es.json").read_text())
-FLOWS = {"lawn": Flow(25, Source.METER), "verge": Flow(25, Source.METER)}
 
 
 def test_money_and_mm():
@@ -42,18 +39,6 @@ def test_last_night_dry_run_stopped_and_estimated(settings):
         "Dry run. Lawn: didn't water; Verge: paused. Stopped: the controller is offline."
     s = _summary(estimated=True, waits_min={})
     assert render(report.last_night(settings, s)).startswith("Lawn 1725 L (15 L short) (estimated); ")
-
-
-def test_budget_block(settings):
-    money = budget.money(settings, dt.date(2026, 12, 10), MonthUse({"lawn": 1500}), [], care=Care.NORMAL)
-    t = planner.Tonight(dt.date(2026, 12, 10), {"lawn": 9.0, "verge": 2.0}, money, flows=FLOWS)
-    v, _, _ = planner.decide(settings, t, {})
-    lines = [render(m) for m in report.budget(settings, money, v, Care.NORMAL)]
-    assert lines[0].startswith("Budget for December: $ ") and lines[0].endswith("of $ 3 000 (estimated)")
-    assert lines[1].startswith("Lawn: enough for ") and "No change." in lines[1]
-    assert lines[-1].startswith("Care: Normal. Last 12 months: ")
-    es = [render(m, ES) for m in report.budget(settings, money, v, Care.RELAXED)]
-    assert es[0].startswith("Presupuesto de diciembre: $ ") and es[-1].startswith("Cuidado: Suave. ")
 
 
 def test_restart_notice_only_in_live():

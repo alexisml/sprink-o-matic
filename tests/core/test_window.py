@@ -205,7 +205,7 @@ def test_a_night_is_due_inside_its_window_and_only_once(evening_settings):
     late = S.night_due(s, evening_settings, at(DEC22, 3, 0), SOUTH, sun)     # a restart inside the window
     assert late.night == DEC21
     assert S.night_due(s, evening_settings, at(DEC22, 6, 0), SOUTH, sun) is None    # its window is over
-    begun, _ = S.begin_night(s, evening_settings, DEC21, due.end, S.Outlook(), window=due, tz=SOUTH)
+    begun = S.begin_night(s, evening_settings, DEC21, due.end, S.Outlook(), window=due, tz=SOUTH)
     assert S.night_due(begun, evening_settings, at(DEC21, 23, 0), SOUTH, sun) is None
 
 
@@ -214,7 +214,7 @@ def test_an_empty_night_is_due_at_its_start_and_stops_at_once(settings):
     s = _state(settings, at(DEC21, 0, 0))
     due = S.night_due(s, settings, at(DEC21, 0, 5), SOUTH, sun)
     assert due.problem is NoWindow.EMPTY
-    begun, _ = S.begin_night(s, settings, due.night, due.end, S.Outlook(), window=due, tz=SOUTH)
+    begun = S.begin_night(s, settings, due.night, due.end, S.Outlook(), window=due, tz=SOUTH)
     assert begun.night.no_window == "window_empty" and begun.night.order == ()    # nothing owed
     done, acts = night_mod.step(begun.night, night_mod.Snapshot(now=at(DEC21, 0, 6), tank_available_l=1000.0),
                                 settings, begun.mode, {})
@@ -231,7 +231,7 @@ def test_the_next_night_is_the_one_not_yet_over(evening_settings):
     assert S.next_night(at(DEC22, 3, 0), evening_settings, SOUTH, sun).night == DEC21    # still under way
     s = _state(evening_settings, at(DEC21, 12, 0))
     due = S.night_due(s, evening_settings, at(DEC21, 22, 0), SOUTH, sun)
-    begun, _ = S.begin_night(s, evening_settings, DEC21, due.end, S.Outlook(), window=due, tz=SOUTH)
+    begun = S.begin_night(s, evening_settings, DEC21, due.end, S.Outlook(), window=due, tz=SOUTH)
     assert S.next_night(at(DEC22, 3, 0), evening_settings, SOUTH, sun, begun).night == DEC22
 
 
@@ -274,7 +274,7 @@ def test_tonight_without_sun_times_doesnt_take_the_place_of_last_night_still_ope
     st = _state(s, at(may20, 12, 0, NORTH))
     due = S.night_due(st, s, at(may21, 1, 31, NORTH), NORTH, sun)
     assert due.night == may20 and due.problem is None
-    begun, _ = S.begin_night(st, s, due.night, due.end, S.Outlook(), window=due, tz=NORTH)
+    begun = S.begin_night(st, s, due.night, due.end, S.Outlook(), window=due, tz=NORTH)
     assert S.night_due(begun, s, at(may21, 2, 0, NORTH), NORTH, sun) is None       # under way
 
 
@@ -399,7 +399,7 @@ def test_a_window_too_short_for_a_pass_ends_with_no_time():
                              mode=model.Mode.DRY_RUN)
     due = S.night_due(st, s, at(DEC22, 1, 0), SOUTH, steady())
     assert due is not None and due.problem is None
-    begun, _ = S.begin_night(st, s, due.night, due.end, S.Outlook(), window=due, tz=SOUTH)
+    begun = S.begin_night(st, s, due.night, due.end, S.Outlook(), window=due, tz=SOUTH)
     assert begun.night.order                                                   # something was owed
     n, acts = night_mod.step(begun.night, night_mod.Snapshot(now=due.start, tank_available_l=1000.0,
                                                              wind_mean_kmh=1.0, gust_kmh=2.0),

@@ -733,8 +733,7 @@ class Runtime:
             outlook = await self.async_outlook(due.start or now, now)
             if self._stopped:                   # unloaded meanwhile: the next runtime begins it
                 return
-            new, _advice = S.begin_night(self.state, self.settings, due.night, due.end, outlook, window=due,
-                                         tz=self.tz)
+            new = S.begin_night(self.state, self.settings, due.night, due.end, outlook, window=due, tz=self.tz)
             for z in self.settings.zones:
                 if z.key in new.night.reasons:
                     self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))

@@ -25,7 +25,7 @@ def tonight(settings, deficits, *, used=None, care=Care.NORMAL, **kw):
 
 
 def decide(settings, deficits, memory=None, **kw):
-    v, _, _ = planner.decide(settings, tonight(settings, deficits, **kw), memory or {})
+    v, _ = planner.decide(settings, tonight(settings, deficits, **kw), memory or {})
     return v
 
 
@@ -114,7 +114,7 @@ def test_the_pool_pays_the_forced_zones_in_order_and_the_rest_is_extra(settings)
     and its other 500 L are booked as extra."""
     t = tonight(settings, {"lawn": 9.0, "verge": 9.0}, force=FORCE)
     t = dataclasses.replace(t, money=dataclasses.replace(t.money, allowance_l=4000.0))
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     assert (v["lawn"].litres, v["lawn"].budget_l, v["lawn"].extra_l) == (2700, 2700, 0)
     assert (v["verge"].litres, v["verge"].budget_l, v["verge"].extra_l) == (1800, 1300, 500)
 
@@ -224,7 +224,7 @@ def test_a_tonight_holds_only_in_the_mode_it_was_pressed_in(settings, pressed, n
     assert F.dropped(st, pressed) is None and F.dropped(st, now) == st.forced
     other = dataclasses.replace(st, mode=now)                      # say the mode moved without the drop
     assert F.mark(other) is None and S.forced_for(other, NIGHT) is None
-    begun, _ = S.begin_night(other, settings, NIGHT, None, S.Outlook(forecast_rain_mm=20.0))
+    begun = S.begin_night(other, settings, NIGHT, None, S.Outlook(forecast_rain_mm=20.0))
     assert begun.night.force == "" and begun.forced is None
 
 

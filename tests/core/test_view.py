@@ -101,7 +101,7 @@ def _planned(settings, state, now, window=None):
 def _begun(state, settings, now, **night):
     """The night under way, its first pass running."""
     w = _window(now)
-    st, _ = S.begin_night(state, settings, w.night, w.end, _outlook(), window=w, tz=TZ)
+    st = S.begin_night(state, settings, w.night, w.end, _outlook(), window=w, tz=TZ)
     at = w.start + dt.timedelta(minutes=5)
     zone = settings.zones[0]
     return dataclasses.replace(st, night=dataclasses.replace(st.night, **{

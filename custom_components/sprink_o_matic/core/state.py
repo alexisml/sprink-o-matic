@@ -626,14 +626,14 @@ def forced_for(state: State, night: dt.date) -> force_mod.Force | None:
 
 def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt.datetime | None,
                 outlook: Outlook, *, window: night_mod.NightWindow | None = None,
-                tz: dt.tzinfo | None = None) -> tuple[State, planner.Advice | None]:
+                tz: dt.tzinfo | None = None) -> State:
     """The window opens: decide, and start the night in the current mode. The
     switch 'skip tonight' is spent once it has been read. A night is its date: a second start for the
     night already begun (the window's start in the hour that repeats as clocks go back) changes nothing.
     With the resolved `window` (F-220) the trace says how its edges were set, and a night with no time at
     all (an empty window, or no sun times) gets its verdicts and stops at its first step with that reason."""
     if state.night.night == night:
-        return state, None
+        return state
     return _begin(state, settings, night, window_end, outlook, window=window, tz=tz, force=forced_for(state, night))
 
 
@@ -642,15 +642,14 @@ def begin_forced(state: State, settings: Settings, w: night_mod.NightWindow, out
     """'Now' (F-233): a forced night begins at once, as night `w.night` (the watering night it is in, already
     begun or not), from `w.start` (now) to `w.end` (the next night's start). Refused before this (force.refused)
     while a night is under way."""
-    new, _ = _begin(state, settings, w.night, w.end, outlook, window=w, tz=tz, force=force)
-    return new
+    return _begin(state, settings, w.night, w.end, outlook, window=w, tz=tz, force=force)
 
 
 def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.datetime | None, outlook: Outlook,
            *, window: night_mod.NightWindow | None, tz: dt.tzinfo | None,
-           force: force_mod.Force | None) -> tuple[State, planner.Advice | None]:
+           force: force_mod.Force | None) -> State:
     t = tonight(state, settings, night, outlook, force)
-    verdicts, memory, advice = planner.decide(settings, t, state.memory)
+    verdicts, memory = planner.decide(settings, t, state.memory)
     if state.mode is Mode.OFF:
         memory = state.memory            # a preview teaches the planner nothing
     end = window_end if window_end is not None else (window.end or window.start) if window else None
@@ -674,7 +673,7 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     at = window.start if window else end
     empty = at is not None and tank_mod.available_l(state.tank, at, settings.tank) <= 0
     return dataclasses.replace(state, night=ns, memory=memory, skip=skip, dry_tank=dry, plan=None,
-                               forced=forced, gone=gone, tank=tank_mod.new_night(state.tank, waited, empty)), advice
+                               forced=forced, gone=gone, tank=tank_mod.new_night(state.tank, waited, empty))
 
 
 def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night_mod.NightWindow | None:
@@ -805,7 +804,7 @@ def plan(state: State, settings: Settings, now: dt.datetime,
     w = local_window(w, tz)
     force = force or forced_for(state, w.night)
     t = tonight(state, settings, w.night, outlook, force)
-    verdicts, _, _ = planner.decide(settings, t, state.memory)
+    verdicts, _ = planner.decide(settings, t, state.memory)
     summary, _ = simulate(settings, verdicts, start=w.start, end=w.end, tank=state.tank,
                           flows=water.flows(settings, state.learned),
                           inputs=planner.inputs(settings, t, verdicts), window=w, tz=tz, force=force)
