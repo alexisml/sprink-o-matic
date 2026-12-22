@@ -79,7 +79,7 @@ def _summary_attrs(rt: Runtime, _z) -> dict:
     """While it shows a plan: as of when, its cost, and the same per-zone rows as last night.
     Either way `trace`: how the plan (or tonight's decision, as the night goes) was reached."""
     w = rt.settings.waits
-    pause = {"soak_min": w.soak_min, "soak_factor": w.soak_factor}      # the pause after each pass
+    pause = {"soak_min": w.soak_min, "soak_factor": w.soak_factor}      # the pause after each block
     if not (p := _plan(rt)):
         n = rt.state.night
         last = {"night": n.night.isoformat(), "trace": n.trace.compact()} if n.night else {}

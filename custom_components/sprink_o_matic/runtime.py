@@ -1,9 +1,8 @@
 """The runtime: reads inputs, calls the core, keeps the state, tells the
 entities. It holds no rules of its own (those are in core/). Valves move
-only through actuator.py and messages leave only through notifier.py; both
-stay closed in this build (B3: Off and Dry run), so nothing opens and
-nothing is sent. A dry-run night runs in real time and writes every
-decision to the logbook.
+only through actuator.py and messages leave only through notifier.py; each
+holds its own gate (a valve opens only in Live). A dry-run night runs in
+real time and writes every decision to the logbook.
 """
 from __future__ import annotations
 

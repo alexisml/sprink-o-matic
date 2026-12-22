@@ -41,7 +41,7 @@ To see them: **Developer tools → Events**, listen to `sprink_o_matic_event`.
 
 `blueprints/automation/sprink_o_matic/messages.yaml`, in this repository. Import it (**Settings → Automations & scenes → Blueprints → Import blueprint**, with its address on GitHub), then make an automation from it:
 
-- **What to send:** the kinds of event. By default: a night begins, a zone starts, a night ends, an alert turns on, back in Live after a restart, a valve switched off outside a watering, and a forced watering for tonight dropped or cancelled.
+- **What to send:** the kinds of event. By default: a night begins, a zone starts, a night ends, an alert turns on, back in Live after a restart, a valve switched off outside a watering, a forced watering for tonight dropped or cancelled, and the month's money gone.
 - **In which modes:** Live by default. Add Dry run to see what a real night would say, and Off to hear alerts while it is off. A night's events count in the mode that night ran in.
 - **Send with:** your actions. In them, `{{ text }}` is the sentence and `{{ event }}` all of the event's data, for example `{{ event.zone }}` or `{{ event.end }}`.
 

@@ -62,6 +62,8 @@ HACS shows an update when a new release is out. Before updating, read the releas
 1. In HACS, open Sprink-O-Matic and select **Update** (or **Redownload**, to pick a version).
 2. Restart Home Assistant.
 
+> **Warning, if you water from a tank (not in 2026.12.3 yet: it applies to the next release).** Settings saved by 2026.12.3 or earlier don't say what the water supply is, and the next release then takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
+
 Your settings, the mode and everything it has learned are kept. A setting that is new in the update gets its default; the options flow shows it so you can change it ([F-099](../features/modes-and-reporting.md#f-099-setup-and-options-in-the-ui)).
 
 **Going back to an earlier release** (Redownload, picking an older version) can fail to load the integration: a release refuses a setting it doesn't know, and names it in the log. Before going back, open **Configure** and clear what the older release lacks. A setting left at its default isn't stored, so only what you changed matters.

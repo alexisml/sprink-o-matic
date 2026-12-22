@@ -72,7 +72,7 @@ EN: dict[str, str] = {
     "wait.wind": "wind",
     "wait.tank": "tank refilling",
     "wait.unreachable": "controller unreachable",
-    "wait.soak": "soaking in after a pass",
+    "wait.soak": "soaking in after a block",
     "wait.no_limit": "controller limit unknown",     # nights kept from before 1b; no longer a wait
     # last night
     "last_night.text": "{dry_run}{zones}.{waits}{stopped}",

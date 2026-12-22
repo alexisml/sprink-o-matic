@@ -37,7 +37,7 @@ class ForceButton(SprinkEntity, ButtonEntity):
 
 
 class CutButton(SprinkEntity, ButtonEntity):
-    """Ends tonight: nothing more owed. In this build no valve is ours to close."""
+    """Ends tonight: nothing more owed. In Live, a valve of ours that is open is switched off."""
 
     platform_domain = "button"
 

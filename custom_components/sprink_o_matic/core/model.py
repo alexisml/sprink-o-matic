@@ -243,12 +243,12 @@ class Waits:
     forecast_max_holds: int = 2
     rain_min_mmh: float = 0.2        # measured rain that confirms the 'raining' flag (D-35)
     run_min: float = 3.0             # minutes; shorter runs only start the pump
-    # The pause after every pass, any zone: max(soak_min, soak_factor x that pass's minutes).
+    # The pause after every block: max(soak_min, soak_factor x the block's watering minutes).
     # A factor near zone flow / tank refill (40 / 10 = 4) waits about as long as a refill of
-    # what the pass drew would take; the tank wait still checks the tank itself.
+    # what the block drew would take; the tank wait still checks the tank itself.
     rest_nights: int = 1             # nights a zone rests after a watering (0 = off; D-37, D-44)
     soak_min: float = 30.0           # minutes (0 = no minimum)
-    soak_factor: float = 0.0         # x the pass's minutes (0 = off)
+    soak_factor: float = 0.0         # x the block's watering minutes (0 = off)
     # The longest a valve stays open in one pass. The controller's own limit is information only;
     # set this under it, or the controller may cut a pass short.
     block_max_min: float | None = None   # None: block_max_default(run_min)

@@ -18,7 +18,7 @@ When something changes, update the docs in the same change:
 | When you … | Update |
 |---|---|
 | add a feature | A new `F-nnn` in its area's file under `features/`: the next free number in its area, never a reused one. Add it to the index in FEATURES.md, with its link, with status, settings, where it shows and its tests. |
-| ship a version | Search the docs for "not in" followed by the last release: each becomes true, so its marker goes and its status becomes "Shipped x.y.z". Then the index counts, [Not yet](manual/not-yet.md), the changelog in DESIGN.md and the release named on the manual's first page. `tests/test_docs.py` fails on the version bump until this is done. |
+| ship a version | Search the docs for "not in" followed by the last release: each becomes true, so its marker goes and its status becomes "Shipped x.y.z". Then the index counts, [Not yet](manual/not-yet.md), the changelog in DESIGN.md and the release named on the manual's first page. Commit it on the `release/vX` branch of the version bump: `tests/test_docs.py` fails there until this is done. A pre-release (`x.y.zbN`) needs none of it: the markers keep naming the last release. |
 | change behaviour | The feature's rules; the matching tree in DECISIONS.md; the D-entry in DESIGN.md if the reason changed (add to it, don't rewrite the history). |
 | add, rename or reorder a trace check or a wait | The feature's "Shows in" (under `features/`), and DECISIONS.md trees 2 or 4. Once the generator exists, run it instead. |
 | add a test for a feature | Its "Tests" line. |
