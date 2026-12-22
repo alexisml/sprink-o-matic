@@ -91,14 +91,14 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-035 Wind
 - **Want:** I want no watering while it is windy.
 - **Rules:**
-  - Before each pass, the 10-minute mean wind and the gust must both be at or under their limits, or it waits.
+  - Before each pass, the 10-minute mean wind and the gust must both be at or under their limits, or it waits: exactly at a limit it waters (D-14).
   - Unknown wind counts as windy.
 - **Status:** Shipped ≤ 0.3.0. Not built: limits per zone (D-50)
 - **Settings:** `waits.wind_mean_kmh` 12, `waits.gust_kmh` 25; entity map `wind`, `gust`
 - **Decided (D-50), not built:** each zone may override both limits (a zone more exposed than the rest, or with fine spray); a zone left empty follows the general limits.
 - **With blocks and one zone at a time (proposed for the per-zone limits, not built):** before each zone starts, its own limits are checked. When the next zone in the block may not run but a later due zone may, that zone goes next and the windy one is tried again at the next zone change or the next block; only one valve is open at a time, as always (F-031). When no due zone may run, the night waits as today (at a zone change, the block ends there, Q-64). The trace says which zone waited for wind and which went ahead.
 - **Shows in:** trace `wind`; message `wait.wind`
-- **Tests:** `core/test_night.py::test_delays`, `::test_wind_limits_are_options`, `::test_windy_all_night_ends_with_the_reason`
+- **Tests:** `core/test_night.py::test_delays`, `::test_wind_limits_are_options`, `::test_only_above_a_wind_limit_waits`, `::test_windy_all_night_ends_with_the_reason`; `ha/test_e2e.py::test_wind_and_gust_at_their_limits_water`
 
 ### F-036 Raining now
 - **Want:** I want no pass started while it is raining, and not while my own sprinklers only make the rain sensor think so.

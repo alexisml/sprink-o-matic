@@ -163,6 +163,15 @@ def test_wind_limits_are_options(settings):
     assert of(acts, Open) == []
 
 
+@pytest.mark.parametrize("wind, gust, waits", [
+    (12.0, 8.0, False), (3.0, 25.0, False), (12.0, 25.0, False), (12.1, 8.0, True), (3.0, 25.1, True)])
+def test_only_above_a_wind_limit_waits(settings, wind, gust, waits):
+    """D-14: exactly at a limit (12 and 25 km/h) the night waters; just above either, it waits."""
+    assert (settings.waits.wind_mean_kmh, settings.waits.gust_kmh) == (12, 25)
+    state, acts = run(settings, begin({"lawn": 300}), wind=wind, gust=gust, minutes=5)
+    assert (state.reason == "wind") is waits and bool(of(acts, Open)) is not waits
+
+
 def test_pause_cuts_a_running_watering_and_holds(settings):
     def paused(i):
         return 5 <= i < 8

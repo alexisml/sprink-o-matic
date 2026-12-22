@@ -53,6 +53,16 @@ async def test_wind_holds_the_night_until_it_drops(hass: HomeAssistant, world: W
     assert any(s["check"] == "wind" for s in a["trace"]["run"])
 
 
+async def test_wind_and_gust_at_their_limits_water(hass: HomeAssistant, world: World, options):
+    """D-14: the wind and the gust exactly at their limits all night: no wait for wind."""
+    await world.install(options, at=AT)
+    waits = world.rt.settings.waits
+    world.sensors |= {"sensor.wind": waits.wind_mean_kmh, "sensor.gust": waits.gust_kmh}
+    await world.until(NIGHT_OVER)
+    a = last_night(world)
+    assert "wind" not in a["waits_min"] and a["zones"]["lawn"]["passes"] > 0
+
+
 async def test_a_wet_afternoon_means_no_watering(hass: HomeAssistant, world: World, options):
     """30 mm the afternoon before: the balance credits it, and neither zone is due."""
     wet = lambda h: 10.0 if h.astimezone(world.tz).date() == dt.date(2027, 1, 20) \
