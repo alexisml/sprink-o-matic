@@ -1,6 +1,6 @@
 # How Sprink-O-Matic decides: the decision tree
 
-A plain yes/no walk through one night, as the code on `main` does it. What isn't in the latest release says **not in 2026.12.3 yet**.
+A plain yes/no walk through one night, as the code on `main` does it. What isn't in the latest release says **not in 2026.12.4 yet**.
 
 - Each box is one question. Its tag `‹check · F-nnn›` gives the name the debug trace uses for that step and the feature in [FEATURES.md](FEATURES.md).
 - "Trace" means the `trace` attribute on `sensor.sprink_o_matic_summary` and `sensor.sprink_o_matic_last_night`.
@@ -71,7 +71,7 @@ flowchart TD
 
 Two things the tree doesn't show:
 - **One pool:** the month's money is one pool for every zone (F-202). When the zones that pass want more than the night can give, the split decides each one's part ([below](#the-split-which-zones-join-and-how-much-each-gets)).
-- **Dryness:** in a zone with soil probes, it is the balance blended with the probes (F-221); the trace's `dryness` step shows both. Missing rain figures don't hold a zone whose soil probes count and alone say it is due (Q-90; not in 2026.12.3 yet).
+- **Dryness:** in a zone with soil probes, it is the balance blended with the probes (F-221); the trace's `dryness` step shows both. Missing rain figures don't hold a zone whose soil probes count and alone say it is due (Q-90).
 - **A forced watering** (F-233) skips the rest nights, the soil, the rain forecast and the money, and takes its own dose.
 - **YOLO:** the `money` and `spacing` questions always answer "yes".
 
@@ -146,7 +146,7 @@ flowchart TD
 
 The trace's `pass` step names what limited each pass: what was owed, the run maximum, the tank, or the window.
 
-A tank is optional since F-227 (not in 2026.12.3 yet); before, there is always one.
+A tank is optional since F-227 (2026.12.4); before, there is always one.
 
 In Live only (F-051, F-052, F-211):
 - if the valve hasn't reported open within 2 minutes, the night stops;

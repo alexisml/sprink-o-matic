@@ -2,7 +2,7 @@
 
 All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
-In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 33 entities, and one more with soil probes (the probe trust). **Not in 2026.12.3 yet:** without a tank, 31.
+In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 33 entities, and one more with soil probes (the probe trust). Without a tank, 31.
 
 ## Controls
 
@@ -14,7 +14,7 @@ In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
 | `number.sprink_o_matic_probe_trust` | Probe trust | Only when a zone has soil probes. How much they count, 0–100 %; the same setting as Configure → Soil probes ([Soil probes](setup.md#soil-probes)). |
-| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). **Not in 2026.12.3 yet:** only with a tank; with a level sensor, until its next report. |
+| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). Only with a tank; with a level sensor, until its next report. |
 | `button.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight` | Force now, Force tonight, Force full now, Force full tonight | Water through rest nights, rain and wind, and past the month's budget, now or at the next window. Unavailable in Off. See [Force irrigate](force.md). |
 
 ## What it is doing
@@ -104,11 +104,11 @@ In a zone with soil probes, the state is the dryness used: the balance blended w
 | `model_mm` | The built-in balance. |
 | `probe_mm` | What the probes say, in mm; empty when none counts (missing, stale, stuck, on a low battery, or still learning). |
 | `trust`, `trust_used` | The probe trust set, and the trust used now (0 when no probe counts). |
-| `probes` | Each probe: its reading, age in minutes, mm, its two points and its status (`used`, `learning`, `no_reading`, `stale`, `stuck`, `spike`, `battery`). **Not in 2026.12.3 yet:** its `kind`, `moisture` or `balance`; a balance has no points. |
+| `probes` | Each probe: its reading, age in minutes, mm, its two points and its status (`used`, `learning`, `no_reading`, `stale`, `stuck`, `spike`, `battery`). Its `kind`, `moisture` or `balance`; a balance has no points. |
 
 ### `sensor.sprink_o_matic_zone_water_<zone>` (*Zone* water)
 
-All the litres the zone has had from real runs, since install, in litres. It only grows, so a Statistic or Statistics graph card can show it per day or per month. Dry-run waterings are not counted. Attribute `estimated`: `true` if any of it came from an estimated flow. **Not in 2026.12.3 yet:** attributes `flow_lpm` (the zone's flow in use) and `flow_from`: `meter` or `estimate` ([Water meters](setup.md#water-meters)).
+All the litres the zone has had from real runs, since install, in litres. It only grows, so a Statistic or Statistics graph card can show it per day or per month. Dry-run waterings are not counted. Attribute `estimated`: `true` if any of it came from an estimated flow. Attributes `flow_lpm` (the zone's flow in use) and `flow_from`: `meter` or `estimate` ([Water meters](setup.md#water-meters)).
 
 ## Money
 
@@ -158,18 +158,18 @@ One per force button: the litres pressing it would water, with the minutes, the 
 
 ### `sensor.sprink_o_matic_tank` (Tank estimate)
 
-The reckoned water in the tank, in litres, less the house's assumed use since it was last full (**not in 2026.12.3 yet:** or since the level sensor's last report) ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). It is a count, not a measurement. **Not in 2026.12.3 yet:** only with a tank as the water supply; an unlimited supply has no Tank sensor or **Tank full** button. A tank level sensor sets the count at each report ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited)).
+The reckoned water in the tank, in litres, less the house's assumed use since it was last full (or since the level sensor's last report) ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). It is a count, not a measurement. Only with a tank as the water supply; an unlimited supply has no Tank sensor or **Tank full** button. A tank level sensor sets the count at each report ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited)).
 
 | Attribute | Meaning |
 |---|---|
 | `available` | What a watering may use now: the estimate less the reserve. |
 | `reserve` | `tank.reserve_l`. |
-| `full_at` | When it was last full (the button, or the assumed refill; **not in 2026.12.3 yet:** or the end of a refill the fill flow sensor saw). `null` = never: the tank counts as empty (**not in 2026.12.3 yet:** unless a level sensor's report set the count). |
-| `filling` | `true` while an assumed refill is under way (**not in 2026.12.3 yet:** or while the fill flow sensor reads a refill). |
-| `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). **Not in 2026.12.3 yet:** not while a level or fill flow sensor counts. |
-| `source` | **Not in 2026.12.3 yet.** What sets the count now: `level` (the tank level sensor), `flow` (the tank fill flow sensor), `rate` (the fixed fill rate) or `none` (only the runs and the button). |
-| `calculated` | **Not in 2026.12.3 yet.** `true` when a better way is set but stale or not trusted, so the next one carries on from the last good figure. |
-| `fill_lpm`, `fill_from` | **Not in 2026.12.3 yet.** The fill rate in use, in L/min, and where it comes from: `flow` (the sensor, while it fills) or `rate` (the fixed one); both `null` otherwise. |
+| `full_at` | When it was last full (the button, or the assumed refill; or the end of a refill the fill flow sensor saw). `null` = never: the tank counts as empty (unless a level sensor's report set the count). |
+| `filling` | `true` while an assumed refill is under way (or while the fill flow sensor reads a refill). |
+| `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). Not while a level or fill flow sensor counts. |
+| `source` | What sets the count now: `level` (the tank level sensor), `flow` (the tank fill flow sensor), `rate` (the fixed fill rate) or `none` (only the runs and the button). |
+| `calculated` | `true` when a better way is set but stale or not trusted, so the next one carries on from the last good figure. |
+| `fill_lpm`, `fill_from` | The fill rate in use, in L/min, and where it comes from: `flow` (the sensor, while it fills) or `rate` (the fixed one); both `null` otherwise. |
 
 During a dry run the night draws on its own copy of the tank, so this sensor doesn't drop with dry-run passes.
 

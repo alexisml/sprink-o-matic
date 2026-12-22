@@ -56,7 +56,7 @@ weather forecast entity.
 | Mode | What happens |
 |---|---|
 | Off | The balance and the books are kept; the night never runs. Installs start here. |
-| Dry run | The night runs on paper, in real time, and is logged. No valve opens, nothing is sent (**not in 2026.12.3 yet:** only the weekly reminder of undismissed warnings is). |
+| Dry run | The night runs on paper, in real time, and is logged. No valve opens, nothing is sent (only the weekly reminder of undismissed warnings is). |
 | Live | The night opens and closes the valves through your controller. Only an administrator can select it. Valves move only through `actuator.py`, the safety message only through `notifier.py`. |
 
 The mode survives a restart as it was.

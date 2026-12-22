@@ -25,10 +25,10 @@ The code sets no limit. Zones water one at a time, the driest first, so many zon
 Set `budget.summer_months` to your summer months (for example `[5, 6, 7, 8, 9]`); the default suits the south. Everything else works the same.
 
 **I have no tank, I water from the mains.**
-Leave the water supply **unlimited**, the default. **Not in 2026.12.3 yet:** 2026.12.3 always counts a tank; see the workaround under [`tank`](setup.md#tank-the-tank-the-water-comes-from).
+Leave the water supply **unlimited**, the default. There is then no tank count and no wait for one ([`tank`](setup.md#tank-the-tank-the-water-comes-from)).
 
 **I have a water meter.**
-2026.12.3 doesn't use it: give each zone an `estimate_lpm` instead (a meter reading over a few minutes of one zone is a good way to get it). **Not in 2026.12.3 yet:** pick its sensors with the inputs, and the litres are measured ([Water meters](setup.md#water-meters)).
+Pick its sensors with the inputs, and the litres are measured ([Water meters](setup.md#water-meters)). Each zone still needs an `estimate_lpm`: a meter reading over a few minutes of one zone is a good way to get it.
 
 **Can it water in the evening, or by day?**
 Yes. The window is yours to choose: each edge is a clock time, or sunrise or sunset with an offset, and it may run across midnight ([setup](setup.md#window-when-the-night-may-water), [F-220](../features/planned-night.md#f-220-the-irrigation-window-of-my-choice)).

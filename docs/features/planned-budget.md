@@ -249,7 +249,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 ### F-215 Show the advice
 - **Want:** I want to see F-067's suggestion on the dashboard or in a notification.
 - **Decided (D-58):** the advice is rewritten for weights (F-067) and shown as a notice that can be dismissed.
-- **Status:** Merged with F-067, not in 2026.12.3 yet: the repair `uneven_weight`, and a line on the panel's main page.
+- **Status:** Shipped 2026.12.4, with F-067: the repair `uneven_weight`, and a line on the panel's main page.
 
 <a id="f-217-simulator-decided-d-60-released-in-2026121"></a>
 
@@ -296,7 +296,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **What exists today:**
   - Money left and spent: `sensor.sprink_o_matic_month_cost`, `_year_cost`, `_budget_left` (F-060).
   - The nightly limit and what set it (F-200); under `pacing`, `why.spaced_out` (F-064); and a zone with no money left says `why.no_budget` (F-063).
-  - The settings coverage check (D-61, F-227; not in 2026.12.3 yet) says when the window or the tank can't deliver an average day of the hottest month.
+  - The settings coverage check (D-61, F-227) says when the window or the tank can't deliver an average day of the hottest month.
   - Nothing says how much of the need the budget covers, or what meeting it would cost.
 
 #### Two parts
@@ -380,7 +380,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 
 ### F-230 Notification when the month's budget is gone
 - **Want:** the owner's words: "B default, with a notification when budget is gone and a override function for it for the month." Decided as a want (D-38).
-- **Status:** Shipped 2026.12.3 (D-38, D-46, D-60); as a repair too (D-62) merged, not in 2026.12.3 yet. `core/gone.py`, checked at each window's start (`state._begin`), announced by `runtime.update`.
+- **Status:** Shipped 2026.12.3 (D-38, D-46, D-60); as a repair too (D-62) 2026.12.4. `core/gone.py`, checked at each window's start (`state._begin`), announced by `runtime.update`.
 - **Guard (D-60, Q-81):** no automatic guard against spending the month's money early; this notification and Force full are the answer.
 - **Unlike F-228's coverage statement, this is a notification:** the event `budget_gone` on the bus (F-212, D-51), which the shipped blueprint (in its defaults) or the user's own automation sends. It is not an alert sensor, and not one of the three things the built-in safety message says (D-52).
 - **When it fires (decided, D-60, Q-83: "allow twice a month"):**
@@ -399,7 +399,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - **Its button (D-56):** the event's `url` is the panel's Force full page, `/sprink-o-matic?page=force` (the panel opens that page when asked so), for the blueprint's notification action. The top-up view it opened before (D-46) is dropped with the top-up.
 - **Settings:** `budget.notify_gone` on (in the Budget form).
 - **Shows in:** the event `budget_gone` (`spent`, `cap`, `days_left`, `sent`, `zones`, `url`, `text`); summary attribute `budget_gone_at`; message `notify.budget_gone`; the logbook.
-- **A repair too (D-62), not in 2026.12.3 yet:** while a window's start finds the month's money gone, a repair "this month's money is gone" stands, and a line on the panel's main page, whatever `budget.notify_gone` says; it goes when a window's start finds money again or the billing month turns. Dismissing it moves it to the panel's dismissed list, for good; the notices themselves stay governed by `budget.notify_gone`. Test: `ha/test_warnings.py::test_the_money_gone_stands_as_a_repair_while_it_is`.
+- **A repair too (D-62), since 2026.12.4:** while a window's start finds the month's money gone, a repair "this month's money is gone" stands, and a line on the panel's main page, whatever `budget.notify_gone` says; it goes when a window's start finds money again or the billing month turns. Dismissing it moves it to the panel's dismissed list, for good; the notices themselves stay governed by `budget.notify_gone`. Test: `ha/test_warnings.py::test_the_money_gone_stands_as_a_repair_while_it_is`.
 - **Tests (built):**
   - `core/test_budget.py::test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering`
   - `::test_gone_counts_only_zones_not_paused`

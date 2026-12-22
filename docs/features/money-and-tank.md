@@ -100,10 +100,10 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When the watched zone's deficit has been at or over the extreme mark for 5 days, then "extreme" turns on.
   - After 3 days under it, it turns off.
   - While on, missing rain figures don't stop the watched zone (F-008).
-- **Status:** Shipped ≤ 0.3.0; the extreme shares went with F-202, and the suggestion came, 2026.12.3; dismissed for good merged, not in 2026.12.3 yet
+- **Status:** Shipped ≤ 0.3.0; the extreme shares went with F-202, and the suggestion came, 2026.12.3; dismissed for good 2026.12.4
 - **With one pool (D-58, since 2026.12.3):** the extreme shares went with the shares (F-202). "Extreme" keeps only its F-008 role. While it is on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself.
-- **The suggestion (writer's defaults, built):** a Home Assistant repair (a warning), "a long dry spell at *zone*", raised while "extreme" is on, in every mode, and (not in 2026.12.3 yet) a line on the panel's main page. It goes when "extreme" turns off, or with the installation. Checked at the day's change and every hour. A spell already on when this was installed has no start day stored, so it gets no suggestion; the next spell does.
-- **Dismissed for good (D-62), merged, not in 2026.12.3 yet:** Ignore, or Dismiss in the panel, moves it to the panel's dismissed list for good: a new spell only updates its entry (the zone and the day it began), with no new notice. Restore brings it back. In 2026.12.3 the next spell asks again.
+- **The suggestion (writer's defaults, built):** a Home Assistant repair (a warning), "a long dry spell at *zone*", raised while "extreme" is on, in every mode, and a line on the panel's main page. It goes when "extreme" turns off, or with the installation. Checked at the day's change and every hour. A spell already on when this was installed has no start day stored, so it gets no suggestion; the next spell does.
+- **Dismissed for good (D-62), since 2026.12.4:** Ignore, or Dismiss in the panel, moves it to the panel's dismissed list for good: a new spell only updates its entry (the zone and the day it began), with no new notice. Restore brings it back. In 2026.12.3 the next spell asks again.
 - **Settings:** `extreme.mm` 15, `extreme.days_in` 5, `extreme.days_out` 3; per zone `watch_extreme` false (none set = the first zone)
 - **Shows in:** deficit attribute `extreme`; trace `weather.extreme`; the repair `extreme_suggest`
 - **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`, `::test_extreme_remembers_the_day_its_spell_began`; `ha/test_warnings.py::test_the_dry_spell_suggestion_is_one_repair_per_zone`, `::test_ignore_dismisses_for_good_and_the_list_keeps_the_latest`, `::test_the_panel_shows_dismisses_and_restores`; `ha/test_budget_gone.py::test_removing_the_installation_clears_its_suggestion`
@@ -113,7 +113,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules (built for shares, never wired; replaced by the rewrite below):**
   - When it is extreme and the watched zone's money pays fewer waterings than asked, then it suggests pausing the others and says how many litres that frees.
   - It never pauses a zone itself.
-- **Status:** Merged, not in 2026.12.3 yet: the rewrite below (D-58, D-62). The pause advice was never wired; it went with the shares (F-202) in 2026.12.3.
+- **Status:** Shipped 2026.12.4: the rewrite below (D-58, D-62). The pause advice was never wired; it went with the shares (F-202) in 2026.12.3.
 - **Rewritten for weights (decided, D-58, D-62):**
   - After a short night, a zone is uneven when its dryness × weight is more than 25% above the other zones'. Full nights don't count.
   - When that happens on at least 6 of the last 10 short nights, a notice suggests a higher weight for that zone: the weight that would have evened those nights, rounded to 0.5.
@@ -138,12 +138,12 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-070 Reckoned tank
 - **Want:** I want to know roughly how much water is in the tank without a level sensor.
 - **Rules:**
-  - Only with a tank (`supply.type: tank`): an unlimited supply, the default, keeps no count (F-227). A level or a fill flow sensor sets the count when there is one (F-227). Both are merged, not in 2026.12.3 yet; up to 2026.12.3 there is always a tank, and no sensor.
+  - Only with a tank (`supply.type: tank`): an unlimited supply, the default, keeps no count (F-227). A level or a fill flow sensor sets the count when there is one (F-227). Both came with 2026.12.4; up to 2026.12.3 there is always a tank, and no sensor.
   - When "Tank full" is pressed, then it counts as full.
   - Every booked run takes its litres off.
   - The house's assumed use since it was last full is taken off too.
   - Never seen full, and with no level read, counts as empty.
-- **Status:** Shipped ≤ 0.3.0; with an unlimited supply or a tank's sensors (F-227) merged, not in 2026.12.3 yet
+- **Status:** Shipped ≤ 0.3.0; with an unlimited supply or a tank's sensors (F-227) 2026.12.4
 - **Settings:** `tank.*`
 - **Shows in:**
   - `sensor.sprink_o_matic_tank` (attributes `available`, `reserve`, `full_at`, `filling`, `assumed_refill`; with F-227 also `source`, `calculated`, `fill_lpm`, `fill_from`)
@@ -190,7 +190,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When far more came in than was booked, then the cycle is suspicious.
   - When a billing month has a supply meter, then the house's use is the meter's month less irrigation (a forced night's extra too), and never less than `budget.expected_house_m3` (D-63).
 - **Known limit, a follow-up:** a tank counted by its own fill flow sensor (F-227) can be held the same way, by a late float or by `house_lph`, and no repair says so. Also: a night held by `house_lph` alone counts only once nothing is left above the reserve, not when less than a minimum run is, so the repair can come later (6 to 8 held nights seen with a very small `house_lph`); and a tank that can't hold a minimum run above its reserve never waters, with no repair.
-- **Status:** Merged, not in 2026.12.3 yet (D-63). The suspicious cycle is only told apart, so that nothing is learned from it: it isn't shown (open to the owner).
+- **Status:** Shipped 2026.12.4 (D-63). The suspicious cycle is only told apart, so that nothing is learned from it: it isn't shown (open to the owner).
 - **Settings:** `tank.refill_lpm` 12, `tank.refill_min_minutes` 5, `tank.pump_max_lpm` 80; `supply_meter` `mains`; inputs `supply_flow`, `supply_total`
 - **Shows in:** the Tank sensor; the month's money; the zones' `flow_lpm`
 - **Tests:** `core/test_tank.py` (cycle and refill tests); `core/test_meter_nights.py` (whole nights of a count that sticks); `core/test_budget.py` (the house's month); `ha/test_meters.py::test_a_meter_before_the_tank_tells_the_refill_and_teaches_the_one_zone`, `::test_a_third_night_of_small_refills_is_told`, `::test_a_third_night_held_at_the_reserve_is_told`, `::test_the_houses_month_is_the_supply_meters`
