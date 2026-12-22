@@ -10,6 +10,8 @@ Home Assistant shows each as a repair while it holds; the panel shows the ones n
 - **The exception:** the night that reached the absolute maximum is about that night: each new night asks
   again. The list keeps the last `REACHED_KEPT` such nights.
 - **An entry whose warning no longer holds** stays on the list, marked as not holding now; it asks nothing.
+- **The coverage's entry** isn't for good: it leaves the list at 100%, and when coverage falls 10 points under
+  the figure it was dismissed at (`coverage.follow`).
 - **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
   notification points to the panel. The week's slot is used up whether or not anything was up (`due`).
 
@@ -48,6 +50,7 @@ class Dismissed:
     at: dt.datetime                             # when it was dismissed
     seen: dt.datetime                           # when it last held
     holds: bool = True                          # it holds now
+    pct: float | None = None                    # COVERAGE only: the coverage it was dismissed at
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,7 @@ def sort(holding: list[Warn], dismissed: dict[str, Dismissed], now: dt.datetime)
     active = []
     for w in holding:
         if (d := dismissed.get(w.key)) is not None:
-            out[w.key] = d if d.warn == w and d.holds else Dismissed(w, d.at, now, True)   # changed: kept up
+            out[w.key] = d if d.warn == w and d.holds else dataclasses.replace(d, warn=w, seen=now, holds=True)
         else:
             active.append(w)
     return Sorted(tuple(active), out)

@@ -16,15 +16,17 @@ The nightly warning about real nights is F-228's (row 13), not this.
 Pure: the window's minutes come in from the caller (Home Assistant's sun)."""
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import math
 from dataclasses import dataclass
 
 from .model import Settings
 from .night import WINDOW_MARGIN_MIN
-from .warn import COVERAGE, Warn
+from .warn import COVERAGE, Dismissed, Warn
 
 HOT_DAY = 15                   # the hottest month's night checked: its 15th
+BACK_PCT = 10                  # a dismissed warning comes back this many points under its figure (D-62)
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,20 @@ def check(settings: Settings, window_min: float) -> Coverage | None:
         tank_pct = 100.0 * max(start + t.fill_lpm * window_min - house, 0.0) / need_l
     left_out = tuple(z.name or z.key for z in settings.zones if z not in flowed)
     return Coverage(month, need_l, window_pct, tank_pct, left_out)
+
+
+def follow(c: Coverage | None, d: Dismissed | None) -> Dismissed | None:
+    """The coverage warning's entry in the dismissed list after a check that found `c` (D-62); None: off the
+    list. It remembers the coverage it was dismissed at (its first check: `pct` None until then), and a rise
+    doesn't move that. At 100% it goes: a later shortfall is a new warning. `BACK_PCT` points or more under
+    the remembered figure it goes too, so the warning is back. Coverage that can't be told changes nothing."""
+    if c is None or d is None:
+        return d
+    if not c.causes:
+        return None
+    if d.pct is None:
+        return dataclasses.replace(d, pct=c.pct)
+    return None if c.pct <= d.pct - BACK_PCT + 1e-9 else d
 
 
 def warn(c: Coverage) -> Warn:

@@ -152,7 +152,7 @@
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
           "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
-          "notices_weekly_day": "Optional; default Monday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
+          "notices_weekly_day": "Optional; default Wednesday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
           "notices_weekly_at": "Optional; default 09:00, local time."
         }
       },
@@ -508,7 +508,7 @@
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
           "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
-          "notices_weekly_day": "Optional; default Monday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
+          "notices_weekly_day": "Optional; default Wednesday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
           "notices_weekly_at": "Optional; default 09:00, local time."
         }
       },
@@ -891,7 +891,7 @@
     },
     "coverage_short": {
       "title": "Sprink-O-Matic: the settings can't water a hot day in full",
-      "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Window, or check the tank's fill in Configure → Tank. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Window, or check the tank's fill in Configure → Tank. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if the coverage falls 10 points or more below what it was when dismissed, or if it reaches 100% and falls short again."
     },
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} is left drier on short nights",
@@ -988,7 +988,7 @@
     },
     "notices_weekly_day": {
       "options": {
-        "none": "Default (Monday)",
+        "none": "Default (Wednesday)",
         "mon": "Monday",
         "tue": "Tuesday",
         "wed": "Wednesday",

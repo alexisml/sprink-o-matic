@@ -40,6 +40,7 @@ def test_the_night_that_reached_the_maximum_is_one_per_night_and_the_list_keeps_
 def test_the_weekly_slot_comes_once_a_week_at_its_day_and_time():
     mon9 = dt.datetime(2027, 1, 25, 9, 0, tzinfo=dt.UTC)               # a Monday
     at = Notices().weekly_at
+    assert (Notices().weekly_day, at) == ("wed", dt.time(9, 0))         # the default, the owner's day
     assert not warn.due(mon9, "mon", at, None)                          # never started: not at once
     assert not warn.due(mon9 - dt.timedelta(minutes=1), "mon", at, mon9 - dt.timedelta(days=3))
     assert warn.due(mon9, "mon", at, mon9 - dt.timedelta(days=3))

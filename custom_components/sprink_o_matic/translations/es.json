@@ -152,7 +152,7 @@
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
           "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
-          "notices_weekly_day": "Opcional; por defecto, el lunes. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
+          "notices_weekly_day": "Opcional; por defecto, el miércoles. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
           "notices_weekly_at": "Opcional; por defecto, 09:00, hora local."
         }
       },
@@ -508,7 +508,7 @@
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
           "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
-          "notices_weekly_day": "Opcional; por defecto, el lunes. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
+          "notices_weekly_day": "Opcional; por defecto, el miércoles. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
           "notices_weekly_at": "Opcional; por defecto, 09:00, hora local."
         }
       },
@@ -891,7 +891,7 @@
     },
     "coverage_short": {
       "title": "Sprink-O-Matic: los ajustes no alcanzan para regar del todo un día de calor",
-      "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alarga la ventana en Configurar → Ventana, o revisa el llenado del tanque en Configurar → Tanque. Ignora este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+      "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alarga la ventana en Configurar → Ventana, o revisa el llenado del tanque en Configurar → Tanque. Ignora este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si la cobertura baja 10 puntos o más respecto de la que había al descartarlo, o si llega al 100% y vuelve a quedar corta."
     },
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} queda más seca en las noches cortas",
@@ -988,7 +988,7 @@
     },
     "notices_weekly_day": {
       "options": {
-        "none": "Por defecto (lunes)",
+        "none": "Por defecto (miércoles)",
         "mon": "Lunes",
         "tue": "Martes",
         "wed": "Miércoles",
