@@ -97,6 +97,12 @@ EN: dict[str, str] = {
     # alerts
     "alert.rain_unknown": ("No rain data from {input} for more than 2 of the last 24 hours: no automatic watering "
                            "tonight."),
+    # Q-90: zones whose soil probes count go on without the rain figures
+    "alert.rain_unknown_some": ("No rain data from {input} for more than 2 of the last 24 hours: no automatic "
+                                "watering tonight in {zones}. The other zones go by their soil probes: they water "
+                                "only if those say they are due."),
+    "alert.rain_unknown_probes": ("No rain data from {input} for more than 2 of the last 24 hours: the zones go by "
+                                  "their soil probes and water only if those say they are due."),
     "alert.no_rain_input": "no rain sensor or forecast set",
     "alert.night_stopped": "Tonight's watering stopped: {reason}.",
     "alert.run_ended_early": ("{zone}'s run closed before its end: open {ran} of {minutes} min. If the controller "

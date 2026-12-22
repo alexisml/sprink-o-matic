@@ -126,7 +126,7 @@ class Runtime:
             now = dt_util.utcnow()
             for e in self.probes.all:                    # what each probe says now stands for the hour
                 if (st := self.hass.states.get(e)) is not None:
-                    self.probes.sample(e, st.state, st.last_reported or now)
+                    self.probes.sample(st, st.last_reported or now)
             self._unsub.append(async_track_state_change_event(self.hass, self.probes.all, self._probe_changed))
         await self.async_hourly()
         await self.async_refresh_plan()
@@ -526,7 +526,7 @@ class Runtime:
     @callback
     def _probe_changed(self, event: Event[EventStateChangedData]) -> None:
         if (st := event.data["new_state"]) is not None:
-            self.probes.sample(st.entity_id, st.state, st.last_reported)
+            self.probes.sample(st, st.last_reported)
         old = event.data["old_state"]
         if (st is None) != (old is None) or {getattr(st, "state", None), getattr(old, "state", None)} & {
                 STATE_UNAVAILABLE, STATE_UNKNOWN}:     # a probe lost or back: its sensor follows at once

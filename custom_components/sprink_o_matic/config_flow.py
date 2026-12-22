@@ -23,7 +23,8 @@ from .core import codec, coverage, input_table, rain
 from .core import fields as F
 from .core import night as night_mod
 from .core.model import Settings, Site, block_max_pending, upgrade
-from .probes import unit_ok as probe_unit_ok
+from .probes import is_rain
+from .probes import kind as probe_kind
 
 FORM_GROUPS = ("site", "tariff", "budget", "tank", "waits", "window")      # zones have steps of their own
 NONE = "none"                                                              # a select's "not set"
@@ -70,11 +71,11 @@ def _schema(specs: tuple[input_table.Input, ...], current: dict) -> vol.Schema:
 
 
 def _zone_unit_problems(hass, zone: dict) -> dict[str, str]:
-    """A zone's inputs in a unit it can't read: a soil probe must report % (or be a moisture sensor). An entity
-    not there yet is let through (it is checked again each time it is read)."""
+    """A zone's inputs in a unit it can't read: a soil probe must report % (or be a moisture sensor), or be a water
+    balance in mm, not a rain total. One not there yet is let through (it is checked each time it is read)."""
     for e in zone.get("probes") or ():
-        if (st := hass.states.get(e)) is not None and not probe_unit_ok(st.attributes):
-            return {"probes": "probe_unit"}
+        if (st := hass.states.get(e)) is not None and probe_kind(st.attributes) is None:
+            return {"probes": "probe_rain" if is_rain(st.attributes) else "probe_unit"}
     if (e := zone.get("run_time")) and (st := hass.states.get(e)) is not None \
             and st.attributes.get("unit_of_measurement") not in const.RUN_TIME_UNITS:
         return {"run_time": "run_time_unit"}                     # C-80: minutes, or no unit

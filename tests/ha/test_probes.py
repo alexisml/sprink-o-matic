@@ -1,15 +1,20 @@
 """Soil probes in Home Assistant (F-221): the probes' readings, the dryness used, its sensor and the trust."""
 import datetime as dt
 
+import pytest
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import dryness as D
+from custom_components.sprink_o_matic.probes import kind as probe_kind
 
 from .harness import World
+from .test_force import force
 
 PROBE = "sensor.probe_lawn"
 DEFICIT = "sensor.sprink_o_matic_zone_deficit_lawn"
@@ -66,7 +71,7 @@ async def test_at_full_trust_a_soaked_probe_holds_the_zone(hass: HomeAssistant, 
     assert attrs["model_mm"] == round(model, 1) and attrs["probe_mm"] == 0.0
     assert attrs["trust"] == 100 and attrs["trust_used"] == 100
     assert attrs["probes"] == [{"entity": PROBE, "reading": 40.0, "age_min": attrs["probes"][0]["age_min"],
-                                "mm": 0.0, "soaked": 40, "dry": 22, "status": "used"}]
+                                "mm": 0.0, "soaked": 40, "dry": 22, "status": "used", "kind": "moisture"}]
     step = next(s for s in n.trace.zones["lawn"] if s.check == "dryness")
     assert step.inputs["used_mm"] == 0.0 and step.inputs["model_mm"] == model
 
@@ -151,14 +156,15 @@ async def test_removing_a_zone_s_probes_brings_back_the_balance(hass: HomeAssist
     assert float(hass.states.get(DEFICIT).state) == round(st.deficits["lawn"], 2)
 
 
-async def test_the_zone_form_refuses_a_probe_that_is_not_a_percentage(hass: HomeAssistant, options):
+async def test_the_zone_form_refuses_a_probe_neither_a_percentage_nor_a_depth(hass: HomeAssistant, options):
     from homeassistant import config_entries
-
-    from custom_components.sprink_o_matic.const import DOMAIN
 
     from .conftest import ENTITIES
     hass.states.async_set("sensor.tension", "30", {"unit_of_measurement": "kPa"})
     hass.states.async_set("sensor.moisture", "30", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.balance", "4", {"unit_of_measurement": "mm"})
+    hass.states.async_set("sensor.rain_24h", "20", {"unit_of_measurement": "mm", "device_class": "precipitation"})
+    hass.states.async_set("sensor.rain_week", "20", {"unit_of_measurement": "mm", "state_class": "total_increasing"})
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"]})
@@ -168,5 +174,131 @@ async def test_the_zone_form_refuses_a_probe_that_is_not_a_percentage(hass: Home
     lawn = ENTITIES["zones"]["lawn"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], lawn | {"probes": ["sensor.tension"]})
     assert r["step_id"] == "zone" and r["errors"] == {"probes": "probe_unit"}
-    r = await hass.config_entries.flow.async_configure(r["flow_id"], lawn | {"probes": ["sensor.moisture"]})
+    for total in ("sensor.rain_24h", "sensor.rain_week"):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], lawn | {"probes": [total]})
+        assert r["step_id"] == "zone" and r["errors"] == {"probes": "probe_rain"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], lawn | {
+        "probes": ["sensor.moisture", "sensor.balance"]})
     assert r["step_id"] == "zone" and r["errors"] == {}
+
+
+# ---- another integration's water balance as a probe (Q-37) -----------------------------------------------
+
+def with_balance(world: World, options, reading: float, unit: str = "mm", **zone):
+    """Lawn on another integration's water balance alone, no points typed."""
+    options["settings"]["probes"] = {"trust": 100}
+    options["settings"]["zones"][0] |= zone
+    options["entities"]["zones"]["lawn"]["probes"] = [PROBE]
+    world.sensors[PROBE] = reading
+    world.units[PROBE] = unit
+
+
+@pytest.mark.parametrize("reading, unit, zone, mm", [
+    (3.0, "mm", {}, 3.0), (-3.0, "mm", {}, 0.0), (-0.3, "cm", {"balance_negative_dry": True}, 3.0),
+    (0.1, "in", {}, 2.5), (5000.0, "mm", {}, 25.0)])
+async def test_a_water_balance_is_the_zone_s_dryness_with_nothing_to_learn(hass: HomeAssistant, world: World,
+                                                                           options, reading, unit, zone, mm):
+    with_balance(world, options, reading, unit, **zone)
+    await world.install(options)
+    await world.minutes(2)
+    attrs = world.attrs(DEFICIT)
+    p = attrs["probes"][0]
+    assert (p["status"], p["kind"], p["mm"], p["soaked"]) == ("used", "balance", mm, None)
+    assert attrs["probe_mm"] == mm and attrs["trust_used"] == 100
+
+
+async def test_a_water_balance_decides_the_night_and_never_past_the_maximum_dose(hass: HomeAssistant, world: World,
+                                                                                 options):
+    """An absurd reading is held to the zone's range, so the night waters the maximum dose at most."""
+    with_balance(world, options, 5000.0)
+    await world.install(options)
+    await world.until(dt.time(5, 0))
+    n, zone = world.rt.state.night, world.rt.settings.zone("lawn")
+    assert n.verdicts["lawn"] == "water"
+    assert 0 < sum(r.litres for r in world.rt.state.runs if r.zone == "lawn") <= zone.dose_max_mm * zone.area_m2 + 1
+
+
+async def test_a_balance_whose_unit_is_changed_is_read_in_the_new_unit_at_once(hass: HomeAssistant, world: World,
+                                                                               options):
+    """10 mm becomes 0.39 in: the hour's readings taken in mm must not be read as inches."""
+    with_balance(world, options, 10.0)
+    await world.install(options)
+    await world.minutes(30)
+    world.sensors[PROBE], world.units[PROBE] = 0.3937, "in"
+    await world.minutes(2)
+    r = world.rt.probes.readings(dt_util.utcnow())["lawn"][0]
+    assert D.value(r) == pytest.approx(10.0, abs=0.01) and max(v for _, v in r.samples) < 10.1
+
+
+# ---- missing rain figures (Q-90) ---------------------------------------------------------------------------
+
+def without_rain(world: World) -> None:
+    world.hourly["sensor.rain_today"] = None
+
+
+async def test_without_rain_figures_the_zone_with_a_probe_waters_and_the_other_waits(hass: HomeAssistant,
+                                                                                     world: World, options):
+    with_probe(world, options, trust=80, reading=20.0)                # dry: 10 mm
+    without_rain(world)
+    await world.install(options)
+    await world.until(dt.time(1, 0))
+    n = world.rt.state.night
+    assert world.attrs(DEFICIT)["rain_known"] is False
+    assert n.verdicts["lawn"] == "water" and n.verdicts["verge"] == "rain_unknown"
+    gate = next(s for s in n.trace.zones["lawn"] if s.check == "rain_known")
+    assert "the soil probes alone say 10 of 9 mm, due" in gate.text
+    says = hass.states.get("binary_sensor.sprink_o_matic_alert").attributes["text"]
+    assert "no automatic watering tonight in Verge" in says and "by their soil probes" in says
+
+
+async def test_a_soaked_probe_holds_its_zone_without_rain_figures_even_forced(hass: HomeAssistant, world: World,
+                                                                              options):
+    """At a low trust the balance would have made it due; the soil decides, for the night and for a press."""
+    with_probe(world, options, trust=10, reading=40.0)
+    without_rain(world)
+    await world.install(options)
+    await force(hass, world, "tonight", full=True)
+    await world.until(dt.time(5, 0))
+    assert set(world.rt.state.night.verdicts.values()) == {"rain_unknown"} and not world.rt.state.runs
+
+
+@pytest.mark.parametrize("mm, why", [(20.0, "water"), (3.0, "rain_unknown")])
+async def test_a_water_balance_carries_its_zone_when_it_says_due(hass: HomeAssistant, world: World, options, mm, why):
+    with_balance(world, options, mm)
+    without_rain(world)
+    await world.install(options)
+    await world.until(dt.time(5, 0))
+    assert world.rt.state.night.verdicts == {"lawn": why, "verge": "rain_unknown"}
+    zone, runs = world.rt.settings.zone("lawn"), world.rt.state.runs
+    assert bool(runs) is (why == "water") and sum(r.litres for r in runs) <= zone.dose_max_mm * zone.area_m2 + 1
+
+
+async def test_a_probe_lost_before_the_night_carries_nothing(hass: HomeAssistant, world: World, options):
+    with_probe(world, options, trust=80, reading=20.0)
+    without_rain(world)
+    await world.install(options)
+    await world.minutes(5)
+    world.sensors[PROBE] = None
+    await world.until(dt.time(1, 0))
+    assert set(world.rt.state.night.verdicts.values()) == {"rain_unknown"}
+
+
+async def test_raining_now_still_waits_in_a_zone_its_probe_carries(hass: HomeAssistant, world: World, options):
+    """The probe lets the zone through the night's decision; the wait while it rains is untouched."""
+    with_probe(world, options, trust=100, reading=20.0)
+    without_rain(world)
+    options["entities"] |= {"raining": "binary_sensor.raining"}
+    world.sensors |= {"binary_sensor.raining": "on", "sensor.rain_today": None}
+    await world.install(options)
+    await world.until(dt.time(1, 0))
+    assert world.rt.state.night.verdicts["lawn"] == "water"
+    assert not [r for r in world.rt.state.runs if r.zone == "lawn"]
+
+
+@pytest.mark.parametrize("attributes, of", [
+    ({"unit_of_measurement": "%"}, D.Kind.MOISTURE), ({"unit_of_measurement": "mm"}, D.Kind.BALANCE),
+    ({"unit_of_measurement": "mm", "state_class": "measurement"}, D.Kind.BALANCE),
+    ({"unit_of_measurement": "mm", "device_class": "precipitation"}, None),
+    ({"unit_of_measurement": "in", "state_class": "total_increasing"}, None), ({"unit_of_measurement": "m"}, None)])
+def test_a_rain_total_is_no_probe(attributes, of):
+    assert probe_kind(attributes) is of

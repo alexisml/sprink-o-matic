@@ -73,7 +73,7 @@
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
           "run_time": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
           "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
-          "probes": "Opcional. Sondas de humedad del suelo (%), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas. Sin ellas, o si ninguna sirve, solo el balance."
+          "probes": "Opcional. Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm; no un total de lluvia), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas y, mientras cuentan, la falta de datos de lluvia no frena la zona. Sin ellas, o si ninguna sirve, solo el balance."
         }
       },
       "site": {
@@ -262,6 +262,7 @@
           "wet_mark": "Marca de húmedo",
           "soaked_pct": "Lectura de la sonda empapada",
           "dry_pct": "Lectura de la sonda al vencer",
+          "balance_negative_dry": "Balance hídrico: negativo es seco",
           "watch_extreme": "Decide el extremo",
           "rest_nights": "Noches de descanso",
           "trust": "Confianza en las sondas",
@@ -283,6 +284,7 @@
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
           "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
+          "balance_negative_dry": "Opcional; vacío: el valor por defecto, apagado. Solo para un sensor de balance hídrico (mm) elegido como sonda. Apagado: un valor positivo son esos mm de sequedad. Encendido: lo es un valor negativo, como en un balance que baja de 0 cuando al suelo le falta agua. Mal puesto, la zona riega cuando está húmeda, o nunca.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
           "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
@@ -320,7 +322,8 @@
     "error": {
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configura un sensor de lluvia, o un servicio del tiempo para la lluvia.",
-      "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad).",
+      "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad), o ser un balance hídrico en mm, cm o in.",
+      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como sequedad, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
       "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
       "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elige uno que lo dé.",
@@ -426,7 +429,7 @@
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
           "run_time": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
           "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
-          "probes": "Opcional. Sondas de humedad del suelo (%), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas. Sin ellas, o si ninguna sirve, solo el balance."
+          "probes": "Opcional. Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm; no un total de lluvia), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas y, mientras cuentan, la falta de datos de lluvia no frena la zona. Sin ellas, o si ninguna sirve, solo el balance."
         }
       },
       "site": {
@@ -615,6 +618,7 @@
           "wet_mark": "Marca de húmedo",
           "soaked_pct": "Lectura de la sonda empapada",
           "dry_pct": "Lectura de la sonda al vencer",
+          "balance_negative_dry": "Balance hídrico: negativo es seco",
           "watch_extreme": "Decide el extremo",
           "rest_nights": "Noches de descanso",
           "trust": "Confianza en las sondas",
@@ -636,6 +640,7 @@
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
           "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
+          "balance_negative_dry": "Opcional; vacío: el valor por defecto, apagado. Solo para un sensor de balance hídrico (mm) elegido como sonda. Apagado: un valor positivo son esos mm de sequedad. Encendido: lo es un valor negativo, como en un balance que baja de 0 cuando al suelo le falta agua. Mal puesto, la zona riega cuando está húmeda, o nunca.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
           "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
           "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
@@ -686,7 +691,8 @@
     "error": {
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configura un sensor de lluvia, o un servicio del tiempo para la lluvia.",
-      "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad).",
+      "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad), o ser un balance hídrico en mm, cm o in.",
+      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como sequedad, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
       "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
       "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elige uno que lo dé.",

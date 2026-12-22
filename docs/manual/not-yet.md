@@ -13,6 +13,8 @@ Built and tested on `main` after 2026.12.3. The other pages of this manual mark 
 | **Advice on a zone's weight**: a repair when short nights keep leaving a zone drier than its weight asks. | [F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split), [F-215](../features/planned-budget.md#f-215-show-the-advice) |
 | **Warnings dismissed for good**, one list of them in the panel with Restore, and a weekly reminder of those not dismissed. The notice that the month's money is gone is a repair too. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views), [F-066](../features/money-and-tank.md#f-066-extreme-dry-spell), [F-212](../features/planned-night.md#f-212-notifications), [F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) |
 | **More on the panel's pages**: tonight's limit, the split and the warnings. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) |
+| **Soil probes carry a zone through missing rain figures**: a zone whose probes say it is due waters when rain totals are unknown; the others wait. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
+| **Another integration's water balance as a soil probe** (a sensor in mm), with nothing to learn. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
 
 ## Decided, not built
 
@@ -25,8 +27,6 @@ Built and tested on `main` after 2026.12.3. The other pages of this manual mark 
 | **A summary notification** of what happened, at the month's end or also mid-month. | [F-234](../features/planned-budget.md#f-234-summary-notification-of-what-happened) |
 | **The panel's settings view**: every setting, changed from the panel. Until then, use **Configure**. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) |
 | **Soil and sprinkler type**, optional, only to suggest values in help texts (such as the run before a soak): they change nothing the integration does. | [F-235](../features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) |
-| With usable soil probes, missing rain figures no longer stop automatic watering. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
-| Another integration's water-balance sensor can be picked as a probe input. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
 
 ## Proposed, not decided
 

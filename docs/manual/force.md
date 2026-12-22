@@ -21,7 +21,7 @@ Four buttons water when the night's own rules wouldn't: through a rest night, ra
 | Skipped | Still holds |
 |---|---|
 | Rest nights | The zone paused, and "skip tonight" |
-| The rain forecast, and rain measured during the night | Rain totals unknown (the dryness can't be trusted) |
+| The rain forecast, and rain measured during the night | Rain totals unknown (the dryness can't be trusted). **Not in 2026.12.3 yet:** not in a zone whose soil probes alone say it is due |
 | Wind | The tank, and a flow known for the zone |
 | The soil's wet mark | "Pause while on" and "wait while on" entities |
 | The month's budget (what is over it is booked as extra, below) | Someone else watering: it waits, as any night does |

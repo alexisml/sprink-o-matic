@@ -12,7 +12,7 @@ import enum
 import math
 from dataclasses import dataclass, field
 
-from . import allot, blocks, budget, tariff
+from . import allot, blocks, budget, dryness, tariff
 from . import limit as limit_mod
 from .budget import Money, Pace
 from .force import Force, Kind
@@ -82,6 +82,8 @@ class Tonight:
     # zones with soil probes (F-221): (the own balance, the probes' mm or None, the trust %); `deficits` is
     # already the dryness used
     probes: dict[str, tuple[float, float | None, float]] = field(default_factory=dict)
+    # the zones whose probes stand in for missing rain figures (Q-90): what those probes alone say (mm)
+    carried: dict[str, float] = field(default_factory=dict)
     force: Force | None = None             # a forced night (F-233): decided by the force rules
     done_mm: dict[str, float] = field(default_factory=dict)   # forced: what each zone already had that night
     ahead: limit_mod.Ahead = field(default_factory=limit_mod.Ahead)   # the evaporation and rain ahead (F-200)
@@ -333,7 +335,8 @@ def _zone(settings: Settings, z: Zone, d: float | None, t: Tonight, mem: ZoneMem
 
 def _holds(c: Checks, z: Zone, d: float | None, t: Tonight, *, amount: bool = False) -> None:
     """What holds a zone back, forced or not: the pause, 'skip tonight', the deficit known, the rain totals
-    known. A forced amount (F-233) is the user's own figure: it needs neither the deficit nor the rain."""
+    known or its soil probes alone saying it is due (Q-90). A forced amount (F-233) is the user's own figure: it needs
+    neither the deficit nor the rain."""
     known = d is not None
     c.gate("paused", z.key in t.paused, Why.PAUSED, "the zone is not paused",
            "paused by you" if z.key in t.paused else "not paused")
@@ -352,12 +355,18 @@ def _holds(c: Checks, z: Zone, d: float | None, t: Tonight, *, amount: bool = Fa
         return
     c.gate("deficit", not known, Why.NO_DEFICIT, "the zone's deficit is known",
            f"deficit {num(d, ' mm')}" if known else "no deficit known yet (no balance)", deficit_mm=d)
-    override = t.extreme and z.watch_extreme
-    c.gate("rain_known", not t.rain_known and not override, Why.RAIN_UNKNOWN,
-           "rain totals are known (an extreme day on a watched zone goes on without)",
+    alone = None if t.rain_known else t.carried.get(z.key)              # Q-90: these probes decide, if any
+    override = alone is None and t.extreme and z.watch_extreme
+    due = alone is not None and dryness.due_alone(alone, z)
+    c.gate("rain_known", not (t.rain_known or due or override), Why.RAIN_UNKNOWN,
+           "rain totals are known (soil probes, or an extreme day, stand in)",
            "rain totals known" if t.rain_known else
+           f"rain totals unknown: the soil probes alone say {num(alone)} of {num(z.due_mm, ' mm')}, "
+           + ("due: the zone goes on, the missing hours counted as no rain in the balance's part" if due else
+              "not due: the zone waits") if alone is not None else
            "rain totals unknown, but an extreme day on a watched zone" if override else "rain totals unknown",
-           rain_known=t.rain_known, extreme=t.extreme, watch_extreme=z.watch_extreme)
+           rain_known=t.rain_known, extreme=t.extreme, watch_extreme=z.watch_extreme,
+           **({} if alone is None else {"probes_alone_mm": alone, "due_mm": z.due_mm}))
 
 
 def _normal(c: Checks, settings: Settings, z: Zone, d: float, t: Tonight, mem: ZoneMemory,

@@ -162,7 +162,7 @@ def _deficit_attrs(rt: Runtime, z) -> dict:
         out |= {"model_mm": r(rt.state.deficits.get(z, 0.0)), "probe_mm": r(rt.state.probe_now.get(z)),
                 "trust": rt.settings.zone_setting(z, "trust"),
                 "trust_used": rt.settings.zone_setting(z, "trust") if z in rt.state.probe_now else 0,
-                "probes": report.probe_rows(d)}
+                "probes": [r | {"kind": p.kind.value} for r, p in zip(report.probe_rows(d), d.probes)]}
     return out
 
 

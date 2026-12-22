@@ -73,7 +73,7 @@
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
           "run_time": "Optional, for Live. The controller's run time for this zone, in minutes: set to each pass's minutes (rounded up) before its valve is switched on, so the controller's own timer closes it. Without it, the valve is switched off at the pass's end.",
           "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
-          "probes": "Optional. Soil moisture probes (%), one or more: their dryness is blended with the own balance by the probe trust. Without them, or when none is usable, the balance alone."
+          "probes": "Optional. Soil moisture probes (%), or another integration's water balance (mm; not a rain total), one or more: their dryness is blended with the own balance by the probe trust, and while they count, missing rain figures don't stop the zone. Without them, or when none is usable, the balance alone."
         }
       },
       "site": {
@@ -262,6 +262,7 @@
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
           "dry_pct": "Probe reading when due",
+          "balance_negative_dry": "Water balance: negative is dry",
           "watch_extreme": "Decides extreme",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
@@ -283,6 +284,7 @@
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
           "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
+          "balance_negative_dry": "Optional; empty: the default, off. Only for a water-balance sensor (mm) picked as a probe. Off: a positive value is that many mm dry. On: a negative value is, as in a balance that goes below 0 when the soil is short of water. Set wrong, the zone waters when it is wet, or never.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
           "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
@@ -320,7 +322,8 @@
     "error": {
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
-      "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor).",
+      "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor), or be a water balance in mm, cm or in.",
+      "probe_rain": "This is a rain total, not a water balance: read as dryness, it would water wet soil. Pick a sensor that says how short of water the soil is.",
       "run_time_unit": "The run-time number must be in minutes (min), or have no unit.",
       "not_a_notify_action": "Choose a notify action (notify.…) or a script (script.…).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
@@ -426,7 +429,7 @@
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
           "run_time": "Optional, for Live. The controller's run time for this zone, in minutes: set to each pass's minutes (rounded up) before its valve is switched on, so the controller's own timer closes it. Without it, the valve is switched off at the pass's end.",
           "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
-          "probes": "Optional. Soil moisture probes (%), one or more: their dryness is blended with the own balance by the probe trust. Without them, or when none is usable, the balance alone."
+          "probes": "Optional. Soil moisture probes (%), or another integration's water balance (mm; not a rain total), one or more: their dryness is blended with the own balance by the probe trust, and while they count, missing rain figures don't stop the zone. Without them, or when none is usable, the balance alone."
         }
       },
       "site": {
@@ -615,6 +618,7 @@
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
           "dry_pct": "Probe reading when due",
+          "balance_negative_dry": "Water balance: negative is dry",
           "watch_extreme": "Decides extreme",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
@@ -636,6 +640,7 @@
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
           "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
+          "balance_negative_dry": "Optional; empty: the default, off. Only for a water-balance sensor (mm) picked as a probe. Off: a positive value is that many mm dry. On: a negative value is, as in a balance that goes below 0 when the soil is short of water. Set wrong, the zone waters when it is wet, or never.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
           "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
@@ -686,7 +691,8 @@
     "error": {
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
-      "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor).",
+      "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor), or be a water balance in mm, cm or in.",
+      "probe_rain": "This is a rain total, not a water balance: read as dryness, it would water wet soil. Pick a sensor that says how short of water the soil is.",
       "run_time_unit": "The run-time number must be in minutes (min), or have no unit.",
       "not_a_notify_action": "Choose a notify action (notify.…) or a script (script.…).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",

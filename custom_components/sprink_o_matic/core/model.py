@@ -98,6 +98,7 @@ class Zone:
     # Soil probes (F-221): the two reference points of this zone's probes, typed; None: learned per probe
     soaked_pct: float | None = None     # a probe's reading when the soil is full (0 mm of dryness)
     dry_pct: float | None = None        # its reading when the zone has dried to its due mark
+    balance_negative_dry: bool = False  # a water balance as a probe (Q-37): negative is dry, not positive
     # Per-zone overrides of general settings (D-50): None follows the general value (OVERRIDES).
     rest_nights: int | None = None
     trust: float | None = None          # probes.trust for this zone (D-50)

@@ -439,6 +439,20 @@ def used(state: State, settings: Settings, zone: str) -> float:
     return dryness_mod.blend(state.deficits.get(zone, 0.0), state.probe_now.get(zone), trust)
 
 
+def carried(state: State, settings: Settings) -> dict[str, float]:
+    """The zones whose probes carry them through missing rain figures (Q-90), and what those probes say (mm):
+    not at trust 0, where they only observe."""
+    return {z: mm for z, mm in state.probe_now.items() if settings.zone_setting(z, "trust") > 0}
+
+
+def rain_held(state: State, settings: Settings) -> list[str]:
+    """The zones that missing rain figures hold back now (F-008), whatever their dryness."""
+    if state.rain_known:
+        return []
+    by_probes = carried(state, settings)
+    return [z.key for z in settings.zones if z.key not in by_probes]
+
+
 def dryness(state: State, settings: Settings, readings: dict[str, list[dryness_mod.Reading]],
             now: dt.datetime) -> dict[str, dryness_mod.Dryness]:
     """Each zone's probes as shown (its sensor): the balance, the probes, the trust, and each probe."""
@@ -481,7 +495,7 @@ def probes(state: State, settings: Settings, readings: dict[str, list[dryness_mo
         d, memory, w, learned = dryness_mod.learn(
             settings.zone(z), settings.zone_setting(z, "trust"), rs, memory, w, state.deficits[z], now,
             rain_mm=sum(mm for _, mm in fell), rain_24_mm=rain_24, real_run=any(r.real for r in ended),
-            any_run=bool(ended))
+            any_run=bool(ended), rain_known=state.rain_known)
         watches[z] = w
         if d.probe_mm is not None:
             now_mm[z] = d.probe_mm
@@ -542,7 +556,8 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
                            fallbacks=fallbacks(state, outlook), skip=state.skip, paused=state.paused,
                            flows=water.flows(settings, state.learned), extreme=state.extreme.on,
                            probes={z: (state.deficits.get(z, 0.0), state.probe_now.get(z),
-                                       settings.zone_setting(z, "trust")) for z in state.probe_watch},
+                                       settings.zone_setting(z, "trust")) for z in state.probe_watch | state.probe_now},
+                           carried=carried(state, settings),
                            force=force, done_mm=done_mm(state, settings, night) if force else {},
                            ahead=outlook.ahead)
 

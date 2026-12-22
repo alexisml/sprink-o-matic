@@ -61,7 +61,14 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
     if state.night.limit.get("reached_max") and state.mode is not Mode.OFF:
         return Message("alert.night_max_reached", {"max_l": f"{state.night.limit.get('absolute_l') or 0:.0f}"})
     if not state.rain_known:
-        return Message("alert.rain_unknown", {"input": names.get("rain") or Message("alert.no_rain_input")})
+        source = names.get("rain") or Message("alert.no_rain_input")
+        held = S.rain_held(state, settings)
+        if len(held) == len(settings.zones):
+            return Message("alert.rain_unknown", {"input": source})
+        if held:                                                # Q-90: the others go on by their probes
+            return Message("alert.rain_unknown_some", {"input": source, "zones": ", ".join(
+                settings.zone(z).name for z in held)})
+        return Message("alert.rain_unknown_probes", {"input": source})
     if len(state.filled_hours) > STATION_GAP_HOURS:
         if missing := S.gap_inputs(state):
             return Message("alert.station_gaps", {"hours": len(state.filled_hours), "inputs": called(missing)})

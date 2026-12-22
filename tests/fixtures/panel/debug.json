@@ -240,7 +240,7 @@
        "watch_extreme": true
       },
       "outcome": "pass",
-      "rule": "rain totals are known (an extreme day on a watched zone goes on without)",
+      "rule": "rain totals are known (soil probes, or an extreme day, stand in)",
       "text": "passes: rain totals known"
      },
      {
@@ -448,7 +448,7 @@
        "watch_extreme": false
       },
       "outcome": "pass",
-      "rule": "rain totals are known (an extreme day on a watched zone goes on without)",
+      "rule": "rain totals are known (soil probes, or an extreme day, stand in)",
       "text": "passes: rain totals known"
      },
      {
@@ -1398,7 +1398,7 @@
        "watch_extreme": true
       },
       "outcome": "pass",
-      "rule": "rain totals are known (an extreme day on a watched zone goes on without)",
+      "rule": "rain totals are known (soil probes, or an extreme day, stand in)",
       "text": "passes: rain totals known"
      },
      {
@@ -1606,7 +1606,7 @@
        "watch_extreme": false
       },
       "outcome": "pass",
-      "rule": "rain totals are known (an extreme day on a watched zone goes on without)",
+      "rule": "rain totals are known (soil probes, or an extreme day, stand in)",
       "text": "passes: rain totals known"
      },
      {

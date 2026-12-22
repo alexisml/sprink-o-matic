@@ -320,8 +320,9 @@ def _probes(settings: Settings, state: S.State, read: Read, zone: str) -> dict |
     mm, trust = state.probe_now.get(zone), settings.zone_setting(zone, "trust")
     return {"model_mm": round(state.deficits.get(zone, 0.0), 1), "probe_mm": None if mm is None else round(mm, 1),
             "trust": trust, "trust_used": trust if mm is not None else 0,
-            "probes": [r | {"name": read.names.get(r["entity"], r["entity"]), "learned": None not in (
-                r["soaked"], r["dry"]), "says": Message(f"panel.probe.{r['status']}")} for r in report.probe_rows(d)]}
+            "probes": [r | {"name": read.names.get(p.entity, p.entity), "learned": p.learned,
+                            "says": Message(f"panel.probe.{p.status}")}
+                       for r, p in zip(report.probe_rows(d), d.probes)]}
 
 
 def _force(settings: Settings, state: S.State, read: Read) -> dict:
