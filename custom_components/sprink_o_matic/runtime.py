@@ -216,6 +216,14 @@ class Runtime:
         async_dispatcher_send(self.hass, self.signal)
         self._announce(evs + self._alert_events())
 
+    def _update_or_tell(self, new: S.State, shown: bool, *, now: bool = False) -> None:
+        """`update`, for a step whose result is not all in the state: with `shown` (what the entities show of it
+        moved) they are told even when the state is the same, as it is for a probe still learning."""
+        if new != self.state:
+            self.update(new, now=now)
+        elif shown:
+            async_dispatcher_send(self.hass, self.signal)
+
     def _alert_events(self) -> list[events_mod.Event]:
         """The alert's change since last announced, as events (D-51)."""
         if (alert := self.alert_message()) == self._alert:
@@ -556,8 +564,8 @@ class Runtime:
         new, learned, readings = self._probes_read(now, rows)
         for m in learned:
             self.log(m)
-        self.dryness = S.dryness(new, self.settings, readings, now)
-        self.update(new, now=bool(learned))
+        shown, self.dryness = self.dryness, S.dryness(new, self.settings, readings, now)
+        self._update_or_tell(new, self.dryness != shown, now=bool(learned))
 
     def _probes_read(self, now: dt.datetime, rows: list[S.Hour] | None = None
                      ) -> tuple[S.State, list[Message], dict[str, list]]:
@@ -588,7 +596,9 @@ class Runtime:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
         self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
         self._weekly(now)
+        alert = self._alert
         self._announce(self._alert_events())            # an alert from an input, not from the state (D-51)
+        self._update_or_tell(self.state, self._alert != alert)
         self._guard()
         self._follow_dryness()
         self._read_meters()

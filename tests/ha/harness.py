@@ -28,7 +28,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.sprink_o_matic import sun
+from custom_components.sprink_o_matic import inputs, probes, sun
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import sim
 from custom_components.sprink_o_matic.core import state as S
@@ -171,13 +171,25 @@ class World:
                                             blocking=True)
         await self.hass.async_block_till_done()
 
-    async def restart(self, down_min: int = 0, before_started: Callable[[], Any] | None = None) -> None:
+    async def restart(self, down_min: int = 0, before_started: Callable[[], Any] | None = None,
+                      late: dict[str, str | None] | None = None) -> None:
         """Home Assistant restarts: the entry unloads (saving its state), `down_min` minutes pass with the
         station still reporting, and it sets up again while Home Assistant is starting; then Home Assistant
-        has started. `before_started`: what happens in between (another integration loading late)."""
+        has started. `before_started`: what happens in between (another integration loading late). `late`:
+        entities of integrations that load after ours, and what each says at our set-up ("unavailable", as Home
+        Assistant writes for a registered entity, or None: no state yet); they report no more by themselves, and
+        what was kept in memory is gone, as in a real restart (without it, both stay as they were)."""
         assert await self.hass.config_entries.async_unload(self.entry.entry_id)
         await self.hass.async_block_till_done()
         await self.minutes(down_min)
+        if late is not None:
+            for kept in (inputs.RAIN_SAMPLES, probes.SAMPLES):
+                self.hass.data.pop(kept, None)
+            for e, said in late.items():
+                self.sensors.pop(e, None)
+                self.hass.states.async_remove(e)
+                if said is not None:
+                    self.hass.states.async_set(e, said, {"restored": True})
         self.hass.set_state(CoreState.not_running)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.hass.async_block_till_done()
