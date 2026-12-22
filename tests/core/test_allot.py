@@ -188,45 +188,45 @@ def money_left(settings, deficits, litres, days_left=2, **kw):
 
 
 def test_a_zone_at_the_join_threshold_joins(settings):
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 5.6})            # 80% of verge's 7 mm
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 5.6})            # 80% of verge's 7 mm
     assert v["verge"].why is Why.WATER and v["verge"].joined
     due = next(s for s in v["verge"].trace if s.check == "due")
     assert "joins the night another zone opened" in due.text
 
 
 def test_a_zone_under_the_threshold_stays_out(settings):
-    v, _, _ = decide(settings, {"lawn": 9.0, "verge": 5.5})
+    v, _ = decide(settings, {"lawn": 9.0, "verge": 5.5})
     assert v["verge"].why is Why.NOT_DUE
 
 
 def test_a_nearly_due_zone_alone_doesnt_water(settings):
-    v, _, _ = decide(settings, {"lawn": 8.5, "verge": 6.0})
+    v, _ = decide(settings, {"lawn": 8.5, "verge": 6.0})
     assert {x.why for x in v.values()} == {Why.NOT_DUE}
 
 
 def test_join_100_turns_joining_off(settings):
     s = dataclasses.replace(settings, night=dataclasses.replace(settings.night, join_pct=100))
-    v, _, _ = decide(s, {"lawn": 9.0, "verge": 6.5})
+    v, _ = decide(s, {"lawn": 9.0, "verge": 6.5})
     assert v["verge"].why is Why.NOT_DUE
 
 
 def test_a_joining_zone_too_small_to_count_drops_out(settings):
     t = money_left(settings, {"lawn": 12.0, "verge": 6.0}, 3200)        # the lawn's 3000 L and 200 to spare
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     assert v["verge"].why is Why.TOO_SMALL and v["lawn"].why is Why.WATER
     assert v["verge"].text.params["litres"] == f"{v['verge'].part.offered_l:.0f}" != "0"
 
 
 def test_joining_is_off_under_pacing(settings):
     s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=Spread.PACING))
-    v, _, _ = decide(s, {"lawn": 9.0, "verge": 5.6})
+    v, _ = decide(s, {"lawn": 9.0, "verge": 5.6})
     assert not v["verge"].joined and v["verge"].why is not Why.WATER
 
 
 def test_a_heavy_joiner_never_cancels_the_due_zones_night(settings):
     s = settings.with_zone("verge", weight=50)
     t = money_left(s, {"lawn": 9.0, "verge": 6.5}, 2100)       # with verge, lawn's part drops under 5 mm
-    v, _, _ = planner.decide(s, t, {})
+    v, _ = planner.decide(s, t, {})
     assert v["lawn"].why is Why.WATER and v["lawn"].litres > 0
     assert v["verge"].why is Why.NOT_DUE and not v["verge"].joined and v["verge"].litres == 0
     assert "verge" not in v["lawn"].night.split.given and v["verge"].trace[-1].check == "join"
@@ -235,14 +235,14 @@ def test_a_heavy_joiner_never_cancels_the_due_zones_night(settings):
 def test_a_weight_of_zero_never_passes_the_absolute_maximum(settings):
     s = dataclasses.replace(settings.with_zone("verge", weight=0),
                             night=dataclasses.replace(settings.night, max_l=3000))
-    v, _, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
+    v, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
     assert sum(x.litres for x in v.values() if x.owes) <= 3000
 
 
 def test_tonights_limit_splits_a_short_night(settings):
     t = money_left(settings, {"lawn": 12.0, "verge": 10.0}, 8000, days_left=2)   # even 4000, limit 4500
     s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=Spread.CALENDAR))
-    v, mem, _ = planner.decide(s, t, {})
+    v, mem = planner.decide(s, t, {})
     assert v["lawn"].why is Why.WATER and v["verge"].why is Why.WATER
     assert v["lawn"].litres + v["verge"].litres <= 4500
     assert v["lawn"].limit == "limit" and v["lawn"].cut and mem["lawn"].cut == NIGHT
@@ -253,54 +253,54 @@ def test_tonights_limit_splits_a_short_night(settings):
 
 def test_the_absolute_maximum_is_always_set_and_caps_the_night(settings):
     s = dataclasses.replace(settings, night=dataclasses.replace(settings.night, max_l=3000))
-    v, _, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
+    v, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
     assert sum(x.litres for x in v.values() if x.owes) <= 3000 and v["lawn"].limit == "absolute_max"
     assert v["verge"].why is Why.TOO_SMALL
 
 
 def test_reaching_the_absolute_maximum_raises_an_error(settings):
     s = dataclasses.replace(settings, night=dataclasses.replace(settings.night, max_l=3000))
-    v, _, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
+    v, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
     night = v["lawn"].night
     assert night.reached_max and night.summary()["reached_max"]
     t = tonight(s, {"lawn": 12.0, "verge": 10.0})
     limit_step = planner.inputs(s, t, v)[1]
     assert limit_step.outcome == "stop" and "absolute maximum was reached" in limit_step.text
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 10.0})
+    v, _ = decide(settings, {"lawn": 12.0, "verge": 10.0})
     assert not v["lawn"].night.reached_max
 
 
 def test_a_zone_maximum_caps_that_zone_when_set(settings):
     s = settings.with_zone("lawn", max_night_l=1000)
-    v, _, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
+    v, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
     assert v["lawn"].litres == 1000 and v["lawn"].limit == "zone_max" and v["verge"].litres == 2000
 
 
 def test_no_brakes_has_no_calculated_limit_but_keeps_the_month(settings):
     t = money_left(settings, {"lawn": 12.0, "verge": 10.0}, 8000, days_left=2, care=planner.Care.NO_BRAKES)
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     assert v["lawn"].night.limit.off == "no_brakes" and v["lawn"].litres + v["verge"].litres == 5000
     t = money_left(settings, {"lawn": 12.0, "verge": 10.0}, 4000, days_left=2, care=planner.Care.NO_BRAKES)
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     assert v["lawn"].litres + v["verge"].litres <= 4000 and v["lawn"].night.room_by == "money"
 
 
 def test_yolo_has_no_calculated_limit(settings):
     t = money_left(settings, {"lawn": 12.0, "verge": 10.0}, 10, days_left=2, care=planner.Care.YOLO)
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     assert v["lawn"].litres + v["verge"].litres == 5000 and v["lawn"].night.room_by == "absolute_max"
 
 
 def test_the_last_night_of_the_month_never_spends_more_than_is_left(settings):
     t = money_left(settings, {"lawn": 12.0, "verge": 10.0}, 4000, days_left=1)
-    v, _, _ = planner.decide(settings, t, {})
+    v, _ = planner.decide(settings, t, {})
     assert v["lawn"].litres + v["verge"].litres <= 4000 and v["lawn"].night.room_by == "money"
 
 
 def test_a_zone_cut_short_does_not_rest_the_next_night(settings):
     yesterday = NIGHT - dt.timedelta(days=1)
     mem = {"lawn": ZoneMemory(last_watered=yesterday, cut=yesterday)}
-    v, _, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, mem)
+    v, _ = decide(settings, {"lawn": 12.0, "verge": 0.0}, mem)
     assert v["lawn"].why is Why.WATER
     rest = next(s for s in v["lawn"].trace if s.check == "last_night")
     assert "cut short of its need: no rest (F-207)" in rest.text
@@ -308,17 +308,17 @@ def test_a_zone_cut_short_does_not_rest_the_next_night(settings):
 
 def test_a_zone_given_its_need_rests(settings):
     yesterday = NIGHT - dt.timedelta(days=1)
-    v, mem, _ = decide(settings, {"lawn": 12.0, "verge": 0.0},
+    v, mem = decide(settings, {"lawn": 12.0, "verge": 0.0},
                        {"lawn": ZoneMemory(last_watered=yesterday, cut=yesterday - dt.timedelta(days=3))})
     assert v["lawn"].why is Why.WATERED_LAST_NIGHT
-    v, mem, _ = decide(settings, {"lawn": 12.0, "verge": 0.0})
+    v, mem = decide(settings, {"lawn": 12.0, "verge": 0.0})
     assert v["lawn"].owes and mem["lawn"].cut is None
 
 
 def test_the_trace_shows_the_level_and_what_bound_each_zone(settings):
     s = dataclasses.replace(settings, night=dataclasses.replace(settings.night, max_l=4000))
     t = tonight(s, {"lawn": 12.0, "verge": 10.0})
-    v, _, _ = planner.decide(s, t, {})
+    v, _ = planner.decide(s, t, {})
     allot_step = planner.inputs(s, t, v)[2]
     assert allot_step.check == "allot" and allot_step.inputs["level"] > 0
     assert {r["bound"] for r in allot_step.inputs["zones"].values()} == {"level"}

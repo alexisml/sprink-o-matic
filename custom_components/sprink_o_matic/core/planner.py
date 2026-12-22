@@ -181,17 +181,8 @@ class Verdict:
         return Message(f"why.{self.why}", p)
 
 
-
-@dataclass(frozen=True)
-class Advice:
-    """A suggestion for the owner (F-066, F-067); the system never changes a setting itself."""
-
-    zone: str
-    kind: str
-
-
 def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
-           ) -> tuple[dict[str, Verdict], dict[str, ZoneMemory], Advice | None]:
+           ) -> tuple[dict[str, Verdict], dict[str, ZoneMemory]]:
     """Each zone's verdict; then the nearly-due zones join (F-203), and the night is split within tonight's
     limit, the money left and the absolute maximum (F-200, F-201)."""
     yolo = t.care is Care.YOLO
@@ -228,7 +219,7 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
         holds = mem.forecast_holds + 1 if v.why is Why.RAIN_FORECAST else 0
         cut = (t.night if v.cut else None) if v.owes else mem.cut
         new_memory[z.key] = dataclasses.replace(mem, forecast_holds=holds, cut=cut)
-    return verdicts, new_memory, _advice(settings, t, verdicts)
+    return verdicts, new_memory
 
 
 def _unjoined(v: Verdict) -> Verdict:
@@ -687,12 +678,6 @@ def _rain_from(t: Tonight) -> str:
     if t.rain_source == "forecast":
         return " (from the forecast" + (", its record shorter than a day)" if t.rain_record_short else ")")
     return " (no rain source)" if t.rain_source is None else ""
-
-
-def _advice(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> Advice | None:
-    """The shares' advice (pause the others) went with the shares (F-202); F-066's and F-067's suggestions for
-    weights are made from the night's history, not here."""
-    return None
 
 
 def remember_watered(memory: dict[str, ZoneMemory], zone: str, night: dt.date) -> dict[str, ZoneMemory]:

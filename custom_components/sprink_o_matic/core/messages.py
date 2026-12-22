@@ -91,13 +91,6 @@ EN: dict[str, str] = {
     "last_night.waits": " Waits: {waits}.",
     "last_night.wait": "{wait} {minutes} min",
     "last_night.stopped": " Stopped: {reason}.",
-    # budget
-    "budget.head": "Budget for {month}: {spent} of {ceiling}{estimated}",
-    "budget.zone": "{zone}: enough for {affordable} waterings; the month asks for about {asked}.{change}",
-    "budget.unchanged": " No change.",
-    "budget.spaced": " Spaced out: waters from {threshold} mm instead of {due}.",
-    "budget.yolo": "{zone}: no money limit (YOLO).",
-    "budget.tail": "Care: {care}. Last 12 months: {spent_12} of {year}.",
     # alerts
     "alert.rain_unknown": ("No rain data from {input} for more than 2 of the last 24 hours: no automatic watering "
                            "tonight."),

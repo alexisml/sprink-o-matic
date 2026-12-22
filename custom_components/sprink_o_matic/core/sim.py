@@ -290,7 +290,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
         def begin(due: night_mod.NightWindow, now: dt.datetime) -> None:
             nonlocal st
             at = due.start or now
-            st, _ = S.begin_night(st, settings, due.night, due.end, S.Outlook(
+            st = S.begin_night(st, settings, due.night, due.end, S.Outlook(
                 forecast_rain_mm=inputs.forecast(at), rain_source=inputs.rain_source,
                 soil={z.key: None for z in settings.zones}), window=due, tz=tz)    # no probe history
             if accounting is Accounting.AS_IF_WATERED:

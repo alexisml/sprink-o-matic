@@ -31,7 +31,7 @@ def settings(settings):
 def begin(settings, *, mode=Mode.LIVE, lawn=20.0, verge=0.0, **changes):
     s = dataclasses.replace(S.new(settings, START, fill_sensor=True), mode=mode,
                             deficits={"lawn": lawn, "verge": verge}, **changes)
-    return S.begin_night(s, settings, NIGHT, END, S.Outlook())[0]
+    return S.begin_night(s, settings, NIGHT, END, S.Outlook())
 
 
 def theirs(state, settings, zone, minutes, end=START + 30 * MIN, **kw):
