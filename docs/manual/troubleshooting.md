@@ -32,7 +32,7 @@ The balance reads the recorder's **hourly statistics**. Open **Developer tools â
 
 ### No rain data
 
-"No rain data", in the alert or as a verdict, means more than 2 of the last 24 hours had no rain figure, so nothing waters automatically ([F-008](../features/watering.md#f-008-rain-totals-unknown)). Check that:
+"No rain data", in the alert or as a verdict, means more than 2 of the last 24 hours had no rain figure, so nothing waters automatically ([F-008](../features/watering.md#f-008-rain-totals-unknown)). **Not in 2026.12.3 yet:** a zone whose soil probes alone say it is due still waters ([Soil probes](setup.md#soil-probes)). Check that:
 
 - a **Rain today** or **Rain rate** sensor is set in the Inputs step (or, without one, a **Weather forecast** whose service answers; see [Rain from the forecast](setup.md#rain-from-the-forecast));
 - it has statistics (a daily total needs state class `total_increasing` or `total`, a rate needs `measurement`);

@@ -124,12 +124,14 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When more than 2 of the last 24 hours have no rain figure, then rain counts as unknown, no zone waters, and an alert shows.
   - When it is an extreme dry spell (F-066) and the zone is the one being watched, then it waters anyway.
 - **Since 2026.12.1 (D-42):** with the forecast as the rain source (F-223), an hour whose forecast couldn't be read is a gap, counted the same way. Hours before the forecast record began aren't counted (Q-93, accepted as built, D-60).
-- **With soil probes (decided, D-60, Q-90; not built):** when a zone has usable probes, missing rain figures never block its automatic watering, at any trust above 0 (F-221). The missed hours count as no rain in the balance's part, so the error is at most (1 − trust) × the rain missed. The trace says when this applies.
-- **Status:** Shipped ≤ 0.3.0; forecast gaps 2026.12.1. Not built: with probes, missing rain doesn't block watering (D-60)
+- **With soil probes (D-60, Q-90; not in 2026.12.3 yet):** when a zone has usable probes of either kind, at any trust above 0, and they alone say it is due, then missing rain figures don't block its watering (F-221); when they say it isn't due, it waits, in a long dry spell too. The other zones are held as before, and the alert names them. The missed hours count as no rain in our balance's part, which only sets the amount: at most (1 − trust) × the rain missed too much, if the probes are right, within the maximum dose. Another integration's water balance on the same gauge misses the same rain, so it isn't right then. The trace says when this applies.
+- **Status:** Shipped ≤ 0.3.0; forecast gaps 2026.12.1; with probes, missing rain doesn't block watering (D-60), not in 2026.12.3 yet
 - **Settings:** none (threshold 2 hours in code)
-- **Shows in:** trace `rain_known`; message `why.rain_unknown`; alert `alert.rain_unknown`
+- **Shows in:** trace `rain_known`; message `why.rain_unknown`; alert `alert.rain_unknown` (with probes `alert.rain_unknown_some`, `alert.rain_unknown_probes`)
 - **Tests:**
   - `core/test_planner.py::test_rain_unknown_is_overridden_in_extreme`
+  - `core/test_dryness.py::test_without_rain_figures_the_zone_with_probes_waters_and_the_other_is_held`
+  - `ha/test_probes.py::test_without_rain_figures_the_zone_with_a_probe_waters_and_the_other_waits`
   - `ha/test_integration.py::test_entities_land_off_with_english_ids` (alert on with no station data)
 
 ### F-009 Pause a zone, skip it tonight

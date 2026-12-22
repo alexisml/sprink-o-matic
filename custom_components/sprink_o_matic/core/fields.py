@@ -91,6 +91,7 @@ FIELDS: tuple[Field, ...] = (
     _n("zones.*.wet_mark", "zones", 0, 100, "%", nullable=True),
     _n("zones.*.soaked_pct", "zones", 0, 100, "%", nullable=True),
     _n("zones.*.dry_pct", "zones", 0, 100, "%", nullable=True),
+    Field("zones.*.balance_negative_dry", "zones", "boolean"),
     _n("zones.*.weight", "zones", 0, 100, above_low=True),
     _n("zones.*.max_night_l", "zones", 0, 10_000_000, "L", nullable=True, above_low=True),
     Field("zones.*.watch_extreme", "zones", "boolean"),

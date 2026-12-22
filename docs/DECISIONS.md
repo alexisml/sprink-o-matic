@@ -47,7 +47,7 @@ flowchart TD
   K -- yes --> V2[Not tonight: skipped]
   K -- no --> D{Is its dryness known?<br/>‹deficit · F-002›}
   D -- no --> V3[Not tonight: no deficit yet]
-  D -- yes --> RK{Are the rain totals known?<br/>or: extreme dry spell and this is the watched zone<br/>‹rain_known · F-008, F-066›}
+  D -- yes --> RK{Are the rain totals known?<br/>or: its soil probes alone say it is due (F-221)<br/>or: extreme dry spell and this is the watched zone<br/>‹rain_known · F-008, F-066›}
   RK -- no --> V4[Not tonight: no rain data]
   RK -- yes --> PA[Only with budget.spread pacing: does the money pay<br/>the waterings the month asks? If not, raise tonight's due mark, up to the floor<br/>‹pace · F-064›]
   PA --> DU{Is it as dry as its due mark?<br/>‹due · F-004›}
@@ -71,7 +71,7 @@ flowchart TD
 
 Two things the tree doesn't show:
 - **One pool:** the month's money is one pool for every zone (F-202). When the zones that pass want more than the night can give, the split decides each one's part ([below](#the-split-which-zones-join-and-how-much-each-gets)).
-- **Dryness:** in a zone with soil probes, it is the balance blended with the probes (F-221); the trace's `dryness` step shows both.
+- **Dryness:** in a zone with soil probes, it is the balance blended with the probes (F-221); the trace's `dryness` step shows both. Missing rain figures don't hold a zone whose soil probes count and alone say it is due (Q-90; not in 2026.12.3 yet).
 - **A forced watering** (F-233) skips the rest nights, the soil, the rain forecast and the money, and takes its own dose.
 - **YOLO:** the `money` and `spacing` questions always answer "yes".
 

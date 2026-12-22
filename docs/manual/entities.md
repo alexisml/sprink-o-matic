@@ -104,7 +104,7 @@ In a zone with soil probes, the state is the dryness used: the balance blended w
 | `model_mm` | The built-in balance. |
 | `probe_mm` | What the probes say, in mm; empty when none counts (missing, stale, stuck, on a low battery, or still learning). |
 | `trust`, `trust_used` | The probe trust set, and the trust used now (0 when no probe counts). |
-| `probes` | Each probe: its reading, age in minutes, mm, its two points and its status (`used`, `learning`, `no_reading`, `stale`, `stuck`, `spike`, `battery`). |
+| `probes` | Each probe: its reading, age in minutes, mm, its two points and its status (`used`, `learning`, `no_reading`, `stale`, `stuck`, `spike`, `battery`). **Not in 2026.12.3 yet:** its `kind`, `moisture` or `balance`; a balance has no points. |
 
 ### `sensor.sprink_o_matic_zone_water_<zone>` (*Zone* water)
 

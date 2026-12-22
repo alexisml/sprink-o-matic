@@ -86,6 +86,13 @@ def test_what_still_holds_a_forced_zone(settings, kw, why):
     assert decide(settings, {"lawn": 9.0, "verge": 0.0}, force=FULL, **kw)["lawn"].why is why
 
 
+def test_a_forced_zone_its_probes_carry_goes_on_without_rain_figures(settings):
+    """Q-90: a press asks for more than the plan, so what stops holding the plan stops holding it too."""
+    v = decide(settings, {"lawn": 9.0, "verge": 9.0}, force=FULL, rain_known=False, carried={"lawn": 9.0})
+    assert v["lawn"].why is Why.WATER and v["lawn"].dose_mm <= settings.zone("lawn").dose_max_mm
+    assert v["verge"].why is Why.RAIN_UNKNOWN
+
+
 def test_the_trace_says_the_night_is_forced(settings):
     v = decide(settings, {"lawn": 9.0, "verge": 0.0}, force=FORCE)
     force = next(s for s in v["lawn"].trace if s.check == "force")

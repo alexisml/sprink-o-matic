@@ -338,3 +338,190 @@ def test_probe_state_goes_with_a_removed_zone_and_a_removed_probe():
     assert kept == st
     pruned = S.without_unused_probes(st, {})
     assert pruned.probe_now == {} and pruned.probe_watch == {} and pruned.probe_memory == {}
+
+
+# ---- another integration's water balance as a probe (Q-37) -----------------------------------------------
+
+def balance(entity, mm, **kw):
+    return dataclasses.replace(reading(entity, mm, **kw), kind=D.Kind.BALANCE)
+
+
+@pytest.mark.parametrize("negative_dry, v, mm", [
+    (False, 6.0, 6.0), (False, -4.0, 0.0), (False, 0.0, 0.0), (False, 900.0, 25.0),
+    (True, -6.0, 6.0), (True, 4.0, 0.0), (True, -900.0, 25.0)])
+def test_a_water_balance_is_mm_already_within_the_own_balance_s_range(negative_dry, v, mm):
+    zone = settings(balance_negative_dry=negative_dry).zone("lawn")
+    d = assess(zone=zone, trust=100, readings=[balance(A, v)])
+    p = d.probes[0]
+    assert (p.status, p.mm, d.used_mm) == (D.Status.USED, mm, mm)
+    assert (p.soaked, p.dry, p.learned) == (None, None, True)
+
+
+def test_a_balance_and_a_moisture_probe_share_the_zone():
+    d = assess(readings=[balance(A, 7.5), reading(B, 31)])
+    assert d.probe_mm == pytest.approx(6.0)                                 # the median of 7.5 and 4.5
+
+
+def test_a_balance_shows_no_points_though_the_zone_has_them_typed():
+    assert (assess(readings=[balance(A, 7.5)]).probes[0].soaked) is None
+
+
+@pytest.mark.parametrize("hours, status", [(20, D.Status.USED), (27, D.Status.STALE)])
+def test_a_balance_worked_out_once_a_day_is_not_stale(hours, status):
+    assert assess(readings=[balance(A, 5.0, age_min=hours * 60)]).probes[0].status is status
+
+
+@pytest.mark.parametrize("hours, status", [(30, D.Status.USED), (48, D.Status.STUCK)])
+def test_a_balance_that_never_moves_while_ours_does_is_stuck(hours, status):
+    memory = {A: D.Memory(steady=5.0, steady_since=T0 - hours * H, steady_mm=1.0)}
+    assert assess(readings=[balance(A, 5.0)], memory=memory).probes[0].status is status
+
+
+def test_a_balance_may_step_by_a_day_s_worth():
+    rows = [(T0 - 30 * H / 60, 0.0), (T0 - 20 * H / 60, 14.0), (T0 - 10 * H / 60, 14.0)]
+    assert assess(readings=[balance(A, 0, samples=rows)]).probes[0].status is D.Status.USED
+
+
+def test_a_low_battery_sets_a_balance_aside_too():
+    assert assess(readings=[balance(A, 5.0, battery_low=True)]).probes[0].status is D.Status.BATTERY
+
+
+def test_a_balance_learns_no_points():
+    """A soaking, the settling and the dry days after teach the moisture probe beside it, not the balance."""
+    s = settings()
+    st, now = fresh(s), T0
+    for i in range(60):
+        now = T0 + i * H
+        model = 0.0 if i < 20 else 12.0
+        st = dataclasses.replace(st, deficits=st.deficits | {"lawn": model})
+        st, _ = S.probes(st, s, {"lawn": [balance(A, model, now=now), reading(B, 40 - model, now=now)]}, now,
+                         rain=[(now, 30.0 if i == 0 else 0.0)])
+    assert st.probe_memory[A].soaked == () and st.probe_memory[A].dry is None
+    assert set(st.probe_memory[B].soaked) == {40.0} and st.probe_memory[B].dry == 28.0
+
+
+# ---- probes carry a zone through missing rain figures (Q-90) --------------------------------------
+
+def no_rain(state, hours=3):
+    return dataclasses.replace(state, rain_gaps=tuple(T0 - i * H for i in range(hours)))
+
+
+def blind(s, readings, model=12.0):
+    """Rain unknown, both balances at `model`, Lawn's probes read by the step itself."""
+    st = dataclasses.replace(no_rain(fresh(s)), deficits={"lawn": model, "verge": model}, filled_hours=())
+    return S.probes(st, s, {"lawn": readings}, T0, rain=[], learn=False)[0]
+
+
+def verdicts(state, s, extreme=False, force=None, **outlook):
+    from sprink_o_matic.core import planner
+    t = dataclasses.replace(S.tonight(state, s, T0.date(), S.Outlook(**outlook), force), extreme=extreme)
+    return planner.decide(s, t, state.memory)[0]
+
+
+def gate(verdict):
+    return next(x for x in verdict.trace if x.check == "rain_known")
+
+
+def test_without_rain_figures_the_zone_with_probes_waters_and_the_other_is_held():
+    s = settings(trust=80, soaked_pct=40, dry_pct=22)
+    v = verdicts(blind(s, [reading(A, 20)]), s)                             # the probe: 10 mm, due at 9
+    assert v["lawn"].why.value == "water" and v["verge"].why.value == "rain_unknown"
+    assert v["lawn"].deficit == pytest.approx(0.8 * 10 + 0.2 * 12)          # the blend still sets the amount
+    assert v["lawn"].dose_mm <= s.zone("lawn").dose_max_mm
+    assert gate(v["lawn"]).inputs["probes_alone_mm"] == 10 and "alone say 10 of 9 mm, due" in gate(v["lawn"]).text
+
+
+@pytest.mark.parametrize("trust", [1, 10, 50, 70, 100])
+@pytest.mark.parametrize("extreme", [False, True])
+@pytest.mark.parametrize("theta", [40, 23])
+def test_probes_that_say_not_due_hold_the_zone_at_every_trust(trust, extreme, theta):
+    """The balance is at its cap over soil the probe finds wet, or not yet due: it waits, a dry spell or not."""
+    s = settings(trust=trust, soaked_pct=40, dry_pct=22, watch_extreme=True)
+    v = verdicts(blind(s, [reading(A, theta)], model=25.0), s, extreme=extreme)["lawn"]
+    assert v.why.value == "rain_unknown" and "not due: the zone waits" in gate(v).text
+
+
+def test_probes_that_say_due_never_water_a_zone_the_blend_does_not():
+    s = settings(trust=50, soaked_pct=40, dry_pct=22)
+    assert verdicts(blind(s, [reading(A, 22)], model=2.0), s)["lawn"].why.value == "not_due"
+
+
+@pytest.mark.parametrize("trust, readings", [
+    (0, [reading(A, 20)]), (0, [balance(A, 20.0)]), (80, [reading(A, 20, battery_low=True)]),
+    (100, [balance(A, 20.0, age_min=27 * 60)])])
+def test_probes_only_observing_or_unusable_carry_nothing(trust, readings):
+    s = settings(trust=trust, soaked_pct=40, dry_pct=22)
+    st = blind(s, readings)
+    v = verdicts(st, s)["lawn"]
+    assert v.why.value == "rain_unknown" and gate(v).text.endswith("rain totals unknown")
+    assert S.rain_held(st, s) == ["lawn", "verge"]
+
+
+@pytest.mark.parametrize("mm, why", [(9.0, "water"), (8.9, "rain_unknown"), (0.0, "rain_unknown")])
+def test_a_water_balance_carries_a_zone_by_the_same_rule(mm, why):
+    """The owner's decision (Q-90): any kind of probe. One that saw the rain holds its zone; a blind one can't."""
+    s = settings(trust=80)
+    v = verdicts(blind(s, [balance(A, mm)], model=25.0), s)
+    assert v["lawn"].why.value == why and v["verge"].why.value == "rain_unknown"
+    assert v["lawn"].dose_mm <= s.zone("lawn").dose_max_mm
+
+
+def test_a_balance_and_a_moisture_probe_speak_for_the_rain_together():
+    """Their median, as in the blend: of two, the mean."""
+    s = settings(trust=100, soaked_pct=40, dry_pct=22)
+    assert verdicts(blind(s, [balance(A, 25.0), reading(B, 40)]), s)["lawn"].why.value == "water"      # 12.5 mm
+    assert verdicts(blind(s, [balance(A, 16.0), reading(B, 40)]), s)["lawn"].why.value == "rain_unknown"
+
+
+def test_an_extreme_day_still_waters_the_watched_zone_when_no_probe_carries_it():
+    s = settings(trust=100, soaked_pct=40, dry_pct=22, watch_extreme=True)
+    v = verdicts(blind(s, [reading(A, 40, battery_low=True)]), s, extreme=True)
+    assert v["lawn"].why.value == "water"
+
+
+def test_a_probe_taken_off_carries_nothing_from_then_on():
+    s = settings(soaked_pct=40, dry_pct=22)
+    st = blind(s, [reading(A, 20)])
+    assert set(S.carried(st, s)) == {"lawn"} and S.rain_held(st, s) == ["verge"]
+    off = S.without_unused_probes(st, {})
+    assert S.carried(off, s) == {} and S.rain_held(off, s) == ["lawn", "verge"]
+    assert verdicts(off, s)["lawn"].why.value == "rain_unknown"
+
+
+@pytest.mark.parametrize("theta, why", [(20, "water"), (30, "rain_unknown")])
+def test_a_forced_night_without_rain_figures_follows_the_same_rule(theta, why):
+    from sprink_o_matic.core import force as F
+    s = settings(trust=50, soaked_pct=40, dry_pct=22)
+    v = verdicts(blind(s, [reading(A, theta)]), s, force=F.Force(F.Kind.FULL))
+    assert v["lawn"].why.value == why and v["verge"].why.value == "rain_unknown"
+
+
+def test_forecast_rain_still_holds_a_zone_its_probes_carry():
+    s = settings(trust=100, soaked_pct=40, dry_pct=22)
+    v = verdicts(blind(s, [reading(A, 22)]), s, forecast_rain_mm=8.0)       # just due: 9 mm
+    assert v["lawn"].why.value == "rain_forecast"
+
+
+def test_the_rain_alert_names_only_the_zones_held():
+    from sprink_o_matic.core import alerts
+    s = settings(trust=80, soaked_pct=40, dry_pct=22)
+    st = blind(s, [reading(A, 20)])
+    assert alerts.current(st, s).key == "alert.rain_unknown_some"
+    assert alerts.current(st, s).params["zones"] == "Verge"
+    both = dataclasses.replace(st, probe_now={"lawn": 5.0, "verge": 5.0})
+    assert S.rain_held(both, s) == [] and alerts.current(both, s).key == "alert.rain_unknown_probes"
+    none = dataclasses.replace(st, probe_now={})
+    assert alerts.current(none, s).key == "alert.rain_unknown"
+    assert S.rain_held(dataclasses.replace(none, rain_gaps=()), s) == []
+
+
+@pytest.mark.parametrize("gaps, dry", [(0, 38.0), (3, None)])
+def test_missing_rain_teaches_no_dry_point(gaps, dry):
+    """Through the hourly step: the balance counts the missing hours as no rain, so it can say 'due' over wet
+    soil. No point is learned then; with the rain known, the same hour teaches one."""
+    s = settings()
+    st = no_rain(dataclasses.replace(fresh(s), deficits={"lawn": 9.0, "verge": 0.0}, probe_watch={
+        "lawn": D.Watch(drying=True, soak_mm=0.0, watched_since=T0 - 24 * H)}), gaps)
+    st, said = S.probes(st, s, {"lawn": [reading(A, 38)]}, T0, rain=[(T0 - H, None if gaps else 0.0)])
+    assert st.probe_memory[A].dry == dry and len(said) == (dry is not None)
+    assert not st.probe_watch["lawn"].drying

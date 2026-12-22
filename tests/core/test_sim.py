@@ -509,3 +509,15 @@ def test_a_fresh_run_shows_its_first_night_when_it_began_the_evening_before(sett
     first = r.state.nights[0]
     assert first.passes and first.passes[0].start.astimezone(TZ) < dt.datetime.combine(FIRST, dt.time(0, 5), TZ)
     assert sum(r.days[0].litres.values()) > 0                     # in the first day's row
+
+
+def test_probe_values_in_a_given_state_carry_nothing_in_a_replay(settings):
+    """F-221, Q-90: the simulator has no probe readings, so a value left in the state must not lift the hold for
+    missing rain (nor blend): the replay is the one without probes."""
+    st = run(settings, FIRST, 1).state
+    st = dataclasses.replace(st, rain_gaps=tuple(st.last_hour - dt.timedelta(hours=i) for i in range(20)))
+    probed = dataclasses.replace(st, probe_now={"lawn": 20.0})
+    assert set(S.carried(probed, settings)) == {"lawn"}
+    day = FIRST + dt.timedelta(days=1)
+    with_it, without = run(settings, day, 1, state=probed), run(settings, day, 1, state=st)
+    assert with_it.state == without.state and with_it.state.probe_now == {}
