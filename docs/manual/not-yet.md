@@ -10,6 +10,7 @@ Built and tested on `main` after 2026.12.4. The other pages of this manual mark 
 |---|---|
 | **The settings' coverage as a whole percent, rounded down**: 99.6% shows as 99%, and the 10 points that bring a dismissed warning back are counted between the figures shown. | [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) |
 | **A watering someone else does during the night** comes off what the zone is still owed tonight, and counts towards the night's limit. | [F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night) |
+| **Free water**: a price of 0, or a budget no one could use up, no longer stops a night; the money then sets no limit. | [F-061](../features/money-and-tank.md#f-061-tariff) |
 
 ## Decided, not built
 

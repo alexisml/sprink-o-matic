@@ -65,13 +65,17 @@ def _i(path, group, low=None, high=None, unit="", **kw) -> Field:
     return Field(path, group, "integer", low, high, unit, **kw)
 
 
+# 6 L an hour, three small drippers: no zone waters with less. Less is a slip, or a flow in m³/min (25 L/min is
+# 0.025). A smaller one already stored stays as it is.
+FLOW_MIN_LPM = 0.1
+
 FIELDS: tuple[Field, ...] = (
     # site (F-222): each empty value is Home Assistant's own
     _n("site.latitude", "site", -90, 90, "°", nullable=True),
     _n("site.longitude", "site", -180, 180, "°", nullable=True),
     _n("site.elevation_m", "site", -500, 9000, "m", nullable=True),
     # tariff
-    _n("tariff.fixed", "tariff", 0, None, "", required=True),
+    _n("tariff.fixed", "tariff", 0, model.PRICE_MAX, "", required=True),
     Field("tariff.flat", "tariff", "rows", 0, None, "m³", required=True),
     Field("tariff.blocks", "tariff", "rows", 0, None, "m³", required=True),
     _n("tariff.whole_block_from", "tariff", 0, None, "m³", nullable=True),
@@ -86,7 +90,7 @@ FIELDS: tuple[Field, ...] = (
     _n("zones.*.dose_max_mm", "zones", 0.5, 100, "mm"),
     _n("zones.*.cap_mm", "zones", 1, 300, "mm"),
     _n("zones.*.surplus_mm", "zones", 0, 50, "mm"),
-    _n("zones.*.estimate_lpm", "zones", 0, 1000, "L/min", nullable=True, above_low=True),
+    _n("zones.*.estimate_lpm", "zones", FLOW_MIN_LPM, 1000, "L/min", nullable=True),
     _n("zones.*.wet_mark", "zones", 0, 100, "%", nullable=True),
     _n("zones.*.soaked_pct", "zones", 0, 100, "%", nullable=True),
     _n("zones.*.dry_pct", "zones", 0, 100, "%", nullable=True),
@@ -353,6 +357,8 @@ def format_value(f: Field, value) -> str | None:
 
 def _g(v) -> str:
     """Exact: what is shown parses back to the same float (repr is the shortest that does)."""
+    if v is None:                                # an infinite price, as the store wrote it: to be typed again
+        return "?"
     if v in ("inf", "Infinity") or (isinstance(v, float) and math.isinf(v)):
         return "inf"
     s = repr(float(v))
@@ -380,6 +386,8 @@ def check_value(f: Field, value, path: str | None = None) -> Problem | None:
             return Problem(path, "bad_rows", "each row's upper limit above the one before")
         if any(v < 0 for _, v in value) or any(u < 0 for u in uppers):
             return Problem(path, "bad_rows", "no negative numbers")
+        if any(v > model.PRICE_MAX for _, v in value):
+            return Problem(path, "bad_rows", f"each price a number up to {model.PRICE_MAX:g}")
     return None
 
 

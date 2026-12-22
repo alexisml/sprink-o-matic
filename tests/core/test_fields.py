@@ -260,6 +260,34 @@ def test_check_holds_every_value_to_its_row():
         ("zones.lawn.area_m2", "above 0 m²"), ("budget.reading_day", "at most 28")]
 
 
+@pytest.mark.parametrize("rows", ["15 10\ninf inf", "15 inf\ninf 10", "inf 1e300"])
+@pytest.mark.parametrize("path", ["tariff.flat", "tariff.blocks"])
+def test_a_price_without_end_is_refused(path, rows):
+    f = F.field(path)
+    p = F.check_value(f, F.parse(f, rows))
+    assert p.code == "bad_rows" and "each price a number up to" in p.detail
+
+
+@pytest.mark.parametrize(("path", "value", "says"), [
+    ("tariff.fixed", 2e12, "at most 1e+12"), ("zones.*.estimate_lpm", 0.025, "at least 0.1 L/min")])
+def test_a_number_no_bill_or_zone_has_is_refused(path, value, says):
+    assert F.check_value(F.field(path), value).detail == says
+
+
+def test_a_price_lost_by_the_store_is_shown_to_be_typed_again():
+    """An infinite price is stored as null: the form opens, and asks for that number."""
+    f = F.field("tariff.blocks")
+    assert F.format_value(f, [[15, 10], ["inf", None]]) == "15 10\ninf ?"
+    with pytest.raises(ValueError, match="a number"):
+        F.parse(f, "inf ?")
+
+
+def test_a_price_of_zero_is_fine():
+    data = copy.deepcopy(GENERIC)
+    data["tariff"] = {"fixed": 0, "flat": [], "blocks": [["inf", 0]]}
+    assert F.check(data) == []
+
+
 def test_problems_already_stored_are_not_new():
     old = copy.deepcopy(GENERIC)
     old["window"] = {"start": {"at": "06:00:00", "sun": "sunset"}}

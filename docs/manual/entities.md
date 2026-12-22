@@ -123,7 +123,7 @@ What irrigation has added to this billing month so far.
 |---|---|
 | `month_start` | The first day of this billing month. |
 | `ceiling` | This month's ceiling (summer or winter). |
-| `cap` | What irrigation may cost in all this month: the ceiling less the margin, or less if the 12-month cap is closer. |
+| `cap` | What irrigation may cost in all this month: the ceiling less the margin, or less if the 12-month cap is closer. Empty under YOLO. |
 | `limited_by` | `month`, `12_months` or `yolo`: which limit set `cap`. |
 | `irrigation_m3` | Irrigation's water this month. |
 | `house_m3` | The house's water assumed for this month (`expected_house_m3`). |
@@ -141,8 +141,9 @@ What is left of `cap` this month. Unknown under YOLO.
 |---|---|
 | `litres` | The water the money left still buys, all zones together. |
 | `spread`, `night_max_l` | `budget.spread`, and the absolute maximum per night in litres. |
-| `night_limit_l`, `night_limit_min`, `night_limit_off`, `night_even_l`, `night_even_min`, `night_nights`, `night_room_l`, `night_room_min`, `night_room_by` | Tonight's limit (from the plan, else the night under way): the limit and its minutes, why there is none (`pacing`, `no_brakes`, `yolo`, `force`), the even night, the watering nights left, what the night may use and what set it. Also on the summary sensor. |
+| `night_limit_l`, `night_limit_min`, `night_limit_off`, `night_even_l`, `night_even_min`, `night_nights`, `night_room_l`, `night_room_min`, `night_room_by` | Tonight's limit (from the plan, else the night under way): the limit and its minutes, why there is none (`pacing`, `no_brakes`, `yolo`, `force`; `unlimited`, **not in 2026.12.4 yet**: the money left pays any amount of water), the even night, the watering nights left, what the night may use and what set it. Also on the summary sensor. |
 | `yolo` | `true` under YOLO. |
+| `unlimited` | `true` when the money sets no limit: under YOLO, or when what is left pays any amount of water ([a price of 0](setup.md#tariff-how-your-water-is-billed)); `litres` is then empty. **Not in 2026.12.4 yet.** |
 | `estimated` | As above. |
 
 ### `sensor.sprink_o_matic_extra_cost` (Extra cost this month)

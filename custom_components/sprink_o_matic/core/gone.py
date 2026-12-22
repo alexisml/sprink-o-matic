@@ -65,11 +65,10 @@ def _proper_l(settings: Settings, zones: list[str]) -> float | None:
 
 
 def money_gone(settings: Settings, m: Money, zones: list[str]) -> bool:
-    """The money left doesn't pay the cheapest zone's proper watering, or the spending reached its cap."""
-    if m.yolo:
-        return False
+    """The money left doesn't pay the cheapest zone's proper watering. The spending alone doesn't say it: at its
+    cap, what comes next may still be free (F-061)."""
     proper = _proper_l(settings, zones)
-    return m.spent >= m.cap or (proper is not None and m.allowance_l < proper)
+    return m.allowance_l < proper if proper is not None else m.spent >= m.cap and not m.unlimited
 
 
 def ends(settings: Settings, dryness: dict[str, float | None], zones: list[str], month: int,

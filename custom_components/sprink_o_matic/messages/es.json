@@ -278,6 +278,7 @@
   "panel.limit_off.no_brakes": "el cuidado del presupuesto está en Sin freno",
   "panel.limit_off.yolo": "el cuidado del presupuesto está en YOLO",
   "panel.limit_off.force": "una noche forzada",
+  "panel.limit_off.unlimited": "la plata que queda alcanza para cualquier cantidad de agua",
   "panel.room_by.budget": "el límite de esta noche",
   "panel.room_by.money": "la plata que queda este mes",
   "panel.room_by.absolute_max": "el máximo absoluto",

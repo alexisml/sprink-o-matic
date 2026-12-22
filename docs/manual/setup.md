@@ -102,7 +102,12 @@ Sprink-O-Matic counts money as **what irrigation adds to your water bill**: the 
 
 Reading the example: up to 5 m³ the month costs 100 + 50; up to 10 m³, 100 + 100. Above 10 m³: 100 + 100, plus 10 per m³ from 10 to 15, 30 per m³ from 15 to 20, and so on. Because `whole_block_from` is 15, a month of 22 m³ bills the 7 m³ above 15 all at 40, the price of the 20–25 block.
 
-> The last block must end in `"inf"`; the form refuses a tariff that doesn't.
+> The last block must end in `"inf"`; the form refuses a tariff that doesn't. Only that limit may be `inf`, never a price.
+
+**A price of 0 is fine: that water is free.** If you pay the same whatever you use (a well, or a flat rate), put the charge in `fixed`, `[]` in `flat` and `[["inf", 0]]` in `blocks`. **Not in 2026.12.4 yet:** up to 2026.12.4 a night doesn't begin, or the **Budget left** sensor fails, when the money left pays any amount of water. What free water does:
+
+- **Free from here on** (the last block costs 0, and the month's money pays the way to it): the money sets no limit, even with a budget of 0. The nights are still held by the absolute maximum per night, each zone's maximum dose, the tank and the window. The same goes for a budget so large that no month could use it up (over a million m³).
+- **Free only up to some m³** (a first or a middle block at 0): the money pays the free water and as much of what comes after as the budget allows. With a budget of 0, you water with the free m³ and then stop.
 
 The amounts on screen use your Home Assistant currency. The plan's cost in the "Tonight" text is always written with a `$` sign.
 
@@ -125,7 +130,7 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 | `rest_nights` | This zone's own rest nights after a watering; empty follows `waits.rest_nights` ([F-005](../features/watering.md#f-005-not-two-nights-running)). | nights | empty |
 | `cap_mm` | The deficit never counts drier than this. | mm | 25 |
 | `surplus_mm` | The deficit never counts wetter than this much above full; the rest drains away. | mm | 3 |
-| `estimate_lpm` | The zone's flow, measured or estimated, above 0. **A zone needs this to water.** With a [water meter](#water-meters) it is still required: what the zone starts from, and what keeps a wrong meter in bounds. | L/min | null |
+| `estimate_lpm` | The zone's flow, measured or estimated: at least 0.1 (6 L an hour; up to 2026.12.4, anything above 0). **A zone needs this to water.** With a [water meter](#water-meters) it is still required: what the zone starts from, and what keeps a wrong meter in bounds. | L/min | null |
 | `soaked_pct`, `dry_pct` | With soil probes: their reading when the soil is full (a day after a soaking) and when the zone has dried to its due mark. Empty: learned ([Soil probes](#soil-probes)). `soaked_pct` must be above `dry_pct`. | % | empty |
 | `balance_negative_dry` | Only for a water-balance sensor picked as a probe: `true` when it goes below 0 as the soil dries; `false` when a positive value is mm dry ([Soil probes](#soil-probes)). | | false |
 | `trust` | This zone's own probe trust; empty follows `probes.trust`. | % | empty |

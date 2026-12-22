@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 from .model import shortest_pass
 
+DAY_MIN = 24 * 60           # no night is longer
+
 
 @dataclass(frozen=True)
 class Run:
@@ -29,8 +31,8 @@ def order(dryness: dict[str, float | None]) -> tuple[str, ...]:
 
 
 def run_minutes(litres: float, lpm: float, room_min: float) -> int:
-    """Whole minutes for `litres` at `lpm`, at most `room_min`."""
-    return math.floor(min(litres / lpm, room_min) + 1e-9)
+    """Whole minutes for `litres` at `lpm`, at most `room_min` and a day."""
+    return math.floor(min(litres / lpm, room_min, DAY_MIN) + 1e-9)
 
 
 def lay(owed: list[tuple[str, float, float]], block_max: float, run_min: float, *, used: float = 0.0,
@@ -44,13 +46,13 @@ def lay(owed: list[tuple[str, float, float]], block_max: float, run_min: float, 
     - A zone without a flow is left out.
 
     With a block under way (`used` minutes, `done` zones), the first block returned is the rest of it, and
-    may be empty. Ends whatever it is given: every run takes at least a minute's water."""
+    may be empty. Ends whatever it is given: every run takes at least a minute, and a day's are the most laid."""
     shortest = shortest_pass(run_min)
     left = [[z, litres, lpm] for z, litres, lpm in owed if lpm > 0]
     going = used > 0 or bool(done)
     blocks: list[tuple[Run, ...]] = []
     block: list[Run] = []
-    in_block, minutes = set(done), used
+    in_block, minutes, room = set(done), used, DAY_MIN
 
     def close() -> None:
         nonlocal block, in_block, minutes, going
@@ -60,10 +62,10 @@ def lay(owed: list[tuple[str, float, float]], block_max: float, run_min: float, 
 
     while True:
         left = [x for x in left if run_minutes(x[1], x[2], math.inf) >= shortest]   # by whole minutes, as the night
-        if not left:
+        if not left or room < shortest:
             break
         zone, litres, lpm = left[0]
-        n = run_minutes(litres, lpm, block_max - minutes)
+        n = run_minutes(litres, lpm, min(block_max - minutes, room))
         if zone in in_block or n < shortest:
             if not block and not going:              # a fresh block can't hold even one run: drop it
                 left.pop(0)
@@ -73,6 +75,7 @@ def lay(owed: list[tuple[str, float, float]], block_max: float, run_min: float, 
         block.append(Run(zone, n, n * lpm))
         in_block.add(zone)
         minutes += n
+        room -= n
         left[0][1] = litres - n * lpm
         if block_max - minutes < shortest:
             close()

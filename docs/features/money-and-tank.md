@@ -30,10 +30,22 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - The bill is a fixed charge, then flat steps, then per-m³ blocks.
   - Optionally, once the month passes a set volume, every m³ above it is billed at the price of the block the total reached.
-- **Status:** Shipped ≤ 0.3.0
+  - **A price of 0 is free water.** What the money pays is the most that can be added without passing the month's money on the way; free m³ count in it. When that has no end (the last block is free and the money pays the way to it), or is over a million m³ a month, **the money sets no limit**: no nightly limit from the budget (`unlimited`), no "money gone", while the absolute maximum, the doses, the tank and the window still hold.
+  - A tariff that ends, or has no block, is refused by the form; one already stored goes on at its last price (0 without any), so a night never fails for it. A price is a number up to 1e12. An infinite one, which the form took up to 2026.12.4, counts as 1e12 when still stored: nothing is watered, and every cost stays a number.
+  - **Planning always comes back.** No loop of it turns more often because two settings are far apart: a night's runs, and each zone's part of a split night, are at most a day of minutes. Before, a flow far too small (0.000001 L/min) laid runs, or handed out a split night's spare minutes, without end, and Home Assistant froze. In a split night, a zone that would need more than a day for its minimum dose drops out.
+- **Weighed and rejected (free water):**
+  - Refusing a price of 0 in the form: it is a real tariff (a well, a flat rate), and settings already stored would still stop the night.
+  - A very large number in place of "no limit": the nightly limit, the pacing and the sensors would show it as a real figure.
+  - Treating it as YOLO: that is the user's own choice, with its own words and its own confirmation.
+- **Weighed and rejected (a flow far too small):**
+  - Only a minimum in the form: a flow already stored would still freeze Home Assistant. The form has one too: **0.1 L/min** (writer's default), 6 L an hour, about three small drippers. No zone waters with less, and it catches a flow typed in m³/min (25 L/min is 0.025).
+  - Leaving a zone with such a flow out of the night: its flow is only an estimate, and a zone silently left dry is worse to find.
+- **Known limit, a follow-up:** an estimate well under the real flow, tiny or not, holds the valve open longer than it should, since the litres are counted from it. The window and the run maximum bound it. A water meter corrects it (F-214).
+- **Known limit:** with `whole_block_from` and a price that falls from one block to the next, the bill itself falls when the month passes into the cheaper block, so irrigation's cost can go down, even under 0. That is what such a tariff says; nothing is corrected.
+- **Status:** Shipped ≤ 0.3.0; free water not in 2026.12.4 yet
 - **Settings:** `tariff.fixed`, `tariff.flat`, `tariff.blocks`, `tariff.whole_block_from` (no defaults)
 - **Shows in:** costs everywhere
-- **Tests:** `core/test_balance_tariff.py` (tariff tests, 9)
+- **Tests:** `core/test_balance_tariff.py` (tariff tests), `core/test_limit.py::test_money_that_pays_any_amount_sets_no_limit`, `core/test_blocks.py::test_a_flow_far_too_small_lays_a_day_at_most`, `core/test_allot.py::test_a_flow_far_from_the_others_never_takes_longer_to_split`, `core/test_state.py::test_a_plan_on_extreme_settings_comes_back_soon_and_is_plain_json`, `ha/test_free_water.py` (whole Live nights: free water, odd tariffs and budgets, a flow far too small beside a normal one, any settings the form takes)
 
 ### F-062 Money shares between zones
 - **Want:** I want the month's money split between zones.

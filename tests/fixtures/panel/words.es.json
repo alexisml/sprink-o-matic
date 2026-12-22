@@ -23,6 +23,7 @@
  "limit_off.force": "una noche forzada",
  "limit_off.no_brakes": "el cuidado del presupuesto está en Sin freno",
  "limit_off.pacing": "el espaciado reparte los riegos en su lugar",
+ "limit_off.unlimited": "la plata que queda alcanza para cualquier cantidad de agua",
  "limit_off.yolo": "el cuidado del presupuesto está en YOLO",
  "limit_plan_max": "El plan queda en el máximo absoluto por noche ({max_l} L): revisá la configuración.",
  "off": "Apagado: no corre ninguna noche. Así sería la de hoy.",

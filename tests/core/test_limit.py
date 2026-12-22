@@ -76,6 +76,13 @@ def test_no_brakes_and_yolo_have_no_calculated_limit(settings, care, off):
     assert math.isinf(lim.limit_l) and lim.off == off
 
 
+@pytest.mark.parametrize("how", [Spread.EXPECTED, Spread.CALENDAR])
+def test_money_that_pays_any_amount_sets_no_limit(settings, how):
+    """Free water (or a budget no one could use up): only the absolute maximum bounds the night."""
+    lim = tonight(spread(settings, how), math.inf)
+    assert math.isinf(lim.limit_l) and lim.off == "unlimited" and lim.even_l is None
+
+
 def test_a_forced_night_has_no_calculated_limit(settings):
     assert tonight(settings, 6000, forced=True).off == "force"
 

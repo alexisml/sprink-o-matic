@@ -58,6 +58,9 @@ class Site:
     elevation_m: float = 0.0
 
 
+PRICE_MAX = 1e12            # any currency's; more is no price, and infinity can't be saved or added up
+
+
 @dataclass(frozen=True)
 class Tariff:
     """A water tariff: a fixed charge, flat steps, then per-m3 blocks.
@@ -75,6 +78,16 @@ class Tariff:
     flat: tuple[tuple[float, float], ...]
     blocks: tuple[tuple[float, float], ...]
     whole_block_from: float | None = None
+
+    def __post_init__(self):
+        """The form took infinite prices, which the store writes as null. One still stored is very dear: it
+        waters nothing, and every cost stays a number."""
+        def price(v: float | None) -> float:
+            return PRICE_MAX if v is None else min(v, PRICE_MAX)
+
+        object.__setattr__(self, "fixed", price(self.fixed))
+        for name in ("flat", "blocks"):
+            object.__setattr__(self, name, tuple((upper, price(v)) for upper, v in getattr(self, name)))
 
 
 @dataclass(frozen=True)

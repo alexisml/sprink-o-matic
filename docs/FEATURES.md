@@ -70,7 +70,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-057](features/passes-and-safety.md#f-057-mode-across-restarts) | Keep the mode across restarts, safely | Shipped ≤ 0.3.0; the notice sent (F-212) 2026.12.2 |
 | **Money** | | |
 | [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0; forced waterings' extra kept apart 2026.12.3 |
-| [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0 |
+| [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0; free water not in 2026.12.4 yet |
 | [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removed in 2026.12.3 by F-202 |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone the money can't pay for | Shipped ≤ 0.3.0; on the one pool (F-202) 2026.12.3 |
 | [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, 2026.12.3 |

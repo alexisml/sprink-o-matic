@@ -58,6 +58,13 @@ def test_a_run_minimum_that_isnt_whole_still_ends():
     assert minutes(blocks.lay([("lawn", 127.0, 10.0)], 15, 2.5)) == [[("lawn", 12)]]
 
 
+@pytest.mark.parametrize("lpm", [1e-9, 5e-324])
+def test_a_flow_far_too_small_lays_a_day_at_most(lpm):
+    """No night is longer: without a bound, a mistyped flow lays runs without end."""
+    runs = [r for b in blocks.lay([("lawn", 3000.0, lpm)], 14, 3) for r in b]
+    assert 1430 <= sum(r.minutes for r in runs) <= 1440
+
+
 def test_runs_carry_their_litres():
     (b,) = blocks.lay([("lawn", 75.0, 10.0)], 15, 3)
     assert b == (Run("lawn", 7, 70.0),)

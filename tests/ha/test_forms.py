@@ -433,12 +433,14 @@ async def _save_untouched_everywhere(hass, entry):
 
 
 @pytest.mark.parametrize("seed", range(5))
-async def test_an_untouched_save_keeps_every_number_exactly(hass: HomeAssistant, options, seed):
+async def test_an_untouched_save_keeps_every_number_exactly(hass: HomeAssistant, options, seed, freezer):
     """Arbitrary valid floats everywhere: opening and saving every form untouched stores the same settings
-    (only what differs from the defaults, nothing rounded)."""
+    (only what differs from the defaults, nothing rounded). The clock stands still: with the real one a night of
+    these settings could begin meanwhile (test_free_water runs such nights)."""
     import random
 
     from tests.core.test_fields import _random_settings
+    freezer.move_to("2027-01-20 20:00:00+00:00")
     options["settings"] = _random_settings(random.Random(seed))
     entry = await _setup(hass, options)
     await _save_untouched_everywhere(hass, entry)
