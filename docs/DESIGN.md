@@ -114,6 +114,7 @@ Contents:
   - everything derived from it is flagged "estimated";
   - a zone with no flow at all never waters;
   - one `water.py` holds every source, so a pump power meter later is one more source.
+- **Since (D-63):** meters are decided. An estimate is required beside a meter: it is the flow a zone starts from until its meter has measured a run, and what tells a wrong meter.
 - **Features:** F-021, F-022, F-214.
 
 ### D-13 The night is a resumable minute-level state machine
@@ -723,6 +724,37 @@ Contents:
   - repairs dismissed before this release (their ids held the value or the spell) aren't carried over: each asks once more (D-59, no update case).
 - **Features:** F-066, F-067, F-200 (the absolute maximum), F-227 (D-61), F-230, F-232.
 
+### D-63 Water meters: totals or flows, a run's use, outliers, a silent meter, the house's month
+- **Decided 2026-12-21 by the owner,** for F-214 and F-073 (row 10):
+  - **The kind of sensor:** a meter is a running total (litres or m³), a flow (added up over the run), or both. A flow also tells when a tank is full (it falls to 0), through the same code as F-227's fill flow sensor.
+  - **A zone's use in a run:** its own meter when it has one, else the supply meter's difference over the run (zones run one at a time).
+  - **Outliers:** each zone keeps its last 20 measured runs as L/min, and its normal rate is their median. A run more than about 3 scaled median absolute deviations (MAD) from it is an outlier; nothing is judged before 5 runs. An outlier is credited to the zone as its normal rate × the run's minutes, the difference is ignored and not shown, and the learned rate skips it. The money always counts what the meter really measured.
+  - **A flow that changed:** 3 outliers among a zone's last 5 measured runs raise a dismissable repair, and learning restarts.
+  - **The house's month:** with a supply meter, the house = max(the meter − irrigation, the expected house use), the rule `budget.money` already had.
+  - **A silent meter** (unavailable, or not moving while the zone runs): the run counts the learned rate × its minutes, marked estimated; 3 in a row raise a dismissable repair. Watering never stops for a meter.
+  - Both repairs are dismissed for good like the others (D-62). How the meters are picked in the forms was left to the writer.
+- **Weighed and rejected:**
+
+| Option | Why not |
+|---|---|
+| Totals only, or flows only | Meters come as either; a flow also says when the tank is full. |
+| Only a zone's own meter counts | Most gardens have one meter for everything, and zones run one at a time. |
+| The plain difference, with no outlier test | One tap opened in the house during a run would count as watering, and teach a wrong flow. |
+| A check on the flow's samples inside a run | More complex, for what the test between runs already catches. |
+| Showing an outlier's extra as "other use" | One more figure nobody acts on; the money has it anyway. |
+| Warning on the first silent run | One missed report is common, and the run is covered by the learned rate. |
+| Skipping a zone whose meter is silent | The garden would go dry for a sensor's fault. |
+
+- **Decided 2026-12-22 by the owner:** a meter is believed only within 1.5 times the zone's estimate (`meter_factor`). Rejected: no bound, as a wrong meter could then overwater.
+- **Decided 2026-12-22 by the owner:** a zone with a meter needs an estimate to be watered. First he chose to let it water without one, under a ceiling of time; then he went back, because the estimate is what the water use is worked out from without a meter, and the only check on a meter. Rejected: a fixed ceiling of 2 hours; a maximum of minutes a night that such a zone must be given; an optional one. No working zone is lost: up to 2026.12.3 a zone with a meter was never watered, and the estimate was refused beside one.
+- **Decided 2026-12-22 by the owner:** while a meter reads under its bound, the money counts the larger of the metered and the estimate-based litres. It is an exception to "the money always counts what the meter measured", for that case only. Rejected: always billing the meter's figure, which lets a meter that reads low leave the budget nearly untouched.
+- **Decided 2026-12-22 by the owner:** when a wrong estimate, or the house's assumed use, leaves the tank's count stuck at its reserve, the watering stays held until someone acts; a repair says so and how to get out. A meter that stops rising after a watering means that the tank is full, unless the supply is gone, and the count can't tell the two apart. Rejected: counting the tank full on the fourth night without a refill, because a tank that is really empty would then run the pump dry.
+- **After the review (2026-12-22), writer's defaults:** readings no pipe or zone could deliver are refused; a supply meter's small refills are the house's use, for 3 nights in a row at most; a forced night's extra isn't the house's water. The rules and what was rejected are in F-214.
+- **Changes D-12:** an estimate is no longer refused where a meter covers the zone. A zone with no flow never waters, so a metered zone without one could never learn its flow: the estimate is what it starts from, and it is required (below).
+- **Writer's defaults, each open to the owner:** listed under [F-214](features/planned-night.md#f-214-meters).
+- **Status:** Merged, not in 2026.12.3 yet.
+- **Features:** F-214, F-073, F-021, F-022, F-060, F-227.
+
 ## Open questions
 
 None are open: D-60 settled the last ones. A new question takes the next id, Q-124, and is for the owner unless marked.
@@ -825,5 +857,7 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-21 | Water supply built, not released (F-227, D-60): `supply.type` unlimited by default (no tank count, wait, reserve, Tank sensor or button); a tank counted by a level sensor, then a fill flow sensor (F-073's refill watch), then the fixed rate, each falling back to the next; the form refuses a tank without its size or a way to count it. Writer's defaults in F-227. The meters (F-214), the coverage warning (Q-73) and F-067 not built. |
 | 2026-12-21 | D-62, the owner's: dismissed warnings stay dismissed for good per kind and zone, their entries kept up to date, in one list in the panel with Restore; F-067 judges every weight and is a dismissable repair; the money gone and the settings' coverage stand as repairs too (coverage saved past its warning goes straight to the list); the night that reached the absolute maximum asks each night; a weekly reminder through the notify action. Built, not released, with the writer's defaults listed. |
 | 2026-12-21 | D-61, the owner's: the coverage warning as a settings check now (built with F-227, not released: an average day of the hottest month against the window and the tank, warned once in the tank and window forms) and the nightly warning later with F-228. |
+| 2026-12-21 | D-63, the owner's: water meters (F-214, F-073): a running total, a flow or both; a run's use from the zone's own meter, else the supply meter's difference; outliers by the median and the scaled MAD of the last 20 runs, credited at the normal rate while the money counts the real total; 3 outliers in 5 runs, or 3 silent runs in a row, raise a dismissable repair; the house's month from the supply meter. Not built. |
 | 2026-12-22 | Q-37 and Q-90 built, not released (F-221, F-008, D-60): another integration's water balance (mm, cm or in) is a kind of soil probe, with no points to learn and a per-zone "negative is dry"; a zone whose probes count, of either kind (the owner's choice), and alone say it is due, waters when rain totals are unknown; the others are held and named in the alert. A rain total is refused as a probe. While rain is unknown no dry point is learned. Writer's defaults and the options rejected in F-221. |
 | 2026-12-22 | D-62, the owner's: a dismissed coverage warning comes back when coverage is 10 points or more below the figure it was dismissed at; at 100% its entry leaves the list; a new entry short of coverage is warned from day one; the weekly reminder goes on Wednesday, not Monday. Built, not released. |
+| 2026-12-22 | Water meters built, not released (F-214, F-073, D-63): meters picked as entities, `zones.*.meter` and `tank.flow_samples` gone, an estimate required beside a meter, `supply_meter` only the meter's place. The owner's: a meter kept within 1.5 times the estimate (`meter_factor`), no watering beside a meter without an estimate, and the money not under the bound either. After the review: impossible readings refused, small refills before a tank taken for the house's use (3 nights in a row at most). Writer's defaults in F-214. |

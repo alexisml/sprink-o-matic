@@ -32,7 +32,9 @@
           "notify_data": "Safety message: data",
           "et0_forecast": "ET0 forecast",
           "tank_level": "Tank level",
-          "tank_fill": "Tank fill flow"
+          "tank_fill": "Tank fill flow",
+          "supply_total": "Supply meter: total",
+          "supply_flow": "Supply meter: flow"
         },
         "data_description": {
           "temperature": "Required. Air temperature, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
@@ -55,7 +57,9 @@
           "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs.",
           "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals.",
           "tank_level": "Optional. Only with a tank: a sensor of the water in it, in litres (or another volume) or in % of the tank's size. Its reports set the tank's count. Without it, or silent for 6 hours, or not moving while zones ran 10 minutes (then not trusted until the next night), the fill flow sensor counts, else the fixed fill rate.",
-          "tank_fill": "Optional. Only with a tank: a flow sensor on what fills it, in L/min (or another flow). At or over the refill rate it is filling and its litres are added; when a refill stops, with the sensor still available, the tank is full. Without it, or unavailable or silent for 6 hours, the fixed fill rate counts."
+          "tank_fill": "Optional. Only with a tank: a flow sensor on what fills it, in L/min (or another flow). At or over the refill rate it is filling and its litres are added; when a refill stops, with the sensor still available, the tank is full. Without it, or unavailable or silent for 6 hours, the fixed fill rate counts.",
+          "supply_total": "Optional. A water meter on the supply of every zone (the house may share it), as a running total in L or m³ (or another volume). It measures each zone's runs, zones running one at a time, and the house's use for the money. With a tank, say in the Water supply settings where it is. Set its flow too if there is one.",
+          "supply_flow": "Optional. The supply meter's flow now, in L/min (or another flow), added up over each run; alone, or beside the total. With a tank and the meter before it, it also counts the refills, and says the tank is full when they stop. Without a supply meter, or while it doesn't report, a zone's litres are its learned or estimated flow × the minutes, and the house's month is its expected one."
         }
       },
       "zone": {
@@ -64,6 +68,8 @@
         "data": {
           "valve": "Valve",
           "last_run_minutes": "Last run (minutes)",
+          "meter_total": "Its water meter: total",
+          "meter_flow": "Its water meter: flow",
           "run_time": "Run time",
           "soil": "Soil moisture",
           "probes": "Soil probes"
@@ -71,6 +77,8 @@
         "data_description": {
           "valve": "Required. The switch of this zone's valve, read to see when the zone waters.",
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
+          "meter_total": "Optional. A water meter on this zone alone, as a running total in L or m³ (or another volume). Best one that reports every few seconds while the zone runs. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
+          "meter_flow": "Optional. This zone's meter's flow now, in L/min (or another flow), added up over each run; alone, or beside the total. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
           "run_time": "Optional, for Live. The controller's run time for this zone, in minutes: set to each pass's minutes (rounded up) before its valve is switched on, so the controller's own timer closes it. Without it, the valve is switched off at the pass's end.",
           "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
           "probes": "Optional. Soil moisture probes (%), or another integration's water balance (mm; not a rain total), one or more: their dryness is blended with the own balance by the probe trust, and while they count, missing rain figures don't stop the zone. Without them, or when none is usable, the balance alone."
@@ -167,11 +175,11 @@
           "tank_house_lph": "House draw",
           "tank_refill_lpm": "Refill at",
           "tank_refill_min_minutes": "Refill lasts",
-          "tank_pump_max_lpm": "Pump's most",
-          "tank_flow_samples": "Flow samples",
+          "tank_pump_max_lpm": "A zone's most",
           "tank_float_band_l": "Float band",
           "tank_fill_lpm": "Fill rate",
-          "supply_meter": "Supply meter"
+          "supply_meter": "Supply meter's place",
+          "meter_factor": "How far a meter may be from the estimate"
         },
         "data_description": {
           "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both under inputs) or the fixed fill rate; at least one of the three.",
@@ -181,11 +189,11 @@
           "tank_house_lph": "Optional; empty: the default. The house's assumed unseen draw from the tank.",
           "tank_refill_lpm": "Optional; empty: the default. Inflow at or above this is a refill.",
           "tank_refill_min_minutes": "Optional; empty: the default. A shorter inflow isn't a refill.",
-          "tank_pump_max_lpm": "Optional; empty: the default. A flow above this is read as wrong, not learned.",
-          "tank_flow_samples": "Optional; empty: the default. A zone's learned flow is the median of this many last runs.",
+          "tank_pump_max_lpm": "Optional; empty: the default. The most a zone can draw. A meter that says more, in a run or worked out from a tank's refill, is read as wrong. With an estimate more than that divided by the bound below, the estimate times the bound counts for a run instead.",
           "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
           "tank_fill_lpm": "Optional; empty: no fixed fill rate. With a tank: the estimated rate it refills at; with the float band, the refill is calculated from it. Used when no level or fill flow sensor counts the tank (or theirs is stale).",
-          "supply_meter": "Optional; none: no meter for every zone. A meter before the tank (mains) or after its pump (pump)."
+          "supply_meter": "Optional; needed only with a tank and a supply meter (inputs). Before the tank (mains), it sees the refills, not each zone; after its pump, it measures each run.",
+          "meter_factor": "Optional; empty: 1.5 times. A meter that says less than the zone's estimated flow divided by this isn't believed: that much is reckoned with instead, and a repair says so. It is also the most a wrong meter can stretch a watering."
         }
       },
       "waits": {
@@ -257,7 +265,6 @@
           "dose_max_mm": "Largest dose",
           "cap_mm": "Driest counted",
           "surplus_mm": "Surplus kept",
-          "meter": "Meter on this zone",
           "estimate_lpm": "Estimated flow",
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
@@ -279,8 +286,7 @@
           "dose_max_mm": "Optional; empty: the default. The most one night gives.",
           "cap_mm": "Optional; empty: the default. The balance never goes drier than this.",
           "surplus_mm": "Optional; empty: the default. Wetter than full by more than this drains away.",
-          "meter": "Optional; empty: the default. On when a water meter measures this zone alone.",
-          "estimate_lpm": "Optional; empty: no estimate, litres only from a meter. The zone's flow when no meter covers it.",
+          "estimate_lpm": "Optional; empty: no estimate, and the zone is never watered by itself. The zone's flow. Required for a zone with a water meter, its own or the supply's: the zone starts from it until a run of 5 minutes or more is measured, and it keeps a wrong meter in bounds.",
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
           "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
@@ -349,6 +355,8 @@
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
       "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
+      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Water supply settings, Supply meter's place). Without it, leave the supply meter out for now.",
+      "meter_needs_an_estimate": "A zone with a water meter, its own or the supply's, needs its estimated flow too (the zone's settings, L/min): it is what tells a wrong meter. Leave the meter out for now, or give the zone its estimate first.",
       "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     },
     "abort": {
@@ -388,7 +396,9 @@
           "notify_data": "Safety message: data",
           "et0_forecast": "ET0 forecast",
           "tank_level": "Tank level",
-          "tank_fill": "Tank fill flow"
+          "tank_fill": "Tank fill flow",
+          "supply_total": "Supply meter: total",
+          "supply_flow": "Supply meter: flow"
         },
         "data_description": {
           "temperature": "Required. Air temperature, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
@@ -411,7 +421,9 @@
           "notify_data": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs.",
           "et0_forecast": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals.",
           "tank_level": "Optional. Only with a tank: a sensor of the water in it, in litres (or another volume) or in % of the tank's size. Its reports set the tank's count. Without it, or silent for 6 hours, or not moving while zones ran 10 minutes (then not trusted until the next night), the fill flow sensor counts, else the fixed fill rate.",
-          "tank_fill": "Optional. Only with a tank: a flow sensor on what fills it, in L/min (or another flow). At or over the refill rate it is filling and its litres are added; when a refill stops, with the sensor still available, the tank is full. Without it, or unavailable or silent for 6 hours, the fixed fill rate counts."
+          "tank_fill": "Optional. Only with a tank: a flow sensor on what fills it, in L/min (or another flow). At or over the refill rate it is filling and its litres are added; when a refill stops, with the sensor still available, the tank is full. Without it, or unavailable or silent for 6 hours, the fixed fill rate counts.",
+          "supply_total": "Optional. A water meter on the supply of every zone (the house may share it), as a running total in L or m³ (or another volume). It measures each zone's runs, zones running one at a time, and the house's use for the money. With a tank, say in the Water supply settings where it is. Set its flow too if there is one.",
+          "supply_flow": "Optional. The supply meter's flow now, in L/min (or another flow), added up over each run; alone, or beside the total. With a tank and the meter before it, it also counts the refills, and says the tank is full when they stop. Without a supply meter, or while it doesn't report, a zone's litres are its learned or estimated flow × the minutes, and the house's month is its expected one."
         }
       },
       "zone": {
@@ -420,6 +432,8 @@
         "data": {
           "valve": "Valve",
           "last_run_minutes": "Last run (minutes)",
+          "meter_total": "Its water meter: total",
+          "meter_flow": "Its water meter: flow",
           "run_time": "Run time",
           "soil": "Soil moisture",
           "probes": "Soil probes"
@@ -427,6 +441,8 @@
         "data_description": {
           "valve": "Required. The switch of this zone's valve, read to see when the zone waters.",
           "last_run_minutes": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
+          "meter_total": "Optional. A water meter on this zone alone, as a running total in L or m³ (or another volume). Best one that reports every few seconds while the zone runs. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
+          "meter_flow": "Optional. This zone's meter's flow now, in L/min (or another flow), added up over each run; alone, or beside the total. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
           "run_time": "Optional, for Live. The controller's run time for this zone, in minutes: set to each pass's minutes (rounded up) before its valve is switched on, so the controller's own timer closes it. Without it, the valve is switched off at the pass's end.",
           "soil": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
           "probes": "Optional. Soil moisture probes (%), or another integration's water balance (mm; not a rain total), one or more: their dryness is blended with the own balance by the probe trust, and while they count, missing rain figures don't stop the zone. Without them, or when none is usable, the balance alone."
@@ -523,11 +539,11 @@
           "tank_house_lph": "House draw",
           "tank_refill_lpm": "Refill at",
           "tank_refill_min_minutes": "Refill lasts",
-          "tank_pump_max_lpm": "Pump's most",
-          "tank_flow_samples": "Flow samples",
+          "tank_pump_max_lpm": "A zone's most",
           "tank_float_band_l": "Float band",
           "tank_fill_lpm": "Fill rate",
-          "supply_meter": "Supply meter"
+          "supply_meter": "Supply meter's place",
+          "meter_factor": "How far a meter may be from the estimate"
         },
         "data_description": {
           "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both under inputs) or the fixed fill rate; at least one of the three.",
@@ -537,11 +553,11 @@
           "tank_house_lph": "Optional; empty: the default. The house's assumed unseen draw from the tank.",
           "tank_refill_lpm": "Optional; empty: the default. Inflow at or above this is a refill.",
           "tank_refill_min_minutes": "Optional; empty: the default. A shorter inflow isn't a refill.",
-          "tank_pump_max_lpm": "Optional; empty: the default. A flow above this is read as wrong, not learned.",
-          "tank_flow_samples": "Optional; empty: the default. A zone's learned flow is the median of this many last runs.",
+          "tank_pump_max_lpm": "Optional; empty: the default. The most a zone can draw. A meter that says more, in a run or worked out from a tank's refill, is read as wrong. With an estimate more than that divided by the bound below, the estimate times the bound counts for a run instead.",
           "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
           "tank_fill_lpm": "Optional; empty: no fixed fill rate. With a tank: the estimated rate it refills at; with the float band, the refill is calculated from it. Used when no level or fill flow sensor counts the tank (or theirs is stale).",
-          "supply_meter": "Optional; none: no meter for every zone. A meter before the tank (mains) or after its pump (pump)."
+          "supply_meter": "Optional; needed only with a tank and a supply meter (inputs). Before the tank (mains), it sees the refills, not each zone; after its pump, it measures each run.",
+          "meter_factor": "Optional; empty: 1.5 times. A meter that says less than the zone's estimated flow divided by this isn't believed: that much is reckoned with instead, and a repair says so. It is also the most a wrong meter can stretch a watering."
         }
       },
       "waits": {
@@ -613,7 +629,6 @@
           "dose_max_mm": "Largest dose",
           "cap_mm": "Driest counted",
           "surplus_mm": "Surplus kept",
-          "meter": "Meter on this zone",
           "estimate_lpm": "Estimated flow",
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
@@ -635,8 +650,7 @@
           "dose_max_mm": "Optional; empty: the default. The most one night gives.",
           "cap_mm": "Optional; empty: the default. The balance never goes drier than this.",
           "surplus_mm": "Optional; empty: the default. Wetter than full by more than this drains away.",
-          "meter": "Optional; empty: the default. On when a water meter measures this zone alone.",
-          "estimate_lpm": "Optional; empty: no estimate, litres only from a meter. The zone's flow when no meter covers it.",
+          "estimate_lpm": "Optional; empty: no estimate, and the zone is never watered by itself. The zone's flow. Required for a zone with a water meter, its own or the supply's: the zone starts from it until a run of 5 minutes or more is measured, and it keeps a wrong meter in bounds.",
           "wet_mark": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
           "soaked_pct": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
@@ -718,6 +732,8 @@
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
       "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
+      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Water supply settings, Supply meter's place). Without it, leave the supply meter out for now.",
+      "meter_needs_an_estimate": "A zone with a water meter, its own or the supply's, needs its estimated flow too (the zone's settings, L/min): it is what tells a wrong meter. Leave the meter out for now, or give the zone its estimate first.",
       "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     }
   },
@@ -896,6 +912,26 @@
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} is left drier on short nights",
       "description": "On {nights} of the last {of} short nights, {zone} was left more than 25% drier, by weight, than the other zones. A weight of {suggested} (now {weight}) would have evened them: change it in Configure → Zones if you agree. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "flow_changed": {
+      "title": "Sprink-O-Matic: {zone}'s flow changed",
+      "description": "{zone} used to draw {was} L/min; 3 of its last 5 measured runs were far from that, and it now looks like {now} L/min. Check for a broken pipe, a blocked or changed sprinkler, or water used elsewhere while it ran. The flow is being learned again from those runs. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "meter_silent": {
+      "title": "Sprink-O-Matic: {zone}'s meter isn't reporting",
+      "description": "The water meter was unavailable, didn't move, or read what no pipe can deliver, in {zone}'s last {runs} runs. They counted the learned or estimated flow × the minutes, and watering goes on. Check the meter, and that water reaches the zone. This goes away with the next run it measures. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "meter_off": {
+      "title": "Sprink-O-Matic: {zone}'s meter and estimate disagree",
+      "description": "The water meter says {zone} draws {measured} L/min; between {least} and {most} L/min was expected. One of them is wrong. A reading under that isn't believed: {zone} is watered as if it drew {least} L/min, so that a wrong meter can't water it for hours. Time a run by hand, then correct the meter (its pulse factor or its unit) or {zone}'s estimated flow in Configure → Zones. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "estimate_missing": {
+      "title": "Sprink-O-Matic: {zone} needs an estimated flow",
+      "description": "{zone} has a water meter but no estimated flow, so nothing tells whether the meter is right, and {zone} isn't watered. Time a run by hand and give {zone} its flow in Configure → Zones. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "refill_small": {
+      "title": "Sprink-O-Matic: the tank may not be filling",
+      "description": "Look at the tank first: it may not be filling, and the pump can then run dry. For {nights} nights in a row it wasn't counted as full again: the supply's meter saw no refill, or only refills under half of what the zones are reckoned to have drawn. The watering is held while the count is at the reserve, and it doesn't go on by itself without a refill. If the tank is empty or not filling, select Off until it is repaired. If it is full, the count drops faster than the tank does: a zone's estimated flow is too high, or so is the house's assumed use (House draw, in the tank's settings). Correct it (time a run by hand; lower the house's use, or say that the house isn't on the tank), and press Tank full. Do both: either one alone can leave the watering held. If both are right, the meter reads low, or the tank's float opens only below the reserve: lower the reserve. From the fourth night on, any refill counts the tank as full, whatever it holds. This goes away with a refill that brings enough. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     }
   },
   "selector": {

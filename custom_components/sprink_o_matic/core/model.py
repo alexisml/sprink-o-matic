@@ -89,8 +89,7 @@ class Zone:
     dose_max_mm: float = 10.0
     cap_mm: float = 25.0        # the balance never goes drier than this
     surplus_mm: float = 3.0     # wetter than full drains away
-    meter: bool = False             # a water meter on this zone alone
-    estimate_lpm: float | None = None   # estimated flow; only when no meter covers the zone
+    estimate_lpm: float | None = None   # its flow until a meter has measured one of its runs (F-214)
     wet_mark: float | None = None   # soil % at or above which it is 'still wet'
     weight: float = 1.0             # how a short night is shared (F-201, D-29, D-30): above 0
     max_night_l: float | None = None    # the most this zone gets in one watering night (D-58); None: no own maximum
@@ -174,8 +173,7 @@ class TankSettings:
     house_lph: float = 0.0           # assumed unseen house draw since last full
     refill_lpm: float = 12.0         # inflow at or above this is a refill
     refill_min_minutes: int = 5
-    pump_max_lpm: float = 80.0
-    flow_samples: int = 7            # learned flow = median of the last N
+    pump_max_lpm: float = 80.0       # the most a zone can draw: a meter that says more is wrong
     # The fixed fill rate (F-227): with neither a fresh level sensor nor a fill flow sensor the refill is
     # calculated: once `float_band_l` is gone the float opens and the tank fills at `fill_lpm` until full.
     # None = no calculation: the tank only refills by the 'Tank full' button (or a sensor).
@@ -346,8 +344,10 @@ def upgrade(data: dict) -> dict:
     - the window of 2026.12.0 (`start` a clock time, `latest_end`, `before_sunrise_min`) becomes
       start {at: start} and end {sun: sunrise, offset_min: -before_sunrise_min, latest: latest_end},
       the same window (F-220's migration, done when the settings are read).
+    - `zones.*.meter` and `tank.flow_samples`, which nothing read, are gone since the meters are entities (D-63).
     Design E's settings get no migration (the owner, 2026-12-20): a zone's old `share` or `share_extreme`
     is refused like any unknown key."""
+    data = _without_meter_flags(data)
     window = data.get("window")
     if not isinstance(window, dict):
         return data
@@ -362,6 +362,16 @@ def upgrade(data: dict) -> dict:
         if isinstance(w.get(k), (str, dt.time)):
             w[k] = {"at": w[k]}
     return data if w == window else {**data, "window": w}
+
+
+def _without_meter_flags(data: dict) -> dict:
+    zones, tank = data.get("zones"), data.get("tank")
+    if isinstance(zones, list) and any(isinstance(z, dict) and "meter" in z for z in zones):
+        data = {**data, "zones": [{k: v for k, v in z.items() if k != "meter"} if isinstance(z, dict) else z
+                                  for z in zones]}
+    if isinstance(tank, dict) and "flow_samples" in tank:
+        data = {**data, "tank": {k: v for k, v in tank.items() if k != "flow_samples"}}
+    return data
 
 
 def per_m2(litres: float, area_m2: float) -> float | None:
@@ -389,28 +399,25 @@ class Settings:
     probes: Probes = field(default_factory=Probes)
     night: Night = field(default_factory=Night)
     notices: Notices = field(default_factory=Notices)
-    supply_meter: str | None = None  # one meter for every zone: see water.py
-    # "mains": before the tank (house + irrigation); learns from refill cycles
-    # "pump":  after the tank's pump (house + irrigation); learns from one-zone runs
+    # where the supply's meter (the inputs `supply_total`, `supply_flow`) stands with a tank, F-214:
+    # "mains": before it, so it sees the refills; "pump": after its pump, so it sees each run
+    supply_meter: str | None = None
+    # how far a meter may be from a zone's estimate before it isn't believed (water.bounds), so also the most a
+    # wrong meter can stretch a watering
+    meter_factor: float = 1.5
 
     def __post_init__(self):
         if self.supply_meter not in (None, "mains", "pump"):
             raise ValueError(f"supply_meter: {self.supply_meter!r} is not mains, pump or null")
+        if not 1.1 <= self.meter_factor <= 3:
+            raise ValueError(f"meter_factor: {self.meter_factor} is not between 1.1 and 3")
         if self.has_tank and not (self.tank.capacity_l is not None and self.tank.capacity_l > 0):
             raise ValueError("tank.capacity_l: a tank needs its size, above 0 L")
-        for z in self.zones:
-            if z.estimate_lpm is not None and (z.meter or self.supply_meter):
-                raise ValueError(f"{z.key}: a flow estimate is only for a zone no meter covers")
 
     @property
     def has_tank(self) -> bool:
         """The zones draw from a tank (F-227); without one the supply is unlimited: no tank count or wait."""
         return self.supply.type is SupplyType.TANK
-
-    @property
-    def mains_meter(self) -> bool:
-        """The house's monthly m3 can be read (any supply meter sees it)."""
-        return self.supply_meter is not None
 
     def night_max_default(self) -> float:
         """The absolute maximum's default (D-58): every zone's maximum dose x its area, summed, x 1.2."""

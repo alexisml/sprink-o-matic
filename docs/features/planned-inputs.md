@@ -322,7 +322,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 ### F-227 Water supply: a tank or unlimited
 - **Want:** the owner's words: "we should have it, like a tank option and a no limit option, if tank, then support a size and a filling flow rate, with a sensor or hardcoded, and also a tank sensor".
 - **Decided (D-60):** "this should be a setting yes, and in my case the tank is filled from mains, but the thing is that the pump is faster than mains, more flow; existing installs dont matter, but default to unlimited", then "the tank can have: a level sensor; a flow sensor from other place that tells us when its filling (and speed), and we know its full when no flow; or a hardcoded sensor of estimated flow and we calculate".
-- **Status:** Merged, not in 2026.12.3 yet (D-60, D-61), with the writer's defaults below. The meters (F-214) are not part of it. The coverage warning (Q-73) is split by D-61: a settings check, built with it (below); the nightly warning stays with F-228. D-62 makes the settings check a repair too, while the saved settings fall short: saving a form past its warning dismisses it at once (the panel's dismissed list); short with no form saved, or in a new entry, it is an active repair. Tests: `ha/test_warnings.py::test_a_new_entry_short_of_coverage_is_warned_from_day_one`, `::test_coverage_short_without_a_save_is_an_active_repair`, `ha/test_forms.py::test_a_tank_or_window_short_of_the_hottest_day_is_warned_once`.
+- **Status:** Merged, not in 2026.12.3 yet (D-60, D-61), with the writer's defaults below. The meters (F-214) were built after it. The coverage warning (Q-73) is split by D-61: a settings check, built with it (below); the nightly warning stays with F-228. D-62 makes the settings check a repair too, while the saved settings fall short: saving a form past its warning dismisses it at once (the panel's dismissed list); short with no form saved, or in a new entry, it is an active repair. Tests: `ha/test_warnings.py::test_a_new_entry_short_of_coverage_is_warned_from_day_one`, `::test_coverage_short_without_a_save_is_an_active_repair`, `ha/test_forms.py::test_a_tank_or_window_short_of_the_hottest_day_is_warned_once`.
 
 #### As built: writer's defaults
 - **Where the sensors are picked:** with the other entities, in the inputs step, as `entities.tank_level` and `entities.tank_fill` (the spec's `tank.level_entity` and `tank.fill_entity`): the settings hold no entity ids, and the inputs table gives each its help text, age limit and fallback (F-223).
@@ -351,7 +351,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 - **Size:** `capacity_l`, with `reserve_l`, `house_on_tank` and `house_lph` (F-034).
 - **Fill rate:** a fixed number only, `fill_lpm`, used with `float_band_l` to assume the float's refill (F-071). No sensor.
 - **Level:** no sensor. The tank is reckoned (F-070, D-11): full by the Tank full button, minus every booked run and the house's assumed use.
-- **Refills from a meter:** a supply meter can tell refills (F-073). Built, not wired (F-214).
+- **Refills from a meter:** a supply meter can tell refills (F-073). Not wired in 2026.12.0; built since, with F-214.
 
 #### Rules (decided, D-60)
 - **Supply type**, one setting: `tank` or `unlimited`, **default `unlimited`** (Q-54). A new entry needn't choose.

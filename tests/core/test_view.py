@@ -11,7 +11,7 @@ import pathlib
 import re
 
 import pytest
-from sprink_o_matic.core import alerts, codec, dryness, force, gone, guard, messages, rain, report, view, warn
+from sprink_o_matic.core import alerts, codec, dryness, force, gone, guard, messages, rain, report, view, warn, water
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import Join, Message
 from sprink_o_matic.core.model import Care, Mode, Spread
@@ -36,7 +36,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (4, "2bf2effa6820")                    # the shape's version, and a digest of its keys
+SHAPE = (5, "149a11f7f090")                    # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -669,6 +669,17 @@ def test_a_changed_shape_needs_a_new_version(settings, after):
     keys = sorted({k for v in scenes(settings, after).values() for k in _keys(view.render(v, _table("en")))})
     digest = hashlib.sha256("\n".join(keys).encode()).hexdigest()[:12]
     assert (view.PANEL_VERSION, digest) == SHAPE, "the shape changed: raise PANEL_VERSION and set SHAPE"
+
+
+def test_each_zones_flow_says_measured_or_estimated(settings, after):
+    """F-214: the flow in use, and where it is from."""
+    state, now = after
+    state = dataclasses.replace(state, learned={"lawn": water.Learned((water.Rate(30.0),))})
+    lawn, verge = view.render(view.everyday(settings, state, now, view.Read()), None)["zones"]
+    assert lawn["flow"] == {"lpm": 30.0, "estimated": False, "says": "Flow 30 L/min, measured"}
+    assert verge["flow"] == {"lpm": 25, "estimated": True, "says": "Flow 25 L/min, estimated"}
+    none = settings.with_zone("verge", estimate_lpm=None)
+    assert view.everyday(none, state, now, view.Read())["zones"][1]["flow"] is None
 
 
 # ---- review: no runs ledger and no repeated traces in debug; the ledger paged on request ----

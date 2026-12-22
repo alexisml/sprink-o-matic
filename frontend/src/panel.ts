@@ -439,6 +439,7 @@ export class SprinkOMaticPanel extends LitElement {
           : this.t("last_watering", {when: when(z.last_watering.at, this.language), minutes: z.last_watering.minutes,
                                      litres: number(z.last_watering.litres, this.language)})}${z.last_watering.estimated
           ? ` ${this.t("estimated")}` : ""}</p>` : nothing}
+      ${z.flow ? html`<p class="quiet small">${z.flow.says}</p>` : nothing}
       ${z.probes ? html`<details><summary class="quiet small">${this.t("probes", {
             probe: z.probes.probe_mm === null ? "—" : number(z.probes.probe_mm, this.language, 1),
             model: number(z.probes.model_mm, this.language, 1)})}</summary>

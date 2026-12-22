@@ -86,7 +86,6 @@ FIELDS: tuple[Field, ...] = (
     _n("zones.*.dose_max_mm", "zones", 0.5, 100, "mm"),
     _n("zones.*.cap_mm", "zones", 1, 300, "mm"),
     _n("zones.*.surplus_mm", "zones", 0, 50, "mm"),
-    Field("zones.*.meter", "zones", "boolean"),
     _n("zones.*.estimate_lpm", "zones", 0, 1000, "L/min", nullable=True, above_low=True),
     _n("zones.*.wet_mark", "zones", 0, 100, "%", nullable=True),
     _n("zones.*.soaked_pct", "zones", 0, 100, "%", nullable=True),
@@ -119,7 +118,7 @@ FIELDS: tuple[Field, ...] = (
     _n("extreme.mm", "budget", 0, 300, "mm"),
     _i("extreme.days_in", "budget", 1, 60, "d"),
     _i("extreme.days_out", "budget", 1, 60, "d"),
-    # the water supply (F-227): unlimited by default; a tank and its count, and where the meters are
+    # the water supply (F-227): unlimited by default; a tank and its count, and where the supply's meter stands
     Field("supply.type", "tank", "choice", choices=("unlimited", "tank")),
     # required with a tank (the model refuses a tank without it), unused without one
     _n("tank.capacity_l", "tank", 0, 1_000_000, "L", nullable=True, above_low=True),
@@ -129,10 +128,10 @@ FIELDS: tuple[Field, ...] = (
     _n("tank.refill_lpm", "tank", 0, 1000, "L/min"),
     _i("tank.refill_min_minutes", "tank", 1, 120, "min"),
     _n("tank.pump_max_lpm", "tank", 1, 1000, "L/min"),
-    _i("tank.flow_samples", "tank", 1, 50),
     _n("tank.float_band_l", "tank", 0, 1_000_000, "L", nullable=True),
     _n("tank.fill_lpm", "tank", 0, 1000, "L/min", nullable=True, above_low=True),
     Field("supply_meter", "tank", "choice", nullable=True, choices=("mains", "pump")),
+    _n("meter_factor", "tank", 1.1, 3),
     # waits
     _n("waits.wind_mean_kmh", "waits", 0, 200, "km/h"),
     _n("waits.gust_kmh", "waits", 0, 200, "km/h"),

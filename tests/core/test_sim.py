@@ -6,7 +6,7 @@ import time
 import zoneinfo
 
 import pytest
-from sprink_o_matic.core import budget, clock, model, rain, sim, tariff
+from sprink_o_matic.core import budget, clock, meter, model, rain, sim, tariff, water
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.model import Care, Mode
@@ -89,6 +89,19 @@ def test_start_from_a_given_state(settings):
     start = dataclasses.replace(sim.start(settings, FIRST, TZ), deficits={"lawn": 30.0, "verge": 30.0})
     r = sim.run(settings, inputs(weather(FIRST, 1)), first=FIRST, days=1, tz=TZ, state=start)
     assert sum(r.days[0].litres.values()) > 0
+
+
+def test_a_metered_state_replays_on_the_flows_it_learned(settings):
+    """F-214: the runs go by the measured flow, no longer estimated, and never teach it; the meters' counters,
+    which nothing reads here, don't stand in for the house's month."""
+    learned = {"lawn": water.Learned((water.Rate(30.0),))}
+    seen = meter.Meter(meter.Counter("sensor.supply", litres=500_000.0, month_from=0.0, readable=True))
+    start = dataclasses.replace(sim.start(settings, FIRST, TZ), deficits={"lawn": 30.0, "verge": 30.0},
+                                learned=learned, meters={meter.SUPPLY: seen})
+    r = sim.run(settings, inputs(weather(FIRST, 2)), first=FIRST, days=2, tz=TZ, state=start)
+    lawn = [x for x in r.state.runs if x.zone == "lawn"]
+    assert lawn and all(x.litres == pytest.approx(x.minutes * 30) and not x.estimated for x in lawn)
+    assert r.state.learned == learned and r.state.meters == {}
 
 
 def test_no_days_is_no_result_and_backwards_is_refused(settings):

@@ -35,7 +35,7 @@ The hourly balance reads the recorder's **hourly statistics**, not the live stat
 - **Optionally, a run-time number per zone** (the controller's own run time for that zone, in minutes). Recommended for Live: the controller's own timer then closes the valve ([In Live](controller.md#in-live)).
 - Optional: a "controller online" binary sensor, a "valve stuck" binary sensor, "daily limit reached" binary sensors, and a "last run minutes" sensor per zone.
 
-**A flow figure for each zone.** A zone waters only with an *estimated* flow (`estimate_lpm`, litres per minute) in its settings. Water meters are read but not yet used, so a zone that relies on a meter never waters ([F-021](../features/watering.md#f-021-flow-sources)). A bucket and a stopwatch at the end of a hose, or the controller's own flow figure, is enough to start.
+**A flow figure for each zone.** A zone waters only with an *estimated* flow (`estimate_lpm`, litres per minute) in its settings. Water meters aren't used, so a zone that relies on a meter never waters ([F-021](../features/watering.md#f-021-flow-sources)). **Not in 2026.12.3 yet:** [a meter](setup.md#water-meters) measures it, and the estimate is where it starts and what keeps the meter in bounds. A bucket and a stopwatch at the end of a hose, or the controller's own flow figure, is enough to start.
 
 ## Install through HACS
 
@@ -70,7 +70,7 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 | Going back to | It refuses, or loses |
 |---|---|
-| 2026.12.3 | **From a release after it:** `supply` and `notices`; and a tank left out, as 2026.12.3 needs `tank.capacity_l`. |
+| 2026.12.3 | **From a release after it:** `supply` and `notices`; and a tank left out, as 2026.12.3 needs `tank.capacity_l`; `meter_factor`, and the water meters picked with the inputs. **A flow learned from a meter can't be read by 2026.12.3 at all:** it fails to load with `could not convert string to float: 'runs'`. Before going back, take every water meter out of the inputs and save: that forgets the flows learned. |
 | 2026.12.2 | `budget.spread`, `budget.notify_gone`, `night` (whose `max_l` is filled in once by itself), and a zone's `weight` and `max_night_l`. |
 | 2026.12.1 | The same. It has no Live either: an install in Live starts in Off ("mode live is not in this build; back to off"). The safety message's action and the zones' run-time numbers are kept but not used, and dropped when the options are saved. |
 | 2026.12.0 | All of the above, and `waits.block_max_min` (which the update sets once by itself), `rest_nights` (general or a zone's), `rain_min_mmh`, `zone_gap_s`, `probes`, a zone's `soaked_pct`, `dry_pct` and `trust`, a site left empty, and any window but the simplest. |

@@ -426,12 +426,17 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 4,
+ "version": 5,
  "warnings": [],
  "zones": [
   {
    "deficit_mm": 25.0,
    "due_mm": 9.0,
+   "flow": {
+    "estimated": true,
+    "lpm": 25.0,
+    "says": "Caudal 25 L/min, estimado"
+   },
    "fraction": 1.0,
    "key": "lawn",
    "last_watering": {
@@ -488,6 +493,11 @@
   {
    "deficit_mm": 25.0,
    "due_mm": 7.0,
+   "flow": {
+    "estimated": true,
+    "lpm": 25.0,
+    "says": "Caudal 25 L/min, estimado"
+   },
    "fraction": 1.0,
    "key": "verge",
    "last_watering": {

@@ -86,7 +86,7 @@ def test_the_stored_example_passes_every_row():
     ("window.start.at", 1290, "bad_value"),             # 21:30 unquoted, as YAML reads it
     ("window.end.sun", "noon", "bad_value"),
     ("window.end.offset_min", -721, "out_of_range"),
-    ("zones.lawn.meter", "yes", "bad_value"),
+    ("zones.lawn.watch_extreme", "yes", "bad_value"),
 ])
 def test_a_bad_value_is_refused_with_its_reason(path, raw, code):
     data = copy.deepcopy(GENERIC)
@@ -132,7 +132,6 @@ def test_typed_rows_months_and_monthly_numbers():
     (lambda d: d.update(window={"start": {"at": "21:00", "sun": "sunset"}}), "window_edge"),
     (lambda d: d.update(window={"end": {"offset_min": -30, "latest": "07:00"}}), "window_edge"),
     (lambda d: d["zones"][0].update(estimate_lpm=0), "out_of_range"),
-    (lambda d: d.update(supply_meter="mains"), "invalid_settings"),   # the model's: estimates with a meter
     (lambda d: d["waits"].update(block_max_min=2, run_min=3), "invalid_settings"),
 ])
 def test_checks_across_settings(change, code):
@@ -242,11 +241,11 @@ def test_rows_and_monthly_numbers_round_trip_exactly():
 def test_only_what_differs_from_the_default_is_stored():
     data = copy.deepcopy(GENERIC)
     data["waits"] |= {"gust_kmh": 25.0, "soak_min": 0}               # the default, and not
-    data["zones"][0] |= {"kc": 0.7, "meter": False}
+    data["zones"][0] |= {"kc": 0.7, "watch_extreme": False}
     data["window"] = {"start": "00:05:00", "latest_end": "07:00:00", "before_sunrise_min": 15}
     out = F.minimal(data)
     assert out["waits"] == {"soak_min": 0, "block_max_min": 14}
-    assert "kc" not in out["zones"][0] and "meter" not in out["zones"][0] and out["zones"][0]["key"] == "lawn"
+    assert "kc" not in out["zones"][0] and "watch_extreme" not in out["zones"][0] and out["zones"][0]["key"] == "lawn"
     assert "window" not in out and out["tariff"] == data["tariff"]
     assert Settings.from_dict(out) == Settings.from_dict(data)
     assert F.minimal(out) == out

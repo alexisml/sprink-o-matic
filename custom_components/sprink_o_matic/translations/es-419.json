@@ -32,7 +32,9 @@
           "notify_data": "Mensaje de seguridad: datos",
           "et0_forecast": "Pronóstico de ET0",
           "tank_level": "Nivel del tanque",
-          "tank_fill": "Caudal de llenado del tanque"
+          "tank_fill": "Caudal de llenado del tanque",
+          "supply_total": "Medidor de entrada: total",
+          "supply_flow": "Medidor de entrada: caudal"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -55,7 +57,9 @@
           "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita.",
           "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes.",
           "tank_level": "Opcional. Solo con un tanque: un sensor del agua que tiene, en litros (u otro volumen) o en % del tamaño del tanque. Cada lectura fija la cuenta del tanque. Sin él, o callado 6 horas, o quieto mientras las zonas regaron 10 minutos (entonces no se confía en él hasta la noche siguiente), cuenta el sensor de caudal de llenado, si no el caudal de llenado fijo.",
-          "tank_fill": "Opcional. Solo con un tanque: un sensor de caudal en lo que lo llena, en L/min (u otro caudal). Desde el caudal de llenado se está llenando y sus litros se suman; cuando un llenado se corta, con el sensor todavía disponible, el tanque está lleno. Sin él, o no disponible o callado 6 horas, cuenta el caudal de llenado fijo."
+          "tank_fill": "Opcional. Solo con un tanque: un sensor de caudal en lo que lo llena, en L/min (u otro caudal). Desde el caudal de llenado se está llenando y sus litros se suman; cuando un llenado se corta, con el sensor todavía disponible, el tanque está lleno. Sin él, o no disponible o callado 6 horas, cuenta el caudal de llenado fijo.",
+          "supply_total": "Opcional. Un medidor de agua en la entrada de todas las zonas (la casa puede compartirlo), como total acumulado en L o m³ (u otro volumen). Mide los riegos de cada zona, que riegan de a una, y lo que usa la casa para el dinero. Con un tanque, indicá en los ajustes de agua dónde está. Agregá también su caudal, si lo tiene.",
+          "supply_flow": "Opcional. El caudal del medidor de entrada ahora, en L/min (u otro caudal), sumado durante cada riego; solo, o junto al total. Con un tanque y el medidor antes de él, también cuenta los llenados, y dice que el tanque está lleno cuando se cortan. Sin medidor de entrada, o mientras no responde, los litros de una zona son su caudal aprendido o estimado × los minutos, y el mes de la casa es el esperado."
         }
       },
       "zone": {
@@ -64,6 +68,8 @@
         "data": {
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
+          "meter_total": "Su medidor de agua: total",
+          "meter_flow": "Su medidor de agua: caudal",
           "run_time": "Tiempo de riego",
           "soil": "Humedad del suelo",
           "probes": "Sondas de suelo"
@@ -71,6 +77,8 @@
         "data_description": {
           "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+          "meter_total": "Opcional. Un medidor de agua solo de esta zona, como total acumulado en L o m³ (u otro volumen). Mejor uno que informe cada pocos segundos mientras la zona riega. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
+          "meter_flow": "Opcional. El caudal ahora del medidor de esta zona, en L/min (u otro caudal), sumado durante cada riego; solo, o junto al total. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
           "run_time": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
           "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
           "probes": "Opcional. Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm; no un total de lluvia), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas y, mientras cuentan, la falta de datos de lluvia no frena la zona. Sin ellas, o si ninguna sirve, solo el balance."
@@ -167,11 +175,11 @@
           "tank_house_lph": "Consumo de la casa",
           "tank_refill_lpm": "Llenado desde",
           "tank_refill_min_minutes": "Llenado dura",
-          "tank_pump_max_lpm": "Máximo de la bomba",
-          "tank_flow_samples": "Muestras de caudal",
+          "tank_pump_max_lpm": "Máximo de una zona",
           "tank_float_band_l": "Banda del flotador",
           "tank_fill_lpm": "Caudal de llenado",
-          "supply_meter": "Medidor de entrada"
+          "supply_meter": "Lugar del medidor de entrada",
+          "meter_factor": "Cuánto puede alejarse un medidor de la estimación"
         },
         "data_description": {
           "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
@@ -181,11 +189,11 @@
           "tank_house_lph": "Opcional; vacío: el valor por defecto. El consumo de la casa que se supone, no medido, desde el tanque.",
           "tank_refill_lpm": "Opcional; vacío: el valor por defecto. Una entrada de agua desde este caudal es un llenado.",
           "tank_refill_min_minutes": "Opcional; vacío: el valor por defecto. Una entrada más corta no es un llenado.",
-          "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Un caudal por encima se toma como error, no se aprende.",
-          "tank_flow_samples": "Opcional; vacío: el valor por defecto. El caudal aprendido de una zona es la mediana de esta cantidad de riegos.",
+          "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Lo máximo que puede usar una zona. Un medidor que dice más, en un riego o calculado a partir de un llenado del tanque, se toma como error. Con una estimación mayor que eso dividido por el margen de abajo, para un riego cuenta la estimación por el margen.",
           "tank_float_band_l": "Opcional; vacío: el tanque se llena solo con el botón Tanque lleno. Sin medidor de entrada: los litros usados antes de que abra el flotador.",
           "tank_fill_lpm": "Opcional; vacío: sin caudal de llenado fijo. Con un tanque: el caudal estimado con que se llena; con la banda del flotador, el llenado se calcula con él. Se usa cuando ningún sensor de nivel o de caudal de llenado cuenta el tanque (o el suyo no responde).",
-          "supply_meter": "Opcional; ninguno: sin medidor para todas las zonas. Un medidor antes del tanque (red) o después de su bomba (bomba)."
+          "supply_meter": "Opcional; solo hace falta con un tanque y un medidor de entrada (entradas). Antes del tanque (red) ve los llenados, no cada zona; después de su bomba, mide cada riego.",
+          "meter_factor": "Opcional; vacío: 1,5 veces. A un medidor que dice menos que el caudal estimado de la zona dividido por esto no se le cree: se calcula con ese mínimo, y un aviso lo dice. También es lo máximo que un medidor equivocado puede alargar un riego."
         }
       },
       "waits": {
@@ -257,7 +265,6 @@
           "dose_max_mm": "Dosis máxima",
           "cap_mm": "Sequedad máxima contada",
           "surplus_mm": "Exceso que queda",
-          "meter": "Medidor en esta zona",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
           "soaked_pct": "Lectura de la sonda empapada",
@@ -279,8 +286,7 @@
           "dose_max_mm": "Opcional; vacío: el valor por defecto. Lo máximo que da una noche.",
           "cap_mm": "Opcional; vacío: el valor por defecto. El balance nunca pasa de esta sequedad.",
           "surplus_mm": "Opcional; vacío: el valor por defecto. Lo que pase de lleno por más que esto se escurre.",
-          "meter": "Opcional; vacío: el valor por defecto. Encendido si un medidor de agua mide solo esta zona.",
-          "estimate_lpm": "Opcional; vacío: sin estimación, los litros solo de un medidor. El caudal de la zona cuando ningún medidor la cubre.",
+          "estimate_lpm": "Opcional; vacío: sin estimación, y la zona nunca se riega sola. El caudal de la zona. Obligatorio en una zona con medidor de agua, propio o de la entrada: la zona empieza con él hasta medir un riego de 5 minutos o más, y le pone límites a un medidor equivocado.",
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
           "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
@@ -349,6 +355,8 @@
       "unknown_action": "Esa acción no existe en Home Assistant.",
       "notify_data": "Los datos deben ser un mapa (clave: valor).",
       "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
+      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (ajustes de agua, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
+      "meter_needs_an_estimate": "Una zona con medidor de agua, propio o de la entrada, necesita también su caudal estimado (ajustes de la zona, L/min): es lo que delata a un medidor equivocado. Dejá el medidor vacío por ahora, o poné primero la estimación de la zona.",
       "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     },
     "abort": {
@@ -388,7 +396,9 @@
           "notify_data": "Mensaje de seguridad: datos",
           "et0_forecast": "Pronóstico de ET0",
           "tank_level": "Nivel del tanque",
-          "tank_fill": "Caudal de llenado del tanque"
+          "tank_fill": "Caudal de llenado del tanque",
+          "supply_total": "Medidor de entrada: total",
+          "supply_flow": "Medidor de entrada: caudal"
         },
         "data_description": {
           "temperature": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
@@ -411,7 +421,9 @@
           "notify_data": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita.",
           "et0_forecast": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes.",
           "tank_level": "Opcional. Solo con un tanque: un sensor del agua que tiene, en litros (u otro volumen) o en % del tamaño del tanque. Cada lectura fija la cuenta del tanque. Sin él, o callado 6 horas, o quieto mientras las zonas regaron 10 minutos (entonces no se confía en él hasta la noche siguiente), cuenta el sensor de caudal de llenado, si no el caudal de llenado fijo.",
-          "tank_fill": "Opcional. Solo con un tanque: un sensor de caudal en lo que lo llena, en L/min (u otro caudal). Desde el caudal de llenado se está llenando y sus litros se suman; cuando un llenado se corta, con el sensor todavía disponible, el tanque está lleno. Sin él, o no disponible o callado 6 horas, cuenta el caudal de llenado fijo."
+          "tank_fill": "Opcional. Solo con un tanque: un sensor de caudal en lo que lo llena, en L/min (u otro caudal). Desde el caudal de llenado se está llenando y sus litros se suman; cuando un llenado se corta, con el sensor todavía disponible, el tanque está lleno. Sin él, o no disponible o callado 6 horas, cuenta el caudal de llenado fijo.",
+          "supply_total": "Opcional. Un medidor de agua en la entrada de todas las zonas (la casa puede compartirlo), como total acumulado en L o m³ (u otro volumen). Mide los riegos de cada zona, que riegan de a una, y lo que usa la casa para el dinero. Con un tanque, indicá en los ajustes de agua dónde está. Agregá también su caudal, si lo tiene.",
+          "supply_flow": "Opcional. El caudal del medidor de entrada ahora, en L/min (u otro caudal), sumado durante cada riego; solo, o junto al total. Con un tanque y el medidor antes de él, también cuenta los llenados, y dice que el tanque está lleno cuando se cortan. Sin medidor de entrada, o mientras no responde, los litros de una zona son su caudal aprendido o estimado × los minutos, y el mes de la casa es el esperado."
         }
       },
       "zone": {
@@ -420,6 +432,8 @@
         "data": {
           "valve": "Válvula",
           "last_run_minutes": "Último riego (minutos)",
+          "meter_total": "Su medidor de agua: total",
+          "meter_flow": "Su medidor de agua: caudal",
           "run_time": "Tiempo de riego",
           "soil": "Humedad del suelo",
           "probes": "Sondas de suelo"
@@ -427,6 +441,8 @@
         "data_description": {
           "valve": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
           "last_run_minutes": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+          "meter_total": "Opcional. Un medidor de agua solo de esta zona, como total acumulado en L o m³ (u otro volumen). Mejor uno que informe cada pocos segundos mientras la zona riega. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
+          "meter_flow": "Opcional. El caudal ahora del medidor de esta zona, en L/min (u otro caudal), sumado durante cada riego; solo, o junto al total. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
           "run_time": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
           "soil": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
           "probes": "Opcional. Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm; no un total de lluvia), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas y, mientras cuentan, la falta de datos de lluvia no frena la zona. Sin ellas, o si ninguna sirve, solo el balance."
@@ -523,11 +539,11 @@
           "tank_house_lph": "Consumo de la casa",
           "tank_refill_lpm": "Llenado desde",
           "tank_refill_min_minutes": "Llenado dura",
-          "tank_pump_max_lpm": "Máximo de la bomba",
-          "tank_flow_samples": "Muestras de caudal",
+          "tank_pump_max_lpm": "Máximo de una zona",
           "tank_float_band_l": "Banda del flotador",
           "tank_fill_lpm": "Caudal de llenado",
-          "supply_meter": "Medidor de entrada"
+          "supply_meter": "Lugar del medidor de entrada",
+          "meter_factor": "Cuánto puede alejarse un medidor de la estimación"
         },
         "data_description": {
           "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
@@ -537,11 +553,11 @@
           "tank_house_lph": "Opcional; vacío: el valor por defecto. El consumo de la casa que se supone, no medido, desde el tanque.",
           "tank_refill_lpm": "Opcional; vacío: el valor por defecto. Una entrada de agua desde este caudal es un llenado.",
           "tank_refill_min_minutes": "Opcional; vacío: el valor por defecto. Una entrada más corta no es un llenado.",
-          "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Un caudal por encima se toma como error, no se aprende.",
-          "tank_flow_samples": "Opcional; vacío: el valor por defecto. El caudal aprendido de una zona es la mediana de esta cantidad de riegos.",
+          "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Lo máximo que puede usar una zona. Un medidor que dice más, en un riego o calculado a partir de un llenado del tanque, se toma como error. Con una estimación mayor que eso dividido por el margen de abajo, para un riego cuenta la estimación por el margen.",
           "tank_float_band_l": "Opcional; vacío: el tanque se llena solo con el botón Tanque lleno. Sin medidor de entrada: los litros usados antes de que abra el flotador.",
           "tank_fill_lpm": "Opcional; vacío: sin caudal de llenado fijo. Con un tanque: el caudal estimado con que se llena; con la banda del flotador, el llenado se calcula con él. Se usa cuando ningún sensor de nivel o de caudal de llenado cuenta el tanque (o el suyo no responde).",
-          "supply_meter": "Opcional; ninguno: sin medidor para todas las zonas. Un medidor antes del tanque (red) o después de su bomba (bomba)."
+          "supply_meter": "Opcional; solo hace falta con un tanque y un medidor de entrada (entradas). Antes del tanque (red) ve los llenados, no cada zona; después de su bomba, mide cada riego.",
+          "meter_factor": "Opcional; vacío: 1,5 veces. A un medidor que dice menos que el caudal estimado de la zona dividido por esto no se le cree: se calcula con ese mínimo, y un aviso lo dice. También es lo máximo que un medidor equivocado puede alargar un riego."
         }
       },
       "waits": {
@@ -613,7 +629,6 @@
           "dose_max_mm": "Dosis máxima",
           "cap_mm": "Sequedad máxima contada",
           "surplus_mm": "Exceso que queda",
-          "meter": "Medidor en esta zona",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
           "soaked_pct": "Lectura de la sonda empapada",
@@ -635,8 +650,7 @@
           "dose_max_mm": "Opcional; vacío: el valor por defecto. Lo máximo que da una noche.",
           "cap_mm": "Opcional; vacío: el valor por defecto. El balance nunca pasa de esta sequedad.",
           "surplus_mm": "Opcional; vacío: el valor por defecto. Lo que pase de lleno por más que esto se escurre.",
-          "meter": "Opcional; vacío: el valor por defecto. Encendido si un medidor de agua mide solo esta zona.",
-          "estimate_lpm": "Opcional; vacío: sin estimación, los litros solo de un medidor. El caudal de la zona cuando ningún medidor la cubre.",
+          "estimate_lpm": "Opcional; vacío: sin estimación, y la zona nunca se riega sola. El caudal de la zona. Obligatorio en una zona con medidor de agua, propio o de la entrada: la zona empieza con él hasta medir un riego de 5 minutos o más, y le pone límites a un medidor equivocado.",
           "wet_mark": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
           "soaked_pct": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
@@ -718,6 +732,8 @@
       "unknown_action": "Esa acción no existe en Home Assistant.",
       "notify_data": "Los datos deben ser un mapa (clave: valor).",
       "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
+      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (ajustes de agua, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
+      "meter_needs_an_estimate": "Una zona con medidor de agua, propio o de la entrada, necesita también su caudal estimado (ajustes de la zona, L/min): es lo que delata a un medidor equivocado. Dejá el medidor vacío por ahora, o poné primero la estimación de la zona.",
       "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     }
   },
@@ -896,6 +912,26 @@
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} queda más seca en las noches cortas",
       "description": "En {nights} de las últimas {of} noches cortas, {zone} quedó más de un 25% más seca, según su peso, que las otras zonas. Un peso de {suggested} (ahora {weight}) las habría igualado: cambialo en Configurar → Zonas si estás de acuerdo. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "flow_changed": {
+      "title": "Sprink-O-Matic: cambió el caudal de {zone}",
+      "description": "{zone} usaba {was} L/min; 3 de sus últimos 5 riegos medidos quedaron lejos de eso, y ahora parece ser {now} L/min. Revisá si hay un caño roto, un aspersor tapado o cambiado, o agua usada en otro lado mientras regaba. El caudal se aprende de nuevo a partir de esos riegos. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "meter_silent": {
+      "title": "Sprink-O-Matic: el medidor de {zone} no informa",
+      "description": "El medidor de agua no estuvo disponible, no se movió, o leyó lo que ningún caño puede dar, en los últimos {runs} riegos de {zone}. Contaron el caudal aprendido o estimado × los minutos, y el riego sigue. Revisá el medidor, y que llegue agua a la zona. Esto se va con el próximo riego que mida. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "meter_off": {
+      "title": "Sprink-O-Matic: el medidor y la estimación de {zone} no coinciden",
+      "description": "El medidor de agua dice que {zone} usa {measured} L/min; se esperaba entre {least} y {most} L/min. Uno de los dos está mal. A una lectura por debajo no se le cree: {zone} se riega como si usara {least} L/min, para que un medidor equivocado no la riegue durante horas. Medí un riego a mano y corregí el medidor (su factor de pulsos o su unidad) o el caudal estimado de {zone} en Configurar → Zonas. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "estimate_missing": {
+      "title": "Sprink-O-Matic: {zone} necesita un caudal estimado",
+      "description": "{zone} tiene medidor de agua pero no caudal estimado: nada dice si el medidor está bien, y {zone} no se riega. Medí un riego a mano y poné el caudal de {zone} en Configurar → Zonas. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "refill_small": {
+      "title": "Sprink-O-Matic: puede que el tanque no se esté llenando",
+      "description": "Mirá primero el tanque: puede que no se esté llenando, y entonces la bomba puede funcionar en seco. Durante {nights} noches seguidas no se volvió a contar como lleno: el medidor de entrada no vio ningún llenado, o solo llenados de menos de la mitad de lo que se calcula que usaron las zonas. El riego queda en espera mientras la cuenta está en la reserva, y no sigue solo sin un llenado. Si el tanque está vacío o no se llena, elegí Apagado hasta repararlo. Si está lleno, la cuenta baja más rápido que el tanque: el caudal estimado de una zona es demasiado alto, o lo es el uso supuesto de la casa (Consumo de la casa, en los ajustes del tanque). Corregilo (medí un riego a mano; bajá el uso de la casa, o indicá que la casa no usa el tanque) y tocá Tanque lleno. Hacé las dos cosas: una sola puede dejar el riego en espera. Si los dos están bien, el medidor lee de menos, o el flotador del tanque abre recién por debajo de la reserva: bajá la reserva. Desde la cuarta noche, cualquier llenado cuenta el tanque como lleno, tenga lo que tenga. Se va con un llenado que traiga lo suficiente. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     }
   },
   "selector": {

@@ -125,8 +125,8 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 | `rest_nights` | This zone's own rest nights after a watering; empty follows `waits.rest_nights` ([F-005](../features/watering.md#f-005-not-two-nights-running)). | nights | empty |
 | `cap_mm` | The deficit never counts drier than this. | mm | 25 |
 | `surplus_mm` | The deficit never counts wetter than this much above full; the rest drains away. | mm | 3 |
-| `estimate_lpm` | The zone's flow, measured or estimated, above 0. **A zone needs this to water.** | L/min | null |
-| `meter` | `true` if a water meter measures this zone alone. **Leave `false`**: meters are not used yet, and a zone set to `true` never waters. | | false |
+| `estimate_lpm` | The zone's flow, measured or estimated, above 0. **A zone needs this to water.** **Not in 2026.12.3 yet:** with a [water meter](#water-meters) it is still required: what the zone starts from, and what keeps a wrong meter in bounds. | L/min | null |
+| `meter` | Up to 2026.12.3 only: **leave `false`**, a zone set to `true` never waters. **Not in 2026.12.3 yet:** gone; a meter is picked with the inputs ([Water meters](#water-meters)). | | false |
 | `soaked_pct`, `dry_pct` | With soil probes: their reading when the soil is full (a day after a soaking) and when the zone has dried to its due mark. Empty: learned ([Soil probes](#soil-probes)). `soaked_pct` must be above `dry_pct`. | % | empty |
 | `balance_negative_dry` | **Not in 2026.12.3 yet.** Only for a water-balance sensor picked as a probe: `true` when it goes below 0 as the soil dries; `false` when a positive value is mm dry ([Soil probes](#soil-probes)). | | false |
 | `trust` | This zone's own probe trust; empty follows `probes.trust`. | % | empty |
@@ -209,8 +209,9 @@ In 2026.12.3 there is always a tank, and no level or fill flow sensor. Without a
 | `house_lph` | The house's assumed use per hour, counted since the tank was last full (**not in 2026.12.3 yet:** or since the level sensor's last report). | L/h | 0 |
 | `float_band_l` | How far the level must drop before the tank's float opens and refilling starts. | L | null |
 | `fill_lpm` | How fast the tank refills once the float opens. **Not in 2026.12.3 yet:** the fixed fill rate, used when no level or fill flow sensor counts. | L/min | null |
-| `refill_lpm`, `refill_min_minutes` | For water meters; **not in 2026.12.3 yet:** also for the tank fill flow sensor: a refill starts once it reads `refill_lpm` or more for `refill_min_minutes` minutes in a row, and ends at the first minute under it. **In 2026.12.3 they have no effect.** | L/min, min | 12, 5 |
-| `pump_max_lpm`, `flow_samples` | For water meters. **They have no effect yet.** | | 80, 7 |
+| `refill_lpm`, `refill_min_minutes` | **Not in 2026.12.3 yet:** for the tank fill flow sensor, or the flow of a supply meter before the tank: a refill starts once it reads `refill_lpm` or more for `refill_min_minutes` minutes in a row, and ends at the first minute under it. **In 2026.12.3 they have no effect.** | L/min, min | 12, 5 |
+| `pump_max_lpm` | **Not in 2026.12.3 yet:** the most a zone can draw. A meter that says more, in a run or worked out from a refill, is read as wrong (or 1.5 times the zone's estimate, when that is more). It counts without a tank too. | L/min | 80 |
+| `flow_samples` | Up to 2026.12.3 only, with no effect. | | 7 |
 
 **Choosing the values**
 
@@ -218,6 +219,7 @@ In 2026.12.3 there is always a tank, and no level or fill flow sensor. Without a
 - **Without them,** the tank only becomes full when you press the **Tank full** button, and it never refills by itself. Until you press it, the tank counts as empty, and a night only waits ("tank refilling"). Press it after every refill.
 - **Not in 2026.12.3 yet, a tank level sensor:** each new report sets the count; the runs booked between reports still come off. Silent for 6 hours (or unavailable), it is stale. If zones ran 10 minutes and the level didn't move, it is not trusted for the rest of that night. A new install with one starts at its first report; the **Tank full** button is then only a fallback.
 - **Not in 2026.12.3 yet, a tank fill flow sensor:** at or over `refill_lpm` the tank is filling, the night waits for a whole block, and the litres it reads are added. When a refill that was flowing stops, with the sensor still available, the tank is full. Unavailable (a mains cut can do that) or silent for 6 hours, it says nothing: the fixed rate carries on, if set. A new install with one starts with the tank full, as the flow says nothing until the next refill.
+- **The reserve is taken from the count, not from the real tank.** If the tank stops filling and the count doesn't know it (a float stuck shut, the mains off, a refill assumed or misread), a night waters into the reserve and past it, and the pump can run dry. With the tank really empty, only selecting **Off**, or a tank level sensor (**not in 2026.12.3 yet**), stops the watering.
 - **A dry run's own tank** (F-072) is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on paper. So is tonight's plan.
 - **No tank at all** (watering straight from the mains): leave `supply` out (unlimited, the default). **2026.12.3 has no such setting:** there, a very large `capacity_l` with `house_on_tank: false`, a small `float_band_l` and a large `fill_lpm` makes the tank never hold watering back. This is a reading of the code, not a tested setup. Don't leave `capacity_l` empty (`null`) in 2026.12.3: the integration then fails once the tank is counted full.
 - **Not in 2026.12.3 yet, changing a tank to unlimited:** the Tank sensor and the **Tank full** button are no longer provided; Home Assistant lists them as such, and you can remove them from its entity settings.
@@ -282,7 +284,13 @@ See [Soil probes](#soil-probes) below.
 
 ### `supply_meter`
 
-`null` (leave it empty). A meter for all zones (`"mains"` or `"pump"`) is not used yet, and setting one leaves every zone with no flow ([F-021](../features/watering.md#f-021-flow-sources)).
+Up to 2026.12.3, `null` (leave it empty): setting it leaves every zone with no flow ([F-021](../features/watering.md#f-021-flow-sources)).
+
+**Not in 2026.12.3 yet:** where the supply's [water meter](#water-meters) is, needed only with a tank: `"mains"` before the tank (it sees the refills) or `"pump"` after its pump (it sees each run). The meter itself is picked with the inputs.
+
+### `meter_factor`
+
+**Not in 2026.12.3 yet:** how far a [meter](#water-meters) may be from a zone's estimate, 1.1 to 3; 1.5 unless set. It is also the most a wrong meter can stretch a watering ([When the meter is wrong](#when-the-meter-is-wrong)).
 
 ## Step 2: Inputs
 
@@ -311,10 +319,71 @@ Some measurements are read as they are now, every minute: wind, gust and soil mo
 | ET0 forecast | sensor | No | A sensor whose state is the coming day's reference evaporation, in mm (an attribute `forecast` may list the days after it). With `budget.spread: expected` it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows are used, else the month's normals. |
 | Tank level | sensor | No | **Not in 2026.12.3 yet:** only with a tank. The water in it, in litres (or another volume) or in % of `tank.capacity_l`; each report sets the tank's count. Age limit 6 hours; not trusted for the rest of the night once zones ran 10 minutes and it didn't move. Without it, the fill flow sensor counts, else the fixed fill rate ([`tank`](#tank-the-tank-the-water-comes-from)). |
 | Tank fill flow | sensor | No | **Not in 2026.12.3 yet:** only with a tank. The flow filling it, in L/min (or another flow): a refill and its litres, and full when a refill stops. Age limit 6 hours. Without it, the fixed fill rate counts. |
+| Supply meter: total | sensor | No | **Not in 2026.12.3 yet:** a water meter on the supply of every zone, as a running total in L or m³ ([Water meters](#water-meters)). |
+| Supply meter: flow | sensor | No | **Not in 2026.12.3 yet:** the same meter's flow now, in L/min (or another flow). Alone, or beside the total. |
 | Pause while any is on | light, switch, binary_sensor, input_boolean; several | No | The night waits while any is on, and a running pass is cut. After the last one turns off it waits `pause_hold_min` more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). |
 | Wait while any is on | the same types; several | No | The night waits while any is on, without cutting a pass ([F-038](../features/passes-and-safety.md#f-038-wait-while-in-use)). |
 | Safety message: notify action | text | No | A notify action, for example `notify.notify`, that gets the plain-text safety message in Live; the form refuses an action Home Assistant doesn't have. Empty: nothing is sent ([Events](events.md#the-safety-message)). Not an entity: nothing is read from it. |
 | Safety message: data | object | No | Data added to the safety message's call, for example `title: Sprinklers`. Must be a mapping. |
+
+### Water meters
+
+**Not in 2026.12.3 yet** ([F-214](../features/planned-night.md#f-214-meters)). With a meter, the litres are measured instead of estimated. Any sensor of a running total (L, m³ or another volume) or of a flow (L/min or another flow) will do; set both when the meter has both.
+
+- **Which meter:** a zone's own (step 3), else the supply's, which may be shared with the house: zones run one at a time, so what it counts during a run is the zone's.
+- **The first runs:** until the meter has measured a run of 5 minutes or more, the zone waters by its `estimate_lpm`. Without an estimate it isn't watered by itself, so the forms ask for one.
+- **The zone's flow** is the middle one (the median) of its last 20 measured runs, and *(estimated)* goes away.
+- **An odd run** (a tap opened in the house, say): after 5 runs, one far from the usual flow counts as the usual flow × its minutes for the zone, and isn't learned from. The money counts what the meter measured. 3 odd runs in the last 5 raise [a repair](messages.md#repairs), and the flow is learned anew.
+- **A meter that doesn't report,** doesn't move during a run, or says more than a pipe or a zone can take: that run counts the zone's flow × its minutes, marked estimated. 3 in a row raise a repair. The watering goes on.
+- **The house's water:** with a supply meter, the month's money takes what the house really used (the meter less the watering), and never less than `expected_house_m3`. It starts with the first billing month the meter saw whole.
+- **With a tank,** set [`supply_meter`](#supply_meter). Before the tank, the meter's flow tells the refills and when the tank is full, and each zone's flow is learned from the refill after it watered alone. It sees the house too, so while its refills add up to less than half of what was watered since the tank was last full, they are taken for the house's use. When it hasn't been counted full for 3 nights in a row, [a repair](messages.md#repairs) says so. **Look at the tank first:** it may not be filling. If it is full, see [When the tank's count is stuck](#when-the-tanks-count-is-stuck). A total alone, before a tank, counts only the house's month.
+
+#### When the meter is wrong
+
+A pulse factor or a unit set wrong looks like any other reading, so a meter is believed only within bounds of the zone's `estimate_lpm`. A zone with a meter needs its estimate: without one it isn't watered, and [a repair](messages.md#repairs) asks for it.
+
+What a wrong meter can still do, at worst:
+
+| It reads | Then |
+|---|---|
+| Too low | The zone waters up to `meter_factor` (1.5) times as long as its estimate would, so up to 1.5 times its dose and the night's limit. The money counts what the zone was credited: at least the estimate divided by 1.5. |
+| Too high | The zone waters too little, down to its estimate over `pump_max_lpm` (25 against 80 L/min: a third). Its runs are billed too much, up to `pump_max_lpm` × the minutes. |
+| A jump that never comes back, after hours without water | It counts as the house's use when a pipe could have delivered it (500 L/min for those hours). The month's money can be gone too soon; the next month starts clean. |
+| Low, on the supply before a tank | The tank looks emptier than it is, and the watering can be held until you put it right ([When the tank's count is stuck](#when-the-tanks-count-is-stuck)). |
+| Right, but the tank isn't filling, and the house draws as fast as a refill would | The house's use can be taken for a refill: at once when it adds up to half of what was watered, else from the fourth night on. The tank then counts as full while it is empty, and the pump can run dry. |
+
+What it can't do:
+
+- **Water for hours:** a flow under the estimate divided by 1.5 isn't believed.
+- **Stop the watering** by going silent, falling to 0 or a moment's wrong figure: a rise over 500 L/min, or a run over `pump_max_lpm` (or 1.5 times the estimate, when that is more), isn't counted.
+
+When the two are more than 1.5 times apart, a repair says so. Time a run by hand, then correct whichever is wrong. The bounds are only as good as the estimate.
+
+#### When the tank's count is stuck
+
+With a supply meter before a tank, **a zone's estimate or an assumed house use (`house_lph`) that is too high can hold the watering until you act.** The tank then counts emptier than it is. Once the count is at the reserve no zone runs, so a tank that is really full never refills, and nothing sets the count right.
+
+**Why a refill can be refused.** When the meter stops rising after a watering, the tank is normally full: its float has closed. But the meter also stops when the supply is gone, and it also rises when only the house draws. So the litres are checked: a refill should bring back about what the zones drew. One that brought less than half is not taken as full: the supply may have failed halfway, or it was a shower.
+
+**How the estimate causes it.** What the zones drew is the estimate × the minutes, until their flow is learned. Say a zone really gives 25 L/min, its estimate says 60, and it runs 10 minutes. The count drops by 600 L, the tank by 250. The float closes after 250 L and the tank is full, but 250 is less than half of 600, so the refill is refused and the count stays low.
+
+It happens:
+
+- **with an estimate from a little under twice the real flow:** the refill looks too small for what was watered, and is taken for the house's use;
+- **with less than that, when the float opens late:** the count reaches the reserve before the float has opened. That is when the estimate over the real flow is more than what the tank holds above its reserve over the litres the float waits for. With 700 L above the reserve and a float that opens 600 L down, an estimate 1.2 times too high is enough; one that opens 400 L down stands 1.7 times;
+- **with right estimates, by the house's assumed use:** `house_lph` comes off the count every hour, watering or not, until the tank is counted full. At 20 L/h, 700 L above the reserve are gone in 35 hours; at 60 L/h, in 12. When the house really uses less, or the float tops the tank up too slowly for the meter to show a refill (under `refill_lpm`), the tank is full and the count isn't.
+
+A repair says so by the third night when a refill was refused, or on the fourth night that waits for the tank when none came at all. A night forced by hand counts as a night. **To get out, do both:** correct what is too high (the estimate; or lower `house_lph`, or set `house_on_tank` to `false` if the house isn't on the tank), then press **Tank full**. The correction alone leaves the count where it was, and Tank full alone can lead back to the same place. The watering doesn't go on by itself: from here a full tank and an empty one with no supply look the same, and with an empty one the pump would run dry. **Tank full** sets the count at once; the repair stays until a refill brings enough. From the fourth night on, any refill the meter sees counts the tank full, whatever it holds.
+
+If the float waits for more litres than the tank holds above its reserve, right estimates get stuck too: lower `reserve_l`.
+
+**Known limits.** In each, look for "tank refilling" waits night after night; the way out is the same, except where it says otherwise.
+
+- **The repair can come later.** While what is left above the reserve is less than one minimum run (`waits.run_min` × the zone's flow) but not yet nothing, a night held by the house's assumed use alone doesn't count. With a very small `house_lph` the repair took 6 to 8 held nights.
+- **A tank that can't hold one minimum run above its reserve** never waters, and no repair says so. Lower `reserve_l` or `waits.run_min`.
+- **A tank counted by its own fill flow sensor** can be held in the same ways, except by a refused refill, and no repair says so yet.
+
+A meter that reports only every few minutes measures short runs badly, low or high, within the same bounds. One that reports every few seconds is best.
 
 ### Rain from the forecast
 
@@ -359,6 +428,8 @@ One page per zone. In the forms it follows each zone's settings; in the YAML set
 |---|---|---|---|
 | Valve | switch | Yes | On while the zone's valve is open. Every run is booked when it turns off, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)). |
 | Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
+| Its water meter: total | sensor | No | **Not in 2026.12.3 yet:** a water meter on this zone alone, as a running total in L or m³ ([Water meters](#water-meters)). Without it, the supply meter; without either, the estimate. |
+| Its water meter: flow | sensor | No | **Not in 2026.12.3 yet:** the same meter's flow now, in L/min (or another flow). Alone, or beside the total. |
 | Soil moisture | sensor | No | Compared with the zone's `wet_mark`. Age limit 3 hours: silent longer, the soil check passes. |
 | Run time | number | No | For Live: the controller's own run time for this zone, in minutes. Before each pass it is set to the pass's minutes rounded up, then the valve is switched on, so the controller's timer closes it. Without it, the night switches the valve off at the pass's end ([In Live](controller.md#in-live)). Never written outside Live. |
 | Soil probes | sensor, several | No | Soil moisture probes (%), or a water balance in mm (not in 2026.12.3 yet), whose dryness is blended with the built-in balance by the probe trust ([Soil probes](#soil-probes)). Without them, or when none is usable, the balance alone. |

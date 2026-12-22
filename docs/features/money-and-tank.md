@@ -178,12 +178,19 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Tests:** `core/test_state.py::test_dry_run_runs_are_ledger_only`
 
 ### F-073 Refills and flows from a supply meter
-- **Want:** I want a supply meter to tell when the tank refilled and what each zone really draws.
+- **Want:** I want a supply meter to tell when the tank refilled, what each zone really draws, and what the house uses.
 - **Rules:**
-  - When the meter shows inflow at or over the refill rate for some minutes, then a refill has started. It ends at the first minute under the rate.
-  - When a refill ends after a cycle where only one zone ran, then that zone's flow is learned.
+  - When the meter shows inflow at or over the refill rate for some minutes, then a refill has started. It ends at the first minute under the rate, and the tank is then full (D-63; the same code as F-227's fill flow sensor).
+  - When the supply meter's refills since the tank was last full add up to less than half of what was booked out, then the one that ended was the house's own use: the tank isn't counted full, nothing is learned, and its litres are taken back. Several refills that together make half fill the tank, but teach no flow.
+  - When a refill is refused, then that night counts, once however many it refused; and so does each night that begins with the tank still not counted full since, a refill or not. A night also counts when the one before waited for the tank and nothing has filled it since: runs are booked (its float may open below the reserve), or nothing is left above the reserve as it begins (the house's assumed use, `house_lph`, draws the count down with no run booked). A forced night counts as a night.
+  - When 3 nights in a row count, then a dismissable repair says that the tank may not be filling, and how to get out: correct the estimate or the house's assumed use, and press Tank full, both. From the next night on every refill fills the tank, until one brings half again.
+  - When no refill comes, then the watering stays held until someone acts: the tank isn't counted full by itself (the owner's, 2026-12-22). Rejected: counting it full on the fourth night, as a tank that is really empty would then run the pump dry.
+  - Half and 3 are writer's defaults. While refills are taken all the same, or once the house's draws add up to half, the house's own use can count a tank full that isn't, and the pump can run dry: the reserve is taken from the count. Rejected: counting each refusal (three showers in one night used up the 3 before anyone could read the repair); never taking a small refill (a wrong estimate then stops the watering for good); counting only refills that end (a tank counted at its reserve waters nothing, so none ends, and the repair never came).
+  - When a refill ends after a cycle where only one zone ran, then that zone's flow is learned, by the rules of F-214 (the last 20, the outliers).
   - When far more came in than was booked, then the cycle is suspicious.
-- **Status:** Built, not wired (B5, F-214)
-- **Settings:** `tank.refill_lpm` 12, `tank.refill_min_minutes` 5, `tank.pump_max_lpm` 80, `tank.flow_samples` 7; `supply_meter`
-- **Shows in:** nothing yet
-- **Tests:** `core/test_tank.py` (cycle and refill tests, 6); `core/test_water.py` (meter learning)
+  - When a billing month has a supply meter, then the house's use is the meter's month less irrigation (a forced night's extra too), and never less than `budget.expected_house_m3` (D-63).
+- **Known limit, a follow-up:** a tank counted by its own fill flow sensor (F-227) can be held the same way, by a late float or by `house_lph`, and no repair says so. Also: a night held by `house_lph` alone counts only once nothing is left above the reserve, not when less than a minimum run is, so the repair can come later (6 to 8 held nights seen with a very small `house_lph`); and a tank that can't hold a minimum run above its reserve never waters, with no repair.
+- **Status:** Merged, not in 2026.12.3 yet (D-63). The suspicious cycle is only told apart, so that nothing is learned from it: it isn't shown (open to the owner).
+- **Settings:** `tank.refill_lpm` 12, `tank.refill_min_minutes` 5, `tank.pump_max_lpm` 80; `supply_meter` `mains`; inputs `supply_flow`, `supply_total`
+- **Shows in:** the Tank sensor; the month's money; the zones' `flow_lpm`
+- **Tests:** `core/test_tank.py` (cycle and refill tests); `core/test_budget.py` (the house's month); `ha/test_meters.py::test_a_meter_before_the_tank_tells_the_refill_and_teaches_the_one_zone`, `::test_whole_nights_of_a_stuck_count_are_told`, `::test_the_houses_month_is_the_supply_meters`

@@ -14,7 +14,7 @@ from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 
-from .core import input_table, limit, rain, units
+from .core import input_table, limit, meter, rain, units
 from .core import night as night_mod
 from .core import state as S
 from .core import tank as tank_mod
@@ -34,9 +34,11 @@ class Inputs:
 
     # ---- single values ----------------------------------------------------------------------
 
-    def number(self, key: str, zone: str | None = None, now: dt.datetime | None = None) -> float | None:
-        """Input `key` (of `zone`, for a zone input) as a number; None if unset, unknown or stale at `now`."""
-        if (st := self._fresh(key, zone, now)) is None:
+    def number(self, key: str, zone: str | None = None, now: dt.datetime | None = None,
+               aged_as: str | None = None) -> float | None:
+        """Input `key` (of `zone`, for a zone input) as a number; None if unset, unknown or stale at `now`
+        (`aged_as`: by that input's age limit)."""
+        if (st := self._fresh(key, zone, now, aged_as)) is None:
             return None
         try:
             v = float(st.state)
@@ -55,18 +57,20 @@ class Inputs:
         """Any of the entities of a multiple input is on (unknown ones count as off)."""
         return any((st := self._state(e)) is not None and st.state == STATE_ON for e in self.entities.get(key) or ())
 
-    def _fresh(self, key: str, zone: str | None = None, now: dt.datetime | None = None) -> State | None:
+    def _fresh(self, key: str, zone: str | None = None, now: dt.datetime | None = None,
+               aged_as: str | None = None) -> State | None:
         """The input's state, or None if unset, unknown, or a measurement past its age limit at `now`."""
         entity_id = (self.entities.get("zones", {}).get(zone, {}) if zone else self.entities).get(key)
         st = self._state(entity_id)
-        if st is None or input_table.fresh(input_table.spec(key, zone is not None), st.last_reported,
-                                           now or dt_util.utcnow()):
+        limit_of = input_table.spec(aged_as) if aged_as else input_table.spec(key, zone is not None)
+        if st is None or input_table.fresh(limit_of, st.last_reported, now or dt_util.utcnow()):
             return st
         return None
 
     def tank(self, now: dt.datetime) -> dict:
         """The tank's sensors for `S.tank_minute` (F-227): the level as (litres, when reported), in litres or in
-        % of the tank's size, and the fill flow in L/min; each None when not set, stale, unavailable or in a
+        % of the tank's size, and the fill flow in L/min (its own sensor's, else that of a supply meter before the
+        tank, F-073); each None when not set, stale, unavailable or in a
         unit that can't be read; and whether each is set."""
         level = None
         if (st := self._fresh("tank_level", now=now)) is not None:
@@ -78,8 +82,21 @@ class Inputs:
             litres = v / 100 * (self.settings.tank.capacity_l or 0.0) if unit == "%" else \
                 units.convert("volume", v, unit) if math.isfinite(v) else None
             level = (litres, st.last_reported) if litres is not None and math.isfinite(litres) else None
-        return {"level": level, "fill": self.number("tank_fill", now=now),
-                "level_set": bool(self.entities.get("tank_level")), "fill_set": bool(self.entities.get("tank_fill"))}
+        fills = meter.fill_inputs(self.settings, self.entities)
+        by, fill = next(((k, v) for k in fills if (v := self.number(k, now=now, aged_as="tank_fill")) is not None),
+                        (None, None))
+        return {"level": level, "fill": fill, "fill_shared": by == "supply_flow",
+                "level_set": bool(self.entities.get("tank_level")), "fill_set": bool(fills)}
+
+    def meters(self) -> dict[str, tuple[meter.Reading | None, meter.Reading | None]]:
+        """Each water meter set (F-214), as `meter.read_all` takes them: its total in L and its flow in L/min."""
+        def reading(entity: str | None, key: str, zone: str | None) -> meter.Reading | None:
+            return (entity, self.number(key, zone)) if entity else None
+        out = {}
+        for k, (total, flow) in meter.entities_of(self.entities).items():
+            kind, zone = ("supply", None) if k == meter.SUPPLY else ("meter", k)
+            out[k] = (reading(total, f"{kind}_total", zone), reading(flow, f"{kind}_flow", zone))
+        return out
 
     def read_all(self, now: dt.datetime) -> dict[str, list[dict]]:
         """Every set input as read now, for the panel's debug view: each entity's state, unit, minutes since

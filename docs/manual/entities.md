@@ -108,7 +108,7 @@ In a zone with soil probes, the state is the dryness used: the balance blended w
 
 ### `sensor.sprink_o_matic_zone_water_<zone>` (*Zone* water)
 
-All the litres the zone has had from real runs, since install, in litres. It only grows, so a Statistic or Statistics graph card can show it per day or per month. Dry-run waterings are not counted. Attribute `estimated`: `true` if any of it came from an estimated flow.
+All the litres the zone has had from real runs, since install, in litres. It only grows, so a Statistic or Statistics graph card can show it per day or per month. Dry-run waterings are not counted. Attribute `estimated`: `true` if any of it came from an estimated flow. **Not in 2026.12.3 yet:** attributes `flow_lpm` (the zone's flow in use) and `flow_from`: `meter` or `estimate` ([Water meters](setup.md#water-meters)).
 
 ## Money
 

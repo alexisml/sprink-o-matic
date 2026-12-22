@@ -178,22 +178,22 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want litres worked out from the best source available, and no watering when there is none.
 - **Rules:**
   - A zone's flow comes from its own meter, else a supply meter for all zones, else an estimate I enter.
-  - An estimate is refused where a meter covers the zone.
-  - When a zone has no flow (or its meter hasn't learned one yet), then it is not watered and says why.
+  - When a meter hasn't measured a run of the zone yet, then the estimate is used (D-63; before, it was refused where a meter covers the zone).
+  - When a zone has no estimate, then it has no flow, whatever a meter says (F-214): it is not watered and says why.
 - **Status:**
   - Estimates: Shipped ≤ 0.3.0.
-  - Meters: the learning code is Built, not wired. The HA layer reads no meter yet (B5, F-214).
-- **Settings:** per zone `meter` false, `estimate_lpm` none; `supply_meter` none ("mains" or "pump")
+  - Meters: Merged, not in 2026.12.3 yet (F-214, D-63).
+- **Settings:** per zone `estimate_lpm` none; inputs `supply_total`, `supply_flow`, per zone `meter_total`, `meter_flow`; `supply_meter` none ("mains" or "pump")
 - **Shows in:** trace `flow`; messages `why.no_flow`, `night.drop_no_flow`
 - **Tests:**
-  - `core/test_water.py` (all 8)
+  - `core/test_water.py`, `core/test_meter.py`, `ha/test_meters.py`
   - `core/test_planner.py::test_unknown_flow_never_waters_and_says_why`
   - `core/test_night.py::test_unknown_flow_is_dropped_not_guessed`
 
 ### F-022 Estimated flag
 - **Want:** I want to see when numbers rest on a guessed flow.
 - **Rules:**
-  - When litres come from an estimate, then the verdict, the night's log, the run, the month's money and the sensors say "(estimated)".
+  - When litres come from an estimate, or a meter that should have measured a run didn't (F-214), then the verdict, the night's log, the run, the month's money and the sensors say "(estimated)".
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none
 - **Shows in:** message suffix `estimated`; attributes `estimated` on several sensors
@@ -216,6 +216,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want every watering counted, whether it was mine, the controller's own program, or a dry run.
 - **Rules:**
   - When a zone's valve closes, then the run is booked from the controller's "last run minutes", or from the time it was open if that figure is missing or more than 2 minutes off.
+  - When a meter measured the run, then its litres are the meter's (F-214; not in 2026.12.3 yet); else the zone's flow × the minutes.
   - A real run lowers the deficit, adds to the zone's water and the month's money, and draws on the tank.
   - A dry-run pass is written to the ledger only. It changes no money, no deficit, and only the dry run's own tank (F-072).
 - **Status:** Shipped ≤ 0.3.0

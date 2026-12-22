@@ -24,7 +24,7 @@ TZ = dt.timezone(dt.timedelta(hours=-3))
 START = dt.datetime(2026, 12, 17, 0, 5, tzinfo=TZ)
 END = dt.datetime(2026, 12, 17, 5, 16, tzinfo=TZ)
 MIN = dt.timedelta(minutes=1)
-FLOWS = {"lawn": Flow(25.0, Source.ZONE_METER), "verge": Flow(25.0, Source.ZONE_METER)}
+FLOWS = {"lawn": Flow(25.0, Source.METER), "verge": Flow(25.0, Source.METER)}
 
 
 class Device:
@@ -801,7 +801,7 @@ def test_a_remainder_that_floors_under_a_run_is_dropped_not_left_owed(settings):
     """2.5-min runs: 2.7 min owed is whole-minute 2, under a run: dropped like any remainder, and the
     other zone still waters (not 'no time')."""
     s = _blocks(settings, run_min=2.5)
-    flows = {"lawn": Flow(10.0, Source.ZONE_METER), "verge": Flow(10.0, Source.ZONE_METER)}
+    flows = {"lawn": Flow(10.0, Source.METER), "verge": Flow(10.0, Source.METER)}
     verdicts = {"lawn": Verdict("lawn", Why.WATER, deficit=9, litres=27.0),
                 "verge": Verdict("verge", Why.WATER, deficit=8, litres=100.0)}
     state, acts = run(s, night.begin(START.date(), END, verdicts, Mode.DRY_RUN), minutes=30, flows=flows)
@@ -879,7 +879,7 @@ def test_a_remainder_under_a_run_in_whole_minutes_doesnt_end_the_block(settings)
     """A run minimum of 2.5 min: Z2's 2.7 min can only be run as 2, under it, so the night drops it, and the
     plan does too: Z3 follows Z1 in the same block (it isn't pushed to the next one)."""
     s = _blocks(_zones(settings, 3), run_min=2.5, block_max_min=14)
-    flows = {k: Flow(25.0, Source.ZONE_METER) for k in ("z1", "z2", "z3")}
+    flows = {k: Flow(25.0, Source.METER) for k in ("z1", "z2", "z3")}
     plan, ran, _ = _plan_and_night(s, {"z1": 250.0, "z2": 67.5, "z3": 250.0}, {"z1": 9, "z2": 8, "z3": 7}, flows)
     assert plan == ran == [("z1", 10), ("z3", 4), ("z3", 6)]
 
@@ -895,7 +895,7 @@ def test_the_plan_and_the_night_make_the_same_runs_in_random_nights(settings):
                     soak_min=rnd.choice([0, 5]), block_max_min=rnd.choice([math.ceil(run_min) or 1, 7, 10, 14,
                                                                              14.5, 20, 30]))
         keys = [z.key for z in s.zones]
-        flows = {k: Flow(round(rnd.uniform(7.3, 31.7), 1), Source.ZONE_METER) for k in keys}
+        flows = {k: Flow(round(rnd.uniform(7.3, 31.7), 1), Source.METER) for k in keys}
         short = max(run_min, 1.0)                # some zones owe just over a run minimum that isn't whole
         owed = {k: round((rnd.uniform(short, math.ceil(short)) if rnd.random() < 0.3 else rnd.uniform(0.5, 40))
                          * flows[k].lpm, 1) for k in keys}

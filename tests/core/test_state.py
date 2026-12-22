@@ -3,15 +3,18 @@ import datetime as dt
 import json
 
 import pytest
-from sprink_o_matic.core import codec, report
+from sprink_o_matic.core import budget, codec, meter, report, tariff
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Care, Mode
 from sprink_o_matic.core.night import Sun
+from sprink_o_matic.core.water import Learned, Measured, Rate
 
 TZ = dt.timezone(dt.timedelta(hours=-3))
 NOW = dt.datetime(2026, 12, 16, 14, 7, tzinfo=TZ)
 H = dt.timedelta(hours=1)
+LEARNED = Learned(tuple(Rate(r) for r in (24.0, 25.0, 26.0, 25.0, 25.0)))          # normal: 25 L/min
+METER = meter.Meter(meter.Counter("sensor.total", 500.0, 100.0, 9000.0, None, True))
 
 def NO_SUN(_d):
     return Sun()
@@ -124,7 +127,8 @@ def test_the_whole_state_round_trips_through_json(settings):
     s = S.tank_full(S.new(settings, NOW), settings, NOW - 3 * H)
     s = S.hours(s, settings, [hour(s.last_hour + H, rain=None)], TZ)
     s = S.book(s, settings, "lawn", NOW, 14, "manual")
-    s = dataclasses.replace(s, care=Care.YOLO, paused=frozenset({"verge"}), learned={"lawn": (20.0, 22.0)})
+    s = dataclasses.replace(s, care=Care.YOLO, paused=frozenset({"verge"}), learned={"lawn": LEARNED},
+                            meters={"": METER, "lawn": METER})
     s, _ = S.begin_night(s, settings, NOW.date(), NOW + 15 * H, S.Outlook(forecast_rain_mm=1.0))
     from sprink_o_matic.core import night as N
     from sprink_o_matic.core.messages import Message
@@ -282,14 +286,15 @@ def test_a_zone_removed_from_the_settings_is_dropped_from_the_state(settings):
     w = night_mod.Watering("gone", 7, NOW, 10, 20.0)
     s = dataclasses.replace(
         s, deficits={**s.deficits, "gone": 9.0}, memory={"gone": ZoneMemory(), "lawn": ZoneMemory()},
-        paused=frozenset({"gone"}), skip=frozenset({"gone", "lawn"}), learned={"gone": (20.0,)},
+        paused=frozenset({"gone"}), skip=frozenset({"gone", "lawn"}), learned={"gone": LEARNED},
+        meters={"": METER, "gone": METER},
         runs=(Run(NOW, "gone", 10.0, 100.0, "auto"),),
         night=dataclasses.replace(s.night, night=NOW.date(), phase=night_mod.Phase.WATERING, watering=w,
                                   owed_l={"gone": 300.0, "lawn": 100.0}, delivered_l={"gone": 50.0},
                                   verdicts={"gone": "water", "lawn": "water"}))
     out = S.without_removed_zones(s, settings)
     assert "gone" not in out.deficits and set(out.memory) == {"lawn"} and out.paused == frozenset()
-    assert out.skip == frozenset({"lawn"}) and "gone" not in out.learned
+    assert out.skip == frozenset({"lawn"}) and "gone" not in out.learned and set(out.meters) == {""}
     assert out.runs == s.runs and out.night.delivered_l == {"gone": 50.0}         # what happened stays
     assert out.night.owed_l == {"lawn": 100.0} and out.night.watering is None
     assert out.night.phase is night_mod.Phase.WAITING and "gone" not in out.night.verdicts
@@ -350,3 +355,128 @@ def test_a_second_budget_gone_needs_litres_added_not_a_dearer_extra(settings):
     assert after[0] > before[0] and after[1] == before[1]          # the extra dearer, its litres the same
     second, _ = S.begin_night(more, s, dt.date(2026, 12, 11), None, S.Outlook())
     assert second.gone.sent == 1                                   # no money added: no second notice
+
+
+# ---- water meters (F-214, D-63) -------------------------------------------------------------------
+
+def read(s, minutes, total=None, flow=None, key=""):
+    """A reading of the meter `key`, `minutes` after NOW."""
+    return dataclasses.replace(s, meters=meter.read_all(s.meters, NOW + dt.timedelta(minutes=minutes), {
+        key: (total if total is None else ("sensor.total", total), flow if flow is None else ("sensor.flow", flow))}))
+
+
+def test_a_measured_run_books_what_the_meter_said_and_teaches_the_flow(settings):
+    s = S.book(S.new(settings, NOW), settings, "lawn", NOW, 10, "auto", measured=Measured(300))
+    r = s.runs[-1]
+    assert (r.litres, r.metered_l, r.estimated) == (300, 300, False)
+    assert s.learned["lawn"].normal == 30 and s.water_l == {"lawn": 300}
+
+
+def test_an_outlier_credits_the_zone_and_bills_the_meter(settings):
+    s = dataclasses.replace(S.tank_full(S.new(settings, NOW), settings, NOW), learned={"lawn": LEARNED},
+                            deficits={"lawn": 9.0, "verge": 9.0})
+    s = S.book(s, settings, "lawn", NOW, 10, "auto", measured=Measured(400))
+    assert s.water_l == {"lawn": 250} and s.deficits["lawn"] == pytest.approx(9 - 250 / 300)
+    assert S.money(s, settings, NOW.date()).irrigation_m3 == pytest.approx(0.4)
+    assert s.tank.estimate_l == 1600                            # the tank gave it all
+    assert s.learned["lawn"].normal == 25
+
+
+def test_a_dry_run_and_an_unmeasured_run_learn_nothing(settings):
+    s0 = dataclasses.replace(S.new(settings, NOW), learned={"lawn": LEARNED})
+    for source in ("dry_run", "manual"):
+        s = S.book(s0, settings, "lawn", NOW, 10, source)
+        assert s.runs[-1].litres == 250 and s.runs[-1].metered_l is None and s.learned == s0.learned
+
+
+def test_the_month_closes_with_the_supply_meters_total(settings):
+    s = S.new_day(S.new(settings, NOW), settings, dt.date(2026, 11, 20))
+    s = S.new_day(read(s, 0, total=1000), settings, dt.date(2026, 12, 1))
+    assert s.closed[-1].estimated                                # the month it was added in: only part of it
+    s = read(s, 60, total=1000 + 16_000)
+    s = S.book(s, settings, "lawn", NOW, 40, "manual", measured=Measured(1000))
+    m = S.money(s, settings, dt.date(2026, 12, 20))
+    assert m.house_m3 == 15 and m.irrigation_m3 == 1 and not m.estimated
+    s = S.new_day(s, settings, dt.date(2027, 1, 1))
+    c = s.closed[-1]
+    assert (c.total_m3, c.irrigation_m3, c.estimated) == (16, 1, False)
+    assert c.cost == tariff.extra(16, 1, settings.tariff)
+    assert s.meters[""].month_l == 0
+    # a run begun before the turn and booked after it: December's, and the meter's December stays
+    s = S.book(s, settings, "lawn", dt.datetime(2027, 1, 1, 0, 5, tzinfo=TZ), 20, "auto", measured=Measured(500))
+    c = s.closed[-1]
+    assert (c.total_m3, c.irrigation_m3, c.estimated) == (16, 1.5, False)
+
+
+def test_a_metered_month_closed_again_keeps_its_house(settings):
+    """A forced run across the turn: its extra comes off the house once, however often the month is worked out."""
+    s = S.new_day(read(S.new(settings, NOW), 0, total=0), settings, dt.date(2026, 11, 20))
+    s = S.new_day(s, settings, dt.date(2026, 12, 1))
+    s = dataclasses.replace(read(s, 600, total=30_000), runs=(budget.Run(
+        dt.datetime(2026, 12, 5, 1, tzinfo=TZ), "lawn", 100, 10_000, "auto", metered_l=10_000, extra_l=6_000),))
+    s = S.new_day(s, settings, dt.date(2027, 1, 1))
+    assert (s.closed[-1].total_m3, s.closed[-1].irrigation_m3) == (24, 4)            # the house 20
+    s = S.book(s, settings, "lawn", dt.datetime(2027, 1, 1, 0, 5, tzinfo=TZ), 20, "auto", measured=Measured(500))
+    assert (s.closed[-1].total_m3, s.closed[-1].irrigation_m3) == (24, 4.5)
+
+
+def test_the_tank_gives_the_more_of_the_two(settings):
+    """A meter that reads low must not make the tank look fuller than it is."""
+    s = S.tank_full(S.new(settings, NOW), settings, NOW)
+    s = S.book(s, settings, "lawn", NOW, 30, "manual", measured=Measured(75))
+    assert s.runs[-1].metered_l == 75 and s.tank.estimate_l == pytest.approx(2000 - 30 * 25 / 1.5)
+
+
+def test_a_mains_meter_teaches_from_the_refills(settings):
+    """Before a tank (F-073): a refill after a cycle where one zone ran teaches that zone's flow."""
+    mains = dataclasses.replace(settings, supply_meter="mains")
+
+    def refilled(s, settings, running=False):
+        s = S.tank_full(s if s.meters else read(s, 0, flow=0), settings, NOW)
+        s = S.book(s, settings, "lawn", NOW, 30, "manual")
+        for i in range(31):
+            s = S.tank_minute(s, settings, NOW + dt.timedelta(minutes=i), fill=36.0 if i < 30 else 0.0,
+                              fill_set=True, running=running)
+        return s
+    s = refilled(S.new(mains, NOW), mains)
+    assert s.learned["lawn"].normal == pytest.approx((1080 - 10) / 30) and s.tank.full_at > NOW
+    assert refilled(S.new(mains, NOW), mains, running=True).learned == {}
+    assert refilled(S.new(settings, NOW), settings).learned == {}          # its place not given: a fill sensor only
+    own = dataclasses.replace(S.new(mains, NOW), meters={"": METER, "lawn": METER})
+    assert refilled(own, mains).learned.get("lawn") is None                 # its own meter measures it
+
+
+def test_meters_taken_off_are_forgotten(settings):
+    s = dataclasses.replace(S.new(settings, NOW), learned={"lawn": LEARNED, "verge": LEARNED},
+                            meters={"": METER, "lawn": METER})
+    own = {"zones": {"lawn": {"meter_total": "sensor.total"}}}
+    out = S.without_unused_meters(s, settings, own)
+    assert set(out.meters) == {"lawn"} and set(out.learned) == {"lawn"}
+    assert S.without_unused_meters(out, settings, own) is out
+    mains = dataclasses.replace(settings, supply_meter="mains")            # the refills teach every zone
+    assert S.without_unused_meters(s, mains, {"supply_flow": "sensor.f"}).learned == s.learned
+
+
+@pytest.mark.parametrize(("dry_run", "counted"), [(False, 1), (True, 0)])
+def test_a_night_that_waited_on_paper_says_nothing_of_the_real_tank(settings, dry_run, counted):
+    """F-073: a dry run waits for its own tank, drawn on paper."""
+    d = dt.date(2026, 12, 16)
+    before = dataclasses.replace(
+        S.new(settings, NOW), tank=S.tank_mod.Tank(cycle_booked_l=700.0),
+        night=S.night_mod.NightState(night=d, dry_run=dry_run, waits_min={"tank": 5}))
+    after, _ = S.begin_night(before, settings, d + dt.timedelta(days=1), None, S.Outlook())
+    assert after.tank.refused == counted
+
+
+@pytest.mark.parametrize(("hours", "counted"), [(10, 0), (30, 1)])
+def test_a_night_the_houses_assumed_use_still_holds_counts(settings, hours, counted):
+    """F-073: 40 L/h from 2000 L, 1000 of them the reserve: used up after 25 hours, with no run booked."""
+    s = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, house_on_tank=True, house_lph=40,
+                                                               reserve_l=1000))
+    night = NOW.date()
+    before = dataclasses.replace(S.new(s, NOW), tank=S.tank_mod.full(S.tank_mod.Tank(), NOW - hours * H, s.tank),
+                                 night=S.night_mod.NightState(night=night - dt.timedelta(days=1),
+                                                              waits_min={"tank": 5}))
+    after, _ = S.begin_night(before, s, night, NOW + 5 * H, S.Outlook(),
+                             window=S.night_mod.NightWindow(night, NOW, NOW + 5 * H))
+    assert after.tank.refused == counted

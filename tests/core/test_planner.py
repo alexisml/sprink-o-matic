@@ -10,7 +10,7 @@ from sprink_o_matic.core.planner import Tonight, Why, ZoneMemory
 from sprink_o_matic.core.water import Flow, Source
 
 NIGHT = dt.date(2026, 12, 10)
-FLOWS = {"lawn": Flow(25, Source.ZONE_METER), "verge": Flow(25, Source.ZONE_METER)}
+FLOWS = {"lawn": Flow(25, Source.METER), "verge": Flow(25, Source.METER)}
 
 
 def tonight(settings, deficits, *, care=Care.NORMAL, used=None, **kw):
@@ -39,7 +39,7 @@ def test_unknown_flow_never_waters_and_says_why(settings):
     v, _, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows={"lawn": None, "verge": None})
     assert v["lawn"].why is Why.NO_FLOW and not v["lawn"].owes
     assert render(report.verdict(settings, v["lawn"])) == (
-        "Lawn: no flow known: set up a meter or an estimate (would need 2700 L)")
+        "Lawn: no flow known: give the zone an estimated flow (would need 2700 L)")
     assert v["verge"].why is Why.NOT_DUE       # not due says more than 'no flow'
 
 

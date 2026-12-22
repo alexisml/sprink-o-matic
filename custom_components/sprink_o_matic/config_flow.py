@@ -21,6 +21,7 @@ from . import const
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import codec, coverage, input_table, rain
 from .core import fields as F
+from .core import meter as meter_mod
 from .core import night as night_mod
 from .core.model import Settings, Site, block_max_pending, upgrade
 from .probes import is_rain
@@ -222,10 +223,30 @@ def tank_count_problems(settings: dict, entities: dict) -> list[F.Problem]:
     where both the settings and the inputs are known: the inputs step, and Save."""
     if ((settings.get("supply") or {}).get("type") or "unlimited") != "tank":
         return []
-    if (settings.get("tank") or {}).get("fill_lpm") or entities.get("tank_level") or entities.get("tank_fill"):
+    if (settings.get("tank") or {}).get("fill_lpm") or entities.get("tank_level") or entities.get("tank_fill") \
+            or settings.get("supply_meter") == "mains" and entities.get("supply_flow"):
         return []
     return [F.Problem("supply.type", "tank_needs_a_count",
                       "a tank needs a level sensor, a fill flow sensor (inputs) or a fixed fill rate (tank.fill_lpm)")]
+
+
+def meter_place_problems(settings: dict, entities: dict) -> list[F.Problem]:
+    """F-214: with a tank, a supply meter's place says whether it sees each zone's runs or the tank's refills.
+    Asked where `tank_count_problems` is."""
+    if ((settings.get("supply") or {}).get("type") or "unlimited") != "tank" or settings.get("supply_meter") \
+            or not (entities.get("supply_total") or entities.get("supply_flow")):
+        return []
+    return [F.Problem("supply_meter", "meter_needs_a_place",
+                      "with a tank, say where the supply's meter is: mains (before the tank) or pump (after its pump)")]
+
+
+def meter_estimate_problems(settings: dict, entities: dict) -> list[F.Problem]:
+    """F-214: a zone with a meter, its own or the supply's, needs its estimate: what tells a wrong meter. Asked
+    where `tank_count_problems` is, and with a zone's own inputs."""
+    ids = meter_mod.entities_of(entities)
+    return [F.Problem(f"zones.{z['key']}.estimate_lpm", "meter_needs_an_estimate",
+                      f"{z.get('name') or z['key']} has a meter, so it needs its estimated flow (estimate_lpm)")
+            for z in settings.get("zones") or [] if meter_mod.covers(ids, z["key"]) and not z.get("estimate_lpm")]
 
 
 def _say(problems: list[F.Problem]) -> str:
@@ -464,6 +485,10 @@ class _Steps:
                 errors["forecast"] = "no_hourly_forecast"
             elif tank_count_problems(self.settings, self.entities):
                 errors["base"] = "tank_needs_a_count"
+            elif meter_place_problems(self.settings, self.entities):
+                errors["base"] = "meter_needs_a_place"
+            elif problems := meter_estimate_problems(self.settings, self.entities):
+                errors["base"], error = problems[0].code, _say(problems)
             elif (self.creating or not self.forms) and self.settings != self.coverage_warned \
                     and (warn := coverage_warning(self.hass, self.settings)) \
                     and warn != self.coverage_stored:                       # the whole settings: once, if new
@@ -487,6 +512,9 @@ class _Steps:
         if user_input is not None:
             if bad := _zone_unit_problems(self.hass, user_input):
                 errors = bad
+            elif problems := meter_estimate_problems(self.settings, {"zones": {
+                    self.zone_keys[self.zone_index]: user_input}}):
+                errors = {"base": problems[0].code}
             else:
                 zones[self.zone_keys[self.zone_index]] = user_input
                 self.zone_index += 1
@@ -606,8 +634,10 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         """The whole settings checked, then saved; what is still refused is named (sent again: the menu)."""
         if user_input is not None:
             return await self._next()
-        if problems := F.check(self.settings, home_site(self.hass)) or \
-                tank_count_problems(self.settings, self.entities):
+        if problems := F.check(self.settings, home_site(self.hass)) \
+                or tank_count_problems(self.settings, self.entities) \
+                or meter_place_problems(self.settings, self.entities) \
+                or meter_estimate_problems(self.settings, self.entities):
             return self.async_show_form(step_id="save", data_schema=vol.Schema({}),
                                         errors={"base": "invalid_settings"},
                                         description_placeholders={"error": _say(problems)})
