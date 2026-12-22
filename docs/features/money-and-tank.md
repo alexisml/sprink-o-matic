@@ -12,8 +12,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - It plans to the ceiling less a safety margin.
   - When the 12-month total would pass its own ceiling (less the margin), then that becomes the month's limit.
   - What irrigation costs is only what it adds to the bill on top of the house's own use.
-- **Decided (D-49, D-56), built, not released:** what forced waterings (F-233) cost past the month's money is extra, kept apart in `sensor.sprink_o_matic_extra_cost`: it is not counted in `month_cost`, `_year_cost` or the 12-month total, so it never uses the 12-month ceiling's room. (D-49 was decided for the top-up, F-231, since dropped for Force full.)
-- **Status:** Shipped ≤ 0.3.0
+- **Since 2026.12.3 (D-49, D-56):** what forced waterings (F-233) cost past the month's money is extra, kept apart in `sensor.sprink_o_matic_extra_cost`: it is not counted in `month_cost`, `_year_cost` or the 12-month total, so it never uses the 12-month ceiling's room. (D-49 was decided for the top-up, F-231, since dropped for Force full.)
+- **Status:** Shipped ≤ 0.3.0; forced waterings' extra kept apart 2026.12.3
 - **Settings:**
   - `budget.summer`, `budget.winter`, `budget.year` (no default)
   - `budget.margin` 0.15, `budget.summer_months` {11, 12, 1, 2, 3}, `budget.reading_day` 1, `budget.expected_house_m3` 10
@@ -37,49 +37,48 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 
 ### F-062 Money shares between zones
 - **Want:** I want the month's money split between zones.
-- **Rules:**
+- **Removed in 2026.12.3** (D-27, F-202): one money pool for all zones. Stored settings with `share` or `share_extreme` are refused like any unknown key: no migration (D-59).
+- **Rules (until 2026.12.2):**
   - Each zone gets its share of the month's litres, as a ceiling.
   - On an extreme dry spell, then the extreme shares apply.
   - A paused zone's share goes to the others.
   - A share not used tonight stays the zone's own.
   - In the last 7 days of the month, the first zone may use what the others left.
-- **Status:** Shipped ≤ 0.3.0. **Removed, not released** (D-27, F-202): one money pool for all zones. Stored settings with `share` or `share_extreme` are refused like any unknown key: no migration (D-59); the rules, attributes and tests below are gone from the code.
-- **Settings:** per zone `share` 0.5, `share_extreme` none
-- **Shows in:** `budget_left` attributes `shares`, `zone_litres`; trace `distribution`, `split`
-- **Tests:**
-  - `core/test_budget.py::test_shares_are_ceilings_in_litres`, `::test_extreme_and_paused_shares`, `::test_last_week_the_first_zone_takes_what_is_left`
-  - `core/test_planner.py::test_the_first_zone_spends_from_the_same_allowance`
+- **Status:** Shipped ≤ 0.3.0; removed in 2026.12.3 by F-202
+- **Settings:** none since 2026.12.3 (before: per zone `share` 0.5, `share_extreme` none)
+- **Shows in:** nothing since 2026.12.3
+- **Tests:** `core/test_budget.py::test_old_shares_are_refused_like_any_unknown_key`
 
 ### F-063 Money pays a minimum dose
-- **Want:** I want no watering a zone's money can't pay for.
+- **Want:** I want no watering the month's money can't pay for.
 - **Rules:**
-  - When what is left for a zone is less than one minimum dose, then it doesn't water.
-  - When it is less than the full dose, then the dose is cut to the money.
-- **Status:** Shipped ≤ 0.3.0. With one pool (F-202), built, not released: "what is left" is the pool's litres; on a short night the split (F-201) shares them.
+  - When what is left in the month's pool is less than a zone's minimum dose, then that zone doesn't water.
+  - When it is less than the zones' full doses, then the split (F-201) shares it.
+- **Status:** Shipped ≤ 0.3.0; on the one pool (F-202) 2026.12.3. Before, each zone had a share of its own.
 - **Settings:** see F-060
 - **Shows in:** trace `money`, `size`; message `why.no_budget`
 - **Tests:** `core/test_planner.py::test_no_money`
 
 ### F-064 Spacing out when money is tight (care)
 - **Want:** I want waterings spread out over the month when the money won't cover them all, never leaving a zone too dry.
-- **Rules:**
-  - Each night, it compares the waterings the rest of the month asks for with the waterings the zone's money pays.
+- **Rules** (only with `budget.spread: pacing`):
+  - Each night, it compares the waterings the rest of the month asks for with the waterings the month's money pays (one pool, F-202).
   - When the money pays fewer, then tonight's due mark is raised so they spread evenly, but never above the floor.
-  - At most one watering every other night is asked for (with D-37: one per `waits.rest_nights` + 1 nights).
+  - At most one watering every `waits.rest_nights` + 1 nights is asked for.
   - The care level sets how cautious it is:
     - Strict assumes 20% more evaporation and ignores the forecast.
     - Normal uses the forecast.
     - Relaxed also counts normal rain, if monthly normals are set.
     - No brakes never spaces out.
     - YOLO drops money limits (F-065).
-- **Status:** Shipped ≤ 0.3.0. As the `pacing` option of `budget.spread`, on the pool: built, not released
+- **Status:** Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, and on the pool 2026.12.3
 - **Decided (D-39): one of three ways to make the month's money last, never on top of the nightly limit.** Making the month's money last is one selection by the user, `budget.spread` (F-200): `expected`, `calendar` or `pacing`. This feature is what `pacing` means:
-  - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the absolute maximum (D-58), the tank and the controller's limits.
+  - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the absolute maximum (D-58) and the tank.
   - Under `expected` or `calendar`, this rule does nothing; the nightly limit (F-200) does the spreading.
   - **Why they never stack:** an offline replay found that the raised due mark and the nightly limit together brake twice: in a hot month they left part of the month's money unspent and the turf drier than either one alone.
   - **Not `calendar`:** pacing decides *how often* a zone waters (it waits longer between proper waterings); `calendar` decides *how much* a night gives (thin waterings every night). They behave differently, so pacing is its own option.
   - **Care levels** keep their meaning for the assumptions (Strict: +20% evaporation and no forecast; Normal: the forecast; Relaxed: also normal rain), under all three options. No brakes and YOLO stay care levels and override the option (D-58): No brakes has no nightly limit and no pacing, and keeps the month's and the year's money; YOLO also drops the money.
-- **Settings:** `budget.floor_mm` 18, `budget.rain_normal` none; care via `select.sprink_o_matic_budget_care` (Normal)
+- **Settings:** `budget.spread` expected; `budget.floor_mm` 18, `budget.rain_normal` none; care via `select.sprink_o_matic_budget_care` (Normal)
 - **Shows in:** trace `pace`, `spacing`; message `why.spaced_out`
 - **Tests:**
   - `core/test_budget.py` pace tests (8)
@@ -90,7 +89,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When care is YOLO, then no money check, no spacing and no nightly limit (F-200) apply.
   - Everything else (weather, tank, waits, the absolute maximum per night) still does.
-- **Status:** Shipped ≤ 0.3.0; no nightly limit and the absolute maximum (D-58) built, not released
+- **Status:** Shipped ≤ 0.3.0; no nightly limit, and the absolute maximum still applies (D-58), 2026.12.3
 - **Settings:** care select
 - **Shows in:** `binary_sensor.sprink_o_matic_yolo`
 - **Tests:** `core/test_budget.py::test_yolo_lifts_every_money_limit`, `core/test_planner.py::test_yolo_waters_past_the_money`, `core/test_allot.py::test_yolo_has_no_calculated_limit`
@@ -101,28 +100,28 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When the watched zone's deficit has been at or over the extreme mark for 5 days, then "extreme" turns on.
   - After 3 days under it, it turns off.
   - While on, missing rain figures don't stop the watched zone (F-008).
-- **Status:** Shipped ≤ 0.3.0; extreme shares removed with F-202, not released
-- **Changes with one pool (decided, D-58):** extreme shares go with the shares (F-202); built. "Extreme" keeps only its F-008 role. While it is on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself. Built 2026-12-20, not released.
-- **The suggestion (writer's defaults, built):** a Home Assistant repair (a warning), "a long dry spell at *zone*", raised while "extreme" is on, in every mode, and a line on the panel's main page. It goes when "extreme" turns off, or with the installation. Checked at the day's change and every hour. A spell already on when this was installed has no start day stored, so it gets no suggestion; the next spell does.
-- **Dismissed for good (D-62), built, not released:** Ignore, or Dismiss in the panel, moves it to the panel's dismissed list for good: a new spell only updates its entry (the zone and the day it began), with no new notice. Restore brings it back. Before D-62 the next spell asked again.
+- **Status:** Shipped ≤ 0.3.0; the extreme shares went with F-202, and the suggestion came, 2026.12.3; dismissed for good merged, not in 2026.12.3 yet
+- **With one pool (D-58, since 2026.12.3):** the extreme shares went with the shares (F-202). "Extreme" keeps only its F-008 role. While it is on, the integration suggests Force full (F-233) or a higher weight for the watched zone; it never changes the weight itself.
+- **The suggestion (writer's defaults, built):** a Home Assistant repair (a warning), "a long dry spell at *zone*", raised while "extreme" is on, in every mode, and (not in 2026.12.3 yet) a line on the panel's main page. It goes when "extreme" turns off, or with the installation. Checked at the day's change and every hour. A spell already on when this was installed has no start day stored, so it gets no suggestion; the next spell does.
+- **Dismissed for good (D-62), merged, not in 2026.12.3 yet:** Ignore, or Dismiss in the panel, moves it to the panel's dismissed list for good: a new spell only updates its entry (the zone and the day it began), with no new notice. Restore brings it back. In 2026.12.3 the next spell asks again.
 - **Settings:** `extreme.mm` 15, `extreme.days_in` 5, `extreme.days_out` 3; per zone `watch_extreme` false (none set = the first zone)
-- **Shows in:** deficit attribute `extreme`; trace `weather.extreme`; the repair `extreme_suggest` (not in 2026.12.0 yet)
+- **Shows in:** deficit attribute `extreme`; trace `weather.extreme`; the repair `extreme_suggest`
 - **Tests:** `core/test_budget.py::test_extreme_on_after_five_days_off_after_three`, `::test_extreme_run_breaks`, `::test_extreme_remembers_the_day_its_spell_began`; `ha/test_warnings.py::test_the_dry_spell_suggestion_is_one_repair_per_zone`, `::test_ignore_dismisses_for_good_and_the_list_keeps_the_latest`, `::test_the_panel_shows_dismisses_and_restores`; `ha/test_budget_gone.py::test_removing_the_installation_clears_its_suggestion`
 
 ### F-067 Advice on the zones' split
 - **Want:** I want to be told when the zones' split leaves one zone short, and what I could change.
-- **Rules (today, built for shares; replaced by D-58 below):**
+- **Rules (built for shares, never wired; replaced by the rewrite below):**
   - When it is extreme and the watched zone's money pays fewer waterings than asked, then it suggests pausing the others and says how many litres that frees.
   - It never pauses a zone itself.
-- **Status:** The pause advice was built, not wired; it went with the shares (F-202), not released. The rewrite below is decided (D-58, D-62) and built 2026-12-21, not released.
-- **Rewritten for weights (decided, D-58, D-62), built, not released:**
+- **Status:** Merged, not in 2026.12.3 yet: the rewrite below (D-58, D-62). The pause advice was never wired; it went with the shares (F-202) in 2026.12.3.
+- **Rewritten for weights (decided, D-58, D-62):**
   - After a short night, a zone is uneven when its dryness × weight is more than 25% above the other zones'. Full nights don't count.
   - When that happens on at least 6 of the last 10 short nights, a notice suggests a higher weight for that zone: the weight that would have evened those nights, rounded to 0.5.
   - Every weight is judged, the owner's too (D-62).
   - It never changes a weight itself. It is a dismissable repair (D-62): Ignore, or Dismiss in the panel, dismisses it for good; a new suggested weight only updates its entry in the dismissed list.
 - **Writer's defaults (D-62):** a zone is uneven only on a night it dropped out of the split (its part under its minimum dose), as only then would a higher weight have given it more; "the other zones'" is the mean of their dryness left × weight that night; a night where they were all watered in full doubles that night's weight; the suggestion is the median, over the uneven nights, of that night's weight × its ratio, rounded up to 0.5, and holds while the weight now is under it; the short nights are those kept (30 nights), each with a pass, read from their summaries' parts.
 - **Settings:** none (the numbers are in the code, `core/uneven.py`)
-- **Shows in:** the repair `uneven_weight` and the panel's main page (not in 2026.12.0 yet)
+- **Shows in:** the repair `uneven_weight` and the panel's main page
 - **Tests:** `core/test_warn.py::test_a_zone_left_drier_by_weight_on_6_of_10_short_nights_gets_a_higher_weight`, `::test_five_uneven_nights_or_full_nights_say_nothing`, `::test_only_the_last_10_short_nights_count`, `::test_25_percent_is_not_enough`, `::test_a_zone_given_its_dose_or_held_by_its_own_maximum_is_not_uneven`, `::test_the_suggestion_taken_ends_it_though_the_old_nights_remain`, `::test_the_others_fully_watered_double_the_weight`, `::test_a_weight_the_owner_chose_is_judged_too`
 
 ### F-068 Plan cost
@@ -139,14 +138,15 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-070 Reckoned tank
 - **Want:** I want to know roughly how much water is in the tank without a level sensor.
 - **Rules:**
+  - Only with a tank (`supply.type: tank`): an unlimited supply, the default, keeps no count (F-227). A level or a fill flow sensor sets the count when there is one (F-227). Both are merged, not in 2026.12.3 yet; up to 2026.12.3 there is always a tank, and no sensor.
   - When "Tank full" is pressed, then it counts as full.
   - Every booked run takes its litres off.
   - The house's assumed use since it was last full is taken off too.
-  - Never seen full counts as empty.
-- **Status:** Shipped ≤ 0.3.0
+  - Never seen full, and with no level read, counts as empty.
+- **Status:** Shipped ≤ 0.3.0; with an unlimited supply or a tank's sensors (F-227) merged, not in 2026.12.3 yet
 - **Settings:** `tank.*`
 - **Shows in:**
-  - `sensor.sprink_o_matic_tank` (attributes `available`, `reserve`, `full_at`, `filling`, `assumed_refill`)
+  - `sensor.sprink_o_matic_tank` (attributes `available`, `reserve`, `full_at`, `filling`, `assumed_refill`; with F-227 also `source`, `calculated`, `fill_lpm`, `fill_from`)
   - `button.sprink_o_matic_tank_full`
 - **Tests:**
   - `core/test_tank.py::test_never_seen_full_is_empty`, `::test_available_leaves_reserve_and_house_draw`, `::test_irrigation_only_tank`, `::test_book_and_inflow`

@@ -33,14 +33,20 @@ Each night it decides whether each zone needs water, and how much:
   station: FAO-56 Penman-Monteith reference evapotranspiration (ET0), less
   the rain, plus what the valves gave.
 - **A money budget.** The water bill is reckoned from your tariff, and
-  watering stays under monthly and 12-month ceilings. When money runs short,
-  waterings are spaced out rather than stopped.
-- **Short passes with a pause after each**, up to a run maximum you
+  watering stays under monthly and 12-month ceilings. Each night is held to
+  its part of the money left, and a short night is shared by need and by a
+  weight per zone.
+- **Blocks of watering with a pause after each**, up to a maximum you
   set, so the water soaks in and a tank can refill.
 - **Waits** for wind, rain, a rain forecast, the tank, and any entity you
   list (a light, say) that should pause or delay watering.
 - **A plan before the night**, refreshed every hour, and a decision trace
   that says why each zone waters or not.
+- **A page of its own in the sidebar**: tonight, the zones, the money, and
+  buttons to force a watering now or tonight.
+- **Soil probes**, optional, blended with the balance by a trust you set.
+- **A simulator** that replays the rules over your recorder's history.
+- **Events** for each step of a night, with a blueprint to send them.
 
 Everything runs locally. The only outside data is Home Assistant's own
 weather forecast entity.
@@ -51,7 +57,7 @@ weather forecast entity.
 |---|---|
 | Off | The balance and the books are kept; the night never runs. Installs start here. |
 | Dry run | The night runs on paper, in real time, and is logged. No valve opens, nothing is sent. |
-| Live | Not offered in 2026.12.0; built for the next release, selected by an administrator. Valves move only through `actuator.py`, the safety message only through `notifier.py`. |
+| Live | The night opens and closes the valves through your controller. Only an administrator can select it. Valves move only through `actuator.py`, the safety message only through `notifier.py`. |
 
 The mode survives a restart as it was.
 
@@ -74,19 +80,18 @@ The integration is not in the HACS default store.
 ## Configuration
 
 Add it from Settings → Devices & services → Add integration →
-Sprink-O-Matic. Setup has three steps:
+Sprink-O-Matic. Setup is a form per part, or everything pasted as YAML:
 
-1. **Settings**, as one object: site, tariff, zones, budget, tank, waits and
-   the night's window.
-2. **Inputs**, the entities it reads. Required: temperature, humidity, wind,
-   gust and solar radiation. Optional: pressure, rain, the forecast, the
-   controller's state and limits, and "pause while on" or "wait while on"
-   entities. Nothing here is ever switched or written.
-3. **Zones**: each zone's valve and, optionally, its last-run minutes and a
-   soil moisture sensor.
+1. **Settings**: site, tariff, budget, tank, waits and the night's window.
+2. **Zones**: each zone's area, flow and doses, then its valve and,
+   optionally, its run-time number, last-run minutes and soil sensors.
+3. **Inputs**, the entities it reads. Required: temperature, humidity, wind,
+   gust, solar radiation, and rain (a sensor, or a weather entity with an
+   hourly forecast). Optional: pressure, the controller's state and limits,
+   and "pause while on" or "wait while on" entities.
 
-The options flow shows every setting, defaults included, and can change any
-of them later.
+**Configure** opens a menu of the same forms, and can change any of them
+later.
 
 **Optional prefill.** If `/config/sprink_o_matic/defaults.json` exists, both
 flows start from it. It holds `{"settings": {...}, "entities": {...}}` in the

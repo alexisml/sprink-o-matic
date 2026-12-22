@@ -1,6 +1,6 @@
 # Force irrigate
 
-**Not in 2026.12.0 yet.** Four buttons water when the night's own rules wouldn't: through a rest night, rain or wind, and past the month's budget ([F-233](../features/planned-night.md#f-233-force-irrigate-decided-d-55-d-56-built-not-released)).
+Four buttons water when the night's own rules wouldn't: through a rest night, rain or wind, and past the month's budget ([F-233](../features/planned-night.md#f-233-force-irrigate)).
 
 ## The four buttons
 
@@ -100,4 +100,4 @@ A forced watering runs even when the month's money is spent. The month's money p
 - It never counts in `month_cost`, `year_cost` or the 12-month ceiling, this month or later ([D-49](../DESIGN.md#d-49-top-ups-are-extra-kept-apart-from-the-normal-budget)).
 - With budget care YOLO money is no limit, so nothing is extra.
 
-This replaces the top-up that was planned earlier ([F-231](../features/planned-budget.md#f-231-top-up-for-the-month-dropped-folded-into-force-full-f-233-d-56)): Force full, with its amount if needed, is how you water past the budget.
+This replaces the top-up that was planned earlier ([F-231](../features/planned-budget.md#f-231-top-up-for-the-month)): Force full, with its amount if needed, is how you water past the budget.

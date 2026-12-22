@@ -1,6 +1,8 @@
 # Dashboards
 
-These examples use only Home Assistant's built-in cards, so nothing else needs installing. To use one, edit a dashboard, add a card, choose **Manual**, and paste the YAML. Replace `lawn` and `verge` with your zones' keys.
+These examples use only Home Assistant's built-in cards, so nothing else needs installing. To use one, edit a dashboard, add a card, choose **Manual**, and paste the YAML. Replace `lawn` and `verge` with your zones' names as they appear in your entity ids. Leave out the **Tank full** and tank lines if you have no tank (**not in 2026.12.3 yet:** an unlimited supply has neither).
+
+Sprink-O-Matic also has [a page of its own](panel.md) in the sidebar, with nothing to set up.
 
 ## Controls
 

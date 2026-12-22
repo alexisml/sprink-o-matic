@@ -1,8 +1,6 @@
 # Events, the blueprint and the safety message
 
-**Not in 2026.12.0 yet** ([F-212](../features/planned-night.md#f-212-notifications-decided-b4-d-51-d-52-released-in-2026122), DESIGN.md D-51 and D-52).
-
-Sprink-O-Matic tells you what it does in three ways:
+Sprink-O-Matic tells you what it does in three ways ([F-212](../features/planned-night.md#f-212-notifications), DESIGN.md D-51 and D-52):
 
 1. **Events on Home Assistant's bus, always,** in every mode. Automations can react to them.
 2. **A blueprint** in this repository that turns the events into messages, sent with whatever actions you choose: a phone notification, a speaker, a chat. Rich or "live" notifications are built this way, outside the integration.
@@ -29,8 +27,8 @@ And by `type`:
 | `alert_on` | The Alert sensor turns on, or changes to another alert. | `key`: which alert. |
 | `alert_off` | That alert goes away. Its `text` is "Cleared: " and the alert's sentence. | `key`. |
 | `valve_switched_off` | Sprink-O-Matic switched off a valve it had switched on, with no watering of its own running ([Your controller](controller.md#in-live)). Once per valve, not per retry. | `zone`, `valve` (the entity), `why`: `late_open` (it turned on during the hold after a switch-on that didn't take, by hand too) or `left_on` (left on after a stop), `until` (for `late_open`: when the hold ends). |
-| `force_cancelled` | **Not in 2026.12.0 yet.** A [forced watering for tonight](force.md) went before its night: taken back with `sprink_o_matic.cancel_force`, or dropped because the mode changed (a press holds only in the mode it was made in). | `night`, `kind` (`force` or `full`), `amount_mm`, `reason`: `cancelled` or `mode_changed`. Its `mode` is the mode it was pressed in, so a press made in Live and dropped by leaving Live is still a Live event. |
-| `budget_gone` | **Not in 2026.12.0 yet.** At a window's start, this billing month's money no longer pays one proper watering of the cheapest zone to water, or its spending reached the ceiling, while a zone is due or will be before the month ends ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-d-38-d-46-d-60-built-not-released)). At most twice a billing month, the second only after money was added (a forced night's extra, or a higher budget); not in the month's last 2 nights, not in Off, not on a forced night, not in YOLO, not with `budget.notify_gone` off. In the blueprint's defaults. | `spent`, `cap` (this month, in the bill's currency), `days_left`, `sent` (1 or 2), `zones` (by key: `dryness_mm`, `due_mm`, `month_end_mm`: how dry at the month's end without water, at the month's normal evaporation), `url`: the panel's Force full page (`/sprink-o-matic?page=force`), for a notification's button. |
+| `force_cancelled` | A [forced watering for tonight](force.md) went before its night: taken back with `sprink_o_matic.cancel_force`, or dropped because the mode changed (a press holds only in the mode it was made in). | `night`, `kind` (`force` or `full`), `amount_mm`, `reason`: `cancelled` or `mode_changed`. Its `mode` is the mode it was pressed in, so a press made in Live and dropped by leaving Live is still a Live event. |
+| `budget_gone` | At a window's start, this billing month's money no longer pays one proper watering of the cheapest zone to water, or its spending reached the ceiling, while a zone is due or will be before the month ends ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone)). At most twice a billing month, the second only after money was added (a forced night's extra, or a higher budget); not in the month's last 2 nights, not in Off, not on a forced night, not in YOLO, not with `budget.notify_gone` off. In the blueprint's defaults. | `spent`, `cap` (this month, in the bill's currency), `days_left`, `sent` (1 or 2), `zones` (by key: `dryness_mm`, `due_mm`, `month_end_mm`: how dry at the month's end without water, at the month's normal evaporation), `url`: the panel's Force full page (`/sprink-o-matic?page=force`), for a notification's button. |
 | `live_restart` | Home Assistant started with the mode in Live, once it has started (so a notify action loaded after Sprink-O-Matic is there). A reload or an options save is no restart: nothing then. | none. |
 
 Every event also carries `mode`: for a night's events (`night_started`, `pass_started`, `pass_ended`, `night_ended`) the mode that night runs in, `live` or `dry_run`, whatever the select says by the time; for the others the select's mode.
@@ -43,7 +41,7 @@ To see them: **Developer tools → Events**, listen to `sprink_o_matic_event`.
 
 `blueprints/automation/sprink_o_matic/messages.yaml`, in this repository. Import it (**Settings → Automations & scenes → Blueprints → Import blueprint**, with its address on GitHub), then make an automation from it:
 
-- **What to send:** the kinds of event. By default: a night begins, a zone starts, a night ends, an alert turns on, back in Live after a restart, a valve switched off outside a watering, and (**not in 2026.12.0 yet**) a forced watering for tonight dropped or cancelled.
+- **What to send:** the kinds of event. By default: a night begins, a zone starts, a night ends, an alert turns on, back in Live after a restart, a valve switched off outside a watering, and a forced watering for tonight dropped or cancelled.
 - **In which modes:** Live by default. Add Dry run to see what a real night would say, and Off to hear alerts while it is off. A night's events count in the mode that night ran in.
 - **Send with:** your actions. In them, `{{ text }}` is the sentence and `{{ event }}` all of the event's data, for example `{{ event.zone }}` or `{{ event.end }}`.
 
@@ -53,9 +51,10 @@ A "zone starts" event carries its end time, so a phone notification can show a c
 
 In the integration's options, **Inputs** step: **Safety message: notify action** (for example `notify.notify`, or a phone's `notify.mobile_app_…`) and, optionally, **Safety message: data** (added to the call, for example a `title`).
 
-- **Only in Live.** In Off and Dry run nothing is sent, whatever is set. A dry-run night never sends anything, even when its end comes from switching to Live. Leaving Live during a night stops that night first, while still in Live, so its stop is sent.
+- **Only in Live.** In Off and Dry run it isn't sent, whatever is set. A dry-run night never sends anything, even when its end comes from switching to Live. Leaving Live during a night stops that night first, while still in Live, so its stop is sent.
 - **The action must be a notify action** (`notify.…`) **or a script** (`script.…`); the form refuses anything else.
 - **Nothing set, nothing sent.**
+- **Not in 2026.12.3 yet:** the same action also gets the weekly reminder of warnings you haven't dismissed, in every mode but Off ([Repairs](messages.md#repairs)).
 - **Sent for exactly three things:**
   - back in Live after a restart (once);
   - a night stopped for anything but a normal end: a fault, the controller unreachable, a valve that didn't open or didn't report closed, another valve opening, a cut by hand, a mode change;

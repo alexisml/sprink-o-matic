@@ -1,6 +1,6 @@
 # How a short night is split
 
-> **Not in release 2026.12.0; built, not released yet.** This page explains how a short night is shared between zones, and what each zone's **weight** setting does. The method was decided by the owner on 2026-12-17 ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30)); rounding and the smallest watering worth doing on 2026-12-19 (D-58). Today's release waters the zones one after the other, in the order of your settings.
+This page explains how a short night is shared between zones, and what each zone's **weight** setting does ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling)). It came with release 2026.12.3; before, zones were watered one after the other until the water ran out.
 
 ## When this matters
 
@@ -8,7 +8,7 @@ Most nights there is enough. Every zone that needs water gets all of its dose, a
 
 A night is **short** when the zones together need more than the night can give. What a night can give is the smallest of:
 
-- tonight's limit, which is worked out from the money left this month ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28));
+- tonight's limit, which is worked out from the money left this month ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget));
 - the money left;
 - the absolute maximum per night, and a zone's own maximum when set;
 - the time in the window, and the water in the tank (these are still checked pass by pass, during the night).
@@ -90,7 +90,7 @@ This is why the setting is called *weight*. It was first called *priority*, but 
 
 ## A part too small to be worth it
 
-When a zone's part of a short night would be less than its minimum dose, it gets nothing tonight. Its part goes to the others, so the pump isn't started for a watering too small to count. It stays the driest, so it comes first on the next night. (Proposed: the exact threshold is still open.)
+When a zone's part of a short night would be less than its minimum dose, it gets nothing tonight. Its part goes to the others, so the pump isn't started for a watering too small to count. It stays the driest, so it comes first on the next night.
 
 ## Choosing weights
 
@@ -100,4 +100,5 @@ When a zone's part of a short night would be less than its minimum dose, it gets
 
 ## Where to see it
 
-The plan and the debug trace will show, for each zone on a short night, its dryness, its weight, the minutes and mm it gets, and what it ends with ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30), proposed).
+- **The debug trace:** its `allot` step has the level of the night and, for each zone, the litres, minutes and mm it gets, what it is left with and what bound it; a zone on a short night also has a `part` step ([The debug trace](trace.md)).
+- **Not in 2026.12.3 yet, the panel:** the zones' weights and the last short night, on its first page ([The panel](panel.md)). A repair suggests a higher weight when short nights keep leaving a zone drier than the others ([Repairs](messages.md#repairs)).

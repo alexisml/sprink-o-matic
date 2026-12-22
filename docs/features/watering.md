@@ -8,16 +8,16 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want the garden watered only at night, and finished before sunrise.
 - **Rules:**
   - When the clock reaches the window's start, then tonight is decided.
-  - The window ends at the latest end, or a set time before sunrise, whichever comes first.
+  - The window opens and closes at the edges of my choice (F-220). By default it opens at 00:05 and closes 15 minutes before sunrise or at 07:00, whichever comes first.
   - A pass must end 2 minutes before the window does.
   - When a pass would run past the end, then it is shortened.
   - When not even a minimum pass fits, then the night stops ("no time").
   - When water is still owed at the end, then the night stops ("the window closed with water still owed").
-  - Start and end fall on the same date. A window across midnight, or starting after sunrise, never waters (proposed fix: F-220).
-  - **Released in 2026.12.1 (F-220's daylight-saving rule, D-40):** the window's start and the new day (00:00:10) are scheduled by instant (`core/clock.py`). On the day clocks go forward, a start the clock skips moves forward by the change (00:05 on a 00:00 → 01:00 day opens at 01:05); before, that day had no night and no new day. On the day clocks go back, a start in the repeated hour comes once.
-  - **Released in 2026.12.1:** a night is its date: a second start for the night already begun changes nothing (`state.begin_night`). Before, the window's start in the repeated hour fired twice and the second reset what was owed, so a zone got its water twice. The next date's start is a new night; a restart inside the window doesn't start one (nothing but the window's start begins a night).
-- **Status:** Shipped ≤ 0.3.0
-- **Settings:** `window.start` 00:05; `window.latest_end` 07:00; `window.before_sunrise_min` 15
+  - A window may run across midnight since 2026.12.1 (F-220). In 2026.12.0, start and end fell on the same date, and a window across midnight, or starting after sunrise, never watered.
+  - **Since 2026.12.1 (F-220's daylight-saving rule, D-40):** the window's start and the new day (00:00:10) are scheduled by instant (`core/clock.py`). On the day clocks go forward, a start the clock skips moves forward by the change (00:05 on a 00:00 → 01:00 day opens at 01:05); before, that day had no night and no new day. On the day clocks go back, a start in the repeated hour comes once.
+  - **Since 2026.12.1:** a night is its date: a second start for the night already begun changes nothing (`state.begin_night`). Before, the window's start in the repeated hour fired twice and the second reset what was owed, so a zone got its water twice. The next date's start is a new night. A start missed (Home Assistant was down) is begun late, inside the window (F-220).
+- **Status:** Shipped ≤ 0.3.0; the window of my choice (F-220) 2026.12.1
+- **Settings:** `window.start` {at: "00:05"}; `window.end` {sun: sunrise, offset_min: -15, latest: "07:00"} (F-220)
 - **Shows in:** trace `window`, `end`; messages `stop.no_time`, `stop.window_closed`
 - **Tests (daylight saving):** `core/test_clock.py`, `core/test_state.py::test_a_second_start_of_the_same_night_is_ignored`, `core/test_sim.py::test_a_skipped_midnight_moves_the_window_forward_by_the_change`, `::test_a_window_start_in_the_repeated_hour_opens_once`, `ha/test_clock.py`
 - **Tests:**
@@ -31,12 +31,12 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want to know how dry each zone is, from my own weather station.
 - **Rules:**
   - Every hour, the evaporation of the past hour, scaled for the zone's plants, makes the zone drier.
-  - Rain makes it wetter, and so does watering (F-024). Rain comes from a rain sensor; a weather service's forecast in its place, when there is no gauge, is decided (D-42, F-223).
+  - Rain makes it wetter, and so does watering (F-024). Rain comes from a rain sensor or, when there is none, from a weather service's forecast (D-42, F-223).
   - A zone never counts as drier than its cap, or wetter than a small surplus (the rest drains away).
   - Evaporation is computed with the standard reference method (FAO-56 Penman-Monteith, hourly, ASCE coefficients).
-- **Status:** Shipped ≤ 0.3.0
+- **Status:** Shipped ≤ 0.3.0; rain from the forecast without a gauge 2026.12.1
 - **Settings:**
-  - `site.latitude`, `site.longitude`, `site.elevation_m` (no default)
+  - `site.latitude`, `site.longitude`, `site.elevation_m` (left out: Home Assistant's own location, F-222)
   - per zone `kc` 0.7, `cap_mm` 25, `surplus_mm` 3
   - station entities in the entity map
 - **Shows in:** `sensor.sprink_o_matic_zone_deficit_<zone>`; trace `weather.deficits_mm`
@@ -50,7 +50,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-003 Missing station hours
 - **Want:** I want the count to keep going when the station drops out.
 - **Rules:**
-  - When an hour has no temperature, humidity or wind, then it uses the month's normal evaporation. Released in 2026.12.1: no solar figure too (F-224); before, the hour counted as dark.
+  - When an hour has no temperature, humidity or wind, then it uses the month's normal evaporation. Since 2026.12.1, no solar figure by day too (F-224); before, the hour counted as dark.
   - When an hour has no rain figure, then it counts as no rain and is marked as a gap.
   - When more than 6 of the last 24 hours used the normal, then an alert says the station is missing data.
   - When hours were missed (a restart), then they are caught up from the recorder, at most 30 days back. Older ones use the normal.
@@ -60,7 +60,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Tests:**
   - `core/test_state.py::test_gaps_fill_and_flag`, `::test_a_missing_solar_reading_fills_the_hour_from_the_normal`
   - `core/test_et0.py::test_normal_hour`
-  - The station-gaps alert threshold is not covered.
+  - `ha/test_fallbacks.py::test_station_gaps_name_the_sensor`
 
 ### F-004 Due mark
 - **Want:** I want a zone watered only once it is dry enough to be worth it.
@@ -76,26 +76,24 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 
 ### F-005 Not two nights running
 - **Want:** I want no zone watered two nights in a row, and to choose how many nights it rests.
-- **Today (2026.12.0):**
-  - The rule is **per zone**, not per night: when a zone got at least its minimum dose yesterday (real runs added up over the day), then that zone is skipped tonight. Other zones may still water tonight.
-  - There is no setting of its own: the threshold is the zone's `dose_min_mm`, and the one night of rest is fixed in the code.
+- **Rules:**
+  - **Rest nights:** after a night on which a zone got at least its minimum dose (real runs added up over the watering night, F-220), that zone rests this many nights before it may water again. The rule is per zone, not per night: other zones may still water.
+  - The default 1 is: water, skip one night, water. 2 is: water, skip two, water. 0 turns the rule off: a zone due every night may water every night.
+  - One general number, with an optional per-zone override; a zone left empty follows the general number (D-44, D-50).
   - A short test run doesn't count.
   - Dry-run waterings don't count, so on paper a zone may "water" night after night. **Kept so (D-60, Q-9):** the dry run keeps no memory between nights; questions over several nights are the simulator's (F-217).
-  - Pacing (F-064) has the same rule built in a second time: it never asks for more than one watering every other night.
-- **Decided (D-37): a setting.** "yes, setting, default as today". **Decided (D-44):** "yes, general number plus per-zone override".
-- **Rules (proposed):**
-  - **Rest nights:** after a night on which a zone got at least its minimum dose, that zone rests this many nights before it may water again.
-  - The default 1 is today's behaviour: water, skip one night, water. 2 would be water, skip two, water. 0 turns the rule off: a zone due every night may water every night.
-  - Each zone still rests on its own count, as today; "watered" keeps meaning at least `dose_min_mm` over the watering night (Q-18). **Decided (D-44):** one general number with an optional per-zone override; a zone left empty follows the general number.
-  - Pacing's "at most one every other night" and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
-  - F-207 still applies on top: a zone cut short by the nightly limit or a shortage may water the next night whatever the setting. With 0 it has nothing to do.
-- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting is decided (D-37, D-44) and released in 2026.12.1. `waits.rest_nights` (0–14, default 1) and per zone `rest_nights` (empty: the general one), resolved by `Settings.zone_setting`, the one override mechanism (D-50). A zone resting past last night shows `resting`. Pacing asks at most one watering every rest nights + 1. F-207 isn't built, so a zone cut short has no exception yet. Tests: `core/test_planner.py::test_rest_nights`, `::test_a_zone_overrides_the_rest_nights`; `core/test_budget.py::test_pacing_asks_at_most_one_watering_per_rest_cycle`; `ha/test_e2e.py::test_rest_nights_general_and_per_zone`; in the simulator, `core/test_sim_report.py::test_rest_nights_by_zone_flow_through_the_replay_and_its_counts`.
-- **Settings:** per zone `dose_min_mm` 5 (the threshold); decided: a general number, default 1, 0 = off, with an optional per-zone override (D-37, D-44); proposed names `waits.rest_nights` and per zone `rest_nights`
-- **Shows in:** trace `last_night` (proposed: with `rest_nights` and the last watered night); message `why.watered_last_night`
+  - Pacing (F-064) and the even night's count (F-200) follow it: at most one watering every rest nights + 1.
+  - A zone cut short by the nightly limit or a shortage may water the next night whatever the setting (F-207).
+- **Before 2026.12.1** the one night of rest was fixed in the code, with no setting. **Decided (D-37):** "yes, setting, default as today". **Decided (D-44):** "yes, general number plus per-zone override".
+- **Status:** Shipped ≤ 0.3.0 (one night, fixed); the setting 2026.12.1; the exception for a zone cut short (F-207) 2026.12.3
+- **Settings:** `waits.rest_nights` 1 (0–14) and per zone `rest_nights` none (the general one), resolved by `Settings.zone_setting`; per zone `dose_min_mm` 5 (the threshold)
+- **Shows in:** trace `last_night`; messages `why.watered_last_night`, `why.resting` (a zone resting past last night)
 - **Tests:**
-  - `core/test_planner.py::test_never_two_nights_running`
+  - `core/test_planner.py::test_never_two_nights_running`, `::test_rest_nights`, `::test_a_zone_overrides_the_rest_nights`
   - `core/test_state.py::test_a_watering_counts_once_the_day_adds_up_to_a_minimum_dose`
-  - proposed: `core/test_planner.py::test_rest_nights_2_skips_two_nights`, `::test_rest_nights_0_lets_a_zone_water_every_night`, `::test_pacing_asks_at_most_one_watering_per_rest_cycle`
+  - `core/test_budget.py::test_pacing_asks_at_most_one_watering_per_rest_cycle`
+  - `ha/test_e2e.py::test_rest_nights_general_and_per_zone`
+  - `core/test_sim_report.py::test_rest_nights_by_zone_flow_through_the_replay_and_its_counts`
 
 ### F-006 Soil still wet
 - **Want:** I want a zone with a soil sensor skipped while the soil is still wet.
@@ -125,9 +123,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When more than 2 of the last 24 hours have no rain figure, then rain counts as unknown, no zone waters, and an alert shows.
   - When it is an extreme dry spell (F-066) and the zone is the one being watched, then it waters anyway.
-- **Decided (D-42), released in 2026.12.1:** with the forecast as the rain source (F-223), an hour whose forecast couldn't be read is a gap, counted the same way. Hours before the forecast record began aren't counted (Q-93, accepted as built, D-60).
+- **Since 2026.12.1 (D-42):** with the forecast as the rain source (F-223), an hour whose forecast couldn't be read is a gap, counted the same way. Hours before the forecast record began aren't counted (Q-93, accepted as built, D-60).
 - **With soil probes (decided, D-60, Q-90; not built):** when a zone has usable probes, missing rain figures never block its automatic watering, at any trust above 0 (F-221). The missed hours count as no rain in the balance's part, so the error is at most (1 − trust) × the rain missed. The trace says when this applies.
-- **Status:** Shipped ≤ 0.3.0
+- **Status:** Shipped ≤ 0.3.0; forecast gaps 2026.12.1. Not built: with probes, missing rain doesn't block watering (D-60)
 - **Settings:** none (threshold 2 hours in code)
 - **Shows in:** trace `rain_known`; message `why.rain_unknown`; alert `alert.rain_unknown`
 - **Tests:**
@@ -137,7 +135,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-009 Pause a zone, skip it tonight
 - **Want:** I want to stop a zone for a while, or just for tonight.
 - **Rules:**
-  - When a zone's "paused" switch is on, then it never waters, and its money share goes to the others.
+  - When a zone's "paused" switch is on, then it never waters. The month's money is one pool (F-202), so what it would have cost stays for the others.
   - When its "skip tonight" switch is on, then it doesn't water tonight. The switch turns itself off once read at the window's start.
   - When either switch changes, then the plan is redone.
 - **Status:** Shipped ≤ 0.3.0
@@ -147,7 +145,6 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - trace `paused`, `skip_tonight`
 - **Tests:**
   - `core/test_planner.py::test_skips`
-  - `core/test_budget.py::test_extreme_and_paused_shares`
 
 ### F-010 New install spin-up
 - **Want:** I want a new install to start from a sensible dryness, not from zero.
@@ -165,9 +162,10 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want each watering sized to how dry the zone is, but never too small or too big.
 - **Rules:**
   - When a zone waters, then it gets its deficit, at least the minimum dose and at most the maximum dose.
-  - When its money can't pay all of that, then it gets what the money pays (F-063).
+  - When the month's money can't pay all of that, then it gets what the money pays (F-063).
+  - When the night can't give every zone its dose, then the split decides each zone's part (F-201). A zone's own maximum per night, when set, caps it.
 - **Status:** Shipped ≤ 0.3.0
-- **Settings:** per zone `dose_min_mm` 5, `dose_max_mm` 10, `area_m2` (no default)
+- **Settings:** per zone `dose_min_mm` 5, `dose_max_mm` 10, `area_m2` (no default), `max_night_l` none
 - **Shows in:** trace `dose`, `size`, `if_watered`; message `why.water`
 - **Tests:**
   - `core/test_planner.py::test_dose_is_clamped`
@@ -207,9 +205,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want a zone credited for water another zone's sprinklers throw on it.
 - **Rules:**
   - When a zone is watered, then the zone it oversprays gets the set percentage of its mm as well.
-- **Status:** Shipped ≤ 0.3.0, default off (0%). Design E's brief says not to use it for picking splits (DESIGN.md D-17). **Removal decided (D-60, Q-10):** "i believe it overcomplicates the math, so remove". `overspray_to` and `overspray_pct` go. **Removed, not released:** the settings and the credit code are gone; stored settings that still have them are refused like any unknown key (no migration, D-59). A watering credits only its own zone.
-- **Settings:** per zone `overspray_to` none, `overspray_pct` 0 (removed, not released)
-- **Shows in:** deficit sensors
+- **Status:** Shipped ≤ 0.3.0, default off (0%). Removed in 2026.12.3 (D-60, Q-10): "i believe it overcomplicates the math, so remove". The settings `overspray_to` and `overspray_pct` and the credit code are gone; stored settings that still have them are refused like any unknown key (no migration, D-59). A watering credits only its own zone.
+- **Settings:** per zone `overspray_to` none, `overspray_pct` 0, until 2026.12.2; none since
+- **Shows in:** nothing since 2026.12.3
 - **Tests:** `core/test_balance_tariff.py::test_a_watering_credits_only_its_own_zone`, `::test_the_overspray_settings_are_refused_like_any_unknown_key`, `::test_credit_cannot_pass_surplus`
 
 ### F-024 Every real run counts

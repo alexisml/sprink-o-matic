@@ -11,7 +11,7 @@ Sprink-O-Matic speaks in four places:
 
 The sentences exist in English and Spanish. Any other language shows English. Home Assistant's own log (Settings → System → Logs) gets the same night sentences in English, at the *info* level.
 
-In 2026.12.0 nothing is sent as a notification. To be notified, build an automation on the entities, for example on the Alert sensor turning on. **Not in 2026.12.0 yet:** each night's steps are also events on the bus, with a blueprint to send them, and in Live an optional plain-text safety message ([Events, the blueprint and the safety message](events.md)).
+To be notified, use the events: each night's steps fire on the bus, with a blueprint to send them, and in Live there is an optional plain-text safety message ([Events, the blueprint and the safety message](events.md)).
 
 ## The plan: the Tonight sensor before a night
 
@@ -57,10 +57,13 @@ The same sentence goes to the logbook when the night ends ([F-091](../features/m
 |---|---|
 | *Zone*: *verdict* | At the window's start, once per zone, in every mode. |
 | would open *Zone* (zone *N*) *M* min, about *L* L | A dry-run pass starts. |
+| opens *Zone* (zone *N*) *M* min, about *L* L | A pass starts, in Live. |
+| closes zone *N*: paused while in use (or: past its time) | A valve is switched off, in Live: a pause entity turned on, or the valve didn't report closed by its pass's end. |
+| zone *N* closed before its end: open *R* of *M* min (booked as run) | The valve closed early, not by Sprink-O-Matic. |
 | *Zone*: no flow known, not watered | The zone was due but has no flow: it is dropped for tonight. |
 | *Zone*: *L* L left, less than a minimum run | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). |
 | night stopped: *reason* | The night stopped early (below). |
-| Soil probe *entity* in *Zone*: soaked (or dry) point learned, *N* %. | **Not in 2026.12.0 yet:** a probe learned a reference point (any hour, not only at night). |
+| Soil probe *entity* in *Zone*: soaked (or dry) point learned, *N* %. | A probe learned a reference point (any hour, not only at night). |
 | *the last-night sentence* | The night ended. |
 
 Waits are not logged one by one. They show in the Phase sensor while they last, and as totals in the last-night sentence.
@@ -76,16 +79,20 @@ These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), 
 | no deficit calculated yet | The zone has no balance yet. | A newly added zone gets one at the next hourly update. |
 | no rain data | More than 2 of the last 24 hours had no rain figure ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | Check the rain sensor and its statistics; see [Troubleshooting](troubleshooting.md#no-rain-data). |
 | not needed (*D* of *due* mm) | The deficit hasn't reached the due mark ([F-004](../features/watering.md#f-004-due-mark)). | Nothing. The trace says roughly how many days are left. |
-| watered last night | It got at least a minimum dose yesterday from real runs ([F-005](../features/watering.md#f-005-not-two-nights-running)). | Nothing. |
+| watered last night | It got at least a minimum dose the night before from real runs ([F-005](../features/watering.md#f-005-not-two-nights-running)). | Nothing. |
+| resting after a watering | It was watered on an earlier night, within its rest nights (`rest_nights`). | Nothing. |
 | the soil is still wet | Its soil sensor reads at or above `wet_mark` ([F-006](../features/watering.md#f-006-soil-still-wet)). | Nothing; check `wet_mark` if it happens too often. |
 | rain expected | Enough rain is forecast in the next 48 hours ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | Nothing. It waits at most `forecast_max_holds` nights in a row. |
-| the budget doesn't reach (*left* of *needed* L) | The zone's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the ceilings or the zone's share (**not in 2026.12.0 yet:** one pool, no shares), or choose YOLO for a while. |
-| its part of a short night was too small to count (*L* L) | **Not in 2026.12.0 yet:** the night was short and this zone's part was under its minimum dose, so it dropped out and the others got its part ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30)). | Nothing; a higher `weight` gives the zone more of a short night. |
-| spaced out (*D* of *mark* mm) | Money is tight, so the due mark was raised for now ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | Nothing, or a different Budget care. |
+| the budget doesn't reach (*left* of *needed* L) | The month's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the ceilings, use [Force irrigate](force.md), or choose YOLO for a while. |
+| its part of a short night was too small to count (*L* L) | The night was short and this zone's part was under its minimum dose, so it dropped out and the others got its part ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling)). | Nothing; a higher `weight` gives the zone more of a short night. |
+| spaced out (*D* of *mark* mm) | Only with `budget.spread: pacing`: money is tight, so the due mark was raised for now ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | Nothing, or a different Budget care. |
 | no flow known: set up a meter or an estimate (would need *L* L) | The zone has no flow figure ([F-021](../features/watering.md#f-021-flow-sources)). | Set the zone's `estimate_lpm`. |
 | water *L* L (*mm* mm) | It waters tonight. | Nothing. |
+| under the minimum dose (*D* of *min* mm) | Force only: the zone is short by less than its minimum dose. | Nothing, or use Force full. |
+| nothing short | Force only: the zone isn't short of water. | Nothing. |
+| already had its maximum dose that night | Force only: the zone can't get more than `dose_max_mm` in one night. | Nothing. |
 
-**(estimated)** after a number means it rests on an estimated flow ([F-022](../features/watering.md#f-022-estimated-flag)). In this release every flow is an estimate, so it is always there.
+**(estimated)** after a number means it rests on an estimated flow ([F-022](../features/watering.md#f-022-estimated-flag)). Meters aren't used yet, so every flow is an estimate and it is always there.
 
 ## Why a night waited
 
@@ -93,15 +100,15 @@ Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-n
 
 | Wait | Message | Meaning | Feature |
 |---|---|---|---|
-| `soak` | soaking in after a pass | The pause after every pass. **Not in 2026.12.0 yet:** after every block. | [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass) |
+| `soak` | soaking in after a pass | The pause after every block. | [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass) |
 | `busy` | another watering running | A zone valve is on that this night didn't open. | [F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering) |
 | `pause` | paused while in use | A "pause while on" entity is on, or was in the last `pause_hold_min`. | [F-037](../features/passes-and-safety.md#f-037-pause-while-in-use) |
 | `hold` | waiting while in use | A "wait while on" entity is on. | [F-038](../features/passes-and-safety.md#f-038-wait-while-in-use) |
-| `rain` | raining | The "raining now" sensor is on. **Not in 2026.12.0 yet:** with a rain gauge set, only while rain is measured at `rain_min_mmh` or more; with no "raining now" sensor set, rain measured at `rain_min_mmh` or more is enough by itself. | [F-036](../features/passes-and-safety.md#f-036-raining-now) |
+| `rain` | raining | The "raining now" sensor is on; with a rain gauge set, only while rain is measured at `rain_min_mmh` or more; with no "raining now" sensor set, rain measured at `rain_min_mmh` or more is enough by itself. | [F-036](../features/passes-and-safety.md#f-036-raining-now) |
 | `wind` | wind | Wind or gust over its limit, or unknown. | [F-035](../features/passes-and-safety.md#f-035-wind) |
-| `no_limit` | controller limit unknown | The controller's run limit has no value. **Not in 2026.12.0 yet:** this wait is gone; it shows only in a night kept from 2026.12.0. | [F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown) |
-| `tank` | tank refilling | The tank above its reserve doesn't hold the next pass. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
-| `unreachable` | controller unreachable | **Not in 2026.12.0 yet:** the controller can't be reached, or one of its fault sensors can't be read. Up to 15 minutes, once a night. | [F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) |
+| `no_limit` | controller limit unknown | This wait is gone; it shows only in a night kept from 2026.12.0. | [F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown) |
+| `tank` | tank refilling | With a tank: what it holds above its reserve isn't enough for the next block. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
+| `unreachable` | controller unreachable | The controller can't be reached, or one of its fault sensors can't be read. Up to 15 minutes, once a night. | [F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) |
 
 ## Why a night stopped
 
@@ -110,18 +117,18 @@ After "night stopped:" in the logbook, after "Stopped:" in the last-night senten
 | Reason | Message | What to do |
 |---|---|---|
 | `window_closed` | the window closed with water still owed | Often wind or the tank held it back all night: look at the waits. The zone is still dry and the next night tries again. |
-| `no_time` | no time left before sunrise | Not even a minimum pass fits before the window ends, whether the end was set by sunrise or by `latest_end`. Usually long waits earlier in the night. **Not in 2026.12.0 yet:** worded "no time left in the window". |
-| `window_empty` | **Not in 2026.12.0 yet:** the window is empty tonight | The window's end comes at or before its start that night (a short summer night far from the equator, or edges set so). Nothing waters; the next night tries again. |
-| `no_sun_times` | **Not in 2026.12.0 yet:** no sunrise or sunset today | An edge set by the sun, with no clock limit, on a day the sun doesn't rise or set. The alert stays on until the next night begins. Give the edge a limit (`earliest` or `latest`) to water on such days. |
-| `device_offline` | the controller is offline | The "controller online" sensor was off for 5 minutes. Check the controller ([F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night)). **Not in 2026.12.0 yet:** replaced by `device_unreachable`; it shows only in a night kept from 2026.12.0. |
-| `device_unreachable` | the controller couldn't be reached for 15 minutes, or dropped out twice | **Not in 2026.12.0 yet.** Check the controller and its connection to Home Assistant. |
+| `no_time` | no time left in the window | Not even a minimum pass fits before the window ends, whatever set the end. Usually long waits earlier in the night. |
+| `window_empty` | The window is empty tonight | The window's end comes at or before its start that night (a short summer night far from the equator, or edges set so). Nothing waters; the next night tries again. |
+| `no_sun_times` | No sunrise or sunset today | An edge set by the sun, with no clock limit, on a day the sun doesn't rise or set. The alert stays on until the next night begins. Give the edge a limit (`earliest` or `latest`) to water on such days. |
+| `device_offline` | the controller is offline | Replaced by `device_unreachable`; it shows only in a night kept from 2026.12.0. |
+| `device_unreachable` | the controller couldn't be reached for 15 minutes, or dropped out twice | Check the controller and its connection to Home Assistant. |
 | `valve_stuck` | a valve didn't close | The "valve stuck" sensor turned on. Check the valve. |
 | `daily_cap` | the controller's daily limit was reached | One of the "daily limits reached" sensors turned on. See [Your controller's limits](controller.md). |
 | `cut` | cut by hand | Someone pressed **Cut** ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). |
 | `mode_changed` | the mode changed | The mode changed during the night ([F-054](../features/passes-and-safety.md#f-054-mode-change-ends-the-night)). |
-| `valve_did_not_open` | the valve didn't open | Only in Live, which 2026.12.0 doesn't offer. The valve didn't report open within 2 minutes. Check the valve and the controller ([In Live](controller.md#in-live)). |
-| `valve_did_not_close` | **Not in 2026.12.0 yet:** the valve did not report closed | Only in Live. It was switched off every 30 seconds for 2 minutes and still reports on. Check the valve now: it may still be watering. |
-| `another_valve` | **Not in 2026.12.0 yet:** another valve opened (someone else is watering) | Only in Live: a valve opened during one of our passes, or in the gap between two zones. The next night tries again. |
+| `valve_did_not_open` | the valve didn't open | Only in Live. The valve didn't report open within 2 minutes. Check the valve and the controller ([In Live](controller.md#in-live)). |
+| `valve_did_not_close` | The valve did not report closed | Only in Live. It was switched off every 30 seconds for 2 minutes and still reports on. Check the valve now: it may still be watering. |
+| `another_valve` | Another valve opened (someone else is watering) | Only in Live: a valve opened during one of our passes, or in the gap between two zones. The next night tries again. |
 
 ## Alerts
 
@@ -129,29 +136,31 @@ The Alert sensor shows the first that applies:
 
 | Alert | Meaning | What to do |
 |---|---|---|
-| No rain data for more than 2 of the last 24 hours: no automatic watering tonight. (**Not in 2026.12.0 yet:** "No rain data from *your rain sensor or forecast* …", naming it, or "no rain sensor or forecast set".) | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). | See [Troubleshooting](troubleshooting.md#no-rain-data). |
-| **Not in 2026.12.0 yet:** Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, a valve didn't open (Live only), or a daily limit was reached. Shown first, until the next night begins. When it couldn't be reached, the alert names what couldn't be read instead: "Tonight's watering stopped: *Controller online, Lawn valve* couldn't be read for 15 minutes, or dropped out twice." | See the stop reasons above and [Your controller's limits](controller.md). |
-| The weather station is missing data: *N* of the last 24 hours use the month's normal. (**Not in 2026.12.0 yet:** "(missing: *sensor names*)" at the end, most often missing first.) | More than 6 of the last 24 hours had no temperature, humidity or wind statistic (**Not in 2026.12.0 yet:** or solar) ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
-| **Not in 2026.12.0 yet:** No soil probe has given a usable reading for a day (*zones*): the own balance alone. | A zone's probes have all been missing, stale, stuck or on a low battery for 24 hours. | Check the probes. Watering carries on with the balance. |
-| **Not in 2026.12.0 yet:** Soil probes and the balance disagree in *zone*: probes *P* mm, balance *B* mm, for 3 days. … | More than 8 mm apart for 3 days. Nothing stops. | Check the probes (their points, where they sit), or lower the probe trust. |
-| **Not in 2026.12.0 yet:** The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
-| **Not in 2026.12.0 yet:** *Zone*'s run closed before its end: open *N* of *M* min. … | A run closed more than a minute before its end, not by Sprink-O-Matic: the controller's own run limit, lower than the run maximum, or by hand. The minutes it was open are booked, and the night goes on with the next zone ([Blocks](blocks.md)). Until the next night begins; not in Off. A close with a pause entity on, or in the first minutes after a restart, doesn't count. | If the controller has its own run limit, raise it, or lower `waits.block_max_min` to at least a minute under it. |
-| **Not in 2026.12.0 yet:** Tonight reached the absolute maximum per night (*N* L): check the settings. | The night reached `night.max_l`, a guard against a wrong setting or a bug ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)). Shown until the next night begins. | Check the budget and the zones' doses, and the night's `limit` step in the trace. |
+| *Zone*: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it off. … | Only after Live opened a valve that won't close ([In Live](controller.md#in-live)). | Check the valve now: it may still be watering. Close it at the controller. |
+| Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, a valve didn't open (Live only), or a daily limit was reached; or there was no sunrise or sunset to set the window by. Shown until the next night begins. When it couldn't be reached, the alert names what couldn't be read instead: "Tonight's watering stopped: *Controller online, Lawn valve* couldn't be read for 15 minutes, or dropped out twice." | See the stop reasons above and [Your controller's limits](controller.md). |
+| *Zone*'s run closed before its end: open *N* of *M* min. … | A run closed more than a minute before its end, not by Sprink-O-Matic: the controller's own run limit, lower than the run maximum, or by hand. The minutes it was open are booked, and the night goes on with the next zone ([Blocks](blocks.md)). Until the next night begins; not in Off. A close with a pause entity on, or in the first minutes after a restart, doesn't count. | If the controller has its own run limit, raise it, or lower `waits.block_max_min` to at least a minute under it. |
+| Tonight reached the absolute maximum per night (*N* L): check the settings. | The night reached `night.max_l`, a guard against a wrong setting or a bug ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget)). Shown until the next night begins. | Check the budget and the zones' doses, and the night's `limit` step in the trace. |
+| No rain data from *your rain sensor or forecast* for more than 2 of the last 24 hours: no automatic watering tonight. | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). Without a source set, it says "no rain sensor or forecast set". | See [Troubleshooting](troubleshooting.md#no-rain-data). |
+| The weather station is missing data: *N* of the last 24 hours use the month's normal (missing: *sensor names*). | More than 6 of the last 24 hours had no temperature, humidity, wind or daytime solar statistic ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
+| No soil probe has given a usable reading for a day (*zones*): the own balance alone. | A zone's probes have all been missing, stale, stuck or on a low battery for 24 hours. | Check the probes. Watering carries on with the balance. |
+| Soil probes and the balance disagree in *zone*: probes *P* mm, balance *B* mm, for 3 days. … | More than 8 mm apart for 3 days. Nothing stops. | Check the probes (their points, where they sit), or lower the probe trust. |
+| The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
 
 ## Repairs
 
-**Not in 2026.12.0 yet:** **Settings → System → Repairs** lists a Sprink-O-Matic issue for each input that can't work ([F-224](../features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42)):
+**Settings → System → Repairs** lists a Sprink-O-Matic issue for each input that can't work ([F-224](../features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale)):
 
 | Repair | Meaning | What to do |
 |---|---|---|
 | Sprink-O-Matic: *entity* doesn't exist | An input is set to an entity Home Assistant doesn't know (removed or renamed). That input uses its fallback meanwhile. | Set it again in the options, or bring the entity back. |
 | Sprink-O-Matic: *entity* is disabled | The input's entity is disabled, so it is never read. | Enable it, or pick another entity in Configure. |
 | Sprink-O-Matic: *entity* has no hourly forecast | The weather entity offers no hourly forecast, which rain (without a rain sensor) and the forecast hold are read from. | Pick a weather entity with an hourly forecast. |
+| Sprink-O-Matic: *entity* has no run-time number | In Live, that zone's valve is closed only by Home Assistant at the pass's end ([In Live](controller.md#in-live)). | Give the zone its run-time number, and keep the controller's own run limit set. |
 | Sprink-O-Matic: *entity* keeps no statistics | An hourly input's sensor has no state class, so every hour of it is missing. | Pick a sensor with a state class, or give it one. |
 
-**Not in 2026.12.0 yet:** these warnings are repairs too, and lines on the panel's main page. Each can be dismissed, with Home Assistant's **Ignore** or the panel's **Dismiss**, for good: it moves to the panel's **Dismissed warnings**, where its entry keeps the latest figures and **Restore** brings it back. The one exception: "a night reached the absolute maximum" asks again each night ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)).
+These warnings are repairs too. Each can be ignored. **Not in 2026.12.3 yet:** they are also lines on the panel's main page, and dismissing one, with Home Assistant's **Ignore** or the panel's **Dismiss**, is for good: it moves to the panel's **Dismissed warnings**, where its entry keeps the latest figures and **Restore** brings it back. The one exception: "a night reached the absolute maximum" asks again each night ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)). In 2026.12.3, an ignored one stays quiet while its value stands, and a long dry spell until the next one.
 
-The absolute maximum per night (`night.max_l`, [F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28)):
+The absolute maximum per night (`night.max_l`, [F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget)):
 
 | Repair | Meaning | What to do |
 |---|---|---|
@@ -165,11 +174,11 @@ The others:
 | Repair | Meaning | What to do |
 |---|---|---|
 | Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or dismiss it. |
-| Sprink-O-Matic: this month's money is gone | The money left doesn't pay a proper watering ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone-decided-d-38-d-46-d-60-built-not-released)). It stands whatever `notify_gone` says. | Force full in the panel waters anyway; or wait for the next billing month. |
-| Sprink-O-Matic: the settings can't water a hot day in full | An average day of the hottest month doesn't fit the window, or the tank's fill (D-61). Saving the form past its warning dismisses it already. | Lengthen the window, or check the tank's fill. |
-| Sprink-O-Matic: *zone* is left drier on short nights | On 6 or more of the last 10 short nights the zone was left drier, by weight, than the others ([F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split)). It never changes a weight. | Raise its weight in Configure → Zones to the one suggested, or dismiss it. |
+| Sprink-O-Matic: this month's money is gone | **Not in 2026.12.3 yet.** The money left doesn't pay a proper watering ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone)). It stands whatever `notify_gone` says. | Force full in the panel waters anyway; or wait for the next billing month. |
+| Sprink-O-Matic: the settings can't water a hot day in full | **Not in 2026.12.3 yet.** An average day of the hottest month doesn't fit the window, or the tank's fill (D-61). Saving the form past its warning dismisses it already. | Lengthen the window, or check the tank's fill. |
+| Sprink-O-Matic: *zone* is left drier on short nights | **Not in 2026.12.3 yet.** On 6 or more of the last 10 short nights the zone was left drier, by weight, than the others ([F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split)). It never changes a weight. | Raise its weight in Configure → Zones to the one suggested, or dismiss it. |
 
-**The weekly reminder:** once a week (Monday 09:00 by default, `notices.weekly_day` and `notices.weekly_at`), when any of these is not dismissed, one notification goes to the notify action set with the inputs (the safety message's), with a link to the panel. Not in Off.
+**The weekly reminder, not in 2026.12.3 yet:** once a week (Monday 09:00 by default, `notices.weekly_day` and `notices.weekly_at`), when any of these is not dismissed, one notification goes to the notify action set with the inputs (the safety message's), with a link to the panel. Not in Off.
 
 They are checked when Home Assistant has started and every hour, and clear by themselves once fixed.
 
@@ -183,9 +192,11 @@ These appear in **Settings → System → Logs**, in English:
 | hourly balance failed; it catches up next hour | Reading the statistics failed. The next hour catches up the missed hours. |
 | tonight's plan failed; it is tried again next hour | The plan couldn't be made. Everything else carries on. The error below it says why, often a setting (see [Troubleshooting](troubleshooting.md)). |
 | valve action refused in mode … | Something asked for a valve outside Live, and was refused. It shouldn't appear; please report it. |
-| **Not in 2026.12.0 yet:** Open of … failed / Close of … failed | In Live, the call to the valve (or its run-time number) failed; the error follows. The night then sees the valve not open, or not closed, and acts on it. |
-| **Not in 2026.12.0 yet:** the safety message to … failed | The notify action set for the safety message failed; the error follows. Nothing else changes. |
+| Open of … failed / Close of … failed | In Live, the call to the valve (or its run-time number) failed; the error follows. The night then sees the valve not open, or not closed, and acts on it. |
+| The safety message to … failed | The notify action set for the safety message failed; the error follows. Nothing else changes. |
 
-## Messages you won't see in this release
+<a id="messages-you-wont-see-in-this-release"></a>
 
-They exist in the code for later: "opens *Zone* …" and "closes zone …" (Live), the restart notice in Live (**not in 2026.12.0 yet:** sent as the safety message), the monthly budget summary. See [Not yet](not-yet.md).
+## Messages you won't see yet
+
+The code has a monthly budget summary that nothing sends yet. See [Not yet](not-yet.md).
