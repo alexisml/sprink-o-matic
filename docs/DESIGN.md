@@ -46,7 +46,7 @@ Contents:
 ### D-04 Single choke points for valves and messages
 - **Chosen:** only `actuator.py` may move a valve and only `notifier.py` may send. Both refuse unless the mode is Live **and** the build offers Live.
 - **Why:** a dry run or a bug elsewhere cannot water or notify by accident. One place to review.
-- **Enforced by:** `test_single_choke_points`, `test_the_gates_stay_shut_outside_live`.
+- **Enforced by:** `test_single_choke_points` and `ha/test_dry_run.py::test_the_gates_stay_shut_outside_live`.
 - **Features:** F-055.
 
 ### D-05 One mode select; installed Off; the mode survives restarts
@@ -144,7 +144,7 @@ Contents:
 
 ### D-17 No overlap or cross-credit setting for picking splits
 - **Decided 2026-12-17 (owner):** one zone's sprinklers wetting another matters only for the owner's own arithmetic when choosing numbers, "not for what the integration counts or does".
-- **Conflict:** `Zone.overspray_to` / `overspray_pct` (F-023) has existed since B2, with default 0. See Q-10. **Since decided (D-60):** removed; built 2026-12-20, not released.
+- **Conflict:** `Zone.overspray_to` / `overspray_pct` (F-023) has existed since B2, with default 0. See Q-10. **Since decided (D-60):** removed in 2026.12.3.
 - **Features:** F-023, F-200–F-207.
 
 ### D-18 The trace is written by the code that decides
@@ -679,7 +679,7 @@ Contents:
   - **A guard against spending the month early (Q-81):** "A". No automatic guard.
   - **Budget gone (Q-83):** "allow twice a month". F-230 fires as proposed (the cheapest proper watering unpaid or the ceiling reached; a zone due or going to be; not in the month's last 2 nights), but at most twice per billing month. **Writer's default:** the second only after money was added since the first (for example by Force full).
   - **Rain figures missing, with probes (Q-90):** "A, but its not a 100% question, what if we are at 80% trust?", then "2". With usable probes, missing rain figures (F-008) never block automatic watering, at any trust above 0. The missed hours count as no rain in the balance's part, so the error is at most (1 − trust) × the rain missed. The trace says when this applies.
-  - **Accepted as suggested, in one go (23):** Q-52, Q-60–Q-64, Q-76–Q-78, Q-91–Q-94, Q-96, Q-97 and Q-116–Q-123, each settled as its suggested answer. All were built so but two: Q-76 (measured rain makes the night wait without a flag; `rain.MEASURED_ALONE_WAITS` was still off) and Q-96 (a run the controller ends early is booked, alerted and the block goes on). The writer had presented all 23 as built; the two were then put to the owner again on their own: Q-76 "A" (measured rain alone makes the night wait when no raining flag is set; the help text says to set a flag or move a gauge that sits in a sprinkler's spray) and Q-96 "agree, book it and show error" (the minutes it was open are booked, an error shows, and the next zone follows after the gap). Both were then decided, not built; both built 2026-12-20, not released (changelog).
+  - **Accepted as suggested, in one go (23):** Q-52, Q-60–Q-64, Q-76–Q-78, Q-91–Q-94, Q-96, Q-97 and Q-116–Q-123, each settled as its suggested answer. All were built so but two: Q-76 (measured rain makes the night wait without a flag; `rain.MEASURED_ALONE_WAITS` was still off) and Q-96 (a run the controller ends early is booked, alerted and the block goes on). The writer had presented all 23 as built; the two were then put to the owner again on their own: Q-76 "A" (measured rain alone makes the night wait when no raining flag is set; the help text says to set a flag or move a gauge that sits in a sprinkler's spray) and Q-96 "agree, book it and show error" (the minutes it was open are booked, an error shows, and the next zone follows after the gap). Both were then decided, not built; both came with 2026.12.3 (changelog).
 - **Rejected:** a supply type that must be chosen; asking whether a renamed key is the same zone; reading or mirroring the controller's limits; a dry run with its own memory; the last 12 months and the days within the mark in budget versus need; a recompute at midnight; an automatic guard against spending early.
 - **Settles** Q-9, Q-10, Q-11, Q-37, Q-52, Q-54, Q-55, Q-56, Q-58, Q-60–Q-64, Q-67, Q-69–Q-78, Q-81, Q-83, Q-90–Q-94, Q-96, Q-97 and Q-116–Q-123; Q-95 as moot (D-59). No question is left open.
 - **Features:** F-227, F-225, F-228, F-234, F-219, F-217, F-005, F-081, F-023, F-221, F-204, F-235, F-230, F-200, F-201, F-008, F-036, F-050, F-220, F-223.
@@ -688,7 +688,7 @@ Contents:
 - **Decided 2026-12-21 by the owner,** on Q-73's warning (D-60) as a gap left in F-227's build: "both, settings check now and nightly warning later".
 - **Now, with F-227:** when the supply (the tank form) or the window is saved, the coverage of an average day of the hottest month is worked out once: the zones' need against the window alone (an unlimited supply), or against the window and the tank's capacity plus its fill over the window. Below 100%, the form warns and names the cause: the window is too short, or the tank fills too slowly.
 - **Later, in row 13 with F-228:** the nightly warning about real nights (Q-73), as decided in D-60.
-- **Writer's defaults (built 2026-12-21, not released), each open to the owner:**
+- **Writer's defaults (built 2026-12-21; not in 2026.12.3 yet), each open to the owner:**
   - the hottest month is the one with the highest normal ET0 (`budget.et0_normal`); the night checked is its 15th, its window resolved as any night's;
   - the need is each zone's crop factor × that month's normal ET0 × its area (the planner's "the month's normal ET x kc"), no rain;
   - the window: the zones run one after another at their flow estimates, in blocks of `waits.block_max_min`; between two blocks comes the pause, max(`soak_min`, `soak_factor` × the block), none after the last, and the last pass ends 2 minutes before the window;
@@ -708,7 +708,7 @@ Contents:
 - **What "for good" covers (follow-up 1, "A"):** per kind and zone. A new occurrence (a new dry spell, a new value, a new suggested weight) only updates the list entry. The exception is the error "a night reached the absolute maximum", which is about its night: each new night asks again.
 - **The money-gone notice (follow-up 2, "A"):** it also stands as a repair while the month's money is gone; dismissing it moves it to the list. The phone notifications stay governed by `budget.notify_gone` alone (at most twice a month, F-230).
 - **The coverage check (follow-up 3, "A but already dismissed once you accept"):** it is also a repair while the saved settings fall short. Saving the form past its warning accepts it: the entry goes straight to the dismissed list, never an active repair. As in follow-up 1, it stays dismissed after later setting changes, its entry taking the new figure. It goes when the settings reach 100%. If it falls short with no form saved (the normals or the sun moving), it is an active repair, unless that kind is dismissed already.
-- **Writer's defaults (built 2026-12-21, not released), each open to the owner:**
+- **Writer's defaults (built 2026-12-21; not in 2026.12.3 yet), each open to the owner:**
   - the reminder on Monday 09:00 local, with the day and the time as settings (`notices.weekly_day`, `notices.weekly_at`, in the Budget form beside `budget.notify_gone`); each week's slot is used up whether or not anything is up: a week with nothing up sends nothing, and a warning raised later that week waits for the next slot; it starts counting at the first minute after an install or this update, so nothing goes out at once; sent in every mode but Off (the safety message's Live-only gate is for night messages); the link is Home Assistant's external URL when it has one, else the panel's path;
   - F-067's figures: a zone counts as uneven only on a night it dropped out of the split (its part under its minimum dose), the only case a higher weight would have helped; one given its whole dose with dryness to spare, or held by its own maximum, doesn't; "more than 25% above the other zones'" compares its dryness left × weight with the mean of the others' that night; a night where the others were all watered in full doubles that night's weight; the suggestion is the median, over the uneven nights, of that night's weight × its ratio, rounded up to 0.5; it holds while the weight now is under it, so taking it ends it though the old nights stay among the last 10; the last 10 short nights are those kept (`NIGHTS_KEPT` 30), each with a pass;
   - an entry whose warning no longer holds stays on the list, marked "doesn't hold now" (the coverage entry too: "it goes when the settings reach 100%" is read as its repair going, not its entry); the list keeps the last 5 nights that reached the absolute maximum;
@@ -744,6 +744,8 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 
 ## Changelog of design decisions
 
+Each row is as written on its date: what it calls "not released" may have been released since. [FEATURES.md](FEATURES.md) says which release has each feature.
+
 ### Decisions of this round (2026-12-17)
 
 The owner decided, in one day:
@@ -751,7 +753,7 @@ The owner decided, in one day:
 - **Design E's core** (D-27–D-30): one money pool, a weight per zone, a short night split by weighted water-filling, and a nightly limit calculated from the budget.
 - **Blocks** (D-31, D-32, D-42): the longest continuous watering is the integration's own setting, per block, filled up to the maximum, with a short gap between zones; no controller limit is read.
 - **The join rule** (D-33): a nearly-due zone joins from 80% of its due mark.
-- **Budget versus need** (D-34): a budget below the need is a choice, shown as one; the feature that shows it (F-228) is proposed.
+- **Budget versus need** (D-34): a budget below the need is a choice, shown as one; the feature that shows it (F-228) is decided, not built.
 - **Raining now** (D-35): the flag counts only with rain measured.
 - **Making the money last** (D-36, D-38, D-39): one selection, `budget.spread` = `expected` (default for new installs), `calendar` or `pacing`; a notice when the month's money is gone and a top-up are proposed with it.
 - **Rest nights** (D-37): a setting, default 1, as today.

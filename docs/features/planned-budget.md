@@ -1,18 +1,20 @@
-# Sprink-O-Matic features, not shipped: the budget, the nightly limit and the split
+# Sprink-O-Matic features: the budget, the nightly limit and the split
 
 Part of [the feature list](../FEATURES.md), which has the index of every feature, the status legend and the roadmap.
 
-Statuses, design E and the example zones are explained under [Proposed, decided and parked](../FEATURES.md#proposed-decided-and-parked-not-shipped).
+Statuses, design E and the example zones are explained under [Design E and later](../FEATURES.md#design-e-and-later).
 
-### F-200 Nightly limit, calculated from the budget (decided in part, D-28)
-- **Status:** Built, not released (design E, 2026-12-20).
+<a id="f-200-nightly-limit-calculated-from-the-budget-decided-in-part-d-28"></a>
+
+### F-200 Nightly limit, calculated from the budget
+- **Status:** Shipped 2026.12.3 (design E)
 - **Want:** I want each night held to a fair part of what the month's money still pays, so a dry spell can't spend the month in a few nights. A fixed ceiling of my own is only for contingencies.
 - **Decided (D-28):**
   - The nightly limit is **calculated** by the integration from the budget. It is not a hand-set number.
   - A hand-set ceiling may exist for contingencies, as an optional override. It is **empty by default**. **Revised by D-58:** an absolute maximum per night is mandatory, with a default (below).
-  - A night may go over the even night to catch up, by at most **× 1.2** and at most **+ 20 minutes**, whichever is smaller. Making both numbers settings, with those defaults, is proposed. The owner's example: an even night of 200 minutes gives 220, not 240.
+  - A night may go over the even night to catch up, by at most **× 1.2** and at most **+ 20 minutes**, whichever is smaller. Both numbers are settings, with those defaults. The owner's example: an even night of 200 minutes gives 220, not 240.
 - **Decided (D-28):** the *even night* = the budget left this month ÷ the watering nights left, in minutes; **in litres since D-58**.
-- **Rules (proposed):**
+- **Rules:**
   - At the window's start, tonight's limit is the smallest of:
     - the calculated limit: even + the smaller of (factor − 1) × even and the catch-up minutes (in litres at the weighted mean flow);
     - the absolute maximum per night (D-58): always set; and a zone's own maximum per night, when set.
@@ -20,8 +22,8 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - The limit is fixed for the night once it begins. The night can still end sooner (wind, tank, window).
   - It is a ceiling, not a target. When the zones need less, each gets its need. What is not used stays in the month's money, so the even nights after it grow by itself; no separate carry-over is kept.
   - The money check stays in litres (F-063). A night never spends more than the money left, even where the limit would allow it: on the month's last watering night the even night is everything that is left, and the catch-up room (the smaller of × 1.2 and + 20 minutes) can't be spent.
-  - With care **YOLO** there is no calculated limit, because there are no money limits (F-065). The absolute maximum, the tank and the controller's limits still apply.
-  - With care **No brakes** there is no calculated limit either (D-58, Q-49), but the month's and the 12-month money limits apply, and the absolute maximum, the tank and the controller's limits.
+  - With care **YOLO** there is no calculated limit, because there are no money limits (F-065). The absolute maximum and the tank still apply.
+  - With care **No brakes** there is no calculated limit either (D-58, Q-49), but the month's and the 12-month money limits apply, and the absolute maximum and the tank.
   - The split of a night that needs more than its limit is F-201.
 - **In litres (D-58, Q-48):** the even night, the catch-up room and tonight's limit are litres. Minutes are only a reference, shown beside the litres wherever that makes sense, at the zones' mean flow weighted by the weights.
 - **The absolute maximum (D-58, revises D-28's empty ceiling):**
@@ -42,7 +44,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - The Hargreaves scale reads only the station's measured hours: hours filled from the normals don't count.
   - The window and the tank are not part of the level: they are still enforced live, pass by pass (see F-201).
 
-#### The even night (proposed)
+#### The even night
 - **Budget left this month:** the litres the money still pays this billing month: `allowance_l` of F-060. It already counts the season's ceiling, the 12-month ceiling and the margin, and with F-202 it is one pool for all zones.
 - **In minutes, for reading only (D-58):** those litres ÷ the mean flow of the zones, each flow weighted by its zone's weight. With equal weights this is the plain mean: Lawn 40 and Verge 20 L/min give 30 L/min. The limit itself stays in litres.
 - **Making the month's money last is one selection (decided, D-38, D-39):** `budget.spread`, three options that never stack:
@@ -60,10 +62,10 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
     - A spreads the money over every night. Since a zone rests the night after watering (F-005), each watering is thin, often below the minimum dose, and the turf sits near its driest from the middle of the month on.
     - Hence B by default, with a notification when the month's money is gone (F-230) and a top-up for the month whose mode is chosen when it is given (F-231; dropped since for Force full, F-233, D-56).
 - **The forecast this needs (decided, D-58):**
-  - **Today** the forecast input gives only rain: the hourly forecast's precipitation × its probability, summed over the next 48 h, for the rain hold (F-007). Nothing else from it is used.
-  - **Missing:** the evaporation ahead (a daily ET0, or the inputs for one: highest and lowest temperature, and where the forecast has them humidity, wind and cloud), and rain amounts beyond 48 h. Home Assistant's daily forecast (`weather.get_forecasts` with `type: daily`) usually gives temperature, low temperature, precipitation and its probability for about 7 days; few providers give solar radiation or ET0.
+  - **Before,** the forecast input gave only rain: the hourly forecast's precipitation × its probability, summed over the next 48 h, for the rain hold (F-007).
+  - **What it lacked:** the evaporation ahead (a daily ET0, or the inputs for one: highest and lowest temperature, and where the forecast has them humidity, wind and cloud), and rain amounts beyond 48 h. Home Assistant's daily forecast (`weather.get_forecasts` with `type: daily`) usually gives temperature, low temperature, precipitation and its probability for about 7 days; few providers give solar radiation or ET0.
   - **Decided (D-58):** read the daily forecast once a night, all the days it gives, at most 7; estimate each day's ET0 from its highest and lowest temperature (Hargreaves), scaled by how the station's own ET0 compared with that estimate over the last 30 days; or read an ET0 forecast entity when one is set.
-  - **Without a forecast,** or past its horizon: the month's normals (`budget.et0_normal`, and `budget.rain_normal` when set), as pacing does today. The trace says which days came from the forecast and which from normals.
+  - **Without a forecast,** or past its horizon: the month's normals (`budget.et0_normal`, and `budget.rain_normal` when set), as pacing does. The trace says which days came from the forecast and which from normals.
 - **Even night** = litres left ÷ watering nights left. The table shows minutes at 30 L/min, for reading.
 - **The catch-up bound:** the factor binds below 100 minutes and the 20 minutes above it.
 
@@ -73,9 +75,9 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 | 6,000 L | 200 | 1 | 200 | 240 | 220 | **220**, then the money: at most 200 |
 | 24,000 L | 800 | 4 | 200 | 240 | 220 | **220** |
 
-#### How it fits the budget features that exist (proposed)
+#### How it fits the other budget features
 
-| Feature | Today | With the nightly limit |
+| Feature | Before (2026.12.2) | With the nightly limit |
 |---|---|---|
 | F-060 monthly and yearly budget | The month's ceiling by season, a 12-month ceiling, a margin; the billing month follows the reading day. | Unchanged. The even night reads what is left after all three, and counts nights to the end of the billing month. A new season starts with a new month, so the limit follows it. |
 | F-062 money shares | Each zone owns a share. | Removed (F-202, decided). The last-week rule goes with it. |
@@ -88,8 +90,10 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
 
 - **Tests:** `core/test_limit.py::test_the_even_night_is_the_money_left_over_the_watering_nights_left`, `::test_catch_up_is_the_smaller_of_the_factor_and_the_minutes`, `::test_the_minutes_are_turned_into_litres_at_the_weighted_mean_flow`, `::test_the_watering_nights_left_come_from_the_spread_option`, `::test_expected_is_at_most_what_the_money_pays`, `::test_expected_counts_the_forecast_evaporation_then_the_normals`, `::test_at_least_one_watering_night`, `::test_no_brakes_and_yolo_have_no_calculated_limit`, `::test_a_forced_night_has_no_calculated_limit`, `::test_the_absolute_maximum_default_is_the_max_doses_x_1_2`, `::test_the_absolute_maximum_warns_when_it_makes_no_sense`, `::test_hargreaves_and_its_scale_to_the_station`; `core/test_allot.py::test_tonights_limit_splits_a_short_night`, `::test_the_absolute_maximum_is_always_set_and_caps_the_night`, `::test_reaching_the_absolute_maximum_raises_an_error`, `::test_a_zone_maximum_caps_that_zone_when_set`, `::test_no_brakes_has_no_calculated_limit_but_keeps_the_month`, `::test_yolo_has_no_calculated_limit`, `::test_the_last_night_of_the_month_never_spends_more_than_is_left`; `ha/test_forms.py::test_the_absolute_maximum_is_stored_once_with_its_default`.
 
-### F-201 A weight per zone: weighted water-filling (decided in part, D-27, D-29, D-30)
-- **Status:** Built, not released (design E, 2026-12-20).
+<a id="f-201-a-weight-per-zone-weighted-water-filling-decided-in-part-d-27-d-29-d-30"></a>
+
+### F-201 A weight per zone: weighted water-filling
+- **Status:** Shipped 2026.12.3 (design E)
 - **Want:** I want a short night split by need: the driest zone first, so the zones end about equally dry. A zone I give more weight should end less dry, without the other getting nothing.
 - **Decided (D-27, D-29):**
   - A short night is split by **weighted water-filling** on each zone's dryness in mm.
@@ -97,7 +101,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - Equal weights: the driest zone is watered first until it is level with the next, then both together, so the zones end equally dry.
   - Weighted: the zones end with their remaining dryness in inverse proportion to their weight. With weights 2 and 1, the second ends 2 × as dry as the first.
 - **Rejected (D-29):** a fixed share per zone; strict priority order; the same percentage of need for all; and the earlier reading of design E, minutes divided in proportion to the weights (2 : 1 → two thirds and one third of the minutes), which this replaces.
-- **Rules (proposed):** the exact rules below.
+- **Rules:** the exact rules below.
 - **Settings:** per zone `weight`, any number above 0; default 1 (decided). Its help text links to the manual's [How a short night is split](../manual/short-nights.md).
 - **Name (D-30):** first called *priority*. Renamed *weight* by the owner, because "priority" suggests a strict order, and strict order was rejected (D-29).
 - **Shows in (built):** trace step `allot`: the level, and per zone its weight, litres, minutes, mm, what is left, and what bound it (`need` / `zone_max` / `level`), and whether it joined; a zone's own `part` step when the split mattered to it; a dropped zone's verdict `too_small`.
@@ -108,7 +112,7 @@ Statuses, design E and the example zones are explained under [Proposed, decided 
   - Rounding never leaves a part under its minimum dose: a part rounding took under it gets the minutes back if they fit, else drops out; when that leaves every part under its dose, the thin rule applies (each at least one shortest pass, in whole minutes).
   - The night's order is by weight × dryness, the driest first (Q-52 as proposed).
 
-#### Exact rules (proposed)
+#### Exact rules
 
 Per zone taking part tonight:
 
@@ -121,7 +125,7 @@ Per zone taking part tonight:
 | *n* | need, mm | the dose: *d* clamped to the zone's dose band (F-020) |
 
 - **mm and minutes:** 1 mm on 1 m² is 1 L. A zone given *g* mm gets *g* × *A* litres, which take *g* × *A* ÷ *q* minutes.
-- **Who takes part:** the zones that pass every check of tonight's decision (due, not wet, not paused or skipped, not held by the rain forecast or by "not two nights running"). A zone that joins a night another zone opened takes part too (F-203, proposed). A zone that is not due and doesn't join takes no part. A joining zone is less dry than its due mark, so water-filling reaches it only once the due zones are level with it.
+- **Who takes part:** the zones that pass every check of tonight's decision (due, not wet, not paused or skipped, not held by the rain forecast or by "not two nights running"). A zone that joins a night another zone opened takes part too (F-203). A zone that is not due and doesn't join takes no part. A joining zone is less dry than its due mark, so water-filling reaches it only once the due zones are level with it.
 - **The level:** for a level *L* of 0 or more, a zone gets *g* = *d* − *L* ÷ *w*. It never gets less than 0, more than its need *n*, or more than its own maximum per night (`max_night_l`; the controller's limits are not used, D-60). So a zone ends *L* ÷ *w* dry, unless its need or its own maximum stopped it first.
 - **What there is:** the smallest of tonight's limit in litres (F-200, D-58), the money left in litres (F-063) and the absolute maximum per night; a zone's own maximum per night caps that zone. **As built (writer's default):** the window's run time and the tank's water are not part of it: they are enforced live, pass by pass. The controller's limits are not used (D-60, F-219 dropped).
 - **Finding the level:** the lowest *L* at which the zones' minutes and litres fit everything there is. Minutes and litres only grow as *L* falls, so that level is unique. A bisection, or a walk over the points where a zone starts or reaches its need, finds it.
@@ -183,18 +187,22 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - `test_mean_flow_is_weighted`
 - `test_the_trace_shows_the_level_and_what_bound_each_zone`
 
-### F-202 Remove money shares: one pool (decided, D-27)
+<a id="f-202-remove-money-shares-one-pool-decided-d-27"></a>
+
+### F-202 Remove money shares: one pool
 - **Want:** I want one pot of money for the month, not a split I have to keep in line with the weights.
 - **Rules:**
   - All zones draw from one monthly pool.
   - The weights (F-201) count only when there isn't enough.
-- **Status:** Decided 2026-12-17 (D-27). Built, not released.
+- **Status:** Shipped 2026.12.3 (D-27)
 - **Replaces:** F-062. The last-week rule and the extreme shares go with it. Pacing (F-064), as the `pacing` option of `budget.spread` (D-39), is then based on the pool, and F-067's advice is rewritten for weights (D-58).
 - **No migration (D-59, the owner):** existing installations don't matter. Stored settings with `share` or `share_extreme` are refused like any unknown key.
 - **Tests:** `core/test_budget.py` (the pool; `::test_old_shares_are_refused_like_any_unknown_key`).
 
-### F-203 Join rule (decided, D-33, D-50)
-- **Status:** Built, not released (design E, 2026-12-20).
+<a id="f-203-join-rule-decided-d-33-d-50"></a>
+
+### F-203 Join rule
+- **Status:** Shipped 2026.12.3 (design E)
 - **Want:** I want a zone that is nearly due to be watered on a night another zone waters.
 - **Decided (D-33):** "yes, 80%, configurable", after the numbers were run.
 - **Rules:**
@@ -213,8 +221,10 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Writer's defaults:** a nearly-due zone alone never waters: it joins only a night some zone owes; and when the joiners would push every due zone out of the split, nobody joins and the due zones are split again on their own. Under `budget.spread = pacing` nobody joins: pacing's raised marks would stop a joining zone anyway.
 - **Tests:** `core/test_allot.py::test_a_zone_at_the_join_threshold_joins`, `::test_a_nearly_due_zone_alone_doesnt_water`, `::test_a_heavy_joiner_never_cancels_the_due_zones_night`, `::test_joining_is_off_under_pacing`, `::test_a_zone_under_the_threshold_stays_out`, `::test_join_100_turns_joining_off`, `::test_a_joining_zone_too_small_to_count_drops_out`.
 
-### F-206 Minimum part (decided, D-58)
-- **Status:** Built, not released (design E, 2026-12-20).
+<a id="f-206-minimum-part-decided-d-58"></a>
+
+### F-206 Minimum part
+- **Status:** Shipped 2026.12.3 (design E)
 - **Want:** I want a shortage never sliced so thin that each zone gets a pointless few minutes.
 - **Rules:**
   - When a zone's part is under its minimum dose, then it drops out and its part goes to the others, one zone at a time.
@@ -222,8 +232,10 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - When only one zone is left, then it takes what there is, if at least one minimum pass.
 - **Note:** now written exactly as part of the water-filling rules (F-201, "Minimum part"); the threshold is the minimum dose, unless every part is under it (D-58).
 
-### F-207 Next night after a capped night (decided, D-58)
-- **Status:** Built, not released (design E, 2026-12-20).
+<a id="f-207-next-night-after-a-capped-night-decided-d-58"></a>
+
+### F-207 Next night after a capped night
+- **Status:** Shipped 2026.12.3 (design E)
 - **Want:** I want a zone cut short by the nightly limit allowed to water again the next night.
 - **Rules:**
   - When a zone's last night was cut by the nightly limit (F-200) or a shortage, then the rest nights (F-005) don't hold it back the next night.
@@ -232,17 +244,22 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Why (D-58):** a replay of the decided rules found it helps only in hot months on a tight budget, mostly the slower zone, at about one back-to-back watering a month with one rest night, more with two; no change otherwise. The minimum dose keeps those waterings from being thin.
 - **Tests:** `core/test_allot.py::test_a_zone_cut_short_does_not_rest_the_next_night`, `::test_a_zone_given_its_need_rests`
 
-### F-215 Show the advice (decided, D-58; not built)
+<a id="f-215-show-the-advice-decided-d-58-not-built"></a>
+
+### F-215 Show the advice
 - **Want:** I want to see F-067's suggestion on the dashboard or in a notification.
 - **Decided (D-58):** the advice is rewritten for weights (F-067) and shown as a notice that can be dismissed.
+- **Status:** Merged with F-067, not in 2026.12.3 yet: the repair `uneven_weight`, and a line on the panel's main page.
 
-### F-217 Simulator (decided, D-60; released in 2026.12.1)
+<a id="f-217-simulator-decided-d-60-released-in-2026121"></a>
+
+### F-217 Simulator
 - **Want:** the owner's words: "the simulator, which should work in home assistant and use the same logic as everything else (then everything should be done unit testable, and you shall implement integration/e2e tests as well)".
-- **Status:** Decided (D-60): "for now A, eventually we will review but that's future work". S-1 to S-8 below are accepted as built; reviewing those assumptions is future work. Released in 2026.12.1: the engine in the core (`core/sim.py`, `core/sim_report.py`) and the action in Home Assistant (`simulate.py`, `history.py`); see the manual's [simulator page](../manual/simulator.md).
+- **Status:** Shipped 2026.12.1. **Decided (D-60):** "for now A, eventually we will review but that's future work". S-1 to S-8 below are accepted as built; reviewing those assumptions is future work. The engine in the core (`core/sim.py`, `core/sim_report.py`) and the action in Home Assistant (`simulate.py`, `history.py`); see the manual's [simulator page](../manual/simulator.md).
 - **Rules (built):**
   - **One engine.** A simulated day calls the same core functions as the integration, in Home Assistant's order: the hourly balance at :12, the new day at 00:00:10, the window's start, and every minute at :30 the tank's minute and the night's step. No rule is written twice; what a night's actions change in the state (`state.apply_night`) is one function for both.
   - **Inputs:** station hours (gaps allowed), the weather each minute of a night (wind and gust as read, raining; the night waits on the 10-minute mean of the wind, by the integration's own rule), the forecast rain at each window's start, the sunrise of each night. The settings and tariff are the integration's own.
-  - **Per day:** the dryness of each zone at the day's end and whether it is at or past its due mark; the litres and cost of that night; the night's summary (verdicts, reasons, passes, waits, stop, trace); the day's input gaps (hours missing, ET0 filled from the normal, rain unknown, solar missing). Gaps are shown, never filled quietly, counted by the balance's own rule (`state.missing`): a missing solar value by day fills the hour's ET0 from the month's normal and is counted, with the sun down it is 0 and no gap. **Released in 2026.12.1.**
+  - **Per day:** the dryness of each zone at the day's end and whether it is at or past its due mark; the litres and cost of that night; the night's summary (verdicts, reasons, passes, waits, stop, trace); the day's input gaps (hours missing, ET0 filled from the normal, rain unknown, solar missing). Gaps are shown, never filled quietly, counted by the balance's own rule (`state.missing`): a missing solar value by day fills the hour's ET0 from the month's normal and is counted, with the sun down it is 0 and no gap.
   - **Totals:** litres per zone, cost, days past the due mark per zone.
   - **Long runs:** `traces=False` keeps each night's summary without its trace (a year of traces is several MB).
   - **Report:** totals (litres per zone, cost, days past due, nights watered, nights stopped by reason, each zone's nights by verdict), what the integration really booked in the same days (litres, cost, days watered), the station's gaps with the days that had any, what the run assumed (start, forecast, gust, accounting) and on how many nights its rain or wind was decided inside an hour (`nights_assumed`), and a row per day (with what its night assumed); a night's trace only when asked. Settings changed for the run are named by path. A booking's cost is one rule for the simulator and the ledger (`budget.booking_cost`).
@@ -252,15 +269,17 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Assumptions (accepted as built, D-60; each in one place in `core/sim.py`; a review is future work):**
   - S-1 accounting: a simulated night ends its passes by the clock, no valve, and books them as real so the dryness, memory and money follow as in Live (`Accounting.AS_IF_WATERED`, "as if watered"); `Accounting.DRY_RUN` books as the integration's dry run does, to compare with a recorded dry-run night.
   - S-2 gust: history rarely keeps gusts, and an unknown gust means "windy"; the hour's mean wind is used as both the wind read each minute and the gust.
-  - S-3 raining now (D-35's rule): an hour with rain counts as raining for every minute of it when a raining flag is set, and its total is the rain measured, as a steady rate; the rule then holds the night at `rain_min_mmh` or more and ignores the flag under it, as the integration does. The 15-minute hold after rain is measured (`rain.HOLD_MIN`) is the night's own state, so the replay keeps it; the trailing 15/30/60-minute windows change nothing at hourly resolution, where the rate is the same all hour. Inside an hour the real rule reads the flag and the last minutes' rain, which hours don't keep: each night that met rain in its window, or in the hour before, while water was left to decide is counted (`Day.assumed`, `totals.nights_assumed`, note `rain_in_hour`). **Released in 2026.12.1.**
-  - S-8 wind inside the hour: the hour's mean stands for every minute. With the wind's hourly lowest and highest readings from the recorder, an hour whose range lies on one side of the limit decided as the night would (every 10-minute mean lies in the range); a night with an hour whose range crosses the limit, or isn't kept, while water was left to decide is counted (note `wind_hour_mean`, with the number). **Released in 2026.12.1.**
+  - S-3 raining now (D-35's rule): an hour with rain counts as raining for every minute of it when a raining flag is set, and its total is the rain measured, as a steady rate; the rule then holds the night at `rain_min_mmh` or more and ignores the flag under it, as the integration does. The 15-minute hold after rain is measured (`rain.HOLD_MIN`) is the night's own state, so the replay keeps it; the trailing 15/30/60-minute windows change nothing at hourly resolution, where the rate is the same all hour. Inside an hour the real rule reads the flag and the last minutes' rain, which hours don't keep: each night that met rain in its window, or in the hour before, while water was left to decide is counted (`Day.assumed`, `totals.nights_assumed`, note `rain_in_hour`).
+  - S-8 wind inside the hour: the hour's mean stands for every minute. With the wind's hourly lowest and highest readings from the recorder, an hour whose range lies on one side of the limit decided as the night would (every 10-minute mean lies in the range); a night with an hour whose range crosses the limit, or isn't kept, while water was left to decide is counted (note `wind_hour_mean`, with the number).
   - S-4 forecast: Home Assistant keeps no past forecasts; a replay has none unless it asks for a perfect one (the rain that fell, through the integration's own 48-hour rule).
   - S-5 start: a new install on the first day, in Dry run; the balance spins up over the 30 days before. A run can also start from a given state.
   - S-6 the clock, as above.
   - S-7 "past the due mark" is read at each day's end.
 - **Tests:** `core/test_sim.py` (water and money conserved, the run maximum and the window never exceeded, always ends, gaps per day, a skipped and a repeated hour, the year's turn, a year in about a second); `core/test_sim_report.py` (totals, the ledger beside the run, notes and gaps, overrides, a JSON round trip); `ha/test_simulate.py` (the action, the websocket, the sensor, the store, errors, the deadline and unload stops, admins only, nothing live touched); `core/test_state.py::test_a_nights_actions_change_the_state_the_same_way_everywhere`; `ha/test_golden.py`: the same night through Home Assistant and through the simulator gives the same passes, verdicts, waits, decision inputs, ledger and state (four nights across the billing month's turn with a tank that refills; calm; wind from 02:00; showers, with one just before the window; rain in the forecast; a tank that runs short; two nights in a row). Not covered there, since the simulator has no input for them: controller faults and outages, a valve opened by someone else, pause and wait entities, the raining-now flag, soil probes, a stale station, restarts, mode changes and "End tonight".
 
-### F-218 Other dose policies (parked)
+<a id="f-218-other-dose-policies-parked"></a>
+
+### F-218 Other dose policies
 - **Want:** I want other ways to size waterings than "follow the deficit".
 - **Rules (ideas):**
   - A fixed-minutes policy per zone.
@@ -269,12 +288,15 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - A loss per watering for small doses.
 - **Status:** Parked; largely superseded by design E.
 
-### F-228 Budget versus need: what the budget covers, and what a full or a good budget would cost (decided, D-34, D-60)
+<a id="f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost-decided-d-34-d-60"></a>
+
+### F-228 Budget versus need: what the budget covers, and what a full or a good budget would cost
 - **Want:** the owner's words: "The 'water will be insufficient' is by design, and should be visible in the integration as a thing. The it should run the numbers like once a day for how a perfect budget would be, and how a 80% good would be."
 - **Status:** Decided 2026-12-17 in part (D-34): the want is the owner's (a shortfall is a chosen trade-off, not a fault, shown as a fact, with the full and the 80% budgets worked out). The rest decided 2026-12-20, one question at a time (D-60, Q-69–Q-75). Not built.
-- **What exists today (2026.12.0):**
+- **What exists today:**
   - Money left and spent: `sensor.sprink_o_matic_month_cost`, `_year_cost`, `_budget_left` (F-060).
-  - Pacing says when it spaces waterings out (`why.spaced_out`, F-064), and a zone with no money left says `why.no_budget` (F-063).
+  - The nightly limit and what set it (F-200); under `pacing`, `why.spaced_out` (F-064); and a zone with no money left says `why.no_budget` (F-063).
+  - The settings coverage check (D-61, F-227; not in 2026.12.3 yet) says when the window or the tank can't deliver an average day of the hottest month.
   - Nothing says how much of the need the budget covers, or what meeting it would cost.
 
 #### Two parts
@@ -354,9 +376,11 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - `ha/test_integration.py::test_the_statement_goes_to_the_logbook_once_a_month`
 - **Owner's decisions:** D-34, D-60 (Q-69–Q-75).
 
-### F-230 Notification when the month's budget is gone (decided, D-38, D-46, D-60; built, not released)
+<a id="f-230-notification-when-the-months-budget-is-gone-decided-d-38-d-46-d-60-built-not-released"></a>
+
+### F-230 Notification when the month's budget is gone
 - **Want:** the owner's words: "B default, with a notification when budget is gone and a override function for it for the month." Decided as a want (D-38).
-- **Status:** Built 2026-12-20, not released: `core/gone.py`, checked at each window's start (`state._begin`), announced by `runtime.update`.
+- **Status:** Shipped 2026.12.3 (D-38, D-46, D-60); as a repair too (D-62) merged, not in 2026.12.3 yet. `core/gone.py`, checked at each window's start (`state._begin`), announced by `runtime.update`.
 - **Guard (D-60, Q-81):** no automatic guard against spending the month's money early; this notification and Force full are the answer.
 - **Unlike F-228's coverage statement, this is a notification:** the event `budget_gone` on the bus (F-212, D-51), which the shipped blueprint (in its defaults) or the user's own automation sends. It is not an alert sensor, and not one of the three things the built-in safety message says (D-52).
 - **When it fires (decided, D-60, Q-83: "allow twice a month"):**
@@ -375,7 +399,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - **Its button (D-56):** the event's `url` is the panel's Force full page, `/sprink-o-matic?page=force` (the panel opens that page when asked so), for the blueprint's notification action. The top-up view it opened before (D-46) is dropped with the top-up.
 - **Settings:** `budget.notify_gone` on (in the Budget form).
 - **Shows in:** the event `budget_gone` (`spent`, `cap`, `days_left`, `sent`, `zones`, `url`, `text`); summary attribute `budget_gone_at`; message `notify.budget_gone`; the logbook.
-- **A repair too (D-62), built, not released:** while a window's start finds the month's money gone, a repair "this month's money is gone" stands, and a line on the panel's main page, whatever `budget.notify_gone` says; it goes when a window's start finds money again or the billing month turns. Dismissing it moves it to the panel's dismissed list, for good; the notices themselves stay governed by `budget.notify_gone`. Test: `ha/test_warnings.py::test_the_money_gone_stands_as_a_repair_while_it_is`.
+- **A repair too (D-62), not in 2026.12.3 yet:** while a window's start finds the month's money gone, a repair "this month's money is gone" stands, and a line on the panel's main page, whatever `budget.notify_gone` says; it goes when a window's start finds money again or the billing month turns. Dismissing it moves it to the panel's dismissed list, for good; the notices themselves stay governed by `budget.notify_gone`. Test: `ha/test_warnings.py::test_the_money_gone_stands_as_a_repair_while_it_is`.
 - **Tests (built):**
   - `core/test_budget.py::test_gone_when_the_money_left_cannot_pay_the_cheapest_proper_watering`
   - `::test_gone_counts_only_zones_not_paused`
@@ -388,7 +412,9 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
   - `ha/test_budget_gone.py::test_budget_gone_goes_on_the_bus_with_force_fulls_page` (the logbook too), `::test_no_budget_gone_with_the_setting_off`
   - `frontend/test/panel.spec.ts`: "opened at ?page=force (a budget-gone notice's button), the panel shows the force choices"
 
-### F-234 Summary notification of what happened (decided, D-60; not built)
+<a id="f-234-summary-notification-of-what-happened-decided-d-60-not-built"></a>
+
+### F-234 Summary notification of what happened
 - **Want:** the owner's words: "a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable".
 - **Status:** Decided 2026-12-20 (D-60), with F-228's Q-75. Not built.
 - **Rules:**
@@ -399,7 +425,9 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 - **Settings (proposed names):** `notify.summary` (`off` / `month_end` / `mid_and_month_end`, default `month_end`).
 - **Shows in (proposed):** the event `summary` in `sprink_o_matic_event`, with its `text` in Home Assistant's language; the blueprint's defaults.
 
-### F-231 Top-up for the month (dropped, folded into Force full, F-233, D-56)
+<a id="f-231-top-up-for-the-month-dropped-folded-into-force-full-f-233-d-56"></a>
+
+### F-231 Top-up for the month
 - **Dropped 2026-12-18 by the owner** (D-56): Force full (F-233) replaces the top-up. Where the top-up gave money for normal nights, Force full waters what the zones are short, past the budget, and its optional amount ("water this much instead") covers watering more than the reckoning says. Nothing of the top-up was built.
 - **What stays from it:**
   - **Extra (D-49):** what forced waterings cost past the month's money is extra, kept apart, never against the month's limit or the 12-month ceiling. Built with F-233: `sensor.sprink_o_matic_extra_cost` (this billing month; its litres and the last 12 months in the attributes). The month's money pays first; extra is priced on top, so it pays the higher tariff steps.
