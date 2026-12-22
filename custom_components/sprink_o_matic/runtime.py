@@ -44,8 +44,10 @@ from .core import dryness as dryness_mod
 from .core import events as events_mod
 from .core import force as force_mod
 from .core import guard as guard_mod
+from .core import meter as meter_mod
 from .core import night as night_mod
 from .core import state as S
+from .core import tank as tank_mod
 from .core import warn as warn_mod
 from .core.messages import Message
 from .core.model import Mode, Settings, Site, Spread, block_max_pending, block_max_to_store
@@ -88,6 +90,8 @@ class Runtime:
         self.inputs = Inputs(hass, self.settings, self.entities)
         self.probes = probes_mod.ProbeReader(hass, self.entities)          # soil probes (F-221)
         self.dryness: dict[str, dryness_mod.Dryness] = {}                  # each zone's, for its sensor
+        self._meters: meter_mod.Meters = {}     # the water meters' counters as last read (F-214); see _keep_meters
+        self._spans: meter_mod.Spans = {}       # the valves' runs under way, or not booked yet, as they saw them
         self._alert: Message | None = None      # the alert last announced (D-51)
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
         self.force_plans: dict[str, S.Plan] = {}   # F-233: what each force button would water, by its key
@@ -109,7 +113,7 @@ class Runtime:
         if saved:
             self.state = codec.load(S.State, saved, strict=False)
         else:
-            fresh = S.new(self.settings, now, fill_sensor=bool(self.entities.get("tank_fill")))
+            fresh = S.new(self.settings, now, fill_sensor=bool(meter_mod.fill_inputs(self.settings, self.entities)))
             self.state = S.new_day(fresh, self.settings, now.date())
         self.state = S.without_removed_zones(self.state, self.settings)     # removed or renamed since
         self.state = dataclasses.replace(self.state, ours=guard_mod.loaded(self.state.ours, dt_util.utcnow()))
@@ -126,6 +130,12 @@ class Runtime:
                 if (st := self.hass.states.get(e)) is not None:
                     self.probes.sample(st, st.last_reported or now)
             self._unsub.append(async_track_state_change_event(self.hass, self.probes.all, self._probe_changed))
+        self.state = S.without_unused_meters(self.state, self.settings, self.entities)
+        self._meters = meter_mod.resumed(self.state.meters)
+        self._read_meters()
+        self.state = dataclasses.replace(self.state, meters=self._meters)
+        if ids := [e for pair in meter_mod.entities_of(self.entities).values() for e in pair if e]:
+            self._unsub.append(async_track_state_change_event(self.hass, ids, self._read_meters))
         await self.async_hourly()
         await self.async_refresh_plan()
         await self.async_refresh_force()
@@ -178,6 +188,8 @@ class Runtime:
         if self._on_started:
             self._on_started()
             self._on_started = None
+        self._read_meters()
+        self.state = dataclasses.replace(self.state, meters=self._meters)
         for issue_id in self._issues:                   # raised again at the next start; the dismissed are kept (D-62)
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
         self._issues.clear()
@@ -388,8 +400,9 @@ class Runtime:
 
     def holding(self) -> list[warn_mod.Warn]:
         """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
-        the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61) and the
-        zones' split (F-067). Never changes a setting itself."""
+        the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), a
+        zone's flow that changed or meter that went silent (D-63) and the zones' split (F-067).
+        Never changes a setting itself."""
         out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
         window_min = self.shown_window().minutes or None
@@ -410,6 +423,11 @@ class Runtime:
             out.append(warn_mod.Warn("budget_gone", {"spent": f"{g.now_spent:.2f}", "cap": f"{g.now_cap:.2f}"}))
         if (c := sun.coverage(self.hass, self.settings)) is not None and c.causes:
             out.append(coverage_mod.warn(c))
+        out += water.warnings(self.settings, self.state.learned, {
+            z.key for z in self.settings.zones if meter_mod.covers(self.state.meters, z.key)})
+        if "supply_flow" in meter_mod.fill_inputs(self.settings, self.entities) \
+                and self.state.tank.refused >= tank_mod.REFUSED_MAX:
+            out.append(warn_mod.Warn("refill_small", {"nights": f"{self.state.tank.refused}"}))
         return out + uneven.advice(self.settings, self.state.nights)
 
     def _own_issues(self) -> dict[str, warn_mod.Warn]:
@@ -494,6 +512,7 @@ class Runtime:
     # ---- timers -------------------------------------------------------------------------------
 
     async def _hourly(self, _now: dt.datetime) -> None:
+        self._keep_meters()
         self.check_repairs()
         try:
             await self.async_hourly()
@@ -572,7 +591,9 @@ class Runtime:
         self._announce(self._alert_events())            # an alert from an input, not from the state (D-51)
         self._guard()
         self._follow_dryness()
-        state = S.tank_minute(self.state, self.settings, now, **self.inputs.tank(now))
+        self._read_meters()
+        running = bool(self._spans) or any(self.inputs.on("valve", z.key) for z in self.settings.zones)
+        state = S.tank_minute(self.state, self.settings, now, **self.inputs.tank(now), running=running)
         if self._beginning is None and (due := S.night_due(state, self.settings, now, self.tz, self.sun)):
             self.update(state)                          # a start missed (a restart inside the window): late
             self._start_night(due, now)
@@ -620,7 +641,10 @@ class Runtime:
 
     @callback
     def _new_day(self, now: dt.datetime) -> None:
+        self._read_meters()
+        self._keep_meters()
         self.update(S.new_day(self.state, self.settings, now.astimezone(self.tz).date()), now=True)
+        self._meters = self.state.meters               # the billing month may have turned
         self.check_repairs()                           # 'extreme' turned on or off today (F-066)
 
     def _arm_window(self, now: dt.datetime, state: S.State | None = None) -> None:
@@ -830,9 +854,17 @@ class Runtime:
     def _valve_changed(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data["old_state"], event.data["new_state"]
         self._guard()                                   # a valve of ours seen closed, or opening late
-        if old is None or new is None or old.state != STATE_ON or new.state == STATE_ON:
-            return
         zone = next(k for k, z in self.entities["zones"].items() if z.get("valve") == event.data["entity_id"])
+        if new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON):
+            self._read_meters()
+            self._spans = meter_mod.opened(self._spans, zone, new.last_changed, self._meters)
+        if old is None or old.state != STATE_ON or new is not None and new.state == STATE_ON:
+            return
+        opened = old.last_changed
+        if new is None:                                 # its entity is gone: nothing says when the run ended
+            self._spans.pop((zone, opened), None)
+            return
+        self._spans = meter_mod.closed(self._spans, zone, opened)
         elapsed = (new.last_changed - old.last_changed).total_seconds() / 60
         end = new.last_changed.astimezone(self.tz)
         w = self.state.night.watering            # Live: our own pass, still the night's at its valve's report
@@ -840,12 +872,32 @@ class Runtime:
 
         @callback
         def book(_now=None) -> None:
+            self._read_meters()
+            span = self._spans.pop((zone, opened), None)
             minutes = night_mod.run_minutes(self.inputs.number("last_run_minutes", zone), elapsed)
-            if minutes > 0:
-                night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
-                self.update(S.book(self.state, self.settings, zone, end, minutes, source, night=night), now=True)
+            if minutes <= 0:
+                return
+            by = meter_mod.measures(self.settings, self._meters, zone)
+            measured = None if by is None else meter_mod.used(span, self._meters, by)
+            night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
+            self._keep_meters()
+            self.update(S.book(self.state, self.settings, zone, end, minutes, source, night=night,
+                               measured=measured), now=True)
+            if measured is not None:                    # its flow changed, or its meter is silent (D-63)
+                self.check_repairs()
 
         async_call_later(self.hass, LAST_RUN_WAIT_S, book)
+
+    @callback
+    def _read_meters(self, _event: Event | None = None) -> None:
+        """The water meters as they read now (F-214): as each reports, every minute, and as a valve moves."""
+        self._meters = meter_mod.read_all(self._meters, dt_util.utcnow(), self.inputs.meters())
+
+    def _keep_meters(self) -> None:
+        """The counters into the state: hourly and at each booking, day and stop. They move whenever the house
+        draws water, and the state is written whole each time it changes."""
+        if self._meters != self.state.meters:
+            self.update(dataclasses.replace(self.state, meters=self._meters))
 
     # ---- what the entities show -------------------------------------------------------------------
 

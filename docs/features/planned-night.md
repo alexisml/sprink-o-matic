@@ -132,11 +132,57 @@ Statuses, design E and the example zones are explained under [Design E and later
 - **Rules:**
   - When an outside run is booked during a night, then that zone's owed litres drop by its litres.
 
-### F-214 Meters (decided, B5)
-- **Want:** I want real litres instead of estimates.
-- **Rules:**
-  - Wire F-073 and a zone or supply meter into the HA layer.
-  - Measured flows replace the estimates, and the "estimated" flags go away.
+### F-214 Meters
+- **Want:** I want real litres instead of estimates, from whatever meter I have, and I don't want one odd reading, or a meter that stops, to spoil the watering.
+- **Decided (D-63).** Rules:
+  - **The meter.** When a meter is set, then it is a running total (litres or m³), a flow (L/min), or both; a flow is added up over the run.
+  - **A run's use.**
+    - When a zone has its own meter, then a run used what that meter counted while its valve was open.
+    - When it hasn't, and there is a supply meter, then the run used the supply meter's difference over it.
+  - **The normal rate.** When a run is measured, then it is kept as L/min, the zone's last 20; their median is the zone's flow, and the "estimated" flags go away.
+  - **An outlier.**
+    - When a zone has at least 5 measured runs and a new one is more than about 3 scaled MAD from the median, then the zone is credited its normal rate × the run's minutes, and the learned rate skips the run.
+    - The difference is ignored and not shown. The money always counts what the meter measured.
+    - When 3 of a zone's last 5 measured runs are outliers, then a dismissable repair says the zone's flow changed, and learning restarts.
+  - **A silent meter.**
+    - When a meter is unavailable, or doesn't move while its zone runs, then the run counts the learned rate × its minutes, marked estimated.
+    - When that happens 3 runs in a row, then a dismissable repair says the zone's meter isn't reporting.
+    - A meter never stops a watering.
+  - **A wrong meter** (the bound of 1.5 times is the owner's, 2026-12-22). Minutes are litres over the flow, so a flow read too low waters too long.
+    - When a zone's learned flow is under its estimate / `meter_factor`, then that much is used instead, in the watering's minutes and in what a run is credited, and it is marked estimated. So no reading makes a zone run more than `meter_factor` times the minutes its estimate gives.
+    - When a zone has a meter and no estimate, then it isn't watered by itself, in Live or in a Dry run (the owner's, 2026-12-22): the estimate is what the water is worked out from without a meter, and the only check on one. A dismissable repair asks for it, and the forms require it beside a meter. Runs started from elsewhere are still measured and counted.
+    - When the learned flow is more than `meter_factor` times under or over the estimate, then a dismissable repair says the two disagree.
+    - When a run's flow is over `tank.pump_max_lpm` (or `meter_factor` × the estimate, when that is more), then the run counts as a silent one, and its litres are not billed.
+    - When a run's flow is under the estimate / `meter_factor`, then the money counts what the zone was credited, not the meter's figure (the owner's, 2026-12-22): the one exception to "the money always counts what the meter measured", and only while the meter is under the bound.
+    - When a total rises by more than 500 L/min since it last moved, and 100 L more, or a flow says more than that, then the reading is refused: nothing is counted, and a run it fell in isn't measured by that sensor. When the total comes back in line with what it was, then it goes on from there and nothing was missed.
+  - **The house's month.** When there is a supply meter, then the house's use is the meter less irrigation (a forced night's extra too), and never less than `budget.expected_house_m3`.
+  - **A tank.** When the meter before a tank has a flow, then it tells the refills and when the tank is full (F-073, F-227).
+- **Rejected (D-63):** totals only or flows only; only zone meters counting; the plain difference with no outlier test; a check on flow samples inside the run; showing an outlier's extra as other use; warning on the first silent run; skipping a zone whose meter is silent. For a wrong meter: no bound, as one that reads low could overwater for hours (the owner); a warning alone, which leaves the watering running for hours until someone reads it; refusing a low reading as if the meter were silent, which would hide a meter that measures a real change, like a blocked sprinkler; bounding a high reading too, as it only shortens a watering; for a zone without an estimate, watering it under a ceiling of time, fixed at 2 hours, or a maximum of minutes given per zone, required or optional (the owner; why in D-63). For the money: always billing the meter's figure, which lets a meter that reads low leave the budget nearly untouched (the owner).
+- **Status:** Merged, not in 2026.12.3 yet (decided 2026-12-21, D-63), with the writer's defaults below.
+- **Writer's defaults, each open to the owner:**
+  - **Picking the meters:** entities in the inputs form, like every other sensor: `supply_total` and `supply_flow` for the supply, `meter_total` and `meter_flow` per zone. The old flags (`zones.*.meter`, `tank.flow_samples`), which never worked, are gone; stored ones are dropped when read.
+  - **An estimate beside a meter** is used until the zone's first measured run. Before, it was refused, and a metered zone had no flow, so it never watered and could never learn one.
+  - **`supply_meter`** now says only where the supply's meter is (before the tank or after its pump). It is needed only with a tank; the forms refuse a tank and a supply meter without it.
+  - **A total before a flow:** with both, the total measures the run, and the flow stands in when the total gave nothing.
+  - **What a run is measured between:** its valve opening and 5 seconds after it closed (or the next valve opening). A meter that reports rarely blurs a run's edges: one that reports every few seconds is best.
+  - **A run under 5 minutes** is counted, but neither learned from nor held against the meter. Under 1 L/min over a run, or a tenth of the estimate when that is less (a drip zone), the meter "doesn't move".
+  - **The least spread** taken as normal is 10% of the median, so runs nearly alike don't make every small change an outlier.
+  - **500 L/min** as the most any pipe delivers (30 m³/h), far over a garden's or a house's supply, and 100 L more at once: reports a slow network delivers together.
+  - **Learning restarts** from the three odd runs themselves; the bound holds for them too. The repair stands until the zone has 20 measured runs again.
+  - **A total that falls:** under 90% of the last reading it is a reset, and counts from zero. A smaller dip is noise. Back at its old figure within 10 minutes, it was a glitch, and nothing is counted twice. Later than that, or after a jump of over 1000 L in one reading, it still goes on from its old figure when what came in since fits a pipe.
+  - **Not measured, and no fault of the meter:** two zones open at once on the supply's meter, and a run Home Assistant restarted in. They count the flow × the minutes, estimated.
+  - **No age limit:** a total that stands still is what a meter does while no water runs. Silence shows on the next run.
+  - **A meter before a tank** sees the refills, not the runs, so a zone's flow is learned from the refill after a cycle only it watered in (F-073). Nothing is learned from a cycle when a level sensor counts the tank, or a valve was open as the refill ended.
+  - **Small refills before a tank:** while those since the tank was last full add up to under half of what was booked out, each is taken for the house's own use: it neither fills the tank nor teaches, and its litres are taken back. After 3 nights in a row of them a repair says that the tank may not be filling, and from the next night on every refill fills it until one brings enough again. A wrong estimate, or a `house_lph` too high, can still hold the watering: with the count at the reserve nothing runs, so nothing refills, and it stays held until someone acts (the owner's, 2026-12-22; F-073). The repair says how to get out.
+  - **The tank** is drawn down by the litres the meter counted, or those the zone was credited when that is more, so a low meter doesn't make it look full.
+  - **The month a meter is added** keeps the expected house use: the meter didn't see its start.
+  - **What a watering costs** (a plan, a booking, a forced night's extra) is priced on top of the expected house use; the month's spending on top of the larger of that and what the meter gives the house so far.
+  - **The counters are stored** every hour, after a run and at the new day, not every minute.
+  - **The simulator** uses the flows learned and the same rules, and replays no meter: it has no readings of the nights it makes up.
+- **Settings:** `supply_meter` none (`mains` or `pump`); `meter_factor` 1.5; `tank.pump_max_lpm` 80; inputs `supply_total`, `supply_flow`, and per zone `meter_total`, `meter_flow`
+- **Shows in:** `sensor.sprink_o_matic_zone_water_<zone>` attributes `flow_lpm`, `flow_from`; the panel's zones; trace `flow`; repairs `flow_changed`, `meter_silent`, `meter_off`, `estimate_missing`, `refill_small`
+- **How (built):** `core/meter.py` (a counter fed by a total or a flow, and a run's use between two readings), `core/water.py` (the normal rate, the bounds, the outliers, the warnings), `core/budget.py` `house_m3`.
+- **Tests:** `core/test_meter.py`, `core/test_water.py`, `core/test_budget.py`, `core/test_tank.py`; `core/test_meter_nights.py` (wrong meters over whole nights); `ha/test_meters.py` end to end; `ha/test_forms.py::test_a_supply_meter_with_a_tank_needs_its_place`.
 
 <a id="f-219-daily-limits-in-the-dry-run-and-the-plan-dropped-d-60"></a>
 

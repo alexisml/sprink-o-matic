@@ -13,7 +13,7 @@ from sprink_o_matic.core.planner import Tonight, Why, ZoneMemory
 from sprink_o_matic.core.water import Flow, Source
 
 NIGHT = dt.date(2026, 12, 10)
-FLOWS = {"lawn": Flow(25, Source.ZONE_METER), "verge": Flow(25, Source.ZONE_METER)}
+FLOWS = {"lawn": Flow(25, Source.METER), "verge": Flow(25, Source.METER)}
 UTC = dt.UTC
 FORCE = F.Force(F.Kind.FORCE)
 FULL = F.Force(F.Kind.FULL)

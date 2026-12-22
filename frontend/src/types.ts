@@ -1,7 +1,7 @@
-// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 3). Every sentence
+// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 5). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 4;
+export const PANEL_VERSION = 5;
 
 export interface Call {
   domain: string;
@@ -101,6 +101,7 @@ export interface Zone {
   valve_open: boolean;
   watering: {until: string; dry_run: boolean} | null;
   last_watering: {at: string; minutes: number; litres: number | null; estimated: boolean} | null;
+  flow: {lpm: number; estimated: boolean; says: string} | null;     // null: no flow known
   tonight: {why: string; says: string; start: string | null; end: string | null; minutes: number; litres: number;
             owed_l: number | null} | null;
   probes: Probes | null;

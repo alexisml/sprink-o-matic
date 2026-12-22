@@ -12,7 +12,7 @@ from sprink_o_matic.core.water import Flow, Source
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "sprink_o_matic"
 ES = json.loads((PACKAGE / "messages" / "es.json").read_text())
-FLOWS = {"lawn": Flow(25, Source.ZONE_METER), "verge": Flow(25, Source.ZONE_METER)}
+FLOWS = {"lawn": Flow(25, Source.METER), "verge": Flow(25, Source.METER)}
 
 
 def test_money_and_mm():

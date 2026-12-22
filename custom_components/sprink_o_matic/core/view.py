@@ -14,7 +14,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import budget, codec, messages, report, tank
+from . import budget, codec, messages, report, tank, water
 from . import force as force_mod
 from . import gone as gone_mod
 from . import state as S
@@ -25,7 +25,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Phase, Watering, mode_ends
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 4           # the shape below; the page checks it
+PANEL_VERSION = 5           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -231,6 +231,7 @@ def _zone(settings: Settings, state: S.State, now: dt.datetime, read: Read, z) -
     paused, skipped = z.key in state.paused, z.key in state.skip
     w, ours = _watering(state), state.ours.get(z.key)
     last = next((r for r in reversed(state.runs) if r.zone == z.key and r.real), None)
+    flow = water.flow(settings, z, state.learned)
 
     def toggle(kind: str, entity: str, on: bool, undo: str) -> dict:
         return _on_entity(read, f"{entity}.{z.key}", kind, Message(f"panel.{undo if on else kind}"), "switch",
@@ -246,6 +247,8 @@ def _zone(settings: Settings, state: S.State, now: dt.datetime, read: Read, z) -
                                        "minutes": round(last.minutes),
                                        "litres": None if last.litres is None else round(last.litres),
                                        "estimated": last.estimated},
+            "flow": flow and {"lpm": round(flow.lpm, 1), "estimated": flow.estimated,       # measured, or not (F-214)
+                              "says": Message(f"panel.flow.{flow.source}", {"lpm": f"{flow.lpm:.3g}"})},
             "probes": _probes(settings, state, read, z.key),
             "skip": toggle("skip", "zone_skip_tonight", skipped, "unskip"),
             "pause": toggle("pause", "zone_paused", paused, "resume")}

@@ -7,8 +7,6 @@ from sprink_o_matic.core import budget, tariff
 from sprink_o_matic.core.budget import ClosedMonth, ExtremeState, MonthUse
 from sprink_o_matic.core.model import Care, Extreme
 
-from tests.conftest import with_supply_meter
-
 D = dt.date
 
 
@@ -89,12 +87,35 @@ def test_yolo_lifts_every_money_limit(settings):
     assert m.yolo and math.isinf(m.allowance_l)
 
 
-def test_mains_meter_plans_against_at_least_the_usual_house(settings):
-    s = with_supply_meter(settings)
-    m = budget.money(s, D(2026, 12, 3), MonthUse({"lawn": 1000}, metered_total_m3=3.0), [], care=Care.NORMAL)
-    assert not m.estimated
-    assert m.house_m3 == 10                      # 2 m3 seen so far, planned as 10
-    assert m.spent == tariff.extra(3, 1, s.tariff)
+@pytest.mark.parametrize(("metered", "house"), [(3.0, 10), (15.0, 14.0)])
+def test_the_supply_meters_house_is_never_under_the_usual_one(settings, metered, house):
+    """Early in the month the meter saw only part of it (D-63): the house is what the meter saw less the
+    irrigation, or the usual month if that is more; what was spent and what is left price it the same."""
+    m = budget.money(settings, D(2026, 12, 3), MonthUse({"lawn": 1000}, metered_total_m3=metered), [],
+                     care=Care.NORMAL)
+    assert not m.estimated and m.house_m3 == house
+    assert m.spent == tariff.extra(house + 1, 1, settings.tariff)
+
+
+def test_a_forced_nights_extra_is_not_the_houses_water(settings):
+    """The meter saw the extra (D-49) too: 37 = 12 the house + 10 the month's irrigation + 15 extra."""
+    r = budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 100, 25_000, "auto", metered_l=25_000, extra_l=15_000)
+    use = budget.month_use([r], D(2026, 12, 1), D(2027, 1, 1), 37.0)
+    assert use.irrigation_l == {"lawn": 10_000} and budget.house_m3(use, settings.budget) == 12
+    m = budget.money(settings, D(2026, 12, 20), use, [], care=Care.NORMAL)
+    assert (m.house_m3, m.spent) == (12, tariff.extra(22, 10, settings.tariff))
+
+
+def test_the_money_counts_what_the_meter_measured():
+    """An outlier (D-63): the zone was credited 250 L, the meter counted 400."""
+    r = budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 10, 250, "auto", metered_l=400)
+    assert r.billed_l == 400 and dataclasses.replace(r, metered_l=None).billed_l == 250
+    assert budget.month_use([r], D(2026, 12, 1), D(2027, 1, 1)).irrigation_l == {"lawn": 400}
+
+
+def test_a_measured_runs_cost_is_the_measured_waters(settings):
+    r = budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 10, 5000, "auto", metered_l=8000)
+    assert budget.booking_cost([], r, settings) == tariff.added(10, 0, 8000, settings.tariff) > 0
 
 
 # ---- backing off ----------------------------------------------------------------------------
@@ -201,11 +222,10 @@ def test_month_use_counts_only_real_runs_in_the_month():
 
 
 def test_estimated_litres_flag_the_month(settings):
-    s = with_supply_meter(settings)
     runs = [budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 10, 250, "auto", estimated=True)]
     use = budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1), metered_total_m3=3.0)
     assert use.estimated
-    assert budget.money(s, D(2026, 12, 6), use, [], care=Care.NORMAL).estimated
+    assert budget.money(settings, D(2026, 12, 6), use, [], care=Care.NORMAL).estimated
 
 
 def test_dry_run_runs_never_count(settings):

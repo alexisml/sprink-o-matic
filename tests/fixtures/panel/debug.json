@@ -664,6 +664,7 @@
     "last_watered": "2026-01-10"
    }
   },
+  "meters": {},
   "mode": "dry_run",
   "month_start": "2026-01-01",
   "night": {
@@ -1185,6 +1186,8 @@
   ],
   "tank": {
    "calculated": false,
+   "cut": false,
+   "cycle": null,
    "cycle_booked_l": 0.0,
    "cycle_inflow_l": 0.0,
    "cycle_minutes": {},
@@ -1197,7 +1200,10 @@
    "level_frozen": false,
    "level_moved_at": null,
    "level_seen": null,
+   "overdue": false,
    "ran_min": 0.0,
+   "refused": 0,
+   "refused_tonight": false,
    "source": "rate",
    "watch": {
     "active": false,
@@ -1774,5 +1780,5 @@
    }
   }
  },
- "version": 4
+ "version": 5
 }

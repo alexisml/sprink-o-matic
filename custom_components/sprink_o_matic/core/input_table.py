@@ -73,6 +73,10 @@ GLOBAL: tuple[Input, ...] = (
     # fill flow in L/min. Silent for 6 hours, the next way counts (the flow, then the fixed rate)
     Input("tank_level", ("sensor",), max_age_min=360, fallback="tank_calculated", live="volume"),
     Input("tank_fill", ("sensor",), max_age_min=360, fallback="tank_fixed_rate", live="flow"),
+    # the supply's water meter (F-214): a running total, a flow, or both. No age limit: a meter with no water
+    # through it may say nothing for days; one that doesn't move while a zone runs is found by the run
+    Input("supply_total", ("sensor",), fallback="house_and_zones_estimated", live="volume"),
+    Input("supply_flow", ("sensor",), fallback="house_and_zones_estimated", live="flow"),
     Input("pause_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
     Input("wait_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
 )
@@ -80,6 +84,9 @@ GLOBAL: tuple[Input, ...] = (
 ZONE: tuple[Input, ...] = (
     Input("valve", ("switch",), Kind.STATE, required=True),
     Input("last_run_minutes", ("sensor",), fallback="own_count"),
+    # the zone's own water meter (F-214), as the supply's
+    Input("meter_total", ("sensor",), fallback="supply_meter_or_estimate", live="volume"),
+    Input("meter_flow", ("sensor",), fallback="supply_meter_or_estimate", live="flow"),
     # Live: the controller's run time for this zone; set to each pass's minutes before it opens (F-210)
     Input("run_time", ("number",), Kind.STATE, fallback="closed_at_the_end"),
     Input("soil", ("sensor",), max_age_min=180, fallback="soil_check_passes"),

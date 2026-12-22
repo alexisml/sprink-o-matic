@@ -27,7 +27,7 @@ EN: dict[str, str] = {
     "why.rain_forecast": "rain expected",
     "why.no_budget": "the budget doesn't reach ({left} of {litres} L)",
     "why.spaced_out": "spaced out ({deficit} of {threshold} mm)",
-    "why.no_flow": "no flow known: set up a meter or an estimate (would need {litres} L)",
+    "why.no_flow": "no flow known: give the zone an estimated flow (would need {litres} L)",
     "why.under_minimum": "under the minimum dose ({deficit} of {minimum} mm)",
     "why.nothing_short": "nothing short",
     "why.night_max": "already had its maximum dose that night",
@@ -364,6 +364,18 @@ EN: dict[str, str] = {
     "panel.warn.uneven_weight": ("{zone} was left drier than the other zones on {nights} of the "
         "last {of} short nights: a weight of {suggested} (now {weight}) "
         "would have evened them."),
+    "panel.warn.flow_changed": ("{zone}'s flow changed: it was {was} L/min and now looks like {now} L/min. "
+        "It is being learned again."),
+    "panel.warn.meter_silent": ("{zone}'s meter didn't report in its last {runs} runs: they counted its "
+        "flow x the minutes."),
+    "panel.warn.meter_off": ("{zone}'s meter says {measured} L/min; between {least} and {most} was expected: "
+        "check the meter or the estimate."),
+    "panel.warn.estimate_missing": "{zone} has a meter but no estimated flow: it isn't watered until it has one.",
+    "panel.warn.refill_small": ("The tank may not be filling: look at it first, the pump can run dry. For {nights} "
+        "nights it wasn't counted full, and the watering can be held. If it is full, correct the zones' estimates "
+        "or the house's assumed use, and press Tank full: both."),
+    "panel.flow.meter": "Flow {lpm} L/min, measured",
+    "panel.flow.estimate": "Flow {lpm} L/min, estimated",
     "panel.page.warnings": "Warnings",
     "panel.page.dismiss": "Dismiss",
     "panel.page.restore": "Restore",

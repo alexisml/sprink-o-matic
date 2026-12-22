@@ -1,7 +1,8 @@
 """The dismissable warnings and the dismissed list (D-62).
 
 Every dismissable warning is one `Warn`: the absolute maximum's warnings and its error (D-58), the dry-spell
-suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61) and the zones' split (F-067).
+suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), the zones' split (F-067), and
+a zone's flow that changed or meter that went silent (D-63).
 Home Assistant shows each as a repair while it holds; the panel shows the ones not dismissed on its main page.
 
 - **Dismissed for good, per kind and zone (D-62):** a warning dismissed (Home Assistant's Ignore, or the

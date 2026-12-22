@@ -3,7 +3,6 @@ import datetime as dt
 
 import pytest
 from sprink_o_matic.core import tank as T
-from sprink_o_matic.core import water
 from sprink_o_matic.core.tank import CycleCheck
 
 NOW = dt.datetime(2026, 12, 17, 2, 0, tzinfo=dt.timezone(dt.timedelta(hours=-3)))
@@ -67,16 +66,138 @@ def test_far_more_than_booked_is_suspicious(settings):
     assert c.suspicious
 
 
-def test_mains_meter_flow_is_the_median_of_the_last_clean_cycles(settings):
-    s = dataclasses.replace(settings, supply_meter="mains",
-                            zones=tuple(dataclasses.replace(z, estimate_lpm=None) for z in settings.zones))
-    t, learned = T.Tank(), {}
-    for refill in (1110, 1110, 1410, 1110, 810, 1110, 1110, 1110, 3000):
-        t = T.book(T.full(t, NOW - 3 * H, s.tank), "lawn", 30, 750)
-        c, t = T.close_cycle(t, NOW, refill, s.tank)
-        learned = water.learn(learned, "lawn", c.flow_lpm, s.tank)
-    assert len(learned["lawn"]) == 7               # the 3000 L one failed the pump check
-    assert water.flow(s, s.zone("lawn"), learned) == water.Flow(pytest.approx(35.0), water.Source.MAINS_METER)
+def test_a_cycle_a_valve_was_open_across_teaches_nothing(settings):
+    """A refill that ends while a zone runs filled part of a run not booked yet, and the next cycle has the rest."""
+    t = T.book(T.full(T.Tank(), NOW - 3 * H, settings.tank), "lawn", 30, 750)
+    c, t = T.close_cycle(t, NOW, 1110, settings.tank, running=True)
+    assert (c.flow_lpm, c.check) == (None, CycleCheck.VALVE_OPEN)
+    c, t = T.close_cycle(T.book(t, "lawn", 30, 750), NOW, 1110, settings.tank)
+    assert c.check is CycleCheck.VALVE_OPEN
+    c, _ = T.close_cycle(T.book(t, "lawn", 30, 750), NOW, 1110, settings.tank)
+    assert c.check is CycleCheck.OK
+
+
+def test_a_refill_the_fill_flow_saw_closes_its_cycle(settings):
+    """The fill flow sensor's 'full' (F-227) is the cycle's end (F-073): its figures stay on the tank."""
+    t = T.book(T.full(T.Tank(), NOW, settings.tank), "lawn", 30, 750)
+    for i in range(31):
+        t = T.minute(t, NOW + dt.timedelta(minutes=i), settings.tank, fill=36.0 if i < 30 else 0.0, fill_set=True)
+    assert t.full_at == NOW + dt.timedelta(minutes=30) and t.cycle_minutes == {}
+    assert t.cycle.refill_l == pytest.approx(30 * 36) and t.cycle.flow_lpm == pytest.approx((1080 - 10) / 30)
+    assert T.minute(t, NOW + dt.timedelta(minutes=31), settings.tank, fill=0.0, fill_set=True).cycle is t.cycle
+
+
+@pytest.mark.parametrize(("lpm", "minutes", "shared", "full"), [
+    (13, 6, True, False), (13, 20, True, False), (40, 9, True, False), (40, 10, True, True), (13, 6, False, True)])
+def test_a_supply_meters_small_refill_is_the_houses_use(settings, lpm, minutes, shared, full):
+    """750 L were booked out: from a meter that sees the house, under half of that neither fills nor teaches."""
+    t = T.book(T.full(T.Tank(), NOW, settings.tank), "lawn", 30, 750)
+    for i in range(minutes + 1):
+        t = T.minute(t, NOW + i * H / 60, settings.tank, fill=lpm if i < minutes else 0.0, fill_set=True,
+                     fill_shared=shared)
+    assert (t.cycle is not None) is full and t.estimate_l == pytest.approx(2000 if full else 1250)
+    assert t.cycle_booked_l == (0 if full else 750)
+
+
+def feed(t, s, flows, start=0):
+    for i, lpm in enumerate(flows):
+        t = T.minute(t, NOW + (start + i) * H / 60, s, fill=lpm, fill_set=True, fill_shared=True)
+    return t
+
+
+def test_a_cycles_refills_are_judged_together(settings):
+    """In pieces of 200 L, 750 booked: the second makes over half. No flow is learned from pieces: the first
+    may have been the house's, and more may come."""
+    t = T.book(T.full(T.Tank(), NOW, settings.tank), "lawn", 30, 750)
+    t = feed(t, settings.tank, [20] * 10 + [0])
+    assert t.cycle is None and t.refused == 1 and t.estimate_l == 1250
+    t = feed(t, settings.tank, [20] * 10 + [0], 11)
+    assert t.cycle.check is CycleCheck.IN_PIECES and t.cycle.flow_lpm is None and t.cycle.refill_l == 400
+    assert t.estimate_l == 2000 and t.refused == 0
+
+
+def test_only_one_refusal_counts_in_a_night(settings):
+    """Showers after a refill that failed, all in one night, aren't three nights of small refills. And the third
+    night's others are still refused: the repair it raises is there a day before a refill is taken."""
+    s = settings.tank
+    t = T.book(T.full(T.Tank(), NOW, s), "lawn", 60, 1500)
+    for night in (1, 2, 3):
+        for _ in range(4):
+            t = feed(t, s, [20] * 6 + [0])
+            t = dataclasses.replace(t, cycle_inflow_l=0.0)                 # each as small as the first
+            assert (t.refused, t.estimate_l) == (night, 500)
+        t = T.new_night(t)
+    assert feed(t, s, [20] * 6 + [0]).estimate_l == 2000
+
+
+def test_a_night_counts_once_though_the_tank_was_full_in_between(settings):
+    t = dataclasses.replace(T.full(T.Tank(), NOW, settings.tank), refused=3)              # refills are taken again
+    for _ in range(2):
+        t = feed(T.book(t, "lawn", 60, 1500), settings.tank, [20] * 6 + [0])
+        assert (t.refused, t.estimate_l) == (4, 2000)
+
+
+@pytest.mark.parametrize("waited", [False, True])
+def test_a_night_with_the_tank_overdue_counts_without_a_refill(settings, waited):
+    """Counted at its reserve, no zone runs, so nothing refills: the nights count all the same. Overdue after a
+    refused refill, or once a night waited for a tank whose float hasn't opened."""
+    s = settings.tank
+    t = T.book(T.full(T.Tank(), NOW, s), "lawn", 60, 1500)
+    if not waited:
+        t = feed(t, s, [20] * 6 + [0])
+    got = []
+    for _ in range(4):
+        t = T.new_night(t, waited=waited)
+        t = feed(t, s, [0] * 30)
+        got.append(t.refused)
+    assert got == ([1, 2, 3, 4] if waited else [2, 3, 4, 5]) and t.estimate_l == 500      # held, never resumed
+    assert T.new_night(T.full(t, NOW, s), waited=waited).refused == t.refused              # Tank full: no more
+    level = T.minute(t, NOW, s, level=(800, NOW), level_set=True)
+    assert (level.refused, level.overdue) == (0, False)                                    # measured: over
+
+
+def test_a_night_held_by_the_houses_assumed_use_counts(settings):
+    """It draws the count to the reserve with no run booked: `empty` as the next night begins."""
+    t = T.full(T.Tank(), NOW, settings.tank)
+    assert T.new_night(t, waited=True, empty=True).refused == 1
+    assert T.new_night(t, empty=True).refused == 0                                         # nothing was due
+
+
+def test_a_night_that_didnt_wait_or_drew_nothing_isnt_overdue(settings):
+    t = T.full(T.Tank(), NOW, settings.tank)
+    assert T.new_night(t, waited=True).refused == 0
+    t = T.book(t, "lawn", 30, 750)
+    assert T.new_night(t).refused == 0
+    assert T.new_night(T.new_night(t, waited=True)).refused == 1                           # a rainy week says nothing
+
+
+def test_after_three_nights_of_small_refills_the_next_fills(settings):
+    """And while they stay small, every one does; one that brings half says that the figures agree again."""
+    s = settings.tank
+    t = T.full(T.Tank(), NOW, s)
+    refused = []
+    for _ in range(6):
+        t = feed(T.book(T.new_night(t), "lawn", 12, 720), s, [20] * 15 + [0])
+        refused.append((t.refused, t.estimate_l))
+    assert refused == [(1, 1280), (2, 560), (3, 0), (4, 2000), (5, 2000), (6, 2000)]
+    assert t.cycle.flow_lpm == pytest.approx(25)               # and one alone teaches the zone's real flow
+    t = feed(T.book(t, "lawn", 12, 480), s, [20] * 15 + [0])
+    assert t.refused == 0 and t.estimate_l == 2000
+
+
+@pytest.mark.parametrize(("estimate", "pieces"), [(60, 1), (55, 1), (120, 1), (25, 3), (60, 3)])
+def test_a_right_meter_never_leaves_the_tank_stuck_below(settings, estimate, pieces):
+    """Whatever the estimate, and in however many pieces the float refills it: the real tank is full after every run,
+    and at most 3 nights go by before the count says so and stays with it. Only an estimate too high is told."""
+    t = T.full(T.Tank(), NOW, settings.tank)
+    counts, told = [], []
+    for _ in range(8):
+        t = T.book(T.new_night(t), "lawn", 12, 12 * estimate)                         # 300 L really
+        t = feed(t, settings.tank, ([20] * (15 // pieces) + [0, 0]) * pieces)
+        counts.append(t.estimate_l)
+        told.append(t.refused >= T.REFUSED_MAX)
+    assert min(counts[3:]) >= 1800, counts
+    assert any(told) is (estimate > 50), told
 
 
 def test_refill_detection(settings):

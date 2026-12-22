@@ -24,6 +24,7 @@ from . import force as force_mod
 from . import gone as gone_mod
 from . import guard as guard_mod
 from . import limit as limit_mod
+from . import meter as meter_mod
 from . import night as night_mod
 from . import tank as tank_mod
 from . import warn as warn_mod
@@ -75,7 +76,8 @@ class State:
     closed: tuple[ClosedMonth, ...] = ()
     month_start: dt.date | None = None
     tank: tank_mod.Tank = field(default_factory=tank_mod.Tank)
-    learned: dict[str, tuple[float, ...]] = field(default_factory=dict)
+    learned: dict[str, water.Learned] = field(default_factory=dict)      # each zone's measured flow (F-214)
+    meters: meter_mod.Meters = field(default_factory=dict)               # the water meters' counters
     extreme: ExtremeState = field(default_factory=ExtremeState)
     memory: dict[str, ZoneMemory] = field(default_factory=dict)
     night: NightState = field(default_factory=NightState)
@@ -129,7 +131,7 @@ def new(settings: Settings, now: dt.datetime, fill_sensor: bool = False) -> Stat
     up on history; the money starts at zero today (12 months from install).
     With a tank refilled by its float, a fixed fill rate or a fill flow sensor (`fill_sensor`), the tank
     starts full too: the float keeps it so between waterings, and the flow says nothing until the next refill.
-    With a supply meter it waits to be seen full; with a level sensor, its first report sets it."""
+    With a level sensor, its first report sets it."""
     start = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=SPIN_UP_DAYS, hours=1)
     tank = tank_mod.full(tank_mod.Tank(), now, settings.tank) if starts_full(settings, fill_sensor) \
         else tank_mod.Tank()
@@ -263,30 +265,38 @@ def _et0(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
 # ---- valve runs --------------------------------------------------------------------------------
 
 def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes: float, source: str,
-         night: dt.date | None = None) -> State:
-    """A valve run that just ended, whoever opened it. Litres come from the
-    zone's water source (None when it has none). `night` is the watering night it belongs to (F-220,
+         night: dt.date | None = None, measured: water.Measured | None = None) -> State:
+    """A valve run that just ended, whoever opened it. `measured`: what the meter that measures the zone's runs
+    says (None: none does, or a dry run); water.run makes the zone's litres of it (None: its flow is unknown),
+    and what it teaches. The money takes `water.billed`, the tank the more of the two, so that a low
+    meter never makes it look fuller than it is. `night` is the watering night it belongs to (F-220,
     `watering_night`); without one, its start's date."""
-    f = water.flow(settings, settings.zone(zone), state.learned)
-    litres = water.litres(minutes, f)
+    had = state.learned.get(zone, water.Learned())
+    used_, learned = water.run(had, water.flow(settings, settings.zone(zone), state.learned), minutes, measured,
+                               water.bounds(settings, settings.zone(zone)))
+    if learned != had:
+        state = dataclasses.replace(state, learned={**state.learned, zone: learned})
+    litres = used_.litres
+    drawn = used_.billed_l
     n = state.night                        # a forced night's run (F-233): its budget first, the rest extra (D-49)
     extra = 0.0
-    if source != "manual" and source != "dry_run" and litres and n.force and n.night == night and zone in n.budget_l:
-        paid = min(litres, n.budget_l[zone])
-        extra = litres - paid
+    if source != "manual" and source != "dry_run" and drawn and n.force and n.night == night and zone in n.budget_l:
+        paid = min(drawn, n.budget_l[zone])
+        extra = drawn - paid
         state = dataclasses.replace(state, night=dataclasses.replace(
             n, budget_l={**n.budget_l, zone: n.budget_l[zone] - paid}))
-    run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, litres, source, f.estimated if f else False,
-              night=night, extra_l=extra)
+    run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, litres, source, used_.estimated, night=night,
+              metered_l=used_.metered_l, extra_l=extra)
     keep = end - dt.timedelta(days=LEDGER_DAYS)
     state = dataclasses.replace(state, runs=tuple(r for r in state.runs if r.when >= keep) + (run,))
-    if run.real and run.litres and state.month_start and run.when.date() < state.month_start:
+    if run.real and run.billed_l and state.month_start and run.when.date() < state.month_start:
         state = _reclose(state, settings, run.when.date())   # began before the month's turn: that month's
     if not run.real:
         if state.dry_tank is None:
             return state
         return dataclasses.replace(state, dry_tank=tank_mod.book(state.dry_tank, zone, minutes, litres))
-    state = dataclasses.replace(state, tank=tank_mod.book(state.tank, zone, minutes, litres, end))
+    state = dataclasses.replace(state, tank=tank_mod.book(
+        state.tank, zone, minutes, drawn and max(drawn, litres or 0.0), end))
     # it counts as a watering once that day's runs add up to a minimum dose (a test run doesn't)
     z, day = settings.zone(zone), run.watering_night
     if sum(r.litres or 0 for r in state.runs if r.zone == zone and r.real and r.watering_night == day) \
@@ -298,32 +308,58 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
                                water_l={**state.water_l, zone: state.water_l.get(zone, 0.0) + litres})
 
 
+# ---- the water meters (F-214) --------------------------------------------------------------------
+
+def without_unused_meters(state: State, settings: Settings, entities: dict) -> State:
+    """The meters' state kept only for those still set: a zone nothing measures any more goes back to its
+    estimate. The same state when nothing is to go."""
+    ids = meter_mod.entities_of(entities)
+    refills = meter_mod.SUPPLY in ids and meter_mod.before_tank(settings)
+    meters = {k: m for k, m in state.meters.items() if k in ids}
+    learned = {z: got for z, got in state.learned.items()
+               if refills or meter_mod.measures(settings, ids, z) is not None}
+    if (meters, learned) == (state.meters, state.learned):
+        return state
+    return dataclasses.replace(state, meters=meters, learned=learned)
+
+
 # ---- the tank ----------------------------------------------------------------------------------
 
 def tank_minute(state: State, settings: Settings, now: dt.datetime, *,
                 level: tuple[float, dt.datetime] | None = None, fill: float | None = None,
-                level_set: bool = False, fill_set: bool = False) -> State:
+                level_set: bool = False, fill_set: bool = False, fill_shared: bool = False,
+                running: bool = False) -> State:
     """A minute of the tank (F-227): the level sensor's fresh reading (litres, when reported) and the fill flow
     sensor's (L/min), None when not set, stale or unavailable (tank_mod.minute). No tank, nothing. A dry run's
     own tank is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on
-    paper. With a supply meter the fixed rate is not assumed: measured refills come with the meter (B5)."""
+    paper. `fill_shared`: that flow is the supply meter's, which sees the house too. `running`: a valve
+    is open, or its run isn't booked yet. With a supply meter before the tank, a refill that ended may teach
+    the flow of the one zone that ran since the last (F-073)."""
     if not settings.has_tank:
         return state
     if tank_mod.known(state.tank) is None and starts_full(settings, fill_set):
         state = dataclasses.replace(state, tank=tank_mod.full(state.tank, now, settings.tank))   # a tank added later
     t = tank_mod.minute(state.tank, now, settings.tank, level=level, fill=fill, level_set=level_set,
-                        fill_set=fill_set, assume=not settings.supply_meter)
-    d = state.dry_tank and (state.dry_tank if settings.supply_meter
-                            else tank_mod.assume_fill(state.dry_tank, now, 1, settings.tank))
+                        fill_set=fill_set, fill_shared=fill_shared, running=running)
+    if t.cycle is not state.tank.cycle:
+        state = _learn_from_refill(state, settings, t.cycle)
+    d = state.dry_tank and tank_mod.assume_fill(state.dry_tank, now, 1, settings.tank)
     return state if (t, d) == (state.tank, state.dry_tank) else dataclasses.replace(state, tank=t, dry_tank=d)
+
+
+def _learn_from_refill(state: State, settings: Settings, c: tank_mod.Cycle | None) -> State:
+    if c is None or c.flow_lpm is None or not meter_mod.before_tank(settings) or meter_mod.SUPPLY not in state.meters \
+            or c.zone in state.meters or c.zone not in {z.key for z in settings.zones}:
+        return state
+    return dataclasses.replace(state, learned={
+        **state.learned, c.zone: water.learn(state.learned.get(c.zone, water.Learned()), c.flow_lpm)})
 
 
 def starts_full(settings: Settings, fill_sensor: bool) -> bool:
     """A tank never known is counted full (a new install, or a tank added to an unlimited supply) when its float
     is assumed (a fixed fill rate) or a fill flow sensor counts it: the float keeps it full between waterings, and
-    the flow says nothing until the next refill. With a supply meter it waits to be seen full; with a level
-    sensor alone, its first report sets it."""
-    return settings.has_tank and bool(settings.tank.fill_lpm or fill_sensor) and not settings.supply_meter
+    the flow says nothing until the next refill. With a level sensor alone, its first report sets it."""
+    return settings.has_tank and bool(settings.tank.fill_lpm or fill_sensor)
 
 
 def tank_now(settings: Settings, t: tank_mod.Tank, now: dt.datetime) -> tuple[float, bool]:
@@ -352,12 +388,12 @@ def without_removed_zones(state: State, settings: Settings) -> State:
     """The state with zones that are no longer in the settings (removed, or their key renamed) taken out,
     so nothing looks one up. Dropped: tonight's part of each (what it still owes, its verdict, a pass of
     it under way: in Live the controller's timed run closes the valve itself), its dryness, memory,
-    pause and skip, and its learned flow. Kept: what happened (tonight's delivered litres, the booked
+    pause and skip, its meter and its learned flow. Kept: what happened (tonight's delivered litres, the booked
     runs and the money, last nights' summaries, the all-time litres). The same state when there are none."""
     keys = {z.key for z in settings.zones}
     zoned = (state.deficits, state.memory, state.learned, state.night.owed_l, state.night.verdicts,
-             state.night.reasons, state.probe_now, state.probe_watch)
-    gone = ({k for d in zoned for k in d} | state.paused | state.skip) - keys
+             state.night.reasons, state.probe_now, state.probe_watch, state.meters)
+    gone = ({k for d in zoned for k in d} | state.paused | state.skip) - keys - {meter_mod.SUPPLY}
     if state.night.watering and state.night.watering.zone not in keys:
         gone.add(state.night.watering.zone)
     if not gone:
@@ -372,7 +408,9 @@ def without_removed_zones(state: State, settings: Settings) -> State:
                                 text=f"no longer in the settings: {', '.join(sorted(gone))}",
                                 zones=sorted(gone))) if n.night else n.trace)
     return dataclasses.replace(state, deficits=keep(state.deficits), memory=keep(state.memory),
-                               learned=keep(state.learned), paused=state.paused & keys, skip=state.skip & keys,
+                               learned=keep(state.learned),
+                               meters={k: m for k, m in state.meters.items() if k in keys | {meter_mod.SUPPLY}},
+                               paused=state.paused & keys, skip=state.skip & keys,
                                probe_now=keep(state.probe_now), probe_watch=keep(state.probe_watch), night=night)
 
 
@@ -396,26 +434,35 @@ def new_day(state: State, settings: Settings, today: dt.date) -> State:
     ex = state.extreme if watch is None else budget.extreme_day(state.extreme, used(state, settings, watch),
                                                                 settings.extreme, today)
     start, _ = budget.billing_month(today, settings.budget.reading_day)
-    closed = state.closed
+    closed, meters = state.closed, state.meters
     if state.month_start and start != state.month_start:
-        closed = (closed + (_close(state, settings, state.month_start, start),))[-13:]
-    return dataclasses.replace(state, extreme=ex, closed=closed, month_start=start)
+        closed = (closed + (_close(state, settings, state.month_start, start, _metered_m3(state)),))[-13:]
+        meters = meter_mod.turn(meters)
+    return dataclasses.replace(state, extreme=ex, closed=closed, month_start=start, meters=meters)
+
+
+def _metered_m3(state: State) -> float | None:
+    """What the supply's meter counted this billing month (F-214)."""
+    m = state.meters.get(meter_mod.SUPPLY)
+    return None if m is None or m.month_l is None else m.month_l / 1000
 
 
 def _reclose(state: State, settings: Settings, day: dt.date) -> State:
     """A run that began before the billing month's turn and was booked after it (a pass across midnight,
-    F-220): a run belongs to its start's date, so its closed month is worked out again with it."""
+    F-220): a run belongs to its start's date, so its closed month is worked out again with it (a metered month
+    keeps what its meter counted)."""
     start, end = budget.billing_month(day, settings.budget.reading_day)
-    closed = tuple(_close(state, settings, start, end) if m.start == start else m for m in state.closed)
+    closed = tuple(_close(state, settings, start, end, m.metered_m3) if m.start == start else m
+                   for m in state.closed)
     return dataclasses.replace(state, closed=closed)
 
 
-def _close(state: State, settings: Settings, start: dt.date, end: dt.date) -> ClosedMonth:
-    use = budget.month_use(list(state.runs), start, end)
+def _close(state: State, settings: Settings, start: dt.date, end: dt.date, metered_m3: float | None) -> ClosedMonth:
+    use = budget.month_use(list(state.runs), start, end, metered_m3)
     irr = sum(use.irrigation_l.values()) / 1000
-    house = settings.budget.expected_house_m3
+    house = budget.house_m3(use, settings.budget)
     return ClosedMonth(start, house + irr, irr, tariff.extra(house + irr, irr, settings.tariff),
-                       estimated=True)
+                       estimated=metered_m3 is None, metered_m3=metered_m3)
 
 
 def shown_plan(state: State) -> Plan | None:
@@ -426,7 +473,7 @@ def shown_plan(state: State) -> Plan | None:
 
 def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
     start, nxt = budget.billing_month(today, settings.budget.reading_day)
-    use = budget.month_use(list(state.runs), start, nxt)
+    use = budget.month_use(list(state.runs), start, nxt, _metered_m3(state))
     return budget.money(settings, today, use, list(state.closed), care=state.care)
 
 
@@ -614,8 +661,11 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     gone = gone_mod.check(settings, state.gone, night=night, at=window.start if window else None,
                           mode=state.mode, care=state.care, m=t.money, dryness=t.deficits, paused=state.paused,
                           extra_l=budget.extra(state.runs, start, nxt, settings)[1], forced=force is not None)
+    waited = night_mod.Wait.TANK in state.night.waits_min and not state.night.dry_run    # on paper: its own tank
+    at = window.start if window else end
+    empty = at is not None and tank_mod.available_l(state.tank, at, settings.tank) <= 0
     return dataclasses.replace(state, night=ns, memory=memory, skip=skip, dry_tank=dry, plan=None,
-                               forced=forced, gone=gone, tank=tank_mod.new_night(state.tank)), advice
+                               forced=forced, gone=gone, tank=tank_mod.new_night(state.tank, waited, empty)), advice
 
 
 def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night_mod.NightWindow | None:

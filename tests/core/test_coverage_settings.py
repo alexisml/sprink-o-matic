@@ -97,7 +97,7 @@ def test_a_tank_counted_by_a_sensor_alone_is_not_checked(settings):
 
 
 def test_a_zone_without_a_flow_estimate_is_left_out_and_named(settings):
-    s = settings.with_zone("verge", estimate_lpm=None, meter=True)
+    s = settings.with_zone("verge", estimate_lpm=None)
     c = C.check(s, 10)
     assert c.left_out == ("Verge",) and "Verge" in C.say(c)
-    assert C.check(s.with_zone("lawn", estimate_lpm=None, meter=True), 10) is None
+    assert C.check(s.with_zone("lawn", estimate_lpm=None), 10) is None

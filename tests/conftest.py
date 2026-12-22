@@ -1,6 +1,4 @@
 """Shared fixtures: one made-up site, used by every test."""
-import dataclasses
-
 import pytest
 from sprink_o_matic.core.model import Settings
 
@@ -32,10 +30,3 @@ GENERIC = {
 def settings() -> Settings:
     """Made-up settings for a made-up site."""
     return Settings.from_dict(GENERIC)
-
-
-def with_supply_meter(s: Settings, meter: str = "mains") -> Settings:
-    """The same settings with a supply meter: estimates go, since it covers every zone."""
-    return dataclasses.replace(s, supply_meter=meter,
-                               zones=tuple(dataclasses.replace(z, estimate_lpm=None) for z in s.zones))
-

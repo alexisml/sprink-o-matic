@@ -61,7 +61,8 @@ flowchart LR
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
 | `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering, to the watered zone alone (overspray removed, D-60). |
-| `water.py` | Where a zone's flow comes from (zone meter, supply meter, estimate) and learning it. |
+| `water.py` | A zone's flow (the median of its measured runs, bounded by its estimate; else the estimate), what a run is credited, the outliers, and the meters' warnings (F-214, not in 2026.12.3 yet). |
+| `meter.py` | A water meter's counter, fed by a running total or a flow, through resets, gaps and impossible readings; what a run used between two readings; which meter measures a zone, and which fills the tank (F-214, not in 2026.12.3 yet). |
 | `tank.py` | The tank, only with one (F-227): bookings, the house's draw, the reserve, the assumed float refill, refill cycles; its count from a level sensor, a fill flow sensor or a fixed rate (not in 2026.12.3 yet). |
 | `tariff.py` | The water bill: what irrigation adds, what more water would add (`added`, for plans, verdicts and bookings alike), and how much it can still afford. |
 | `budget.py` | The ledger of runs, the billing month, ceilings, the one pool, pacing (care) and the "extreme" counter. |
@@ -150,7 +151,8 @@ One `State` dataclass, saved as JSON through HA's `Store`. It is saved right awa
 | `runs` | The ledger: 400 days of runs (any source). |
 | `closed`, `month_start` | The last 13 closed billing months. |
 | `tank`, `dry_tank` | The tank's count, and the dry-run night's copy. |
-| `learned` | Flow samples per zone (unused until meters, B5). |
+| `learned` | Per zone: its last measured runs as L/min, which were outliers, the runs its meter was silent in, and the last change of flow (F-214). |
+| `meters` | Each meter's counter and its month (F-214): saved every hour, after a run and at the new day. |
 | `extreme`, `memory` | The dry-spell counter (and the day its spell began, for its suggestion, F-066); per zone the last night watered and the forecast holds. |
 | `ours` | The valves switched on and not yet seen closed. |
 | `gone` | This billing month's budget-gone notices (F-230): how many, and the money when the last went. |
@@ -178,7 +180,8 @@ gantt
 ```
 
 - **On any choice** (mode, care, a pause or skip switch): the state is saved and the plan is redone.
-- **On a valve closing** (any source): booked 5 seconds later, so the controller's "last run minutes" has updated.
+- **On a meter's report**, every minute, and as a valve opens or closes: the meter's counter is read (F-214).
+- **On a valve closing** (any source): booked 5 seconds later, so the controller's "last run minutes" and the meter have updated.
 - **While a night runs**, the plan is not refreshed. The night's own state is what shows.
 
 ## Entities
@@ -248,7 +251,6 @@ The engine is the same in both modes; only these differ:
 - **No HA imports or I/O in `core/`.** A source test enforces it.
 - **No service calls** except the forecast read, the actuator and the notifier. A source test enforces it.
 - **No house values in code.** Tariff, places, zone sizes, entity ids and money come from options or an optional defaults file.
-- **No meter (yet).** Flows are estimates until F-214.
 - **No automatic pausing of zones.** Advice only (F-067, not in 2026.12.3 yet).
 - **No forced Off after a restart.** The mode stays; the controller's own limits are the safety net.
 - **No cloud, no external API** besides HA's own weather entity.

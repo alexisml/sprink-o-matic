@@ -42,7 +42,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-010](features/watering.md#f-010-new-install-spin-up) | Start a new install with a sensible dryness | Shipped ≤ 0.3.0 |
 | **How much** | | |
 | [F-020](features/watering.md#f-020-dose) | Give a dose that follows the dryness, within limits | Shipped ≤ 0.3.0 |
-| [F-021](features/watering.md#f-021-flow-sources) | Know each zone's flow, or don't water it | Shipped ≤ 0.3.0 (estimate); meters: Built, not wired |
+| [F-021](features/watering.md#f-021-flow-sources) | Know each zone's flow, or don't water it | Shipped ≤ 0.3.0 (estimate); meters (F-214) merged, not in 2026.12.3 yet |
 | [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0 |
 | [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0; removed in 2026.12.3 (D-60) |
 | [F-024](features/watering.md#f-024-every-real-run-counts) | Count every real valve run, whoever opened it | Shipped ≤ 0.3.0 |
@@ -82,7 +82,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-070](features/money-and-tank.md#f-070-reckoned-tank) | Keep count of the tank without a level sensor | Shipped ≤ 0.3.0; no count with an unlimited supply, and a tank's sensors (F-227) merged, not in 2026.12.3 yet |
 | [F-071](features/money-and-tank.md#f-071-assumed-float-refill) | Assume the float refills the tank | Shipped ≤ 0.3.0 |
 | [F-072](features/money-and-tank.md#f-072-dry-runs-own-tank) | Let a dry run draw from a tank of its own | Shipped 0.3.0 |
-| [F-073](features/money-and-tank.md#f-073-refills-and-flows-from-a-supply-meter) | Learn refills and flows from a supply meter | Built, not wired (B5) |
+| [F-073](features/money-and-tank.md#f-073-refills-and-flows-from-a-supply-meter) | Learn refills and flows from a supply meter | Merged, not in 2026.12.3 yet (D-63) |
 | **Modes** | | |
 | [F-080](features/modes-and-reporting.md#f-080-off) | Off: show what it would decide, do nothing | Shipped ≤ 0.3.0 |
 | [F-081](features/modes-and-reporting.md#f-081-dry-run) | Dry run: run the night on paper, in real time | Shipped 0.3.0 |
@@ -114,7 +114,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass) | Stop the night if another valve opens during our pass, or in the gap between zones | Shipped 2026.12.2 |
 | [F-212](features/planned-night.md#f-212-notifications) | Events on the bus, a blueprint, an optional safety message | Shipped 2026.12.2; the weekly reminder (D-62) merged, not in 2026.12.3 yet |
 | [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night-decided-b4-not-built) | Outside waterings lower what is still owed tonight | Decided (B4) |
-| [F-214](features/planned-night.md#f-214-meters-decided-b5) | Meters (supply or per zone) | Decided (B5) |
+| [F-214](features/planned-night.md#f-214-meters) | Meters (supply or per zone): real litres, outliers set aside, a wrong or silent meter kept in bounds | Merged, not in 2026.12.3 yet (D-63), with writer's defaults |
 | [F-215](features/planned-budget.md#f-215-show-the-advice) | Show the advice: a higher weight for an uneven zone | Merged with F-067, not in 2026.12.3 yet |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public) | Rename before going public | Dropped 2026-12-17 |
 | [F-217](features/planned-budget.md#f-217-simulator) | Simulator | Shipped 2026.12.1; reviewing its assumptions is future work |
@@ -144,14 +144,14 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | Shipped | 80 |  |
 | Shipped in part | 1 | F-232 |
 | Shipped (tests) | 1 | F-104 |
-| Merged | 3 | F-067, F-215, F-227 |
-| Built, not wired | 1 | F-073 |
-| Decided | 5 | F-213, F-214, F-228, F-234, F-235 |
+| Merged | 5 | F-067, F-073, F-214, F-215, F-227 |
+| Built, not wired | 0 |  |
+| Decided | 4 | F-213, F-228, F-234, F-235 |
 | Proposed | 0 |  |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 3 | F-216, F-219, F-231 |
 
-A feature counts as shipped once its main part is in a release; what of it is merged later, or decided and not built, is in its row. F-023, F-040 and F-062 count as shipped, though later releases removed them. F-021's meter part is built, not wired.
+A feature counts as shipped once its main part is in a release; what of it is merged later, or decided and not built, is in its row. F-023, F-040 and F-062 count as shipped, though later releases removed them. F-021's meter part is merged, not in 2026.12.3 yet.
 
 ### Roadmap: what was built, and what is left
 
@@ -168,7 +168,7 @@ The order the owner's decisions were taken up in, and what is left. The order of
 | 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Shipped 2026.12.2, except F-213 (outside waterings), not built | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-200–F-203, F-206, F-207, F-064 | Shipped 2026.12.3; F-067's advice merged, not in 2026.12.3 yet | Needs rows 3, 5 and 6. |
 | 9 | Budget gone: a notification; Force irrigate | F-230, F-233 | Shipped 2026.12.3 | Reads row 8's one pool; its button opens Force full's page. The top-up (F-231) is dropped for Force full (D-56). |
-| 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Decided (B5); F-227 decided (D-60), built, not released; F-067 decided (D-62), built, not released; F-214 not built | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
+| 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | F-227, F-067, F-214 and F-073 merged, not in 2026.12.3 yet | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Shipped 2026.12.1; Q-37 and Q-90 (D-60) built, not in 2026.12.3 yet | Independent of the rest. |
 | 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 and F-234 decided (D-60), not built | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |

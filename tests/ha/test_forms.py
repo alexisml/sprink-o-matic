@@ -115,7 +115,6 @@ async def test_an_emptied_field_goes_back_to_its_default(hass: HomeAssistant, op
     ("tariff", {"tariff_blocks": "15 10\n50 60"}, {"tariff_blocks": "last_block_inf"}),
     ("tariff", {"tariff_blocks": "15 10\n5 60\ninf 70"}, {"tariff_blocks": "bad_rows"}),
     ("budget", {"budget_et0_normal": "1, 2, 3"}, {"budget_et0_normal": "twelve_numbers"}),
-    ("tank", {"supply_meter": "mains"}, {"base": "invalid_settings"}),        # the zones' estimates (the model)
 ])
 async def test_a_refused_value_says_why_and_keeps_what_was_typed(hass: HomeAssistant, options, step, change, errors):
     entry = await _setup(hass, options)
@@ -249,7 +248,7 @@ async def test_a_new_entry_by_forms(hass: HomeAssistant, options):
 
 
 
-async def _by_forms(hass: HomeAssistant, options, tank: dict, inputs: dict | None = None):
+async def _by_forms(hass: HomeAssistant, options, tank: dict, inputs: dict | None = None, estimate: float | None = 25):
     """A new entry by forms, with the tank form as given; the inputs step's answer comes back if refused."""
     s = options["settings"]
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
@@ -268,7 +267,10 @@ async def _by_forms(hass: HomeAssistant, options, tank: dict, inputs: dict | Non
     assert r["step_id"] == "waits", r.get("errors")
     await go({})
     await go({})
-    await go({"name": "Lawn", "valve": 1, "area_m2": 300, "estimate_lpm": 25})
+    await go({"name": "Lawn", "valve": 1, "area_m2": 300} | ({"estimate_lpm": estimate} if estimate else {}))
+    if not estimate:                                               # its own meter: refused at once
+        r = await go(ENTITIES["zones"]["lawn"] | {"meter_total": "sensor.total"})
+        assert r["step_id"] == "zone" and r["errors"] == {"base": "meter_needs_an_estimate"}
     await go(ENTITIES["zones"]["lawn"])
     await go({"next_step_id": "inputs"})
     r = await go({k: v for k, v in ENTITIES.items() if k != "zones"} | (inputs or {}))
@@ -284,6 +286,52 @@ async def test_a_new_entry_defaults_to_unlimited(hass: HomeAssistant, options):
     assert not hass.config_entries.async_get_entry(r["result"].entry_id).runtime_data.settings.has_tank
     assert hass.states.get("sensor.sprink_o_matic_tank") is None
     assert hass.states.get("button.sprink_o_matic_tank_full") is None
+
+
+async def test_a_supply_meter_with_a_tank_needs_its_place(hass: HomeAssistant, options):
+    """F-214: before the tank or after its pump: refused at the inputs, and at Save, until said. Its flow before
+    the tank counts the tank by itself. Without a tank it needs no place."""
+    tank = {"supply_type": "tank", "tank_capacity_l": 2000}
+    r, go = await _by_forms(hass, options, tank | {"tank_fill_lpm": 40}, {"supply_total": "sensor.total"})
+    assert r["step_id"] == "inputs" and r["errors"] == {"base": "meter_needs_a_place"}
+    hass.config_entries.flow.async_abort(r["flow_id"])
+    r, _ = await _by_forms(hass, options, tank | {"supply_meter": "mains"}, {"supply_flow": "sensor.flow"})
+    assert r["type"] is FlowResultType.CREATE_ENTRY, r.get("errors")
+    entry = hass.config_entries.async_get_entry(r["result"].entry_id)
+    r = await _open(hass, entry, "tank")
+    r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "supply_meter"} | {"tank_fill_lpm": 40})
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert r["step_id"] == "save" and "supply_meter" in r["description_placeholders"]["error"]
+    hass.config_entries.options.async_abort(r["flow_id"])
+    await hass.config_entries.async_remove(entry.entry_id)
+    r, _ = await _by_forms(hass, options, {}, {"supply_total": "sensor.total", "supply_flow": "sensor.flow"})
+    assert r["type"] is FlowResultType.CREATE_ENTRY, r.get("errors")
+    assert r["options"]["entities"]["supply_total"] == "sensor.total"
+
+
+async def test_a_metered_zone_needs_its_estimate(hass: HomeAssistant, options):
+    """F-214, the owner's: refused where the inputs are picked, and at Save when the estimate is taken out later;
+    without a meter it stays optional, as in every release."""
+    for inputs in ({"supply_total": "sensor.total"}, {"supply_flow": "sensor.flow"}):
+        r, _ = await _by_forms(hass, options, {}, inputs, estimate=None)
+        assert r["step_id"] == "inputs" and r["errors"] == {"base": "meter_needs_an_estimate"}
+        hass.config_entries.flow.async_abort(r["flow_id"])
+    r, _ = await _by_forms(hass, options, {}, {}, estimate=None)
+    assert r["type"] is FlowResultType.CREATE_ENTRY, r.get("errors")
+    entry = hass.config_entries.async_get_entry(r["result"].entry_id)
+    r = await _open(hass, entry, "inputs")
+    r = await _go(hass, r, shown(r) | {"supply_total": "sensor.total"})
+    assert r["errors"] == {"base": "meter_needs_an_estimate"}
+    hass.config_entries.options.async_abort(r["flow_id"])
+    await hass.config_entries.async_remove(entry.entry_id)
+    r, _ = await _by_forms(hass, options, {}, {"supply_total": "sensor.total"})
+    entry = hass.config_entries.async_get_entry(r["result"].entry_id)
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "zone_1", "action": "edit"})
+    r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "estimate_lpm"})
+    r = await _go(hass, r, shown(r))                                     # its inputs
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert r["step_id"] == "save" and "estimate_lpm" in r["description_placeholders"]["error"]
 
 
 async def test_a_tank_needs_a_level_a_flow_or_a_rate(hass: HomeAssistant, options):

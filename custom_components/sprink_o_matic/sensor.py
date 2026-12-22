@@ -12,7 +12,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from . import simulate
-from .core import budget, rain, report
+from .core import budget, rain, report, water
 from .core import force as force_mod
 from .core import state as S
 from .core import tank as tank_mod
@@ -142,7 +142,7 @@ def _tank_attrs(rt: Runtime, _z) -> dict:
     t, now, s = rt.state.tank, dt_util.now(rt.tz), rt.settings.tank
     return {"available": round(tank_mod.available_l(t, now, s)), "reserve": s.reserve_l,
             "full_at": t.full_at.isoformat() if t.full_at else None, "filling": t.filling,
-            "assumed_refill": rt.settings.supply_meter is None and s.fill_lpm is not None
+            "assumed_refill": s.fill_lpm is not None
             and t.source not in (tank_mod.Source.LEVEL, tank_mod.Source.FLOW),          # not while a sensor counts
             # F-227: what sets the count (level, flow, rate or none), and whether a better way is set but stale
             # or untrusted; the fill rate in use and where it comes from
@@ -167,7 +167,10 @@ def _deficit_attrs(rt: Runtime, z) -> dict:
 
 
 def _water_attrs(rt: Runtime, z) -> dict:
-    return {"estimated": any(r.estimated for r in rt.state.runs if r.zone == z and r.real)}
+    """Whether any of it is estimated, and the zone's flow now: learned from its meter, or the estimate (F-214)."""
+    f = water.flow(rt.settings, rt.settings.zone(z), rt.state.learned)
+    return {"estimated": any(r.estimated for r in rt.state.runs if r.zone == z and r.real),
+            "flow_lpm": f and round(f.lpm, 1), "flow_from": f and f.source.value}
 
 
 def _force_value(key: str) -> Callable[[Runtime, str | None], Any]:
