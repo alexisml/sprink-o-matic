@@ -4,7 +4,11 @@ What Sprink-O-Matic doesn't do yet. Plans can change.
 
 ## Merged, not in 2026.12.4 yet
 
-Nothing: everything built is in 2026.12.4. What is built after it is listed here until the next release.
+Built and tested on `main` after 2026.12.4. The other pages of this manual mark these with **Not in 2026.12.4 yet**.
+
+| What | Feature |
+|---|---|
+| **The settings' coverage as a whole percent, rounded down**: 99.6% shows as 99%, and the 10 points that bring a dismissed warning back are counted between the figures shown. | [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) |
 
 ## Decided, not built
 

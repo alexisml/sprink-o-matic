@@ -460,7 +460,7 @@ class Runtime:
         the reload the save makes."""
         if (c := sun.coverage(self.hass, settings)) is not None and c.causes:
             self.update(dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
-                self.state.dismissed, coverage_mod.warn(c), dt_util.now(self.tz))), now=True)
+                self.state.dismissed, coverage_mod.warn(c), dt_util.now(self.tz), c.pct)), now=True)
 
     @callback
     def _repair_changed(self, event: Event) -> None:

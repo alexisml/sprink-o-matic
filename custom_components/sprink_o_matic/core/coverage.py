@@ -29,6 +29,12 @@ HOT_DAY = 15                   # the hottest month's night checked: its 15th
 BACK_PCT = 10                  # a dismissed warning comes back this many points under its figure (D-62)
 
 
+def whole(pct: float) -> int:
+    """A coverage figure as shown, and as the rule of `follow` takes it: rounded down to a whole percent, so 99.6
+    is 99%, still short, and what is shown always matches what the rule does (D-62)."""
+    return math.floor(pct + 1e-9)
+
+
 @dataclass(frozen=True)
 class Coverage:
     month: int                          # the hottest month, 1..12
@@ -38,14 +44,15 @@ class Coverage:
     left_out: tuple[str, ...] = ()      # zones without a flow estimate (by name)
 
     @property
-    def pct(self) -> float:
-        return min(self.window_pct, self.tank_pct if self.tank_pct is not None else self.window_pct)
+    def pct(self) -> int:
+        """The lower of the two, as shown (`whole`)."""
+        return whole(min(self.window_pct, self.tank_pct if self.tank_pct is not None else self.window_pct))
 
     @property
     def causes(self) -> tuple[str, ...]:
         """What keeps full coverage out of reach: "window" (too short), "tank" (fills too slowly)."""
         return tuple(c for c, p in (("window", self.window_pct), ("tank", self.tank_pct))
-                     if p is not None and p < 100 - 1e-9)
+                     if p is not None and whole(p) < 100)
 
 
 def hottest_month(settings: Settings) -> int:
@@ -99,13 +106,13 @@ def follow(c: Coverage | None, d: Dismissed | None) -> Dismissed | None:
         return None
     if d.pct is None:
         return dataclasses.replace(d, pct=c.pct)
-    return None if c.pct <= d.pct - BACK_PCT + 1e-9 else d
+    return None if c.pct <= whole(d.pct) - BACK_PCT else d
 
 
 def warn(c: Coverage) -> Warn:
     """The repair, and the panel's line (D-62)."""
-    return Warn(COVERAGE, {"need_l": f"{c.need_l:.0f}", "window_pct": f"{min(c.window_pct, 100):.0f}%",
-                           "tank_pct": "—" if c.tank_pct is None else f"{c.tank_pct:.0f}%"})
+    return Warn(COVERAGE, {"need_l": f"{c.need_l:.0f}", "window_pct": f"{whole(min(c.window_pct, 100))}%",
+                           "tank_pct": "—" if c.tank_pct is None else f"{whole(c.tank_pct)}%"})
 
 
 def say(c: Coverage) -> str:
@@ -113,9 +120,9 @@ def say(c: Coverage) -> str:
     month = dt.date(2000, c.month, 1).strftime("%B")
     parts = []
     if "window" in c.causes:
-        parts.append(f"the window is too short: it is {c.window_pct:.0f}% of the time that takes")
+        parts.append(f"the window is too short: it is {whole(c.window_pct)}% of the time that takes")
     if "tank" in c.causes:
-        parts.append(f"the tank fills too slowly: it can give {c.tank_pct:.0f}% of it")
+        parts.append(f"the tank fills too slowly: it can give {whole(c.tank_pct)}% of it")
     text = (f"On an average day of the hottest month ({month}), the zones need {c.need_l:.0f} L; "
             + " and ".join(parts) + ".")
     if c.left_out:

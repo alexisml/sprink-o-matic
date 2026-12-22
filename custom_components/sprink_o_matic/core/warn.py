@@ -72,10 +72,11 @@ def sort(holding: list[Warn], dismissed: dict[str, Dismissed], now: dt.datetime)
     return Sorted(tuple(active), out)
 
 
-def dismiss(dismissed: dict[str, Dismissed], w: Warn, now: dt.datetime) -> dict[str, Dismissed]:
-    """Onto the list; one there already keeps when it was dismissed."""
+def dismiss(dismissed: dict[str, Dismissed], w: Warn, now: dt.datetime,
+            pct: float | None = None) -> dict[str, Dismissed]:
+    """Onto the list; one there already keeps when it was dismissed. `pct`: the coverage's figure (COVERAGE)."""
     at = dismissed[w.key].at if w.key in dismissed else now
-    out = {**dismissed, w.key: Dismissed(w, at, now, True)}
+    out = {**dismissed, w.key: Dismissed(w, at, now, True, pct)}
     reached = sorted((k for k, d in out.items() if d.warn.kind == REACHED), key=lambda k: out[k].warn.night)
     for k in reached[:-REACHED_KEPT]:
         del out[k]
