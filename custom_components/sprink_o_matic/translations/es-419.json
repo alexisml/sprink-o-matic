@@ -10,7 +10,7 @@
       },
       "inputs": {
         "title": "Entradas",
-        "description": "Las entidades que lee. Nunca cambia ni escribe ninguna. {error}",
+        "description": "Las entidades que lee. Nunca cambia ni escribe ninguna de estas; en modo Real sí la válvula y el tiempo de riego de cada zona, que se eligen con las zonas. {error}",
         "data": {
           "temperature": "Temperatura",
           "humidity": "Humedad",
@@ -206,16 +206,16 @@
           "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio desde el cual la noche espera.",
-          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga desde la cual la noche espera.",
+          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio por encima del cual la noche espera.",
+          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga por encima de la cual la noche espera.",
           "waits_rest_nights": "Opcional; vacío: el valor por defecto. Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
           "waits_pause_hold_min": "Opcional; vacío: el valor por defecto. Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
           "waits_forecast_skip_mm": "Opcional; vacío: el valor por defecto. Lluvia pronosticada desde la cual una zona espera.",
           "waits_forecast_max_holds": "Opcional; vacío: el valor por defecto. Lo máximo de noches seguidas que una zona espera por lluvia pronosticada.",
           "waits_rain_min_mmh": "Opcional; vacío: el valor por defecto. Lluvia medida, por hora, con la que cuenta el indicador de lluvia; con menos, el indicador encendido se toma como el riego. Sin un pluviómetro que se pueda leer, el indicador cuenta solo.",
           "waits_run_min": "Opcional; vacío: el valor por defecto. Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
-          "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada pasada (0: ninguna).",
-          "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de la pasada (0: apagado).",
+          "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada bloque de riego (0: ninguna).",
+          "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de riego del bloque (0: apagado).",
           "waits_block_max_min": "Opcional; vacío: 15 min, o el riego más corto si es mayor. Lo máximo de minutos de riego en un bloque, las zonas que riegan una tras otra antes de la espera larga (las pausas entre zonas no cuentan). Mantenelo por debajo del límite del controlador, si tiene uno.",
           "waits_zone_gap_s": "Opcional; vacío: 30 s. Dentro de un bloque, la espera entre que cierra una válvula y abre la siguiente. Muchas bombas siguen andando unos segundos después de cerrar una válvula: una pausa más corta mantiene la bomba andando en el cambio, una más larga la deja parar y arrancar de nuevo. Al menos la demora propia del controlador entre zonas, si tiene una."
         }
@@ -363,7 +363,7 @@
       },
       "inputs": {
         "title": "Entradas",
-        "description": "Las entidades que lee. Nunca cambia ni escribe ninguna. {error}",
+        "description": "Las entidades que lee. Nunca cambia ni escribe ninguna de estas; en modo Real sí la válvula y el tiempo de riego de cada zona, que se eligen con las zonas. {error}",
         "data": {
           "temperature": "Temperatura",
           "humidity": "Humedad",
@@ -559,16 +559,16 @@
           "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio desde el cual la noche espera.",
-          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga desde la cual la noche espera.",
+          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio por encima del cual la noche espera.",
+          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga por encima de la cual la noche espera.",
           "waits_rest_nights": "Opcional; vacío: el valor por defecto. Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
           "waits_pause_hold_min": "Opcional; vacío: el valor por defecto. Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
           "waits_forecast_skip_mm": "Opcional; vacío: el valor por defecto. Lluvia pronosticada desde la cual una zona espera.",
           "waits_forecast_max_holds": "Opcional; vacío: el valor por defecto. Lo máximo de noches seguidas que una zona espera por lluvia pronosticada.",
           "waits_rain_min_mmh": "Opcional; vacío: el valor por defecto. Lluvia medida, por hora, con la que cuenta el indicador de lluvia; con menos, el indicador encendido se toma como el riego. Sin un pluviómetro que se pueda leer, el indicador cuenta solo.",
           "waits_run_min": "Opcional; vacío: el valor por defecto. Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
-          "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada pasada (0: ninguna).",
-          "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de la pasada (0: apagado).",
+          "waits_soak_min": "Opcional; vacío: el valor por defecto. La pausa después de cada bloque de riego (0: ninguna).",
+          "waits_soak_factor": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de riego del bloque (0: apagado).",
           "waits_block_max_min": "Opcional; vacío: 15 min, o el riego más corto si es mayor. Lo máximo de minutos de riego en un bloque, las zonas que riegan una tras otra antes de la espera larga (las pausas entre zonas no cuentan). Mantenelo por debajo del límite del controlador, si tiene uno.",
           "waits_zone_gap_s": "Opcional; vacío: 30 s. Dentro de un bloque, la espera entre que cierra una válvula y abre la siguiente. Muchas bombas siguen andando unos segundos después de cerrar una válvula: una pausa más corta mantiene la bomba andando en el cambio, una más larga la deja parar y arrancar de nuevo. Al menos la demora propia del controlador entre zonas, si tiene una."
         }
@@ -1060,7 +1060,7 @@
         },
         "care": {
           "name": "Cuidado",
-          "description": "El cuidado con que se simula. Por defecto: el actual. Sin freno levanta todos los límites de dinero."
+          "description": "El cuidado con que se simula. Por defecto: el actual. Sin freno levanta el límite por noche; el dinero del mes y el de los 12 meses siguen valiendo. YOLO levanta todos los límites de dinero."
         },
         "accounting": {
           "name": "Contar el agua",

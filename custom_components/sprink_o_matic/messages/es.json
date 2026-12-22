@@ -55,7 +55,7 @@
   "wait.wind": "viento",
   "wait.tank": "recargando el tanque",
   "wait.unreachable": "controlador sin conexión",
-  "wait.soak": "absorbiendo tras una tanda",
+  "wait.soak": "absorbiendo tras un bloque",
   "wait.no_limit": "límite del controlador desconocido",
   "last_night.text": "{dry_run}{zones}.{waits}{stopped}",
   "plan.text": "{off}{forced}Plan para esta noche (a las {at}): {zones}{cost}",

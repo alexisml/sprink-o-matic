@@ -10,7 +10,7 @@
       },
       "inputs": {
         "title": "Inputs",
-        "description": "The entities it reads. Nothing here is ever switched or written. {error}",
+        "description": "The entities it reads. None of these is ever switched or written; in Live, each zone's valve and run-time number (set with the zones) are. {error}",
         "data": {
           "temperature": "Temperature",
           "humidity": "Humidity",
@@ -206,16 +206,16 @@
           "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
-          "waits_gust_kmh": "Optional; empty: the default. A gust at or above which the night waits.",
+          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind above which the night waits.",
+          "waits_gust_kmh": "Optional; empty: the default. A gust above which the night waits.",
           "waits_rest_nights": "Optional; empty: the default. Nights a zone rests after a watering (0: none, it may water every night). A zone may set its own.",
           "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
           "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
           "waits_forecast_max_holds": "Optional; empty: the default. The most nights in a row a zone is held for forecast rain.",
           "waits_rain_min_mmh": "Optional; empty: the default. Measured rain, per hour, that makes the 'raining' flag count; a flag on with less is taken as spray. Without a rain gauge that can be read, the flag counts alone.",
           "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
-          "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
-          "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
+          "waits_soak_min": "Optional; empty: the default. The pause after every block of watering (0: none).",
+          "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the block's watering minutes (0: off).",
           "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The most watering minutes in one block, the zones that run one after another before the long wait (the gaps between zones don't count). Keep it under the controller's own limit, if it has one.",
           "waits_zone_gap_s": "Optional; empty: 30 s. Inside a block, the wait between one valve closing and the next opening. Many pumps keep running a few seconds after a valve closes: a gap shorter than that keeps the pump running through the change, a longer one lets it stop and start again. At least the controller's own delay between zones, if it has one."
         }
@@ -363,7 +363,7 @@
       },
       "inputs": {
         "title": "Inputs",
-        "description": "The entities it reads. Nothing here is ever switched or written. {error}",
+        "description": "The entities it reads. None of these is ever switched or written; in Live, each zone's valve and run-time number (set with the zones) are. {error}",
         "data": {
           "temperature": "Temperature",
           "humidity": "Humidity",
@@ -559,16 +559,16 @@
           "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind at or above which the night waits.",
-          "waits_gust_kmh": "Optional; empty: the default. A gust at or above which the night waits.",
+          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind above which the night waits.",
+          "waits_gust_kmh": "Optional; empty: the default. A gust above which the night waits.",
           "waits_rest_nights": "Optional; empty: the default. Nights a zone rests after a watering (0: none, it may water every night). A zone may set its own.",
           "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
           "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
           "waits_forecast_max_holds": "Optional; empty: the default. The most nights in a row a zone is held for forecast rain.",
           "waits_rain_min_mmh": "Optional; empty: the default. Measured rain, per hour, that makes the 'raining' flag count; a flag on with less is taken as spray. Without a rain gauge that can be read, the flag counts alone.",
           "waits_run_min": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
-          "waits_soak_min": "Optional; empty: the default. The pause after every pass (0: none).",
-          "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the pass's minutes (0: off).",
+          "waits_soak_min": "Optional; empty: the default. The pause after every block of watering (0: none).",
+          "waits_soak_factor": "Optional; empty: the default. The pause is at least this times the block's watering minutes (0: off).",
           "waits_block_max_min": "Optional; empty: 15 min, or the shortest run if longer. The most watering minutes in one block, the zones that run one after another before the long wait (the gaps between zones don't count). Keep it under the controller's own limit, if it has one.",
           "waits_zone_gap_s": "Optional; empty: 30 s. Inside a block, the wait between one valve closing and the next opening. Many pumps keep running a few seconds after a valve closes: a gap shorter than that keeps the pump running through the change, a longer one lets it stop and start again. At least the controller's own delay between zones, if it has one."
         }
@@ -1060,7 +1060,7 @@
         },
         "care": {
           "name": "Care",
-          "description": "The care to run in. Default: the current one. No brakes lifts every money limit."
+          "description": "The care to run in. Default: the current one. No brakes lifts the nightly limit; the month's and the 12 months' money still hold. YOLO lifts every money limit."
         },
         "accounting": {
           "name": "Count the water",

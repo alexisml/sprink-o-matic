@@ -40,7 +40,7 @@ The same lines go to the logbook at the window's start, one per zone.
 ## Last night: the Last night sensor
 
 ```text
-Dry run. Lawn 2400 L (estimated); Verge: not needed (6.2 of 7 mm). Waits: soaking in after a pass 180 min, wind 12 min.
+Dry run. Lawn 2400 L (estimated); Verge: not needed (6.2 of 7 mm). Waits: soaking in after a block 180 min, wind 12 min.
 ```
 
 - **Dry run.** at the start if it ran on paper.
@@ -100,7 +100,7 @@ Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-n
 
 | Wait | Message | Meaning | Feature |
 |---|---|---|---|
-| `soak` | soaking in after a pass | The pause after every block. | [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass) |
+| `soak` | soaking in after a block | The pause after every block. | [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass) |
 | `busy` | another watering running | A zone valve is on that this night didn't open. | [F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering) |
 | `pause` | paused while in use | A "pause while on" entity is on, or was in the last `pause_hold_min`. | [F-037](../features/passes-and-safety.md#f-037-pause-while-in-use) |
 | `hold` | waiting while in use | A "wait while on" entity is on. | [F-038](../features/passes-and-safety.md#f-038-wait-while-in-use) |

@@ -1,9 +1,9 @@
 """Sprink-O-Matic: night irrigation inside a money budget.
 
 It keeps the balance, books every valve run, reckons the tank and the money,
-and plans each night. Modes Off and Dry run open nothing and send nothing;
-only actuator.py may move a valve and only notifier.py may send, and this
-build keeps both shut.
+and plans each night. Only actuator.py may open a valve, and only in Live;
+only notifier.py may send: the safety message in Live, the weekly reminder
+in any mode but Off.
 
 Home Assistant is imported only inside the entry points, so `core/` and its
 tests work without Home Assistant installed.

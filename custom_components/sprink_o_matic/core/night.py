@@ -61,7 +61,7 @@ class Phase(enum.StrEnum):
 
 
 class Wait(enum.StrEnum):
-    SOAK = "soak"            # the set wait after every pass, so the water soaks in
+    SOAK = "soak"            # the set wait after every block, so the water soaks in
     BUSY = "busy"            # a valve is open that this night didn't open (someone else is watering)
     PAUSE = "pause"          # a 'pause while on' entity (also cuts a running watering)
     HOLD = "hold"            # a 'wait while on' entity
@@ -703,7 +703,7 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
     hm = lambda t: t.strftime("%H:%M") if t else "-"                    # noqa: E731
     checks = (
         (Wait.SOAK, bool(state.soak_until and now < state.soak_until),
-         "after each pass: max(soak_min, soak_factor x the pass's minutes)",
+         "after each block: max(soak_min, soak_factor x the block's watering minutes)",
          f"soaking in until {hm(state.soak_until)} (set by {state.soak_by})",
          {"until": state.soak_until, "soak_min": w.soak_min, "soak_factor": w.soak_factor}),
         (Wait.BUSY, bool(snap.open_valves), "no valve open that this night didn't open",

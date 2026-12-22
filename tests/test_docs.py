@@ -1,8 +1,9 @@
 """The docs agree with themselves and with the repository.
 
 - every link inside the repository, and its anchor, resolves;
-- a marker "not in x.y.z yet" names the latest release (the manifest's version), so the pull request that
-  bumps the version fails until each marker is turned into that release, and no other release is newer;
+- a marker "not in x.y.z yet" names the latest release (the manifest's version; on a pre-release, the one
+  before it), so the pull request that bumps the version fails until each marker is turned into that
+  release, and no other release is newer;
 - the index in docs/FEATURES.md, the feature pages and the manual's "Not yet" page tell the same story;
 - every test a page names exists.
 
@@ -19,7 +20,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 TESTS = ROOT / "tests"
 PAGES = sorted([ROOT / "README.md", *DOCS.rglob("*.md")])
-VERSION = json.loads((ROOT / "custom_components/sprink_o_matic/manifest.json").read_text())["version"]
+MANIFEST = json.loads((ROOT / "custom_components/sprink_o_matic/manifest.json").read_text())["version"]
+
+
+def _last_release(manifest: str, manual: str) -> str:
+    """The latest release. A pre-release's manifest (x.y.zbN, prerelease.yml) names the next one: the docs
+    then still describe the release before it, the one the manual's first page names."""
+    return re.search(r"It describes release \*\*(\S+?)\*\*", manual)[1] if "b" in manifest else manifest
+
+
+VERSION = _last_release(MANIFEST, (DOCS / "manual/index.md").read_text(encoding="utf-8"))
 INDEX = re.compile(r"^\| \[(F-\d{3})\]\((\S+?)\) \| .* \| ([^|]+?) \|$", re.M)
 LEGEND = ("Shipped", "Merged", "Built, not wired", "Decided", "Proposed", "Parked", "Dropped")
 # Tests named by a design that isn't built yet: each feature here must not be shipped or merged.
@@ -52,7 +62,8 @@ def _anchors(page: pathlib.Path) -> set[str]:
 
 
 def _release(text: str) -> tuple[int, ...]:
-    return tuple(int(n) for n in text.split("."))
+    """A version's numbers, for comparing; a pre-release counts as its release."""
+    return tuple(int(n) for n in re.sub(r"b\d+$", "", text).split("."))
 
 
 def _index() -> dict[str, tuple[str, str]]:
@@ -77,6 +88,20 @@ def test_links_resolve(page):
         if not target.exists() or anchor and target.suffix == ".md" and anchor not in _anchors(target):
             bad.append(link)
     assert not bad, bad
+
+
+def test_the_manual_names_the_latest_release():
+    manual = _text(DOCS / "manual/index.md")
+    assert f"It describes release **{VERSION}**" in manual
+    if "b" in MANIFEST:                 # x.y.zbN comes before x.y.z, which the manual can't describe yet
+        assert _release(VERSION) < _release(MANIFEST)
+
+
+def test_a_pre_release_keeps_the_last_release():
+    manual = "It describes release **2026.12.3**."
+    assert _last_release("2026.12.4b0", manual) == _last_release("2027.1.0b12", manual) == "2026.12.3"
+    assert _last_release("2026.12.4", manual) == "2026.12.4"
+    assert _release("2026.12.3") < _release("2026.12.4b0") == _release("2026.12.4")
 
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: str(p.relative_to(ROOT)))
