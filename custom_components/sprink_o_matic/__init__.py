@@ -47,13 +47,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await simulate.async_load(hass, entry.entry_id)
     integration = await async_get_integration(hass, DOMAIN)
-    runtime = Runtime(hass, entry.entry_id, dict(entry.options), version=str(integration.version))
-    await runtime.async_start()
-    entry.runtime_data = runtime
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     from . import panel
 
-    await panel.async_register(hass, str(integration.version))
+    runtime = Runtime(hass, entry.entry_id, dict(entry.options), version=str(integration.version))
+    try:
+        await runtime.async_start()
+        entry.runtime_data = runtime
+        await panel.async_register(hass, str(integration.version))
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)     # last: a retry can't load it twice
+    except BaseException:                    # the entry isn't loaded, so nothing would ever stop its runtime
+        panel.async_unregister(hass)
+        await runtime.async_stop()
+        raise
     return True
 
 

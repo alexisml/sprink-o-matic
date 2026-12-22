@@ -24,7 +24,7 @@ Four buttons water when the night's own rules wouldn't: through a rest night, ra
 | The rain forecast, and rain measured during the night | Rain totals unknown (the dryness can't be trusted). Not in a zone whose soil probes alone say it is due |
 | Wind | The tank, and a flow known for the zone |
 | The soil's wet mark | "Pause while on" and "wait while on" entities |
-| The month's budget (what is over it is booked as extra, below) | Someone else watering: it waits, as any night does |
+| The month's budget (what is over it is booked as extra, below) | Someone else watering: it waits, as any night does (not in 2026.12.4 yet: and their litres come off what is owed) |
 | | Every safety limit: faults, valve checks, the run maximum per block, the soak after each block |
 
 A forced watering is a night like any other: the same passes, blocks and soaks, the same events on the bus, the same valve checks in Live, the same Cut button. Only the rules above change.

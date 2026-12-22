@@ -53,6 +53,7 @@ async def test_a_window_start_in_the_repeated_hour_waters_once(hass, options, fr
     scheduled once (clock.next_at), so the night begins once and what is owed is watered once. This tests
     the scheduling; the night's own guard against a second start is tested in the core."""
     options["settings"]["window"] = {"start": "02:30:00", "latest_end": "07:00:00"}
+    options["settings"]["supply"] = {"type": "unlimited"}                    # no run cut by the tank
     await hass.config.async_set_time_zone("Europe/Berlin")
     world = World(hass, freezer)
     with patch("custom_components.sprink_o_matic.history.statistics_during_period", side_effect=world.statistics):

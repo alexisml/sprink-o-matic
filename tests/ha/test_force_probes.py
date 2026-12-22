@@ -48,6 +48,7 @@ CHANGES = [drier, battery_low]
 async def test_the_figures_are_what_the_press_waters_after_a_probe_moved(hass: HomeAssistant, world: World, options,
                                                                           change, mode):
     """Asked at once, before any step of ours: the action reads the probe as the press does."""
+    options["settings"]["supply"] = {"type": "unlimited"}      # Live starts its runs a little later: another tank
     before = await _installed(hass, world, options, mode)
     change(world)
     world.report()

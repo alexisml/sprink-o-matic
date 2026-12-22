@@ -705,6 +705,7 @@
    "outage_counted": false,
    "outage_since": null,
    "outages": 0,
+   "outside_l": {},
    "owed_l": {},
    "passes": [],
    "pause_last_on": null,
@@ -778,6 +779,7 @@
      "verge": "dose_max"
     },
     "night": "2026-01-10",
+    "outside_l": {},
     "passes": [
      {
       "litres": 350.0,
@@ -935,6 +937,7 @@
      "verge": "spacing"
     },
     "night": "2026-01-11",
+    "outside_l": {},
     "passes": [],
     "reasons": {
      "lawn": {
@@ -1780,5 +1783,5 @@
    }
   }
  },
- "version": 5
+ "version": 6
 }

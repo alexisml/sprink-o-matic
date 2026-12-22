@@ -103,7 +103,7 @@ def test_the_summary_keeps_each_pass_and_a_row_per_zone(settings):
     rows = report.zone_rows(settings, s)
     assert rows["lawn"] == {"why": "water", "limited_by": "deficit", "passes": 5, "minutes": 69, "litres": 1725,
                             "mm": 5.8, "start": "2026-12-17T00:05-03:00", "end": "2026-12-17T01:14-03:00",
-                            "short_l": 0}
+                            "short_l": 0, "outside_l": 0}
     assert rows["verge"]["why"] == "not_due" and rows["verge"]["passes"] == 0 and rows["verge"]["start"] is None
 
 
@@ -990,3 +990,21 @@ def test_a_valve_unread_just_after_a_restart_is_not_an_early_close(settings):
     snap = dataclasses.replace(snap, started_at=None)
     after, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
     assert after.ended_early == (("lawn", 3.0, 14),)        # long after a start: early
+
+
+# ---- the tank as the last run leaves it ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("waits", [{"soak_min": 0}, {"soak_min": 0, "zone_gap_s": 0}, {"soak_min": 30}])
+def test_a_paper_night_never_draws_the_tank_under_its_reserve(settings, waits):
+    """The next run may open in the step that ends the last, or at the gap's end half a minute on: either way it is
+    sized from the tank with the last one drawn."""
+    from sprink_o_matic.core import state as S
+    from sprink_o_matic.core import tank as T
+    s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, block_max_min=20, **waits),
+                            tank=dataclasses.replace(settings.tank, house_lph=0, reserve_l=1200))
+    at = dt.datetime(2026, 12, 5, 0, 5, tzinfo=dt.UTC)
+    owed = {"lawn": 650.0, "verge": 900.0}
+    summary, _ = S.simulate(s, {k: Verdict(k, Why.WATER, 9.0, 9.0, litres=v) for k, v in owed.items()}, start=at,
+                            end=at + dt.timedelta(hours=5), tank=T.full(T.Tank(), at, s.tank),
+                            flows=FLOWS)
+    assert sum(p.litres for p in summary.passes) == 800, summary.passes

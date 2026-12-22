@@ -295,8 +295,9 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
         if state.dry_tank is None:
             return state
         return dataclasses.replace(state, dry_tank=tank_mod.book(state.dry_tank, zone, minutes, litres))
-    state = dataclasses.replace(state, tank=tank_mod.book(
-        state.tank, zone, minutes, drawn and max(drawn, litres or 0.0), end))
+    out = drawn and max(drawn, litres or 0.0)
+    state = dataclasses.replace(state, tank=tank_mod.book(state.tank, zone, minutes, out, end),
+                                dry_tank=state.dry_tank and tank_mod.book(state.dry_tank, zone, minutes, out))
     # it counts as a watering once that day's runs add up to a minimum dose (a test run doesn't)
     z, day = settings.zone(zone), run.watering_night
     if sum(r.litres or 0 for r in state.runs if r.zone == zone and r.real and r.watering_night == day) \
@@ -306,6 +307,14 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
         return state                       # minutes counted; litres unknown (the tank is then unsure)
     return dataclasses.replace(state, deficits=balance.credit(state.deficits, settings, zone, litres),
                                water_l={**state.water_l, zone: state.water_l.get(zone, 0.0) + litres})
+
+
+def book_outside(state: State, settings: Settings, zone: str, end: dt.datetime, minutes: float, *,
+                 night: dt.date | None = None, measured: water.Measured | None = None) -> tuple[State, list]:
+    """A run someone else did: booked like any other, then off what the night under way still owes (F-213)."""
+    state = book(state, settings, zone, end, minutes, "manual", night=night, measured=measured)
+    new, actions = night_mod.outside(state.night, state.runs[-1], {z.key: z.name for z in settings.zones})
+    return dataclasses.replace(state, night=new), actions
 
 
 # ---- the water meters (F-214) --------------------------------------------------------------------
@@ -776,7 +785,8 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
         ns, acts = night_mod.step(ns, snap, settings, Mode.DRY_RUN, flows)
         apply(acts)
         if (gap := night_mod.wake_at(ns)) is not None and now < gap < now + dt.timedelta(minutes=1):
-            ns, acts = night_mod.gap_end(ns, dataclasses.replace(snap, now=gap), settings, Mode.DRY_RUN, flows)
+            ns, acts = night_mod.gap_end(ns, dataclasses.replace(
+                snap, now=gap, tank_available_l=tank_now(settings, tank, gap)[0]), settings, Mode.DRY_RUN, flows)
             apply(acts)
         now += dt.timedelta(minutes=1)
     return summary, now - dt.timedelta(minutes=1)

@@ -25,7 +25,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Phase, Watering, mode_ends
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 5           # the shape below; the page checks it
+PANEL_VERSION = 6           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -263,7 +263,8 @@ def _zone_tonight(state: S.State, zone: str) -> dict | None:
     passes = [p for p in s.passes if p.zone == zone]
     return {"why": s.verdicts[zone], "says": s.reasons.get(zone),
             "litres": round(s.delivered_l.get(zone, 0.0)),               # planned, or delivered so far
-            "owed_l": round(n.owed_l[zone]) if not plan and zone in n.owed_l else None, **_times(passes)}
+            "owed_l": round(n.owed_l[zone]) if not plan and zone in n.owed_l else None,
+            "outside": report.outside(s, zone), **_times(passes)}
 
 
 def _times(passes: list[Pass]) -> dict:
@@ -380,7 +381,7 @@ def _last_night(settings: Settings, state: S.State) -> dict | None:
     return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": s.estimated, "forced": bool(s.force),
             "stopped": s.stopped and Message(f"stop.{s.stopped}"),
             "waits": [{"says": Message(f"wait.{k}"), "minutes": v} for k, v in sorted(s.waits_min.items())],
-            "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key),
+            "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key), "outside": report.outside(s, z.key),
                        **{k: rows[z.key][k] for k in ("litres", "mm", "minutes", "start", "end", "short_l")}}
                       for z in settings.zones]}
 

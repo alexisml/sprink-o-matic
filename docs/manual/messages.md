@@ -110,6 +110,17 @@ Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-n
 | `tank` | tank refilling | With a tank: what it holds above its reserve isn't enough for the next block. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
 | `unreachable` | controller unreachable | The controller can't be reached, or one of its fault sensors can't be read. Up to 15 minutes, once a night. | [F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) |
 
+## When someone else waters during the night
+
+**Not in 2026.12.4 yet** ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)). In the logbook, once their run is counted:
+
+| Message | Meaning |
+|---|---|
+| *Zone*: someone else watered 300 L (estimated); 500 L still owed tonight | Their water came off what the night still owed the zone. "(estimated)" when no meter measured it. |
+| *Zone*: 200 L less tonight, to stay within the night's limit | Theirs and ours together would have passed the night's limit, so the last zones in the order get less. |
+
+In the last-night sentence: "Lawn 500 L, and 300 L by someone else". The panel says the same beside the zone. In a Dry run, the paper figures can pass the zone's maximum or the night's limit by about one pass when a real run ends during a paper pass on the same valve.
+
 ## Why a night stopped
 
 After "night stopped:" in the logbook, after "Stopped:" in the last-night sentence, and as the `stopped` attribute.

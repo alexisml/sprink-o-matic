@@ -86,10 +86,11 @@ Statuses, design E and the example zones are explained under [Design E and later
   - **When it stops being ours** (the rule lives in `core/guard.py`'s docstring): seen on then off, at once and for good; never seen on, at open timeout + the pass's minutes + close grace, or the window's end if sooner (G1: a valve the owner turns on by hand after that is never switched off, D-53). It is watched and closed by the entity we switched on, so a zone given another valve, or removed, still has ours closed and never the new one.
   - **Closing a valve of ours passes the gate in every mode**; opening needs Live. Leaving Live during a night cuts the night first, while still in Live (F-054).
   - Disabling or deleting the entry switches off each valve of ours not seen closed, once. A reload or an options save doesn't: the night goes on.
+  - **An unloaded entry does nothing more** (not in 2026.12.4 yet). When the entry unloads (a reload, an options save, disabling it), then every timer is cancelled and nothing new starts; a call to a valve under way is waited for up to 10 seconds and then dropped, and an hour being read is finished; the runs closed until then are booked and the state is saved. From then on the old runtime drives no valve, books nothing and writes nothing. A night being begun is left for the next runtime. A setup that fails stops its runtime the same way. Before, a run booked in the 5 seconds after an unload was lost.
   - **Not guaranteed:** while Home Assistant is down nothing switches a valve off; the controller's own timer or run limit does. In Live a zone without a run-time number raises a repair.
   - Live is in the offered modes; only an administrator changes the mode (D-47); an automation's call, which has no user, may. An install keeps its own mode through an update.
 - **Code:** `actuator.py` (the only code that calls a valve), `core/guard.py` (the valves we opened), `core/night.py` (`CLOSE_RETRY`, `CLOSE_RETRY_FOR`, `Snapshot.timed_valves`).
-- **Tests:** `ha/test_e2e_live.py`, `ha/test_e2e_live_gate.py`, `ha/test_e2e_live_invariant.py` (random nights with random faults), `ha/test_e2e_risks.py`, `core/test_live.py`, `core/test_guard.py`.
+- **Tests:** `ha/test_e2e_live.py`, `ha/test_e2e_live_gate.py`, `ha/test_e2e_live_invariant.py` (random nights with random faults), `ha/test_e2e_risks.py`, `core/test_live.py`, `core/test_guard.py`, `ha/test_unloaded.py` (what an unloaded runtime may no longer do).
 
 <a id="f-211-another-valve-opens-during-our-pass-decided-b4-d-53-released-in-2026122"></a>
 
@@ -102,6 +103,7 @@ Statuses, design E and the example zones are explained under [Design E and later
   - Before a block and between blocks the "busy" wait (F-039) stays as it is.
   - Their valve is never switched off by us.
   - Dry run is unchanged.
+  - Known limit: the check is once a minute, so a valve on for less than that during our pass can go unnoticed.
 - **Tests:** `core/test_live.py::test_another_valve_during_our_pass_closes_ours_and_stops`, `core/test_live.py::test_another_valve_in_the_gap_stops_the_night`, `ha/test_e2e_live.py` (both).
 
 <a id="f-212-notifications-decided-b4-d-51-d-52-released-in-2026122"></a>
@@ -128,9 +130,38 @@ Statuses, design E and the example zones are explained under [Design E and later
 
 ### F-213 Outside waterings during the night
 - **Want:** I want a watering someone else did tonight taken off what is still owed.
-- **Status:** Decided (B4), not built. Until then the run is booked and lowers the zone's dryness, but tonight's owed litres stay.
+- **Status:** Merged, not in 2026.12.4 yet (B4), with the writer's defaults below. Up to 2026.12.4 the run is booked and lowers the zone's dryness, but tonight's owed litres stay.
 - **Rules:**
-  - When an outside run is booked during a night, then that zone's owed litres drop by its litres.
+  - When a run someone else started is booked while a night is under way (before our first pass, between passes or after our last), then that zone's owed litres drop by what the run was credited, never under 0. The credit is the booking's own (F-024, F-214): the meter's litres, else the flow × the minutes, estimated. A run that was credited nothing (no flow known) changes nothing.
+  - When what is left is under a minimum pass, then the zone is done, as after a pass of ours. When nothing is owed anywhere, then the night ends as finished.
+  - When theirs, ours and what is still owed come to more than the night's limit (F-200), then what is over is taken from the last zones in the night's order. A run on a zone that is owed nothing counts towards the limit too.
+  - When the night is forced, then theirs lowers the zone's part of the month's budget as well, so budget and extra still add up (D-49).
+  - Theirs and ours together are the zone's watering of that night: together they may reach the minimum dose, and the zone then rests (F-005).
+  - When someone else's valve has closed and its run isn't booked yet (5 seconds, F-024), then the night waits as if it were still open, so no pass is sized without it. In a block's gap this ends the block; it doesn't stop the night.
+  - In a Dry run a real run counts the same way, and also comes off the Dry run's own count of the tank. The Dry run still books nothing real.
+  - F-211 comes first: in Live, a valve opened during our pass or in a block's gap stops the night. That run is then booked after the night has ended, and only the zone's dryness goes down.
+- **Rejected:**
+  - Leaving the owed litres and trusting the next night to be shorter: the zone gets more than its maximum dose tonight.
+  - Working the night's split out again in the middle of it (F-201): zones already watered can't give any back, and the plan people saw in the evening would change for a few litres.
+  - Cutting every zone in proportion: several zones left a little short, some under a minimum pass, instead of one.
+  - Taking the meter's whole figure for an outlier (F-214) off the owed litres or the limit: the money counts it, but that water never reached the zone.
+  - Handing what the zone no longer needs to the other zones: their parts were set by their own dryness and the money.
+  - Letting the simulator invent outside runs: it replays none, and uses the same step and the same booking.
+- **Writer's defaults, each open to the owner:**
+  - The last zone in the order gives way first when the limit is passed.
+  - A run counts by when it is **booked**, so one begun before the window and closed during the night comes off too.
+  - All of theirs counts towards the limit, on any zone.
+  - A run that is still open past the window's end changes nothing tonight.
+  - The `night_ended` event stays as it was: its litres are ours.
+- **Known limits:**
+  - A run that ends after the window has opened but before the night begins (a restart in between) lowers the dryness the night starts from, but isn't in the night's limit.
+  - A run whose valve closed in the 5 seconds before Home Assistant stops isn't booked, as before.
+  - **A run that spans a Home Assistant restart is counted only from the restart on** (older than this feature, F-024): the valve then reports on as if it had just opened, and nothing stored says since when. The part before is in neither the dryness, the money nor what is still owed, so the zone can get more than its maximum dose that night. A run that ends while Home Assistant is down isn't counted at all. A reload keeps the whole of a run that is open through it; only one that ends in the moment between the old runtime and the new is missed (as before).
+  - **A Dry run's paper figures** can pass the dose or the night's limit by about one pass, when a real run is booked during a paper pass on the same valve. No water is given for it; Live has one run there, not two.
+  - **F-211 looks once a minute** (as before): in Live, another valve on for less than that during our pass can go unnoticed, and both are open for that time. Its run is booked and counted here.
+- **Code:** `core/night.py` (`outside`, the `busy` wait), `core/state.py` (`book_outside`), `runtime.py` (`_snapshot`).
+- **Shows in:** the trace's `outside` step; messages `night.outside` and `night.outside_limit` in the logbook; `outside_l` in the zone rows, the last-night sentence, and the panel's tonight and last night.
+- **Tests:** `core/test_outside.py`; `ha/test_outside.py`; `core/test_night.py::test_a_paper_night_never_draws_the_tank_under_its_reserve`.
 
 ### F-214 Meters
 - **Want:** I want real litres instead of estimates, from whatever meter I have, and I don't want one odd reading, or a meter that stops, to spoil the watering.

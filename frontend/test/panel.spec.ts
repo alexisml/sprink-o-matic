@@ -465,3 +465,11 @@ test("no warnings card without a warning", async ({page}) => {
   await open(page, "en", scene("en", "planned"));
   await expect(page.locator(".warnings")).toHaveCount(0);
 });
+
+test("what someone else watered shows beside the zone, tonight and last night (F-213)", async ({page}) => {
+  const view = scene("en", "outside");
+  await open(page, "en", view);
+  await expect(page.locator("li", {hasText: "300 L by someone else"})).toHaveCount(1);
+  await page.locator("button", {hasText: words("en")["page.last_night"]}).click();
+  await expect(page.locator("li", {hasText: "200 L by someone else"})).toHaveCount(1);
+});

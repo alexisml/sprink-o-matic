@@ -172,15 +172,21 @@ class World:
         await self.hass.async_block_till_done()
 
     async def restart(self, down_min: int = 0, before_started: Callable[[], Any] | None = None,
-                      late: dict[str, str | None] | None = None) -> None:
+                      states_kept: bool = True, late: dict[str, str | None] | None = None) -> None:
         """Home Assistant restarts: the entry unloads (saving its state), `down_min` minutes pass with the
         station still reporting, and it sets up again while Home Assistant is starting; then Home Assistant
-        has started. `before_started`: what happens in between (another integration loading late). `late`:
+        has started. `before_started`: what happens in between (another integration loading late).
+        `states_kept` False: as a real restart, the valves report again only once it has set up, so how long
+        they have been on isn't known; True, as here a reload would, their states stay. `late`:
         entities of integrations that load after ours, and what each says at our set-up ("unavailable", as Home
         Assistant writes for a registered entity, or None: no state yet); they report no more by themselves, and
         what was kept in memory is gone, as in a real restart (without it, both stay as they were)."""
         assert await self.hass.config_entries.async_unload(self.entry.entry_id)
         await self.hass.async_block_till_done()
+        valves = {} if states_kept else {v: st.state for z in self.entry.options["entities"]["zones"].values()
+                                         if (v := z.get("valve")) and (st := self.hass.states.get(v))}
+        for v in valves:
+            self.hass.states.async_remove(v)
         await self.minutes(down_min)
         if late is not None:
             for kept in (inputs.RAIN_SAMPLES, probes.SAMPLES):
@@ -193,6 +199,8 @@ class World:
         self.hass.set_state(CoreState.not_running)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.hass.async_block_till_done()
+        for v, state in valves.items():
+            self.set(v, state)
         if before_started:
             before_started()
         self.hass.set_state(CoreState.running)

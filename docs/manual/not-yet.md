@@ -1,6 +1,6 @@
 # Not yet
 
-What Sprink-O-Matic doesn't do yet. Plans can change.
+What Sprink-O-Matic doesn't do yet, in two parts: what is **finished and comes with the next release**, and what is **not built**. Plans can change.
 
 ## Merged, not in 2026.12.4 yet
 
@@ -9,12 +9,12 @@ Built and tested on `main` after 2026.12.4. The other pages of this manual mark 
 | What | Feature |
 |---|---|
 | **The settings' coverage as a whole percent, rounded down**: 99.6% shows as 99%, and the 10 points that bring a dismissed warning back are counted between the figures shown. | [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) |
+| **A watering someone else does during the night** comes off what the zone is still owed tonight, and counts towards the night's limit. | [F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night) |
 
 ## Decided, not built
 
 | What | Feature |
 |---|---|
-| A watering someone else does during the night lowers what is still owed. | [F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night) |
 | **Wind limits per zone**: a zone more exposed than the rest, or with fine spray, may have its own wind and gust limits; a zone left empty follows the general ones. | [F-035](../features/passes-and-safety.md#f-035-wind) |
 | **Budget versus need**: how much of the zones' need your budget covers, shown as a plain fact, and what budget would meet all of it, or 80% of it. | [F-228](../features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) |
 | **A summary notification** of what happened, at the month's end or also mid-month. | [F-234](../features/planned-budget.md#f-234-summary-notification-of-what-happened) |

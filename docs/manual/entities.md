@@ -82,6 +82,7 @@ Both `zones` attributes hold one row per zone, by key:
 | `mm` | Litres ÷ area. |
 | `start`, `end` | Start of the first pass and end of the last. |
 | `short_l` | Litres owed but not given. |
+| `outside_l` | **Not in 2026.12.4 yet.** Litres someone else gave the zone during the night ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)); not in `litres`. |
 
 ## Water need
 
