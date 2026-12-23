@@ -17,6 +17,7 @@ calls: its valves obey, or disobey as told.
 from __future__ import annotations
 
 import datetime as dt
+import threading
 from collections.abc import Callable
 from typing import Any
 from unittest.mock import patch
@@ -239,6 +240,12 @@ class World:
             when += dt.timedelta(days=1) if when <= now else dt.timedelta()
         await self.minutes(round((when - now).total_seconds() / 60), **kw)
 
+    async def jump(self, to: dt.datetime) -> None:
+        """Home Assistant is off until `to` (aware) and starts then: days no test reads, without their minutes."""
+        self.freezer.move_to(to)
+        self.report()
+        await self.restart()
+
     # ---- the same world, for the simulator ----------------------------------------------------------
 
     async def sim_inputs(self) -> sim.Inputs:
@@ -349,6 +356,19 @@ class World:
     def zone(self, zone: str) -> dict:
         """Last night's row for `zone` on the last-night sensor."""
         return self.attrs("sensor.sprink_o_matic_last_night")["zones"][zone]
+
+
+def on_the_loop(monkeypatch, name: str) -> list[tuple]:
+    """The arguments of each call of core/state.py's `name` the integration itself makes, on the event loop: a
+    replay (F-217, F-228) runs the same function in a thread of its own."""
+    calls, real = [], getattr(S, name)
+
+    def spy(*args, **kw):
+        if threading.current_thread() is threading.main_thread():
+            calls.append(args)
+        return real(*args, **kw)
+    monkeypatch.setattr(S, name, spy)
+    return calls
 
 
 @pytest.fixture

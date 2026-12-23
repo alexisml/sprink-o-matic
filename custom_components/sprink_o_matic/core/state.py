@@ -60,6 +60,18 @@ class Hour:
 
 
 @dataclass(frozen=True)
+class MonthOpen:
+    """Where the billing month's replay starts (F-228): the balance and the rest nights as the month opened, or
+    as the record began (an install, or an update, inside the month)."""
+
+    day: dt.date
+    deficits: dict[str, float] = field(default_factory=dict)
+    last_hour: dt.datetime | None = None
+    memory: dict[str, ZoneMemory] = field(default_factory=dict)
+    at: dt.datetime | None = None       # the very moment, when it was a change of mode (`dry_from`)
+
+
+@dataclass(frozen=True)
 class State:
     installed: dt.date
     mode: Mode = Mode.OFF
@@ -105,6 +117,10 @@ class State:
     # the dismissed warnings (D-62), by key, and when the weekly reminder last went (None: not started)
     dismissed: dict[str, warn_mod.Dismissed] = field(default_factory=dict)
     weekly_last: dt.datetime | None = None
+    # budget versus need (F-228): where this month's replay starts, and the month its statement was logged for
+    opened: MonthOpen | None = None
+    dry_from: MonthOpen | None = None   # the same, as Dry run was chosen: what is real ends there (`dry_from`)
+    need_said: dt.date | None = None
 
     @property
     def rain_known(self) -> bool:
@@ -447,7 +463,20 @@ def new_day(state: State, settings: Settings, today: dt.date) -> State:
     if state.month_start and start != state.month_start:
         closed = (closed + (_close(state, settings, state.month_start, start, _metered_m3(state)),))[-13:]
         meters = meter_mod.turn(meters)
-    return dataclasses.replace(state, extreme=ex, closed=closed, month_start=start, meters=meters)
+    opened = state.opened
+    if opened is None or opened.day < start:
+        opened = MonthOpen(today, dict(state.deficits), state.last_hour, dict(state.memory))
+    return dataclasses.replace(state, extreme=ex, closed=closed, month_start=start, meters=meters, opened=opened)
+
+
+def dry_from(state: State, mode: Mode, now: dt.datetime) -> MonthOpen | None:
+    """`State.dry_from` once `mode` is chosen: from Dry run on, the month's replay stands for Live (F-228). Kept
+    through Off, which waters nothing either; Live ends it."""
+    if mode is Mode.LIVE:
+        return None
+    if mode is not Mode.DRY_RUN or state.mode is Mode.DRY_RUN or state.dry_from is not None:
+        return state.dry_from
+    return MonthOpen(now.date(), dict(state.deficits), state.last_hour, dict(state.memory), now)
 
 
 def _metered_m3(state: State) -> float | None:

@@ -10,6 +10,7 @@ import asyncio
 import dataclasses
 import datetime as dt
 import logging
+import time
 from collections.abc import Callable, Coroutine
 from typing import Any, NamedTuple
 
@@ -38,13 +39,14 @@ from homeassistant.util import dt as dt_util
 from . import actuator, const, history, notifier, sun, words
 from . import probes as probes_mod
 from .config_flow import home_site
-from .core import alerts, budget, clock, codec, fields, input_table, limit, messages, rain, report, uneven, water
+from .core import alerts, budget, clock, codec, fields, input_table, limit, messages, rain, report, sim, uneven, water
 from .core import coverage as coverage_mod
 from .core import dryness as dryness_mod
 from .core import events as events_mod
 from .core import force as force_mod
 from .core import guard as guard_mod
 from .core import meter as meter_mod
+from .core import need as need_mod
 from .core import night as night_mod
 from .core import state as S
 from .core import tank as tank_mod
@@ -61,6 +63,12 @@ STOP_WAIT_S = 10             # an unload waits this long for a call to a valve u
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
 REPAIRS_RECHECK_S = 5 * 60   # repairs checked again after the start (late-loading integrations)
+NEED_WAIT_S = 2 * 60         # budget versus need (F-228): worked out this long after a start or a settings change
+NEED_AT = dt.time(12)        # ... and once a day at midday, besides after each night
+NEED_DEADLINE_S = 10 * 60    # a run past this is given up until the next
+NEED_YIELD_S = 0.0001       # a pause each simulated hour: the thread lets go of Python's one lock, or each thing
+                            # the event loop does meanwhile waits for it (a 10 ms timer came 17 ms late, now 2)
+NEED_LIMITS_S = 3 * 60       # no replay to rank the limits after this long: ranked without (core/need.py)
 
 
 
@@ -101,6 +109,8 @@ class Runtime:
         self._force_dryness: dict[str, float] | None = None      # the dryness those were reckoned from
         self._force_done: asyncio.Future | None = None   # a refresh of the figures under way: done when it ends
         self._force_again = False               # ... and another was asked for meanwhile
+        self.need: need_mod.Need | None = None  # budget versus need (F-228), as last worked out
+        self._need_running = self._need_again = False
         self._tasks: set[asyncio.Task] = set()  # refreshes under way: cancelled when the entry unloads
         self._driving: set[asyncio.Task] = set()        # calls to a valve under way
         self._stopped = False                   # unloading: nothing new starts (async_stop)
@@ -150,6 +160,8 @@ class Runtime:
             async_track_time_change(self.hass, self._minute, second=clock.MINUTE_AT_SECOND),
         ]
         self._every_day("new_day", clock.NEW_DAY_AT, self._new_day)
+        self._every_day("need", NEED_AT, self._need_due)
+        self._unsub.append(async_call_later(self.hass, NEED_WAIT_S, self._need_due))     # a settings change reloads
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
             self._valves_unsub = async_track_state_change_event(self.hass, valves, self._valve_changed)
@@ -272,6 +284,8 @@ class Runtime:
         dropped = force_mod.dropped(self.state, changes["mode"]) if "mode" in changes else None
         if dropped is not None:                 # a 'tonight' is for the mode it was pressed in (F-233, D-56)
             changes["forced"] = None
+        if changed_mode := changes.get("mode", self.state.mode) is not self.state.mode:
+            changes["dry_from"] = S.dry_from(self.state, changes["mode"], dt_util.now(self.tz))
         self.update(dataclasses.replace(self.state, **changes), now=True)
         if dropped is not None:
             self._force_cancelled(dropped, "mode_changed", Message("force.dropped_mode",
@@ -280,6 +294,8 @@ class Runtime:
             self.check_repairs()
         self._spawn(self.async_refresh_plan())
         self._spawn(self.async_refresh_force())
+        if changed_mode or "care" in changes or "paused" in changes:    # what counts or will be watered (F-228)
+            self._spawn(self.async_refresh_need())
 
     def apply_night(self, night: night_mod.NightState, actions: list[night_mod.Action],
                     state: S.State | None = None) -> None:
@@ -307,6 +323,7 @@ class Runtime:
         self._arm_gap()
         if any(isinstance(a, night_mod.Finished) for a in actions):      # a night done: the figures move on
             self._spawn(self.async_refresh_force())
+            self._spawn(self.async_refresh_need())
 
     @callback
     def _guard(self, _now: dt.datetime | None = None) -> None:
@@ -442,7 +459,8 @@ class Runtime:
     def holding(self) -> list[warn_mod.Warn]:
         """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
         the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), a
-        zone's flow that changed or meter that went silent (D-63) and the zones' split (F-067).
+        zone's flow that changed or meter that went silent (D-63), what keeps the need out of reach (F-228) and the
+        zones' split (F-067).
         Never changes a setting itself."""
         out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
@@ -462,13 +480,15 @@ class Runtime:
         g = self.state.gone
         if g.now and g.month == self.state.month_start:
             out.append(warn_mod.Warn("budget_gone", {"spent": f"{g.now_spent:.2f}", "cap": f"{g.now_cap:.2f}"}))
-        if (c := sun.coverage(self.hass, self.settings)) is not None and c.causes:
+        settled = c.causes if (c := sun.coverage(self.hass, self.settings)) is not None else ()
+        if settled:
             out.append(coverage_mod.warn(c))
         out += water.warnings(self.settings, self.state.learned, {
             z.key for z in self.settings.zones if meter_mod.covers(self.state.meters, z.key)})
         if "supply_flow" in meter_mod.fill_inputs(self.settings, self.entities) \
                 and self.state.tank.refused >= tank_mod.REFUSED_MAX:
             out.append(warn_mod.Warn("refill_small", {"nights": f"{self.state.tank.refused}"}))
+        out += need_mod.warnings(self.need, settled) if self.state.mode is not Mode.OFF else []
         return out + uneven.advice(self.settings, self.state.nights)
 
     def _own_issues(self) -> dict[str, warn_mod.Warn]:
@@ -802,6 +822,80 @@ class Runtime:
         finally:
             self._force_done.set_result(None)
             self._force_done = None
+
+    @callback
+    def _need_due(self, _now: dt.datetime) -> None:
+        self._spawn(self.async_refresh_need())
+
+    async def async_refresh_need(self) -> None:
+        """Budget versus need (F-228), worked out in an executor thread: after a night, a while after a start
+        (a settings change reloads), after a change of mode or care or a pause, and at midday. Not while a night is
+        under way: its end asks again. One at a time; one asked for meanwhile runs after it."""
+        if self._need_running:
+            self._need_again = True
+            return
+        self._need_running = True
+        try:
+            while not self._stopped:
+                self._need_again = False
+                if self.state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+                    return
+                try:
+                    ask = await self._need_ask()
+                    until = (began := time.monotonic()) + NEED_DEADLINE_S
+
+                    def stop() -> bool:
+                        time.sleep(NEED_YIELD_S)                # in the thread; 0 would starve the loop
+                        return self._stopped or time.monotonic() > until
+                    got = await self.hass.async_add_executor_job(
+                        need_mod.work_out, ask, stop,
+                        lambda: time.monotonic() < began + NEED_LIMITS_S)
+                except sim.Stopped:
+                    if not self._stopped:
+                        _LOGGER.warning("budget versus need took over %d s and was given up; it is tried again after "
+                                        "the next night", NEED_DEADLINE_S)
+                    return
+                except Exception:                            # noqa: BLE001 - the figures must not stop the rest
+                    _LOGGER.exception("budget versus need failed; it is tried again after the next night")
+                    return
+                if self._stopped:
+                    return
+                self._need_found(got)
+                if not self._need_again:
+                    return
+        finally:
+            self._need_running = False
+
+    def _need_found(self, got: need_mod.Need) -> None:
+        self.need = got
+        said = need_mod.statement(self.settings, got)
+        if said is not None and self.state.need_said != got.month and self.state.mode is not Mode.OFF:   # once a month
+            self.update(dataclasses.replace(self.state, need_said=got.month), now=True)
+            why = need_mod.hint(self.settings, got)
+            self.log(Message("need.said", {"statement": said, "hint": why}) if why else said)
+        if self._on_started is None:
+            self.check_repairs()
+        async_dispatcher_send(self.hass, self.signal)
+
+    async def _need_ask(self) -> need_mod.Ask:
+        """All a run reads, gathered here: the recorder's hours since the month's record, the forecast, the sun."""
+        now, state = dt_util.now(self.tz), self.state
+        day = self.settings.budget.reading_day
+        hours, minute = None, None
+        if rain.source(self.entities) is rain.Source.GAUGE:      # only a gauge keeps the past rain (C-9)
+            first = need_mod.first_hour(state, now, day)
+            last = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=1)
+            rows = await self._hours(first, last) if first <= last else []
+            gusts, winds = await history.extremes(self.hass, self.entities, first, last) if rows else ({}, {})
+            hours, minute = tuple(rows), sim.minutes_from_hours(rows, gusts, winds)
+        opened = need_mod.opened(state, now.date(), day)
+        table = sun.days(self.hass, opened.day - dt.timedelta(days=4), now.date() + dt.timedelta(days=35))
+        table |= {d: sun.day(self.hass, d) for n in need_mod.nights_read(self.settings, now.date())
+                  for d in (n - dt.timedelta(days=1), n, n + dt.timedelta(days=1), n + dt.timedelta(days=2))}
+        return need_mod.Ask(
+            self.settings, state, now, self.tz, lambda d: table.get(d, night_mod.Sun()), hours=hours,
+            **({"minute": minute} if minute else {}), forecast=tuple(await self.inputs.forecast_rows() or ()),
+            raining_set=bool(self.entities.get("raining")))
 
     def _dryness_now(self) -> dict[str, float]:
         """Each zone's dryness as a press now would use it, the probes read now."""

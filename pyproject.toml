@@ -15,6 +15,7 @@ testpaths = ["tests"]
 pythonpath = ["custom_components", "."]
 addopts = "-q"
 asyncio_mode = "auto"
+markers = ["need: an HA test that works out budget versus need (F-228); the others leave it out"]
 # pytest-timeout (installed with the Home Assistant test plugin): a test that hangs fails after 60 s with its
 # name and stack, instead of eating the CI job's 20 minutes. The slowest test takes a few seconds.
 timeout = 60

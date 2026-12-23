@@ -286,6 +286,9 @@
   "limit": null,
   "month": "enero",
   "month_start": "2026-01-01",
+  "need": null,
+  "need_hint": null,
+  "need_limit": null,
   "spent": "$ 0",
   "spent_12": "$ 0",
   "spread": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el clima.",
@@ -333,7 +336,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 6,
+ "version": 7,
  "warnings": [],
  "zones": [
   {

@@ -133,6 +133,7 @@
           "extreme_days_out": "Días para terminar",
           "budget_spread": "Hacer durar el dinero",
           "budget_notify_gone": "Avisar cuando se acaba el dinero",
+          "budget_good_pct": "El presupuesto bueno, % de lo necesario",
           "night_max_l": "Máximo absoluto por noche",
           "night_catch_up_factor": "Factor de recuperación",
           "night_catch_up_max_min": "Minutos de recuperación",
@@ -156,6 +157,7 @@
           "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo.",
           "budget_spread": "Opcional; vacío: el valor por defecto, esperado. Esperado: un límite por noche, el dinero del mes entre los riegos que pedirá el tiempo. Calendario: un límite por noche, el dinero entre las noches que quedan. Espaciado: sin límite por noche; los riegos esperan más cuando falta dinero. Nunca dos a la vez.",
           "budget_notify_gone": "Opcional; vacío: el valor por defecto, encendido. Encendido: cuando el dinero del mes ya no paga un riego normal y una zona lo necesita, un evento lo avisa (como mucho dos veces al mes); lo envía el blueprint de mensajes.",
+          "budget_good_pct": "Opcional; vacío: el valor por defecto, 80 %. El sensor del presupuesto bueno dice cuánto costaría por mes dar a las zonas esta parte del agua que necesitan.",
           "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
@@ -497,6 +499,7 @@
           "extreme_days_out": "Días para terminar",
           "budget_spread": "Hacer durar el dinero",
           "budget_notify_gone": "Avisar cuando se acaba el dinero",
+          "budget_good_pct": "El presupuesto bueno, % de lo necesario",
           "night_max_l": "Máximo absoluto por noche",
           "night_catch_up_factor": "Factor de recuperación",
           "night_catch_up_max_min": "Minutos de recuperación",
@@ -520,6 +523,7 @@
           "extreme_days_out": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo.",
           "budget_spread": "Opcional; vacío: el valor por defecto, esperado. Esperado: un límite por noche, el dinero del mes entre los riegos que pedirá el tiempo. Calendario: un límite por noche, el dinero entre las noches que quedan. Espaciado: sin límite por noche; los riegos esperan más cuando falta dinero. Nunca dos a la vez.",
           "budget_notify_gone": "Opcional; vacío: el valor por defecto, encendido. Encendido: cuando el dinero del mes ya no paga un riego normal y una zona lo necesita, un evento lo avisa (como mucho dos veces al mes); lo envía el blueprint de mensajes.",
+          "budget_good_pct": "Opcional; vacío: el valor por defecto, 80 %. El sensor del presupuesto bueno dice cuánto costaría por mes dar a las zonas esta parte del agua que necesitan.",
           "night_max_l": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
           "night_catch_up_factor": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
@@ -844,6 +848,15 @@
       },
       "extra_cost": {
         "name": "Costo extra del mes"
+      },
+      "budget_coverage": {
+        "name": "Cobertura del presupuesto"
+      },
+      "budget_full": {
+        "name": "Presupuesto completo"
+      },
+      "budget_good": {
+        "name": "Presupuesto bueno"
       }
     },
     "binary_sensor": {
@@ -908,6 +921,18 @@
     "coverage_short": {
       "title": "Sprink-O-Matic: los ajustes no alcanzan para regar del todo un día de calor",
       "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alargá la ventana en Configurar → Ventana, o revisá el llenado del tanque en Configurar → Tanque. Ignorá este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si la cobertura baja 10 puntos o más respecto de la que había al descartarlo, o si llega al 100% y vuelve a quedar corta."
+    },
+    "need_window": {
+      "title": "Sprink-O-Matic: la ventana es corta para lo que necesitan las zonas",
+      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, porque la ventana se cerró antes (las pausas, y las esperas por viento y lluvia, ocupan parte de ella). Así ningún presupuesto llega a la cobertura completa: alargá la ventana en Configurar → Ventana si la querés. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "need_tank": {
+      "title": "Sprink-O-Matic: el tanque se llena muy despacio para lo que necesitan las zonas",
+      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, esperando al tanque. Así ningún presupuesto llega a la cobertura completa: revisá el llenado del tanque en Configurar → Tanque, o alargá la ventana en Configurar → Ventana. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "need_night_max": {
+      "title": "Sprink-O-Matic: el máximo absoluto está por debajo de lo que necesitan las zonas",
+      "description": "Aun sin límite de dinero, el máximo absoluto por noche habría recortado la mayoría de las últimas noches con riego pendiente. Así ningún presupuesto llega a la cobertura completa: revisalo en Configurar → Presupuesto. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} queda más seca en las noches cortas",

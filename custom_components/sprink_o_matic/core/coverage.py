@@ -86,7 +86,7 @@ def check(settings: Settings, window_min: float) -> Coverage | None:
     window_pct = 100.0 * min(window_min / takes, 1.0) if minutes > 0 else 100.0
     tank_pct = None
     t = settings.tank
-    if settings.has_tank and t.fill_lpm and need_l > 0:
+    if settings.tank_refills and need_l > 0:
         hours = window_min / 60
         house = t.house_lph * hours if t.house_on_tank else 0.0
         start = t.capacity_l - (t.reserve_l if t.house_on_tank else 0.0)

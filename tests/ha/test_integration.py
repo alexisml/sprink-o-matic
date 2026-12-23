@@ -28,7 +28,8 @@ EXPECTED_IDS = {
     "sensor.sprink_o_matic_tank", "sensor.sprink_o_matic_last_night", "sensor.sprink_o_matic_simulation",
     "sensor.sprink_o_matic_window_start", "sensor.sprink_o_matic_window_end",
     "binary_sensor.sprink_o_matic_alert", "binary_sensor.sprink_o_matic_yolo",
-    "sensor.sprink_o_matic_extra_cost",
+    "sensor.sprink_o_matic_extra_cost", "sensor.sprink_o_matic_budget_coverage",
+    "sensor.sprink_o_matic_budget_full", "sensor.sprink_o_matic_budget_good",
     *(f"{d}.sprink_o_matic_{k}" for d in ("button", "sensor")
       for k in ("force_now", "force_tonight", "force_full_now", "force_full_tonight")),
 }

@@ -17,6 +17,7 @@ from typing import Any
 from . import budget, codec, messages, report, tank, water
 from . import force as force_mod
 from . import gone as gone_mod
+from . import need as need_mod
 from . import state as S
 from . import warn as warn_mod
 from .dryness import Dryness
@@ -25,7 +26,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Phase, Watering, mode_ends
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 6           # the shape below; the page checks it
+PANEL_VERSION = 7           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -57,6 +58,7 @@ class Read:
     dryness: dict[str, Dryness] = field(default_factory=dict)      # the zones with soil probes
     force: dict[str, S.Plan] = field(default_factory=dict)         # each force button's plan, by its key
     refused: dict[force_mod.When, str] = field(default_factory=dict)     # why a force press is refused now
+    need: need_mod.Need | None = None          # budget versus need (F-228), as last worked out
     warnings: tuple[warn_mod.Warn, ...] = ()   # the dismissable warnings that hold, not dismissed (D-62)
 
 
@@ -397,6 +399,9 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
                        {"care": Name(f"entity.select.budget_care.state.{c.value}")})
     g = state.gone.this_month(m.start)
     return {"month": Message(f"month.{m.start.month}"), "month_start": m.start.isoformat(), "days_left": m.days_left,
+            "need": need_mod.statement(settings, read.need) if read.need else None,
+            "need_limit": next(iter(read.need.limited_by), None) if read.need else None,
+            "need_hint": need_mod.hint(settings, read.need) if read.need else None,
             "spread": Message(f"panel.spread.{settings.budget.spread}"),
             "gone": {"sent": g.sent, "at": g.at.astimezone(now.tzinfo).isoformat(timespec="minutes")
                      if g.at and settings.budget.notify_gone else None,

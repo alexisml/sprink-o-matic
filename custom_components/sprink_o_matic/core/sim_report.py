@@ -170,8 +170,7 @@ def inputs(hours: list[S.Hour], gusts: dict[dt.datetime, float], winds: dict[dt.
     has one (D-35); the forecast is none or perfect (S-4)."""
     forecast = sim.perfect_forecast(hours) if request.forecast == "perfect" else sim.no_forecast
     return (sim.Inputs(hours=tuple(hours), minute=sim.minutes_from_hours(hours, gusts, winds), forecast=forecast,
-                       sun=lambda d: sun.get(d, night_mod.Sun()), raining_set=bool(entities.get("raining")),
-                       tank_sensor=bool(entities.get("tank_level") or entities.get("tank_fill"))),
+                       sun=lambda d: sun.get(d, night_mod.Sun()), raining_set=bool(entities.get("raining"))),
             "recorded" if gusts else "estimated")
 
 
@@ -199,9 +198,9 @@ ASSUMED = ("rain", "wind")               # what a night may decide inside an hou
 # ---- the report -----------------------------------------------------------------------------
 
 def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt.datetime,
-          base: dict | None = None, real_runs: tuple[Run, ...] | None = None) -> Report:
+          base: dict | None = None, real_runs: tuple[Run, ...] | None = None, ran: Settings | None = None) -> Report:
     """The report of `result`. `settings` are the entry's own (they price the real ledger), `base` their
-    settings (to name what the request changed), `real_runs` the live ledger."""
+    settings (to name what the request changed), `real_runs` the live ledger, `ran` the settings asked for the run."""
     days = result.days
     first, last = (days[0].date, days[-1].date) if days else (request.start, request.start)
     t = result.totals
@@ -222,7 +221,7 @@ def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt
     names = changed(base, request.settings) if base is not None else tuple(sorted(request.settings))
     return Report(as_of, request, names, (first, last, len(days)),
                   first - dt.timedelta(days=S.SPIN_UP_DAYS) if fresh else None, totals, real, gaps,
-                  _notes(request, gaps, real, totals), tuple(_row(d, request.traces) for d in days))
+                  _notes(request, gaps, real, totals, ran or settings), tuple(_row(d, request.traces) for d in days))
 
 
 def response(report: Report) -> Report:
@@ -253,7 +252,7 @@ def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settin
     return Real(kind, dict(sorted(litres.items())), cost, len(dates), dict(sorted(dry.items())))
 
 
-def _notes(request: Request, gaps: Gaps, real: Real | None, totals: Totals) -> tuple[str, ...]:
+def _notes(request: Request, gaps: Gaps, real: Real | None, totals: Totals, ran: Settings) -> tuple[str, ...]:
     """What the run assumed, so a replay isn't read as the past: keys the HA layer puts in words."""
     notes = ["settings_now",                                   # today's settings and tariff, all the way back
              "wind_hour_mean",                                 # short wind waits missed: it waters more
@@ -261,6 +260,8 @@ def _notes(request: Request, gaps: Gaps, real: Real | None, totals: Totals) -> t
              f"gust_{request.gust}", f"forecast_{request.forecast}", f"start_{request.start_from}"]
     if request.accounting is sim.Accounting.DRY_RUN:
         notes.append("dry_run_books_nothing")
+    if ran.has_tank and not ran.tank_refills:
+        notes.append("tank_left_out")                         # sim.replayed
     if gaps.days:
         notes.append("station_gaps")
     if gaps.solar_missing:

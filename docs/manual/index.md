@@ -41,6 +41,7 @@ Everything runs inside Home Assistant. The only outside data it uses is your wea
 | [Your controller's limits](controller.md) | How the controller's per-run and daily limits, and its own programs, interact with Sprink-O-Matic. |
 | [Dashboards](dashboards.md) | Examples with Home Assistant's built-in cards only. |
 | [Force irrigate](force.md) | The four force buttons, their sensors, and the extra money. |
+| [Budget and need](budget-need.md) | What your budget covers of the water the zones need, and what a full or a good budget would cost. |
 | [The simulator](simulator.md) | Replaying the rules over your history: what it would have watered and cost. |
 | [Troubleshooting](troubleshooting.md) | Symptoms, causes and fixes. |
 | [FAQ](faq.md) | Short answers to common questions. |

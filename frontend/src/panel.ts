@@ -536,6 +536,8 @@ export class SprinkOMaticPanel extends LitElement {
         <p>${this.t("money_year", {spent: m.spent_12, year: m.year})}</p>
         ${bar(m.fraction_12, `${m.spent_12} / ${m.year}`)}
         <p class="quiet">${this.t("money_extra", {extra: m.extra, extra_12: m.extra_12})}</p>
+        ${m.need ? html`<p class="need">${m.need}</p>` : nothing}
+        ${m.need_hint ? html`<p class="need-hint quiet small">${m.need_hint}</p>` : nothing}
         ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}
       </section>
       <section class="card">

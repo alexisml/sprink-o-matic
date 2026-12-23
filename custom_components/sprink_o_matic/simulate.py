@@ -180,10 +180,10 @@ async def _inputs(hass: HomeAssistant, entities: dict, req: sim_report.Request,
 def _run(settings: Settings, own: Settings, inputs: sim.Inputs, req: sim_report.Request, gust: str,
          ledger: tuple, tz: dt.tzinfo, stop: threading.Event, as_of: dt.datetime, base: dict) -> sim_report.Report:
     """In the executor: the run and its report, from pure data only."""
-    result = sim.run(settings, inputs, first=req.start, days=req.days, tz=tz, accounting=req.accounting,
+    result = sim.run(sim.replayed(settings), inputs, first=req.start, days=req.days, tz=tz, accounting=req.accounting,
                      traces=req.traces, stop=stop.is_set, care=Care(req.care))
     return sim_report.build(result, dataclasses.replace(req, gust=gust), settings=own, as_of=as_of, base=base,
-                            real_runs=ledger)
+                            real_runs=ledger, ran=settings)
 
 
 # ---- what is shown ----------------------------------------------------------------------------

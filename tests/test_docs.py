@@ -33,7 +33,7 @@ VERSION = _last_release(MANIFEST, (DOCS / "manual/index.md").read_text(encoding=
 INDEX = re.compile(r"^\| \[(F-\d{3})\]\((\S+?)\) \| .* \| ([^|]+?) \|$", re.M)
 LEGEND = ("Shipped", "Merged", "Built, not wired", "Decided", "Proposed", "Parked", "Dropped")
 # Tests named by a design that isn't built yet: each feature here must not be shipped or merged.
-PLANNED_TESTS = {"F-228"}
+PLANNED_TESTS: set[str] = set()
 
 
 def _text(page: pathlib.Path) -> str:

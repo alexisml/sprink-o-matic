@@ -127,6 +127,31 @@ entities:
   - entity: binary_sensor.sprink_o_matic_yolo
 ```
 
+**Not in 2026.12.4 yet:** what the budget covers of the need, and the budgets side by side ([Budget and need](budget-need.md)):
+
+```yaml
+type: vertical-stack
+cards:
+  - type: gauge
+    entity: sensor.sprink_o_matic_budget_coverage
+    name: This month's need covered
+    min: 0
+    max: 100
+  - type: entities
+    title: Budget a month, this season
+    entities:
+      - type: attribute
+        entity: sensor.sprink_o_matic_budget_full
+        attribute: budget_summer
+        name: Mine, in summer
+      - type: attribute
+        entity: sensor.sprink_o_matic_budget_full
+        attribute: budget_winter
+        name: Mine, in winter
+      - entity: sensor.sprink_o_matic_budget_good
+      - entity: sensor.sprink_o_matic_budget_full
+```
+
 ## The trace on a dashboard
 
 For a debugging view: each zone's checks for the plan (or tonight), with the deciding one in bold. See [The debug trace](trace.md) for how to read it.

@@ -34,13 +34,14 @@ import enum
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import budget, clock, rain, water
+from . import balance, budget, clock, rain, water
 from . import night as night_mod
 from . import state as S
-from .model import Care, Mode, Settings
+from .model import Care, Mode, Settings, Supply, SupplyType
 
 MINUTE = dt.timedelta(minutes=1)
 HOUR = dt.timedelta(hours=1)
+NO_BAND_L = 1.0             # the float band of a tank with none set (`replayed`)
 SIM = "sim"                     # the ledger's source for a simulated run booked as real
 
 
@@ -77,7 +78,6 @@ class Inputs:
     sun: Callable[[dt.date], night_mod.Sun]                     # a date's sunrise and sunset (F-220)
     raining_set: bool = True                                    # a 'raining' flag is set (D-35)
     rain_source: rain.Source = rain.Source.GAUGE                # where the hours' rain came from (F-223)
-    tank_sensor: bool = False   # the tank is counted by a level or fill flow sensor (F-227): starts full, as with one
 
 
 @dataclass(frozen=True)
@@ -239,29 +239,42 @@ def events(start: dt.datetime, end: dt.datetime, starts=()):
 
 # ---- a run ---------------------------------------------------------------------------------------
 
-def start(settings: Settings, first: dt.date, tz: dt.tzinfo, care: Care = Care.NORMAL,
-          tank_sensor: bool = False) -> S.State:
-    """A new install at the first day's midnight, in Dry run (S-5), in the given care. A tank counted by a sensor
-    starts full: the sensors aren't replayed, so it then refills only by the fixed rate (F-227)."""
-    return dataclasses.replace(S.new(settings, dt.datetime.combine(first, dt.time(), tz), fill_sensor=tank_sensor),
+def replayed(settings: Settings) -> Settings:
+    """The settings a replay goes by: its tank must refill, and the sensors that count a real one aren't replayed
+    (F-227). With a fixed fill rate it refills at that rate, as soon as anything is drawn when no float band is
+    set. With none it would empty once and never water again, so it is left out: an unlimited supply."""
+    if not settings.has_tank:
+        return settings
+    if not settings.tank_refills:
+        return dataclasses.replace(settings, supply=Supply(SupplyType.UNLIMITED))
+    if settings.tank.float_band_l is not None:
+        return settings
+    return dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, float_band_l=NO_BAND_L))
+
+
+def start(settings: Settings, first: dt.date, tz: dt.tzinfo, care: Care = Care.NORMAL) -> S.State:
+    """A new install at the first day's midnight, in Dry run (S-5), in the given care."""
+    return dataclasses.replace(S.new(settings, dt.datetime.combine(first, dt.time(), tz)),
                                mode=Mode.DRY_RUN, care=care)
 
 
 def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt.tzinfo,
         state: S.State | None = None, accounting: Accounting = Accounting.AS_IF_WATERED, traces: bool = True,
-        stop: Callable[[], bool] = lambda: False, care: Care = Care.NORMAL) -> Result:
+        stop: Callable[[], bool] = lambda: False, care: Care = Care.NORMAL,
+        given: dict[dt.date, tuple[budget.Run, ...]] | None = None) -> Result:
     """`days` days from `first`, each in Home Assistant's order. Without a `state` it starts as a new
     install does, catching up on the station's hours at once; a given state just continues (its next
     hours come at :12). A night still running when the run ends counts what it has done so far.
     `traces=False` keeps each night's summary without its trace (a year of traces is several MB).
-    `stop` is asked before each day; when it says so the run raises Stopped (an executor job can't be
-    cancelled). `care` is a fresh start's; a given state keeps its own."""
+    `stop` is asked before each day and each hour in it; when it says so the run raises Stopped (an executor job
+    can't be cancelled). `care` is a fresh start's; a given state keeps its own.
+    `given`: nights that are not simulated: the zones got these runs instead, or none (F-228's lost nights)."""
     if days < 0:
         raise ValueError("days must be 0 or more")
     by_hour = {_key(h.start): h for h in inputs.hours}
     st = state
     if st is None:                                                # Home Assistant starting: it catches up at once
-        st = _hourly(start(settings, first, tz, care, inputs.tank_sensor), settings, by_hour,
+        st = _hourly(start(settings, first, tz, care), settings, by_hour,
                      dt.datetime.combine(first, dt.time(), tz), tz)
         st = _before_the_range(st, settings, dt.datetime.combine(first, dt.time(), tz), tz, inputs)
     elif (w := st.night.watering) is not None and w.start.microsecond:
@@ -289,6 +302,9 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
 
         def begin(due: night_mod.NightWindow, now: dt.datetime) -> None:
             nonlocal st
+            if given and due.night in given:
+                st = _as_given(st, settings, due.night, given[due.night])
+                return
             at = due.start or now
             st = S.begin_night(st, settings, due.night, due.end, S.Outlook(
                 forecast_rain_mm=inputs.forecast(at), rain_source=inputs.rain_source,
@@ -299,6 +315,8 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
         for t, kind in events(a, b, starts):
             now = t.astimezone(tz)
             if kind is Event.HOURLY:
+                if stop():
+                    raise Stopped
                 st = _hourly(st, settings, by_hour, now, tz)
             elif kind is Event.NEW_DAY:
                 st = S.new_day(st, settings, now.date())
@@ -346,6 +364,15 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
         ends.append((day, st))
     return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz, guessed.get(d, frozenset()))
                         for d, s in ends), st)
+
+
+def _as_given(st: S.State, settings: Settings, night: dt.date, runs: tuple[budget.Run, ...]) -> S.State:
+    """The night is done, with these runs: in the ledger and off the dryness."""
+    dry = st.deficits
+    for r in runs:
+        dry = balance.credit(dry, settings, r.zone, r.litres or 0.0)
+    return dataclasses.replace(st, runs=st.runs + runs, deficits=dry, night=dataclasses.replace(
+        st.night, night=night, phase=night_mod.Phase.DONE))
 
 
 def _before_the_range(st: S.State, settings: Settings, at: dt.datetime, tz: dt.tzinfo,

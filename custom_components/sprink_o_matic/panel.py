@@ -120,7 +120,7 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
         ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
         names={e: st.name for e in probes if (st := hass.states.get(e))}, force=rt.force_plans,
         refused={w: why for w in force_mod.When if (why := rt.force_refused(w))},
-        warnings=rt.active_warnings())
+        need=rt.need, warnings=rt.active_warnings())
 
 
 def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:

@@ -111,6 +111,7 @@ FIELDS: tuple[Field, ...] = (
     _n("budget.expected_house_m3", "budget", 0, 1000, "m³"),
     Field("budget.spread", "budget", "choice", choices=("expected", "calendar", "pacing")),
     Field("budget.notify_gone", "budget", "boolean"),
+    _n("budget.good_pct", "budget", 1, 100, "%"),
     Field("notices.weekly_day", "budget", "choice", choices=model.WEEKDAYS),
     Field("notices.weekly_at", "budget", "time"),
     # the watering night's limits (F-200, F-203, D-58): about the money and the pump, so general only (D-50)

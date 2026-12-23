@@ -57,6 +57,19 @@ def no_built_panel(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(panel, "FILES", tmp_path_factory.mktemp("no_panel"))
 
 
+@pytest.fixture(autouse=True)
+def no_need(request, monkeypatch):
+    """Budget versus need (F-228) replays a month in seconds, after every night and at midday. The tests that
+    aren't about it do without: `@pytest.mark.need` keeps it (test_need.py)."""
+    if request.node.get_closest_marker("need"):
+        return
+    from custom_components.sprink_o_matic.runtime import Runtime
+
+    async def nothing(_self) -> None:
+        pass
+    monkeypatch.setattr(Runtime, "async_refresh_need", nothing)
+
+
 @pytest.fixture
 def options():
     """An entry's options: the made-up site, its tank counted by a fixed fill rate (F-227: a tank needs a way to

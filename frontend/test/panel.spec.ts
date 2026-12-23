@@ -125,6 +125,8 @@ test("last night, the money and the tank are a page each, one tap away", async (
   await page.getByRole("button", {name: w["page.back"]}).click();
   await page.getByRole("button", {name: new RegExp(w["page.money"])}).click();
   expect(await text(page)).toContain(view.money.month);
+  await expect(page.locator(".need")).toHaveText(view.money.need!);        // what the budget covers, by design
+  await expect(page.locator(".need-hint")).toHaveText(view.money.need_hint!);        // and what cuts it (D-64)
   await page.getByRole("button", {name: w["page.back"]}).click();
   await page.getByRole("button", {name: new RegExp(w["page.tank"])}).click();
   await page.getByRole("button", {name: view.tank.full.label}).click();
