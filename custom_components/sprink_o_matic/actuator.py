@@ -1,5 +1,5 @@
 """The only code that may move a valve. Opening needs the mode to be Live and this build to offer Live; Off
-and Dry run never open a valve. Closing a valve we opened (core/guard.py: until it is seen closed) is let
+and Dry run never open a valve. Closing a valve we opened (core/guard.py: until it has closed) is let
 through in every mode: closing is never unsafe (after the gate, L1).
 
 Open: the zone's run-time number, when one is set, gets the pass's minutes rounded up (the controller's own
@@ -67,7 +67,7 @@ async def async_do(rt: Runtime, action: night_mod.Open | night_mod.Close) -> boo
 
 async def async_close_ours(hass: HomeAssistant, entities: dict[str, Any], ours: dict[str, Any]) -> None:
     """The entry is disabled or removed (not a reload, not Home Assistant stopping): each valve we opened and
-    haven't seen closed is switched off, once; nothing is left to retry it (L2)."""
+    that hasn't closed is switched off, once; nothing is left to retry it (L2)."""
     for zone, o in ours.items():
         mine = o.get("entity") if isinstance(o, dict) else o.entity        # the store's, or the runtime's
         if valve := mine or entities.get("zones", {}).get(zone, {}).get("valve"):

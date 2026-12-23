@@ -224,6 +224,7 @@
   "estimated": false,
   "forced": false,
   "night": "2026-01-11",
+  "outside": null,
   "stopped": null,
   "waits": [],
   "zones": [
@@ -430,6 +431,7 @@
   "need": "Por decisión, el presupuesto de este mes cubre cerca del 70% de lo que necesitan las zonas. Cubrirlo todo costaría unos $ 3 668 por mes, y el 80%, unos $ 2 463.",
   "need_hint": "Lo que más lo recorta es el presupuesto de este mes, $ 3 000: es un ajuste tuyo, en Configurar → Presupuesto. En menor medida: la ventana.",
   "need_limit": "budget",
+  "outside": null,
   "spent": "$ 50",
   "spent_12": "$ 50",
   "spread": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el clima.",
@@ -486,7 +488,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 7,
+ "version": 8,
  "warnings": [],
  "zones": [
   {

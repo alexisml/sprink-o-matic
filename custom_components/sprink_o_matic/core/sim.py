@@ -261,14 +261,16 @@ def start(settings: Settings, first: dt.date, tz: dt.tzinfo, care: Care = Care.N
 def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt.tzinfo,
         state: S.State | None = None, accounting: Accounting = Accounting.AS_IF_WATERED, traces: bool = True,
         stop: Callable[[], bool] = lambda: False, care: Care = Care.NORMAL,
-        given: dict[dt.date, tuple[budget.Run, ...]] | None = None) -> Result:
+        given: dict[dt.date, tuple[budget.Run, ...]] | None = None,
+        outside: tuple[budget.Run, ...] = ()) -> Result:
     """`days` days from `first`, each in Home Assistant's order. Without a `state` it starts as a new
     install does, catching up on the station's hours at once; a given state just continues (its next
     hours come at :12). A night still running when the run ends counts what it has done so far.
     `traces=False` keeps each night's summary without its trace (a year of traces is several MB).
     `stop` is asked before each day and each hour in it; when it says so the run raises Stopped (an executor job
     can't be cancelled). `care` is a fresh start's; a given state keeps its own.
-    `given`: nights that are not simulated: the zones got these runs instead, or none (F-228's lost nights)."""
+    `given`: nights that are not simulated: the zones got these runs instead, or none (F-228's lost nights).
+    `outside`: someone else's runs, each booked once it ended (D-66): watering done, in no day's litres or cost."""
     if days < 0:
         raise ValueError("days must be 0 or more")
     by_hour = {_key(h.start): h for h in inputs.hours}
@@ -292,6 +294,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
     ends: list[tuple[dt.date, S.State]] = []
     source = SIM if accounting is Accounting.AS_IF_WATERED else "dry_run"
     wind = _wind_before(inputs, st, dt.datetime.combine(first, dt.time(), tz))   # as the integration keeps them
+    theirs = sorted(outside, key=lambda r: r.end, reverse=True)
     for i in range(days):
         if stop():
             raise Stopped
@@ -314,6 +317,8 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
 
         for t, kind in events(a, b, starts):
             now = t.astimezone(tz)
+            while theirs and theirs[-1].end <= now:
+                st = S.replay_outside(st, settings, theirs.pop())
             if kind is Event.HOURLY:
                 if stop():
                     raise Stopped

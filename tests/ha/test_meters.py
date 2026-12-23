@@ -233,7 +233,7 @@ async def test_a_low_meter_is_billed_what_the_zone_was_credited(hass: HomeAssist
     await world.minutes(30)
     r = await water(world, minutes=12)
     assert booked(r) == (200, 15, True) and r.billed_l == pytest.approx(200)
-    assert world.rt.money().irrigation_m3 == pytest.approx(0.2)
+    assert world.rt.money().outside_m3 == pytest.approx(0.2)
 
 
 @pytest.mark.parametrize("glitch", ["zero", "tenfold", "double_dip", "relabelled"])
@@ -263,7 +263,7 @@ async def test_a_glitch_in_a_total_never_stops_the_watering(hass: HomeAssistant,
         assert r.estimated and r.metered_l is None and world.rt.state.learned["lawn"].silent == 1
     else:                                                       # back where it was: the run is known after all
         assert not r.estimated and r.metered_l == r.litres
-    assert world.rt.money().irrigation_m3 < 2
+    assert world.rt.money().outside_m3 < 2
     assert await night(world) > 0
     assert world.rt.state.meters[""].total.litres < 30_000
 
@@ -415,7 +415,7 @@ async def test_an_outlier_and_then_a_flow_that_changed(hass: HomeAssistant, worl
     assert booked(await water(world, minutes=6)) == (180, 300, False)
     assert world.rt.state.learned["lawn"].normal == pytest.approx(30)
     assert float(hass.states.get("sensor.sprink_o_matic_zone_water_lawn").state) == pytest.approx(6 * 180, abs=1)
-    assert world.rt.money().irrigation_m3 == pytest.approx(1.2)
+    assert world.rt.money().outside_m3 == pytest.approx(1.2)
     assert ours(hass, "flow_changed") == {}
     w.lpm["house"] = 0
     await water(world, minutes=6)
@@ -499,19 +499,20 @@ async def test_a_dry_run_books_nothing_real(hass: HomeAssistant, world: World, o
 
 
 async def test_the_houses_month_is_the_supply_meters(hass: HomeAssistant, world: World, options):
-    """From the first whole month: what it counted less the irrigation, never under the usual month."""
+    """From the first whole month: what it counted less the irrigation, never under the usual month, and what someone
+    else watered on top of that."""
     options["settings"]["budget"]["reading_day"] = 17
     w = await start(world, with_meters(options, supply_total="sensor.supply_total"))
     assert world.attrs("sensor.sprink_o_matic_month_cost")["estimated"]
     await world.until(dt.time(1, 0))                              # the month turned at midnight
     await water(world)
     cost = world.attrs("sensor.sprink_o_matic_month_cost")
-    assert cost["house_m3"] == 10 and not cost["estimated"]
+    assert (cost["house_m3"], cost["outside_m3"]) == (10.3, 0.3) and not cost["estimated"]
     w.lpm["house"] = 60.0
     await world.minutes(240)                                      # 14.4 m3; the counters are kept hourly
     w.lpm["house"] = 0.0
     await world.minutes(61)
-    assert world.attrs("sensor.sprink_o_matic_month_cost")["house_m3"] == pytest.approx(14.4, abs=0.07)
+    assert world.attrs("sensor.sprink_o_matic_month_cost")["house_m3"] == pytest.approx(14.7, abs=0.07)
 
 
 async def test_the_flow_learned_is_the_simulators(hass: HomeAssistant, world: World, options):

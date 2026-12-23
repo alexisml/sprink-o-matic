@@ -26,6 +26,7 @@
  "limit_off.unlimited": "the money left pays any amount of water",
  "limit_off.yolo": "budget care is YOLO",
  "limit_plan_max": "The plan is held at the absolute maximum per night ({max_l} L): check the settings.",
+ "money_outside": "{litres} L watered by someone else this month: not in these figures",
  "off": "Off: no night runs. This is what tonight would be.",
  "page.alert": "Alert",
  "page.amount": "Water this much instead",

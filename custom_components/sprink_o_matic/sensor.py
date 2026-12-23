@@ -159,7 +159,7 @@ def _money_attrs(rt: Runtime, _z) -> dict:
     m = rt.money()
     return {"month_start": m.start.isoformat(), "ceiling": m.ceiling, "cap": None if m.yolo else round(m.cap, 2),
             "limited_by": m.limited_by, "irrigation_m3": round(m.irrigation_m3, 3),
-            "house_m3": m.house_m3, "estimated": m.estimated}
+            "house_m3": m.house_m3, "outside_m3": round(m.outside_m3, 3), "estimated": m.estimated}
 
 
 def _left(rt: Runtime, _z) -> float | None:

@@ -37,6 +37,8 @@ def last_night(settings: Settings, s: Summary) -> Message:
             reason = s.reasons.get(z.key)
             if reason is None or s.verdicts.get(z.key) == Why.WATER:
                 reason = theirs or Message("last_night.didnt_water")
+            elif theirs:
+                reason = Message("last_night.only_theirs", {"why": reason, "outside": theirs})
             parts.append(Message("verdict", {"zone": z.name, "why": reason}))
     waits = Join(tuple(Message("last_night.wait", {"wait": Message(f"wait.{k}"), "minutes": v})
                        for k, v in sorted(s.waits_min.items())), "comma")
@@ -44,6 +46,7 @@ def last_night(settings: Settings, s: Summary) -> Message:
         "dry_run": Message("last_night.dry_run") if s.dry_run else "",
         "zones": Join(tuple(parts), "list"),
         "waits": Message("last_night.waits", {"waits": waits}) if s.waits_min else "",
+        "all": Message("last_night.all", {"all": theirs}) if (theirs := in_all(s)) else "",
         "stopped": Message("last_night.stopped", {"reason": Message(f"stop.{s.stopped}")}) if s.stopped else ""})
 
 
@@ -51,6 +54,14 @@ def outside(s: Summary | NightState, zone: str) -> Message | None:
     """What someone else gave the zone during the night (F-213), in words; None for nothing."""
     litres = s.outside_l.get(zone, 0.0)
     return Message("outside", {"litres": f"{litres:.0f}"}) if litres else None
+
+
+def in_all(s: Summary | NightState) -> Message | None:
+    """A night someone else watered in too: how much of it is ours, which is all that the limit and the budget
+    count (D-66). None for a night that is all ours."""
+    ours, theirs = sum(s.delivered_l.values()), sum(s.outside_l.values())
+    return Message("outside.all", {"total": f"{ours + theirs:.0f}", "ours": f"{ours:.0f}",
+                                   "theirs": f"{theirs:.0f}"}) if theirs else None
 
 
 def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:

@@ -168,7 +168,7 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 
 | Setting | Meaning | Unit | Default |
 |---|---|---|---|
-| `max_l` | The absolute maximum per night, a guard against a wrong setting or a bug. Always set: empty is filled in once with every zone's maximum dose × its area, summed, × 1.2. A repair warns when it is under the zones' minimum doses or more than the window can deliver; a night that reaches it raises an error. | L | filled in once |
+| `max_l` | The absolute maximum per night, a guard against a wrong setting or a bug. Always set: empty is filled in once with every zone's maximum dose × its area, summed, × 1.2. It limits our water only: what someone else waters doesn't count towards it, nor towards the budget (**not in 2026.12.4 yet**, which counts it in the budget). A repair warns when it is under the zones' minimum doses or more than the window can deliver; a night that reaches it raises an error. | L | filled in once |
 | `catch_up_factor` | A night may pass the even night by this factor to catch up… | × | 1.2 |
 | `catch_up_max_min` | …or by these minutes, whichever is smaller (in litres at the zones' mean flow). | min | 20 |
 | `join_pct` | A zone at least this percent of its due mark dry joins a night another zone waters ([F-203](../features/planned-budget.md#f-203-join-rule)). 100 turns joining off. | % | 80 |

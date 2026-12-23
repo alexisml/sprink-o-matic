@@ -160,7 +160,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want it never to water over another watering.
 - **Rules:**
   - When a zone valve is open that this night didn't open, before a block or between blocks, then it waits. In Live, one that opens during our pass or in the gap between two zones stops the night (F-211).
-  - The other watering is booked like any run (F-024). Not in 2026.12.4 yet: it also comes off what is still owed tonight, and the wait lasts until it is booked (F-213).
+  - The other watering is booked like any run (F-024). Not in 2026.12.4 yet: it also comes off what is still owed tonight, for none of the night's limit or the budget, and the wait lasts until it is booked (F-213).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** entity map `zones.<zone>.valve`
 - **Shows in:** trace `busy`; message `wait.busy`

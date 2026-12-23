@@ -111,7 +111,7 @@ def test_dry_run_runs_are_ledger_only(settings):
 
 def test_new_day_closes_the_billing_month(settings):
     s = S.new_day(S.new(settings, NOW), settings, dt.date(2026, 12, 20))
-    s = S.book(s, settings, "lawn", dt.datetime(2026, 12, 21, 1, tzinfo=TZ), 40, "manual")
+    s = S.book(s, settings, "lawn", dt.datetime(2026, 12, 21, 1, tzinfo=TZ), 40, "auto")
     s = S.new_day(s, settings, dt.date(2027, 1, 1))
     (m,) = s.closed
     assert m.start == dt.date(2026, 12, 1) and m.irrigation_m3 == 1.0 and m.estimated
@@ -421,7 +421,7 @@ def test_the_month_closes_with_the_supply_meters_total(settings):
     s = S.new_day(read(s, 0, total=1000), settings, dt.date(2026, 12, 1))
     assert s.closed[-1].estimated                                # the month it was added in: only part of it
     s = read(s, 60, total=1000 + 16_000)
-    s = S.book(s, settings, "lawn", NOW, 40, "manual", measured=Measured(1000))
+    s = S.book(s, settings, "lawn", NOW, 40, "auto", measured=Measured(1000))
     m = S.money(s, settings, dt.date(2026, 12, 20))
     assert m.house_m3 == 15 and m.irrigation_m3 == 1 and not m.estimated
     s = S.new_day(s, settings, dt.date(2027, 1, 1))

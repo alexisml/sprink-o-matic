@@ -52,7 +52,15 @@ from .core import state as S
 from .core import tank as tank_mod
 from .core import warn as warn_mod
 from .core.messages import Message
-from .core.model import Mode, Settings, Site, Spread, block_max_pending, block_max_to_store
+from .core.model import (
+    BLOCK_MAX_MOST_MIN,
+    Mode,
+    Settings,
+    Site,
+    Spread,
+    block_max_pending,
+    block_max_to_store,
+)
 from .inputs import Inputs
 
 _LOGGER = logging.getLogger(__name__)
@@ -159,6 +167,7 @@ class Runtime:
         await self.async_refresh_force()
         self._unsub += [
             self.hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, self._repair_changed),
+            self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._entity_renamed),
             async_track_time_change(self.hass, self._hourly, minute=clock.HOURLY_AT_MINUTE, second=0),
             async_track_time_change(self.hass, self._minute, second=clock.MINUTE_AT_SECOND),
         ]
@@ -307,11 +316,12 @@ class Runtime:
         if self._stopped:
             return
         new = S.apply_night(state or self.state, self.settings, night, actions, "dry_run")
-        for a in actions:                                    # a valve we open is ours until seen closed (L2)
+        for a in actions:                                    # a valve we open is ours until it has closed (L2)
             if isinstance(a, night_mod.Open) and not a.dry_run:
                 new = dataclasses.replace(new, ours=guard_mod.opened(
                     new.ours, a.zone, a.valve, dt_util.utcnow(), minutes=a.minutes, window_end=night.window_end,
-                    entity=self.entities.get("zones", {}).get(a.zone, {}).get("valve", "")))
+                    entity=self.entities.get("zones", {}).get(a.zone, {}).get("valve", ""),
+                    limit_min=self._run_limit()))
             elif isinstance(a, night_mod.Close) and night.stopped == night_mod.Stop.VALVE_DID_NOT_CLOSE \
                     and a.zone in new.ours:                  # the night already asked for 2 minutes (D-54)
                 new = dataclasses.replace(new, ours=guard_mod.given_up(new.ours, a.zone))
@@ -320,13 +330,20 @@ class Runtime:
                 self.log(a.message)
             elif isinstance(a, night_mod.Finished):
                 self.log(report.last_night(self.settings, a.summary))
-            elif isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
-                self._drive(a)
         self.update(new, now=True, actions=actions)
+        for a in actions:                                    # kept first: the valve may answer within the call
+            if isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
+                self._drive(a)
         self._arm_gap()
         if any(isinstance(a, night_mod.Finished) for a in actions):      # a night done: the figures move on
             self._spawn(self.async_refresh_force())
             self._spawn(self.async_refresh_need())
+
+    def _run_limit(self) -> float:
+        """The longest the controller lets a run last, in minutes: its limit when it reads (one past the most a
+        block may take is no help), and never under our own run maximum."""
+        read = self.inputs.number("device_limit") or 0.0
+        return max(min(read, BLOCK_MAX_MOST_MIN), self.settings.waits.block_max_min)
 
     @callback
     def _guard(self, _now: dt.datetime | None = None) -> None:
@@ -335,7 +352,7 @@ class Runtime:
         if self._guard_unsub:
             self._guard_unsub()
             self._guard_unsub = None
-        if self._stopped or not self.state.ours:
+        if self._stopped or not (self.state.ours or self.state.late):
             return
         now = dt_util.utcnow()
         zones = self.entities.get("zones", {})
@@ -344,16 +361,27 @@ class Runtime:
             ent = o.entity or zones.get(zone, {}).get("valve")
             if ent and (st := self.hass.states.get(ent)) is not None:
                 read[guard_mod.key(o)] = st.state
+        read |= {v: st.state for v in self.state.late if (st := self.hass.states.get(v)) is not None}
         n = self.state.night
         tending = n.watering.zone if n.watering and not n.dry_run and n.phase is not night_mod.Phase.DONE else None
         on = frozenset(v for v, s in read.items() if s == STATE_ON)
         off = frozenset(v for v, s in read.items() if s == STATE_OFF)
         before = self.state.ours
-        ours, closes = guard_mod.step(self.state.ours, open_valves=on, closed_valves=off, night_zone=tending, now=now)
+        ours, closes = guard_mod.step(before, open_valves=on, closed_valves=off, night_zone=tending, now=now)
+        late = guard_mod.outstanding(self.state.late, before, ours, open_valves=on, closed_valves=off, now=now,
+                                     gone=frozenset(v for v in self.state.late if self.hass.states.get(v) is None))
+        for v, x in late.items():
+            if not x.seen_on or (was := self.state.late.get(v)) is not None and was.seen_on:
+                continue                                 # not on yet, or said already
+            zone = next((z for z, ent in zones.items() if ent.get("valve") == v), None)
+            self.log(Message("night.late_open", {
+                "zone": next((z.name for z in self.settings.zones if z.key == zone), v),
+                "minutes": f"{(now - x.opened).total_seconds() / 60:.0f}"}))
         said = []
         for c in closes:
-            if (o := before.get(c.zone)) is not None and o.closing_since is None:      # the first of its asks
-                why = "left_on" if o.seen_on else "late_open"
+            o = before[c.zone]
+            if o.closing_since is None and (why := guard_mod.why_closed(o)) not in o.told:      # the first of its asks
+                ours[c.zone] = dataclasses.replace(ours[c.zone], told=(*o.told, why))
                 until = o.until.astimezone(self.tz) if o.until else None
                 name = next((z.name for z in self.settings.zones if z.key == c.zone), c.zone)
                 msg = Message(f"event.valve_switched_off.{why}", {
@@ -361,15 +389,23 @@ class Runtime:
                 self.log(msg)                               # never silent: the logbook, and the event
                 said.append(events_mod.Event("valve_switched_off", {
                     "zone": c.zone, "valve": ours[c.zone].entity or self.entities.get("zones", {}).get(
-                        c.zone, {}).get("valve"), "why": why, "until": o.until.isoformat() if o.until else None},
+                        c.zone, {}).get("valve"), "why": "left_on" if o.seen_on else why,
+                    "until": o.until.isoformat() if o.until else None},
                     msg))
         for c in closes:
             self._drive(c)
-        if ours != self.state.ours:
-            self.update(dataclasses.replace(self.state, ours=ours), now=True)
+        if (ours, late) != (self.state.ours, self.state.late):
+            self.update(dataclasses.replace(self.state, ours=ours, late=late), now=True)
         self._announce(said)
-        if (at := guard_mod.wake_at(ours)) is not None:
+        if (at := guard_mod.wake_at(ours, tending)) is not None:
             self._guard_unsub = async_track_point_in_time(self.hass, self._guard, max(at, now))
+
+    @callback
+    def _entity_renamed(self, event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        """A valve of ours given another entity id is still ours (core/guard.py)."""
+        if old := event.data.get("old_entity_id"):
+            ours, late = guard_mod.renamed(self.state.ours, self.state.late, old, event.data["entity_id"])
+            self.update(dataclasses.replace(self.state, ours=ours, late=late), now=True)
 
     def _announce(self, evs: list[events_mod.Event]) -> None:
         """Each event on the bus, in Home Assistant's language too, with the mode it happened in (a night's
@@ -682,13 +718,13 @@ class Runtime:
 
     def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
         """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank
-        is read without it, and someone else's keeps the night waiting (F-213)."""
+        is read without it, and one that isn't the night's own pass keeps the night waiting (F-213)."""
         snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
         flows = water.flows(self.settings, state.learned)
         drawn = sum(water.litres(m, flows.get(z)) or 0.0 for z, m in (
             (z, run.minutes) for (z, _), run in self._unbooked.items()))
         return dataclasses.replace(snap, tank_available_l=max(snap.tank_available_l - drawn, 0.0),
-                                   unbooked=any(run.source == "manual" for run in self._unbooked.values()))
+                                   unbooked=any(not run.tonights for run in self._unbooked.values()))
 
     @callback
     def _weekly(self, now: dt.datetime) -> None:
@@ -1014,7 +1050,8 @@ class Runtime:
     @callback
     def _valve_changed(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data["old_state"], event.data["new_state"]
-        self._guard()                                   # a valve of ours seen closed, or opening late
+        before = self.state                             # before the guard lets go of one it sees closed
+        self._guard()                                   # a valve of ours reading on or off
         zone = next(k for k, z in self.entities["zones"].items() if z.get("valve") == event.data["entity_id"])
         if new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON):
             self._read_meters()
@@ -1028,8 +1065,13 @@ class Runtime:
         self._spans = meter_mod.closed(self._spans, zone, opened)
         elapsed = (new.last_changed - old.last_changed).total_seconds() / 60
         end = new.last_changed.astimezone(self.tz)
-        w = self.state.night.watering            # Live: our own pass, still the night's at its valve's report
-        source = "auto" if w is not None and w.zone == zone and not self.state.night.dry_run else "manual"
+        # ours: a valve we opened (core/guard.py), even once its night has let go of the pass (stopped, cut, the
+        # valve opened late). Anything else is someone else's, and not ours to pay for (D-66)
+        ours = guard_mod.is_ours(before.ours, before.late, event.data["entity_id"], zone)
+        # the pass the night is tending counts itself; any other run is told to the night as it is booked
+        w = None if before.night.dry_run else before.night.watering
+        tonights = ours and w is not None and guard_mod.is_ours(
+            {z: o for z, o in before.ours.items() if z == w.zone}, {}, event.data["entity_id"], zone)
 
         @callback
         def book(_now=None) -> None:
@@ -1043,19 +1085,19 @@ class Runtime:
             measured = None if by is None else meter_mod.used(span, self._meters, by)
             night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
             self._keep_meters()
-            if source == "auto":
-                self.update(S.book(self.state, self.settings, zone, end, minutes, source, night=night,
+            if tonights:
+                self.update(S.book(self.state, self.settings, zone, end, minutes, "auto", night=night,
                                    measured=measured), now=True)
             else:
-                state, said = S.book_outside(self.state, self.settings, zone, end, minutes, night=night,
-                                             measured=measured)
+                state, said = (S.book_late if ours else S.book_outside)(
+                    self.state, self.settings, zone, end, minutes, night=night, measured=measured)
                 for a in said:
                     self.log(a.message)
                 self.update(state, now=True)
             if measured is not None:                    # its flow changed, or its meter is silent (D-63)
                 self.check_repairs()
 
-        self._unbooked[zone, opened] = Unbooked(source, elapsed, book, async_call_later(
+        self._unbooked[zone, opened] = Unbooked(tonights, elapsed, book, async_call_later(
             self.hass, LAST_RUN_WAIT_S, book))
 
     @callback
@@ -1152,7 +1194,7 @@ class Runtime:
 class Unbooked(NamedTuple):
     """A run whose valve has closed, booked LAST_RUN_WAIT_S later, or as the entry unloads."""
 
-    source: str                         # 'auto' (ours) or 'manual'
+    tonights: bool                      # the pass of the night under way, which counts it itself
     minutes: float                      # as the valve reported it
     book: Callable[[], None]
     cancel: Callable[[], None]

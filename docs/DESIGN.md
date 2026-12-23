@@ -772,6 +772,27 @@ Contents:
 - **Status:** Built, not in 2026.12.4 yet.
 - **Features:** F-228, F-227.
 
+### D-66 What someone else waters: watering done, not ours to pay for
+- **Decided 2026-12-22 by the owner,** for F-213, in two steps: "Outside doesn't count. Be explicit about it", then "it doesn't count for budget, but it counts as watering done. If we were due but with the manual irrigation now we are fine, then we are fine."
+  - It lowers the zone's dryness and what tonight still owes it, and can be the zone's watering of the night.
+  - It counts towards neither the nightly limit (`night.max_l` included), nor the month's or the 12 months' cost, nor extra, and it doesn't make the money gone. At any hour: up to 2026.12.4 its cost counted as irrigation's.
+  - In budget versus need (F-228) it lowers the need, and is no part of what the budget covers: a month they watered whole is short of nothing, and names no budget.
+  - It is said wherever the limit, the money or such a run is shown.
+- **Ours stays ours (the writer's, from the review):** since only our own water is paid, a run on a valve we opened must not pass for theirs. It goes by the valve's entity, and an open whose valve never reported on stays outstanding for the controller's run limit plus 15 minutes (F-213). A valve of ours that reads off for less than a minute hasn't closed: it stays ours, and is closed by us when no pass runs on it (F-210).
+- **How the bill sees it (the writer's reading of "not for the budget"):** as the house's use. The utility bills it, so our own litres are priced on top of it.
+- **Weighed and rejected:**
+
+| Option | Why not |
+|---|---|
+| All of theirs counts towards the night's limit, and the last zones in the order get less (as first built; the writer's default, which the review also favoured) | A neighbour's hose, or a program left on, would leave a due zone dry. The limit guards against our own mistakes, and shares out our own money (the owner). |
+| Theirs counts only on zones due tonight | The same, for fewer nights, and harder to explain. |
+| Out of the limit, but in the month's cost | The owner doesn't pay irrigation's budget for water it didn't give. |
+| Not counted at all, dryness included | The zone would be watered twice. |
+| Out of the tariff too, our litres priced as if theirs hadn't run | The bill would show more than the integration says: past a block's edge ours really costs the dearer price. |
+
+- **Status:** Built, not in 2026.12.4 yet.
+- **Features:** F-213, F-024, F-060, F-228.
+
 ## Open questions
 
 None are open: D-60 settled the last ones. A new question takes the next id, Q-124, and is for the owner unless marked.
@@ -886,3 +907,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-22 | D-64 and D-65, the owner's, built with F-228, not released: a hint beside the coverage names the limit that cuts it most, and one function decides it for the statement and the warnings; the nightly warning stays quiet for a cause the settings' coverage warning stands for. |
 | 2026-12-22 | The replays' tank, not released (F-217, F-227, F-228): a tank with a fixed fill rate refills without a float band too, and one without a rate is left out of the replay instead of emptying once for good. The simulator had this fault in 2026.12.4; its report now says when the tank is left out. |
 | 2026-12-22 | Fixed, not released: Back (the browser's, the app's gesture) left the panel from any of its pages, because a page was only the panel's own state, with no history entry (F-232). Each page has an address now, read from the `route` Home Assistant gives the panel and changed with Home Assistant's own `navigate`; an open dialog has an entry too. Rejected: entries without addresses (a reload or a link would still show the first page); `?page=` for every page (Home Assistant tells a panel of a new path, not of a new query); the panel writing the browser's history itself for its pages (Home Assistant marks where each entry came from, which the arrow needs); the arrow always adding an entry (Back would then return to the page just left). |
+| 2026-12-22 | D-66, the owner's: what someone else waters counts as watering done, at any hour, and towards neither the night's limit nor the budget. Built, not released (F-213, F-024, F-060): it revises the row on outside waterings, where theirs counted towards the limit and a forced night's budget. Found with it: a pass of ours that the night had let go of before its valve reported closed (another valve opened, a late opening) was booked as someone else's; whose run it is now follows the valves we opened (`core/guard.py`), by entity, and a valve that reports open after its pass was given up is still ours for a bounded time. |

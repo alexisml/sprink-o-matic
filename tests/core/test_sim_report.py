@@ -66,7 +66,9 @@ def test_the_report_sets_the_replay_beside_what_was_booked(settings):
             Run(t, "lawn", 10, 250.0, "manual"), Run(t + dt.timedelta(days=2), "verge", 4, 100.0, "auto"))
     rep = sim_report.build(run(settings, FIRST, 6), request(), settings=settings, as_of=AS_OF, real_runs=live)
     assert rep.real.litres == {"lawn": 250.0, "verge": 100.0} and rep.real.days_watered == 2
-    assert rep.real.cost > 0 and rep.real.dry_run_l == {} and rep.real.kind == "watered"
+    assert rep.real.outside_l == {"lawn": 250.0}                                  # of those, by someone else: no cost
+    assert rep.real.cost == budget.booking_cost(live[:2], live[2], settings) > 0
+    assert rep.real.dry_run_l == {} and rep.real.kind == "watered"
     assert not {"ledger_dry_run", "ledger_mixed"} & set(rep.notes)
 
 

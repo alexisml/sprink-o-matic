@@ -474,4 +474,9 @@ test("what someone else watered shows beside the zone, tonight and last night (F
   await expect(page.locator("li", {hasText: "300 L by someone else"})).toHaveCount(1);
   await page.locator("button", {hasText: words("en")["page.last_night"]}).click();
   await expect(page.locator("li", {hasText: "200 L by someone else"})).toHaveCount(1);
+  await expect(page.locator(".outside")).toHaveText(view.last_night.outside);
+  expect(view.last_night.outside).toMatch(/^In all \d+ L: \d+ L ours and 200 L by someone else, which doesn't count/);
+  await page.getByRole("button", {name: words("en")["page.back"]}).click();
+  await page.locator("button", {hasText: words("en")["page.money"]}).click();
+  await expect(page.locator(".outside")).toHaveText("500 L watered by someone else this month: not in these figures");
 });

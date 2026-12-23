@@ -652,6 +652,7 @@
   },
   "installed": "2026-01-10",
   "last_hour": "2026-01-12T01:00:00+00:00",
+  "late": {},
   "learned": {},
   "memory": {
    "lawn": {
@@ -1795,5 +1796,5 @@
    }
   }
  },
- "version": 7
+ "version": 8
 }

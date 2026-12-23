@@ -34,7 +34,7 @@ import dataclasses
 import datetime as dt
 import math
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Iterable
 
 from . import budget, coverage, events, sim, tariff, water
 from . import night as night_mod
@@ -318,9 +318,11 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
     lacks, hours = _lacking(ask, began)
     if lacks > MISSING_MAX * hours:
         return {"problem": "missing_hours", "missing_hours": lacks, "since": rec.day, "limits": MISSING}
-    house = S.money(ask.state, ask.settings, today).house_m3        # a meter's figure stands for the usual month
+    now_ = S.money(ask.state, ask.settings, today)          # a meter's figure stands for the usual month; someone
+    house = now_.house_m3                                   # else's water is in it, and the replays add their own
     s = sim.replayed(dataclasses.replace(
-        ask.settings, budget=dataclasses.replace(ask.settings.budget, expected_house_m3=house)))
+        ask.settings, budget=dataclasses.replace(ask.settings.budget, expected_house_m3=house - now_.outside_m3)))
+    zones = {z.key for z in s.zones}                        # a run may be on one removed since
     midnight = dt.datetime.combine(end, dt.time(), tz)
     edge = _this_hour(now)
     rows = [h for h in ask.hours if h.start < edge] + _to_come(ask, midnight.astimezone(dt.UTC) + HOUR)
@@ -335,29 +337,31 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
     def dry(kept: dict[str, float]) -> dict[str, float]:         # a zone added or renamed since: from full
         return {z.key: kept.get(z.key, 0.0) for z in s.zones}
 
-    def replay(care: Care, s: Settings = s, given: dict | None = None, frm: S.MonthOpen = rec, runs=(),
+    def replay(care: Care, s: Settings = s, given: dict | None = None, frm: S.MonthOpen = rec,
                stop: Callable[[], bool] = stop) -> sim.Result:                     # the month, from a record
+        at = _began(frm, tz)                                # booked by then, and someone else's since (D-66)
+        booked = tuple(r for r in ask.state.runs if r.real and (r.end <= at if r.outside else r.when < at))
+        theirs = tuple(r for r in ask.state.runs if r.outside and r.end > at and r.zone in zones)
         return sim.run(s, inputs, first=frm.day, days=(end - frm.day).days, tz=tz, traces=False, stop=stop,
-                       given=given, state=begin(
-                           frm.day, care, _began(frm, tz), deficits=dry(frm.deficits), last_hour=frm.last_hour,
-                           memory=dict(frm.memory), runs=runs, closed=ask.state.closed))
+                       given=given, outside=theirs, state=begin(
+                           frm.day, care, at, deficits=dry(frm.deficits), last_hour=frm.last_hour,
+                           memory=dict(frm.memory), runs=booked, closed=ask.state.closed))
 
     asks = replay(Care.YOLO)
     on_paper = ask.state.mode is Mode.DRY_RUN
-    before = tuple(r for r in ask.state.runs if r.when < began)
-    real, cut = [r for r in ask.state.runs if r.real and r.when >= began], now
+    real, cut = _ours(ask.state.runs, began), now
     if on_paper:                                        # real until Dry run was chosen, then what Live would have
         frm = _dry_from(ask.state, rec, tz)             # watered, with the same money
         cut = _began(frm, tz)
-        real = [r for r in real if r.when < cut]
-        pays = replay(ask.state.care, frm=frm, runs=(*before, *real))
-        booked = real + [r for r in pays.state.runs if cut <= r.when < now]
+        real = _ours(real, until=cut)
+        pays = replay(ask.state.care, frm=frm)
+        booked = real + _ours(pays.state.runs, cut, now)
     else:                                               # what was delivered, and what the money left will water
         booked = real
         pays = sim.run(s, inputs, first=today, days=(end - today).days, tz=tz, traces=False, stop=stop, state=begin(
             today, ask.state.care, now, deficits=dry(ask.state.deficits), last_hour=ask.state.last_hour,
             memory=dict(ask.state.memory), runs=ask.state.runs, closed=ask.state.closed))
-    to_come = [r for r in pays.state.runs if r.when >= now]
+    to_come = _ours(pays.state.runs, now)
 
     def by_zone(runs) -> dict[str, float]:
         out: dict[str, float] = {}
@@ -370,22 +374,22 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
         on = r.when.astimezone(tz).date()
         by_day[on] = by_day.get(on, 0.0) + (r.litres or 0.0)
     projected = cover(s, asks.totals.litres, by_zone((*booked, *to_come)), house)
-    lost = {night: tuple(r for r in real if r.watering_night == night) for night in _lost(ask, began, cut)}
+    lost = {night: tuple(r for r in real if r.watering_night == night and r.zone in zones)
+            for night in _lost(ask, began, cut)}
     money_ = S.money(pays.state, s, today)              # the month's, once its last night has watered
     others = tuple(causes(s, [d for d in asks.days if d.date < today], water.flows(s, ask.state.learned)))
     short = projected.need - projected.covered
     gains = None
     try:
         gains = _gains(s, ask.state.care, projected.need, short, money_, lost, others,
-                       lambda care, s_, given: sum(r.litres or 0.0 for r in replay(
-                           care, s_, given, runs=before, stop=lambda: stop() or not spare()).state.runs
-                           if r.when >= began))
+                       lambda care, s_, given: sum(r.litres or 0.0 for r in _ours(replay(
+                           care, s_, given, stop=lambda: stop() or not spare()).state.runs, began)))
     except sim.Stopped:
         if stop():
             raise                                       # else no time for them on this machine: ranked without
     found = limits(projected.need, short, money_, others, gains, bool(lost), _purse(s, money_, short))
     return {"since": rec.day, "missing_hours": lacks, "on_paper": on_paper,
-            "so_far": cover(s, by_zone(r for r in asks.state.runs if r.when < now), by_zone(booked), house),
+            "so_far": cover(s, by_zone(_ours(asks.state.runs, began, now)), by_zone(booked), house),
             "projected": projected, "limits": found, "unlimited": money_.unlimited,
             "days": tuple(DayNeed(d.date, round(sum(d.litres.values()), 1), round(by_day.get(d.date, 0.0), 1))
                           for d in asks.days)}
@@ -504,6 +508,13 @@ def limits(need_l: float, short_l: float, money_: budget.Money, others: tuple[st
     got |= {k: (gains or {}).get(k, 0.0) for k in others}
     return tuple(sorted((Limit(k, round(v, 1)) for k, v in got.items()),
                         key=lambda x: (-x.litres, LIMITS.index(x.key))))
+
+
+def _ours(runs: Iterable[budget.Run], since: dt.datetime | None = None,
+          until: dt.datetime | None = None) -> list[budget.Run]:
+    """The real runs begun in that time that are ours: someone else's lowered the need instead (D-66)."""
+    return [r for r in runs if r.real and not r.outside
+            and (since is None or r.when >= since) and (until is None or r.when < until)]
 
 
 def _dry_from(state: S.State, rec: S.MonthOpen, tz: dt.tzinfo) -> S.MonthOpen:

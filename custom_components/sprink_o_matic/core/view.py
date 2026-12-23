@@ -26,7 +26,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Phase, Watering, mode_ends
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 7           # the shape below; the page checks it
+PANEL_VERSION = 8           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -383,6 +383,7 @@ def _last_night(settings: Settings, state: S.State) -> dict | None:
     return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": s.estimated, "forced": bool(s.force),
             "stopped": s.stopped and Message(f"stop.{s.stopped}"),
             "waits": [{"says": Message(f"wait.{k}"), "minutes": v} for k, v in sorted(s.waits_min.items())],
+            "outside": report.in_all(s),
             "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key), "outside": report.outside(s, z.key),
                        **{k: rows[z.key][k] for k in ("litres", "mm", "minutes", "start", "end", "short_l")}}
                       for z in settings.zones]}
@@ -412,6 +413,8 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
             "limit": Message("panel.limit.12_months") if m.limited_by == "12_months" else None,
             "spent_12": messages.money(m.spent_12), "year": messages.money(year),
             "fraction_12": _fraction(m.spent_12, year), "estimated": m.estimated,
+            "outside": Message("panel.money_outside", {"litres": f"{m.outside_m3 * 1000:.0f}"})
+            if m.outside_m3 else None,
             "extra": messages.money(extra[0][1]), "extra_12": messages.money(tariff.total(c for _, c, _ in extra)),
             "care": {"value": state.care.value, "label": Name(f"entity.select.budget_care.state.{state.care.value}"),
                      "choices": _choices(read, "budget_care", state.care.value, [(c.value, ask(c)) for c in Care])}}

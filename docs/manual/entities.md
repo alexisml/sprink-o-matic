@@ -84,7 +84,7 @@ Both `zones` attributes hold one row per zone, by key:
 | `mm` | Litres ÷ area. |
 | `start`, `end` | Start of the first pass and end of the last. |
 | `short_l` | Litres owed but not given. |
-| `outside_l` | **Not in 2026.12.4 yet.** Litres someone else gave the zone during the night ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)); not in `litres`. |
+| `outside_l` | **Not in 2026.12.4 yet.** Litres someone else gave the zone during the night ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)); not in `litres`, nor in the night's limit. |
 
 ## Water need
 
@@ -119,7 +119,7 @@ All amounts are in your Home Assistant currency, and are irrigation's **extra** 
 
 ### `sensor.sprink_o_matic_month_cost` (Month cost)
 
-What irrigation has added to this billing month so far, never under 0. Unknown while the bill needs a [lost price](../features/money-and-tank.md#f-061-tariff); so are the 12-month cost and Budget left then.
+What irrigation has added to this billing month so far, never under 0. Unknown while the bill needs a [lost price](../features/money-and-tank.md#f-061-tariff); so are the 12-month cost and Budget left then. What someone else watered isn't in it, nor in the 12-month cost or the budget left ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night); **not in 2026.12.4 yet**, which counts it).
 
 | Attribute | Meaning |
 |---|---|
@@ -127,8 +127,9 @@ What irrigation has added to this billing month so far, never under 0. Unknown w
 | `ceiling` | This month's ceiling (summer or winter). |
 | `cap` | What irrigation may cost in all this month: the ceiling less the margin, or less if the 12-month cap is closer. Empty under YOLO. |
 | `limited_by` | `month`, `12_months` or `yolo`: which limit set `cap`. |
-| `irrigation_m3` | Irrigation's water this month. |
-| `house_m3` | The house's water assumed for this month (`expected_house_m3`). |
+| `irrigation_m3` | Our irrigation's water this month. |
+| `house_m3` | The house's water counted for this month (`expected_house_m3`, or the supply meter's when it is more), with what someone else watered. |
+| `outside_m3` | **Not in 2026.12.4 yet.** What someone else watered this month: in `house_m3`, never in the cost. |
 | `estimated` | `true` because the house's water is assumed, or some litres are estimated. |
 
 ### `sensor.sprink_o_matic_year_cost` (12-month cost)
