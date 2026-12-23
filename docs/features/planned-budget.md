@@ -379,7 +379,7 @@ Each is open to the owner.
   - `lost_price` (F-061): in the budget's place, when more of the shortfall is water that no budget would pay for, because its price is lost, than water a larger one would. It isn't replayed: its litres are the ones the money leaves short (writer's default). *Rejected: naming the budget;* raising it would give nothing back.
   - `care`: replayed as No brakes, only when money is left unspent. So the care is named only when it held water back.
   - `lost_nights`: the nights that didn't run to a normal end in Live (before a late start, in Off or Dry run, or stopped); a stopped one keeps what it gave. Every other replay leaves them lost: the money they didn't spend is spent later, so with a small budget running them would change little.
-  - `short_nights`: the nights that ran, and gave less than their replay: they waited longer for the tank, the wind or the rain, or a zone gave less than its flow. Measured without a replay of its own: the month replayed with every limit on, less what it really gets.
+  - `short_nights`: the nights that ran, and gave less than their replay: they waited longer for the tank, the wind or the rain, or a zone gave less than its flow. Measured without a replay of its own: the month replayed with every limit on, less all it really gets, a zone's water past its need too. *Rejected: less the covered litres* (built first), which stop at each zone's need: a slow tank waters the zones in turns, and nights that gave everything were then named behind it.
   - `window`, `tank`, `night_max`: only the causes the nightly warning names, and those always, even when lifting one alone gives nothing back because the money is short too.
   - `missing_data`: alone, when the month is unknown; the hint says whether hours or the rain gauge are missing.
   - **Under 1% of the need** a limit isn't named (writer's default): the last pass of a month always leaves a few litres.
@@ -421,6 +421,7 @@ Each is open to the owner.
 - `::test_every_way_to_count_a_tank_gives_the_same_month`
 - `::test_free_water_leaves_only_what_isnt_money`
 - `::test_nights_that_waited_for_a_slow_tank_are_not_called_lost`
+- `::test_nights_that_gave_everything_are_not_named_behind_the_tank`
 - `::test_a_covered_month_still_says_that_the_tank_isnt_counted`
 - `::test_what_was_spent_before_the_record_counts_in_the_ranking_too`
 - `::test_a_month_switched_to_dry_run_keeps_its_real_nights`

@@ -384,7 +384,7 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
     short = projected.need - projected.covered
     gains = None
     try:
-        gains = _gains(s, ask.state.care, projected.need, short, money_, lost, others,
+        gains = _gains(s, ask.state.care, projected.need, short, sum(by_day.values()), money_, lost, others,
                        lambda care, s_, given: sum(r.litres or 0.0 for r in _ours(replay(
                            care, s_, given, stop=lambda: stop() or not spare()).state.runs, began)))
     except sim.Stopped:
@@ -459,14 +459,15 @@ def _lifted(s: Settings, key: str) -> Settings:
     return dataclasses.replace(s, night=dataclasses.replace(s.night, max_l=NO_LIMIT))
 
 
-def _gains(s: Settings, care: Care, need_l: float, short_l: float, money_: budget.Money,
+def _gains(s: Settings, care: Care, need_l: float, short_l: float, got_l: float, money_: budget.Money,
            lost: dict[dt.date, tuple[budget.Run, ...]], others: tuple[str, ...],
            water_l: Callable[[Care, Settings, dict], float]) -> dict[str, float]:
     """What each limit costs the month: the litres a replay of all of it, with the money on, waters without that
     limit (`water_l`), less those it waters with them all. The nights lost stay lost in it (`lost`), except to
-    measure them. `short_nights`: the replay with every limit on, less what the month really gets; it needs no
-    replay of its own. Each replay takes as long as the need's, so only a limit that can matter gets one: at most six
-    and the one they are compared with, and none when nothing is short."""
+    measure them. `short_nights`: the replay with every limit on, less all the month really gets (`got_l`, a
+    zone's water past its need too, as in the replay); it needs no replay of its own. Each replay takes as long as
+    the need's, so only a limit that can matter gets one: at most six and the one they are compared with, and none
+    when nothing is short."""
     least = NAMED_MIN * need_l
     unspent = min(money_.allowance_l, short_l)
     lifts: dict[str, tuple[Care, Settings, dict]] = {}
@@ -486,7 +487,7 @@ def _gains(s: Settings, care: Care, need_l: float, short_l: float, money_: budge
         return unpriced
     base = water_l(care, s, lost)
     gains = {k: max(water_l(*how) - base, 0.0) for k, how in lifts.items()}
-    less = base - (need_l - short_l)                    # the nights that ran gave less than their replay
+    less = base - got_l                                 # the nights that ran gave less than their replay
     return unpriced | gains | ({"short_nights": less} if less > 0 else {})
 
 

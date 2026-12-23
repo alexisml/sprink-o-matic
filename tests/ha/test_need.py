@@ -63,6 +63,16 @@ async def test_coverage_runs_after_a_night_a_change_and_at_midday_off_the_event_
     assert all(t is not threading.main_thread() for _, t in runs)
 
 
+async def test_a_tank_left_out_of_the_month_shows_on_the_sensor(hass: HomeAssistant, world: World, options):
+    options["settings"]["tank"] |= {"fill_lpm": None}
+    options["entities"]["tank_level"] = "sensor.tank_level"
+    world.sensors["sensor.tank_level"] = 2000
+    await world.install(options, at=LATE)
+    await world.minutes(3)
+    a = world.attrs(COVERAGE)
+    assert a["tank_left_out"] is True and "The tank isn't counted here" in a["hint"]
+
+
 async def test_the_sensors_and_the_statement_say_the_same_and_a_shortfall_raises_no_alert(
         hass: HomeAssistant, world: World, options):
     options["settings"]["budget"] |= {"summer": 40}
@@ -73,6 +83,7 @@ async def test_the_sensors_and_the_statement_say_the_same_and_a_shortfall_raises
     assert hass.states.get(COVERAGE).state == str(n.projected.pct) and n.projected.pct < 100
     assert a["month_projected"] == need.rows(n.projected) and a["month_so_far"]["need_l"] >= 0
     assert a["normal_year"]["upper_bound"] is True and a["since"] == "2027-01-27" and a["limited_by"][0] == "budget"
+    assert a["tank_left_out"] is n.tank_left_out is False
     full, good = world.attrs(FULL), world.attrs(GOOD)
     assert float(hass.states.get(FULL).state) == full["summer"] > good["summer"] > full["budget_summer"] == 40
     assert good["good_pct"] == 80
