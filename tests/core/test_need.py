@@ -670,16 +670,53 @@ def test_a_lost_price_leaves_the_need_and_no_budget_to_name():
 
 
 @pytest.mark.parametrize(("others", "found", "replays"), [
-    ((), {"lost_price": 6000}, 0), (("window",), {"lost_price": 6000, "window": 0}, 2)])
+    ((), {"lost_price": 5500}, 0), (("window",), {"lost_price": 5500, "window": 0}, 2)])
 def test_a_lost_price_is_ranked_without_a_replay_of_its_own(settings, others, found, replays):
-    settings = dataclasses.replace(settings, tariff=dataclasses.replace(settings.tariff, fixed=None))
-    m, asked = S.money(S.new(settings, NOW), settings, NOW.date()), []
+    """Of 6000 L short, the money still pays for 500: they aren't the lost price's."""
+    settings, asked = dataclasses.replace(settings, tariff=dataclasses.replace(settings.tariff, fixed=None)), []
+    m = dataclasses.replace(S.money(S.new(settings, NOW), settings, NOW.date()), allowance_l=500.0)
 
     def water_l(*how):
         asked.append(how)
         return 4000.0
-    assert need._gains(settings, Care.NORMAL, 10_000, 6000, m, {}, others, water_l) == found
+    assert need._gains(settings, Care.NO_BRAKES, 10_000, 6000, m, {}, others, water_l) == found
     assert len(asked) == replays
+
+
+def test_a_season_and_a_year_with_one_month_past_a_lost_price_have_no_budget():
+    """The summer's driest months need the last block; the winter's don't, and keep their budget."""
+    s = made()
+    months = [sum(need.normal_month(s, start.month, days, None).values()) / 1000 + s.budget.expected_house_m3
+              for start, days in need._months(s, NOW.date())]
+    edge = sorted(months)[-2] + 0.01                      # one month alone goes past it
+    b = s.tariff.blocks
+    t = dataclasses.replace(s.tariff, blocks=(*(x for x in b if x[0] < edge), (edge, 50.0), (math.inf, None)))
+    n = _year(dataclasses.replace(s, tariff=t))
+    assert (n.full.summer, n.full.year) == (None, None) and n.full.winter is not None
+
+
+def test_a_month_just_past_a_lost_block_is_as_unknown_as_one_far_past_it():
+    """The driest month ends 1 m3 beyond a lost block 2 m3 wide: no money gets there either."""
+    s = made(budget={"summer": 1e6, "winter": 1e6, "year": 1e6})
+    top = max(sum(need.normal_month(s, start.month, days, None).values()) / 1000 + s.budget.expected_house_m3
+              for start, days in need._months(s, NOW.date()))
+    t = dataclasses.replace(s.tariff, whole_block_from=15.0, blocks=(
+        (15.0, 10.0), (top - 3, 30.0), (top - 1, None), (math.inf, 40.0)))
+    house = s.budget.expected_house_m3
+    assert tariff.added(house, 0.0, (top - house) * 1000, t) is not None
+    n = _year(dataclasses.replace(s, tariff=t))
+    assert (n.full.summer, n.full.year) == (None, None) and n.full.winter is not None
+
+
+def test_a_budget_the_money_cannot_get_through_a_lost_block_with_is_unknown():
+    """With `whole_block_from` under the lost block, the bill beyond it is known again, but no money gets there."""
+    s = made(budget={"summer": 1e6, "winter": 1e6, "year": 1e6})
+    t = dataclasses.replace(s.tariff, whole_block_from=15.0, blocks=((15.0, 10.0), (20.0, None), (math.inf, 40.0)))
+    n = _year(dataclasses.replace(s, tariff=t))
+    assert tariff.added(s.budget.expected_house_m3, 0.0, 30_000, t) is not None
+    assert n.year.pct < 100 and (n.full.summer, n.full.year) == (None, None)
+    assert _year(dataclasses.replace(s, tariff=dataclasses.replace(t, blocks=(
+        (15.0, 10.0), (20.0, 30.0), (math.inf, 40.0))))).full.year is not None
 
 
 def test_with_no_time_to_rank_the_lost_price_is_still_named():

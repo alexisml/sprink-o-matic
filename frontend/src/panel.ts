@@ -55,7 +55,7 @@ export class SprinkOMaticPanel extends LitElement {
   private run = 0;
   private connection?: Hass["connection"];
   private opener: HTMLElement | null = null;               // what had the focus before a dialog opened
-  private popping = false;                                // our own step back over a dialog's entry is under way
+  private popping = false;                                // a step back of our own is under way: popstate ends it
   private readonly onReady = () => { this.lost = false; this.stop(); void this.start(); };
   private readonly onDisconnected = () => { this.lost = true; };
   /** Back over an open dialog closes it, and only it. */
@@ -273,9 +273,12 @@ export class SprinkOMaticPanel extends LitElement {
   /** The arrow: to the page above. A step back when that is where the person came from (Home Assistant writes
    * the entry behind as `from`), else in this one's place, so that Back never returns to the page just left. */
   private up(): void {
+    if (this.popping) return;                             // pressed twice at once: one step, not two
     const above: Page = {name: this.page.name === "choice" ? "force" : "home"};
-    if (history.state?.from === `${this.route?.prefix}${address(above)}`) history.back();
-    else this.go(above, true);
+    if (history.state?.from === `${this.route?.prefix}${address(above)}`) {
+      this.popping = true;
+      history.back();
+    } else this.go(above, true);
   }
 
   private show(page: Page): void {

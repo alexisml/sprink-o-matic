@@ -39,8 +39,8 @@ def charge(m3: float, t: Tariff) -> float | None:
             return None if flat_charge is None else round(t.fixed + flat_charge, 2)
         floor = upper
     v = t.flat[-1][1] if t.flat else 0.0
-    whole = t.whole_block_from
-    if whole is None or x <= _ml(whole):
+    whole = None if t.whole_block_from is None else _ml(t.whole_block_from)
+    if whole is None or x <= whole:
         used, over = _by_block(x, floor, t.blocks), 0.0
     else:
         # the dearer reading: up to `whole` block by block, every m3 above it at

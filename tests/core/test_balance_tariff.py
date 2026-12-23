@@ -246,3 +246,25 @@ def test_what_more_water_adds_to_the_bill(settings):
     t = settings.tariff
     assert tariff.added(10, 2, 3000, t) == pytest.approx(tariff.extra(15, 5, t) - tariff.extra(12, 2, t))
     assert tariff.added(10, 2, 0, t) == 0
+
+
+# ---- m3 to the millilitre (F-061) ------------------------------------------------------------------
+
+def _blocks(*blocks, whole=None):
+    return Tariff(fixed=0.0, flat=(), blocks=blocks, whole_block_from=whole)
+
+
+def test_a_month_counts_to_the_millilitre_and_not_to_the_litre():
+    t = _blocks((10.0, 0.0), (math.inf, 1000.0))
+    assert tariff.charge(10.0004, t) == 0.4
+    assert tariff.charge(10.0004, dataclasses.replace(t, blocks=((10.0004, 0.0), (math.inf, 1000.0)))) == 0
+
+
+@pytest.mark.parametrize("whole", [10.0000001, 10.0000004])
+def test_where_the_whole_block_begins_counts_to_the_millilitre_too(whole):
+    """A hair above the block's end, as typed: the block after it is lost, and those litres aren't in it."""
+    t = _blocks((10.0, 5.0), (15.0, None), (math.inf, 7.0), whole=whole)
+    assert tariff.charge(20.0, t) == tariff.charge(20.0, dataclasses.replace(t, whole_block_from=10.0)) == 120
+    dear = _blocks((10.0, 0.0), (math.inf, 9e8), whole=whole)
+    assert tariff.m3_affordable(10.0, 0.0, 9e5, dear) == 0.001
+    assert tariff.charge(10.001, dear) == 9e5
