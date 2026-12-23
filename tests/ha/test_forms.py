@@ -16,6 +16,7 @@ from custom_components.sprink_o_matic.core import fields as F
 from custom_components.sprink_o_matic.core.model import Settings, Site
 
 from .conftest import ENTITIES
+from .harness import World
 
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
 GROUP_STEPS = ("site", "tariff", "budget", "tank", "waits", "window", "probes")
@@ -668,6 +669,35 @@ async def test_the_yaml_step_refuses_a_changed_key_and_numbers_a_new_zone(hass: 
     entry = hass.config_entries.async_get_entry(entry.entry_id)
     assert [z["key"] for z in entry.options["settings"]["zones"]] == ["lawn", "verge", "zone_1"]
     assert entry.options["zones_numbered"] == 1
+
+
+async def test_the_yaml_step_ends_in_the_check_of_the_whole(hass: HomeAssistant, options):
+    entry = await _setup(hass, options)
+    r, shown_ = await _yaml(hass, entry)
+    r = await _go(hass, r, {"settings": shown_})
+    r = await _go(hass, r, {k: v for k, v in ENTITIES.items() if k != "zones"})
+    for z in ("lawn", "verge"):
+        r = await _go(hass, r, ENTITIES["zones"]["lawn"])
+    assert r["step_id"] == "save" and "same valve" in r["description_placeholders"]["error"]
+    assert entry.options == options
+
+
+async def test_a_save_while_it_waters_reaches_that_night(hass: HomeAssistant, world: World, options):
+    """D-68, by Configure: the valve in use stays, and the rest of the night takes the new values."""
+    entry = await world.install(options)
+    await world.go_live()
+    await world.until(dt.time(0, 10))
+    night = entry.runtime_data.state.night
+    hass.states.async_set("switch.valve_9", "off")
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": night.watering.zone, "action": "edit"})
+    r = await _go(hass, r, shown(r))
+    r = await _go(hass, r, shown(r) | {"valve": "switch.valve_9"})
+    assert r["step_id"] == "zone" and r["errors"] == {"valve": "valve_running"}
+    r = await _open(hass, entry, "budget")
+    await _save(hass, await _go(hass, r, shown(r) | {"night_max_l": 600}))
+    after = entry.runtime_data.state.night
+    assert after.watering == night.watering and sum(after.owed_l.values()) == pytest.approx(600)
 
 
 async def test_a_removed_zones_number_is_not_given_again(hass: HomeAssistant, options):

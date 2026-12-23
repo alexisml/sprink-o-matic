@@ -4,6 +4,7 @@ import math
 
 import pytest
 from sprink_o_matic.core import fields as F
+from sprink_o_matic.core import input_table
 from sprink_o_matic.core.model import Settings, Site
 
 from tests.conftest import GENERIC
@@ -31,6 +32,13 @@ def test_required_rows_are_those_without_a_default_but_the_site():
             assert F.default(f) is None, f.path
         elif not f.nullable:
             assert F.default(f) is not None, f.path
+
+
+def test_what_must_be_set_is_never_behind_the_advanced_switch():
+    """F-232: a required row, a setting's or an input's, always shows; each input is on a page there is."""
+    rows = [*F.FIELDS, *input_table.GLOBAL, *input_table.ZONE]
+    assert not [r for r in rows if r.required and r.advanced]
+    assert {i.page for i in input_table.GLOBAL} <= {*F.GROUPS, "inputs"}
 
 
 def test_defaults_come_from_the_model():

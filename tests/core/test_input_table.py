@@ -131,3 +131,11 @@ def test_fresh_is_within_the_age_limit():
     assert not T.fresh(wind, now - dt.timedelta(minutes=15, seconds=1), now)
     assert T.fresh(T.spec("temperature"), now - dt.timedelta(days=9), now) is (
         T.spec("temperature").max_age_min is None)
+
+
+def test_an_input_added_moved_or_only_taken_away_is_a_changed_one():
+    one, other = {"wind": "sensor.a", "gust": "sensor.g"}, {"wind": "sensor.b", "gust": "sensor.g"}
+    without = {"gust": "sensor.g"}
+    for before, after in ((one, other), (one, without), (without, one)):
+        assert T.changed(before, after) == {"wind"}
+    assert not T.changed(one, one)

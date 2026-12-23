@@ -692,14 +692,14 @@ class Runtime:
         shown, self.dryness = self.dryness, S.dryness(new, self.settings, readings, now)
         self._update_or_tell(new, self.dryness != shown, now=bool(learned))
 
-    def _probes_read(self, now: dt.datetime, rows: list[S.Hour] | None = None
+    def _probes_read(self, now: dt.datetime, rows: list[S.Hour] | None = None, settings: Settings | None = None
                      ) -> tuple[S.State, list[Message], dict[str, list]]:
-        """The state with the probes as they read now; nothing is stored. The one read of them: a night, a
-        press and the figures for a press take the same value from it (F-233)."""
+        """The state with the probes as they read now, by the settings in use or by `settings`; nothing is stored.
+        The one read of them: a night, a press and the figures for a press take the same value from it (F-233)."""
         if not self.probes.zones:
             return self.state, [], {}
         readings = self.probes.readings(now)
-        return *S.probes(self.state, self.settings, readings, now,
+        return *S.probes(self.state, settings or self.settings, readings, now,
                          rain=[(r.start, r.rain_mm) for r in rows or ()], learn=rows is not None), readings
 
     async def _record_forecast(self, this_hour: dt.datetime) -> None:
@@ -768,6 +768,17 @@ class Runtime:
             self.check_repairs()
 
     @callback
+    def night_goes_on(self, settings: Settings) -> bool:
+        """Whether the night under way would go on with these settings: not when their window isn't open now."""
+        return S.replanned_end(self.state, self.settings, settings, dt_util.now(self.tz), self.tz, self.sun) is not None
+
+    def replan_night(self, settings: Settings) -> None:
+        """The settings saved now decide the rest of a night under way too (D-68)."""
+        new = S.replan(self.state, self.settings, settings, dt_util.now(self.tz), self.tz, self.sun)
+        if new is not self.state:
+            self.log(Message("night.replanned"))
+            self.update(new, now=True)
+
     def heed_tank_sensor(self) -> None:
         """The tank's settings were saved: a level sensor that was ignored is used again, if it is still set."""
         if self.state.tank.ignored:
@@ -1086,6 +1097,17 @@ class Runtime:
         return {key: S.plan(state, self.settings, now, windows[when], outlooks[when], tz=self.tz, force=force)
                 for key, (force, when) in asked.items()}
 
+    async def async_preview(self, settings: Settings) -> tuple[S.Plan, S.Plan]:
+        """The next night not begun as it looks now, and with `settings` saved instead (F-232): a save drops the
+        'tonight' mark. By the planner that decides the night; nothing is stored."""
+        now, read_at = dt_util.now(self.tz), dt_util.utcnow()
+
+        async def plan(state: S.State, by: Settings) -> S.Plan:
+            window = S.next_night(now, by, self.tz, self.sun, state)
+            return S.plan(state, by, now, window, await self.async_outlook(window.start or now, now, by), tz=self.tz)
+        changed = S.without_removed_zones(self._probes_read(read_at, settings=settings)[0], settings)
+        return await plan(self._probes_read(read_at)[0], self.settings), await plan(force_mod.cancel(changed), settings)
+
     def force_refused(self, when: force_mod.When) -> str | None:
         """Why a press is refused now, or None; a night being begun counts as under way."""
         return force_mod.refused(self.state, when) or (
@@ -1106,8 +1128,7 @@ class Runtime:
         if why := self.force_refused(when):
             raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
         now = dt_util.now(self.tz)
-        said = Message("force.kind." + ("amount" if amount_mm is not None else str(kind)),
-                       {"mm": f"{amount_mm:g}" if amount_mm is not None else ""})
+        said = force_mod.label(force)
         if when is force_mod.When.TONIGHT:
             w = S.next_night(now, self.settings, self.tz, self.sun, self.state)
             self.update(force_mod.press_tonight(self.state, force, w.night), now=True)
@@ -1132,12 +1153,17 @@ class Runtime:
 
     async def async_cancel_force(self) -> None:
         """'Tonight' taken back, before its night begins (a forced night under way is cut like any night)."""
+        if self.drop_force("cancelled", Message("force.cancelled")):
+            await self.async_refresh_plan()
+            await self.async_refresh_force()
+
+    def drop_force(self, why: str, said: Message) -> bool:
+        """The 'tonight' mark goes, if there is one: stored at once, and told."""
         if (f := self.state.forced) is None:
-            return
+            return False
         self.update(force_mod.cancel(self.state), now=True)
-        self._force_cancelled(f, "cancelled", Message("force.cancelled"))
-        await self.async_refresh_plan()
-        await self.async_refresh_force()
+        self._force_cancelled(f, why, said)
+        return True
 
     def _force_cancelled(self, f: force_mod.Force, why: str, msg: Message) -> None:
         """A 'tonight' mark gone before its night: never silent, the logbook and the event."""
@@ -1146,16 +1172,17 @@ class Runtime:
             "night": f.night.isoformat() if f.night else None, "kind": f.kind.value, "amount_mm": f.amount_mm,
             "reason": why} | ({"mode": f.mode.value} if f.mode else {}), msg)])   # the mode it was for
 
-    async def async_outlook(self, start: dt.datetime, now: dt.datetime) -> S.Outlook:
+    async def async_outlook(self, start: dt.datetime, now: dt.datetime, settings: Settings | None = None) -> S.Outlook:
         """The forecast's 48 h from the night's `start`, and the soil as it is `now` (its age counts
-        from now, not from a night that hasn't begun)."""
-        soil = {z.key: self.inputs.number("soil", z.key, now=now) for z in self.settings.zones}
+        from now, not from a night that hasn't begun), for the settings in use or for `settings`."""
+        settings = settings or self.settings
+        soil = {z.key: self.inputs.number("soil", z.key, now=now) for z in settings.zones}
         src = rain.source(self.entities)
         ahead = await self.inputs.rain_ahead(start)
         failed = self.inputs.forecast_failed
         night = start.astimezone(dt_util.get_default_time_zone()).date()
-        days = await self.inputs.daily_forecast() if self.settings.budget.spread is Spread.EXPECTED else []
-        evap = limit.make_ahead(night, self.settings.site.latitude, days, self.inputs.et0_days(),
+        days = await self.inputs.daily_forecast() if settings.budget.spread is Spread.EXPECTED else []
+        evap = limit.make_ahead(night, settings.site.latitude, days, self.inputs.et0_days(),
                                 S.station_record(self.state, night))
         return S.Outlook(forecast_rain_mm=ahead, soil=soil, rain_source=src, forecast_failed=failed, ahead=evap,
                          rain_record_short=src is rain.Source.FORECAST and S.forecast_record_short(self.state, now))

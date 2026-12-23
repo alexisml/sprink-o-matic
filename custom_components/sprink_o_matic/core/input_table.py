@@ -39,6 +39,8 @@ class Input:
     units: dict[str, str] | None = None  # unit conversion for the statistic
     fallback: str = ""                   # what happens without it (optional inputs only)
     live: str | None = None              # its current state is converted as this kind (core/units.py)
+    page: str = "inputs"                 # the panel's page (F-232): the settings group it serves; a zone's: the zone's
+    advanced: bool = False               # shown there only with the Advanced switch on
 
     def __post_init__(self):
         if self.kind is Kind.STATE and self.max_age_min is not None:
@@ -54,7 +56,8 @@ GLOBAL: tuple[Input, ...] = (
           live="speed"),
     Input("gust", ("sensor",), required=True, max_age_min=15, live="speed"),
     Input("solar", ("sensor",), required=True, statistic="mean", live="irradiance"),   # the recorder can't convert it
-    Input("pressure", ("sensor",), statistic="mean", units={"pressure": "kPa"}, fallback="from_elevation"),
+    Input("pressure", ("sensor",), statistic="mean", units={"pressure": "kPa"}, fallback="from_elevation",
+          advanced=True),
     # their age limits are for the night's 'raining now' check (D-35): the daily total's rise checks the
     # 'raining' flag when no rate; frozen, its rise is unknown rather than 'no rain'
     Input("rain_daily", ("sensor",), max_age_min=15, statistic="change", units={"distance": "mm"},
@@ -64,32 +67,32 @@ GLOBAL: tuple[Input, ...] = (
     Input("raining", ("binary_sensor",), Kind.STATE, fallback="no_rain_wait"),
     Input("forecast", ("weather",), Kind.STATE, fallback="no_forecast"),
     # the evaporation ahead for budget.spread = expected (F-200, D-58): a sensor giving the coming day's ET0
-    Input("et0_forecast", ("sensor",), Kind.STATE, fallback="hargreaves_or_normals"),
+    Input("et0_forecast", ("sensor",), Kind.STATE, fallback="hargreaves_or_normals", page="budget", advanced=True),
     Input("device_online", ("binary_sensor",), Kind.STATE, fallback="counts_online"),
-    Input("valve_stuck", ("binary_sensor",), Kind.STATE, fallback="counts_not_stuck"),
-    Input("daily_cap", ("binary_sensor",), Kind.STATE, multiple=True, fallback="counts_not_reached"),
-    Input("device_limit", ("number",), Kind.STATE, fallback="information_only"),
+    Input("valve_stuck", ("binary_sensor",), Kind.STATE, fallback="counts_not_stuck", advanced=True),
+    Input("daily_cap", ("binary_sensor",), Kind.STATE, multiple=True, fallback="counts_not_reached", advanced=True),
+    Input("device_limit", ("number",), Kind.STATE, fallback="information_only", advanced=True),
     # the tank's count (F-227, Q-55): only with a tank. The level in litres or in % of the tank's size; the
     # fill flow in L/min. Silent for 6 hours, the flow counts; with none, the count holds until it failed (F-071)
-    Input("tank_level", ("sensor",), max_age_min=360, fallback="tank_calculated", live="volume"),
-    Input("tank_fill", ("sensor",), max_age_min=360, fallback="tank_fixed_rate", live="flow"),
+    Input("tank_level", ("sensor",), max_age_min=360, fallback="tank_calculated", live="volume", page="tank"),
+    Input("tank_fill", ("sensor",), max_age_min=360, fallback="tank_fixed_rate", live="flow", page="tank"),
     # the supply's water meter (F-214): a running total, a flow, or both. No age limit: a meter with no water
     # through it may say nothing for days; one that doesn't move while a zone runs is found by the run
-    Input("supply_total", ("sensor",), fallback="house_and_zones_estimated", live="volume"),
-    Input("supply_flow", ("sensor",), fallback="house_and_zones_estimated", live="flow"),
-    Input("pause_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
-    Input("wait_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off"),
+    Input("supply_total", ("sensor",), fallback="house_and_zones_estimated", live="volume", page="tank"),
+    Input("supply_flow", ("sensor",), fallback="house_and_zones_estimated", live="flow", page="tank"),
+    Input("pause_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off", page="waits", advanced=True),
+    Input("wait_while_on", SWITCHES, Kind.STATE, multiple=True, fallback="counts_off", page="waits", advanced=True),
 )
 
 ZONE: tuple[Input, ...] = (
     Input("valve", ("switch",), Kind.STATE, required=True),
-    Input("last_run_minutes", ("sensor",), fallback="own_count"),
+    Input("last_run_minutes", ("sensor",), fallback="own_count", advanced=True),
     # the zone's own water meter (F-214), as the supply's
-    Input("meter_total", ("sensor",), fallback="supply_meter_or_estimate", live="volume"),
-    Input("meter_flow", ("sensor",), fallback="supply_meter_or_estimate", live="flow"),
+    Input("meter_total", ("sensor",), fallback="supply_meter_or_estimate", live="volume", advanced=True),
+    Input("meter_flow", ("sensor",), fallback="supply_meter_or_estimate", live="flow", advanced=True),
     # Live: the controller's run time for this zone; set to each pass's minutes before it opens (F-210)
-    Input("run_time", ("number",), Kind.STATE, fallback="closed_at_the_end"),
-    Input("soil", ("sensor",), max_age_min=180, fallback="soil_check_passes"),
+    Input("run_time", ("number",), Kind.STATE, fallback="closed_at_the_end", advanced=True),
+    Input("soil", ("sensor",), max_age_min=180, fallback="soil_check_passes", advanced=True),
     # soil probes (F-221): their age, and every other check, are the core's (core/dryness.py)
     Input("probes", ("sensor",), multiple=True, fallback="balance_alone"),
 )
@@ -114,6 +117,21 @@ class Issue:
     kind: str           # "missing_entity" or "no_statistics"
     key: str            # the input; "<zone>.<input>" for a zone input
     entity: str
+
+
+# what only a night's decision reads, at its start (how dry a zone is, what the weather will do): one of these changed
+# during a night counts from the next
+DECIDING = frozenset({"temperature", "humidity", "wind", "solar", "pressure", "rain_daily", "rain_rate", "forecast",
+                      "et0_forecast", "soil", "probes"})
+# ... and what a plan reads besides: one just changed has said nothing yet
+PLANNED = DECIDING | {"tank_level", "tank_fill", "supply_total", "supply_flow", "meter_total", "meter_flow"}
+
+
+def changed(before: dict, after: dict) -> set[str]:
+    """The inputs, by key, whose entities differ between two entity maps."""
+    def rows(entities: dict) -> set[tuple[str, str, str]]:
+        return {(key, spec.key, e) for key, spec, e in chosen(entities)}
+    return {key for _, key, _ in rows(before) ^ rows(after)}
 
 
 def chosen(entities: dict) -> list[tuple[str, Input, str]]:

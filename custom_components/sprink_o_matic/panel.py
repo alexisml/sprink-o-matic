@@ -73,9 +73,12 @@ def built_mtime() -> int | None:
 
 async def async_register(hass: HomeAssistant, version: str) -> None:
     """The commands (once), and the page in the sidebar for every user when the built file is there."""
+    from . import panel_settings  # it is built on this module
+
     if not hass.data.get(_REGISTERED):
         hass.data[_REGISTERED] = True
-        for command in (ws_subscribe, ws_words, ws_force, ws_debug, ws_ledger, ws_dismiss, ws_restore):
+        for command in (ws_subscribe, ws_words, ws_force, ws_debug, ws_ledger, ws_dismiss, ws_restore,
+                        *panel_settings.COMMANDS):
             websocket_api.async_register_command(hass, command)
     if (mtime := await hass.async_add_executor_job(built_mtime)) is None:
         return                                       # no folder to serve either: a checkout has no panel/
@@ -94,14 +97,14 @@ def async_unregister(hass: HomeAssistant) -> None:
     frontend.async_remove_panel(hass, URL_PATH, warn_if_unknown=False)
 
 
-def _entry(hass: HomeAssistant) -> ConfigEntry | None:
+def entry_shown(hass: HomeAssistant) -> ConfigEntry | None:
     """The installation the page shows: a loaded one first, else the one that is reloading or failed."""
     entries = hass.config_entries.async_entries(DOMAIN, include_ignore=False, include_disabled=False)
     return next((e for e in entries if e.state is ConfigEntryState.LOADED), entries[0] if entries else None)
 
 
 def _runtime(hass: HomeAssistant):
-    entry = _entry(hass)
+    entry = entry_shown(hass)
     return entry.runtime_data if entry and entry.state is ConfigEntryState.LOADED else None
 
 
@@ -131,11 +134,11 @@ def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict
 LANGUAGE = {vol.Optional("language"): words.LANGUAGE}
 
 
-def _language(hass: HomeAssistant, msg: dict[str, Any]) -> str:
+def language(hass: HomeAssistant, msg: dict[str, Any]) -> str:
     return msg.get("language") or hass.config.language
 
 
-def _not_loaded(connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+def not_loaded(connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     connection.send_error(msg["id"], "not_loaded", "Sprink-O-Matic isn't loaded")
 
 
@@ -145,10 +148,10 @@ async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConn
     """The everyday view now, then again whenever its content changes, until the page unsubscribes. While the
     integration reloads (or failed, or was removed) it says so (`loaded` false), and the view comes back by
     itself, with another entry too. The debug view isn't pushed: the page asks for it."""
-    if _entry(hass) is None:
-        _not_loaded(connection, msg)
+    if entry_shown(hass) is None:
+        not_loaded(connection, msg)
         return
-    table = await words.async_table(hass, _language(hass, msg))
+    table = await words.async_table(hass, language(hass, msg))
     last: dict = {}
     unsubs: list = []                                    # to the entry it shows
 
@@ -182,7 +185,7 @@ async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConn
         if change is not ConfigEntryChange.ADDED or changed is not None and changed.domain != DOMAIN:
             return
         leave()
-        if (entry := _entry(hass)) is not None:
+        if (entry := entry_shown(hass)) is not None:
             unsubs.extend((async_dispatcher_connect(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}", send),
                            entry.async_on_state_change(send)))
     follow()
@@ -201,7 +204,7 @@ async def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConn
 @websocket_api.async_response
 async def ws_words(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The page's own words (`panel.*`), from the tables every other sentence comes from."""
-    connection.send_result(msg["id"], view.words(await words.async_messages(hass, _language(hass, msg))))
+    connection.send_result(msg["id"], view.words(await words.async_messages(hass, language(hass, msg))))
 
 
 @websocket_api.websocket_command({
@@ -214,12 +217,12 @@ async def ws_force(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     """Force full with an amount (F-233): what it would water and cost, and its press. Nothing is pressed. Each
     call reads the weather forecast, so the page asks once typing has stopped, not at every key."""
     if (rt := _runtime(hass)) is None:
-        _not_loaded(connection, msg)
+        not_loaded(connection, msg)
         return
     if not view.amount_taken(rt.settings, msg["amount_mm"]):   # the page's own limits, not only the action's
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, "Not an amount Force full takes")
         return
-    table = await words.async_table(hass, _language(hass, msg))
+    table = await words.async_table(hass, language(hass, msg))
     f, when = force_mod.Force(force_mod.Kind.FULL, msg["amount_mm"]), force_mod.When(msg["when"])
     plan = (await rt.async_force_plans({"asked": (f, when)}))["asked"]
     read = _read(hass, rt, connection.user)
@@ -244,7 +247,7 @@ def ws_restore(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
 
 def _keyed(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any], what: str) -> None:
     if (rt := _runtime(hass)) is None:
-        _not_loaded(connection, msg)
+        not_loaded(connection, msg)
     elif getattr(rt, what)(msg["key"]):
         connection.send_result(msg["id"])
     else:
@@ -256,9 +259,9 @@ def _keyed(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg:
 @websocket_api.async_response
 async def ws_debug(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The debug view: administrators only. A trace's own words are in English in every language."""
-    table = await words.async_table(hass, _language(hass, msg))
+    table = await words.async_table(hass, language(hass, msg))
     if (rt := _runtime(hass)) is None:
-        _not_loaded(connection, msg)
+        not_loaded(connection, msg)
         return
     now = dt_util.now(rt.tz)
     got = view.debug(rt.settings, rt.state, now, inputs=rt.inputs.read_all(now))
@@ -273,6 +276,6 @@ async def ws_debug(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 def ws_ledger(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The booked runs, newest first, a page at a time: administrators only."""
     if (rt := _runtime(hass)) is None:
-        _not_loaded(connection, msg)
+        not_loaded(connection, msg)
         return
     connection.send_result(msg["id"], view.ledger(rt.state, offset=msg["offset"], limit=msg["limit"]))

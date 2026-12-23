@@ -1,10 +1,16 @@
 """The draft of an entry's settings and inputs (F-226, D-45): what it takes, what it refuses and where, what it
 stores. The forms over it are in test_forms.py."""
+import dataclasses
+import datetime as dt
+
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from custom_components.sprink_o_matic import settings_edit
 from custom_components.sprink_o_matic.core import fields as F
+from custom_components.sprink_o_matic.core import guard
+from custom_components.sprink_o_matic.core import night as night_mod
 from custom_components.sprink_o_matic.settings_edit import Draft
 
 from .conftest import ENTITIES
@@ -122,6 +128,7 @@ async def test_a_zones_input_in_a_unit_it_cant_read_is_refused(hass: HomeAssista
     ({"temperature": None}, "required"), ({"temperature": "light.lamp"}, "bad_value"),
     ({"temperature": ["sensor.t"]}, "bad_value"), ({"temperature": "warm"}, "bad_value"),
     ({"pause_while_on": "switch.gate"}, "bad_value"), ({"temp": "sensor.t"}, "bad_value"),
+    ({"temperature": "sensor."}, "bad_value"), ({"temperature": "sensor.Outside temp"}, "bad_value"),
 ])
 async def test_an_input_the_table_doesnt_take_is_refused_without_a_form(draft: Draft, change, code):
     assert refused(draft.set_inputs({**GLOBAL, **change})) == [(f"entities.{next(iter(change))}", code)]
@@ -136,6 +143,19 @@ async def test_an_input_the_table_doesnt_take_is_refused_without_a_form(draft: D
 async def test_a_zones_input_the_table_doesnt_take_is_refused_without_a_form(draft: Draft, zone, inputs, where):
     assert refused(draft.set_zone_inputs(zone, inputs)) == [where]
     assert draft.entities["zones"] == ENTITIES["zones"]                                 # not taken
+
+
+async def test_an_empty_input_is_left_out_by_either_way_of_saving(draft: Draft):
+    """The forms give every input of a step at once, the panel only those typed."""
+    assert not draft.set_inputs({**GLOBAL, "pressure": None, "pause_while_on": [], "rain_rate": ""})
+    assert not draft.set_zone_inputs("lawn", {"valve": "switch.valve_1", "probes": [], "soil": None})
+    whole = draft.options()["entities"]
+    assert not {"pressure", "pause_while_on", "rain_rate"} & set(whole)
+    assert whole["zones"]["lawn"] == {"valve": "switch.valve_1"}
+    typed_ = Draft.of(draft.hass, draft.entry)
+    assert not typed_.change_inputs({"rain_rate": None, "pressure": "", "pause_while_on": []})
+    assert not typed_.change_inputs({k: None for k in ENTITIES["zones"]["lawn"] if k != "valve"}, "lawn")
+    assert typed_.options()["entities"] == whole
 
 
 async def test_the_coverage_accepted_is_of_what_is_stored(hass: HomeAssistant, options, monkeypatch):
@@ -171,6 +191,68 @@ async def test_a_site_never_set_and_a_stray_zones_inputs_arent_stored(hass: Home
     draft.drop_stray_inputs()
     stored = draft.options()
     assert "site" not in stored["settings"] and set(stored["entities"]["zones"]) == {"lawn", "verge"}
+
+
+async def test_two_zones_may_trade_valves_but_not_share_one(draft: Draft):
+    """In Configure a zone at a time, so it is the whole that must be right."""
+    assert not draft.set_zone_inputs("lawn", {"valve": "switch.valve_2"})
+    assert refused(draft.problems()) == [("entities.zones.lawn.valve", "valve_shared"),
+                                         ("entities.zones.verge.valve", "valve_shared")]
+    assert not draft.set_zone_inputs("verge", {"valve": "switch.valve_1"}) and not draft.problems()
+
+
+async def test_a_valve_shared_since_before_the_rule_locks_nothing(hass: HomeAssistant, options):
+    """Stored by an older version: only a sharing the change adds is refused, in Configure as in the panel."""
+    options["entities"]["zones"]["verge"]["valve"] = "switch.valve_1"
+    draft = Draft.of(hass, await _setup(hass, options))
+    draft.take(draft.change("zones", typed(draft, "zones", "lawn", name="Front"), "lawn"))
+    assert not draft.problems() and not draft.change_inputs({"probes": None}, "verge")
+    draft.take(draft.change("zones", {**typed(draft, "zones", "lawn"), "name": "Pots", "valve": 3}))
+    assert not draft.set_zone_inputs("zone_1", {"valve": "switch.valve_1"})
+    assert ("entities.zones.zone_1.valve", "valve_shared") in refused(draft.problems())
+
+
+async def test_a_new_entrys_zone_cant_take_anothers_valve(hass: HomeAssistant, options):
+    draft = Draft(hass, options["settings"], {"zones": {"lawn": {"valve": "switch.valve_1"}}})
+    assert refused(draft.set_zone_inputs("verge", {"valve": "switch.valve_1"})) == [
+        ("entities.zones.verge.valve", "valve_shared")]
+
+
+async def test_a_pass_that_began_while_configure_was_open_keeps_its_valve(draft: Draft, monkeypatch):
+    assert not draft.set_zone_inputs("lawn", {"valve": "switch.valve_9"})
+    rt = draft.entry.runtime_data
+    night = night_mod.NightState(night=dt.date(2026, 12, 10), phase=night_mod.Phase.WATERING, owed_l={"lawn": 100.0},
+                                 watering=night_mod.Watering("lawn", 1, dt.datetime(2026, 12, 10, tzinfo=dt.UTC),
+                                                              5, 25))
+    monkeypatch.setattr(rt, "state", dataclasses.replace(rt.state, night=night))
+    assert refused(draft.problems()) == [("entities.zones.lawn.valve", "valve_running")]
+    draft.settings["zones"] = [z for z in draft.zones if z["key"] != "lawn"]
+    assert [p.code for p in draft.problems()] == ["zone_in_tonight"]
+
+
+@pytest.mark.parametrize(("ours", "reads", "held"), [
+    ({"seen_on": True}, "on", True),                                    # closing late, or stuck
+    ({"seen_on": True, "left_open": True}, "on", True),
+    ({"seen_on": True}, "off", False), ({"seen_on": True}, "unavailable", False),        # a dead one can be replaced
+    ({}, "off", True),                                                  # just asked open: its report is on its way
+    ({"opened": -night_mod.OPEN_TIMEOUT}, "off", False),                # it never opened
+    ({"entity": "switch.old", "seen_on": True}, "on", False),           # the valve it had before
+])
+async def test_a_valve_of_ours_still_open_keeps_its_zone(draft: Draft, monkeypatch, ours, reads, held):
+    """With no pass under way (the night cut, or stopped for a valve that didn't close): our record of the valve goes
+    by its zone, so with another valve, or no zone, its water isn't booked and nothing watches it any more."""
+    rt, now = draft.entry.runtime_data, dt_util.utcnow()
+    o = guard.Ours(1, now + ours.pop("opened", dt.timedelta()), entity=ours.pop("entity", "switch.valve_1"), **ours)
+    monkeypatch.setattr(rt, "state", dataclasses.replace(rt.state, ours={"lawn": o}))
+    draft.hass.states.async_set("switch.valve_1", reads)
+    without = {**draft.settings, "zones": [z for z in draft.zones if z["key"] != "lawn"]}
+    assert not draft.change_inputs({"probes": ["sensor.p"]}, "lawn") and not draft.problems()
+    others = [Draft.of(draft.hass, draft.entry) for _ in range(2)]
+    for got in (draft.change_inputs({"valve": "switch.valve_9"}, "lawn"), others[0].paste(without),
+                others[1].remove_zone("lawn")):
+        assert [p.code for p in got] == (["valve_running"] if held else [])
+    draft.entities["zones"]["lawn"]["valve"] = "switch.valve_9"                # taken before it opened: refused at Save
+    assert [p.code for p in draft.problems()] == (["valve_running"] if held else [])
 
 
 async def test_the_settings_and_the_inputs_are_checked_together(draft: Draft):

@@ -540,6 +540,11 @@ def run_minutes(reported: float | None, elapsed: float) -> float:
     return elapsed if reported is None or abs(reported - elapsed) > LAST_RUN_TRUST_MIN else reported
 
 
+def under_way(state: NightState) -> bool:
+    """A night has begun and isn't over."""
+    return state.night is not None and state.phase not in (Phase.IDLE, Phase.DONE)
+
+
 def needs(state: NightState) -> set[str]:
     """The zones tonight's night still needs: owed water, or a pass of it under way. Not to be removed from
     the settings until the night ends. None once it is done, or with no night."""
@@ -1048,12 +1053,7 @@ def late(state: NightState, run: Run, names: dict[str, str]) -> tuple[NightState
     left = max(had - run.litres, 0.0)
     owed = {**state.owed_l, run.zone: left} if run.zone in state.owed_l else dict(state.owed_l)
     done = {**state.delivered_l, run.zone: state.delivered_l.get(run.zone, 0.0) + run.litres}
-    room = state.limit.get("room_l")
-    over = 0.0 if room is None else max(sum(done.values()) + sum(owed.values()) - room, 0.0)
-    for zone in reversed(state.order):
-        less = min(owed.get(zone, 0.0), over)
-        if less > 0:
-            owed[zone], over = owed[zone] - less, over - less
+    owed = _within(state.limit.get("room_l"), done, owed, state.order)
     left = owed.get(run.zone, 0.0)
     trace = state.trace.add(tstep(
         "late", "info", "a run of ours counts towards the limit, whichever night asked for it (D-66)", at=run.end,
@@ -1065,6 +1065,53 @@ def late(state: NightState, run: Run, names: dict[str, str]) -> tuple[NightState
         "estimated": suffix_estimated(run.estimated), "left": _left(left)})
     passes = state.passes + (Pass(run.zone, run.when, run.minutes, run.litres),)
     return dataclasses.replace(state, owed_l=owed, delivered_l=done, passes=passes, trace=trace), [Log(said)]
+
+
+def _within(room: float | None, done: dict[str, float], owed: dict[str, float], order: tuple[str, ...],
+            running: Watering | None = None) -> dict[str, float]:
+    """What is owed, once what was given and it fit in what there is to share tonight: the last zones in the order
+    get that much less. Never less than what the pass `running` will give: it ends as planned."""
+    floor = {running.zone: running.minutes * running.flow_lpm} if running else {}
+    owed = {k: max(v, floor.get(k, 0.0)) for k, v in owed.items()} | {k: v for k, v in floor.items() if k not in owed}
+    over = 0.0 if room is None else max(sum(done.values()) + sum(owed.values()) - room, 0.0)
+    for zone in reversed(order):
+        less = min(max(owed.get(zone, 0.0) - floor.get(zone, 0.0), 0.0), over)
+        if less > 0:
+            owed[zone], over = owed[zone] - less, over - less
+    return owed
+
+
+def replanned(state: NightState, was: dict[str, Verdict], now_is: dict[str, Verdict], end: dt.datetime,
+              at: dt.datetime, weights: dict[str, float]) -> NightState:
+    """The rest of the night after the settings changed (F-232, D-68). `was` and `now_is`: what the planner decides
+    of the night as it began, by the old settings and by the new. Only a zone it decides otherwise changes: it is
+    owed its new part less what it had tonight. The pass under way ends as planned. A zone new to the settings
+    waits for the next night."""
+    def litres(v: Verdict) -> float:
+        return v.litres if v.owes else 0.0
+    changed = {k: v for k, v in now_is.items() if k in was and litres(v) != litres(was[k])}
+    if not changed and end == state.window_end:
+        return state
+    owed, order = dict(state.owed_l), state.order + tuple(k for k in changed if k not in state.order)
+    split = next((v.night for v in now_is.values() if v.night is not None), None)
+    limit = state.limit if split is None else split.summary() | _parts(split, weights)
+    if changed:
+        had = {k: state.delivered_l.get(k, 0.0) + state.outside_l.get(k, 0.0) for k in changed}
+        owed |= {k: max(litres(v) - had[k], 0.0) for k, v in changed.items()}
+        owed = _within(limit.get("room_l"), state.delivered_l, owed, order, state.watering)
+    said = ", ".join(f"{k} {owed[k]:.0f} L still owed (was {state.owed_l.get(k, 0.0):.0f} L)" for k in changed)
+    trace = state.trace.add(tstep(
+        "settings", "info", "the settings changed: each zone they decide otherwise gets its new part, less what it had "
+        "tonight; the pass under way ends as planned (D-68)", at=at, end=end, owed_l=owed,
+        text=f"the settings changed: until {end:%H:%M}" + (f"; {said}" if said else "")))
+    return dataclasses.replace(
+        state, window_end=end, owed_l=owed, order=order, limit=limit,
+        trace=dataclasses.replace(trace, zones=trace.zones | {k: v.trace for k, v in changed.items()}),
+        verdicts=state.verdicts | {k: str(v.why) for k, v in changed.items()},
+        reasons=state.reasons | {k: v.text for k, v in changed.items()},
+        limits=state.limits | {k: v.limit for k, v in changed.items()},
+        budget_l=state.budget_l | {k: max(v.budget_l - state.delivered_l.get(k, 0.0), 0.0)
+                                   for k, v in changed.items()} if state.force else state.budget_l)
 
 
 def _left(litres: float) -> Message:

@@ -21,6 +21,7 @@ import datetime as dt
 import enum
 from dataclasses import dataclass
 
+from .messages import Message
 from .model import Mode
 
 
@@ -60,6 +61,12 @@ class Force:
         """'Force', 'Force full' or 'Force full, 4 mm', for the trace."""
         base = "Force full" if self.kind is Kind.FULL else "Force"
         return base + (f", {self.amount_mm:g} mm" if self.amount_mm is not None else "")
+
+
+def label(f: Force) -> Message:
+    """'Force', 'Force full' or 'Force full, 4 mm', in any language."""
+    kind = "amount" if f.amount_mm is not None else f.kind.value
+    return Message(f"force.kind.{kind}", {"mm": f"{f.amount_mm:g}" if f.amount_mm is not None else ""})
 
 
 def refused(state, when: When) -> str | None:

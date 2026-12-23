@@ -19,7 +19,8 @@ import math
 import typing
 from dataclasses import dataclass
 
-from . import model
+from . import messages, model
+from .messages import Message, Name
 from .model import Settings, Site
 
 GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probes")
@@ -42,6 +43,7 @@ class Field:
     zone_override: bool = False      # D-50: a zone may override it; its zone row is made from this one
     above_low: bool = False          # the range's low end is excluded (> low)
     choices: tuple[str, ...] = ()
+    advanced: bool = False           # the panel shows it only with its Advanced switch on (F-232)
 
     @property
     def key(self) -> str:
@@ -71,95 +73,95 @@ FLOW_MIN_LPM = 0.01
 
 FIELDS: tuple[Field, ...] = (
     # site (F-222): each empty value is Home Assistant's own
-    _n("site.latitude", "site", -90, 90, "°", nullable=True),
-    _n("site.longitude", "site", -180, 180, "°", nullable=True),
-    _n("site.elevation_m", "site", -500, 9000, "m", nullable=True),
+    _n("site.latitude", "site", -90, 90, "°", nullable=True, advanced=True),
+    _n("site.longitude", "site", -180, 180, "°", nullable=True, advanced=True),
+    _n("site.elevation_m", "site", -500, 9000, "m", nullable=True, advanced=True),
     # tariff
     _n("tariff.fixed", "tariff", 0, model.PRICE_MAX, "", required=True),
     Field("tariff.flat", "tariff", "rows", 0, None, "m³", required=True),
     Field("tariff.blocks", "tariff", "rows", 0, None, "m³", required=True),
-    _n("tariff.whole_block_from", "tariff", 0, None, "m³", nullable=True),
+    _n("tariff.whole_block_from", "tariff", 0, None, "m³", nullable=True, advanced=True),
     # zones: one form per zone
     Field("zones.*.key", "zones", "key", required=True),
     Field("zones.*.name", "zones", "text", required=True),
     _i("zones.*.valve", "zones", 1, 64, required=True),
     _n("zones.*.area_m2", "zones", 0, 100_000, "m²", required=True, above_low=True),
-    _n("zones.*.kc", "zones", 0.1, 2),
+    _n("zones.*.kc", "zones", 0.1, 2, advanced=True),
     _n("zones.*.due_mm", "zones", 1, 100, "mm"),
     _n("zones.*.dose_min_mm", "zones", 0.5, 100, "mm"),
     _n("zones.*.dose_max_mm", "zones", 0.5, 100, "mm"),
-    _n("zones.*.cap_mm", "zones", 1, 300, "mm"),
-    _n("zones.*.surplus_mm", "zones", 0, 50, "mm"),
+    _n("zones.*.cap_mm", "zones", 1, 300, "mm", advanced=True),
+    _n("zones.*.surplus_mm", "zones", 0, 50, "mm", advanced=True),
     _n("zones.*.estimate_lpm", "zones", FLOW_MIN_LPM, 1000, "L/min", nullable=True),
-    _n("zones.*.wet_mark", "zones", 0, 100, "%", nullable=True),
-    _n("zones.*.soaked_pct", "zones", 0, 100, "%", nullable=True),
-    _n("zones.*.dry_pct", "zones", 0, 100, "%", nullable=True),
-    Field("zones.*.balance_negative_dry", "zones", "boolean"),
+    _n("zones.*.wet_mark", "zones", 0, 100, "%", nullable=True, advanced=True),
+    _n("zones.*.soaked_pct", "zones", 0, 100, "%", nullable=True, advanced=True),
+    _n("zones.*.dry_pct", "zones", 0, 100, "%", nullable=True, advanced=True),
+    Field("zones.*.balance_negative_dry", "zones", "boolean", advanced=True),
     _n("zones.*.weight", "zones", 0, 100, above_low=True),
-    _n("zones.*.max_night_l", "zones", 0, 10_000_000, "L", nullable=True, above_low=True),
-    Field("zones.*.watch_extreme", "zones", "boolean"),
+    _n("zones.*.max_night_l", "zones", 0, 10_000_000, "L", nullable=True, above_low=True, advanced=True),
+    Field("zones.*.watch_extreme", "zones", "boolean", advanced=True),
     # budget, and the 'extreme' it relaxes for
     _n("budget.summer", "budget", 0, None, required=True),
     _n("budget.winter", "budget", 0, None, required=True),
     _n("budget.year", "budget", 0, None, required=True),
     Field("budget.et0_normal", "budget", "monthly", 0, 20, "mm/day", required=True),
-    Field("budget.rain_normal", "budget", "monthly", 0, 1000, "mm", nullable=True),
-    _n("budget.margin", "budget", 0, 0.9),
-    Field("budget.summer_months", "budget", "months"),
+    Field("budget.rain_normal", "budget", "monthly", 0, 1000, "mm", nullable=True, advanced=True),
+    _n("budget.margin", "budget", 0, 0.9, advanced=True),
+    Field("budget.summer_months", "budget", "months", advanced=True),
     _i("budget.reading_day", "budget", 1, 28),
-    _n("budget.floor_mm", "budget", 0, 300, "mm"),
-    _n("budget.expected_house_m3", "budget", 0, 1000, "m³"),
+    _n("budget.floor_mm", "budget", 0, 300, "mm", advanced=True),
+    _n("budget.expected_house_m3", "budget", 0, 1000, "m³", advanced=True),
     Field("budget.spread", "budget", "choice", choices=("expected", "calendar", "pacing")),
-    Field("budget.notify_gone", "budget", "boolean"),
-    _n("budget.good_pct", "budget", 1, 100, "%"),
+    Field("budget.notify_gone", "budget", "boolean", advanced=True),
+    _n("budget.good_pct", "budget", 1, 100, "%", advanced=True),
     Field("notices.weekly_day", "budget", "choice", choices=model.WEEKDAYS),
     Field("notices.weekly_at", "budget", "time"),
     Field("notices.summary", "budget", "choice", choices=model.SUMMARIES),
     # the watering night's limits (F-200, F-203, D-58): about the money and the pump, so general only (D-50)
     # mandatory (D-58): empty only until its default is stored once, at setup or on update (runtime)
     _n("night.max_l", "budget", 0, 10_000_000, "L", nullable=True, above_low=True),
-    _n("night.catch_up_factor", "budget", 1, 3),
-    _n("night.catch_up_max_min", "budget", 0, 600, "min"),
-    _n("night.join_pct", "budget", 1, 100, "%"),
-    _n("extreme.mm", "budget", 0, 300, "mm"),
-    _i("extreme.days_in", "budget", 1, 60, "d"),
-    _i("extreme.days_out", "budget", 1, 60, "d"),
+    _n("night.catch_up_factor", "budget", 1, 3, advanced=True),
+    _n("night.catch_up_max_min", "budget", 0, 600, "min", advanced=True),
+    _n("night.join_pct", "budget", 1, 100, "%", advanced=True),
+    _n("extreme.mm", "budget", 0, 300, "mm", advanced=True),
+    _i("extreme.days_in", "budget", 1, 60, "d", advanced=True),
+    _i("extreme.days_out", "budget", 1, 60, "d", advanced=True),
     # the water supply (F-227): unlimited by default; a tank and its count, and where the supply's meter stands
     Field("supply.type", "tank", "choice", choices=("unlimited", "tank")),
     # required with a tank (the model refuses a tank without it), unused without one
     _n("tank.capacity_l", "tank", 0, 1_000_000, "L", nullable=True, above_low=True),
     _n("tank.reserve_l", "tank", 0, 1_000_000, "L"),
     Field("tank.house_on_tank", "tank", "boolean"),
-    _n("tank.house_lph", "tank", 0, 1000, "L/h"),
-    _n("tank.refill_lpm", "tank", 0, 1000, "L/min"),
-    _i("tank.refill_min_minutes", "tank", 1, 120, "min"),
-    _n("tank.pump_max_lpm", "tank", 1, 1000, "L/min"),
-    _n("tank.float_band_l", "tank", 0, 1_000_000, "L", nullable=True),
+    _n("tank.house_lph", "tank", 0, 1000, "L/h", advanced=True),
+    _n("tank.refill_lpm", "tank", 0, 1000, "L/min", advanced=True),
+    _i("tank.refill_min_minutes", "tank", 1, 120, "min", advanced=True),
+    _n("tank.pump_max_lpm", "tank", 1, 1000, "L/min", advanced=True),
+    _n("tank.float_band_l", "tank", 0, 1_000_000, "L", nullable=True, advanced=True),
     _n("tank.fill_lpm", "tank", 0, 1000, "L/min", nullable=True, above_low=True),
     Field("supply_meter", "tank", "choice", nullable=True, choices=("mains", "pump")),
-    _n("meter_factor", "tank", 1.1, 3),
+    _n("meter_factor", "tank", 1.1, 3, advanced=True),
     # waits
     _n("waits.wind_mean_kmh", "waits", 0, 200, "km/h"),
     _n("waits.gust_kmh", "waits", 0, 200, "km/h"),
     _i("waits.rest_nights", "waits", 0, 14, "nights", zone_override=True),
-    _n("waits.pause_hold_min", "waits", 0, 240, "min"),
+    _n("waits.pause_hold_min", "waits", 0, 240, "min", advanced=True),
     _n("waits.forecast_skip_mm", "waits", 0, 100, "mm"),
-    _i("waits.forecast_max_holds", "waits", 0, 10),
-    _n("waits.rain_min_mmh", "waits", 0, 50, "mm/h"),
-    _n("waits.run_min", "waits", 0, 60, "min"),
+    _i("waits.forecast_max_holds", "waits", 0, 10, advanced=True),
+    _n("waits.rain_min_mmh", "waits", 0, 50, "mm/h", advanced=True),
+    _n("waits.run_min", "waits", 0, 60, "min", advanced=True),
     _n("waits.soak_min", "waits", 0, 120, "min"),
-    _n("waits.soak_factor", "waits", 0, 10),
+    _n("waits.soak_factor", "waits", 0, 10, advanced=True),
     _n("waits.block_max_min", "waits", 1, model.BLOCK_MAX_MOST_MIN, "min", nullable=True),
-    _n("waits.zone_gap_s", "waits", 0, model.ZONE_GAP_MOST_S, "s"),
+    _n("waits.zone_gap_s", "waits", 0, model.ZONE_GAP_MOST_S, "s", advanced=True),
     # window (F-220): each edge a clock time or a sun event, an offset, and a clock limit
     Field("window.start.at", "window", "time", nullable=True),
     Field("window.start.sun", "window", "choice", nullable=True, choices=model.SUN_EVENTS),
     _n("window.start.offset_min", "window", -model.EDGE_OFFSET_MOST_MIN, model.EDGE_OFFSET_MOST_MIN, "min"),
-    Field("window.start.earliest", "window", "time", nullable=True),
+    Field("window.start.earliest", "window", "time", nullable=True, advanced=True),
     Field("window.end.at", "window", "time", nullable=True),
     Field("window.end.sun", "window", "choice", nullable=True, choices=model.SUN_EVENTS),
     _n("window.end.offset_min", "window", -model.EDGE_OFFSET_MOST_MIN, model.EDGE_OFFSET_MOST_MIN, "min"),
-    Field("window.end.latest", "window", "time", nullable=True),
+    Field("window.end.latest", "window", "time", nullable=True, advanced=True),
     # soil probes (F-221, D-41): one trust; a zone may override it (D-50)
     _n("probes.trust", "probes", 0, 100, "%", zone_override=True),
 )
@@ -178,7 +180,7 @@ def _with_overrides(rows: tuple[Field, ...]) -> tuple[Field, ...]:
     """Each row a zone may override (D-50) gets a zone row of the same name, kind and range, empty by
     default (empty: the general value), placed after the zone's own settings."""
     derived = [Field(f"zones.*.{f.name}", "zones", f.kind, f.low, f.high, f.unit, nullable=True,
-                     above_low=f.above_low, choices=f.choices) for f in rows if f.zone_override]
+                     above_low=f.above_low, choices=f.choices, advanced=True) for f in rows if f.zone_override]
     last = max(i for i, f in enumerate(rows) if f.per_zone)
     return (*rows[:last + 1], *derived, *rows[last + 1:])
 
@@ -267,6 +269,23 @@ class Problem:
     detail: str
 
 
+def reason(p: Problem) -> Message | Name:
+    """Why it is refused, in any language (messages `problem.<code>`), a number's range from its row; a reason
+    only the forms give is their own translation."""
+    try:
+        f = field(p.path)
+    except ValueError:
+        f = None
+    if p.code == "out_of_range" and f is not None:
+        return Message("problem.out_of_range", {"low": "−∞" if f.low is None else f"{f.low:g}",
+                                                "high": "∞" if f.high is None else f"{f.high:g}",
+                                                "unit": f" {f.unit}" if f.unit else ""})
+    if p.code == "bad_value" and f is not None and f.choices:
+        return Message("problem.bad_choice", {"choices": ", ".join(f.choices)})
+    key = f"problem.{p.code}"
+    return Message(key) if key in messages.EN else Name(f"options.error.{p.code}")
+
+
 def parse(f: Field, raw):
     """A value as typed or stored, to its plain stored form; ValueError with the reason when it can't be.
     None (empty) is returned as None: what empty means is `apply`'s business."""
@@ -277,10 +296,7 @@ def parse(f: Field, raw):
     if f.kind == "number":
         return _number(raw)
     if f.kind == "integer":
-        v = _number(raw)
-        if v != int(v):
-            raise ValueError("a whole number")
-        return int(v)
+        return _whole(raw)
     if f.kind == "boolean":
         if isinstance(raw, bool):
             return raw
@@ -292,7 +308,7 @@ def parse(f: Field, raw):
     if f.kind == "time":
         return _time(raw).isoformat()
     if f.kind == "months":
-        return sorted({int(_number(m)) for m in (raw if isinstance(raw, (list, tuple, set, frozenset))
+        return sorted({_whole(m) for m in (raw if isinstance(raw, (list, tuple, set, frozenset))
                                                   else str(raw).replace(",", " ").split())})
     if f.kind == "monthly":
         items = raw if isinstance(raw, (list, tuple)) else str(raw).replace(",", " ").split()
@@ -331,12 +347,21 @@ def _number(raw) -> float:
     return v
 
 
+def _whole(raw) -> int:
+    v = _number(raw)
+    if not v.is_integer():                      # infinity isn't either
+        raise ValueError("a whole number")
+    return int(v)
+
+
 def _rows(raw) -> list[list]:
     """Rows as stored ([[upper, value], ...]) or typed, one per line: `upper value` (upper may be inf)."""
     if isinstance(raw, str):
         lines = [ln.replace(",", " ").replace(":", " ").split() for ln in raw.splitlines() if ln.strip()]
+    elif isinstance(raw, (list, tuple)) and all(isinstance(r, (list, tuple)) for r in raw):
+        lines = raw
     else:
-        lines = [list(r) for r in raw]
+        raise ValueError("rows of two numbers")
     out = []
     for r in lines:
         if len(r) != 2:
