@@ -48,6 +48,11 @@ class Warn:
     stays: bool = False                         # can't be dismissed: it is how the install stands, not an event
 
     @property
+    def settings(self) -> str | None:
+        """The settings' page it is put right on (panel_settings.py), for the panel's button."""
+        return "tank" if self.kind.startswith("tank_") else None
+
+    @property
     def key(self) -> str:
         return "_".join(p for p in (self.kind, self.zone, self.night.isoformat() if self.night else "") if p)
 

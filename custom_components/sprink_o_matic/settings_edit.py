@@ -435,7 +435,7 @@ class Draft:
         return [self._valve_open(zone, f"entities.zones.{zone}.valve")]
 
     def _valve_open(self, zone: str, path: str) -> F.Problem:
-        return F.Problem(path, "valve_running", f"{self._name(zone)} is being watered, or its valve hasn't closed yet: "
+        return F.Problem(path, "valve_running", f"{self.name(zone)} is being watered, or its valve hasn't closed yet: "
                                                 "change the valve, or remove the zone, once it has closed")
 
     def _shared_valve(self, zone: str, inputs: dict[str, Any]) -> list[F.Problem]:
@@ -449,12 +449,13 @@ class Draft:
         other = next((z["key"] for z in self.zones if z["key"] != zone and valve
                       and self.inputs(z["key"]).get("valve") == valve and not (had(zone) and had(z["key"]))), None)
         return [F.Problem(f"entities.zones.{zone}.valve", "valve_shared",
-                          f"{self._name(zone)} has the same valve as {self._name(other)}")] if other else []
+                          f"{self.name(zone)} has the same valve as {self.name(other)}")] if other else []
 
     def _valve_problems(self, zone: str, inputs: dict[str, Any]) -> list[F.Problem]:
         return self._running_valve(zone, inputs) or self._shared_valve(zone, inputs)
 
-    def _name(self, zone: str) -> str:
+    def name(self, zone: str) -> str:
+        """A zone as shown: its key only while it has no name."""
         return next((str(z.get("name") or zone) for z in self.zones if z["key"] == zone), zone)
 
     def drop_stray_inputs(self) -> None:

@@ -517,12 +517,13 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 9,
+ "version": 10,
  "warnings": [
   {
    "error": false,
    "key": "extreme_suggest_lawn",
    "says": "Lawn has been at or past the extreme mark (15 mm) since 2026-01-10: Force full, or a higher weight for it, may help.",
+   "settings": null,
    "stays": false
   }
  ],

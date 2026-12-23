@@ -186,7 +186,7 @@
           "meter_factor": "How far a meter may be from the estimate"
         },
         "data_description": {
-          "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both under inputs) or the fixed fill rate; at least one of the three.",
+          "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both are inputs) or the fixed fill rate; at least one of the three.",
           "tank_capacity_l": "Optional; required with a tank as the water supply: its size. Not used with an unlimited supply.",
           "tank_reserve_l": "Optional; empty: the default. Never used for watering.",
           "tank_house_on_tank": "Optional; empty: the default. On when the house draws from the tank too.",
@@ -556,7 +556,7 @@
           "meter_factor": "How far a meter may be from the estimate"
         },
         "data_description": {
-          "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both under inputs) or the fixed fill rate; at least one of the three.",
+          "supply_type": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both are inputs) or the fixed fill rate; at least one of the three.",
           "tank_capacity_l": "Optional; required with a tank as the water supply: its size. Not used with an unlimited supply.",
           "tank_reserve_l": "Optional; empty: the default. Never used for watering.",
           "tank_house_on_tank": "Optional; empty: the default. On when the house draws from the tank too.",
@@ -874,11 +874,6 @@
       "yolo": {
         "name": "YOLO on"
       }
-    },
-    "number": {
-      "probe_trust": {
-        "name": "Probe trust"
-      }
     }
   },
   "issues": {
@@ -980,19 +975,19 @@
     },
     "tank_ignored": {
       "title": "Sprink-O-Matic: the tank's level sensor is ignored",
-      "description": "The tank's level sensor is ignored since {since}: Tank full was pressed while it read {read} L. The fill rate counts the tank: if it isn't really filling, the pump can run dry. Remove the sensor in Configure → Inputs, or fix it and save Configure → Tank and meters to use it again. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
+      "description": "The tank's level sensor is ignored since {since}: Tank full was pressed while it read {read} L. The fill rate counts the tank: if it isn't really filling, the pump can run dry. In the panel's Settings → Tank and meters, remove the level sensor, or fix it and save to use it again. In Configure, it is removed in Inputs and saved in Tank and meters. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
     },
     "tank_ignored_flow": {
       "title": "Sprink-O-Matic: the tank's level sensor is ignored",
-      "description": "The tank's level sensor is ignored since {since}: Tank full was pressed while it read {read} L. While it works, the fill flow sensor counts the tank: if that is wrong too, the pump can run dry. Remove the level sensor in Configure → Inputs, or fix it and save Configure → Tank and meters to use it again. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
+      "description": "The tank's level sensor is ignored since {since}: Tank full was pressed while it read {read} L. While it works, the fill flow sensor counts the tank: if that is wrong too, the pump can run dry. In the panel's Settings → Tank and meters, remove the level sensor, or fix it and save to use it again. In Configure, it is removed in Inputs and saved in Tank and meters. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
     },
     "tank_ignored_held": {
       "title": "Sprink-O-Matic: the tank's level sensor is ignored",
-      "description": "The tank's level sensor is ignored since {since}: Tank full was pressed while it read {read} L. No fill rate is set, so the count only falls: nothing refills it but the Tank full button. Remove the sensor in Configure → Inputs, or fix it and save Configure → Tank and meters to use it again. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
+      "description": "The tank's level sensor is ignored since {since}: Tank full was pressed while it read {read} L. No fill rate is set, so the count only falls: nothing refills it but the Tank full button. In the panel's Settings → Tank and meters, remove the level sensor, or fix it and save to use it again. In Configure, it is removed in Inputs and saved in Tank and meters. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
     },
     "tank_ignored_again": {
       "title": "Sprink-O-Matic: the tank's ignored sensor seems to work again",
-      "description": "The tank's level sensor is ignored since {since}, when Tank full was pressed while it read {read} L. It seems to work again. Save Configure → Tank and meters to put it back in use; until then the tank is counted without it. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
+      "description": "The tank's level sensor is ignored since {since}, when Tank full was pressed while it read {read} L. It seems to work again. To put it back in use, save the page Tank and meters, in the panel's Settings or in Configure; until then the tank is counted without it. This can't be dismissed: it stays until the tank's settings are saved, or the sensor is removed."
     },
     "refill_small": {
       "title": "Sprink-O-Matic: the tank may not be filling",

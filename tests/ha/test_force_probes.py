@@ -10,7 +10,7 @@ from custom_components.sprink_o_matic.core import force as force_mod
 
 from .harness import World
 from .test_force import DAY, SENSOR, figures, force, forced_night
-from .test_probes import BATTERY, PROBE, TRUST, probe_device, with_probe
+from .test_probes import BATTERY, PROBE, probe_device, with_probe
 
 NOW = "force_full_now"
 
@@ -103,7 +103,9 @@ async def test_the_sensors_rest_while_nothing_moves(hass: HomeAssistant, world: 
 
 async def test_the_sensors_follow_the_trust_at_once(hass: HomeAssistant, world: World, options):
     before = await _installed(hass, world, options)
-    await hass.services.async_call("number", "set_value", {"entity_id": TRUST, "value": 0}, blocking=True)
+    settings = {**world.entry.options["settings"], "probes": {"trust": 0}}
+    hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "settings": settings})
+    await hass.config_entries.async_reload(world.entry.entry_id)                           # as a save does
     await hass.async_block_till_done()
     assert litres(hass) > before + 300             # the balance alone: 30 dry days
 

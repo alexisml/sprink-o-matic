@@ -91,6 +91,9 @@ def page_of(draft: Draft, page: str, zone: str | None = None) -> dict:
 
 def _says(draft: Draft, page: str) -> list[Message]:
     """What a page says of its values as a whole."""
+    if page == "site":
+        used = F.resolve(draft.settings, home_site(draft.hass))["site"]
+        return [Message("settings.site", {k: f"{used[k]:g}" for k in ("latitude", "longitude", "elevation_m")})]
     return window_says(draft.hass, draft.settings) if page == "window" else []
 
 
@@ -263,8 +266,9 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     if action == "set":
         got = edit(draft, page, zone, msg["values"])
     else:
-        problems = draft.remove_zone(zone) if action == "remove" else draft.move_up(zone) or []
-        got = Edit(draft, page, zone, problems, [] if problems else draft.asks())
+        gone = [Message("settings.ask.remove", {"zone": draft.name(zone)})] if action == "remove" else []
+        problems = draft.remove_zone(zone) if gone else draft.move_up(zone) or []
+        got = Edit(draft, page, zone, problems, [] if problems else gone + draft.asks())
     if got.problems:
         send("refused", got)
     elif got.confirm != msg.get("confirm") and got.asks:

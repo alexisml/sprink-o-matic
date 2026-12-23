@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {DESKTOP, LANGUAGES, PHONE, SCENES, open, scene, text, words} from "./harness";
+import {DESKTOP, LANGUAGES, PANEL, PHONE, SCENES, fixture, open, scene, text, words} from "./harness";
 
 // Every recorded scene, in both languages, at phone and desktop widths: it draws, says what the view says,
 // and leaves no key or placeholder unfilled.
@@ -90,7 +90,7 @@ test("force: one button, the four choices, then the chosen one's page with the p
   await page.getByRole("button", {name: new RegExp(full.label)}).click();
   for (const z of full.figures.zones) expect(await text(page)).toContain(z.name);
   const go = page.getByRole("button", {name: full.press.label, exact: true});
-  await page.getByRole("spinbutton").fill("6");
+  await page.locator("input.number").fill("6");
   await expect(go).toBeDisabled();                        // no figures for 6 mm yet: nothing to press
   await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures"))
     .toEqual([{type: "sprink_o_matic/force_figures", when: "tonight", amount_mm: 6, language: "en"}]);
@@ -184,9 +184,9 @@ test("an amount the choice doesn't take leaves nothing to press; emptying it giv
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
   await page.getByRole("button", {name: new RegExp(full.label)}).click();
   const go = page.getByRole("button", {name: full.press.label, exact: true});
-  await page.getByRole("spinbutton").fill(String(full.amount.max + 1));
+  await page.locator("input.number").fill(String(full.amount.max + 1));
   await expect(go).toBeDisabled();
-  await page.getByRole("spinbutton").fill("");
+  await page.locator("input.number").fill("");
   await expect(go).toBeEnabled();
   expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")).toEqual([]);
 });
@@ -198,7 +198,7 @@ test("figures that come back after leaving the page are dropped", async ({page})
   const {calls} = await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
   await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.getByRole("spinbutton").fill("6");
+  await page.locator("input.number").fill("6");
   await page.getByRole("button", {name: words("en")["page.back"]}).click();   // before the 600 ms are up
   await page.getByRole("button", {name: new RegExp(other.label)}).click();
   await page.waitForTimeout(900);
@@ -302,7 +302,7 @@ test("text the amount field can't read leaves nothing to press", async ({page}) 
   await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
   await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.getByRole("spinbutton").pressSequentially("6e");
+  await page.locator("input.number").pressSequentially("6e");
   await expect(page.getByRole("button", {name: full.press.label, exact: true})).toBeDisabled();
 });
 
@@ -312,9 +312,9 @@ test("a reconnect keeps the amount being typed", async ({page}) => {
   await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
   await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.getByRole("spinbutton").fill("6");
+  await page.locator("input.number").fill("6");
   await page.evaluate(() => (window as any).fire("ready"));
-  await expect(page.getByRole("spinbutton")).toHaveValue("6");
+  await expect(page.locator("input.number")).toHaveValue("6");
 });
 
 test("an amount off the page's step leaves nothing to press and asks for nothing", async ({page}) => {
@@ -323,7 +323,7 @@ test("an amount off the page's step leaves nothing to press and asks for nothing
   const {asked} = await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
   await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.getByRole("spinbutton").fill(String(full.amount.step * 3 + full.amount.step / 3));
+  await page.locator("input.number").fill(String(full.amount.step * 3 + full.amount.step / 3));
   await expect(page.getByRole("button", {name: full.press.label, exact: true})).toBeDisabled();
   await page.waitForTimeout(800);
   expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")).toEqual([]);
@@ -449,6 +449,24 @@ test("a warning that stays has no Dismiss (F-071)", async ({page}) => {
   await open(page, "en", view);
   await expect(page.locator(".warnings .warning")).toHaveText("The sensor is ignored.");
   await expect(page.locator(".warnings button")).toHaveCount(0);
+});
+
+test("a warning about the tank opens its settings, for an administrator", async ({page}) => {
+  const view = scene("en", "short_night"), w = words("en");
+  view.warnings = [{key: "tank_ignored", says: "The sensor is ignored.", error: false, stays: true, settings: "tank"},
+                   {key: "refill", says: "Another.", error: false, stays: false, settings: null}];
+  await open(page, "en", {...view, admin: false});
+  await expect(page.locator(".warnings button")).toHaveCount(0);
+  await open(page, "en", view);
+  await expect(page.locator(".warnings button")).toHaveText([w["page.tank_settings"], w["page.dismiss"]]);
+  await page.setViewportSize(PHONE);
+  view.warnings[0].stays = false;                           // both buttons on one, on a phone: its text has room
+  await open(page, "es", view);
+  expect((await page.locator(".warnings .warning p").first().boundingBox())!.width).toBeGreaterThan(180);
+  await open(page, "en", view);
+  await page.getByRole("button", {name: w["page.tank_settings"], exact: true}).click();
+  await expect.poll(() => page.evaluate(() => location.pathname)).toBe(`${PANEL}/settings/tank`);
+  await expect(page.locator("h2.page")).toHaveText(fixture("settings.en").tank.page.title);
 });
 
 test("a user sees the warnings without Dismiss, and no dismissed list", async ({page}) => {

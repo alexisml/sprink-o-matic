@@ -1,7 +1,7 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 9). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 9;
+export const PANEL_VERSION = 10;
 
 export interface Call {
   domain: string;
@@ -16,6 +16,13 @@ export interface Action {
   asks: "nothing" | "question" | "page";
   confirm: string | null;
   refused: string | null;
+}
+
+/** What a dialog asks: its name, its sentences and the button that says yes. */
+export interface Question {
+  label: string;
+  says: string[];
+  yes: string;
 }
 
 export interface Choice {
@@ -193,6 +200,8 @@ export interface Warning {
   error: boolean;
   /** It can't be dismissed: how the install stands, not an event (F-071). */
   stays: boolean;
+  /** The settings page it is put right on, when there is one. */
+  settings?: string | null;
 }
 
 /** An entry of the dismissed list (D-62): administrators only. */
@@ -234,8 +243,17 @@ export interface Host extends HTMLElement {
   navigate(path: string, options?: {replace?: boolean}): Promise<unknown>;
 }
 
+export interface EntityState {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, unknown>;
+}
+
 export interface Hass {
   language: string;
+  states: Record<string, EntityState>;
+  services?: Record<string, Record<string, unknown>>;         // the actions, by domain and name
+  formatEntityState(state: EntityState): string;
   locale?: {language: string};
   connection: {
     subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>):

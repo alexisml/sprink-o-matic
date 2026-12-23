@@ -158,6 +158,7 @@ class World:
         await self.hass.async_block_till_done()
         for service in ("turn_on", "turn_off"):          # the controller's switches (after the platform loads)
             self.hass.services.async_register("switch", service, self._switch_call)
+        self.hass.services.async_register("number", "set_value", callback(lambda call: None))     # and its run times
         if tank_full:
             await self.press("button.sprink_o_matic_tank_full")
         await self.select("select.sprink_o_matic_mode", mode)

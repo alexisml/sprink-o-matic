@@ -186,7 +186,7 @@
           "meter_factor": "Cuánto puede alejarse un medidor de la estimación"
         },
         "data_description": {
-          "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
+          "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos son entradas) o el caudal de llenado fijo; al menos uno de los tres.",
           "tank_capacity_l": "Opcional; obligatorio con un tanque como suministro: su tamaño. No se usa con un suministro ilimitado.",
           "tank_reserve_l": "Opcional; vacío: el valor por defecto. Nunca se usa para regar.",
           "tank_house_on_tank": "Opcional; vacío: el valor por defecto. Encendido si la casa también toma del tanque.",
@@ -556,7 +556,7 @@
           "meter_factor": "Cuánto puede alejarse un medidor de la estimación"
         },
         "data_description": {
-          "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos en las entradas) o el caudal de llenado fijo; al menos uno de los tres.",
+          "supply_type": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos son entradas) o el caudal de llenado fijo; al menos uno de los tres.",
           "tank_capacity_l": "Opcional; obligatorio con un tanque como suministro: su tamaño. No se usa con un suministro ilimitado.",
           "tank_reserve_l": "Opcional; vacío: el valor por defecto. Nunca se usa para regar.",
           "tank_house_on_tank": "Opcional; vacío: el valor por defecto. Encendido si la casa también toma del tanque.",
@@ -874,11 +874,6 @@
       "yolo": {
         "name": "YOLO activado"
       }
-    },
-    "number": {
-      "probe_trust": {
-        "name": "Confianza en las sondas"
-      }
     }
   },
   "issues": {
@@ -980,19 +975,19 @@
     },
     "tank_ignored": {
       "title": "Sprink-O-Matic: se ignora el sensor de nivel del tanque",
-      "description": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. El tanque lo cuenta su caudal de llenado: si no se está llenando de verdad, la bomba puede funcionar en seco. Quita el sensor en Configurar → Entradas, o arréglalo y guarda Configurar → Tanque y medidores para volver a usarlo. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
+      "description": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. El tanque lo cuenta su caudal de llenado: si no se está llenando de verdad, la bomba puede funcionar en seco. En Configuración → Tanque y medidores del panel, quita el sensor de nivel, o arréglalo y guarda para volver a usarlo. En Configurar, el sensor se quita en Entradas y se guarda en Tanque y medidores. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
     },
     "tank_ignored_flow": {
       "title": "Sprink-O-Matic: se ignora el sensor de nivel del tanque",
-      "description": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. Mientras funcione, el tanque lo cuenta su sensor de caudal de llenado: si también está mal, la bomba puede funcionar en seco. Quita el sensor de nivel en Configurar → Entradas, o arréglalo y guarda Configurar → Tanque y medidores para volver a usarlo. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
+      "description": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. Mientras funcione, el tanque lo cuenta su sensor de caudal de llenado: si también está mal, la bomba puede funcionar en seco. En Configuración → Tanque y medidores del panel, quita el sensor de nivel, o arréglalo y guarda para volver a usarlo. En Configurar, el sensor se quita en Entradas y se guarda en Tanque y medidores. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
     },
     "tank_ignored_held": {
       "title": "Sprink-O-Matic: se ignora el sensor de nivel del tanque",
-      "description": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. No hay caudal de llenado, así que la cuenta solo baja: nada la recarga salvo el botón Tanque lleno. Quita el sensor en Configurar → Entradas, o arréglalo y guarda Configurar → Tanque y medidores para volver a usarlo. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
+      "description": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. No hay caudal de llenado, así que la cuenta solo baja: nada la recarga salvo el botón Tanque lleno. En Configuración → Tanque y medidores del panel, quita el sensor de nivel, o arréglalo y guarda para volver a usarlo. En Configurar, el sensor se quita en Entradas y se guarda en Tanque y medidores. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
     },
     "tank_ignored_again": {
       "title": "Sprink-O-Matic: el sensor ignorado del tanque parece funcionar otra vez",
-      "description": "El sensor de nivel del tanque se ignora desde {since}, cuando se presionó Tanque lleno mientras leía {read} L. Parece que funciona otra vez. Guarda Configurar → Tanque y medidores para volver a usarlo; hasta entonces el tanque se cuenta sin él. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
+      "description": "El sensor de nivel del tanque se ignora desde {since}, cuando se presionó Tanque lleno mientras leía {read} L. Parece que funciona otra vez. Para volver a usarlo, guarda la página Tanque y medidores, en la Configuración del panel o en Configurar; hasta entonces el tanque se cuenta sin él. No se puede descartar: queda hasta que se guarde la configuración del tanque, o se quite el sensor."
     },
     "refill_small": {
       "title": "Sprink-O-Matic: puede que el tanque no se esté llenando",

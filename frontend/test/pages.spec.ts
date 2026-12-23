@@ -13,7 +13,7 @@ const planned = scene("en", "planned");
 const dismissing = {...planned, dismissed: scene("en", "planned").dismissed?.length ? planned.dismissed
   : [{key: "x", says: "A warning", at: "1 Dec", holds: true}]};
 const PAGES = [["last_night", "last_night"], ["money", "money"], ["tank", "tank"], ["dismissed", "dismissed"],
-               ["debug", "debug"], ["force", "force_open"]] as const;
+               ["settings", "settings"], ["debug", "debug"], ["force", "force_open"]] as const;
 
 /** Opened from a dashboard, as from the sidebar. */
 const fromDashboard = (page: Page, view: any = dismissing) => open(page, "en", view, {after: DASHBOARD});

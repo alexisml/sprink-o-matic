@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-PLATFORMS = ["select", "switch", "button", "sensor", "binary_sensor", "number"]
+PLATFORMS = ["select", "switch", "button", "sensor", "binary_sensor"]
 
 try:                                     # set up from the UI only; the core's tests run without Home Assistant
     from homeassistant.helpers import config_validation as _cv
@@ -39,12 +39,16 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    from homeassistant.helpers import entity_registry as er
     from homeassistant.loader import async_get_integration
 
     from . import simulate
     from .const import DOMAIN
     from .runtime import Runtime
 
+    entities = er.async_get(hass)
+    if old := entities.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_probe_trust"):
+        entities.async_remove(old)                 # up to 2026.12.4; the trust is set in the settings (D-69)
     await simulate.async_load(hass, entry.entry_id)
     integration = await async_get_integration(hass, DOMAIN)
     from . import panel
@@ -68,9 +72,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     simulate.simulations(hass).stop(entry.entry_id)        # a running simulation ends at its next day
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
-        from . import panel
+        if entry.disabled_by is not None:                  # a reload keeps the page (panel.async_register)
+            from . import panel
 
-        panel.async_unregister(hass)
+            panel.async_unregister(hass)
         rt = entry.runtime_data
         await rt.async_stop()
         if entry.disabled_by is not None and not hass.is_stopping and rt.state.ours:    # disabled (L2)
@@ -85,10 +90,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     is switched off (L2), from the state it saved when it unloaded."""
     from homeassistant.helpers.storage import Store
 
-    from . import actuator, simulate
+    from . import actuator, panel, simulate
     from .const import DOMAIN
     from .runtime import STORE_VERSION
 
+    panel.async_unregister(hass)
     await simulate.async_remove(hass, entry.entry_id)
     from homeassistant.helpers import issue_registry as ir
     for d, issue_id in list(ir.async_get(hass).issues):     # any of its repairs left behind

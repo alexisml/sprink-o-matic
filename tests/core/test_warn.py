@@ -3,6 +3,8 @@ import dataclasses
 import datetime as dt
 
 from sprink_o_matic.core import uneven, warn
+from sprink_o_matic.core.fields import GROUPS
+from sprink_o_matic.core.messages import EN
 from sprink_o_matic.core.model import Notices
 
 NOW = dt.datetime(2027, 1, 20, 12, 0, tzinfo=dt.UTC)
@@ -26,6 +28,13 @@ def test_a_dismissed_warning_stays_dismissed_and_its_entry_keeps_the_latest():
 def test_another_zone_or_kind_is_another_warning():
     d = warn.dismiss({}, W(), NOW)
     assert [w.key for w in warn.sort([W(zone="verge")], d, NOW).active] == ["extreme_suggest_verge"]
+
+
+def test_each_warning_about_the_tanks_sensors_names_the_page_it_is_put_right_on():
+    kinds = {k.removeprefix("panel.warn.") for k in EN if k.startswith("panel.warn.")}
+    about = {k for k in kinds if warn.Warn(k).settings == "tank"}
+    assert about == {*warn.TANK_SENSOR, "tank_ignored", "tank_ignored_flow", "tank_ignored_held", "tank_ignored_again"}
+    assert {warn.Warn(k).settings for k in kinds - about} == {None} and "tank" in GROUPS
 
 
 def test_the_night_that_reached_the_maximum_is_one_per_night_and_the_list_keeps_the_last_five():

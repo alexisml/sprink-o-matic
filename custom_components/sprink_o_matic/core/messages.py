@@ -12,6 +12,10 @@ import string
 from dataclasses import dataclass, field
 from typing import Any
 
+# how a level sensor ignored is put right (F-071)
+_TANK_AGAIN = ("In the panel's Settings → Tank and meters, remove the level sensor, or fix it and save to use it "
+               "again. In Configure, it is removed in Inputs and saved in Tank and meters.")
+
 EN: dict[str, str] = {
     # verdicts at the window's start: "{zone}: {why}"
     "verdict": "{zone}: {why}",
@@ -148,8 +152,8 @@ EN: dict[str, str] = {
         "fill rate is set, so the count only falls: nothing refills it but the Tank full button."),
     "alert.tank_ignored_again": ("The tank's level sensor is ignored since {since}, when Tank full was pressed "
         "while it read {read} L."
-        " It seems to work again. Save Configure → Tank and meters to put it back in use; until then the tank"
-        " is counted without it."),
+        " It seems to work again. To put it back in use, save the page Tank and meters, in the panel's Settings or "
+        "in Configure; until then the tank is counted without it."),
     "alert.valve_left_open": ("{zones}: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it "
                               "off. Check it now: only the controller's own timer can close it."),
     "alert.night_unreachable": ("Tonight's watering stopped: {inputs} couldn't be read for 15 minutes, or dropped "
@@ -288,6 +292,8 @@ EN: dict[str, str] = {
     "sim.note.ledger_mixed": "In this period the integration watered on some days and ran a dry run on others.",
     # editing the settings (F-226, F-232): what the window's form and page say, what a save asks first
     "settings.inputs": "Weather and controller",
+    "settings.site": "In use: {latitude}, {longitude}, {elevation_m} m. What is left empty here is Home Assistant's "
+                     "own location, where sunrise always comes from.",
     "settings.window.enough": "Over the coming year it has time to water every night.",
     "settings.window.short": ("Over the coming year it is empty on {empty} nights and shorter than a minimum pass on "
                               "{short} nights."),
@@ -306,6 +312,8 @@ EN: dict[str, str] = {
                              "night: this one is already decided.",
     "settings.preview.inputs": "The plan can't be worked out with an entity just changed: it shows after saving.",
     "settings.ask.force": "{force} is set for the night of {night}. Saving cancels it.",
+    "settings.ask.remove": "Remove {zone}? Its settings and entities go, and what is known of its dryness. Its past "
+                           "runs stay in the books.",
     "settings.ask.site_far": "The site is {km} km from Home Assistant's location, where sunrise comes from.",
     # the panel (F-232): what its buttons say and ask, and short states
     "panel.off": "Off: no night runs. This is what tonight would be.",
@@ -391,6 +399,39 @@ EN: dict[str, str] = {
     "panel.page.cancel": "Cancel",
     "panel.page.confirm": "Yes",
     "panel.page.close": "Close",
+    "panel.page.settings": "Settings",
+    "panel.page.settings_rest": "These are in Configure too, with the editor for all of them as YAML: Settings, "
+                               "Devices & services, Sprink-O-Matic.",
+    "panel.page.settings_all_advanced": "All of this page is advanced: the switch above shows it.",
+    "panel.page.settings_zone_add": "Add a zone",
+    "panel.page.settings_zone_up": "Move up",
+    "panel.page.settings_zone_remove": "Remove",
+    "panel.page.settings_clear": "Clear: {label}",
+    "panel.page.settings_row_upto": "Up to ({unit})",
+    "panel.page.settings_row_price": "Price",
+    "panel.page.settings_row_add": "Add a row",
+    "panel.page.settings_row_remove": "Remove row {row}",
+    "panel.page.settings_unsaved": "not saved",
+    "panel.page.settings_advanced": "Advanced",
+    "panel.page.settings_hidden": "{count} advanced settings changed",
+    "panel.page.settings_hidden_one": "1 advanced setting changed",
+    "panel.page.settings_entities": "Entities",
+    "panel.page.settings_now": "Now: {value}",
+    "panel.page.settings_help": "Help: {label}",
+    "panel.page.settings_default": "Default: {value}",
+    "panel.page.settings_on": "on",
+    "panel.page.settings_off": "off",
+    "panel.page.settings_discard": "Discard",
+    "panel.page.settings_preview": "See tonight's plan",
+    "panel.page.settings_save": "Save",
+    "panel.page.settings_anyway": "Save anyway",
+    "panel.page.settings_saved": "Saved.",
+    "panel.page.settings_refused": "Not saved: see what is marked.",
+    "panel.page.settings_unplanned": "No plan with these values: see what is marked.",
+    "panel.page.settings_stale": "This page was changed elsewhere meanwhile. It shows the new values. What you typed "
+                                 "is kept but not saved: check it, then save.",
+    "panel.page.settings_plan_now": "Tonight as it is",
+    "panel.page.settings_plan_changed": "With your changes",
     "panel.page.debug": "Debug",
     "panel.page.debug_hint": "Why it decided what it decided",
     "panel.page.debug_tonight": "Tonight",
@@ -506,20 +547,19 @@ EN: dict[str, str] = {
         "the fill rate."),
     "panel.warn.tank_ignored": ("The tank's level sensor is ignored since {since}: Tank full was pressed while "
         "it read {read} L. The "
-        "fill rate counts the tank: if it isn't really filling, the pump can run dry. Remove the sensor in "
-        "Configure → Inputs, or fix it and save Configure → Tank and meters to use it again."),
+        "fill rate counts the tank: if it isn't really filling, the pump can run dry. " + _TANK_AGAIN),
     "panel.warn.tank_ignored_flow": ("The tank's level sensor is ignored since {since}: Tank full was pressed "
         "while it read {read} L. While "
-        "it works, the fill flow sensor counts the tank: if that is wrong too, the pump can run dry. Remove the "
-        "level sensor in Configure → Inputs, or fix it and save Configure → Tank and meters to use it again."),
+        "it works, the fill flow sensor counts the tank: if that is wrong too, the pump can run dry. "
+        + _TANK_AGAIN),
     "panel.warn.tank_ignored_held": ("The tank's level sensor is ignored since {since}: Tank full was pressed "
         "while it read {read} L. No "
-        "fill rate is set, so the count only falls: nothing refills it but the Tank full button. Remove the "
-        "sensor in Configure → Inputs, or fix it and save Configure → Tank and meters to use it again."),
+        "fill rate is set, so the count only falls: nothing refills it but the Tank full button. "
+        + _TANK_AGAIN),
     "panel.warn.tank_ignored_again": ("The tank's level sensor is ignored since {since}, when Tank full was "
         "pressed while it read {read} L."
-        " It seems to work again. Save Configure → Tank and meters to put it back in use; until then the tank"
-        " is counted without it."),
+        " It seems to work again. To put it back in use, save the page Tank and meters, in the panel's Settings or "
+        "in Configure; until then the tank is counted without it."),
     "panel.warn.refill_small": ("The tank may not be filling: look at it first, the pump can run dry. For {nights} "
         "nights it wasn't counted full, and the watering can be held. If it is full, correct the zones' estimates "
         "or the house's assumed use, and press Tank full: both."),
@@ -527,6 +567,7 @@ EN: dict[str, str] = {
     "panel.flow.estimate": "Flow {lpm} L/min, estimated",
     "panel.page.warnings": "Warnings",
     "panel.page.dismiss": "Dismiss",
+    "panel.page.tank_settings": "Tank settings",
     "panel.page.restore": "Restore",
     "panel.page.dismissed": "Dismissed warnings",
     "panel.page.dismissed_none": "No dismissed warnings.",

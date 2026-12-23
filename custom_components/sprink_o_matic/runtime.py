@@ -767,11 +767,11 @@ class Runtime:
         if self._on_started is None:                    # else the check waits for Home Assistant to start
             self.check_repairs()
 
-    @callback
     def night_goes_on(self, settings: Settings) -> bool:
         """Whether the night under way would go on with these settings: not when their window isn't open now."""
         return S.replanned_end(self.state, self.settings, settings, dt_util.now(self.tz), self.tz, self.sun) is not None
 
+    @callback
     def replan_night(self, settings: Settings) -> None:
         """The settings saved now decide the rest of a night under way too (D-68)."""
         new = S.replan(self.state, self.settings, settings, dt_util.now(self.tz), self.tz, self.sun)
@@ -1297,19 +1297,6 @@ class Runtime:
     @callback
     def _block_max_waited(self, _now: dt.datetime) -> None:
         self._settle_block_max(final=True)
-
-    async def async_set_probe_trust(self, value: float) -> None:
-        """The probe trust from its number entity (F-221, D-41): stored with the settings, used at once."""
-        entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        settings = dict(entry.options["settings"])
-        settings["probes"] = {**(settings.get("probes") or {}), "trust": value}
-        self.settings = self.inputs.settings = Settings.from_dict(fields.resolve(settings, self.home()))
-        self.hass.config_entries.async_update_entry(entry, options={**entry.options,
-                                                                    "settings": fields.minimal(settings)})
-        self._probes_step(dt_util.utcnow())
-        async_dispatcher_send(self.hass, self.signal)
-        await self.async_refresh_plan()
-        await self.async_refresh_force()
 
     @callback
     def _settle_block_max(self, final: bool = False) -> bool:
