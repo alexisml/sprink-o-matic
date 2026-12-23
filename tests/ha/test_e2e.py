@@ -195,7 +195,7 @@ async def test_the_samples_survive_a_reload(hass: HomeAssistant, world: World, o
     await world.until(dt.time(0, 20))
     assert await hass.config_entries.async_reload(world.entry.entry_id)
     await hass.async_block_till_done()
-    assert world.rt.inputs.snapshot(dt_util.now(world.tz), world.rt.state.tank).rain_rise is not None
+    assert world.rt.inputs.snapshot(dt_util.now(world.tz), (0.0, False)).rain_rise is not None
     # (a restart of Home Assistant starts blind: hass.data is new; the 15-minute rule then applies)
 
 
@@ -216,7 +216,7 @@ async def test_a_daily_total_that_stops_reporting_isnt_read_as_no_rain(hass: Hom
     assert n.reason == "rain"
     says = [s.text for s in n.trace.run if s.check == "rain"]
     assert any("hasn't reported for" in t for t in says), says
-    assert world.rt.inputs.snapshot(dt_util.now(world.tz), world.rt.state.tank).rain_total_silent_min >= 15
+    assert world.rt.inputs.snapshot(dt_util.now(world.tz), (0.0, False)).rain_total_silent_min >= 15
 
 
 def _waters_after(night, at: dt.datetime) -> list:

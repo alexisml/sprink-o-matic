@@ -80,7 +80,7 @@ EN: dict[str, str] = {
     "wait.hold": "waiting while in use",
     "wait.rain": "raining",
     "wait.wind": "wind",
-    "wait.tank": "tank refilling",
+    "wait.tank": "not enough water in the tank",
     "wait.unreachable": "controller unreachable",
     "wait.soak": "soaking in after a block",
     "wait.no_limit": "controller limit unknown",     # nights kept from before 1b; no longer a wait
@@ -117,6 +117,10 @@ EN: dict[str, str] = {
     "alert.run_ended_early": ("{zone}'s run closed before its end: open {ran} of {minutes} min. If the controller "
                               "has its own run limit, raise it or lower the run maximum (waits.block_max_min)."),
     "alert.night_max_reached": "Tonight reached the absolute maximum per night ({max_l} L): check the settings.",
+    "alert.tank_assumed": ("No sensor has counted the tank since {since}: its water is only assumed, and the pump "
+        "can run dry."),
+    "alert.tank_held": ("No sensor has counted the tank since {since}: only the water counted until then is used, "
+        "down to the reserve."),
     "alert.valve_left_open": ("{zones}: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it "
                               "off. Check it now: only the controller's own timer can close it."),
     "alert.night_unreachable": ("Tonight's watering stopped: {inputs} couldn't be read for 15 minutes, or dropped "
@@ -439,6 +443,10 @@ EN: dict[str, str] = {
     "panel.warn.meter_off": ("{zone}'s meter says {measured} L/min; between {least} and {most} was expected: "
         "check the meter or the estimate."),
     "panel.warn.estimate_missing": "{zone} has a meter but no estimated flow: it isn't watered until it has one.",
+    "panel.warn.tank_assumed": ("No sensor has counted the tank since {since}: its water is only assumed. If the tank "
+        "isn't filling, the pump can run dry: check the tank and its sensor."),
+    "panel.warn.tank_held": ("No sensor has counted the tank since {since}: the watering stops once the count is at "
+        "the reserve. Check the sensor, or press Tank full if the tank is full."),
     "panel.warn.refill_small": ("The tank may not be filling: look at it first, the pump can run dry. For {nights} "
         "nights it wasn't counted full, and the watering can be held. If it is full, correct the zones' estimates "
         "or the house's assumed use, and press Tank full: both."),

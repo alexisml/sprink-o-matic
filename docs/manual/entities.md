@@ -26,7 +26,7 @@ In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids
 | `idle` | No night is running: before the first window, between nights in Off, or a night begun in Off. |
 | `waiting` | A night is running and waiting: for the soak pause, the wind, rain, a pause entity, someone else's watering, or the controller. |
 | `watering` | A pass is running (on paper, in Dry run). |
-| `refilling` | A night is waiting for the tank. |
+| `refilling` | A night is waiting for the tank, whether or not it is refilling. |
 | `done` | Tonight's night has ended. |
 
 Attribute `reason`: while waiting, the wait's name (`soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `unreachable`), or `zone_gap`, the short gap between zones inside a block. While watering, the zone's key. Once done, the stop's name if it stopped early (see [the stop reasons](messages.md#why-a-night-stopped)).
@@ -188,9 +188,9 @@ The reckoned water in the tank, in litres, less the house's assumed use since it
 | `reserve` | `tank.reserve_l`. |
 | `full_at` | When it was last full (the button, or the assumed refill; or the end of a refill the fill flow sensor saw). `null` = never: the tank counts as empty (unless a level sensor's report set the count). |
 | `filling` | `true` while an assumed refill is under way (or while the fill flow sensor reads a refill). |
-| `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). Not while a level or fill flow sensor counts. |
-| `source` | What sets the count now: `level` (the tank level sensor), `flow` (the tank fill flow sensor), `rate` (the fixed fill rate) or `none` (only the runs and the button). |
-| `calculated` | `true` when a better way is set but stale or not trusted, so the next one carries on from the last good figure. |
+| `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). Not while a level or fill flow sensor counts, nor while the count holds for a silent one. |
+| `source` | What sets the count now: `level` (the tank level sensor), `flow` (the tank fill flow sensor), `rate` (the fixed fill rate) or `none` (only the runs and the button; with a tank sensor set, it is silent and the count holds). |
+| `calculated` | `true` when a better way is set but stale or not trusted, so the next one carries on from the last good figure, or the count holds there (`source: none`). |
 | `fill_lpm`, `fill_from` | The fill rate in use, in L/min, and where it comes from: `flow` (the sensor, while it fills) or `rate` (the fixed one); both `null` otherwise. |
 
 During a dry run the night draws on its own copy of the tank, so this sensor doesn't drop with dry-run passes.

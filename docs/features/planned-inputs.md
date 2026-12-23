@@ -327,15 +327,15 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 #### As built: writer's defaults
 - **Where the sensors are picked:** with the other entities, in the inputs step, as `entities.tank_level` and `entities.tank_fill` (the spec's `tank.level_entity` and `tank.fill_entity`): the settings hold no entity ids, and the inputs table gives each its help text, age limit and fallback (F-223).
 - **"A tank needs a level, a flow or a rate"** is refused where both the settings and the inputs are known: at the inputs step (a new entry, and the YAML route) and at **Save**. A tank without its size is refused at the tank form, and stored settings with one don't load.
-- **The fill flow sensor's staleness:** like the level, silent for 6 hours or unavailable. A flow sensor that reports only when it changes may read 0 for hours on a full tank: it then goes stale and the fixed rate (if set) counts, which assumes the float's refill as before.
+- **The fill flow sensor's staleness:** like the level, silent for 6 hours or unavailable. A flow sensor that reports only when it changes may read 0 for hours on a full tank: it then goes stale, and the fixed rate counts if a float band is set; without a band the count holds. That silence alone isn't told as a failure (F-071).
 - **A new install with a fill flow sensor starts full,** as with a fixed rate: the flow says nothing until the next refill, and a float keeps the tank full meanwhile. With a level sensor alone, its first report sets the count.
 - **A tank added later** (an unlimited supply changed to a tank in Configure) follows the same rule at its first minute: never known, it starts full with a fixed rate or a fill flow sensor; with a level sensor alone, its first report sets it.
 - **A run and the level sensor:** a run is booked when it ends. Only its part after the level last moved comes off the count (a report that moved already saw the rest; a stuck one that keeps reporting saw none of it), and only those minutes count towards the 10 minutes of the freeze test. A known limit: a stuck sensor that keeps reporting puts the count back to its value after a run shorter than those 10 minutes, so up to 10 minutes of runs can be missed before it is no longer trusted.
-- **The replays** (the simulator, F-217, and budget versus need, F-228) don't read the tank's sensors. A tank with a fixed fill rate starts full and refills at that rate, whatever counts the real one; with no float band, as soon as anything is drawn, which is the best case. Without a rate they leave the tank out, as an unlimited supply, and the simulator's report says so. One rule (`tank_refills`) decides it, for the coverage check too. *Rejected (built first, in the simulator since 2026.12.4): a tank that starts full and never refills;* it emptied once and nothing was watered after. **Changed after 2026.12.4.** *Open:* replaying a level or fill flow sensor from its recorded history.
+- **The replays** (the simulator, F-217, and budget versus need, F-228) don't read the tank's sensors. A tank with a fixed fill rate starts full and refills at that rate, whatever counts the real one; with no float band, as soon as water is drawn (F-071). Without a rate they leave the tank out, as an unlimited supply, and the simulator's report says so. One rule (`tank_refills`) decides it, for the coverage check too. *Rejected (built first, in the simulator since 2026.12.4): a tank that starts full and never refills;* it emptied once and nothing was watered after. **Changed after 2026.12.4.** *Open:* replaying a level or fill flow sensor from its recorded history.
 - **Existing installs (D-59):** stored settings with a tank but no `supply` load as an unlimited supply: the tank, its reserve and its wait no longer count, with no message. Set `supply.type: tank` on such an install.
 - **The house's draw** counts from the count's last known moment: full, or the level's last report (the level sees the house's use).
 - **"Didn't move"** is the same reading reported again; any change, up or down, counts as moving. The 10 minutes are the real runs booked since the level last moved; they and the "not trusted" mark start again when the next night begins.
-- **A dry run's own tank (F-072) and tonight's plan** are calculated only, from the fixed rate: a reading of the real tank would undo what the dry run drew on paper. With a sensor and no fixed rate, they assume no refill.
+- **A dry run's own tank (F-072)** is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on paper. With a sensor and no fixed rate it is left out, as an unlimited supply (not in 2026.12.4 yet). In Live, tonight's plan starts from the real count, and without a fixed rate or a float band assumes no refill.
 - **The Tank sensor's attributes:** `source` is `level`, `flow`, `rate` or `none` (only the runs and the button); `calculated` is a separate `true`/`false`, so `source` always says which way counts; `fill_lpm` with `fill_from` (`flow` while the sensor reads a refill, `rate` for the fixed one).
 - **The trace:** with an unlimited supply, each pass step reads "no tank" (input `tank`), and its text "no tank" where it gave the tank's litres.
 - **Units:** a level in litres or another volume Home Assistant reports (m³, gal, ft³, CCF), or in %; a flow in L/min or another flow (L/h, L/s, m³/h, gal/min, …). Another unit reads as unavailable.
@@ -365,19 +365,19 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
   - the size, `capacity_l`, is required and above 0;
   - `reserve_l`, `house_on_tank` and `house_lph` as today;
   - **at least one of these is required,** and the form refuses a tank with none: a level sensor, a fill flow sensor, or a fixed estimated fill rate (below);
-  - `float_band_l` as today, for the calculated refill.
+  - `float_band_l` for the calculated refill; empty or 0: the tank refills as soon as water is drawn (F-071; not in 2026.12.4 yet). With a level or fill flow sensor that is silent, empty holds the count and 0 goes on refilling it.
 - **Which one counts (writer's defaults, accepted):** the level sensor first, then the fill flow sensor, then the fixed rate. When the better one is stale, the next one counts.
 - **Tank level sensor** (`tank.level_entity`):
   - in litres, or in % of `capacity_l` (read from the sensor's unit);
   - while it is fresh, the tank's level is the sensor's reading; the count is set to it at every reading, and booked runs are still taken off between readings;
   - **stale (Q-55):** unavailable, or no report for 6 hours;
   - **frozen (Q-55):** when a zone ran 10 minutes and the level didn't move, it is not trusted for the rest of that night;
-  - stale or frozen: the next way counts, carrying on from the last good reading, and the tank is marked as calculated (F-224);
+  - stale or frozen: the next way counts (the fixed rate only with a float band, F-071), carrying on from the last good reading, and the tank is marked as calculated (F-224);
   - with it, the Tank full button is a fallback only.
 - **Fill flow sensor** (`tank.fill_entity`), in L/min:
   - it says whether the tank is filling, and how fast: while it reads at or over the refill rate (`refill_lpm`, F-073), the tank is filling, and the litres it reports are added to the count; the waits use its reading in place of the fixed rate;
   - **full when the flow stops,** but only after a refill was flowing and then stopped while the sensor stayed available (writer's default, accepted). A mains cut that drops the sensor to unavailable falls back to calculating;
-  - unavailable or stale: the fixed rate, if set, else the float assumption (F-224);
+  - unavailable or stale: the fixed rate, with a float band; without one the count holds (F-071, F-224);
   - it reuses F-073's refill code, built with the meters (F-214, Q-56).
 - **Fixed fill rate** (`fill_lpm`): the estimated rate, calculated as today (F-071).
 - **Settings:** `supply.type` (`tank` / `unlimited`, default `unlimited`); `tank.level_entity` none; `tank.fill_entity` none; the rest of `tank.*` as today. A tank needs at least one of `level_entity`, `fill_entity` and `fill_lpm`.

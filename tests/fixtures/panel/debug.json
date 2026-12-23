@@ -1201,25 +1201,47 @@
    ]
   ],
   "tank": {
+   "answered_at": null,
    "calculated": false,
    "cut": false,
    "cycle": null,
    "cycle_booked_l": 0.0,
    "cycle_inflow_l": 0.0,
    "cycle_minutes": {},
+   "denied": false,
+   "drawn_l": 5000.0,
    "estimate_l": 2000.0,
+   "fill_heard": {
+    "at": null,
+    "gaps": [],
+    "steps": [],
+    "value": null
+   },
    "fill_lpm": null,
    "filling": false,
    "full_at": "2026-01-11T17:22:30-03:00",
    "known_at": "2026-01-11T17:22:30-03:00",
    "level_at": null,
    "level_frozen": false,
+   "level_heard": {
+    "at": null,
+    "gaps": [],
+    "steps": [],
+    "value": null
+   },
    "level_moved_at": null,
    "level_seen": null,
    "overdue": false,
    "ran_min": 0.0,
    "refused": 0,
    "refused_tonight": false,
+   "silence": {
+    "down": null,
+    "low": null,
+    "owed": null,
+    "since": null,
+    "told": null
+   },
    "source": "rate",
    "watch": {
     "active": false,

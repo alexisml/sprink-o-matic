@@ -498,8 +498,8 @@ class Runtime:
     def holding(self) -> list[warn_mod.Warn]:
         """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
         the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), a
-        zone's flow that changed or meter that went silent (D-63), a lost price (F-061), what keeps the need out of
-        reach (F-228) and the zones' split (F-067).
+        zone's flow that changed or meter that went silent (D-63), a lost price (F-061), a tank whose
+        sensor failed (F-227), what keeps the need out of reach (F-228) and the zones' split (F-067).
         Never changes a setting itself."""
         out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
@@ -530,6 +530,8 @@ class Runtime:
         if "supply_flow" in meter_mod.fill_inputs(self.settings, self.entities) \
                 and self.state.tank.refused >= tank_mod.REFUSED_MAX:
             out.append(warn_mod.Warn("refill_small", {"nights": f"{self.state.tank.refused}"}))
+        if failed := S.tank_failure(self.state, self.settings):
+            out.append(warn_mod.Warn(failed[0], {"since": f"{failed[1].astimezone(self.tz):%Y-%m-%d %H:%M}"}))
         out += need_mod.warnings(self.need, settled) if self.state.mode is not Mode.OFF else []
         return out + uneven.advice(self.settings, self.state.nights)
 
@@ -545,7 +547,9 @@ class Runtime:
         if (d := dismissed.get(warn_mod.COVERAGE)) is not None:
             kept = coverage_mod.follow(sun.coverage(self.hass, self.settings), d)
             dismissed = {**dismissed, d.warn.key: kept} if kept else warn_mod.restore(dismissed, d.warn.key)
-        got = warn_mod.sort(holding, warn_mod.still_lost(dismissed, holding), now)
+        dismissed = warn_mod.same_silence(warn_mod.still_lost(dismissed, holding), holding,
+                                          silent=self.state.tank.silence.since is not None)
+        got = warn_mod.sort(holding, dismissed, now)
         active = {f"{self.entry_id}_{w.key}": w for w in got.active}
         changed, self._active = active != self._active, active
         if got.dismissed != self.state.dismissed:
@@ -703,6 +707,10 @@ class Runtime:
         self._read_meters()
         running = bool(self._spans) or any(self.inputs.on("valve", z.key) for z in self.settings.zones)
         state = S.tank_minute(self.state, self.settings, now, **self.inputs.tank(now), running=running)
+        if S.tank_failure(state, self.settings) != S.tank_failure(self.state, self.settings):
+            self.update(state)
+            self.check_repairs()                        # its repair and the panel's line, with the alert
+            state = self.state
         if self._beginning is None and (due := S.night_due(state, self.settings, now, self.tz, self.sun)):
             self.update(state)                          # a start missed (a restart inside the window): late
             self._start_night(due, now)
@@ -719,7 +727,7 @@ class Runtime:
     def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
         """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank
         is read without it, and one that isn't the night's own pass keeps the night waiting (F-213)."""
-        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_tank(state))
+        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_water(state, self.settings, now))
         flows = water.flows(self.settings, state.learned)
         drawn = sum(water.litres(m, flows.get(z)) or 0.0 for z, m in (
             (z, run.minutes) for (z, _), run in self._unbooked.items()))
@@ -1130,7 +1138,7 @@ class Runtime:
         ids += [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         friendly = {e: st.name for e in ids if (st := self.hass.states.get(e))}
         return alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending,
-                              alerts.names(self.entities, friendly))
+                              alerts.names(self.entities, friendly), self.tz)
 
     # ---- an install made before the run maximum (D-42, Q-95) ------------------------------------
 

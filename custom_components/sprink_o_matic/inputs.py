@@ -17,7 +17,6 @@ from homeassistant.util import dt as dt_util
 from .core import input_table, limit, meter, rain, units
 from .core import night as night_mod
 from .core import state as S
-from .core import tank as tank_mod
 from .core.model import Settings
 
 RAIN_SAMPLES = "sprink_o_matic_rain_samples"     # hass.data: the daily totals read, per entity
@@ -70,23 +69,34 @@ class Inputs:
     def tank(self, now: dt.datetime) -> dict:
         """The tank's sensors for `S.tank_minute` (F-227): the level as (litres, when reported), in litres or in
         % of the tank's size, and the fill flow in L/min (its own sensor's, else that of a supply meter before the
-        tank, F-073); each None when not set, stale, unavailable or in a
-        unit that can't be read; and whether each is set."""
-        level = None
-        if (st := self._fresh("tank_level", now=now)) is not None:
+        tank, F-073) and when it was reported; each None when not set, stale, unavailable or in a
+        unit that can't be read; whether each is set; and `down`: every one set is unavailable or can't be read,
+        not merely with nothing new to report."""
+        def litres(st: State | None) -> float | None:
             try:
-                v = float(st.state)
+                v = float(st.state) if st is not None else math.nan
             except ValueError:
                 v = math.nan
+            if not math.isfinite(v):
+                return None
             unit = st.attributes.get("unit_of_measurement")
-            litres = v / 100 * (self.settings.tank.capacity_l or 0.0) if unit == "%" else \
-                units.convert("volume", v, unit) if math.isfinite(v) else None
-            level = (litres, st.last_reported) if litres is not None and math.isfinite(litres) else None
+            return v / 100 * (self.settings.tank.capacity_l or 0.0) if unit == "%" else units.convert("volume", v, unit)
+
+        def reads(key: str) -> bool:                    # whatever its age
+            st = self._state(self.entities.get(key))
+            return st is not None and self.number(key, now=st.last_reported, aged_as="tank_fill") is not None
+
+        st = self._fresh("tank_level", now=now)
+        level = None if (v := litres(st)) is None else (v, st.last_reported)
+        level_set = bool(self.entities.get("tank_level"))
         fills = meter.fill_inputs(self.settings, self.entities)
         by, fill = next(((k, v) for k in fills if (v := self.number(k, now=now, aged_as="tank_fill")) is not None),
                         (None, None))
-        return {"level": level, "fill": fill, "fill_shared": by == "supply_flow",
-                "level_set": bool(self.entities.get("tank_level")), "fill_set": bool(fills)}
+        fill_at = by and self._state(self.entities.get(by)).last_reported
+        return {"level": level, "fill": fill, "fill_at": fill_at, "fill_shared": by == "supply_flow",
+                "level_set": level_set, "fill_set": bool(fills),
+                "down": (level_set or bool(fills)) and litres(self._state(self.entities.get("tank_level"))) is None
+                and not any(map(reads, fills))}
 
     def meters(self) -> dict[str, tuple[meter.Reading | None, meter.Reading | None]]:
         """Each water meter set (F-214), as `meter.read_all` takes them: its total in L and its flow in L/min."""
@@ -125,9 +135,9 @@ class Inputs:
 
     # ---- the minute ---------------------------------------------------------------------------
 
-    def snapshot(self, now: dt.datetime, t: tank_mod.Tank) -> night_mod.Snapshot:
-        """What the night looks at this minute; `t` is the tank tonight draws from."""
-        available, filling = S.tank_now(self.settings, t, now)
+    def snapshot(self, now: dt.datetime, water: tuple[float, bool]) -> night_mod.Snapshot:
+        """What the night looks at this minute; `water` is what it reads of its tank (`S.night_water`)."""
+        available, filling = water
         return night_mod.Snapshot(
             now=now, tank_available_l=available, tank_filling=filling,
             controller_limit_min=self.number("device_limit"),

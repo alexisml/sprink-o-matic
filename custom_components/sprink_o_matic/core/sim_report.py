@@ -266,7 +266,7 @@ def _notes(request: Request, gaps: Gaps, real: Real | None, totals: Totals, ran:
     if request.accounting is sim.Accounting.DRY_RUN:
         notes.append("dry_run_books_nothing")
     if ran.has_tank and not ran.tank_refills:
-        notes.append("tank_left_out")                         # sim.replayed
+        notes.append("tank_left_out")                         # S.replayed
     if gaps.days:
         notes.append("station_gaps")
     if gaps.solar_missing:

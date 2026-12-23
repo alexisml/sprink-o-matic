@@ -1,8 +1,9 @@
 """The dismissable warnings and the dismissed list (D-62).
 
 Every dismissable warning is one `Warn`: the absolute maximum's warnings and its error (D-58), the dry-spell
-suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), the zones' split (F-067), and
-a zone's flow that changed or meter that went silent (D-63), and a lost price of the tariff (F-061).
+suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), the zones' split (F-067), a
+tank whose sensor failed (F-227), a zone's flow that changed or meter that went silent (D-63), and a
+lost price of the tariff (F-061).
 Home Assistant shows each as a repair while it holds; the panel shows the ones not dismissed on its main page.
 
 - **Dismissed for good, per kind and zone (D-62):** a warning dismissed (Home Assistant's Ignore, or the
@@ -15,6 +16,8 @@ Home Assistant shows each as a repair while it holds; the panel shows the ones n
   the figure it was dismissed at (`coverage.follow`).
 - **The lost price's entry** isn't either: it leaves the list once every price is typed again, and when another
   one is lost (`still_lost`).
+- **The tank's sensor's entry** isn't either: it leaves the list once a sensor counts again, and when the failure is
+  another one, since another time (`same_silence`).
 - **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
   notification points to the panel. The week's slot is used up whether or not anything was up (`due`).
 
@@ -31,6 +34,7 @@ REACHED = "night_max_reached"       # the one kind keyed by its night
 REACHED_KEPT = 5
 COVERAGE = "coverage_short"
 PRICE_LOST = "price_lost"
+TANK_SENSOR = ("tank_assumed", "tank_held")
 
 
 @dataclass(frozen=True)
@@ -97,6 +101,15 @@ def still_lost(dismissed: dict[str, Dismissed], holding: list[Warn]) -> dict[str
         return dismissed
     now = next((_prices(w) for w in holding if w.kind == PRICE_LOST), None)
     return dismissed if now and now <= _prices(d.warn) else restore(dismissed, PRICE_LOST)
+
+
+def same_silence(dismissed: dict[str, Dismissed], holding: list[Warn], *, silent: bool) -> dict[str, Dismissed]:
+    """The list, without the tank's sensor's entries (F-227) when a sensor counts again (`silent` false), or when
+    the failure now is since another time than the one dismissed (silent, then unavailable): it is a new warning.
+    In Off nothing holds, and the entry waits."""
+    now = {w.kind: w.params["since"] for w in holding if w.kind in TANK_SENSOR}
+    return {k: d for k, d in dismissed.items() if d.warn.kind not in TANK_SENSOR
+            or silent and now.get(d.warn.kind, d.warn.params["since"]) == d.warn.params["since"]}
 
 
 def _prices(w: Warn) -> set[str]:

@@ -32,7 +32,7 @@
 
 **Extreme.** A long dry spell: the watched zone's deficit at or over `extreme.mm` for `extreme.days_in` days.
 
-**Float band.** How far the tank's level drops before its float valve opens and refilling starts (`tank.float_band_l`).
+**Float band.** How far the tank's level drops before its float valve opens and refilling starts (`tank.float_band_l`). Empty: the tank refills as soon as water is drawn (not in 2026.12.4 yet).
 
 **Kc.** The crop coefficient: how thirsty a planting is compared with the reference grass.
 

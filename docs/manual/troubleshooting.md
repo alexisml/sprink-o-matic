@@ -66,10 +66,13 @@ Your controller's own run limit isn't at least a minute above the run maximum, `
 
 A night kept from an earlier version may still show a wait "controller limit unknown"; that wait no longer exists.
 
-### The night waits "tank refilling" all night
+### The night waits "not enough water in the tank" all night
 
-- The tank was **never marked full**: press **Tank full**, or set `tank.float_band_l` and `tank.fill_lpm` so the refill is assumed.
+Up to 2026.12.4 the wait is called "tank refilling", whether or not anything refills it.
+
+- The tank was **never marked full**: press **Tank full**, or set `tank.fill_lpm` so the refill is assumed (up to 2026.12.4, `tank.float_band_l` too).
 - With a supply meter before the tank, a zone's estimate or a `house_lph` that is too high can leave the count stuck at the reserve ([When the tank's count is stuck](setup.md#when-the-tanks-count-is-stuck)). Look whether the tank fills. If it is full, correct it and press **Tank full**, both.
+- A tank **sensor is silent** and no float band is set: the count holds until the sensor reads again; a repair says so when the sensor is unavailable or the count is at the reserve. Check the sensor, or press **Tank full** if the tank is full.
 - The tank's **reserve** is close to its capacity, so little is left for watering.
 - `tank.house_lph` is high: the house's assumed use grows every hour since the tank was last full.
 

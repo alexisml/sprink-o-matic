@@ -192,7 +192,7 @@
           "tank_refill_lpm": "Opcional; vacío: el valor por defecto. Una entrada de agua desde este caudal es un llenado.",
           "tank_refill_min_minutes": "Opcional; vacío: el valor por defecto. Una entrada más corta no es un llenado.",
           "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Lo máximo que puede usar una zona. Un medidor que dice más, en un riego o calculado a partir de un llenado del tanque, se toma como error. Con una estimación mayor que eso dividido por el margen de abajo, para un riego cuenta la estimación por el margen.",
-          "tank_float_band_l": "Opcional; vacío: el tanque se llena solo con el botón Tanque lleno. Sin medidor de entrada: los litros usados antes de que abra el flotador.",
+          "tank_float_band_l": "Opcional. Los litros usados antes de que abra el flotador. Vacío o 0: el tanque se empieza a llenar apenas se saca agua. Cuenta con el caudal de llenado fijo; sin caudal ni sensor, el tanque se da por lleno solo con el botón Tanque lleno. Vacío y 0 difieren solo con un sensor del tanque: mientras no informa, vacío deja el riego en espera en la reserva, y cualquier número, también 0, sigue con el llenado supuesto.",
           "tank_fill_lpm": "Opcional; vacío: sin caudal de llenado fijo. Con un tanque: el caudal estimado con que se llena; con la banda del flotador, el llenado se calcula con él. Se usa cuando ningún sensor de nivel o de caudal de llenado cuenta el tanque (o el suyo no responde).",
           "supply_meter": "Opcional; solo hace falta con un tanque y un medidor de entrada (entradas). Antes del tanque (red) ve los llenados, no cada zona; después de su bomba, mide cada riego.",
           "meter_factor": "Opcional; vacío: 1,5 veces. A un medidor que dice menos que el caudal estimado de la zona dividido por esto no se le cree: se calcula con ese mínimo, y un aviso lo dice. También es lo máximo que un medidor equivocado puede alargar un riego."
@@ -558,7 +558,7 @@
           "tank_refill_lpm": "Opcional; vacío: el valor por defecto. Una entrada de agua desde este caudal es un llenado.",
           "tank_refill_min_minutes": "Opcional; vacío: el valor por defecto. Una entrada más corta no es un llenado.",
           "tank_pump_max_lpm": "Opcional; vacío: el valor por defecto. Lo máximo que puede usar una zona. Un medidor que dice más, en un riego o calculado a partir de un llenado del tanque, se toma como error. Con una estimación mayor que eso dividido por el margen de abajo, para un riego cuenta la estimación por el margen.",
-          "tank_float_band_l": "Opcional; vacío: el tanque se llena solo con el botón Tanque lleno. Sin medidor de entrada: los litros usados antes de que abra el flotador.",
+          "tank_float_band_l": "Opcional. Los litros usados antes de que abra el flotador. Vacío o 0: el tanque se empieza a llenar apenas se saca agua. Cuenta con el caudal de llenado fijo; sin caudal ni sensor, el tanque se da por lleno solo con el botón Tanque lleno. Vacío y 0 difieren solo con un sensor del tanque: mientras no informa, vacío deja el riego en espera en la reserva, y cualquier número, también 0, sigue con el llenado supuesto.",
           "tank_fill_lpm": "Opcional; vacío: sin caudal de llenado fijo. Con un tanque: el caudal estimado con que se llena; con la banda del flotador, el llenado se calcula con él. Se usa cuando ningún sensor de nivel o de caudal de llenado cuenta el tanque (o el suyo no responde).",
           "supply_meter": "Opcional; solo hace falta con un tanque y un medidor de entrada (entradas). Antes del tanque (red) ve los llenados, no cada zona; después de su bomba, mide cada riego.",
           "meter_factor": "Opcional; vacío: 1,5 veces. A un medidor que dice menos que el caudal estimado de la zona dividido por esto no se le cree: se calcula con ese mínimo, y un aviso lo dice. También es lo máximo que un medidor equivocado puede alargar un riego."
@@ -797,7 +797,7 @@
           "idle": "Inactivo",
           "waiting": "Esperando",
           "watering": "Regando",
-          "refilling": "Recargando",
+          "refilling": "Esperando el tanque",
           "done": "Terminado"
         }
       },
@@ -957,6 +957,14 @@
     "estimate_missing": {
       "title": "Sprink-O-Matic: {zone} necesita un caudal estimado",
       "description": "{zone} tiene medidor de agua pero no caudal estimado: nada dice si el medidor está bien, y {zone} no se riega. Mide un riego a mano y pon el caudal de {zone} en Configurar → Zonas. Ignora este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "tank_assumed": {
+      "title": "Sprink-O-Matic: el agua del tanque solo se supone",
+      "description": "Ningún sensor cuenta el tanque desde {since}: el configurado no está disponible, o el tanque tuvo que recargarse y no lo mostró. La cuenta sigue como si el flotador llenara el tanque al caudal de llenado fijo, y el riego sigue con ella. Si el tanque no se está llenando de verdad, la bomba puede funcionar en seco. Revisa el tanque y su sensor; si no hay seguridad de que tenga agua, elige Apagado hasta que el sensor vuelva a leer. Para que el riego quede en espera cuando el sensor no informa, deja vacía la banda del flotador en Configurar → Tanque. Se va cuando un sensor vuelve a contar el tanque. Ignora este aviso para descartarlo hasta entonces, una falla nueva avisa otra vez: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "tank_held": {
+      "title": "Sprink-O-Matic: ningún sensor cuenta el tanque",
+      "description": "Ningún sensor cuenta el tanque desde {since}: el configurado no está disponible, o no informa y la cuenta está en la reserva. Sin él nada recarga la cuenta, así que solo se usa el agua contada hasta entonces, hasta la reserva, y después el riego se detiene. Revisa el sensor. Si el tanque está lleno, presiona Tanque lleno: eso da un tanque más. Se va cuando un sensor vuelve a contar el tanque. Ignora este aviso para descartarlo hasta entonces, una falla nueva avisa otra vez: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "refill_small": {
       "title": "Sprink-O-Matic: puede que el tanque no se esté llenando",

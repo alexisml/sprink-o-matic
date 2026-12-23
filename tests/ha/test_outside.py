@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.sprink_o_matic.core import force, guard
+from custom_components.sprink_o_matic.core import state as S
 
 from .harness import World, fire
 
@@ -75,7 +76,7 @@ async def test_a_step_before_the_booking_knows_of_the_run(hass: HomeAssistant, w
     world.rt._minute(dt.datetime.now(dt.UTC))
     snap, state = snaps[-1]
     assert len(world.rt.state.runs) == n and snap.unbooked is (whose == "theirs")
-    before = world.rt.inputs.snapshot(snap.now, state.tank).tank_available_l
+    before, _ = S.night_water(state, world.rt.settings, snap.now)
     minutes = 8.5 if whose == "theirs" else 5
     assert before - snap.tank_available_l == pytest.approx(minutes * 25, abs=30)
     if whose == "theirs":

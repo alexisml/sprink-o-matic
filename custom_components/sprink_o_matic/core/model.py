@@ -196,7 +196,8 @@ class TankSettings:
     pump_max_lpm: float = 80.0       # the most a zone can draw: a meter that says more is wrong
     # The fixed fill rate (F-227): with neither a fresh level sensor nor a fill flow sensor the refill is
     # calculated: once `float_band_l` is gone the float opens and the tank fills at `fill_lpm` until full.
-    # None = no calculation: the tank only refills by the 'Tank full' button (or a sensor).
+    # No band = 0: it opens as soon as water is drawn. No rate = no calculation: the tank only refills by the
+    # 'Tank full' button (or a sensor).
     float_band_l: float | None = None
     fill_lpm: float | None = None
 

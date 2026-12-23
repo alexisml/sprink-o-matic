@@ -175,5 +175,7 @@
  "warn.night_max_under_largest_dose": "El máximo absoluto por noche, {max_l} L, está por debajo de la dosis mínima de la zona más grande, {than_l} L.",
  "warn.price_lost": "Se perdió un precio de la tarifa de agua ({prices}): el dinero no paga agua que lo necesite. Escríbelo de nuevo en Configurar → Tarifa, donde aparece como ?.",
  "warn.refill_small": "Puede que el tanque no se esté llenando: miralo primero, la bomba puede funcionar en seco. Hace {nights} noches que no se cuenta lleno, y el riego puede quedar en espera. Si está lleno, corregí las estimaciones de las zonas o el uso supuesto de la casa, y tocá Tanque lleno: las dos cosas.",
+ "warn.tank_assumed": "Ningún sensor cuenta el tanque desde {since}: su agua solo se supone. Si el tanque no se está llenando, la bomba puede funcionar en seco: revisá el tanque y su sensor.",
+ "warn.tank_held": "Ningún sensor cuenta el tanque desde {since}: el riego se detiene cuando la cuenta llega a la reserva. Revisá el sensor, o presioná Tanque lleno si el tanque está lleno.",
  "warn.uneven_weight": "{zone} quedó más seca que las otras zonas en {nights} de las últimas {of} noches cortas: un peso de {suggested} (ahora {weight}) las habría igualado."
 }
