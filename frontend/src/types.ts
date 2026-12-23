@@ -219,6 +219,17 @@ export interface View {
 }
 
 /** The little of Home Assistant's `hass` object the page uses. */
+/** Where the panel is, as Home Assistant gives it: its own address, and what follows it. */
+export interface Route {
+  prefix: string;
+  path: string;
+}
+
+/** The panel's parent, `ha-panel-custom`: its `navigate` is Home Assistant's, given to custom panels. */
+export interface Host extends HTMLElement {
+  navigate(path: string, options?: {replace?: boolean}): Promise<unknown>;
+}
+
 export interface Hass {
   language: string;
   locale?: {language: string};

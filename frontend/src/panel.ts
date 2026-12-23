@@ -8,19 +8,24 @@ import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult
 import {property, state} from "lit/decorators.js";
 
 import {day, decimal, number, say, share, time, when, type Words} from "./format";
-import {PANEL_VERSION, type Action, type Choice, type ForceChoice, type Hass, type NightLimit, type Picker,
-  type ShortNight, type View, type Zone} from "./types";
+import {PANEL_VERSION, type Action, type Choice, type ForceChoice, type Hass, type Host,
+  type NightLimit, type Picker, type Route, type ShortNight, type View, type Zone} from "./types";
 import "./debug";
 
-type Page =
-  | {name: "home"}
-  | {name: "force"}
-  | {name: "choice"; key: string}
-  | {name: "last_night"}
-  | {name: "money"}
-  | {name: "tank"}
-  | {name: "dismissed"}
-  | {name: "debug"};
+const PAGES = ["force", "last_night", "money", "tank", "dismissed", "debug"] as const;
+type Page = {name: "home"} | {name: typeof PAGES[number]} | {name: "choice"; key: string};
+
+/** A page's address under the panel's own, and the page at an address (one it doesn't have: the first page). */
+const address = (page: Page): string =>
+  page.name === "home" ? "" : page.name === "choice" ? `/force/${page.key}` : `/${page.name}`;
+
+function pageAt(path: string): Page {
+  const [name, key] = path.split("/").filter(Boolean);
+  if (name === "force" && key) return {name: "choice", key};
+  return {name: PAGES.find((p) => p === name) ?? "home"};
+}
+
+const DIALOG = "sprink_o_matic_dialog";                   // marks the history entry of an open dialog
 
 const AMOUNT_WAIT_MS = 600;       // the figures for an amount are asked once typing stops: each reads the forecast
 const RETRY_MS = 15_000;          // a subscription refused (nothing loaded yet) is tried again
@@ -28,6 +33,7 @@ const RETRY_MS = 15_000;          // a subscription refused (nothing loaded yet)
 export class SprinkOMaticPanel extends LitElement {
   @property({attribute: false}) hass?: Hass;
   @property({type: Boolean}) narrow = false;
+  @property({attribute: false}) route?: Route;            // Home Assistant's: the address says which page shows
 
   @state() private view?: View;
   @state() private words: Words = {};
@@ -49,13 +55,23 @@ export class SprinkOMaticPanel extends LitElement {
   private run = 0;
   private connection?: Hass["connection"];
   private opener: HTMLElement | null = null;               // what had the focus before a dialog opened
+  private popping = false;                                // our own step back over a dialog's entry is under way
   private readonly onReady = () => { this.lost = false; this.stop(); void this.start(); };
   private readonly onDisconnected = () => { this.lost = true; };
+  /** Back over an open dialog closes it, and only it. */
+  private readonly onPop = () => {
+    if (!this.popping && !history.state?.[DIALOG]) this.dismiss();
+    this.popping = false;
+    this.dialogEntry();
+  };
+  /** A notice's button (F-230: the money is gone) opens the panel at ?page=force: the force page's older address. */
+  private readonly onLocation = () => {
+    if (this.route && new URLSearchParams(location.search).get("page") === "force") this.go({name: "force"}, true);
+  };
   private readonly onKey = (e: KeyboardEvent) => {
     if (!this.asking && !this.picking) return;
     if (e.key === "Escape") {
-      if (this.asking) this.answer(false);
-      else this.dismiss();
+      this.dismiss();
     } else if (e.key === "Tab") {                         // the focus stays in the dialog while it is open
       const buttons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>(".dialog button:not([disabled])")];
       if (!buttons.length) return;
@@ -71,6 +87,9 @@ export class SprinkOMaticPanel extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("popstate", this.onPop);
+    window.removeEventListener("location-changed", this.onLocation);
+    this.popping = false;
     this.watch(undefined);
     this.stop();
     this.forget();
@@ -79,18 +98,15 @@ export class SprinkOMaticPanel extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.addEventListener("keydown", this.onKey);
-    // opened from a notice's button (F-230: the money is gone) at ?page=force: Force full's page, each time shown
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("page") === "force") {
-      this.page = {name: "force"};
-      url.searchParams.delete("page");                  // once: coming back to the panel later starts at home
-      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-    }
+    window.addEventListener("popstate", this.onPop);
+    window.addEventListener("location-changed", this.onLocation);
+    this.onLocation();
     if (this.hass) this.watch(this.hass.connection);
     if (this.hass && this.language && !this.unsubscribe) void this.start();    // back after being taken off
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("route") && this.route) this.show(pageAt(this.route.path));
     if (changed.has("hass") && this.hass) {
       if (this.isConnected) this.watch(this.hass.connection);
       const language = this.hass.locale?.language ?? this.hass.language ?? "en";
@@ -117,6 +133,7 @@ export class SprinkOMaticPanel extends LitElement {
     if ((changed.has("asking") && this.asking) || (changed.has("picking") && this.picking)) {
       this.renderRoot.querySelector<HTMLElement>(".dialog button")?.focus();
     }
+    if (changed.has("asking") || changed.has("picking")) this.dialogEntry();   // the first time too: after a reload
   }
 
   private async start(): Promise<void> {
@@ -228,13 +245,43 @@ export class SprinkOMaticPanel extends LitElement {
     this.picking = {title, picker};
   }
 
+  /** Whatever dialog is open is closed, unanswered. */
   private dismiss(): void {
+    this.asking = null;
     this.picking = null;
     this.close();
   }
 
-  private go(page: Page): void {
+  /** An open dialog has a history entry of its own, as Home Assistant's have, so that Back closes it first:
+   * added when it opens, stepped back over when it closes any other way or is found with no dialog open. */
+  private dialogEntry(): void {
+    if (this.popping) return;                             // onPop comes here again
+    const open = !!(this.asking || this.picking);
+    const here = !!history.state?.[DIALOG];
+    if (open && !here) history.pushState({[DIALOG]: true}, "");
+    else if (!open && here) {
+      this.popping = true;
+      history.back();
+    }
+  }
+
+  /** To another page, through Home Assistant's own navigation (`ha-panel-custom`): `route` then follows. */
+  private go(page: Page, replace = false): void {
+    void (this.parentElement as Host | null)?.navigate(`${this.route?.prefix}${address(page)}`, {replace});
+  }
+
+  /** The arrow: to the page above. A step back when that is where the person came from (Home Assistant writes
+   * the entry behind as `from`), else in this one's place, so that Back never returns to the page just left. */
+  private up(): void {
+    const above: Page = {name: this.page.name === "choice" ? "force" : "home"};
+    if (history.state?.from === `${this.route?.prefix}${address(above)}`) history.back();
+    else this.go(above, true);
+  }
+
+  private show(page: Page): void {
+    if (address(page) === address(this.page)) return;
     this.page = page;
+    this.dismiss();
     this.forget();
     this.error = null;
     this.renderRoot.querySelector("main")?.scrollTo?.(0, 0);
@@ -292,7 +339,7 @@ export class SprinkOMaticPanel extends LitElement {
     return html`
       <header class="toolbar">
         ${sub
-          ? html`<button class="icon" @click=${() => this.go(this.page.name === "choice" ? {name: "force"} : {name: "home"})}
+          ? html`<button class="icon" @click=${this.up}
               aria-label=${this.t("back")}>${arrow}</button>`
           : this.narrow ? html`<button class="icon" @click=${this.menu} aria-label=${this.t("menu")}>${burger}</button>` : nothing}
         <h1>${title}</h1>
@@ -499,7 +546,7 @@ export class SprinkOMaticPanel extends LitElement {
           <p class="quiet small">${this.t("amount_hint")}</p>
         </section>` : nothing}
       <div class="actions end">
-        <button class="text" @click=${() => this.go({name: "force"})}>${this.t("cancel")}</button>
+        <button class="text" @click=${this.up}>${this.t("cancel")}</button>
         ${this.button(c.press, "primary", true, waiting)}
       </div>`;
   }
