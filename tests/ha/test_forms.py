@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.sprink_o_matic import config_flow
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import codec
 from custom_components.sprink_o_matic.core import fields as F
@@ -276,6 +277,20 @@ async def _by_forms(hass: HomeAssistant, options, tank: dict, inputs: dict | Non
     r = await go({k: v for k, v in ENTITIES.items() if k != "zones"} | (inputs or {}))
     await hass.async_block_till_done()
     return r, go
+
+
+async def test_a_defaults_files_zone_without_a_name_is_shown_by_its_key(hass: HomeAssistant, options, monkeypatch):
+    zone = {k: v for k, v in options["settings"]["zones"][0].items() if k != "name"}
+
+    async def defaults(_hass):
+        return {"settings": {**options["settings"], "zones": [zone]}}
+    monkeypatch.setattr(config_flow, "async_read_defaults", defaults)
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "forms"})
+    while r["step_id"] != "zone":
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], shown(r))
+        assert not r["errors"]
+    assert r["description_placeholders"] == {"zone": "lawn"}
 
 
 async def test_a_new_entry_defaults_to_unlimited(hass: HomeAssistant, options):

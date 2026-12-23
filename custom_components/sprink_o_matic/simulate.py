@@ -29,12 +29,12 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import history, sun, words
-from .config_flow import home_site
 from .const import DOMAIN
 from .core import codec, messages, rain, sim, sim_report
 from .core import fields as F
 from .core import state as S
 from .core.model import Care, Settings
+from .settings_edit import home_site
 
 DATA = f"{DOMAIN}_simulation"
 STORE_VERSION = 1
