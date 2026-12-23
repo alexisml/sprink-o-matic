@@ -90,9 +90,21 @@ test("a comma is the decimal sign too, and shown where the language writes one",
   }
 });
 
+test("where the language writes a decimal sign of its own, a point is shown: what is shown can be typed on", async ({page}) => {
+  for (const lang of ["fa", "ar-EG"]) {                   // Persian and Egyptian Arabic write U+066B
+    const view = {...scene("en", "planned"), language: lang};
+    const got = await open(page, lang, view, {path: "/settings/tank", answers: {get: [stored("tank", "tank_reserve_l", 1.5)]}});
+    await expect(input(page, "tank_reserve_l")).toHaveValue("1.5");
+    await keys(page, input(page, "tank_reserve_l"), "<7");
+    await page.locator("sprink-o-matic-settings .actions button.primary").click();
+    const saves = async () => (await got.asked()).filter((m: any) => m.type === "sprink_o_matic/settings/save");
+    await expect.poll(async () => (await saves()).map((m: any) => m.values)).toEqual([{tank_reserve_l: 1.7}]);
+  }
+});
+
 test("what may be thousands, or is no number, is refused as typed: never another number", async ({page}) => {
   for (const [lang, typed] of [["en", "1,500"], ["es", "1.500"], ["en", "1,500.5"], ["en", "1e"], ["en", "-"], ["en", "12 L"],
-                               ["en", "1.2.3"], ["en", "Infinity"], ["en", "0x10"]] as const) {
+                               ["en", "1.2.3"], ["en", "Infinity"], ["en", "0x10"], ["en", "1e999"], ["en", "-1e999"]] as const) {
     const got = await open(page, lang, scene(lang, "planned"), {path: "/settings/tank"});
     await keys(page, input(page, "tank_reserve_l"), clear(typed));
     await expect(input(page, "tank_reserve_l")).toHaveValue(typed);

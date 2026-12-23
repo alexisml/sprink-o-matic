@@ -701,6 +701,14 @@
         "title": "Save",
         "description": "Not saved: some settings are refused. Fix them in their forms (each part names what it adds), or under Advanced: edit as YAML. Send to go back to the menu. {error}"
       },
+      "ask": {
+        "title": "Save anyway?",
+        "description": "{asks}",
+        "menu_options": {
+          "store": "Save anyway",
+          "back": "Back, without saving"
+        }
+      },
       "probes": {
         "title": "Soil probes",
         "description": "How far the soil probes' dryness is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
@@ -747,6 +755,9 @@
       "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Water supply settings, Supply meter's place). Without it, leave the supply meter out for now.",
       "meter_needs_an_estimate": "A zone with a water meter, its own or the supply's, needs its estimated flow too (the zone's settings, L/min): it is what tells a wrong meter. Leave the meter out for now, or give the zone its estimate first.",
       "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
+    },
+    "abort": {
+      "stale": "Not saved: the settings were changed elsewhere, in the panel or in another Configure, after this one was opened, and saving would undo that. Open Configure again: it shows the settings as they are now."
     }
   },
   "entity": {

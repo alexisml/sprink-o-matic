@@ -231,6 +231,25 @@ async def test_a_save_is_stored_as_configure_stores_it_and_used_at_once(admin: C
     assert "gust_kmh" not in world.entry.options["settings"].get("waits", {})
 
 
+async def test_a_save_that_changes_nothing_stores_the_short_form_as_configure_does(hass: HomeAssistant, world: World,
+                                                                                   options):
+    """The stored settings may have a default written out (an older release's, or a file's): both drop it, and the
+    panel doesn't reload for it."""
+    options["settings"]["supply"] = {"type": "tank"}
+    options["settings"]["waits"] = {**options["settings"].get("waits", {}), "gust_kmh": 25}
+    await world.install(options)
+    admin, rt, start = (await _users(hass))[0], world.rt, copy.deepcopy(dict(world.entry.options))
+    got = await _save(admin, "budget", {"notices_summary": None})
+    assert (got["status"], got["changed"]) == ("saved", False) and world.rt is rt
+    by_panel = copy.deepcopy(dict(world.entry.options))
+    assert "gust_kmh" not in by_panel["settings"]["waits"]
+    hass.config_entries.async_update_entry(world.entry, options=start)
+    r = await hass.config_entries.options.async_init(world.entry.entry_id)
+    await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done()
+    assert json.dumps(dict(world.entry.options), sort_keys=True) == json.dumps(by_panel, sort_keys=True)
+
+
 async def test_a_page_changed_elsewhere_meanwhile_is_not_overwritten(admin: Client, world: World):
     seen = (await _page(admin, "waits"))["seen"]
     assert (await _save(admin, "tank", {"tank_reserve_l": 123}))["status"] == "saved"       # another page: no matter
@@ -579,7 +598,7 @@ async def test_the_recorded_settings_are_what_the_commands_give(admin: Client, w
     await world.rt.async_force(Kind.FULL, When.TONIGHT, 4)
     got["ask"] = await _save(admin, "tank", {"tank_reserve_l": 1200, "tank_fill_lpm": 0.1}, **said)
     assert [got[k]["status"] for k in ("refused", "remove", "ask")] == ["refused", "ask", "ask"]
-    assert len(got["ask"]["asks"]) == 2
+    assert len(got["ask"]["asks"]) == 3
     assert set(got["preview"]["plans"]) == {"now", "changed"}
     text = json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
     path = pathlib.Path(__file__).parents[1] / "fixtures" / "panel" / f"settings.{language}.json"

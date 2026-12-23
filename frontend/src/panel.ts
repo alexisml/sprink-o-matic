@@ -240,8 +240,10 @@ export class SprinkOMaticPanel extends LitElement {
     }
   }
 
-  /** A question in a dialog of its own: true once answered yes, false however else it closes. */
-  private readonly ask = (question: Question): Promise<boolean> => {
+  /** A question in a dialog of its own: true once answered yes, false however else it closes, or when the panel was
+   * left before it came (nobody would see it, and its history entry would be one Back that does nothing). */
+  private readonly ask = async (question: Question): Promise<boolean> => {
+    if (!this.isConnected) return false;
     this.open();
     return new Promise((then) => { this.asking = {...question, then}; });
   };
@@ -431,9 +433,9 @@ export class SprinkOMaticPanel extends LitElement {
       ${v.warnings?.length ? html`<section class="card warnings">
           <h2>${this.t("warnings")}</h2>
           ${v.warnings.map((w) => html`<div class="row warning${w.error ? " error" : ""}"><p>${w.says}</p>
-            ${v.admin && w.settings === "tank" ? html`<button class="text"
-              @click=${() => this.go({name: "under", above: "settings", key: "tank"})}>${this.t("tank_settings")}</button>`
-              : nothing}
+            ${v.admin && w.settings ? html`<button class="text"
+              @click=${() => this.go({name: "under", above: "settings", key: w.settings!})}>${
+                this.t(`${w.settings.split(/[/?]/)[0]}_settings`)}</button>` : nothing}
             ${v.admin && !w.stays ? html`<button class="text" ?disabled=${this.busy}
               @click=${() => void this.keyed("dismiss", w.key)}>${this.t("dismiss")}</button>` : nothing}</div>`)}
         </section>` : nothing}

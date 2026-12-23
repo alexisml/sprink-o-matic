@@ -20,8 +20,10 @@ from homeassistant.helpers import selector
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import coverage, input_table
 from .core import fields as F
+from .core.messages import Message, Name, render
 from .core.model import upgrade
-from .settings_edit import Draft, coverage_warning, home_site, say, window_text
+from .settings_edit import Draft, coverage_warning, home_site, say, window_says
+from .words import EDITED, async_table
 
 FORM_GROUPS = ("site", "tariff", "budget", "tank", "waits", "window")      # zones have steps of their own
 INPUT_KEYS = {i.key for i in input_table.GLOBAL} | {"notify_action", "notify_data"}
@@ -125,13 +127,21 @@ class _Steps:
     """The steps both flows share: the group forms, the zones, the YAML step, the inputs."""
 
     draft: Draft
+    table: dict[str, str]                  # the sentences and the forms' names, in Home Assistant's language
     zone_keys: list[str]
     zone_index: int = 0
     forms: bool = False                    # editing by forms: each part comes back to the menu (or goes on)
     zone_edit: str | None = None           # the zone being edited (None: a new one)
     site_warned: dict | None = None
     coverage_warned: dict | None = None       # the settings last warned of short coverage (F-227): kept if sent again
-    coverage_stored: str | None = None        # the warning the stored settings already had (the YAML route's)
+    coverage_stored: list[Message] = []       # the warning the stored settings already had (the YAML route's)
+
+    async def _open(self, draft: Draft) -> None:
+        self.draft, self.zone_keys = draft, []
+        self.table = await async_table(self.hass, self.hass.config.language, EDITED)
+
+    def _text(self, says: list[Message], between: str = " ") -> str:
+        return between.join(render(m, self.table) for m in says)
 
     # --- the group forms ---
 
@@ -146,19 +156,19 @@ class _Steps:
             site = change.settings.get("site")
             if not errors and (far := draft.site_far(change)) and site != self.site_warned:
                 self.site_warned = site                                      # said once; saved if sent again
-                error = f"{far:.0f} km from Home Assistant's location, where sunrise comes from"
+                error = self._text([far])
                 errors["base"] = "site_far"
             if not errors and change.settings != self.coverage_warned and (short := draft.coverage_short(change)):
                 self.coverage_warned = F.copy(change.settings)               # said once; saved if sent again
-                error, errors["base"] = coverage.say(short), "coverage_short"
+                error, errors["base"] = self._text(coverage.says(short)), "coverage_short"
             if not errors:
                 draft.take(change)
                 return await (self._zone_saved(change.zone) if group == "zones" else self._next())
         return self.async_show_form(
             step_id=step, data_schema=form_schema(specs, draft.settings, zone, user_input), errors=errors,
             description_placeholders={"error": error, "zone": self._zone_name(zone), **self._site_text(),
-                                      "window_year": window_text(self.hass, draft.settings) if group == "window"
-                                      else ""})
+                                      "window_year": self._text(window_says(self.hass, draft.settings))
+                                      if group == "window" else ""})
 
     @staticmethod
     def _refused(problems: list[F.Problem], keys: Container[str]) -> tuple[dict[str, str], str]:
@@ -179,8 +189,9 @@ class _Steps:
     def _site_text(self) -> dict:
         used = F.resolve(self.draft.settings, home_site(self.hass))["site"]
         src = F.site_source(self.draft.settings)
-        return {"site": ", ".join(f"{k} {used[k]:g} ({'set here' if src[k] == 'settings' else 'Home Assistant'})"
-                                  for k in ("latitude", "longitude", "elevation_m"))}
+        return {"site": self._text([Message(f"settings.site.{where}", {
+            "name": Name(f"options.step.site.data.site_{k}"), "value": f"{used[k]:g}"})
+            for k, where in src.items()], ", ")}
 
     async def async_step_site(self, user_input: dict | None = None) -> ConfigFlowResult:
         return await self._group("site", user_input)
@@ -282,7 +293,7 @@ class _Steps:
                     and (warn := coverage_warning(self.hass, settings)) \
                     and warn != self.coverage_stored:                       # the whole settings: once, if new
                 self.coverage_warned = F.copy(settings)
-                errors["base"], error = "coverage_short", warn
+                errors["base"], error = "coverage_short", self._text(warn)
             elif self.forms and self.draft.new and (problems := self.draft.problems()):
                 errors["base"], error = "invalid_settings", say(problems)      # a new entry: the whole, last
             elif self.forms:
@@ -329,7 +340,6 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
     MINOR_VERSION = ENTRY_MINOR_VERSION
 
     def __init__(self) -> None:
-        self.zone_keys = []
         self.queue: list[str] = []
         self.inputs_done = False
 
@@ -337,7 +347,7 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
         defaults = await async_read_defaults(self.hass)
         settings = upgrade(defaults.get("settings", {}))               # a file from an older version too
         settings, numbered, _ = F.number_zones(settings, None, 0)      # keyless: numbered
-        self.draft = Draft(self.hass, settings, defaults.get("entities", {}), numbered=numbered)
+        await self._open(Draft(self.hass, settings, defaults.get("entities", {}), numbered=numbered))
         return self.async_show_menu(step_id="user", menu_options=["forms", "settings"])
 
     async def async_step_forms(self, user_input: dict | None = None) -> ConfigFlowResult:
@@ -378,12 +388,13 @@ class SprinkOMaticConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):
 class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
     """A menu of the groups, each a form that comes back to it; Save saves (each form was checked whole).
     Saving reloads the entry (a second; no restart). The YAML step keeps today's route: settings, inputs,
-    every zone's inputs, saved."""
+    every zone's inputs, saved. What the save does to tonight is asked first, as in the panel (D-68)."""
+
+    asked: list[Message]                   # the question on screen: a yes is to it only
 
     async def async_step_init(self, user_input: dict | None = None) -> ConfigFlowResult:
-        self.draft = Draft.of(self.hass, self.config_entry)
+        await self._open(Draft.of(self.hass, self.config_entry))
         self.coverage_stored = coverage_warning(self.hass, self.draft.settings)
-        self.zone_keys = []
         return await self._next()
 
     async def _next(self) -> ConfigFlowResult:
@@ -396,11 +407,31 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         """The whole settings checked, then saved; what is still refused is named (sent again: the menu)."""
         if user_input is not None:
             return await self._next()
+        self.asked = []
+        return await self.async_step_ask()
+
+    async def async_step_ask(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Saved, unless the save asks something not answered yet. Everything is looked at again after the answer: the
+        night, a force or the settings may have changed while the question was on screen."""
+        if self.draft.stale:
+            return self.async_abort(reason="stale")
         if problems := self.draft.problems():
             return self.async_show_form(step_id="save", data_schema=vol.Schema({}),
                                         errors={"base": "invalid_settings"},
                                         description_placeholders={"error": say(problems)})
+        if (asks := self.draft.asks()) and asks != self.asked:
+            self.asked = asks
+            return self.async_show_menu(step_id="ask", menu_options=["store", "back"],
+                                        description_placeholders={"asks": self._text(asks, "\n\n")})
         return self._finish()
+
+    async def async_step_store(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Yes to the question."""
+        return await self.async_step_ask()
+
+    async def async_step_back(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Not saved: the parts again, with what was changed."""
+        return await self._next()
 
     async def _done(self) -> ConfigFlowResult:
         return await self.async_step_save()

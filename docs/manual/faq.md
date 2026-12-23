@@ -43,10 +43,10 @@ Its verdict is in the Last night sensor, and the reasoning in its `trace` ([The 
 It lifts every money limit, and nothing else: the due mark, the waits and the absolute maximum per night still apply. A binary sensor shows when it is on.
 
 **Do I need to restart Home Assistant after changing a setting?**
-No. Saving in **Configure** reloads the integration.
+No. Saving in **Configure** or in the panel's settings reloads the integration.
 
 **Which languages does it speak?**
-English and Spanish, for entity names and sentences. Other languages show English.
+English and Spanish, for entity names and sentences. Other languages show English. One part is in English only for now: in **Configure**, the detailed reason a value is refused (such as `tariff.blocks: each row's upper limit above the one before`). The short reason beside the field, and the panel's settings, are in your language.
 
 **Where does it keep its data?**
 In `config/.storage/sprink_o_matic.<entry id>`, as JSON. Settings live in the integration's options. **Download diagnostics** gives you both.

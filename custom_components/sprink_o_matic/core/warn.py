@@ -36,6 +36,12 @@ REACHED_KEPT = 5
 COVERAGE = "coverage_short"
 PRICE_LOST = "price_lost"
 TANK_SENSOR = ("tank_assumed", "tank_held", "tank_held_low")
+# The settings' page that settles a warning, by how its kind begins (panel_settings.py). A flow that changed and a meter
+# that went silent have none: there is nothing to set. `show` names an advanced setting, so that the page shows it.
+SETTLED_ON = {"tank_": "tank", "refill_small": "tank?show=tank_house_lph", "need_tank": "tank",
+              "need_window": "window", COVERAGE: "window", "need_night_max": "budget", "night_max_": "budget",
+              "budget_gone": "budget", PRICE_LOST: "tariff", "extreme_suggest": "zones", "uneven_weight": "zones",
+              "meter_off": "zones", "estimate_missing": "zones"}
 
 
 @dataclass(frozen=True)
@@ -49,8 +55,11 @@ class Warn:
 
     @property
     def settings(self) -> str | None:
-        """The settings' page it is put right on (panel_settings.py), for the panel's button."""
-        return "tank" if self.kind.startswith("tank_") else None
+        """The address of the settings' page that settles it, for the panel's button: a zone's is its own."""
+        if self.kind == COVERAGE and self.params["window_pct"] == "100%":           # the tank alone falls short
+            return "tank"
+        page = next((p for k, p in SETTLED_ON.items() if self.kind.startswith(k)), None)
+        return f"{page}/{self.zone}" if page == "zones" else page
 
     @property
     def key(self) -> str:

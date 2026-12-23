@@ -569,7 +569,8 @@ def test_the_warnings_are_for_everyone_and_the_dismissed_list_for_administrators
     state = _dismissed_one(state, now)
     for admin in (True, False):
         v = view.render(_everyday(settings, state, now, warnings=(DRY_SPELL,), admin=admin), None)
-        assert v["warnings"] == [{"key": "extreme_suggest_lawn", "error": False, "stays": False, "settings": None,
+        assert v["warnings"] == [{"key": "extreme_suggest_lawn", "error": False, "stays": False,
+                                  "settings": "zones/lawn",
                                   "says": messages.render(Message("panel.warn.extreme_suggest", DRY_SPELL.params))}]
         assert (v["dismissed"] is None) != admin
     got = view.render(_everyday(settings, state, now), None)["dismissed"]

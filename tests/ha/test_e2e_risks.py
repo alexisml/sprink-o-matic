@@ -341,6 +341,8 @@ async def test_tank_full_against_a_low_reading_ignores_the_sensor_until_the_tank
         r = await hass.config_entries.options.async_init(world.entry.entry_id)
         for data in ({"next_step_id": step}, None, {"next_step_id": "save"}):
             r = await hass.config_entries.options.async_configure(r["flow_id"], data or shown(r) | change)
+        if r["type"] == "menu":                                       # it waters: asked first (D-68)
+            r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "store"})
         assert r["type"] == "create_entry", r.get("errors")
         await hass.async_block_till_done()
         await world.minutes(1)

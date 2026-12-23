@@ -1,4 +1,4 @@
-// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 9). Every sentence
+// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
 export const PANEL_VERSION = 10;
@@ -200,7 +200,7 @@ export interface Warning {
   error: boolean;
   /** It can't be dismissed: how the install stands, not an event (F-071). */
   stays: boolean;
-  /** The settings page it is put right on, when there is one. */
+  /** The address of the settings page that settles it (`tank`, `zones/lawn`, `tank?show=<setting>`), when there is one. */
   settings?: string | null;
 }
 

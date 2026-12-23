@@ -18,8 +18,9 @@ export const written = (value: unknown, read: (text: string) => unknown, show: (
     if (el && !same(read(el.value), value)) el.value = show(value);
   });
 
+/** The decimal sign shown: the language's, or a point where that is neither of the two `read` takes. */
 const separator = (language: string): string =>
-  new Intl.NumberFormat(language).formatToParts(1.5).find((p) => p.type === "decimal")!.value;
+  new Intl.NumberFormat(language).formatToParts(1.5).some((p) => p.type === "decimal" && p.value === ",") ? "," : ".";
 
 /** A point and a comma are both the decimal sign, but the one the language doesn't write, before three digits, may be
  * the thousands': 1,500 in English isn't read. */
@@ -27,7 +28,8 @@ function read(text: string, language: string): Typed {
   const t = text.trim(), other = separator(language) === "," ? "\\." : ",";
   if (!t) return null;
   if (!/^[+-]?(\d+[.,]?\d*|[.,]\d+)(e[+-]?\d+)?$/i.test(t)) return UNREADABLE;
-  return new RegExp(`^[+-]?[1-9]\\d{0,2}${other}\\d{3}$`).test(t) ? UNREADABLE : Number(t.replace(",", "."));
+  const n = Number(t.replace(",", "."));                    // 1e999 is infinity, which JSON would send as none
+  return !Number.isFinite(n) || new RegExp(`^[+-]?[1-9]\\d{0,2}${other}\\d{3}$`).test(t) ? UNREADABLE : n;
 }
 
 export interface NumberOptions {

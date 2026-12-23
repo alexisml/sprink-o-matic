@@ -2,10 +2,11 @@
  "ask": {
   "asks": [
    "Force full, 4 mm is set for the night of 2026-12-17. Saving cancels it.",
-   "On an average day of the hottest month the zones need 1575 L: the window is 100% of the time that takes; the tank can give 44% of it."
+   "On an average day of the hottest month the zones need 1575 L.",
+   "The tank fills too slowly: it can give 44% of it."
   ],
   "changed": true,
-  "confirm": "20d1511292f0038b",
+  "confirm": "bc8ce6f8ee6ace82",
   "problems": [],
   "says": [],
   "status": "ask",

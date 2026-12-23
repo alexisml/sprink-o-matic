@@ -21,6 +21,7 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
+from .messages import Message
 from .model import Settings
 from .night import WINDOW_MARGIN_MIN
 from .warn import COVERAGE, Dismissed, Warn
@@ -115,16 +116,8 @@ def warn(c: Coverage) -> Warn:
                            "tank_pct": "—" if c.tank_pct is None else f"{whole(c.tank_pct)}%"})
 
 
-def say(c: Coverage) -> str:
-    """The warning, in English (the forms' messages are), naming the cause."""
-    month = dt.date(2000, c.month, 1).strftime("%B")
-    parts = []
-    if "window" in c.causes:
-        parts.append(f"the window is too short: it is {whole(c.window_pct)}% of the time that takes")
-    if "tank" in c.causes:
-        parts.append(f"the tank fills too slowly: it can give {whole(c.tank_pct)}% of it")
-    text = (f"On an average day of the hottest month ({month}), the zones need {c.need_l:.0f} L; "
-            + " and ".join(parts) + ".")
-    if c.left_out:
-        text += f" Left out, with no flow estimate: {', '.join(c.left_out)}."
-    return text
+def says(c: Coverage) -> list[Message]:
+    """The warning naming its causes, for the forms and the panel's question."""
+    figures = warn(c).params
+    return [Message(f"settings.coverage.{part}", figures) for part in ("need", *c.causes)] \
+        + ([Message("settings.coverage.left_out", {"zones": ", ".join(c.left_out)})] if c.left_out else [])

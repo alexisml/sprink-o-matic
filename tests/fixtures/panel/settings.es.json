@@ -2,10 +2,11 @@
  "ask": {
   "asks": [
    "Forzar completo, 4 mm está marcado para la noche del 2026-12-17. Al guardar se cancela.",
-   "En un día promedio del mes más caluroso las zonas necesitan 1575 L: la ventana es el 100% del tiempo que eso lleva; el tanque puede dar el 44%."
+   "En un día promedio del mes más caluroso las zonas necesitan 1575 L.",
+   "El tanque se llena muy despacio: puede dar el 44%."
   ],
   "changed": true,
-  "confirm": "20d1511292f0038b",
+  "confirm": "bc8ce6f8ee6ace82",
   "problems": [],
   "says": [],
   "status": "ask",
