@@ -47,7 +47,7 @@ def ours(state, settings, now=START, until=END):
     while state.night.phase is not Phase.DONE and now <= until:
         w = state.night.watering
         open_valves = frozenset({w.valve}) if w and now < w.ends else frozenset()
-        available, filling = S.tank_now(settings, S.night_tank(state), now)
+        available, filling = S.night_water(state, settings, now)
         snap = N.Snapshot(now=now, tank_available_l=available, tank_filling=filling, open_valves=open_valves,
                           wind_mean_kmh=0.0, gust_kmh=0.0)
         if w and now >= w.ends and not state.night.dry_run:

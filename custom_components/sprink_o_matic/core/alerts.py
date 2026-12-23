@@ -2,6 +2,8 @@
 what Home Assistant reads now are passed in; the alert sensor only shows it."""
 from __future__ import annotations
 
+import datetime as dt
+
 from . import guard, rain
 from . import state as S
 from .messages import Message
@@ -33,7 +35,8 @@ def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:
 
 
 def current(state: State, settings: Settings, controller_limit_min: float | None = None,
-            block_max_pending: bool = False, names: dict[str, str] | None = None) -> Message | None:
+            block_max_pending: bool = False, names: dict[str, str] | None = None,
+            tz: dt.tzinfo | None = None) -> Message | None:
     """The first alert that applies, or None. `block_max_pending`: an updated install still waiting for
     its run maximum (runtime's update step); the controller-limit alert waits for it. `names`: what each
     input is called (see names()); an input without one shows its key."""
@@ -69,6 +72,8 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
             return Message("alert.rain_unknown_some", {"input": source, "zones": ", ".join(
                 settings.zone(z).name for z in held)})
         return Message("alert.rain_unknown_probes", {"input": source})
+    if failed := S.tank_failure(state, settings):              # F-227; after the rain's, which stop every watering
+        return Message(f"alert.{failed[0]}", {"since": f"{failed[1].astimezone(tz):%Y-%m-%d %H:%M}"})
     if len(state.filled_hours) > STATION_GAP_HOURS:
         if missing := S.gap_inputs(state):
             return Message("alert.station_gaps", {"hours": len(state.filled_hours), "inputs": called(missing)})

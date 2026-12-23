@@ -191,7 +191,8 @@ def _tank_attrs(rt: Runtime, _z) -> dict:
     return {"available": round(tank_mod.available_l(t, now, s)), "reserve": s.reserve_l,
             "full_at": t.full_at.isoformat() if t.full_at else None, "filling": t.filling,
             "assumed_refill": s.fill_lpm is not None
-            and t.source not in (tank_mod.Source.LEVEL, tank_mod.Source.FLOW),          # not while a sensor counts
+            and t.source not in (tank_mod.Source.LEVEL, tank_mod.Source.FLOW)           # not while a sensor counts
+            and not tank_mod.held(t),                                                   # nor a silent one's count
             # F-227: what sets the count (level, flow, rate or none), and whether a better way is set but stale
             # or untrusted; the fill rate in use and where it comes from
             "source": t.source.value, "calculated": t.calculated,

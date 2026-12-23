@@ -2,14 +2,19 @@
 in Home Assistant's test instance: valves that disobey, the soak, the controller's limit, the tank never
 marked full, the window's end from Home Assistant's sunrise, a real run's booking and the money it shows,
 and the logbook in Spanish. Each test changes only what it is about (tests/ha/harness.py)."""
+import dataclasses
 import datetime as dt
 
+import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.sun import get_astral_event_date
+from homeassistant.util import dt as dt_util
 
 from custom_components.sprink_o_matic.core import night as night_mod
 
 from .harness import World
+from .test_warnings import ours
 
 AT = dt.datetime(2027, 1, 20, 23, 0)          # installed: the first night is the 21st, from 00:05
 NIGHT_OVER = dt.time(7, 30)
@@ -148,6 +153,30 @@ async def test_a_new_install_with_a_refill_rate_starts_full(hass: HomeAssistant,
     assert world.attrs("sensor.sprink_o_matic_tank")["assumed_refill"] is True
 
 
+@pytest.mark.parametrize("mode", ["live", "dry_run"])
+async def test_a_tank_with_a_rate_and_no_float_band_refills_as_it_waters(hass: HomeAssistant, world: World, options,
+                                                                         mode):
+    """F-071: an empty band is 0. The tank holds 1000 L over its reserve; the night draws more, for the tank starts
+    to refill at its rate as soon as a run is booked, and it stays between empty and full, on paper too. In a dry
+    run the real one isn't touched."""
+    options["settings"]["tank"] |= {"capacity_l": 2000, "reserve_l": 1000, "house_lph": 0, "float_band_l": None,
+                                    "fill_lpm": 40}
+    await world.install(options, at=AT, tank_full=False)
+    if mode == "live":
+        await world.go_live()
+    levels = []
+
+    def look():
+        st = world.rt.state
+        levels.append((st.dry_tank if mode == "dry_run" and st.dry_tank else st.tank).estimate_l)
+    await world.until(NIGHT_OVER, each=look)
+    night = world.rt.state.nights[-1]
+    assert night.dry_run is (mode == "dry_run") and sum(night.delivered_l.values()) > 1200
+    assert min(levels) < 1700 and all(0 <= x <= 2000 for x in levels) and levels[-1] == 2000
+    assert 40 in {round(b - a, 1) for a, b in zip(levels, levels[1:], strict=False)}            # L a minute
+    assert mode == "live" or world.rt.state.tank.estimate_l == 2000
+
+
 async def test_a_tank_never_seen_full_without_a_refill_is_empty_and_waters_nothing(hass: HomeAssistant,
                                                                                    world: World, options):
     """F-070, F-071: no refill rate, Tank full never pressed: the tank counts as empty, so the night
@@ -160,6 +189,127 @@ async def test_a_tank_never_seen_full_without_a_refill_is_empty_and_waters_nothi
     assert not world.rt.state.nights[-1].passes
     await world.press("button.sprink_o_matic_tank_full")
     assert number(hass, "sensor.sprink_o_matic_tank") > 0
+
+
+def low_tank(world: World, options, sensor: str, **tank) -> str:
+    """Live's tank counted by `sensor`, 300 L in it under a reserve of 1000. Returns the sensor's entity."""
+    options["settings"]["tank"] |= {"capacity_l": 2000, "reserve_l": 1000, "house_lph": 0} | tank
+    options["entities"][sensor] = entity = f"sensor.{sensor}"
+    world.sensors[entity] = 300 if sensor == "tank_level" else 0
+    return entity
+
+
+@pytest.mark.parametrize(("sensor", "rate", "silent"), [("tank_level", None, False), ("tank_level", 40, True),
+                                                        ("tank_fill", 40, True)])
+async def test_live_opens_nothing_from_a_tank_under_its_reserve(hass: HomeAssistant, world: World, options, sensor,
+                                                                rate, silent):
+    """F-227: a dry run's rule for its own copy never reaches Live, and a sensor that went silent, no float band set,
+    leaves the count where it was: not a valve opens. The evening's plan says so too, and the night's words speak of no
+    refill. Unavailable, the held count is a repair, the panel's line and the alert."""
+    entity = low_tank(world, options, sensor, fill_lpm=rate, float_band_l=None)
+    await world.install(options, at=AT, tank_full=False)
+    await world.go_live()
+    await world.minutes(2)
+    world.rt.state = dataclasses.replace(world.rt.state, tank=dataclasses.replace(world.rt.state.tank, estimate_l=300))
+    if silent:
+        world.sensors[entity] = "unavailable"
+    await world.until(NIGHT_OVER)
+    assert "Open" not in [k for k, _, _ in world.driven] and number(hass, "sensor.sprink_o_matic_tank") == 300
+    assert world.rt.state.nights and not world.rt.state.dry_tank
+    said = hass.states.get("sensor.sprink_o_matic_last_night").state
+    assert "not enough water in the tank" in said and "refill" not in said
+    await world.until(dt.time(20, 30))
+    assert sum(world.rt.state.plan.summary.delivered_l.values()) == 0
+    assert ours(hass, "tank_assumed") == {} and bool(ours(hass, "tank_held")) is silent
+    assert ("tank_held" in [w.kind for w in world.rt.active_warnings()]) is silent
+    assert ("down to the reserve" in (world.attrs("binary_sensor.sprink_o_matic_alert").get("text") or "")) is silent
+
+
+async def test_a_refill_assumed_past_a_silent_sensor_is_told(hass: HomeAssistant, world: World, options):
+    """F-227: with a float band the count goes on without its sensor, so a repair, the panel's line and the alert say
+    that the pump can run dry, until the sensor counts again."""
+    entity = low_tank(world, options, "tank_level", fill_lpm=40, float_band_l=250)
+    await world.install(options, at=AT, tank_full=False)
+    await world.go_live()
+    await world.minutes(2)
+    world.sensors[entity] = "unavailable"
+    await world.minutes(10)
+    assert ours(hass, "tank_assumed") == {}                                          # a restart's gap is no news
+    await world.minutes(7)
+    since = world.rt.state.tank.silence.told.astimezone(world.tz)
+    assert ours(hass, "tank_assumed") == {f"{world.entry.entry_id}_tank_assumed": {"since": f"{since:%Y-%m-%d %H:%M}"}}
+    assert "tank_assumed" in [w.kind for w in world.rt.active_warnings()]
+    alert = "binary_sensor.sprink_o_matic_alert"
+    assert hass.states.get(alert).state == "on" and "the pump can run dry" in world.attrs(alert)["text"]
+    world.sensors[entity] = 500
+    await world.minutes(2)
+    assert ours(hass, "tank_assumed") == {} and "pump" not in (world.attrs(alert).get("text") or "")
+
+
+async def test_a_dismissed_tank_sensor_warns_again_when_it_fails_again(hass: HomeAssistant, world: World, options):
+    """F-227: dismissed, it stays quiet while that failure lasts, in Off and back too; the sensor back and gone again
+    is a new one."""
+    entity = low_tank(world, options, "tank_level", fill_lpm=40, float_band_l=250)
+    await world.install(options, at=AT, tank_full=False)
+    world.sensors[entity] = "unavailable"
+    await world.minutes(17)
+    (issue,) = ours(hass, "tank_assumed")
+    ir.async_ignore_issue(hass, "sprink_o_matic", issue, True)
+    await world.minutes(2)
+    for mode in ("off", "dry_run"):
+        await world.select("select.sprink_o_matic_mode", mode)
+        await world.minutes(2)
+        assert world.rt.active_warnings() == () and "tank_assumed" in world.rt.state.dismissed
+    world.sensors[entity] = 500
+    await world.minutes(2)
+    assert "tank_assumed" not in world.rt.state.dismissed
+    world.sensors[entity] = "unavailable"
+    await world.minutes(17)
+    assert [w.kind for w in world.rt.active_warnings()] == ["tank_assumed"] and ours(hass, "tank_assumed")
+
+
+async def test_a_tank_sensor_is_down_only_when_it_cannot_be_read(hass: HomeAssistant, world: World, options):
+    """F-227: silent past its age limit it counts nothing, and isn't down; unavailable, no number or a unit that isn't
+    one, it is; with two set, both must be."""
+    level = low_tank(world, options, "tank_level", fill_lpm=40, float_band_l=250)
+    fill = low_tank(world, options, "tank_fill", fill_lpm=40, float_band_l=250)
+    await world.install(options, at=AT, tank_full=False)
+
+    def read(ago_h=0):
+        got = world.rt.inputs.tank(dt_util.now(world.tz) + dt.timedelta(hours=ago_h))
+        assert got["fill_at"] == (hass.states.get(fill).last_reported if got["fill"] is not None else None)
+        return got["level"] is not None, got["fill"] is not None, got["down"]
+    assert read() == (True, True, False) and read(7) == (False, False, False)
+    world.set(level, "unavailable")
+    assert read() == (False, True, False) and read(7) == (False, False, False)
+    world.set(fill, "no number")
+    assert read() == (False, False, True)
+    hass.states.async_set(level, "300", {"unit_of_measurement": "kg"})
+    assert read() == (False, False, True)
+    world.set(level, "300")
+    assert read() == (True, False, False)
+
+
+@pytest.mark.parametrize("counted_by", ["level", "fill flow", "rate and band"])
+async def test_a_dry_run_goes_on_watering_whatever_counts_the_tank(hass: HomeAssistant, world: World, options,
+                                                                   counted_by):
+    """F-072, F-227: three nights. The real tank stays full, for nothing really waters; the copy a dry run draws
+    on refills, or is left out, though its sensor sees none of it. Only the nights and the evening's plan go minute by
+    minute."""
+    options["settings"]["tank"] |= {"capacity_l": 2000, "reserve_l": 1000}
+    if counted_by != "rate and band":
+        options["settings"]["tank"] |= {"float_band_l": None, "fill_lpm": None}
+        entity, value = {"level": ("tank_level", 2000), "fill flow": ("tank_fill", 0)}[counted_by]
+        options["entities"][entity] = f"sensor.{entity}"
+        world.sensors[f"sensor.{entity}"] = value
+    await world.install(options, at=AT)
+    for day in (21, 22, 23):
+        await world.until(dt.time(4, 30))
+        assert sum(world.rt.state.nights[-1].delivered_l.values()) > 1200 and len(world.rt.state.nights) == day - 20
+        await world.jump(dt.datetime(2027, 1, day, 20, 25, tzinfo=world.tz))
+        await world.minutes(5)
+        assert sum(world.rt.state.plan.summary.delivered_l.values()) > 1200
+        await world.jump(dt.datetime(2027, 1, day, 23, 55, tzinfo=world.tz))
 
 
 # ---- the window's end, from Home Assistant's sunrise -----------------------------------------------------

@@ -148,3 +148,15 @@ def test_a_new_lost_price_warns_again_though_an_earlier_one_was_dismissed():
     assert warn.still_lost(was, lost("flat 5")) == was                    # one of them typed again: nothing new
     assert warn.still_lost(was, lost("flat 5", "fixed")) == {}            # another one lost
     assert warn.still_lost(was, []) == {}                                 # typed again: the next loss is new
+
+
+def test_the_tanks_sensor_dismissed_warns_again_at_its_next_failure():
+    """F-227: the entry leaves the list once a sensor counts again, or when it failed since another time; the same
+    failure, or Off (nothing holds, still silent), changes nothing. Another warning's entry is left alone."""
+    failed = lambda since, kind="tank_assumed": [W(kind, "", since=since)]          # noqa: E731
+    other = warn.dismiss({}, W("extreme_suggest", "lawn"), NOW)
+    was = warn.dismiss(other, failed("10:00")[0], NOW)
+    for holding in (failed("10:00"), []):
+        assert warn.same_silence(was, holding, silent=True) == was
+    assert warn.same_silence(was, failed("16:00"), silent=True) == other             # silent, then unavailable
+    assert warn.same_silence(was, [], silent=False) == other

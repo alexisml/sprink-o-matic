@@ -192,7 +192,7 @@
           "tank_refill_lpm": "Optional; empty: the default. Inflow at or above this is a refill.",
           "tank_refill_min_minutes": "Optional; empty: the default. A shorter inflow isn't a refill.",
           "tank_pump_max_lpm": "Optional; empty: the default. The most a zone can draw. A meter that says more, in a run or worked out from a tank's refill, is read as wrong. With an estimate more than that divided by the bound below, the estimate times the bound counts for a run instead.",
-          "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
+          "tank_float_band_l": "Optional. The litres used before the float opens. Empty or 0: the tank refills as soon as water is drawn. It counts with the fixed fill rate; without a rate or a sensor the tank refills only by the Tank full button. Empty and 0 differ only with a tank sensor: while it is silent, empty holds the watering at the reserve, and any number, 0 too, goes on with the refill assumed.",
           "tank_fill_lpm": "Optional; empty: no fixed fill rate. With a tank: the estimated rate it refills at; with the float band, the refill is calculated from it. Used when no level or fill flow sensor counts the tank (or theirs is stale).",
           "supply_meter": "Optional; needed only with a tank and a supply meter (inputs). Before the tank (mains), it sees the refills, not each zone; after its pump, it measures each run.",
           "meter_factor": "Optional; empty: 1.5 times. A meter that says less than the zone's estimated flow divided by this isn't believed: that much is reckoned with instead, and a repair says so. It is also the most a wrong meter can stretch a watering."
@@ -558,7 +558,7 @@
           "tank_refill_lpm": "Optional; empty: the default. Inflow at or above this is a refill.",
           "tank_refill_min_minutes": "Optional; empty: the default. A shorter inflow isn't a refill.",
           "tank_pump_max_lpm": "Optional; empty: the default. The most a zone can draw. A meter that says more, in a run or worked out from a tank's refill, is read as wrong. With an estimate more than that divided by the bound below, the estimate times the bound counts for a run instead.",
-          "tank_float_band_l": "Optional; empty: the tank refills only by the Tank full button. Without a supply meter: the litres used before the float opens.",
+          "tank_float_band_l": "Optional. The litres used before the float opens. Empty or 0: the tank refills as soon as water is drawn. It counts with the fixed fill rate; without a rate or a sensor the tank refills only by the Tank full button. Empty and 0 differ only with a tank sensor: while it is silent, empty holds the watering at the reserve, and any number, 0 too, goes on with the refill assumed.",
           "tank_fill_lpm": "Optional; empty: no fixed fill rate. With a tank: the estimated rate it refills at; with the float band, the refill is calculated from it. Used when no level or fill flow sensor counts the tank (or theirs is stale).",
           "supply_meter": "Optional; needed only with a tank and a supply meter (inputs). Before the tank (mains), it sees the refills, not each zone; after its pump, it measures each run.",
           "meter_factor": "Optional; empty: 1.5 times. A meter that says less than the zone's estimated flow divided by this isn't believed: that much is reckoned with instead, and a repair says so. It is also the most a wrong meter can stretch a watering."
@@ -797,7 +797,7 @@
           "idle": "Idle",
           "waiting": "Waiting",
           "watering": "Watering",
-          "refilling": "Refilling",
+          "refilling": "Waiting for the tank",
           "done": "Done"
         }
       },
@@ -957,6 +957,14 @@
     "estimate_missing": {
       "title": "Sprink-O-Matic: {zone} needs an estimated flow",
       "description": "{zone} has a water meter but no estimated flow, so nothing tells whether the meter is right, and {zone} isn't watered. Time a run by hand and give {zone} its flow in Configure → Zones. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "tank_assumed": {
+      "title": "Sprink-O-Matic: the tank's water is only assumed",
+      "description": "No sensor has counted the tank since {since}: the one set is unavailable, or the tank must have refilled and it didn't show it. The count goes on as if the float refilled the tank at the fixed fill rate, and the watering goes on with it. If the tank isn't really filling, the pump can run dry. Look at the tank and its sensor; if you can't be sure of the water, select Off until the sensor reads again. To have the watering held instead whenever the sensor is silent, leave the float band empty in Configure → Tank. This goes away when a sensor counts the tank again. Ignore this to dismiss it until then, a new failure warns again: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "tank_held": {
+      "title": "Sprink-O-Matic: no sensor counts the tank",
+      "description": "No sensor has counted the tank since {since}: the one set is unavailable, or it is silent and the count is at the reserve. Nothing refills the count without it, so only the water counted until then is used, down to the reserve, and then the watering stops. Check the sensor. If the tank is full, press Tank full: that gives one tank more. This goes away when a sensor counts the tank again. Ignore this to dismiss it until then, a new failure warns again: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "refill_small": {
       "title": "Sprink-O-Matic: the tank may not be filling",

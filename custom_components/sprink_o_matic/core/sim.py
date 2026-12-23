@@ -37,11 +37,10 @@ from typing import Callable
 from . import balance, budget, clock, rain, tariff, water
 from . import night as night_mod
 from . import state as S
-from .model import Care, Mode, Settings, Supply, SupplyType
+from .model import Care, Mode, Settings
 
 MINUTE = dt.timedelta(minutes=1)
 HOUR = dt.timedelta(hours=1)
-NO_BAND_L = 1.0             # the float band of a tank with none set (`replayed`)
 SIM = "sim"                     # the ledger's source for a simulated run booked as real
 
 
@@ -157,9 +156,9 @@ def snapshot(inputs: Inputs, settings: Settings, st: S.State, at: dt.datetime,
              wind: list[tuple[dt.datetime, float]]) -> night_mod.Snapshot:
     """What the night reads at `at`: that instant's weather (as Home Assistant reads its sensors when a step
     fires, on the minute's tick or between ticks), the wind's mean over its window, and the tank."""
-    w, tank = inputs.minute(at), S.night_tank(st)
+    w, t = inputs.minute(at), S.night_water(st, settings, at)
     return night_mod.Snapshot(
-        now=at, tank_available_l=(t := S.tank_now(settings, tank, at))[0], tank_filling=t[1],
+        now=at, tank_available_l=t[0], tank_filling=t[1],
         wind_mean_kmh=night_mod.wind_mean(wind), gust_kmh=w.gust_kmh, raining=w.raining,
         raining_set=inputs.raining_set, rain_rate_mmh=w.rain_mmh,
         rain_gauge_set=inputs.rain_source is rain.Source.GAUGE)
@@ -238,19 +237,6 @@ def events(start: dt.datetime, end: dt.datetime, starts=()):
 
 
 # ---- a run ---------------------------------------------------------------------------------------
-
-def replayed(settings: Settings) -> Settings:
-    """The settings a replay goes by: its tank must refill, and the sensors that count a real one aren't replayed
-    (F-227). With a fixed fill rate it refills at that rate, as soon as anything is drawn when no float band is
-    set. With none it would empty once and never water again, so it is left out: an unlimited supply."""
-    if not settings.has_tank:
-        return settings
-    if not settings.tank_refills:
-        return dataclasses.replace(settings, supply=Supply(SupplyType.UNLIMITED))
-    if settings.tank.float_band_l is not None:
-        return settings
-    return dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, float_band_l=NO_BAND_L))
-
 
 def start(settings: Settings, first: dt.date, tz: dt.tzinfo, care: Care = Care.NORMAL) -> S.State:
     """A new install at the first day's midnight, in Dry run (S-5), in the given care."""

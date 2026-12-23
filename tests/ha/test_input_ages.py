@@ -56,9 +56,8 @@ async def test_unavailable_and_unset_are_unknown(hass: HomeAssistant, inputs):
 
 
 async def test_the_minute_snapshot_reads_through_the_ages(hass: HomeAssistant, inputs, freezer):
-    from custom_components.sprink_o_matic.core import tank as tank_mod
     _set(hass, sensor__wind="5", sensor__gust="9", binary_sensor__raining="on")
-    t = tank_mod.Tank(estimate_l=1000.0)
+    t = (1000.0, False)
     now = dt.datetime.now(dt.UTC)
     snap = inputs.snapshot(now, t)
     assert (snap.wind_mean_kmh, snap.gust_kmh, snap.raining) == (5, 9, True)

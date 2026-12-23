@@ -30,7 +30,7 @@ from . import tank as tank_mod
 from . import warn as warn_mod
 from .budget import ClosedMonth, ExtremeState, Run
 from .messages import Message
-from .model import Care, Mode, Settings
+from .model import Care, Mode, Settings, Supply, SupplyType, shortest_pass
 from .night import NightState, Summary
 from .planner import ZoneMemory
 from .trace import NightTrace
@@ -376,23 +376,27 @@ def without_unused_meters(state: State, settings: Settings, entities: dict) -> S
 
 def tank_minute(state: State, settings: Settings, now: dt.datetime, *,
                 level: tuple[float, dt.datetime] | None = None, fill: float | None = None,
-                level_set: bool = False, fill_set: bool = False, fill_shared: bool = False,
-                running: bool = False) -> State:
+                fill_at: dt.datetime | None = None, level_set: bool = False, fill_set: bool = False,
+                fill_shared: bool = False, running: bool = False, down: bool = False) -> State:
     """A minute of the tank (F-227): the level sensor's fresh reading (litres, when reported) and the fill flow
     sensor's (L/min), None when not set, stale or unavailable (tank_mod.minute). No tank, nothing. A dry run's
     own tank is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on
     paper. `fill_shared`: that flow is the supply meter's, which sees the house too. `running`: a valve
-    is open, or its run isn't booked yet. With a supply meter before the tank, a refill that ended may teach
-    the flow of the one zone that ran since the last (F-073)."""
+    is open, or its run isn't booked yet. `fill_at`: when the flow was reported (None: now). `down`: every
+    sensor set is unavailable. With a supply meter before the tank, a refill that ended may teach the flow
+    of the one zone that ran since the last (F-073)."""
     if not settings.has_tank:
         return state
     if tank_mod.known(state.tank) is None and starts_full(settings, fill_set):
         state = dataclasses.replace(state, tank=tank_mod.full(state.tank, now, settings.tank))   # a tank added later
-    t = tank_mod.minute(state.tank, now, settings.tank, level=level, fill=fill, level_set=level_set,
-                        fill_set=fill_set, fill_shared=fill_shared, running=running)
+    least_l = max((f.lpm for x in water.flows(settings, state.learned).values() if (f := water.usable(x))),
+                  default=0.0) * shortest_pass(settings.waits.run_min) if level_set or fill_set else 0.0
+    t = tank_mod.minute(state.tank, now, settings.tank, level=level, fill=fill, fill_at=fill_at,
+                        level_set=level_set, fill_set=fill_set, fill_shared=fill_shared, running=running,
+                        down=down, least_l=least_l)
     if t.cycle is not state.tank.cycle:
         state = _learn_from_refill(state, settings, t.cycle)
-    d = state.dry_tank and tank_mod.assume_fill(state.dry_tank, now, 1, settings.tank)
+    d = state.dry_tank and tank_mod.assume_fill(state.dry_tank, now, 1, on_paper(settings, t).tank)
     return state if (t, d) == (state.tank, state.dry_tank) else dataclasses.replace(state, tank=t, dry_tank=d)
 
 
@@ -402,6 +406,41 @@ def _learn_from_refill(state: State, settings: Settings, c: tank_mod.Cycle | Non
         return state
     return dataclasses.replace(state, learned={
         **state.learned, c.zone: water.learn(state.learned.get(c.zone, water.Learned()), c.flow_lpm)})
+
+
+def replayed(settings: Settings) -> Settings:
+    """The settings a replay goes by: its tank must refill, and the sensors that count a real one aren't replayed
+    (F-227). With a fixed fill rate it does. With none it would empty once and never water again, so it is left
+    out: an unlimited supply."""
+    if not settings.has_tank or settings.tank_refills:
+        return settings
+    return dataclasses.replace(settings, supply=Supply(SupplyType.UNLIMITED))
+
+
+def counted(settings: Settings, t: tank_mod.Tank) -> Settings:
+    """The settings to work out what Live's tank `t` will do. With a sensor set and no float band, nothing is
+    refilled at the fixed rate, now (tank_mod.count_minute) or in a plan: a refill is the sensor's to see."""
+    if settings.tank.float_band_l is not None or not tank_mod.sensed(t):
+        return settings
+    return dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=None))
+
+
+def on_paper(settings: Settings, t: tank_mod.Tank) -> Settings:
+    """The settings a dry run goes by, for its copy of the real tank `t`. No sensor sees what the copy draws, so with
+    one set it goes by `replayed`, a silent one too: nothing really waters, so one that reports only its changes has
+    nothing to say. Once it is unavailable the copy holds where Live's count does. Never for a night that opens
+    valves."""
+    return replayed(settings) if tank_mod.sensed(t) and t.silence.down is None else counted(settings, t)
+
+
+def tank_failure(state: State, settings: Settings) -> tuple[str, dt.datetime] | None:
+    """The tank's sensor failed (tank_mod.sensor_watch): the warning's kind, and since when. `tank_held`: nothing
+    refills the count, so the watering ends at the reserve; `tank_assumed`: the refill is assumed, and the pump can
+    run dry. None when it works or merely has nothing to report, and in Off."""
+    t = state.tank
+    if t.silence.told is None or not settings.has_tank or state.mode is Mode.OFF:
+        return None
+    return "tank_held" if tank_mod.held(t) else "tank_assumed", t.silence.told
 
 
 def starts_full(settings: Settings, fill_sensor: bool) -> bool:
@@ -419,9 +458,12 @@ def tank_now(settings: Settings, t: tank_mod.Tank, now: dt.datetime) -> tuple[fl
     return tank_mod.available_l(t, now, settings.tank), t.filling
 
 
-def night_tank(state: State) -> tank_mod.Tank:
-    """The tank tonight's night draws from: its own in a dry run, else the real one."""
-    return state.dry_tank if state.night.dry_run and state.dry_tank else state.tank
+def night_water(state: State, settings: Settings, now: dt.datetime) -> tuple[float, bool]:
+    """What tonight's night reads of its tank, as `tank_now`. The one place that chooses: a dry run draws on its own
+    copy, by the paper's rule; any other night on the real tank, never by that rule."""
+    if state.night.dry_run and state.dry_tank:
+        return tank_now(on_paper(settings, state.tank), state.dry_tank, now)
+    return tank_now(settings, state.tank, now)
 
 
 def tank_full(state: State, settings: Settings, now: dt.datetime) -> State:
@@ -865,7 +907,8 @@ def plan(state: State, settings: Settings, now: dt.datetime,
          window: tuple[dt.datetime, dt.datetime] | night_mod.NightWindow, outlook: Outlook,
          tz: dt.tzinfo | None = None, force: force_mod.Force | None = None) -> Plan:
     """What the next night would do if it began now: the planner's verdicts
-    (its memory untouched) run through `simulate` on today's tank, calm. A resolved window (F-220) with no
+    (its memory untouched) run through `simulate` on today's tank, calm: in Dry run by the dry run's rule, else as
+    Live counts it now, without the refills a sensor will only see later. A resolved window (F-220) with no
     time at all gives a plan that says so, with the verdicts and no passes. With `force` (F-233), or 'tonight'
     pressed for that night, it is decided by the force rules: the same calculation a forced night makes, so
     a force sensor shows what the press would do."""
@@ -875,7 +918,8 @@ def plan(state: State, settings: Settings, now: dt.datetime,
     force = force or forced_for(state, w.night)
     t = tonight(state, settings, w.night, outlook, force)
     verdicts, _ = planner.decide(settings, t, state.memory)
-    summary, _ = simulate(settings, verdicts, start=w.start, end=w.end, tank=state.tank,
+    by = (on_paper if state.mode is Mode.DRY_RUN else counted)(settings, state.tank)
+    summary, _ = simulate(by, verdicts, start=w.start, end=w.end, tank=state.tank,
                           flows=water.flows(settings, state.learned),
                           inputs=planner.inputs(settings, t, verdicts), window=w, tz=tz, force=force)
     m = money(state, settings, w.night)

@@ -179,13 +179,45 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want the tank's float refill assumed when no meter sees it.
 - **Rules:**
   - When the tank is down by the float's band, then it starts refilling at the set rate until full.
-  - Without those two settings, it only refills by the button.
+  - When no float band is set, then it is 0: the tank refills as soon as water is drawn. The owner's decision, 2026-12-22: "When no float set, assume full (0)." It is for a tank counted by its rate, with no sensor, and holds in Live, in Dry run, in the evening's plan, the force figures, the simulator and the coverage: one function refills them all (`tank.assume_fill`). **Changed after 2026.12.4;** before, a tank with a rate and no band refilled only by the button.
+  - When a level or fill flow sensor is set and none counts (silent, unavailable, or not trusted), then an empty band refills nothing: the count keeps its last figure, less the runs, and holds at the reserve. The sensor was the tank's measure, and an empty band says nothing of a tank that may not be filling. It was so before too. With a band set, the refill is assumed, as before. **A stored 0 is a band:** so empty and 0 are the same for a tank counted by its rate, and differ only while a tank's sensor is silent: empty holds, 0 goes on with the refill assumed. It was so before; the form's help says it. *Rejected:* making 0 hold too, for a tank set so would stop watering when its sensor goes quiet, which on a full tank it does every day.
+  - When that sensor failed, then a dismissable repair, a line on the panel and the alert say so, and since when: `tank_assumed` (the refill is assumed, and the pump can run dry) or `tank_held` (nothing refills the count, and the watering ends at the reserve). Not in Off. **After 2026.12.4;** before, only the Tank sensor's `calculated` showed it.
+  - **Silence alone isn't a failure:** a sensor that reports only its changes is silent for days on a full tank. The sensor failed (`tank.sensor_watch`) when one of these lasts 15 minutes:
+    - every tank sensor set is unavailable, or can't be read;
+    - none counts, a band is set, and the tank must have refilled without its sensor showing it (`tank.unanswered`), in one of three ways:
+      - **our own runs drew it:** the runs booked since the sensor last showed that it works are twice the drop it is judged by;
+      - **the tank was already low:** a level sensor stopped reporting with its last reading twice that drop under full. It is told once the reading is past its age limit (6 hours), before anything is drawn;
+      - **the level says otherwise:** a level that isn't trusted tonight still reports, and at least twice that drop (and its own step twice) less than the count: the refill assumed isn't there;
+    - it is silent, no refill is assumed, and the count is at the reserve, so the watering stopped.
+  - **The drop a sensor is judged by** is the float band, or 5% of the tank when that is more: the real float often needs more than the band set, a stored 0 above all.
+  - **A sensor is judged by its own habits** (`tank.Heard`), learnt from its last 20 reports: the step of its level (its smallest change; a tenth of the tank until it first changes) and how often it reports (its shortest gaps; an hour until its second report).
+    - A level that changed, or a flow of water coming in, shows that it works, and answers for all that was drawn until then. It does so on a night when the count doesn't trust the level, too.
+    - A level whose step is bigger than the drop may never show a refill. What the zones drew says nothing of it.
+    - A sensor that still reports an unchanged value is alive, and says that nothing moved. That is a failure only when no refill could come and go between two of its reports: what the tank takes in from one to the next is no more than the drop, less the level's step.
+    - Otherwise any report of it is an answer, and it is judged only once the next one is 15 minutes overdue.
+  - **Not told**, while the refill is assumed: a silent sensor on a tank that only the house draws from, unless its last level was low; a sensor that reports seldom and is stuck at one value; and a level whose step, as far as its reports show it, is bigger than the drop, unless it is unavailable or its last level was low. With a stored 0 the drop is only 5% of the tank: the float's real band makes the check sharper.
+  - **Told wrongly, on a healthy tank:**
+    - **A level coarser than the float band, for most of the day, every day.** A level in steps of a quarter of a 2000 L tank (500 L), with a band of 250 L, was told for 69 to 118 of 120 hours: it never shows a refill of 250 L, and until it first changes its step isn't known. Set the band to at least the sensor's step, or expect the warning.
+    - **A stored 0 with a float that really needs far more,** once, for up to 38 hours with a level that reports only its changes. Set the float's real band.
+    - **A sensor that reports less often than every hour,** once, before its second report.
+    - **An hourly sensor that sent two reports a minute apart,** as after a reconnection: with few reports heard yet it looks like one that reports every minute, for a while.
+    - **A level in big steps on a tank that refills about as slowly as the zones draw,** for up to an hour: its level can stay between two steps for long.
+  - **A level that reports seldom needs a float band.** One that says nothing new during a run of 10 minutes isn't trusted for the rest of that night (F-227). Without a band the count then holds, and the watering stops at the reserve, on a tank that is really refilling: the warning says that too.
+  - The alert shows one message, and the rain's come before this one, for without rain figures nothing waters. The repair and the panel's line show at the same time as any other.
+  - When the warning is dismissed, then it stays so while that failure lasts. A sensor that counted again and fails again, or a silent one that goes unavailable, is a new warning (`warn.same_silence`).
+  - Without a rate, and with no sensor, it only refills by the button.
+  - *Rejected:* the form asking for the band; leaving such a tank to the button; an empty band as 0 past a silent sensor too (built first): Live could then water from a tank that wasn't filling, with nothing said; warning of any silence after 15 minutes (built first): a sensor that reports only its changes was then called failed for most of the day, on a healthy tank; the same rule for every sensor (built first): a level that reports every 15 minutes or more, or in steps of 200 L, was called failed for days on a healthy tank, for its refills came between two reports.
+  - *Writer's default:* with a band of 0, a litre gone counts as drawn, so a full tank isn't set full again every minute. A failure is told after 15 minutes, so a restart isn't news. Twice the band, because a zone's flow is often an estimate and the real one may be half of it (as `REFILL_SHARE` in F-073): a silent sensor is told a run or two later for it.
   - A new install with a refill rate (and no supply meter) starts full.
-- **Status:** Shipped ≤ 0.3.0
+- **Status:** Shipped ≤ 0.3.0; an empty float band as 0, and a tank sensor that failed told, merged, not in 2026.12.4 yet
 - **Settings:** `tank.float_band_l` none, `tank.fill_lpm` none
-- **Shows in:** tank attribute `filling`
+- **Shows in:** tank attributes `filling`, `calculated`; the repairs `tank_assumed` and `tank_held`; the alert
 - **Tests:**
-  - `core/test_tank.py::test_assumed_fill_follows_the_float`, `::test_no_assumption_without_its_settings`
+  - `core/test_tank.py::test_assumed_fill_follows_the_float`, `::test_no_float_band_refills_as_soon_as_water_is_drawn`, `::test_no_assumption_without_a_rate`
+  - `ha/test_e2e_risks.py::test_a_tank_with_a_rate_and_no_float_band_refills_as_it_waters`
+  - `core/test_tank.py::test_an_unavailable_sensor_leaves_the_refill_assumed_only_with_a_band`, `::test_a_working_sensor_that_reports_only_changes_is_never_a_failure`, `::test_a_sensor_that_stops_reporting_is_told_once_the_runs_should_have_shown_a_refill`, `::test_the_failures_clocks_are_kept_by_what_failed`, `::test_a_held_count_that_no_longer_holds_the_shortest_run_is_told`, `::test_only_the_part_of_a_run_after_the_refill_showed_is_unanswered`, `::test_a_working_sensor_that_reports_seldom_or_in_big_steps_is_never_a_failure`, `::test_a_sensor_that_reports_seldom_or_in_big_steps_is_told_too_when_it_fails`, `::test_a_level_that_went_quiet_on_a_low_tank_is_told_before_anything_is_drawn`, `::test_how_a_sensor_reports_is_learnt_from_its_reports`, `::test_what_a_report_answers_for`, `::test_an_untrusted_level_far_under_the_count_denies_the_refill`
+  - `core/test_alerts.py::test_a_tank_whose_sensor_failed_is_told_after_the_rain`, `core/test_warn.py::test_the_tanks_sensor_dismissed_warns_again_at_its_next_failure`
+  - `ha/test_e2e_risks.py::test_live_opens_nothing_from_a_tank_under_its_reserve`, `::test_a_refill_assumed_past_a_silent_sensor_is_told`, `::test_a_dismissed_tank_sensor_warns_again_when_it_fails_again`, `::test_a_tank_sensor_is_down_only_when_it_cannot_be_read`
   - `ha/test_e2e_risks.py::test_a_new_install_with_a_refill_rate_starts_full`
   - `ha/test_e2e_risks.py::test_a_tank_never_seen_full_without_a_refill_is_empty_and_waters_nothing`
 
@@ -194,10 +226,14 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When a dry-run night begins, then it copies the real tank and draws on the copy.
   - The real tank only sees real runs.
-- **Status:** Shipped 0.3.0
+  - When a level or a fill flow sensor is set, then no sensor sees the copy: it refills at the fixed rate if there is one, and without a rate it never runs short, as an unlimited supply. In Dry run the evening's plan and the force figures go by the same rule (`state.on_paper`). **Changed after 2026.12.4;** before, the copy never refilled without a rate, so a dry run stopped watering after a night or two.
+  - It is so past a silent sensor too: nothing really waters in a dry run, so a sensor that reports only its changes stays silent all along. Once the sensor is unavailable, the copy refills only as Live's own count does (F-071): not at all without a band.
+  - With no sensor, the copy refills as Live's own count does.
+  - In Live, the rule never applies: the night reads the real tank (`state.night_water` chooses, in one place), and the plan and the force figures start from its count now. With a sensor set and no float band, no refill is in them, for only the sensor would see it: they can show less than the night gives. With a rate and a band they assume the refill, from the first minute if the tank is down by the band, as they always did: if it isn't really filling, a tank under its reserve is planned a night that waters nothing. *Rejected (built first):* the dry run's rule for Live's plan; with a tank under its reserve it promised a whole night, and the night gave nothing.
+- **Status:** Shipped 0.3.0; a tank counted by a sensor merged, not in 2026.12.4 yet
 - **Settings:** none
 - **Shows in:** trace `tank` inputs
-- **Tests:** `core/test_state.py::test_dry_run_runs_are_ledger_only`
+- **Tests:** `core/test_state.py::test_dry_run_runs_are_ledger_only`, `core/test_tank.py::test_paper_waters_like_live_on_the_same_tank`, `ha/test_e2e_risks.py::test_a_dry_run_goes_on_watering_whatever_counts_the_tank`
 
 ### F-073 Refills and flows from a supply meter
 - **Want:** I want a supply meter to tell when the tank refilled, what each zone really draws, and what the house uses.

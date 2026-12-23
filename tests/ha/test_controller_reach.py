@@ -9,7 +9,6 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sprink_o_matic.const import DOMAIN
-from custom_components.sprink_o_matic.core import tank as tank_mod
 from custom_components.sprink_o_matic.core.model import Settings
 from custom_components.sprink_o_matic.inputs import Inputs
 
@@ -23,7 +22,7 @@ def _down(hass, options, entities, **states):
     for e, v in ({"switch__valve_1": "off", "switch__valve_2": "off"} | states).items():   # the zone valves
         hass.states.async_set(e.replace("__", "."), v)
     inputs = Inputs(hass, Settings.from_dict(options["settings"]), {**ENTITIES, **entities})
-    return inputs.snapshot(dt.datetime.now(dt.UTC), tank_mod.Tank(estimate_l=1000.0)).controller_down
+    return inputs.snapshot(dt.datetime.now(dt.UTC), (1000.0, False)).controller_down
 
 
 async def test_nothing_set_is_reachable(hass: HomeAssistant, options):
@@ -62,7 +61,7 @@ async def test_a_fault_on_is_a_fault_not_an_outage(hass: HomeAssistant, options)
         hass.states.async_set(e, "on")
     hass.states.async_set("binary_sensor.stuck", "on")
     inputs = Inputs(hass, Settings.from_dict(options["settings"]), {**ENTITIES, **CONTROLLER})
-    snap = inputs.snapshot(dt.datetime.now(dt.UTC), tank_mod.Tank(estimate_l=1000.0))
+    snap = inputs.snapshot(dt.datetime.now(dt.UTC), (1000.0, False))
     assert snap.valve_stuck and "valve_stuck" not in snap.controller_down
 
 

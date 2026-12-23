@@ -145,7 +145,7 @@ class Need:
     limits: tuple[Limit, ...] = ()                      # what cuts the month's coverage, the most first (`limits`)
     care: Care = Care.NORMAL                            # the care the month was worked out with
     unlimited: bool = False                             # money sets no limit: it pays any amount, or care is YOLO
-    tank_left_out: bool = False                         # there is a tank, not counted in the month (sim.replayed)
+    tank_left_out: bool = False                         # there is a tank, not counted in the month (S.replayed)
     days: tuple[DayNeed, ...] = field(default=())       # the month, day by day (diagnostics)
 
     @property
@@ -322,7 +322,7 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
         return {"problem": "missing_hours", "missing_hours": lacks, "since": rec.day, "limits": MISSING}
     now_ = S.money(ask.state, ask.settings, today)          # a meter's figure stands for the usual month; someone
     house = now_.house_m3                                   # else's water is in it, and the replays add their own
-    s = sim.replayed(dataclasses.replace(
+    s = S.replayed(dataclasses.replace(
         ask.settings, budget=dataclasses.replace(ask.settings.budget, expected_house_m3=house - now_.outside_m3)))
     zones = {z.key for z in s.zones}                        # a run may be on one removed since
     midnight = dt.datetime.combine(end, dt.time(), tz)

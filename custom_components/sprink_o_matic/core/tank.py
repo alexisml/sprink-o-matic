@@ -2,14 +2,15 @@
 
 The count is set, each minute, by the best way that works (`minute`), the level sensor first, then the fill
 flow sensor, then the fixed rate; a stale or untrusted one hands over to the next, which carries on from the
-last good figure (`calculated`):
+last good figure (`calculated`). With a sensor set and silent, the fixed rate takes over only when a float band is
+set: an empty one says nothing of a tank whose sensor went silent, so the count keeps its last figure and holds:
 - a level sensor (`read_level`): each new report sets the count; booked runs still come off between
   reports. Not trusted for the rest of the night once zones ran LEVEL_FROZEN_RUN_MIN minutes and it didn't move;
 - a fill flow sensor (`read_fill`): while it reads at or over the refill rate the tank is filling and its
   litres are added (F-073's refill watch); a refill that flowed and then stopped, the sensor still
   available, is full;
-- the fixed rate (`assume_fill`): the float opens once its band is gone and the tank fills at `fill_lpm`
-  until full.
+- the fixed rate (`assume_fill`): the float opens once its band is gone (none set: as soon as water is drawn)
+  and the tank fills at `fill_lpm` until full.
 Also full by the 'Tank full' button; minus every booked run (minutes x flow). 'available' leaves the reserve
 and the house's assumed draw since the count was last known (full, or a level report). Never known = empty.
 
@@ -33,6 +34,11 @@ HOUSE_MAX_SHARE = 0.25
 SUSPICIOUS_MIN_L = 300.0
 REFILL_SHARE = 0.5         # a supply meter's refills bring at least this share of what was booked out ...
 REFUSED_MAX = 3            # ... but after this many nights of refused ones, the next fills the tank all the same
+SENSOR_WARN_MIN = 15       # a sensor's failure that lasts this long is told (a restart's gap isn't news)
+LEAST_SEEN_SHARE = 0.05    # of the capacity: the least drop a silence is judged by, however small the float band
+UNKNOWN_STEP_SHARE = 0.1   # of the capacity: the step of a level that never changed yet
+UNKNOWN_EVERY_MIN = 60.0   # a sensor heard only once is taken to report this often
+HEARD_KEPT = 20            # a sensor's last reports its habits are learnt from
 LEVEL_FROZEN_RUN_MIN = 10.0    # zones ran this long and the level didn't move: not trusted that night (Q-55)
 
 
@@ -58,6 +64,39 @@ class CycleCheck(enum.StrEnum):
 
 
 @dataclass(frozen=True)
+class Heard:
+    """How a sensor reports, learnt from its last reports (HEARD_KEPT), so that its silence can be judged: one may
+    report each change, another every hour, another only in big steps."""
+    value: float | None = None
+    at: dt.datetime | None = None
+    gaps: tuple[float, ...] = ()        # minutes between one report and the next
+    steps: tuple[float, ...] = ()       # how much each change changed
+
+    @property
+    def every_min(self) -> float:
+        """How often it reports when it has something to say: its shortest gaps, less the odd one (a reconnection)."""
+        return sorted(self.gaps)[len(self.gaps) // 10] if self.gaps else UNKNOWN_EVERY_MIN
+
+
+def hear(h: Heard, value: float, at: dt.datetime) -> Heard:
+    """`h` with one more report; the same report again changes nothing."""
+    if h.at is None or at <= h.at:
+        return h if h.at else Heard(value, at)
+    return Heard(value, at, (*h.gaps, (at - h.at).total_seconds() / 60)[-HEARD_KEPT:],
+                 (*h.steps, abs(value - h.value))[-HEARD_KEPT:] if value != h.value else h.steps)
+
+
+@dataclass(frozen=True)
+class Silence:
+    """The tank's sensors while none counts (`sensor_watch`): since when each thing holds; None: it doesn't."""
+    since: dt.datetime | None = None     # a sensor is set and none counts
+    down: dt.datetime | None = None      # every sensor set is unavailable
+    low: dt.datetime | None = None       # none counts, and the held count is at its reserve: the watering stopped
+    owed: dt.datetime | None = None      # the float must have opened, and no sensor showed it (`unanswered`)
+    told: dt.datetime | None = None      # it is a failure, not a sensor with nothing to report: since when
+
+
+@dataclass(frozen=True)
 class Tank:
     estimate_l: float = 0.0
     full_at: dt.datetime | None = None
@@ -80,6 +119,12 @@ class Tank:
     overdue: bool = False            # a supply meter's refill was refused since: it may have been full
     refused: int = 0                 # nights in a row it wasn't counted full when it should have been (REFUSED_MAX)
     refused_tonight: bool = False    # ... and this night is counted
+    drawn_l: float = 0.0             # booked since a sensor last showed that it works (`listen`)
+    answered_at: dt.datetime | None = None  # ... and when it did
+    level_heard: Heard = field(default_factory=Heard)
+    fill_heard: Heard = field(default_factory=Heard)
+    denied: bool = False             # an untrusted level's last report is far under the count: the refill isn't there
+    silence: Silence = field(default_factory=Silence)
 
 
 def known(t: Tank) -> dt.datetime | None:
@@ -116,8 +161,10 @@ def book(t: Tank, zone: str, minutes: float, litres: float | None, end: dt.datet
 
     unseen = after(t.level_moved_at)
     off = used * unseen / minutes if minutes > 0 else used
+    unanswered = used * after(t.answered_at) / minutes if minutes > 0 else used
     return dataclasses.replace(t, estimate_l=max(t.estimate_l - off, 0.0), cycle_minutes=mins,
-                               cycle_booked_l=t.cycle_booked_l + used, ran_min=t.ran_min + unseen)
+                               cycle_booked_l=t.cycle_booked_l + used, ran_min=t.ran_min + unseen,
+                               drawn_l=t.drawn_l + unanswered)
 
 
 def inflow(t: Tank, litres: float, s: TankSettings) -> Tank:
@@ -130,11 +177,16 @@ def level_l(t: Tank, now: dt.datetime, s: TankSettings) -> float:
     return max(t.estimate_l - house_draw_l(t, now, s), 0.0)
 
 
+LEAST_DRAWN_L = 1.0         # with a band of 0: what counts as drawn, or a full tank would be set full every minute
+
+
 def assume_fill(t: Tank, now: dt.datetime, minutes: float, s: TankSettings) -> Tank:
-    """`minutes` more of the float's assumed behaviour (nothing measures the refill)."""
-    if s.float_band_l is None or not s.fill_lpm or known(t) is None:
+    """`minutes` more of the float's assumed behaviour (nothing measures the refill). No band is a band of 0: the
+    float opens as soon as water is drawn. The one place that says so: Live, a night on paper and the replays
+    all refill here."""
+    if not s.fill_lpm or known(t) is None:
         return t
-    filling = t.filling or s.capacity_l - level_l(t, now, s) >= s.float_band_l
+    filling = t.filling or s.capacity_l - level_l(t, now, s) >= max(s.float_band_l or 0.0, LEAST_DRAWN_L)
     if not filling:
         return t
     litres = s.fill_lpm * minutes
@@ -150,10 +202,56 @@ def full(t: Tank, now: dt.datetime, s: TankSettings) -> Tank:
                                calculated=t.calculated, level_seen=t.level_seen, level_at=t.level_at,
                                level_moved_at=t.level_moved_at,
                                ran_min=t.ran_min, level_frozen=t.level_frozen, watch=t.watch, cycle=t.cycle,
-                               refused=t.refused, refused_tonight=t.refused_tonight)
+                               refused=t.refused, refused_tonight=t.refused_tonight, drawn_l=t.drawn_l,
+                               answered_at=t.answered_at, level_heard=t.level_heard, fill_heard=t.fill_heard,
+                               denied=t.denied, silence=t.silence)
 
 
 # ---- the sensors (F-227) -----------------------------------------------------------------------
+
+def answered(t: Tank, at: dt.datetime) -> Tank:
+    """A sensor showed at `at` that it works: it answers for all that was drawn until then."""
+    return dataclasses.replace(t, drawn_l=0.0, answered_at=at)
+
+
+def least_drop_l(s: TankSettings) -> float:
+    """The drop a silence is judged by: the float band, or LEAST_SEEN_SHARE of the tank when that is more, as the real
+    float may need more than the band set."""
+    return max(s.float_band_l or 0.0, LEAST_SEEN_SHARE * s.capacity_l)
+
+
+def step_l(level: Heard, s: TankSettings) -> float:
+    """The least change of the level it shows."""
+    return min(level.steps, default=UNKNOWN_STEP_SHARE * s.capacity_l)
+
+
+def catches_refills(h: Heard, s: TankSettings, step: float = 0.0) -> bool:
+    """It reports so often, a level in steps (`step`) so small, that no refill can come and go between two reports."""
+    return h.every_min * (s.fill_lpm or s.refill_lpm) <= least_drop_l(s) - step
+
+
+def listen(t: Tank, now: dt.datetime, s: TankSettings, *, level: tuple[float, dt.datetime] | None,
+           fill: tuple[float, dt.datetime] | None, running: bool) -> Tank:
+    """What the sensors' new reports say, whether or not the count goes by them: a level not trusted tonight still
+    shows the refills. A level that changed, or water coming in, answers for all that was drawn; so does any report
+    of a sensor that may miss a refill between two. An untrusted level far under the count denies the refill assumed
+    meanwhile (not judged while a zone runs: its water isn't booked yet)."""
+    if level is not None and level[1] != t.level_heard.at:
+        was, h = t.level_heard.value, hear(t.level_heard, *level)
+        step = step_l(h, s)
+        t = dataclasses.replace(t, level_heard=h)
+        if h.value != was or not catches_refills(h, s, step):
+            t = answered(t, h.at)
+        if not running:
+            t = dataclasses.replace(t, denied=t.level_frozen and level_l(t, now, s) - h.value
+                                    >= (least_drop_l(s) + step) / REFILL_SHARE)
+    if fill is not None:
+        new, h = fill[1] != t.fill_heard.at, hear(t.fill_heard, *fill)
+        t = dataclasses.replace(t, fill_heard=h)
+        if h.value > 0 or new and not catches_refills(h, s):
+            t = answered(t, now)
+    return t
+
 
 def read_level(t: Tank, litres: float, reported_at: dt.datetime, s: TankSettings) -> Tank:
     """A fresh level reading, in litres. A new report sets the count (the house's draw counts from it); the
@@ -207,9 +305,20 @@ def read_fill(t: Tank, lpm: float, now: dt.datetime, s: TankSettings, *, count: 
 
 
 def minute(t: Tank, now: dt.datetime, s: TankSettings, *, level: tuple[float, dt.datetime] | None = None,
-           fill: float | None = None, level_set: bool = False, fill_set: bool = False,
-           fill_shared: bool = False, running: bool = False) -> Tank:
-    """A minute of the tank: the best way that works sets the count (F-227). `level` is the level sensor's
+           fill: float | None = None, fill_at: dt.datetime | None = None, level_set: bool = False,
+           fill_set: bool = False, fill_shared: bool = False, running: bool = False, down: bool = False,
+           least_l: float = 0.0) -> Tank:
+    """A minute of the tank: its sensors' reports (`listen`), `count_minute`, then what their silence says
+    (`sensor_watch`). `fill_at`: when `fill` was reported (None: now)."""
+    t = listen(t, now, s, level=level, fill=None if fill is None else (fill, fill_at or now), running=running)
+    counted = count_minute(t, now, s, level=level, fill=fill, level_set=level_set, fill_set=fill_set,
+                           fill_shared=fill_shared, running=running)
+    return dataclasses.replace(counted, silence=sensor_watch(counted, now, s, down=down, least_l=least_l))
+
+
+def count_minute(t: Tank, now: dt.datetime, s: TankSettings, *, level: tuple[float, dt.datetime] | None,
+                 fill: float | None, level_set: bool, fill_set: bool, fill_shared: bool, running: bool) -> Tank:
+    """A minute of the count: the best way that works sets the count (F-227). `level` is the level sensor's
     fresh reading (litres, when reported) and `fill` the fill flow sensor's (L/min): None when not set, stale
     or unavailable; `level_set` and `fill_set` say whether they are set, so a fallback is marked `calculated`.
     `fill_shared`: see `read_fill`. `running`: a valve is open, or its run isn't booked yet."""
@@ -224,10 +333,62 @@ def minute(t: Tank, now: dt.datetime, s: TankSettings, *, level: tuple[float, dt
     t = dataclasses.replace(t, watch=RefillWatch(), fill_lpm=None)     # unavailable: no 'full' from it
     if t.source is Source.FLOW:
         t = dataclasses.replace(t, filling=False)
-    if s.fill_lpm:
-        t = assume_fill(t, now, 1, s)
-    return dataclasses.replace(t, source=Source.RATE if s.fill_lpm else Source.NONE,
-                               calculated=level_set or fill_set)
+    silent = level_set or fill_set
+    if not s.fill_lpm or silent and s.float_band_l is None:      # held: nothing refills it until a sensor counts
+        return dataclasses.replace(t, source=Source.NONE, calculated=silent)
+    return dataclasses.replace(assume_fill(t, now, 1, s), source=Source.RATE, calculated=silent)
+
+
+def unanswered(t: Tank, now: dt.datetime, s: TankSettings) -> bool:
+    """The tank must have refilled and no sensor showed it, so their silence isn't for want of anything to report.
+    Only with a float band: without one no refill is assumed. One of:
+    - our own runs since drew it. They are booked by flows that may be twice the real ones, so REFILL_SHARE of them
+      must reach `least_drop_l`. A level whose step is bigger than that may never show it. One that can miss a refill
+      between two reports has answered with its last, unless the next is overdue;
+    - a level sensor stopped reporting with the tank already down by twice that: whatever we draw, it was filling;
+    - a level not trusted tonight still reports, and far less water than the count (`Tank.denied`)."""
+    if s.float_band_l is None:
+        return False
+    level, drop = t.level_heard, least_drop_l(s)
+    heard = [(h, step) for h, step in ((level, step_l(level, s)), (t.fill_heard, 0.0)) if h.at is not None]
+    late = all(now - h.at >= dt.timedelta(minutes=h.every_min + SENSOR_WARN_MIN) for h, _ in heard)
+    drew = t.drawn_l * REFILL_SHARE >= drop and all(step <= drop for _, step in heard) and (
+        late or all(catches_refills(h, s, step) for h, step in heard))
+    left_low = late and level.at is not None \
+        and (s.capacity_l - level.value) * REFILL_SHARE >= max(drop, step_l(level, s))
+    return drew or left_low or t.denied
+
+
+def sensor_watch(t: Tank, now: dt.datetime, s: TankSettings, *, down: bool, least_l: float) -> Silence:
+    """Whether the sensors of `t`, just counted, failed. Silence alone says nothing: one that reports only its
+    changes is silent on a full tank that nobody draws from. It failed, once SENSOR_WARN_MIN minutes pass, when
+    - it is unavailable (`down`: every sensor set is); or
+    - none counts, and the tank must have refilled with no sensor showing it (`unanswered`); or
+    - none counts, and the count it left, which nothing refills (`held`), is at the reserve: under `least_l`, what
+      the shortest pass takes, so the watering stopped."""
+    was = t.silence
+
+    def clock(on: bool, since: dt.datetime | None) -> dt.datetime | None:
+        return (since or now) if on else None
+
+    def due(since: dt.datetime | None) -> bool:
+        return since is not None and now - since >= dt.timedelta(minutes=SENSOR_WARN_MIN)
+
+    silent = clock(t.calculated and t.source in (Source.RATE, Source.NONE), was.since)
+    gone = clock(down, was.down)
+    low = clock(held(t) and available_l(t, now, s) < max(least_l, LEAST_DRAWN_L), was.low)
+    owed = clock(silent is not None and unanswered(t, now, s), was.owed)
+    return Silence(silent, gone, low, owed, gone if due(gone) else silent if due(low) or due(owed) else None)
+
+
+def sensed(t: Tank) -> bool:
+    """A sensor is set for this tank, whether or not it counts now."""
+    return t.calculated or t.source in (Source.LEVEL, Source.FLOW)
+
+
+def held(t: Tank) -> bool:
+    """A sensor is set, none counts, and nothing says how the tank refills: the count only goes down."""
+    return t.calculated and t.source is Source.NONE
 
 
 def new_night(t: Tank, waited: bool = False, empty: bool = False) -> Tank:
