@@ -416,7 +416,7 @@ async def test_a_page_gone_leaves_nothing_listening(hass: HomeAssistant, world: 
 
 async def test_an_open_page_follows_the_integration_removed_and_added_again(hass: HomeAssistant, world: World,
                                                                              options):
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
     await world.install(options)
     _, user = await _users(hass)
     await _view(hass, user)

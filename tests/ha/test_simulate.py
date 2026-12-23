@@ -11,7 +11,7 @@ import pytest
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.sprink_o_matic import diagnostics, history, simulate
 from custom_components.sprink_o_matic.const import DOMAIN

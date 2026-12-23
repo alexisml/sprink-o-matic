@@ -7,16 +7,18 @@ dependencies = []
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov", "ruff", "codespell"]
-# HA-side tests: pinned to the newest release the test plugin supports (HA 2026.10.4)
-ha = ["pytest-homeassistant-custom-component==0.13.375"]
+# HA-side tests: Home Assistant's own test plugin; each release pins the Home Assistant of the same number (D-67)
+ha = ["pytest-homeassistant==2026.12.3", "pytest-timeout"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["custom_components", "."]
-addopts = "-q"
+# respx off as a pytest plugin, as Home Assistant's test plugin asks: it would import httpx too early
+addopts = "-q -p no:respx"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = ["need: an HA test that works out budget versus need (F-228); the others leave it out"]
-# pytest-timeout (installed with the Home Assistant test plugin): a test that hangs fails after 60 s with its
+# pytest-timeout: a test that hangs fails after 60 s with its
 # name and stack, instead of eating the CI job's time. The slowest take about 30 s on a CI runner.
 timeout = 60
 

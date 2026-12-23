@@ -5,7 +5,7 @@ import logging
 
 import pytest
 
-pytest.importorskip("pytest_homeassistant_custom_component")
+pytest.importorskip("pytest_homeassistant")
 
 from homeassistant.core import HomeAssistant, ServiceCall  # noqa: E402
 

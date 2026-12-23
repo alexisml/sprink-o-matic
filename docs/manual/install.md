@@ -6,7 +6,7 @@
 
 **Home Assistant**
 
-- Home Assistant **2026.10.0** or newer.
+- Home Assistant **2026.11.0** or newer (**not in 2026.12.4 yet**: that release still installs on 2026.10.0).
 - The **recorder** must be running and keeping **long-term statistics** for your weather sensors (see below). It is on in a default install.
 - [HACS](https://hacs.xyz/) 2.0 or newer, to install it as a custom repository. You can also install by hand.
 

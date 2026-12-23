@@ -793,6 +793,18 @@ Contents:
 - **Status:** Built, not in 2026.12.4 yet.
 - **Features:** F-213, F-024, F-060, F-228.
 
+### D-67 The oldest Home Assistant supported: 2026.11.0
+
+*Decided 2026-12-23. **Not in 2026.12.4 yet.***
+
+- **The rule:** the promise starts at a version whose own dependencies are patched as far as fixes exist, and that the suite can still run on. Home Assistant 2026.10 pins a Pillow with known security problems; 2026.11.0 is the first with Pillow 13.0.0, which fixes all of them but one. That one, and four of orjson's, have no fixed release yet. The fourth of orjson's is only in Home Assistant 2026.11 or newer, whose orjson is newer; the rest are in 2026.10 too.
+- **The tests** run on Home Assistant 2026.12.3, with its own test plugin, `pytest-homeassistant`. The one used before, `pytest-homeassistant-custom-component`, stopped at 2026.10.4, and held the tests there. CI runs that one version. The suite was run once on 2026.11.0, by hand, when this was decided.
+- **Nothing vulnerable came with the integration:** it requires no packages, and Pillow and orjson were only in the lock of the development tools. Home Assistant brings its own.
+- **Rejected:**
+  - Keeping 2026.10 as the oldest: the promise would start at a version with the known problems, and one the suite no longer runs on.
+  - Testing the oldest and the newest: 2026.10 needs the plugin that stopped, and twice the runs.
+  - Forcing the newer packages in the lock only: it tests a set of packages that no Home Assistant release has, and stays on the plugin that stopped.
+
 ## Open questions
 
 None are open: D-60 settled the last ones. A new question takes the next id, Q-124, and is for the owner unless marked.
@@ -915,3 +927,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-23 | The owner's, built, not released (F-071, F-227): a tank whose sensor is silent goes on by its fill rate, as if there were no sensor, "but also warn that we are on fallback mode". So an empty float band is 0 there too, and only a tank with no fill rate still holds its count. This replaces the held count of the day before for a tank with a rate. Fallback mode is told by the repair, the panel, the alert, the logbook, and the night's and the month's summaries, once the sensor failed by the same evidence and after the same 15 minutes. Rejected then, and taken the same day (next row): holding the count until the failure is proven. |
 | 2026-12-23 | Safety, built, not released (F-071, F-227): a real reading always beats the assumption. With a sensor set and none counting, the count holds until the sensor failed, and only then goes by the fill rate, so the refill is assumed exactly while the warning shows. Any report of the level that says something new counts in the same minute, and a level isn't distrusted before its next report is due by its own habits. Reason: with the mains off, a healthy level that reported each half hour or hour was ignored while it said that the tank was emptying, and the pump ran dry for 93 to 124 minutes. One exception to the owner's fallback mode: a tank that its level sensor last saw low is held and told, not refilled by the rate, for it should have been filling. The price: a level that reports each 2½ hours or slower can make a night of much water wait for its next report. Rejected: assuming the refill between two reports. |
 | 2026-12-23 | The owner's, built, not released (F-071): the way out of a tank held on a low last reading is the **Tank full** button, not a fallback by itself after one refill's time. And pressed against a level sensor that still reads far less, his word wins: "start ignoring it (this should be a permanent warning in the integration dashboard, and the suggestion is to unset it in the integration settings)". The one exception to "a real reading beats the assumption". Writer's defaults: what contradicts, the grace for a report that was only late, the end when the tank's settings are saved. |
+| 2026-12-23 | D-67, the owner's, built, not released: the oldest Home Assistant supported is 2026.11.0 (was 2026.10.0), and the tests run on 2026.12.3 with Home Assistant's own test plugin. |

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.sprink_o_matic import actuator, notifier
 from custom_components.sprink_o_matic.const import DOMAIN
