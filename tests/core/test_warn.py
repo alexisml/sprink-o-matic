@@ -137,3 +137,14 @@ def test_a_low_weight_still_gets_a_higher_suggestion(settings):
     s = settings.with_zone("verge", weight=0.5)
     (w,) = uneven.advice(s, [_Night(_parts(4, 10.4, verge_w=0.5))] * 6)
     assert w.params["suggested"] == "1"
+
+
+def test_a_new_lost_price_warns_again_though_an_earlier_one_was_dismissed():
+    def lost(*names):
+        return [W("price_lost", "", prices=", ".join(names))]
+
+    was = warn.dismiss({}, lost("flat 5", "blocks inf")[0], NOW)
+    assert warn.still_lost(was, lost("flat 5", "blocks inf")) == was
+    assert warn.still_lost(was, lost("flat 5")) == was                    # one of them typed again: nothing new
+    assert warn.still_lost(was, lost("flat 5", "fixed")) == {}            # another one lost
+    assert warn.still_lost(was, []) == {}                                 # typed again: the next loss is new

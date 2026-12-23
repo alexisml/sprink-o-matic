@@ -74,20 +74,26 @@ class Tariff:
             tariffs use). Below N it goes block by block.
     """
 
-    fixed: float
-    flat: tuple[tuple[float, float], ...]
-    blocks: tuple[tuple[float, float], ...]
+    fixed: float | None                 # any price may be None: lost
+    flat: tuple[tuple[float, float | None], ...]
+    blocks: tuple[tuple[float, float | None], ...]
     whole_block_from: float | None = None
 
     def __post_init__(self):
-        """The form took infinite prices, which the store writes as null. One still stored is very dear: it
-        waters nothing, and every cost stays a number."""
-        def price(v: float | None) -> float:
-            return PRICE_MAX if v is None else min(v, PRICE_MAX)
+        """A stored price that is no price is lost, and stays unknown (None): never a number standing in for it,
+        which the bill's arithmetic would subtract. The form took infinite ones; the store writes them as null."""
+        def price(v: float | None) -> float | None:
+            return v if v is not None and 0 <= v <= PRICE_MAX else None
 
         object.__setattr__(self, "fixed", price(self.fixed))
         for name in ("flat", "blocks"):
             object.__setattr__(self, name, tuple((upper, price(v)) for upper, v in getattr(self, name)))
+
+    @property
+    def lost(self) -> tuple[str, ...]:
+        """The prices that are lost, by setting and limit: the owner has to type them again."""
+        rows = [(f"{k} {upper:g}", v) for k in ("flat", "blocks") for upper, v in getattr(self, k)]
+        return tuple(name for name, v in [("fixed", self.fixed), *rows] if v is None)
 
 
 @dataclass(frozen=True)

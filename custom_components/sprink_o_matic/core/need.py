@@ -39,7 +39,7 @@ from typing import Callable
 from . import budget, coverage, events, sim, tariff, water
 from . import night as night_mod
 from . import state as S
-from .messages import Join, Message, money
+from .messages import Join, Message, cents, money
 from .model import Care, Mode, Settings, Supply, SupplyType, Window, WindowEnd
 from .warn import Warn
 
@@ -48,7 +48,7 @@ MISSING_MAX = 0.2           # more of the hours so far than this without a value
 CAUSE_NIGHTS = 14           # the last nights of the replay a cause is looked for in ...
 CAUSE_MIN = 3               # ... on at least this many of them, and on more than half of those that owed water
 CAUSES = ("window", "tank", "night_max")          # not money: each has a repair
-LIMITS = ("budget", "year", "care", "lost_nights", "short_nights", *CAUSES, "missing_data")
+LIMITS = ("budget", "year", "lost_price", "care", "lost_nights", "short_nights", *CAUSES, "missing_data")
 CALM = sim.Minute(0.0, 0.0, False, 0.0)
 NAMED_MIN = 0.01            # a limit that gives back less than this part of the need isn't named
 NO_LIMIT = 1e9              # a budget or a maximum lifted
@@ -78,7 +78,7 @@ class Cover:
     need_l: dict[str, float]
     covered_l: dict[str, float]
     shortfall_mm: dict[str, float]
-    shortfall_cost: float
+    shortfall_cost: float | None    # None: a price it needs is lost (F-061)
 
     @property
     def need(self) -> float:
@@ -96,11 +96,11 @@ class Cover:
 
 @dataclass(frozen=True)
 class Ceilings:
-    """Budgets to type in. A season with no month is None."""
+    """Budgets to type in. A season with no month is None, and so is one whose need costs a lost price (F-061)."""
 
     summer: float | None
     winter: float | None
-    year: float
+    year: float | None
 
     def season(self, summer: bool) -> float | None:
         return self.summer if summer else self.winter
@@ -203,34 +203,42 @@ def _year(ask: Ask) -> tuple[Cover, Ceilings, Ceilings]:
         w = night_mod.window(night, s.window, ask.tz, ask.sun)
         months.append((start, normal_month(s, start.month, days, None if w.problem else w.minutes)))
 
-    def cost(litres: float) -> float:
+    def cost(litres: float) -> float | None:
         return tariff.added(house, 0.0, litres, t)
+
+    def pays(money_: float) -> float:
+        return tariff.m3_affordable(house, 0.0, money_, t) * 1000
 
     def ceilings(part: float) -> Ceilings:
         costs = [(start, cost(part * sum(need.values()))) for start, need in months]
         up = 1 - b.margin
 
-        def gross(v: float) -> float:
-            return math.ceil(v / up * 100 - EPS) / 100          # up to the cent, so it does pay for it
+        def gross(costs: list[float | None], add: Callable) -> float | None:      # up to the cent, so it pays for it
+            return None if not costs or None in costs else math.ceil(add(costs) / up * 100 - EPS) / 100
         seasons = {on: [c for start, c in costs if (start.month in b.summer_months) is on] for on in (True, False)}
-        return Ceilings(*(gross(max(v)) if v else None for v in (seasons[True], seasons[False])),
-                        gross(sum(c for _, c in costs)))
+        return Ceilings(gross(seasons[True], max), gross(seasons[False], max), gross([c for _, c in costs], sum))
 
-    paid = [min(budget.ceiling(start, b) * (1 - b.margin), cost(sum(need.values()))) for start, need in months]
+    def spends(start: dt.date, litres: float) -> float:
+        most, all_of_it = budget.ceiling(start, b) * (1 - b.margin), cost(litres)
+        if all_of_it is None:                           # past a lost price: what the water up to it costs
+            all_of_it = cost(pays(most))
+        return min(most, all_of_it)
+
+    paid = [spends(start, sum(need.values())) for start, need in months]
     room = b.year * (1 - b.margin)
     cut = min(room / sum(paid), 1.0) if sum(paid) > 0 else 1.0
     need_l = {z.key: 0.0 for z in s.zones}
-    given, short_cost = dict(need_l), 0.0
+    given, short_costs = dict(need_l), []
     for (_, need), money_ in zip(months, paid, strict=True):
         total = sum(need.values())
-        litres = min(tariff.m3_affordable(house, 0.0, money_ * cut, t) * 1000, total)
+        litres = min(pays(money_ * cut), total)
         if litres > total - 1:                          # m3_affordable rounds down to whole litres
             litres = total
         for k, v in need.items():
             need_l[k] += v
             given[k] += v * litres / total if total else 0.0
-        short_cost += tariff.added(house, litres / 1000, total - litres, t)
-    return (dataclasses.replace(cover(s, need_l, given, house), shortfall_cost=round(short_cost, 2)),
+        short_costs.append(tariff.added(house, litres / 1000, total - litres, t))
+    return (dataclasses.replace(cover(s, need_l, given, house), shortfall_cost=cents(tariff.total(short_costs))),
             ceilings(1.0), ceilings(b.good_pct / 100))
 
 
@@ -375,7 +383,7 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
     except sim.Stopped:
         if stop():
             raise                                       # else no time for them on this machine: ranked without
-    found = limits(projected.need, short, money_, others, gains, bool(lost))
+    found = limits(projected.need, short, money_, others, gains, bool(lost), _purse(s, money_, short))
     return {"since": rec.day, "missing_hours": lacks, "on_paper": on_paper,
             "so_far": cover(s, by_zone(r for r in asks.state.runs if r.when < now), by_zone(booked), house),
             "projected": projected, "limits": found, "unlimited": money_.unlimited,
@@ -442,29 +450,42 @@ def _gains(s: Settings, care: Care, need_l: float, short_l: float, money_: budge
     least = NAMED_MIN * need_l
     unspent = min(money_.allowance_l, short_l)
     lifts: dict[str, tuple[Care, Settings, dict]] = {}
+    unpriced = {}
     if short_l - unspent >= max(least, EPS):
-        key = _purse(money_)
-        lifts[key] = (care, _lifted(s, key), lost)
+        key = _purse(s, money_, short_l)
+        if key == "lost_price":                         # nothing to replay: what it would let the money pay for
+            unpriced[key] = short_l - unspent           # can't be worked out, only what the money doesn't
+        else:
+            lifts[key] = (care, _lifted(s, key), lost)
     if unspent >= max(least, EPS) and care not in (Care.NO_BRAKES, Care.YOLO):
         lifts["care"] = (Care.NO_BRAKES, s, lost)
     if lost and short_l >= max(least, EPS):
         lifts["lost_nights"] = (care, s, {})
     lifts |= {k: (care, _lifted(s, k), lost) for k in others}
     if not lifts:
-        return {}
+        return unpriced
     base = water_l(care, s, lost)
     gains = {k: max(water_l(*how) - base, 0.0) for k, how in lifts.items()}
     less = base - (need_l - short_l)                    # the nights that ran gave less than their replay
-    return gains | ({"short_nights": less} if less > 0 else {})
+    return unpriced | gains | ({"short_nights": less} if less > 0 else {})
 
 
-def _purse(money_: budget.Money) -> str:
-    """The ceiling that bounds the month's money."""
+def _purse(s: Settings, money_: budget.Money, short_l: float) -> str:
+    """What bounds the month's money: a lost price (F-061), when more of the shortfall is water no budget would
+    pay for than water a larger one would; else the ceiling."""
+    if s.tariff.lost:
+        any_l = tariff.m3_affordable(money_.house_m3, money_.irrigation_m3, NO_LIMIT, s.tariff) * 1000
+        if short_l - any_l > any_l - money_.allowance_l:
+            return "lost_price"
+    return _ceiling(money_)
+
+
+def _ceiling(money_: budget.Money) -> str:
     return "year" if money_.limited_by == "12_months" else "budget"
 
 
 def limits(need_l: float, short_l: float, money_: budget.Money, others: tuple[str, ...],
-           gains: dict[str, float] | None, lost: bool = False) -> tuple[Limit, ...]:
+           gains: dict[str, float] | None, lost: bool = False, purse: str | None = None) -> tuple[Limit, ...]:
     """What cuts the month's coverage, the one that cuts most first. The one place that decides it: the statement,
     the nightly warning and its repair all read this.
 
@@ -479,7 +500,7 @@ def limits(need_l: float, short_l: float, money_: budget.Money, others: tuple[st
     if not got and short_l >= least:
         unspent = min(money_.allowance_l, short_l)
         nights = "lost_nights" if lost and gains is None else "short_nights"
-        got = {nights: unspent} if unspent > short_l / 2 else {_purse(money_): short_l - unspent}
+        got = {nights: unspent} if unspent > short_l / 2 else {purse or _ceiling(money_): short_l - unspent}
     got |= {k: (gains or {}).get(k, 0.0) for k in others}
     return tuple(sorted((Limit(k, round(v, 1)) for k, v in got.items()),
                         key=lambda x: (-x.litres, LIMITS.index(x.key))))
@@ -560,7 +581,7 @@ def warnings(n: Need | None, settled: tuple[str, ...] = ()) -> list[Warn]:
 def rows(c: Cover | None) -> dict | None:
     """A horizon for an attribute."""
     return c and {"need_l": round(c.need), "covered_l": round(c.covered), "coverage_pct": c.pct,
-                  "shortfall_l": round(c.need - c.covered), "shortfall_cost": round(c.shortfall_cost, 2),
+                  "shortfall_l": round(c.need - c.covered), "shortfall_cost": cents(c.shortfall_cost),
                   "shortfall_mm": {k: round(v, 1) for k, v in c.shortfall_mm.items()}}
 
 

@@ -119,7 +119,7 @@ All amounts are in your Home Assistant currency, and are irrigation's **extra** 
 
 ### `sensor.sprink_o_matic_month_cost` (Month cost)
 
-What irrigation has added to this billing month so far.
+What irrigation has added to this billing month so far, never under 0. Unknown while the bill needs a [lost price](../features/money-and-tank.md#f-061-tariff); so are the 12-month cost and Budget left then.
 
 | Attribute | Meaning |
 |---|---|
@@ -159,7 +159,7 @@ What forced waterings cost this billing month past the month's money. It is not 
 | Attribute | Meaning |
 |---|---|
 | `month_so_far`, `month_projected`, `normal_year` | Each with `need_l`, `covered_l`, `coverage_pct`, `shortfall_l`, `shortfall_cost` (what the missing water would add to the bill), and `shortfall_mm` for each zone. `normal_year` also has `upper_bound`: `true` without `rain_normal`. |
-| `limited_by`, `hint` | What cuts this month's coverage, the most first: `budget`, `year`, `care`, `lost_nights`, `short_nights`, `window`, `tank`, `night_max`, or `missing_data` ([what each means](budget-need.md#what-it-says)). Empty: nothing. And the same in words. |
+| `limited_by`, `hint` | What cuts this month's coverage, the most first: `budget`, `year`, `lost_price`, `care`, `lost_nights`, `short_nights`, `window`, `tank`, `night_max`, or `missing_data` ([what each means](budget-need.md#what-it-says)). Empty: nothing. And the same in words. |
 | `as_of`, `since` | When it was worked out, and the first day counted (the month's, or the day you installed). |
 | `problem`, `missing_hours` | Why the month is unknown: `missing_hours` (too many hours without weather) or `no_rain_history` (rain from the forecast only); and how many hours lack a value. |
 | `tank_left_out` | `true`: the tank has no fixed fill rate, so the month is worked out as if it never ran short. |
@@ -167,7 +167,7 @@ What forced waterings cost this billing month past the month's money. It is not 
 
 ### `sensor.sprink_o_matic_budget_full` and `sensor.sprink_o_matic_budget_good` (Full budget, Good budget)
 
-**Not in 2026.12.4 yet.** The monthly budget that would meet all of the need in a normal year (full), or `good_pct` of its water (good), for the current season. Attributes: `summer`, `winter` and `year`, to compare with `budget_summer`, `budget_winter` and `budget_year`, your own; `upper_bound`; `as_of`; and `good_pct` on the good one. Nothing changes your budget by itself.
+**Not in 2026.12.4 yet.** The monthly budget that would meet all of the need in a normal year (full), or `good_pct` of its water (good), for the current season. Attributes: `summer`, `winter` and `year`, to compare with `budget_summer`, `budget_winter` and `budget_year`, your own; `upper_bound`; `as_of`; and `good_pct` on the good one. Unknown when the need costs a lost price of the tariff ([F-061](../features/money-and-tank.md#f-061-tariff)). Nothing changes your budget by itself.
 
 ## Force irrigate
 

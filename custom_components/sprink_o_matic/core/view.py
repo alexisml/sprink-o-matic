@@ -14,7 +14,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import budget, codec, messages, report, tank, water
+from . import budget, codec, messages, report, tank, tariff, water
 from . import force as force_mod
 from . import gone as gone_mod
 from . import need as need_mod
@@ -365,7 +365,7 @@ def force_choice(settings: Settings, read: Read, f: force_mod.Force, when: force
         figures = {k: rows[k] for k in ("start", "as_of", "minutes", "litres")} | {
             "cost": messages.money(plan.cost),
             "budget_cost": messages.money(plan.budget_cost), "extra_cost": messages.money(plan.extra_cost),
-            "extra": round(plan.extra_cost) > 0,
+            "extra": round(plan.extra_cost or 0) > 0,
             "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key),
                        **{k: rows["zones"][z.key][k] for k in ("mm", "litres", "minutes")}} for z in settings.zones]}
     return {"key": key, "kind": f.kind.value, "when": when.value, "label": Name(f"entity.button.{key}.name"),
@@ -392,7 +392,6 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
     """The billing month, the last 12 months, what is kept apart as extra (D-49), and the budget's care."""
     m, year = S.money(state, settings, now.date()), settings.budget.year
     extra = budget.extra_months(state.runs, now.date(), settings)
-    left = None if m.yolo else max(m.cap - m.spent, 0.0)
 
     def ask(c: Care) -> Message:
         return Message("panel.confirm.care_yolo" if c is Care.YOLO else "panel.confirm.care",
@@ -408,12 +407,12 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
                      "says": Message(f"panel.gone.{min(g.sent, gone_mod.MAX_A_MONTH)}" if settings.budget.notify_gone
                                      else "panel.gone.off")},
             "spent": messages.money(m.spent), "cap": None if m.yolo else messages.money(m.cap),
-            "left": None if left is None else messages.money(left),
+            "left": None if m.yolo else messages.money(m.left),
             "fraction": None if m.yolo else _fraction(m.spent, m.cap),
             "limit": Message("panel.limit.12_months") if m.limited_by == "12_months" else None,
             "spent_12": messages.money(m.spent_12), "year": messages.money(year),
             "fraction_12": _fraction(m.spent_12, year), "estimated": m.estimated,
-            "extra": messages.money(extra[0][1]), "extra_12": messages.money(sum(c for _, c, _ in extra)),
+            "extra": messages.money(extra[0][1]), "extra_12": messages.money(tariff.total(c for _, c, _ in extra)),
             "care": {"value": state.care.value, "label": Name(f"entity.select.budget_care.state.{state.care.value}"),
                      "choices": _choices(read, "budget_care", state.care.value, [(c.value, ask(c)) for c in Care])}}
 
@@ -433,9 +432,9 @@ def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> d
                                                         {"litres": f"{ts.capacity_l:.0f}"}))}
 
 
-def _fraction(part: float, whole: float) -> float:
-    """How full a bar is, 0 to 1."""
-    return round(min(max(part / whole, 0.0), 1.0), 2) if whole > 0 else 0.0
+def _fraction(part: float | None, whole: float) -> float:
+    """How full a bar is, 0 to 1 (0 when it isn't known)."""
+    return round(min(max((part or 0.0) / whole, 0.0), 1.0), 2) if whole > 0 else 0.0
 
 
 def debug(settings: Settings, state: S.State, now: dt.datetime, *, inputs: dict[str, list[dict]]) -> dict:

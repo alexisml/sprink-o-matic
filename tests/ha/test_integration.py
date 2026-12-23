@@ -71,7 +71,7 @@ async def test_config_flow_prefills_from_the_defaults_file(hass: HomeAssistant, 
     zero["zones"][0]["estimate_lpm"] = 0                 # loads (an old install may have it), but the form refuses
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": zero})
     assert r["errors"] == {"settings": "invalid_settings"}
-    assert "estimate_lpm: at least 0.1 L/min" in r["description_placeholders"]["error"]
+    assert "estimate_lpm: at least 0.01 L/min" in r["description_placeholders"]["error"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"]})
     assert r["step_id"] == "inputs"
     flat = {k: v for k, v in ENTITIES.items() if k != "zones"}

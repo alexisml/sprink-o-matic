@@ -918,6 +918,10 @@
       "title": "Sprink-O-Matic: se acabó el dinero de este mes",
       "description": "Este mes de facturación gastó {spent} de {cap}: lo que queda no paga un riego como corresponde de ninguna zona. El presupuesto frena el riego hasta el próximo mes de facturación; Forzar completo en el panel puede regar igual. Ignora este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
+    "price_lost": {
+      "title": "Sprink-O-Matic: se perdió un precio de la tarifa",
+      "description": "Un precio de tu tarifa de agua se guardó como infinito, o como un número que ningún precio tiene, y se perdió: {prices}. El dinero no paga agua cuyo costo necesite ese precio, así que puede que las zonas no se rieguen, y los costos que lo necesitan aparecen como desconocidos. Escríbelo de nuevo en Configurar → Tarifa, donde aparece como ?. Ignora este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si se pierde otro precio."
+    },
     "coverage_short": {
       "title": "Sprink-O-Matic: los ajustes no alcanzan para regar del todo un día de calor",
       "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alarga la ventana en Configurar → Ventana, o revisa el llenado del tanque en Configurar → Tanque. Ignora este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si la cobertura baja 10 puntos o más respecto de la que había al descartarlo, o si llega al 100% y vuelve a quedar corta."

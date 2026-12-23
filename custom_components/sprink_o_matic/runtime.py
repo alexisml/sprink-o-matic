@@ -123,6 +123,9 @@ class Runtime:
         self.table = await words.async_messages(self.hass, self.hass.config.language)
         if names := input_table.unknown(self.entities):
             _LOGGER.warning("unknown input names, never read (misspelt, or from a newer release): %s", ", ".join(names))
+        if lost := self.settings.tariff.lost:
+            _LOGGER.warning("a price of the tariff is lost (%s): type it again in Configure → Tariff (it shows ?). "
+                            "Until then the money pays for no water that needs it", ", ".join(lost))
         saved = await self.store.async_load()
         now = dt_util.now(self.tz)
         if saved:
@@ -459,8 +462,8 @@ class Runtime:
     def holding(self) -> list[warn_mod.Warn]:
         """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
         the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), a
-        zone's flow that changed or meter that went silent (D-63), what keeps the need out of reach (F-228) and the
-        zones' split (F-067).
+        zone's flow that changed or meter that went silent (D-63), a lost price (F-061), what keeps the need out of
+        reach (F-228) and the zones' split (F-067).
         Never changes a setting itself."""
         out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
@@ -479,7 +482,10 @@ class Runtime:
                                                          "since": ex.since.isoformat()}, zone=z.key))
         g = self.state.gone
         if g.now and g.month == self.state.month_start:
-            out.append(warn_mod.Warn("budget_gone", {"spent": f"{g.now_spent:.2f}", "cap": f"{g.now_cap:.2f}"}))
+            spent = "?" if g.now_spent is None else f"{g.now_spent:.2f}"
+            out.append(warn_mod.Warn("budget_gone", {"spent": spent, "cap": f"{g.now_cap:.2f}"}))
+        if lost := self.settings.tariff.lost:
+            out.append(warn_mod.Warn(warn_mod.PRICE_LOST, {"prices": ", ".join(lost)}))
         settled = c.causes if (c := sun.coverage(self.hass, self.settings)) is not None else ()
         if settled:
             out.append(coverage_mod.warn(c))
@@ -503,7 +509,7 @@ class Runtime:
         if (d := dismissed.get(warn_mod.COVERAGE)) is not None:
             kept = coverage_mod.follow(sun.coverage(self.hass, self.settings), d)
             dismissed = {**dismissed, d.warn.key: kept} if kept else warn_mod.restore(dismissed, d.warn.key)
-        got = warn_mod.sort(holding, dismissed, now)
+        got = warn_mod.sort(holding, warn_mod.still_lost(dismissed, holding), now)
         active = {f"{self.entry_id}_{w.key}": w for w in got.active}
         changed, self._active = active != self._active, active
         if got.dismissed != self.state.dismissed:

@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import tariff, water
-from .model import Budget, Care, Extreme, Settings, Zone
+from .model import Budget, Care, Extreme, Settings, Tariff, Zone
 
 # ---- the ledger ----------------------------------------------------------------
 
@@ -44,14 +44,26 @@ class Run:
         return self.night if self.night is not None else self.when.date()
 
 
+NO_BILL = 1e9                   # no month of irrigation costs this; a litre at a lost price's old stand-in did
+
+
 @dataclass(frozen=True)
 class ClosedMonth:
     start: dt.date
     total_m3: float
     irrigation_m3: float
-    cost: float                 # irrigation's extra that month
+    cost: float | None          # irrigation's extra that month; None: a price it needed was lost
     estimated: bool = False     # the house's m3 was not metered
     metered_m3: float | None = None     # what the supply's meter counted
+
+    def __post_init__(self):
+        """One stored under 0, or beyond any bill, came from a lost price (F-061): not known either."""
+        if self.cost is not None and not 0 <= self.cost < NO_BILL:
+            object.__setattr__(self, "cost", None)
+
+    def priced(self, t: Tariff) -> float | None:
+        """Its cost; one not known then, by the tariff as it is now (its m3 are known). None while that can't say."""
+        return self.cost if self.cost is not None else tariff.extra(self.total_m3, self.irrigation_m3, t)
 
 
 @dataclass(frozen=True)
@@ -84,7 +96,7 @@ def house_m3(use: MonthUse, b: Budget) -> float:
     return max((use.metered_total_m3 or 0.0) - irrigation_m3, b.expected_house_m3)
 
 
-def booking_cost(before: list[Run] | tuple[Run, ...], run: Run, settings: Settings) -> float:
+def booking_cost(before: list[Run] | tuple[Run, ...], run: Run, settings: Settings) -> float | None:
     """What `run` added to its billing month's bill, after the runs `before` it: the house at its
     planned month, by the tariff. A dry run, or one without litres, adds nothing."""
     if not run.real or not run.billed_l:
@@ -95,7 +107,7 @@ def booking_cost(before: list[Run] | tuple[Run, ...], run: Run, settings: Settin
 
 
 def extra(runs: list[Run] | tuple[Run, ...], start: dt.date, end: dt.date, settings: Settings
-          ) -> tuple[float, float]:
+          ) -> tuple[float | None, float]:
     """(cost, litres) of the month's extra (D-49, F-233): the litres past a forced night's budget, priced on
     top of the month's normal irrigation (the house at its planned month), so they pay the higher steps."""
     litres = sum(r.extra_l for r in runs if r.real and start <= r.when.date() < end)
@@ -106,7 +118,7 @@ def extra(runs: list[Run] | tuple[Run, ...], start: dt.date, end: dt.date, setti
 
 
 def extra_months(runs: list[Run] | tuple[Run, ...], today: dt.date, settings: Settings, months: int = 12
-                 ) -> list[tuple[dt.date, float, float]]:
+                 ) -> list[tuple[dt.date, float | None, float]]:
     """(start, cost, litres) of the extra in each of the last `months` billing months, this one first."""
     out, day = [], today
     for _ in range(months):
@@ -146,8 +158,8 @@ class Money:
     house_m3: float
     estimated: bool             # the house's m3 or some litres are estimated
     irrigation_m3: float
-    spent: float                # this month
-    spent_12: float             # this month + the 11 closed before it
+    spent: float | None         # this month; None: the bill needs a lost price (F-061)
+    spent_12: float | None      # this month + the 11 closed before it
     cap: float                  # what irrigation may cost in all this month
     limited_by: str             # 'month' | '12_months' | 'yolo'
     allowance_l: float          # litres still affordable: the one pool, every zone (F-202); inf: any amount
@@ -155,6 +167,11 @@ class Money:
     @property
     def yolo(self) -> bool:
         return self.limited_by == "yolo"
+
+    @property
+    def left(self) -> float | None:
+        """What is left of the cap; None under YOLO (there is none), or when what was spent isn't known."""
+        return None if self.yolo or self.spent is None else max(self.cap - self.spent, 0.0)
 
     @property
     def unlimited(self) -> bool:
@@ -171,10 +188,11 @@ def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[Closed
     estimated = use.estimated or use.metered_total_m3 is None
     spent = tariff.extra(house + irrigation_m3, irrigation_m3, t)
     previous = sorted((m for m in closed if m.start < start), key=lambda m: m.start)[-11:]
-    spent_12 = spent + sum(m.cost for m in previous)
+    costs = [m.priced(t) for m in previous]
+    spent_12 = tariff.total((spent, *costs))
     ceil_ = ceiling(start, b)
     effective = ceil_ * (1 - b.margin)
-    room_12 = b.year * (1 - b.margin) - (spent_12 - spent)
+    room_12 = b.year * (1 - b.margin) - sum(c or 0.0 for c in costs)          # one not known holds nothing back
     if care is Care.YOLO:
         return Money(start, days_left, ceil_, effective, house, estimated, irrigation_m3, spent, spent_12,
                      math.inf, "yolo", math.inf)

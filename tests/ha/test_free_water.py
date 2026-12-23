@@ -1,5 +1,6 @@
 """Water that costs nothing, or that the budget could never use up (F-061): the money sets no limit, and every
 other one still does. Whatever the tariff, a night begins, waters and ends, and no infinity or NaN gets out."""
+import dataclasses
 import datetime as dt
 import json
 import random
@@ -7,8 +8,10 @@ import time
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sprink_o_matic import simulate
+from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import codec, state
 from tests.core.test_fields import _random_settings
 
@@ -34,6 +37,7 @@ ODD = {                                       # and the litres the night gives
     "the first block free, with no budget": (blocks((30, 0), ("inf", 50)) | NO_MONEY, 5000),
     "a tariff without a price": (blocks(), 5000),
     "a price without end": (blocks(("inf", float("inf"))), 0),
+    "only a later price lost": (blocks((15, 10), ("inf", None)), 5000),
 }
 
 
@@ -100,6 +104,42 @@ async def test_a_night_on_an_odd_tariff(hass: HomeAssistant, world: World, optio
     changes, litres = ODD[name]
     assert await a_night(hass, world, given(options, changes), caplog) == litres
     assert world.rt.state.gone.now == (litres == 0)
+
+
+@pytest.mark.parametrize("budget", [0, 3000])
+async def test_a_lost_price_makes_no_water_free(hass: HomeAssistant, world: World, options, caplog, budget):
+    """The house is in the flat step whose price is lost, and the bill past it is lower than any stand-in for it.
+    Nothing is watered, no figure is made up, and the owner is told until the price is typed again."""
+    changes = {"tariff": {"fixed": 100, "flat": [[5, None], [10, 100]], "blocks": [[15, 10], ["inf", 70]]},
+               "budget": {"summer": budget, "winter": budget, "year": budget * 6, "expected_house_m3": 3}}
+    assert await a_night(hass, world, given(options, changes), caplog) == 0
+    assert float(hass.states.get("sensor.sprink_o_matic_month_cost").state) == 0            # nothing irrigated yet
+    assert world.attrs(LEFT)["litres"] == 0
+    assert world.rt.state.gone.now and "price_lost" in {w.kind for w in world.rt.active_warnings()}
+    assert (DOMAIN, f"{world.entry.entry_id}_price_lost") in ir.async_get(hass).issues
+    assert "a price of the tariff is lost" in caplog.text
+    await world.select("select.sprink_o_matic_budget_care", "yolo")                # YOLO asks no money
+    await world.press("button.sprink_o_matic_force_full_now")
+    await world.until(dt.time(4, 30))
+    for cost in ("sensor.sprink_o_matic_month_cost", "sensor.sprink_o_matic_year_cost"):
+        assert hass.states.get(cost).state == "unknown"
+        strict(world.attrs(cost))
+
+
+async def test_a_dismissed_lost_price_warns_again_when_another_is_lost(hass: HomeAssistant, world: World, options):
+    options["settings"]["tariff"]["blocks"] = [[15, 10], ["inf", None]]
+    await world.install(options, at=AT)
+    issue = (DOMAIN, f"{world.entry.entry_id}_price_lost")
+    rt = world.rt
+    assert ir.async_get(hass).issues[issue].translation_placeholders == {"prices": "blocks inf"}
+    ir.async_ignore_issue(hass, *issue, True)
+    await hass.async_block_till_done()
+    rt.check_repairs()
+    assert "price_lost" not in {w.kind for w in rt.active_warnings()}
+    tariff = rt.settings.tariff
+    rt.settings = dataclasses.replace(rt.settings, tariff=dataclasses.replace(tariff, flat=((5, None),)))
+    rt.check_repairs()
+    assert "price_lost" in {w.kind for w in rt.active_warnings()}
 
 
 @pytest.mark.parametrize("max_l", [3000, 3010])

@@ -87,6 +87,22 @@ async def test_the_sensors_and_the_statement_say_the_same_and_a_shortfall_raises
     assert [d["day"] for d in diagnostics["need"]["days"]] == [f"2027-01-{d}" for d in range(27, 32)]
 
 
+async def test_with_a_lost_price_coverage_is_known_and_the_budgets_are_not(
+        hass: HomeAssistant, world: World, options, caplog):
+    """F-061: stored as null, the tariff's first price. The figures that need it are unknown; nothing fails."""
+    options["settings"]["tariff"]["blocks"][0][1] = None
+    await world.install(options, at=LATE)
+    await world.minutes(3)
+    assert "budget versus need failed" not in caplog.text
+    assert hass.states.get(COVERAGE).state == str(world.rt.need.projected.pct)
+    assert [hass.states.get(k).state for k in (FULL, GOOD)] == ["unknown"] * 2
+    a = world.attrs(COVERAGE)
+    assert a["month_projected"]["shortfall_cost"] is None and a["limited_by"][0] == "lost_price"
+    assert world.attrs(FULL)["year"] is None and world.attrs(FULL)["budget_year"] is not None
+    summary = world.attrs("sensor.sprink_o_matic_summary")
+    assert summary["need_limit"] == "lost_price" and "lost price" in summary["need_hint"]
+
+
 async def test_the_statement_goes_to_the_logbook_once_a_month(hass: HomeAssistant, world: World, options):
     options["settings"]["budget"] |= {"summer": 40}
     await world.install(options, at=LATE)

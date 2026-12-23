@@ -3,9 +3,10 @@ import datetime as dt
 import math
 
 import pytest
-from sprink_o_matic.core import budget, tariff
-from sprink_o_matic.core.budget import ClosedMonth, ExtremeState, MonthUse
-from sprink_o_matic.core.model import Care, Extreme
+from sprink_o_matic.core import budget, codec, gone, tariff
+from sprink_o_matic.core import state as S
+from sprink_o_matic.core.budget import ClosedMonth, ExtremeState, MonthUse, Run
+from sprink_o_matic.core.model import Care, Extreme, Tariff
 
 D = dt.date
 
@@ -349,3 +350,66 @@ def test_gone_says_what_it_found(settings):
     assert text == ("This month's irrigation budget is used up: $ 2 000 of $ 2 550, with 10 days left. "
                     "Lawn: 5 of 9 mm now, 34.4 mm by the month's end without water · "
                     "Verge: 3 of 7 mm now, 32.4 mm by the month's end without water")
+
+
+# ---- a lost price (F-061) ----------------------------------------------------------------
+
+LOST = Tariff(100, ((5, None), (10, 100)), ((15, 10), (math.inf, 70)))
+
+
+def _with(settings, tariff_, *, ceiling=3000, year=20000, house=3):
+    b = dataclasses.replace(settings.budget, summer=ceiling, winter=ceiling, year=year, expected_house_m3=house)
+    return dataclasses.replace(settings, tariff=tariff_, budget=b)
+
+
+@pytest.mark.parametrize("ceiling", [0, 3000])
+def test_a_bill_that_isnt_known_pays_for_nothing(settings, ceiling):
+    s, use = _with(settings, LOST, ceiling=ceiling), MonthUse({"lawn": 5000.0})
+    m = budget.money(s, dt.date(2027, 1, 21), use, [], care=Care.NORMAL)
+    assert (m.spent, m.spent_12, m.allowance_l, m.unlimited) == (None, None, 0, False)
+    assert gone.money_gone(s, m, ["lawn"]) and gone.money_gone(s, m, [])
+    assert budget.money(s, dt.date(2027, 1, 21), use, [], care=Care.YOLO).unlimited
+
+
+@pytest.mark.parametrize("stored", [-999999999900.0, 1e12, None])
+def test_a_month_closed_at_no_real_cost_is_priced_again(settings, stored):
+    """A lost price closed it so; its m3 are known, so the tariff as it is now prices it."""
+    month = codec.load(ClosedMonth, {"start": "2027-01-01", "total_m3": 25.0, "irrigation_m3": 15.0, "cost": stored})
+    assert month.cost is None
+    day = dt.date(2027, 2, 10)
+    s = _with(settings, Tariff(0, (), ((math.inf, 10),)), year=200)
+    m = budget.money(s, day, MonthUse({}), [month], care=Care.NORMAL)
+    assert m.spent_12 == 150 and m.limited_by == "12_months"
+    assert m.cap == pytest.approx(200 * (1 - s.budget.margin) - 150)
+    still = budget.money(_with(settings, LOST, year=200), day, MonthUse({}), [dataclasses.replace(
+        month, total_m3=8.0, irrigation_m3=5.0)], care=Care.NORMAL)
+    assert still.cap == pytest.approx(200 * (1 - s.budget.margin))                 # still unknown: counts 0 there
+    assert still.spent == 0 and still.spent_12 is None                             # but the year's cost isn't known
+
+
+def test_a_month_without_irrigation_closes_at_nothing_whatever_its_bill(settings):
+    s = _with(settings, LOST)
+    st = S.new_day(S.new(s, dt.datetime(2027, 1, 10, tzinfo=dt.UTC)), s, dt.date(2027, 1, 10))
+    assert S.new_day(st, s, dt.date(2027, 2, 1)).closed[-1].cost == 0
+
+
+def test_a_month_whose_bill_fell_gives_the_twelve_months_nothing(settings):
+    """Passing into a cheaper block billed whole saves on the house's water: the year's money doesn't grow."""
+    falls = Tariff(0, (), ((15, 10), (30, 50), (math.inf, 0)), 15)
+    s = _with(settings, falls, year=1000, house=26)
+    st = dataclasses.replace(S.new_day(S.new(s, dt.datetime(2027, 1, 10, tzinfo=dt.UTC)), s, dt.date(2027, 1, 10)),
+                             runs=(Run(dt.datetime(2027, 1, 12, tzinfo=dt.UTC), "lawn", 200, 5000.0, "auto"),))
+    st = S.new_day(st, s, dt.date(2027, 2, 1))
+    assert st.closed[-1].cost == 0
+    m = budget.money(s, dt.date(2027, 2, 1), MonthUse({}), list(st.closed), care=Care.NORMAL)
+    assert m.cap == pytest.approx(min(3000, 1000) * (1 - s.budget.margin))
+    now = budget.money(s, dt.date(2027, 1, 20), MonthUse({"lawn": 5000.0}), [], care=Care.NORMAL)
+    assert now.spent == 0 and now.unlimited and not gone.money_gone(s, now, ["lawn"])
+
+
+def test_costs_past_a_lost_price_are_unknown(settings):
+    s = _with(settings, LOST)
+    run = Run(dt.datetime(2027, 1, 12, tzinfo=dt.UTC), "lawn", 200, 5000.0, "auto", extra_l=1000.0)
+    assert budget.booking_cost([], run, s) is None
+    assert budget.extra([run], dt.date(2027, 1, 1), dt.date(2027, 2, 1), s) == (None, 1000.0)
+    assert tariff.total([1.0, None]) is None and tariff.total([1.0, 2.0]) == 3 and tariff.total([]) == 0

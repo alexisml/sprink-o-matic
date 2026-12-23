@@ -541,7 +541,7 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
     them, the night they take with the pause after each, what it delivers and costs."""
     m = t.money
 
-    def cost(litres: float) -> float:
+    def cost(litres: float) -> float | None:
         return tariff.added(m.house_m3, m.irrigation_m3, litres, settings.tariff)
 
     if flow is None:
@@ -566,7 +566,7 @@ def inputs(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> tupl
     """The night-level picture before any zone: what the engine aims for, tonight's limit from the budget
     (F-200), how the night is split between the zones (F-201), and the weather."""
     m, b = t.money, settings.budget
-    left_money = 0.0 if math.isinf(m.cap) else max(m.cap - m.spent, 0.0)
+    left_money = 0.0 if m.yolo else m.left
     zones = settings.zones
     objectives = step(
         "objectives", "info", "keep each zone's deficit under its due mark, in doses of dose_min-dose_max, "
