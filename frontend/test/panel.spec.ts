@@ -101,7 +101,7 @@ test("force: one button, the four choices, then the chosen one's page with the p
 
 test("opened at ?page=force (a budget-gone notice's button), the panel shows the force choices", async ({page}) => {
   const view = scene("en", "planned");
-  await open(page, "en", view, {query: "?page=force"});
+  await open(page, "en", view, {path: "?page=force"});
   for (const c of view.force.choices) await expect(page.getByRole("button", {name: new RegExp(c.label)})).toBeVisible();
 });
 

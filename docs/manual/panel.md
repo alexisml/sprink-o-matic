@@ -16,6 +16,19 @@ Everything it says comes from the integration, in your user's language (English 
 
 The mode is the button at the top right. Only an administrator may change it; others see it greyed.
 
+## Each page has its own address
+
+**Not in 2026.12.4 yet.** You can bookmark a page, link to it from a dashboard, or reload it:
+
+| Page | Address |
+|---|---|
+| The first page | `/sprink-o-matic` |
+| Force irrigate, and one choice | `/sprink-o-matic/force`, `/sprink-o-matic/force/force_now` (or `force_tonight`, `force_full_now`, `force_full_tonight`) |
+| Last night, This month, Tank | `/sprink-o-matic/last_night`, `/sprink-o-matic/money`, `/sprink-o-matic/tank` |
+| Dismissed warnings, Debug (administrators) | `/sprink-o-matic/dismissed`, `/sprink-o-matic/debug` |
+
+**Back** (the browser's, or your phone's back gesture) does what the arrow at the top does: from a page to the first page, from a force choice to the force page. With a question or a list of choices open, Back closes that first, without answering. Up to 2026.12.4, Back left the panel from any of its pages.
+
 ## What asks first
 
 **Skip tonight** and **Pause** (and what undoes them) act at once. Every other press asks first, with what it will do: Cut, Tank full, a change of mode, a change of budget care, taking back a forced watering ([D-57](../DESIGN.md#d-57-the-panels-pages-a-short-home-what-asks-first-one-force-page)).

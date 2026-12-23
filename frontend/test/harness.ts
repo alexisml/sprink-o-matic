@@ -7,6 +7,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BUILT = join(ROOT, "custom_components", "sprink_o_matic", "panel", "panel.js");
 export const FIXTURES = join(ROOT, "tests", "fixtures", "panel");
 export const ORIGIN = "http://panel.test";
+export const PANEL = "/sprink-o-matic";
 
 export const SCENES = ["alert", "closing", "dry_run", "ended_early", "forced", "fresh", "no_window", "off",
                        "outside", "over_budget", "paused", "planned", "probes", "read_only", "short_night", "user", "waiting",
@@ -31,9 +32,13 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
 <style>body{margin:0}</style></head><body></body></html>`;
 
 /** The page with the panel in it, fed `view` in `lang`; Home Assistant's side is a stand-in that records
- * every service call and websocket command the page makes. */
+ * every service call and websocket command the page makes. Its router is as in Home Assistant 2026.10
+ * (`common/navigate.ts`, `ha-panel-custom`): the panel's parent has `navigate`, which writes the entry behind
+ * into the history state as `from` and fires `location-changed`; the panel gets `route`, and is taken off when
+ * the address is another panel's. `path` is what follows the panel's address; with `after`, the person was on
+ * that page of Home Assistant before; `reload` loads the page the browser is on again. */
 export async function open(page: Page, lang: string, view: any,
-                           opts: {narrow?: boolean; figures?: any; query?: string} = {}) {
+                           opts: {narrow?: boolean; figures?: any; path?: string; after?: string; reload?: boolean} = {}) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -42,9 +47,11 @@ export async function open(page: Page, lang: string, view: any,
     if (path === "/panel.js") return route.fulfill({body: readFileSync(BUILT), contentType: "text/javascript"});
     return route.fulfill({body: PAGE, contentType: "text/html"});
   });
-  await page.goto(`${ORIGIN}/${opts.query ?? ""}`);
+  const path = `${PANEL}${opts.path ?? ""}`;
+  if (opts.reload) await page.reload();
+  else await page.goto(`${ORIGIN}${opts.after ?? path}`);
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
-  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger}) => {
+  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path}) => {
     const w = window as any;
     w.calls = [];
     w.ledgerTotal = ledger.total;
@@ -87,12 +94,34 @@ export async function open(page: Page, lang: string, view: any,
       },
       callService: async (domain: string, service: string, data: any) => { w.calls.push({domain, service, data}); },
     };
-    const el = document.createElement("sprink-o-matic-panel") as any;
-    el.narrow = narrow;
-    el.hass = hass;
-    document.body.appendChild(el);
+    const host = document.createElement("ha-panel-custom") as any;
+    const here = () => location.pathname + location.search;
+    host.navigate = async (to: string, options: {replace?: boolean} = {}) => {
+      if (options.replace) history.replaceState(history.state?.from ? {from: history.state.from} : null, "", to);
+      else history.pushState({from: here()}, "", to);
+      window.dispatchEvent(new CustomEvent("location-changed", {detail: {replace: !!options.replace}}));
+      return true;
+    };
+    w.navigate = host.navigate;
+    let shown: string | null = null;
+    const show = () => {
+      const at = location.pathname;
+      if (at === shown) return;                                // as Home Assistant: the path alone is routed
+      shown = at;
+      if (at !== prefix && !at.startsWith(`${prefix}/`)) return host.replaceChildren();
+      const route = {prefix, path: at.slice(prefix.length)};
+      if (host.firstChild) { host.firstChild.route = route; return; }
+      const el = document.createElement("sprink-o-matic-panel") as any;
+      Object.assign(el, {narrow, hass, route});
+      host.appendChild(el);
+    };
+    window.addEventListener("location-changed", show);
+    window.addEventListener("popstate", show);
+    document.body.appendChild(host);
+    show();
+    if (path) void host.navigate(path);
   }, {lang, view, words: words(lang), narrow: !!opts.narrow, figures: opts.figures ?? null,
-      debug: fixture("debug"), ledger: fixture("ledger")});
+      debug: fixture("debug"), ledger: fixture("ledger"), prefix: PANEL, path: opts.after ? path : null});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
           asked: () => page.evaluate(() => (window as any).asked)};
