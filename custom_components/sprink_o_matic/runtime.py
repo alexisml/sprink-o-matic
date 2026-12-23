@@ -38,7 +38,6 @@ from homeassistant.util import dt as dt_util
 
 from . import actuator, const, history, notifier, sun, words
 from . import probes as probes_mod
-from .config_flow import home_site
 from .core import alerts, budget, clock, codec, fields, input_table, limit, messages, rain, report, sim, uneven, water
 from .core import coverage as coverage_mod
 from .core import dryness as dryness_mod
@@ -63,6 +62,7 @@ from .core.model import (
     block_max_to_store,
 )
 from .inputs import Inputs
+from .settings_edit import home_site
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -24,6 +24,7 @@ flowchart LR
     IN[inputs.py<br/>snapshot + forecast]
     PLAT[sensor / select / switch /<br/>button / binary_sensor .py]
     CF[config_flow.py]
+    SE[settings_edit.py]
     ACT[actuator.py<br/>valves: shut unless Live]
     NOT[notifier.py<br/>messages: shut unless Live]
   end
@@ -48,7 +49,7 @@ flowchart LR
   RT <--> STORE
   RT --> ACT
   RT -.-> NOT
-  CF --> RT
+  CF --> SE --> RT
 ```
 
 ### Core modules: one job each
@@ -106,7 +107,8 @@ flowchart LR
 | `actuator.py` | The only code that may move a valve (F-210): sets the zone's run-time number, switches its valve on and off. Opening is refused unless the mode is Live; closing a valve of ours passes in every mode. |
 | `actions.py` | Registers the integration's actions: one that acts refuses a read-only user; one that only answers is for every user. The simulator's is for administrators (`simulate.py`). |
 | `notifier.py` | The only code that may send: the safety message, in Live only (F-212), and the weekly reminder, in every mode but Off (D-62). |
-| `config_flow.py` | Setup and options: a form per part made from `core/fields.py` and `core/input_table.py`, or the settings as one YAML object; prefilled from an optional defaults file if present. |
+| `config_flow.py` | Setup and options: a form per part made from `core/fields.py` and `core/input_table.py`, or the settings as one YAML object; prefilled from an optional defaults file if present. The forms' own fields refuse what can't be typed (a required input left empty, an entity of another kind); every check is `settings_edit.py`'s, which makes those again for what comes without a form, and Configure shows what it answers. |
+| `settings_edit.py` | Editing the settings and the inputs: a `Draft`, a copy changed one part at a time, says what is refused (each problem by its setting's or input's path) and what is stored. The checks that need Home Assistant (its sun, states and actions) or both the settings and the inputs are here; the others are `core/fields.py`'s. Every way to edit the settings goes through it (D-45). |
 | `sensor.py`, `select.py`, `switch.py`, `button.py`, `binary_sensor.py`, `entity.py` | The entities: one spec table each, English ids, translated names. |
 | `simulate.py` | The simulator in Home Assistant (F-217): the admin-only `sprink_o_matic.simulate` action and websocket commands, a copy of the state and options, the run in the executor with a stop flag (unload, Home Assistant stopping, a 30-second deadline), the report in its own store. Imports neither the runtime nor the actuator nor the notifier (a test checks it). |
 | `history.py` | The station's hourly statistics for the simulator, in as few recorder calls as the units allow, plus the gust's hourly maximum. Built as the runtime's hourly balance builds its rows (a test keeps them equal). |
