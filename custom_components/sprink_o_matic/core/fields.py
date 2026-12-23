@@ -114,6 +114,7 @@ FIELDS: tuple[Field, ...] = (
     _n("budget.good_pct", "budget", 1, 100, "%"),
     Field("notices.weekly_day", "budget", "choice", choices=model.WEEKDAYS),
     Field("notices.weekly_at", "budget", "time"),
+    Field("notices.summary", "budget", "choice", choices=model.SUMMARIES),
     # the watering night's limits (F-200, F-203, D-58): about the money and the pump, so general only (D-50)
     # mandatory (D-58): empty only until its default is stored once, at setup or on update (runtime)
     _n("night.max_l", "budget", 0, 10_000_000, "L", nullable=True, above_low=True),

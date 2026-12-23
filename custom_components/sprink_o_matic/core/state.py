@@ -26,6 +26,7 @@ from . import guard as guard_mod
 from . import limit as limit_mod
 from . import meter as meter_mod
 from . import night as night_mod
+from . import recap as recap_mod
 from . import tank as tank_mod
 from . import warn as warn_mod
 from .budget import ClosedMonth, ExtremeState, Run
@@ -123,6 +124,8 @@ class State:
     opened: MonthOpen | None = None
     dry_from: MonthOpen | None = None   # the same, as Dry run was chosen: what is real ends there (`dry_from`)
     need_said: dt.date | None = None
+    # what the summary of the month says and nothing else keeps (F-234)
+    recap: recap_mod.Tallies = field(default_factory=recap_mod.Tallies)
 
     @property
     def rain_known(self) -> bool:
@@ -527,7 +530,7 @@ def new_day(state: State, settings: Settings, today: dt.date) -> State:
     start, _ = budget.billing_month(today, settings.budget.reading_day)
     closed, meters = state.closed, state.meters
     if state.month_start and start != state.month_start:
-        closed = (closed + (_close(state, settings, state.month_start, start, _metered_m3(state)),))[-13:]
+        closed = (closed + (_close(state, settings, state.month_start, start, metered_m3(state)),))[-13:]
         meters = meter_mod.turn(meters)
     opened = state.opened
     if opened is None or opened.day < start:
@@ -545,7 +548,7 @@ def dry_from(state: State, mode: Mode, now: dt.datetime) -> MonthOpen | None:
     return MonthOpen(now.date(), dict(state.deficits), state.last_hour, dict(state.memory), now)
 
 
-def _metered_m3(state: State) -> float | None:
+def metered_m3(state: State) -> float | None:
     """What the supply's meter counted this billing month (F-214)."""
     m = state.meters.get(meter_mod.SUPPLY)
     return None if m is None or m.month_l is None else m.month_l / 1000
@@ -577,7 +580,7 @@ def shown_plan(state: State) -> Plan | None:
 
 def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
     start, nxt = budget.billing_month(today, settings.budget.reading_day)
-    use = budget.month_use(list(state.runs), start, nxt, _metered_m3(state))
+    use = budget.month_use(list(state.runs), start, nxt, metered_m3(state))
     return budget.money(settings, today, use, list(state.closed), care=state.care)
 
 

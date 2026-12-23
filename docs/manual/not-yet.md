@@ -17,13 +17,13 @@ Built and tested on `main` after 2026.12.4. The other pages of this manual mark 
 | **The simulator with a tank that has no float band or no fixed fill rate**: it refills at the rate alone, or is left out, and the report says so. Before, it emptied once and nothing was watered after. | [F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) |
 | **A tank sensor that failed** (unavailable, or silent though the tank must have refilled): a repair, the panel and the alert say that the refill is only assumed and the pump can run dry, or, with no float band, that the watering ends at the reserve. The wait "tank refilling" is now "not enough water in the tank". | [F-071](../features/money-and-tank.md#f-071-assumed-float-refill) |
 | **A dry run with a tank counted by a sensor** no longer stops watering after a night or two, and its evening plan shows the whole night. | [F-072](../features/money-and-tank.md#f-072-dry-runs-own-tank) |
+| **A summary of the month**: the waterings, the money, how much of the need was covered and anything unusual, as an event the blueprint sends, at the month's end, also mid-month, or never. | [F-234](../features/planned-budget.md#f-234-summary-notification-of-what-happened) |
 
 ## Decided, not built
 
 | What | Feature |
 |---|---|
 | **Wind limits per zone**: a zone more exposed than the rest, or with fine spray, may have its own wind and gust limits; a zone left empty follows the general ones. | [F-035](../features/passes-and-safety.md#f-035-wind) |
-| **A summary notification** of what happened, at the month's end or also mid-month. | [F-234](../features/planned-budget.md#f-234-summary-notification-of-what-happened) |
 | **The panel's settings view**: every setting, changed from the panel. Until then, use **Configure**. | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) |
 | **Soil and sprinkler type**, optional, only to suggest values in help texts (such as the run before a soak): they change nothing the integration does. | [F-235](../features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) |
 

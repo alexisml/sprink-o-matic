@@ -139,7 +139,8 @@
           "night_catch_up_max_min": "Catch-up minutes",
           "night_join_pct": "Join from",
           "notices_weekly_day": "Weekly reminder: day",
-          "notices_weekly_at": "Weekly reminder: time"
+          "notices_weekly_at": "Weekly reminder: time",
+          "notices_summary": "Summary of what happened"
         },
         "data_description": {
           "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
@@ -163,7 +164,8 @@
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
           "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
           "notices_weekly_day": "Optional; default Wednesday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
-          "notices_weekly_at": "Optional; default 09:00, local time."
+          "notices_weekly_at": "Optional; default 09:00, local time.",
+          "notices_summary": "Optional; default at the month's end. The waterings, the money, how much of the need was covered and anything unusual, as the event \"summary\" at 09:00: the blueprint sends it. At the month's end, on the next billing month's first day; mid-month, on its middle day."
         }
       },
       "tank": {
@@ -505,7 +507,8 @@
           "night_catch_up_max_min": "Catch-up minutes",
           "night_join_pct": "Join from",
           "notices_weekly_day": "Weekly reminder: day",
-          "notices_weekly_at": "Weekly reminder: time"
+          "notices_weekly_at": "Weekly reminder: time",
+          "notices_summary": "Summary of what happened"
         },
         "data_description": {
           "budget_summer": "Required. The most a summer month may cost, in the bill's currency.",
@@ -529,7 +532,8 @@
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
           "night_join_pct": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
           "notices_weekly_day": "Optional; default Wednesday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
-          "notices_weekly_at": "Optional; default 09:00, local time."
+          "notices_weekly_at": "Optional; default 09:00, local time.",
+          "notices_summary": "Optional; default at the month's end. The waterings, the money, how much of the need was covered and anything unusual, as the event \"summary\" at 09:00: the blueprint sends it. At the month's end, on the next billing month's first day; mid-month, on its middle day."
         }
       },
       "tank": {
@@ -1069,6 +1073,14 @@
         "fri": "Friday",
         "sat": "Saturday",
         "sun": "Sunday"
+      }
+    },
+    "notices_summary": {
+      "options": {
+        "none": "Default (at the month's end)",
+        "off": "Off",
+        "month_end": "At the month's end",
+        "mid_and_month_end": "Mid-month and at the month's end"
       }
     }
   },

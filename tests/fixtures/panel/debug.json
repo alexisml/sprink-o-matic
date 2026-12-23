@@ -980,6 +980,10 @@
   "probe_rain": [],
   "probe_watch": {},
   "rain_gaps": [],
+  "recap": {
+   "ended": null,
+   "now": null
+  },
   "skip": [],
   "station_days": [
    [

@@ -48,6 +48,7 @@ from .core import guard as guard_mod
 from .core import meter as meter_mod
 from .core import need as need_mod
 from .core import night as night_mod
+from .core import recap as recap_mod
 from .core import state as S
 from .core import tank as tank_mod
 from .core import warn as warn_mod
@@ -112,6 +113,8 @@ class Runtime:
         self._spans: meter_mod.Spans = {}       # the valves' runs under way, or not booked yet, as they saw them
         self._unbooked: dict[tuple[str, dt.datetime], Unbooked] = {}    # by zone and when it opened (F-213)
         self._alert: Message | None = None      # the alert last announced (D-51)
+        self._recap_failed = False              # the month's summary failed at its moment, and that is logged
+        self._recap_odd: set[str] = set()       # ... and what it has no name for, logged since it last went
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
         self.force_plans: dict[str, S.Plan] = {}   # F-233: what each force button would water, by its key
         self._force_dryness: dict[str, float] | None = None      # the dryness those were reckoned from
@@ -267,7 +270,19 @@ class Runtime:
         else:
             self.store.async_delay_save(lambda: codec.dump(self.state), SAVE_DELAY_S)
         async_dispatcher_send(self.hass, self.signal)
-        self._announce(evs + self._alert_events())
+        self._announce(evs)
+        self._announce_alert()
+
+    def _announce_alert(self) -> None:
+        """The alert's change since last announced (D-51), counted for the month's summary (F-234)."""
+        if not (evs := self._alert_events()):
+            return
+        self._announce(evs)
+        self._count(recap_mod.alert(self.state.recap, evs))
+
+    def _count(self, new: recap_mod.Tallies) -> None:
+        if new != self.state.recap:
+            self.update(dataclasses.replace(self.state, recap=new))
 
     def _update_or_tell(self, new: S.State, shown: bool, *, now: bool = False) -> None:
         """`update`, for a step whose result is not all in the state: with `shown` (what the entities show of it
@@ -335,6 +350,10 @@ class Runtime:
             if isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
                 self._drive(a)
         self._arm_gap()
+        for a in actions:
+            if isinstance(a, night_mod.Finished):               # the month's summary counts the nights stopped (F-234)
+                self._count(recap_mod.night(self.state.recap, a.summary.night, a.summary.stopped,
+                                            self.settings.budget.reading_day))
         if any(isinstance(a, night_mod.Finished) for a in actions):      # a night done: the figures move on
             self._spawn(self.async_refresh_force())
             self._spawn(self.async_refresh_need())
@@ -699,8 +718,9 @@ class Runtime:
             return
         self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
         self._weekly(now)
+        self._recap(now)
         alert = self._alert
-        self._announce(self._alert_events())            # an alert from an input, not from the state (D-51)
+        self._announce_alert()                          # an alert from an input, not from the state (D-51)
         self._update_or_tell(self.state, self._alert != alert)
         self._guard()
         self._follow_dryness()
@@ -750,6 +770,49 @@ class Runtime:
         self.update(dataclasses.replace(self.state, weekly_last=now), now=True)       # this week's slot: used
         if self._active:
             self._spawn(notifier.async_remind(self, len(self._active)))
+
+    @callback
+    def _recap(self, now: dt.datetime) -> None:
+        """The month's summary (F-234): the counts turn with the billing month, and at its moment the event goes
+        on the bus, then to the logbook. The moment is used up whatever the setting, as soon as the event is out: one
+        that fails before is logged once and tried again every minute. Neither failure stops the minute."""
+        if self._on_started is not None:
+            return                                      # Home Assistant still starting: nobody listens yet
+        now, day = now.astimezone(self.tz), self.settings.budget.reading_day
+        t = recap_mod.money_gone(recap_mod.turn(self.state.recap, now.date(), day), self.state.gone, now)
+        self._count(t)
+        if (which := recap_mod.due(t, now, day)) is None:
+            return
+        e = None
+        if recap_mod.wanted(which, self.settings.notices.summary, t, day):
+            try:
+                if e := self._recap_event(which, t, now):
+                    self._announce([e])
+            except Exception:
+                if not self._recap_failed:
+                    _LOGGER.exception("the month's summary failed; it is tried again every minute")
+                self._recap_failed = True
+                return
+        self._recap_failed = False
+        self._recap_odd.clear()
+        self.update(dataclasses.replace(self.state, recap=recap_mod.used(t, which)), now=True)
+        if e:
+            try:
+                self.log(e.message)
+            except Exception:
+                _LOGGER.exception("the month's summary went out, but not to the logbook")
+
+    def _recap_event(self, which: str, t: recap_mod.Tallies, now: dt.datetime) -> events_mod.Event | None:
+        """The summary; None in Off with nothing to say."""
+        st = self.state
+        r = recap_mod.build(self.settings, which, t, now.date(), runs=st.runs, closed=st.closed,
+                            metered_m3=S.metered_m3(st), care=st.care)
+        if r.empty and st.mode is Mode.OFF:
+            return None
+        if odd := [k for k in recap_mod.unnamed(r.tally) if k not in self._recap_odd]:
+            self._recap_odd.update(odd)
+            _LOGGER.warning("the month's summary has no name for: %s", ", ".join(odd))
+        return recap_mod.event(r, {z.key: z.name for z in self.settings.zones})
 
     def _every_day(self, key: str, at: dt.time, action: Callable) -> None:
         """`action` once a day at `at` by the wall clock, at core/clock.py's instant: a time the clock skips
@@ -918,6 +981,8 @@ class Runtime:
 
     def _need_found(self, got: need_mod.Need) -> None:
         self.need = got
+        if got.projected is not None:                           # the month's summary gives the last one (F-234)
+            self._count(self.state.recap.change(got.month, pct=got.projected.pct, paper=got.paper))
         said = need_mod.statement(self.settings, got)
         if said is not None and self.state.need_said != got.month and self.state.mode is not Mode.OFF:   # once a month
             self.update(dataclasses.replace(self.state, need_said=got.month), now=True)

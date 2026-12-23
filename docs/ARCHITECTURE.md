@@ -74,6 +74,7 @@ flowchart LR
 | `guard.py` | A valve of ours until it has closed (off for a minute): when to switch it off again, and when it stops being ours (F-052). |
 | `coverage.py` | Whether the window and the tank can water an average day of the hottest month (D-61). |
 | `need.py` | Budget versus need (F-228): the month replayed with money off, what is booked and what the money left will water, a normal year, the full and the good budget, what else keeps the need out of reach, and the statement. Runs in an executor (not in 2026.12.4 yet). |
+| `recap.py` | The month's summary (F-234): what is counted for it, when it is due, and what it says (not in 2026.12.4 yet). |
 | `uneven.py` | The advice on a zone's weight after uneven short nights (F-067). |
 | `warn.py` | The warnings that hold now, the dismissed ones, and the weekly reminder's moment (D-62). |
 | `units.py` | Units of the readings, converted to the core's. |
