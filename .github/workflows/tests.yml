@@ -12,9 +12,17 @@ permissions:
   pull-requests: write
 
 jobs:
-  tests:
+  # The suite in four parts, each on its own runner: a runner has two real cores, so more workers on one don't help.
+  suite:
+    name: tests, part ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    outputs:
+      parts: ${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@v7
 
@@ -24,16 +32,61 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --group dev --group ha
 
-      - name: Run unit tests
+      - name: Run the tests
+        env:
+          COVERAGE_FILE: results/coverage.${{ matrix.part }}
         run: |
           mkdir -p results
-          uv run --frozen pytest -n auto -v --junitxml=results/junit.xml -o junit_family=legacy --cov=custom_components/sprink_o_matic --cov-report=xml:results/coverage.xml --cov-fail-under=90
+          uv run --frozen pytest -n auto -v --shard ${{ matrix.part }}/${{ strategy.job-total }} --junitxml=results/junit-${{ matrix.part }}.xml -o junit_family=legacy --cov=custom_components/sprink_o_matic --cov-report=
+
+      - name: Upload the part's results
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-part-${{ matrix.part }}
+          path: results/
+          overwrite: true          # when failed jobs are run again
+
+  # The required check: every part passed, and together they cover enough. It always runs, as a check that is
+  # skipped counts as passed.
+  tests:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Download the parts' results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: test-part-*
+          path: results
+          merge-multiple: true
 
       - name: Publish test results
         uses: EnricoMi/publish-unit-test-result-action@v2.26.0
         if: always()
         with:
-          files: results/junit.xml
+          files: results/junit-*.xml
+
+      - name: Every part passed
+        if: needs.suite.result != 'success'
+        run: exit 1
+
+      - name: Coverage
+        env:
+          PARTS: ${{ needs.suite.outputs.parts }}
+        run: |
+          got=$(find results -name 'coverage.*' | wc -l)
+          [ "$got" -eq "$PARTS" ] || { echo "::error::coverage from $got of $PARTS parts"; exit 1; }
+          uv sync --frozen --group dev
+          uv run --frozen coverage combine results/coverage.*
+          uv run --frozen coverage xml -o results/coverage.xml
+          uv run --frozen coverage report --fail-under=90
 
       - name: Upload results artifact
         uses: actions/upload-artifact@v7
@@ -41,3 +94,4 @@ jobs:
         with:
           name: test-results
           path: results/
+          overwrite: true          # when failed jobs are run again

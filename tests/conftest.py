@@ -26,6 +26,27 @@ GENERIC = {
 }
 
 
+def shard(items: list, part: str) -> list:
+    """Every n-th item from the k-th, for `part` = "k/n" with k from 0: the n parts are the whole list, each item
+    once. A slow test's neighbours are often slow too (one test, many parameters), so the parts take alike."""
+    k, n = (int(x) for x in part.split("/"))
+    if not 0 <= k < n:
+        raise pytest.UsageError(f"--shard {part}: k/n needs 0 <= k < n")
+    return items[k::n]
+
+
+def pytest_addoption(parser):
+    parser.addoption("--shard", metavar="k/n", help="run only the k-th (from 0) of n parts of the tests, as CI does")
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    if part := config.getoption("--shard"):
+        kept = shard(items, part)
+        config.hook.pytest_deselected(items=[i for i in items if i not in set(kept)])
+        items[:] = kept
+
+
 @pytest.fixture
 def settings() -> Settings:
     """Made-up settings for a made-up site."""
