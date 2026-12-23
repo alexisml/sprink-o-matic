@@ -10,12 +10,14 @@ updates:
           - "version-update:semver-minor"
           - "version-update:semver-patch"
 
-  # Nothing ignored: the HA test plugin only ever ships 0.13.x patches, each with a newer HA.
-  # One grouped PR a week instead of one per package.
+  # One grouped PR a week instead of one per package. pytest is left out: the Home Assistant test plugin pins it
+  # exactly, so it moves with the plugin, and trying it alone made the whole weekly update fail.
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "pytest"
     groups:
       dev-dependencies:
         patterns:
