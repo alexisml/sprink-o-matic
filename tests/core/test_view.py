@@ -11,11 +11,25 @@ import pathlib
 import re
 
 import pytest
-from sprink_o_matic.core import alerts, codec, dryness, force, gone, guard, messages, rain, report, view, warn, water
+from sprink_o_matic.core import (
+    alerts,
+    codec,
+    dryness,
+    force,
+    gone,
+    guard,
+    messages,
+    need,
+    rain,
+    report,
+    view,
+    warn,
+    water,
+)
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import Join, Message
 from sprink_o_matic.core.model import Care, Mode, Spread
-from sprink_o_matic.core.night import NightWindow, Phase, Watering
+from sprink_o_matic.core.night import NightWindow, Phase, Sun, Watering
 
 from tests.core.test_sim import FIRST, TZ, run
 from tests.core.test_sim import settings as _sim_settings  # noqa: F401 - the fixture
@@ -36,7 +50,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (6, "7ab091cf5597")                    # the shape's version, and a digest of its keys
+SHAPE = (7, "3b183d94a5ec")                    # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -151,7 +165,7 @@ def scenes(settings, after) -> dict:
         nights=(*state.nights[:-1], dataclasses.replace(state.nights[-1], outside_l={"lawn": 200.0})))
     E = _everyday
     return {
-        "planned": E(settings, plan, now),
+        "planned": E(settings, plan, now, need=_need(settings, plan, now)),
         "user": E(settings, plan, now, admin=False),
         "read_only": E(settings, _planned(settings, forced, now), now, admin=False, acts=False,
                        denied=frozenset(IDS.values())),
@@ -172,6 +186,13 @@ def scenes(settings, after) -> dict:
                          warnings=(DRY_SPELL,)),
         "ended_early": E(early_s, _planned(early_s, early, now), now, alert=alerts.current(early, early_s)),
     }
+
+
+def _need(settings, state, now):
+    """Budget versus need (F-228): the budgets as worked out, and a month 70% covered."""
+    n = need.work_out(need.Ask(settings, state, now, TZ, lambda _d: Sun()))
+    return dataclasses.replace(n, projected=need.cover(settings, {"lawn": 30000}, {"lawn": 21000}, 10.0), problem=None,
+                               limits=(need.Limit("budget", 9000.0), need.Limit("window", 400.0)))
 
 
 DRY_SPELL = warn.Warn("extreme_suggest", {"zone": "Lawn", "mm": "15", "since": "2026-01-10"}, zone="lawn")
@@ -205,6 +226,17 @@ def actions(obj) -> list[dict]:
         own = [obj] if "call" in obj else []
         return own + [a for v in obj.values() for a in actions(v)]
     return [a for v in obj for a in actions(v)] if isinstance(obj, list) else []
+
+
+def test_the_money_says_what_the_budget_covers_or_nothing_while_unknown(settings, after):
+    state, now = after
+    n = _need(settings, state, now)
+    money = _everyday(settings, state, now, need=n)["money"]
+    assert (money["need"], money["need_limit"], money["need_hint"]) == (
+        need.statement(settings, n), "budget", need.hint(settings, n))
+    money = _everyday(settings, state, now)["money"]
+    assert money["need"] is money["need_limit"] is money["need_hint"] is None
+    assert _everyday(settings, state, now, need=dataclasses.replace(n, projected=None))["money"]["need"] is None
 
 
 def test_each_zone_in_order_with_what_it_needs(settings, after):

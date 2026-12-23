@@ -73,6 +73,7 @@ flowchart LR
 | `events.py` | The events on the bus and what goes in the safety message (F-212). |
 | `guard.py` | A valve of ours until it is seen closed: when to switch it off again, and when it stops being ours (F-052). |
 | `coverage.py` | Whether the window and the tank can water an average day of the hottest month (D-61). |
+| `need.py` | Budget versus need (F-228): the month replayed with money off, what is booked and what the money left will water, a normal year, the full and the good budget, what else keeps the need out of reach, and the statement. Runs in an executor (not in 2026.12.4 yet). |
 | `uneven.py` | The advice on a zone's weight after uneven short nights (F-067). |
 | `warn.py` | The warnings that hold now, the dismissed ones, and the weekly reminder's moment (D-62). |
 | `units.py` | Units of the readings, converted to the core's. |
@@ -203,6 +204,7 @@ gantt
 | `sensor.sprink_o_matic_zone_water_<zone>` | All-time litres |
 | `sensor.sprink_o_matic_month_cost`, `_year_cost`, `_budget_left` | Money |
 | `sensor.sprink_o_matic_extra_cost` | Forced waterings' cost past the month's money |
+| `sensor.sprink_o_matic_budget_coverage`, `_budget_full`, `_budget_good` | Budget versus need (F-228; not in 2026.12.4 yet) |
 | `sensor.sprink_o_matic_window_start`, `_window_end` | When the window opens and closes |
 | `sensor.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight` | What each force button would water and cost |
 | `sensor.sprink_o_matic_simulation` | The last simulation's cost |

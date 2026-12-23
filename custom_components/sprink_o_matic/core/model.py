@@ -130,6 +130,7 @@ class Budget:
     expected_house_m3: float = 10.0  # the house's own month when no bill or meter says
     spread: Spread = Spread.EXPECTED     # how the month's money is made to last (D-39)
     notify_gone: bool = True     # say when the month's money is gone (F-230)
+    good_pct: float = 80.0       # the part of the need's water the good budget would meet (F-228)
 
 
 # The absolute maximum per watering night (D-58): its default is every zone's maximum dose x its area,
@@ -431,6 +432,12 @@ class Settings:
     def has_tank(self) -> bool:
         """The zones draw from a tank (F-227); without one the supply is unlimited: no tank count or wait."""
         return self.supply.type is SupplyType.TANK
+
+    @property
+    def tank_refills(self) -> bool:
+        """The tank's refill can be worked out without its sensors: it has a fixed fill rate. The one rule for
+        what reckons without readings: the coverage check and the replays (core/sim.py `replayed`)."""
+        return self.has_tank and bool(self.tank.fill_lpm)
 
     def night_max_default(self) -> float:
         """The absolute maximum's default (D-58): every zone's maximum dose x its area, summed, x 1.2."""

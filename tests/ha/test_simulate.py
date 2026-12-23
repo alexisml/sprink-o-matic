@@ -77,6 +77,19 @@ async def test_settings_and_care_can_change_for_one_run(hass: HomeAssistant, wor
     assert world.entry.options["settings"]["budget"] == options["settings"]["budget"]
 
 
+async def test_a_tank_the_replay_cant_refill_is_left_out_and_said(hass: HomeAssistant, world: World, options):
+    """Counted by its sensors alone: it would empty once and never water again. By the settings asked for the run."""
+    await world.install(options, at=AT)
+    left_out = "The tank isn't counted"
+    litres = {}
+    for rate in (40, None):
+        got = await act(hass, world, days=6, settings={"tank.fill_lpm": rate, "tank.float_band_l": None,
+                                                      "tank.capacity_l": 2000})
+        assert any(n.startswith(left_out) for n in got["notes"]) is (rate is None)
+        litres[rate] = sum(got["totals"]["litres"].values())
+    assert litres[None] == pytest.approx(litres[40], rel=0.1) and litres[None] > 2000
+
+
 async def test_a_recorded_gust_is_used_and_said(hass: HomeAssistant, world: World, options):
     world.hourly["sensor.gust"] = 12.0
     await world.install(options, at=AT)

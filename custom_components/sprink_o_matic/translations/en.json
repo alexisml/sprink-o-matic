@@ -133,6 +133,7 @@
           "extreme_days_out": "Days to end",
           "budget_spread": "Making the money last",
           "budget_notify_gone": "Say when the money is gone",
+          "budget_good_pct": "The good budget, % of the need",
           "night_max_l": "Absolute maximum per night",
           "night_catch_up_factor": "Catch-up factor",
           "night_catch_up_max_min": "Catch-up minutes",
@@ -156,6 +157,7 @@
           "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is.",
           "budget_spread": "Optional; empty: the default, expected. Expected: a nightly limit, the month's money over the waterings the weather will ask for. Calendar: a nightly limit, the money over the nights left. Pacing: no nightly limit; the waterings wait longer when the money is short. Never two at once.",
           "budget_notify_gone": "Optional; empty: the default, on. On: when the month's money no longer pays a proper watering and a zone is due, an event says so (at most twice a month); the messages blueprint sends it.",
+          "budget_good_pct": "Optional; empty: the default, 80 %. The good budget sensor says what a month would cost that gives the zones this part of the water they need.",
           "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
@@ -497,6 +499,7 @@
           "extreme_days_out": "Days to end",
           "budget_spread": "Making the money last",
           "budget_notify_gone": "Say when the money is gone",
+          "budget_good_pct": "The good budget, % of the need",
           "night_max_l": "Absolute maximum per night",
           "night_catch_up_factor": "Catch-up factor",
           "night_catch_up_max_min": "Catch-up minutes",
@@ -520,6 +523,7 @@
           "extreme_days_out": "Optional; empty: the default. Days under it before it no longer is.",
           "budget_spread": "Optional; empty: the default, expected. Expected: a nightly limit, the month's money over the waterings the weather will ask for. Calendar: a nightly limit, the money over the nights left. Pacing: no nightly limit; the waterings wait longer when the money is short. Never two at once.",
           "budget_notify_gone": "Optional; empty: the default, on. On: when the month's money no longer pays a proper watering and a zone is due, an event says so (at most twice a month); the messages blueprint sends it.",
+          "budget_good_pct": "Optional; empty: the default, 80 %. The good budget sensor says what a month would cost that gives the zones this part of the water they need.",
           "night_max_l": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
           "night_catch_up_factor": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
           "night_catch_up_max_min": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
@@ -844,6 +848,15 @@
       },
       "extra_cost": {
         "name": "Extra cost this month"
+      },
+      "budget_coverage": {
+        "name": "Budget coverage"
+      },
+      "budget_full": {
+        "name": "Full budget"
+      },
+      "budget_good": {
+        "name": "Good budget"
       }
     },
     "binary_sensor": {
@@ -908,6 +921,18 @@
     "coverage_short": {
       "title": "Sprink-O-Matic: the settings can't water a hot day in full",
       "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Window, or check the tank's fill in Configure → Tank. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if the coverage falls 10 points or more below what it was when dismissed, or if it reaches 100% and falls short again."
+    },
+    "need_window": {
+      "title": "Sprink-O-Matic: the window is too short for what the zones need",
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, because the window closed first (its soaks, and the waits for wind and rain, take part of it). No budget reaches full coverage like this: lengthen the window in Configure → Window if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "need_tank": {
+      "title": "Sprink-O-Matic: the tank fills too slowly for what the zones need",
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, waiting for the tank. No budget reaches full coverage like this: check the tank's fill in Configure → Tank, or lengthen the window in Configure → Window. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "need_night_max": {
+      "title": "Sprink-O-Matic: the absolute maximum is under what the zones need",
+      "description": "With money no limit, the absolute maximum per night would still have cut most of the last nights that owed water. No budget reaches full coverage like this: check it in Configure → Budget. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} is left drier on short nights",

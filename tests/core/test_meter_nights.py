@@ -27,7 +27,8 @@ class Site:
         self.settings, self.real, self.used, self.filling = settings, 2000.0, 0.0, False
         self.inputs = inputs(weather(FIRST, DAYS))
         self.day = FIRST
-        self.state = dataclasses.replace(sim.start(settings, FIRST, TZ, tank_sensor=True), learned=learned or {})
+        self.state = dataclasses.replace(S.tank_full(
+            sim.start(settings, FIRST, TZ), settings, dt.datetime.combine(FIRST, dt.time(), TZ)), learned=learned or {})
         self.kind, self.scale, self.every, self.total, self.meters = kind, scale, every, 5000.0, {}
         if kind:
             self.read(dt.datetime.combine(FIRST, dt.time(), TZ), 0.0)

@@ -756,6 +756,22 @@ Contents:
 - **Status:** Shipped 2026.12.4.
 - **Features:** F-214, F-073, F-021, F-022, F-060, F-227.
 
+### D-64 The coverage statement names the limit that cuts it
+- **Decided 2026-12-22 by the owner,** on whether a month held by the yearly ceiling should say "By design": "you should explain more, in a hint or something, telling what limit we are hitting".
+- **The rule:** beside the coverage, a hint names what cuts it most: the month's budget, the yearly ceiling, the budget care, the nights already lost (a late start), nights that gave less water than worked out, the window, the tank, the absolute maximum, or missing data. For a limit that is the owner's own setting it says so, and where to change it. The panel and the sensors carry its key and its text.
+- **One function decides it** (`need.limits`), for the statement, the nightly warning and its repair, so they can't disagree.
+- **Rejected:** a bare "By design" (it doesn't say which of the two budgets, or that it is neither); the plain sentence "this month is on course to cover about 45%" (it leaves the reader to guess).
+- **Defaults, open to the owner:** the limits are ranked by the litres that lifting each one alone would give back, not by the litres each takes; and a month switched from Live to Dry run keeps its real nights up to the switch. Both, and what they replace, are in [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost).
+- **Status:** Built, not in 2026.12.4 yet.
+- **Features:** F-228, F-060, F-064.
+
+### D-65 One coverage warning for one cause
+- **Decided 2026-12-22 by the owner ("A"):** when the settings' coverage warning and the nightly one (D-61) are both due for the same cause, the window or the tank, only the settings' one shows. The nightly one stays quiet while it stands.
+- **Rejected:** showing both (two repairs for one thing to fix).
+- **Writer's default, open to the owner:** a settings' warning that was dismissed keeps the nightly one quiet for its cause too, since the owner already said they know, until the settings reach full coverage for that cause; when coverage falls 10 points it is the settings' one that comes back (D-62). A nightly warning for another cause still shows.
+- **Status:** Built, not in 2026.12.4 yet.
+- **Features:** F-228, F-227.
+
 ## Open questions
 
 None are open: D-60 settled the last ones. A new question takes the next id, Q-124, and is for the owner unless marked.
@@ -790,7 +806,7 @@ The owner decided, in one day:
 - **Design E's core** (D-27–D-30): one money pool, a weight per zone, a short night split by weighted water-filling, and a nightly limit calculated from the budget.
 - **Blocks** (D-31, D-32, D-42): the longest continuous watering is the integration's own setting, per block, filled up to the maximum, with a short gap between zones; no controller limit is read.
 - **The join rule** (D-33): a nearly-due zone joins from 80% of its due mark.
-- **Budget versus need** (D-34): a budget below the need is a choice, shown as one; the feature that shows it (F-228) is decided, not built.
+- **Budget versus need** (D-34): a budget below the need is a choice, shown as one; the feature that shows it (F-228) is merged, not in 2026.12.4 yet.
 - **Raining now** (D-35): the flag counts only with rain measured.
 - **Making the money last** (D-36, D-38, D-39): one selection, `budget.spread` = `expected` (default for new installs), `calendar` or `pacing`; a notice when the month's money is gone and a top-up are proposed with it.
 - **Rest nights** (D-37): a setting, default 1, as today.
@@ -866,3 +882,6 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-22 | Fixed, not released: after a restart, a soil probe still learning whose value came after our set-up was shown as `no_reading` until the next hourly step, and the Alert sensor could miss an alert that comes from an input read late (the controller's limit). The entities were told only when the saved state changed; now also when what they show changed (F-221, D-51). What the night read was right all along. |
 | 2026-12-22 | Outside waterings during the night built, not released (F-213, B4): what a run someone else started is credited comes off what the zone is still owed, theirs and ours stay within the night's limit, and nothing opens until their run is booked. Writer's defaults and the options rejected in F-213. Found with it: with no soak pause, the run after another was sized from the tank before the last one was taken off; fixed in the shared step (Dry run, the evening's plan, the simulator) and in Live. |
 | 2026-12-22 | Fixed, not released: when the money left paid any amount of water (a last block at 0, or a budget beyond any use), a night under `expected` didn't begin and the Budget left sensor failed. That money now sets no limit, and the rest still does (F-061). Of the same kind: a month with free water left and no budget was called "money gone"; a flow far too small laid runs, or split a night, without end (now a day of minutes at most, and the form asks for at least 0.1 L/min); a stored tariff without its open last block stopped the night; an infinite price could be saved. Writer's defaults in F-061. |
+| 2026-12-22 | Budget versus need built, not released (F-228, D-34, D-60, D-61): the month replayed with money off against what was booked and what the money left will water, a normal year from the normals, and the full and the good budget; three sensors, a statement in the panel and the summary sensor, a logbook line a month, and the nightly warning as one repair for each cause (the window, the tank, the absolute maximum). Writer's defaults and the options rejected in F-228. |
+| 2026-12-22 | D-64 and D-65, the owner's, built with F-228, not released: a hint beside the coverage names the limit that cuts it most, and one function decides it for the statement and the warnings; the nightly warning stays quiet for a cause the settings' coverage warning stands for. |
+| 2026-12-22 | The replays' tank, not released (F-217, F-227, F-228): a tank with a fixed fill rate refills without a float band too, and one without a rate is left out of the replay instead of emptying once for good. The simulator had this fault in 2026.12.4; its report now says when the tank is left out. |

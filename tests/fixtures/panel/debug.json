@@ -625,6 +625,7 @@
    "verge": 25.0
   },
   "dismissed": {},
+  "dry_from": null,
   "dry_tank": null,
   "extreme": {
    "on": false,
@@ -667,6 +668,7 @@
   "meters": {},
   "mode": "dry_run",
   "month_start": "2026-01-01",
+  "need_said": null,
   "night": {
    "block_min": 0.0,
    "block_zones": [],
@@ -959,6 +961,16 @@
     "waits_min": {}
    }
   ],
+  "opened": {
+   "at": null,
+   "day": "2026-01-10",
+   "deficits": {
+    "lawn": 25.0,
+    "verge": 25.0
+   },
+   "last_hour": "2026-01-10T02:00:00+00:00",
+   "memory": {}
+  },
   "ours": {},
   "paused": [],
   "plan": null,
@@ -1783,5 +1795,5 @@
    }
   }
  },
- "version": 6
+ "version": 7
 }

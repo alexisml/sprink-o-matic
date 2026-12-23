@@ -2,7 +2,7 @@
 
 All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
-In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 33 entities, and one more with soil probes (the probe trust). Without a tank, 31.
+In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 33 entities, and one more with soil probes (the probe trust). Without a tank, 31. **Not in 2026.12.4 yet:** three more, the budget coverage and the full and the good budget.
 
 ## Controls
 
@@ -46,6 +46,8 @@ Before a night: the **plan** for the next night, as a sentence. Once the window 
 | `zones` | plan | One row per zone, as in [the zone rows](#the-zone-rows). |
 | `trace` | always | How the plan, or tonight's decision, was reached. See [The debug trace](trace.md). |
 | `budget_gone_at` | always | When this billing month's money was first seen gone, at a window's start ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone)); none otherwise. |
+| `need` | always | **Not in 2026.12.4 yet:** how much of the zones' need this month's budget covers, as a sentence ([Budget and need](budget-need.md)); `null` while unknown. |
+| `need_limit`, `need_hint` | always | **Not in 2026.12.4 yet:** what cuts that coverage most, as a word (`limited_by` on the budget coverage sensor) and in words; `null` when nothing does. |
 | `window` | always | The window of the night under way, else of the next night: `night`, `start`, `end` (local times), `set_by` (what set each edge: `event`, `earliest`, `latest`, `next_night` or `limit`) and `problem` (`window_empty`, `no_sun_times` or `null`). |
 
 ### `sensor.sprink_o_matic_window_start` and `sensor.sprink_o_matic_window_end` (Window start, Window end)
@@ -149,6 +151,23 @@ What is left of `cap` this month. Unknown under YOLO.
 ### `sensor.sprink_o_matic_extra_cost` (Extra cost this month)
 
 What forced waterings cost this billing month past the month's money. It is not in `month_cost`, `year_cost` or `budget_left`. Attributes: `month_start`, `litres` (this month's extra litres), `last_12_months`, `last_12_months_litres`. See [Force irrigate](force.md#the-money-extra).
+
+### `sensor.sprink_o_matic_budget_coverage` (Budget coverage)
+
+**Not in 2026.12.4 yet.** How much of the water the zones need this billing month the budget covers, in %, to the month's end. A choice you made, not a fault: see [Budget and need](budget-need.md). Unknown until it is first worked out, and when it can't be (`problem`).
+
+| Attribute | Meaning |
+|---|---|
+| `month_so_far`, `month_projected`, `normal_year` | Each with `need_l`, `covered_l`, `coverage_pct`, `shortfall_l`, `shortfall_cost` (what the missing water would add to the bill), and `shortfall_mm` for each zone. `normal_year` also has `upper_bound`: `true` without `rain_normal`. |
+| `limited_by`, `hint` | What cuts this month's coverage, the most first: `budget`, `year`, `care`, `lost_nights`, `short_nights`, `window`, `tank`, `night_max`, or `missing_data` ([what each means](budget-need.md#what-it-says)). Empty: nothing. And the same in words. |
+| `as_of`, `since` | When it was worked out, and the first day counted (the month's, or the day you installed). |
+| `problem`, `missing_hours` | Why the month is unknown: `missing_hours` (too many hours without weather) or `no_rain_history` (rain from the forecast only); and how many hours lack a value. |
+| `tank_left_out` | `true`: the tank has no fixed fill rate, so the month is worked out as if it never ran short. |
+| `estimated`, `on_paper`, `model_only` | `true`: normals or estimated flows are in it; in Dry run, the month is what Live would have covered; soil probes are set, but the replay uses the weather's balance alone. |
+
+### `sensor.sprink_o_matic_budget_full` and `sensor.sprink_o_matic_budget_good` (Full budget, Good budget)
+
+**Not in 2026.12.4 yet.** The monthly budget that would meet all of the need in a normal year (full), or `good_pct` of its water (good), for the current season. Attributes: `summer`, `winter` and `year`, to compare with `budget_summer`, `budget_winter` and `budget_year`, your own; `upper_bound`; `as_of`; and `good_pct` on the good one. Nothing changes your budget by itself.
 
 ## Force irrigate
 

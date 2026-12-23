@@ -140,6 +140,47 @@ EN: dict[str, str] = {
     # restart
     "restart.live": "Sprink-O-Matic restarted in Live mode: tonight's watering will run as planned.",
     # names
+    # budget versus need (F-228): a statement, not an alert
+    "need.by_design": ("By design, this month's budget covers about {pct}% of what the zones need. Meeting all of it "
+                       "would take about {full} a month, and {good_pct}% about {good}."),
+    "need.on_course": "This month is on course to cover about {pct}% of what the zones need.",
+    "need.covered": "This month's budget covers what the zones need.",
+    # what cuts it (D-64)
+    "need.deliverable": "This month's budget covers all the water that can be delivered, less than the zones need.",
+    "need.unlimited": "Money sets no limit this month: the zones get all the water they need.",
+    "need.unlimited_deliverable": ("Money sets no limit this month: the zones get all the water that can be delivered, "
+                                   "less than they need."),
+    "need.limit.budget": "What cuts it most is this month's budget, {budget}: your setting, in Configure → Budget.",
+    "need.limit.year": ("What cuts it most is the yearly ceiling, {year}: the money of the last 12 months is "
+                        "nearly used up. It is your setting, in Configure → Budget."),
+    "need.limit.care": ("What cuts it most is the budget care, {care}: it holds water back to make the money "
+                        "last. It is your setting, the Budget care select."),
+    "need.limit.lost_nights": ("What cuts it most is the nights already lost: the watering began late in the "
+                               "month, or nights were off, in Dry run or stopped."),
+    "need.limit.short_nights": ("What cuts it most is that the nights gave less water than worked out: they waited for "
+                                "the tank, the wind or the rain, or a zone gave less than its flow."),
+    "need.limit.window": ("What cuts it most is the window: it closes before the watering is done, whatever the"
+                          " budget. Lengthen it in Configure → Window."),
+    "need.limit.tank": ("What cuts it most is the tank: it fills too slowly, whatever the budget. Check its "
+                        "fill in Configure → Tank."),
+    "need.limit.night_max": ("What cuts it most is the absolute maximum per night, {max_l} L, whatever the "
+                             "budget: your setting, in Configure → Budget."),
+    "need.limit.missing_hours": ("How much of the need is covered isn't known: {hours} hours of this month's "
+                                 "weather are missing."),
+    "need.limit.no_rain_history": ("How much of the need is covered isn't known: without a rain gauge, the past"
+                                   " rain isn't kept."),
+    "need.limit_and": "{first} Less so: {others}.",
+    "need.limit_name.budget": "this month's budget",
+    "need.limit_name.year": "the yearly ceiling",
+    "need.limit_name.care": "the budget care",
+    "need.limit_name.lost_nights": "the nights already lost",
+    "need.limit_name.short_nights": "nights that gave less water than worked out",
+    "need.limit_name.window": "the window",
+    "need.limit_name.tank": "the tank",
+    "need.limit_name.night_max": "the absolute maximum per night",
+    "need.tank_left_out": ("The tank isn't counted here, so less water may be delivered: set its fixed fill rate in "
+                           "Configure → Tank."),
+    "need.said": "{statement} {hint}",
     "month.1": "January", "month.2": "February", "month.3": "March", "month.4": "April",
     "month.5": "May", "month.6": "June", "month.7": "July", "month.8": "August",
     "month.9": "September", "month.10": "October", "month.11": "November", "month.12": "December",
@@ -186,6 +227,8 @@ EN: dict[str, str] = {
         "less than with a real one."),
     "sim.note.start_fresh": "Starts as a new install, its balance run from {spin_up_from}.",
     "sim.note.dry_run_books_nothing": "Counted as a dry run: no night lowers the dryness, so every night waters again.",
+    "sim.note.tank_left_out": ("The tank isn't counted: with no fixed fill rate the replay can't refill it. It waters "
+                               "as from an unlimited supply."),
     "sim.note.station_gaps": "The station's history has gaps: see the days and months listed.",
     "sim.note.solar_by_normal": "A missing solar reading by day takes the hour's evaporation from the month's "
                                 "normal; at night it is 0.",
@@ -355,6 +398,12 @@ EN: dict[str, str] = {
         "{max_l} L: a wrong setting or a bug."),
     "panel.warn.extreme_suggest": ("{zone} has been at or past the extreme mark ({mm} mm) since "
         "{since}: Force full, or a higher weight for it, may help."),
+    "panel.warn.need_window": ("The window is too short for what the zones need: on most of the last nights that "
+                               "owed water, watering didn't end inside it, whatever the budget."),
+    "panel.warn.need_tank": ("The tank fills too slowly for what the zones need: on most of the last nights that "
+                             "owed water, watering waited for it until the window ended, whatever the budget."),
+    "panel.warn.need_night_max": ("The absolute maximum per night is under what the zones need: it cut most of the "
+                                  "last nights that owed water, whatever the budget."),
     "panel.warn.budget_gone": "This month's money is gone: {spent} of {cap} spent.",
     "panel.warn.coverage_short": ("On an average day of the hottest month the zones need {need_l} "
         "L: the window is {window_pct} of the time that takes; the tank "

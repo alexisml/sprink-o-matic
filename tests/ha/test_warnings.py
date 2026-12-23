@@ -222,6 +222,8 @@ async def test_the_weekly_reminder_counts_a_coverage_warning_that_came_back(hass
     await world.until(dt.datetime(2027, 1, 27, 9, 5, tzinfo=world.rt.tz))
     assert not [m for m in sent if "not dismissed" in m["message"]]
     covers(60.0)
+    await world.jump(dt.datetime(2027, 2, 3, 8, 50, tzinfo=world.rt.tz))
+    covers(60.0)
     await world.until(dt.datetime(2027, 2, 3, 9, 5, tzinfo=world.rt.tz))
     assert len([m for m in sent if "not dismissed" in m["message"]]) == 1
 
@@ -272,6 +274,8 @@ async def test_the_weekly_reminder_goes_once_a_week_while_a_warning_is_up(hass: 
     await world.until(dt.datetime(2027, 1, 27, 23, 0, tzinfo=world.rt.tz))
     assert len([m for m in sent if "not dismissed" in m["message"]]) == 1
     assert world.rt.dismiss("extreme_suggest_lawn")
+    await world.jump(dt.datetime(2027, 2, 3, 8, 50, tzinfo=world.rt.tz))
+    spell(world, dt.date(2027, 1, 18))
     await world.until(dt.datetime(2027, 2, 3, 9, 5, tzinfo=world.rt.tz))
     assert len([m for m in sent if "not dismissed" in m["message"]]) == 1
 

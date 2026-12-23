@@ -7,13 +7,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import UnitOfLength, UnitOfVolume
+from homeassistant.const import PERCENTAGE, UnitOfLength, UnitOfVolume
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from . import simulate
 from .core import budget, rain, report, water
 from .core import force as force_mod
+from .core import need as need_mod
 from .core import state as S
 from .core import tank as tank_mod
 from .core.messages import Join, Message
@@ -83,8 +84,9 @@ def _summary_attrs(rt: Runtime, _z) -> dict:
     if not (p := _plan(rt)):
         n = rt.state.night
         last = {"night": n.night.isoformat(), "trace": n.trace.compact()} if n.night else {}
-        return {"plan": False, **pause} | last | _window_attr(rt) | _limit_attrs(rt) | _gone_attr(rt)
-    return _window_attr(rt) | _limit_attrs(rt) | _gone_attr(rt) | {
+        return {"plan": False, **pause} | last | _window_attr(rt) | _limit_attrs(rt) | _gone_attr(rt) \
+            | _need_attr(rt)
+    return _window_attr(rt) | _limit_attrs(rt) | _gone_attr(rt) | _need_attr(rt) | {
         "plan": True, **pause, "as_of": p.at.isoformat(timespec="minutes"), "night": p.summary.night.isoformat(),
             "cost": round(p.cost, 2), "assumes": "calm, the tank as reckoned now",
             "zones": report.zone_rows(rt.settings, p.summary), "trace": p.summary.trace.compact()}
@@ -95,6 +97,52 @@ def _gone_attr(rt: Runtime) -> dict:
     g = rt.state.gone
     gone = g.sent and g.at is not None and g.month == rt.money().start
     return {"budget_gone_at": g.at.isoformat(timespec="minutes") if gone else None}
+
+
+def _need_attr(rt: Runtime) -> dict:
+    """F-228: the plain statement of what the budget covers, None while it isn't known; and what cuts it (D-64)."""
+    said, why = (f(rt.settings, rt.need) if rt.need else None for f in (need_mod.statement, need_mod.hint))
+    return {"need": rt.text(said) if said else None, "need_limit": _need_limit(rt),
+            "need_hint": rt.text(why) if why else None}
+
+
+def _need_limit(rt: Runtime) -> str | None:
+    """The key of what cuts the month's coverage most (need.LIMITS)."""
+    return next(iter(rt.need.limited_by), None) if rt.need else None
+
+
+def _coverage(rt: Runtime, _z) -> int | None:
+    return rt.need.projected.pct if rt.need and rt.need.projected else None
+
+
+def _coverage_attrs(rt: Runtime, _z) -> dict:
+    """F-228: the three horizons; what cuts the month's coverage, the most first; how sure it is."""
+    if (n := rt.need) is None:
+        return {}
+    return {"month_so_far": need_mod.rows(n.so_far), "month_projected": need_mod.rows(n.projected),
+            "normal_year": need_mod.rows(n.year) | {"upper_bound": n.upper_bound},
+            "as_of": n.as_of.isoformat(timespec="minutes"), "since": n.since.isoformat() if n.since else None,
+            "estimated": n.estimated, "limited_by": list(n.limited_by), "hint": _need_attr(rt)["need_hint"],
+            "problem": n.problem, "missing_hours": n.missing_hours, "on_paper": n.on_paper,
+            "tank_left_out": n.tank_left_out,
+            "model_only": bool(rt.probes.zones)}
+
+
+def _ceiling(which: str) -> Callable[[Runtime, str | None], float | None]:
+    return lambda rt, _z: getattr(rt.need, which).season(rt.need.summer) if rt.need else None
+
+
+def _ceiling_attrs(which: str) -> Callable[[Runtime, str | None], dict]:
+    """The full or the good budget's ceilings, and the budget as set, side by side."""
+    def attrs(rt: Runtime, _z) -> dict:
+        if rt.need is None:
+            return {}
+        c, b = getattr(rt.need, which), rt.settings.budget
+        return {"summer": c.summer, "winter": c.winter, "year": c.year, "budget_summer": b.summer,
+                "budget_winter": b.winter, "budget_year": b.year, "upper_bound": rt.need.upper_bound,
+                "as_of": rt.need.as_of.isoformat(timespec="minutes")} | (
+                    {"good_pct": b.good_pct} if which == "good" else {})
+    return attrs
 
 
 def _last_night_attrs(rt: Runtime, _z) -> dict:
@@ -235,6 +283,13 @@ SPECS: dict[str, Spec] = {
     # D-49, F-233: what forced nights cost past the month's money, this billing month; never in the ceilings
     "extra_cost": Spec(lambda rt, z: round(_extra(rt)[0][1], 2), _extra_attrs, device_class=SensorDeviceClass.MONETARY,
                        precision=0),
+    # F-228: how much of the need the budget covers, and the budgets that would meet all or a good part of it
+    "budget_coverage": Spec(_coverage, _coverage_attrs, unit=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
+                            precision=0),
+    "budget_full": Spec(_ceiling("full"), _ceiling_attrs("full"), device_class=SensorDeviceClass.MONETARY,
+                        precision=0),
+    "budget_good": Spec(_ceiling("good"), _ceiling_attrs("good"), device_class=SensorDeviceClass.MONETARY,
+                        precision=0),
     **{key: Spec(_force_value(key), _force_attrs(key), unit=UnitOfVolume.LITERS, precision=0)
        for *_, key in force_mod.BUTTONS},
 }

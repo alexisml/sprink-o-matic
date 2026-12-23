@@ -152,7 +152,7 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 | `winter` | The same for the other months. | currency | required |
 | `year` | The most irrigation may add over 12 months, counted from the day you installed. | currency | required |
 | `et0_normal` | Your climate's normal daily evaporation for each month, January to December: 12 numbers. Used for an hour with no station data, and to estimate how many waterings the rest of the month needs. | mm/day | required |
-| `rain_normal` | Normal rain for each month, January to December: 12 numbers. Only the "Relaxed" budget care uses it. | mm/month | null |
+| `rain_normal` | Normal rain for each month, January to December: 12 numbers. The "Relaxed" budget care uses it, and so does [Budget and need](budget-need.md) (not in 2026.12.4 yet), whose figures are too high without it. | mm/month | null |
 | `margin` | Plan to stay this far under every ceiling (0.15 = plan to 85 %). | fraction | 0.15 |
 | `summer_months` | The months that use the `summer` ceiling, as numbers (January = 1). **The default suits the southern hemisphere**; in the north, use for example `[5, 6, 7, 8, 9]`. | | `[11, 12, 1, 2, 3]` |
 | `reading_day` | The day of the month your water meter is read: the billing month starts that day. Must be 1–28. | day | 1 |
@@ -161,6 +161,7 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 | `notices.weekly_day` | The weekly reminder's day: when a warning is not dismissed, one notification to the notify action links to the panel ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)). In the Budget form. | mon–sun | wed |
 | `notices.weekly_at` | The weekly reminder's local time. | time | 09:00 |
 | `notify_gone` | Say when the month's money is gone: the event `budget_gone` ([Events](events.md), [F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone)). | on/off | on |
+| `good_pct` | **Not in 2026.12.4 yet:** the part of the zones' need, in %, that the good budget would meet ([Budget and need](budget-need.md)). It changes nothing the integration waters. | % | 80 |
 | `spread` | How the month's money is made to last ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget)). `expected`: each night is held to the money left over the watering nights the weather is expected to ask for; `calendar`: over every night left in the month; `pacing`: no nightly limit, waterings are spaced out instead (`floor_mm`). | | `expected` |
 
 **`night`: the most one night may use** (in the Budget form)

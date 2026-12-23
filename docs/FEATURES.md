@@ -128,7 +128,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration) | Every setting can be changed after adding the integration | Shipped 2026.12.1; zone keys by number, a required name 2026.12.3 |
 | [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1 |
 | [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Shipped 2026.12.4 (D-60, D-61); the coverage shown as a whole percent, rounded down (D-62), not in 2026.12.4 yet |
-| [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Decided (D-34, D-60), not built |
+| [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Merged (D-34, D-60, D-61), not in 2026.12.4 yet |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) | Notification when the month's budget is gone, at most twice a month | Shipped 2026.12.3; a repair too (D-62) 2026.12.4 |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
@@ -144,9 +144,9 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | Shipped | 85 |  |
 | Shipped in part | 1 | F-232 |
 | Shipped (tests) | 1 | F-104 |
-| Merged | 1 | F-213 |
+| Merged | 2 | F-213, F-228 |
 | Built, not wired | 0 |  |
-| Decided | 3 | F-228, F-234, F-235 |
+| Decided | 2 | F-234, F-235 |
 | Proposed | 0 |  |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 3 | F-216, F-219, F-231 |
@@ -171,7 +171,7 @@ The order the owner's decisions were taken up in, and what is left. The order of
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Shipped 2026.12.4 | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Shipped 2026.12.1; Q-37 and Q-90 (D-60) 2026.12.4 | Independent of the rest. |
-| 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 and F-234 decided (D-60), not built | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |
+| 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 merged, not in 2026.12.4 yet; F-234 decided (D-60), not built | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |
 | 14 | Wind limits per zone | F-035 | Decided (D-50), not built | Small; the rows above don't need it. |
 | 15 | Soil type and sprinkler type, for suggestions | F-235 | Decided (D-60), not built | Help texts only. |
 

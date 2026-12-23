@@ -390,11 +390,18 @@ def test_a_tank_added_to_an_unlimited_supply_starts_full_like_a_new_install(sett
     assert S.tank_minute(s, rate, NOW).tank.full_at == NOW
 
 
-def test_the_simulator_starts_a_tank_counted_by_a_sensor_full(settings):
+@pytest.mark.parametrize(("rate", "band", "refills", "counted", "replayed_band"), [
+    (40, 250, True, True, 250), (40, None, True, True, 1.0), (40, 0, True, True, 0),
+    (None, None, False, False, None), (None, 250, False, False, 250), (0, 250, False, False, 250),
+])
+def test_a_replay_counts_only_a_tank_it_can_refill(settings, rate, band, refills, counted, replayed_band):
     from sprink_o_matic.core import sim
-    tz = NOW.tzinfo
-    assert T.known(sim.start(settings, NOW.date(), tz).tank) is None
-    assert sim.start(settings, NOW.date(), tz, tank_sensor=True).tank.estimate_l == 2000
+    s = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=rate, float_band_l=band))
+    r = sim.replayed(s)
+    assert (s.tank_refills, r.has_tank, r.tank.float_band_l) == (refills, counted, replayed_band)
+    assert sim.start(r, NOW.date(), NOW.tzinfo).tank.estimate_l == (2000 if counted else 0)
+    none = dataclasses.replace(s, supply=dataclasses.replace(s.supply, type="unlimited"))
+    assert sim.replayed(none) is none and not none.tank_refills
 
 
 def test_a_stuck_level_that_keeps_reporting_has_the_run_taken_off_then_is_not_trusted(settings):

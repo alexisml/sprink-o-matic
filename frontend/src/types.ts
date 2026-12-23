@@ -1,7 +1,7 @@
-// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 6). Every sentence
+// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 7). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 6;
+export const PANEL_VERSION = 7;
 
 export interface Call {
   domain: string;
@@ -164,6 +164,11 @@ export interface Money {
   limit: string | null;
   care: Picker;
   spread: string;
+  /** What the budget covers of the zones' need, by design (F-228); null while it isn't known. */
+  need: string | null;
+  /** What cuts it most: its key, and in words, whose setting it is and where (D-64); null when nothing does. */
+  need_limit: string | null;
+  need_hint: string | null;
   /** This billing month's money-gone notices (F-230): how many went, when the first did, in words. */
   gone: {sent: number; at: string | null; says: string};
 }
