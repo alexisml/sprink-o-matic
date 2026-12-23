@@ -1,4 +1,6 @@
+import dataclasses
 import math
+import random
 
 import pytest
 from sprink_o_matic.core import balance, codec, tariff
@@ -134,12 +136,109 @@ def test_affordable_stops_at_a_dear_flat_step_before_a_cheap_one():
     assert tariff.m3_affordable(2, 0, 100, t) == pytest.approx(3, abs=0.0011)
 
 
-@pytest.mark.parametrize("stored", [INF, None, 1e300])
-def test_a_stored_price_without_end_is_only_very_dear(stored):
-    """The form took one; the store writes infinity as null, so it comes back as None."""
+@pytest.mark.parametrize("stored", [INF, None, 1e300, math.nan, -1])
+def test_a_stored_price_that_is_no_price_is_lost(stored):
+    """The form took an infinite one; the store writes it as null, so it comes back as None."""
     t = codec.load(Tariff, {"fixed": stored, "flat": [[5, stored]], "blocks": [["inf", stored]]})
-    assert t.fixed == PRICE_MAX and t.flat == ((5, PRICE_MAX),) and t.blocks == ((INF, PRICE_MAX),)
-    assert math.isfinite(tariff.charge(1e6, t)) and tariff.m3_affordable(10, 0, 1e6, t) == 0
+    assert (t.fixed, t.flat, t.blocks) == (None, ((5, None),), ((INF, None),))
+    assert t.lost == ("fixed", "flat 5", "blocks inf")
+    assert not Tariff(0, ((5, 0),), ((INF, PRICE_MAX),)).lost
+
+
+LOST_FLAT = Tariff(100, ((5, None), (10, 100)), ((15, 10), (INF, 70)), 15)
+
+
+@pytest.mark.parametrize("budget", [0, 3000, 1e12])
+def test_a_house_in_a_step_whose_price_is_lost_pays_for_no_irrigation(budget):
+    """Its own bill isn't known, so neither is what irrigation adds, though the bill past the step is."""
+    assert tariff.charge(3, LOST_FLAT) is None and tariff.charge(8, LOST_FLAT) == 200
+    assert tariff.extra(8, 5, LOST_FLAT) is None and tariff.added(3, 0, 5000, LOST_FLAT) is None
+    assert tariff.m3_affordable(3, 0, budget, LOST_FLAT) == 0
+    assert tariff.extra(12, 5, LOST_FLAT) == 20                              # the house past it: all known
+    assert tariff.extra(3, 0, LOST_FLAT) == 0                                # no irrigation costs nothing, always
+
+
+@pytest.mark.parametrize("t", [Tariff(None, (), ((INF, 1),)), Tariff(0, ((5, 50), (10, None)), ((INF, 1),))])
+def test_a_lost_fixed_price_or_last_flat_step_leaves_every_bill_past_it_unknown(t):
+    assert tariff.charge(12, t) is None and tariff.m3_affordable(12, 0, 1e6, t) == 0
+
+
+def test_the_end_of_a_lost_block_is_priced_as_that_block(settings):
+    """2.2 + 4.1 + (25 - 2.2 - 4.1) is a hair above 25 in floats: priced as the next block, the whole lost block
+    would be skipped."""
+    t = dataclasses.replace(settings.tariff, blocks=tuple(
+        (u, None if u == 25 else p) for u, p in settings.tariff.blocks))
+    assert tariff.m3_affordable(2.2, 4.1, 2550, t) == 13.7
+    dear = Tariff(0, (), ((25, 2000), (INF, 1)), 5)
+    total = 2.2 + 4.1 + (25 - 2.2 - 4.1)
+    assert total > 25 and tariff.charge(total, dear) == tariff.charge(25, dear)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_the_bill_for_what_is_affordable_never_passes_the_money(seed):
+    """With any floats, near the limits too: the last litre goes when rounding would put it past them."""
+    rng = random.Random(seed)
+    for _ in range(3000):
+        limits = sorted(rng.choice([rng.uniform(3, 40), rng.randint(20, 400) / 10]) for _ in range(3))
+        t = Tariff(0, (), (*((u, rng.choice([None, 0, 1, 50, 1000, 1e9])) for u in limits), (INF, rng.choice([0, 1]))),
+                   rng.choice([None, limits[0]]))
+        used, budget = rng.uniform(0, 3), rng.choice([0, 100, 2550])
+        house = max(rng.choice([rng.uniform(0, 20), limits[0] - used - rng.randint(0, 4000) / 1000
+                                + rng.choice([0, 5e-7, -5e-7])]), 0)
+        got = tariff.m3_affordable(house, used, budget, t)
+        if 0 < got < INF:
+            assert round(tariff.charge(house + used + got, t) - tariff.charge(house, t), 2) <= budget, (t, house, used)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_affordable_is_never_more_than_a_walk_finds(seed):
+    """On any tariff, falling and lost prices included: the money pays every amount up to the answer, the answer
+    itself, and not a litre or two more."""
+    rng = random.Random(seed)
+    price = [None, 0, 0.5, 1, 10, 50, 1000]
+    for _ in range(25):
+        limits = sorted(rng.sample([n / 10 for n in range(20, 400)], 5))
+        n = rng.randint(0, 2)
+        t = Tariff(100, tuple((u, rng.choice([None, 0, 50, 100, 900])) for u in limits[:n]),
+                   (*((u, rng.choice(price)) for u in limits[n:]), (INF, rng.choice(price))),
+                   rng.choice([None, limits[n], rng.randint(1, 400) / 10]))
+        house, used = rng.randint(0, 200) / 10, rng.randint(0, 80) / 10
+        budget = rng.choice([0, 20, 100, 2550])
+        base = tariff.charge(house, t)
+
+        def paid(more: float) -> bool:
+            bill = tariff.charge(house + used + more, t)
+            return bill is not None and base is not None and round(bill - base, 2) <= budget
+
+        got = tariff.m3_affordable(house, used, budget, t)
+        top = min(got, 45.0)
+        walked = [k / 50 for k in range(int(top * 50) + 1)] + [top] + [
+            u - house - used for u in limits if 0 <= u - house - used <= top]
+        assert got == 0 or all(paid(x) for x in walked), (t, house, used, budget, got)
+        assert math.isinf(got) or got > 45 or not paid(got + 0.0021), (t, house, used, budget, got)
+
+
+def test_the_known_blocks_before_a_lost_price_still_pay():
+    t = Tariff(0, (), ((15, 10), (22, None), (INF, 40)))
+    assert tariff.m3_affordable(10, 0, 1e6, t) == 5 and tariff.added(10, 0, 5000, t) == 50
+    assert tariff.charge(16, t) is None and tariff.charge(30, t) is None
+    whole = dataclasses.replace(t, whole_block_from=15)
+    assert tariff.charge(30, whole) == 150 + 15 * 40 and tariff.charge(20, whole) is None
+
+
+def test_irrigation_never_costs_less_than_nothing():
+    """The bill can really fall when the month passes into a cheaper block billed whole: a saving on the
+    house's water, not money for irrigation. And no lost price gives a cost at all."""
+    t = Tariff(0, (), ((15, 10), (30, 50), (INF, 0)), 15)
+    assert tariff.charge(31, t) < tariff.charge(26, t) and tariff.extra(31, 5, t) == 0
+    pick = random.Random(7).choice
+    for _ in range(5000):
+        price = [None, 0, 1, 50, 400, 1e12]
+        t = Tariff(pick(price), ((5, pick(price)), (10, pick(price))), ((15, pick(price)), (INF, pick(price))),
+                   pick([None, 12, 15, 20]))
+        cost = tariff.extra(pick([3, 8, 12, 40]), pick([0, 2, 7]), t)
+        assert cost is None or cost >= 0
+        assert t.lost or cost is not None
 
 
 def test_what_more_water_adds_to_the_bill(settings):

@@ -918,6 +918,10 @@
       "title": "Sprink-O-Matic: this month's money is gone",
       "description": "This billing month has spent {spent} of {cap}: what is left doesn't pay a proper watering of any zone. The budget holds watering back until the next billing month; Force full in the panel can water anyway. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
+    "price_lost": {
+      "title": "Sprink-O-Matic: a price of the tariff is lost",
+      "description": "A price of your water tariff was saved as infinite, or as a number no price has, and is lost: {prices}. The money pays for no water whose cost needs that price, so the zones may not be watered, and the costs that need it show as unknown. Type it again in Configure → Tariff, where it shows as ?. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if another price is lost."
+    },
     "coverage_short": {
       "title": "Sprink-O-Matic: the settings can't water a hot day in full",
       "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Window, or check the tank's fill in Configure → Tank. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if the coverage falls 10 points or more below what it was when dismissed, or if it reaches 100% and falls short again."

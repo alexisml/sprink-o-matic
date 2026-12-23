@@ -12,12 +12,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from . import simulate
-from .core import budget, rain, report, water
+from .core import budget, rain, report, tariff, water
 from .core import force as force_mod
 from .core import need as need_mod
 from .core import state as S
 from .core import tank as tank_mod
-from .core.messages import Join, Message
+from .core.messages import Join, Message, cents
 from .core.model import Mode
 from .core.night import Phase
 from .entity import SprinkEntity
@@ -88,7 +88,7 @@ def _summary_attrs(rt: Runtime, _z) -> dict:
             | _need_attr(rt)
     return _window_attr(rt) | _limit_attrs(rt) | _gone_attr(rt) | _need_attr(rt) | {
         "plan": True, **pause, "as_of": p.at.isoformat(timespec="minutes"), "night": p.summary.night.isoformat(),
-            "cost": round(p.cost, 2), "assumes": "calm, the tank as reckoned now",
+            "cost": cents(p.cost), "assumes": "calm, the tank as reckoned now",
             "zones": report.zone_rows(rt.settings, p.summary), "trace": p.summary.trace.compact()}
 
 
@@ -162,9 +162,8 @@ def _money_attrs(rt: Runtime, _z) -> dict:
             "house_m3": m.house_m3, "estimated": m.estimated}
 
 
-def _left(rt: Runtime, _z) -> float:
-    m = rt.money()
-    return round(max(m.cap - m.spent, 0.0), 2) if not m.yolo else None
+def _left(rt: Runtime, _z) -> float | None:
+    return cents(rt.money().left)
 
 
 def _left_attrs(rt: Runtime, _z) -> dict:
@@ -249,14 +248,14 @@ def _force_attrs(key: str) -> Callable[[Runtime, str | None], dict]:
     return attrs
 
 
-def _extra(rt: Runtime) -> list[tuple[dt.date, float, float]]:
+def _extra(rt: Runtime) -> list[tuple[dt.date, float | None, float]]:
     return budget.extra_months(rt.state.runs, dt_util.now(rt.tz).date(), rt.settings)
 
 
 def _extra_attrs(rt: Runtime, _z) -> dict:
     months = _extra(rt)
     return {"month_start": months[0][0].isoformat(), "litres": round(months[0][2]),
-            "last_12_months": round(sum(c for _, c, _ in months), 2),
+            "last_12_months": cents(tariff.total(c for _, c, _ in months)),
             "last_12_months_litres": round(sum(v for *_, v in months))}
 
 
@@ -267,9 +266,9 @@ SPECS: dict[str, Spec] = {
     "zone_deficit": Spec(lambda rt, z: round(S.used(rt.state, rt.settings, z), 2), _deficit_attrs,
                          unit=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.MEASUREMENT, per_zone=True,
                          precision=1),
-    "month_cost": Spec(lambda rt, z: round(rt.money().spent, 2), _money_attrs,
+    "month_cost": Spec(lambda rt, z: cents(rt.money().spent), _money_attrs,
                        device_class=SensorDeviceClass.MONETARY, precision=0),
-    "year_cost": Spec(lambda rt, z: round(rt.money().spent_12, 2), device_class=SensorDeviceClass.MONETARY,
+    "year_cost": Spec(lambda rt, z: cents(rt.money().spent_12), device_class=SensorDeviceClass.MONETARY,
                       precision=0),
     "budget_left": Spec(_left, _left_attrs, device_class=SensorDeviceClass.MONETARY, precision=0),
     "zone_water": Spec(lambda rt, z: round(rt.state.water_l.get(z, 0.0), 1), _water_attrs,
@@ -281,7 +280,7 @@ SPECS: dict[str, Spec] = {
     "window_start": Spec(_window_edge("start"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
     "window_end": Spec(_window_edge("end"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
     # D-49, F-233: what forced nights cost past the month's money, this billing month; never in the ceilings
-    "extra_cost": Spec(lambda rt, z: round(_extra(rt)[0][1], 2), _extra_attrs, device_class=SensorDeviceClass.MONETARY,
+    "extra_cost": Spec(lambda rt, z: cents(_extra(rt)[0][1]), _extra_attrs, device_class=SensorDeviceClass.MONETARY,
                        precision=0),
     # F-228: how much of the need the budget covers, and the budgets that would meet all or a good part of it
     "budget_coverage": Spec(_coverage, _coverage_attrs, unit=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
@@ -349,7 +348,7 @@ class SimulationSensor(SprinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return round(r.totals.cost, 2) if (r := self._report()) else None
+        return cents(r.totals.cost) if (r := self._report()) else None
 
     @property
     def extra_state_attributes(self) -> dict:

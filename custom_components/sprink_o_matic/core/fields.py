@@ -65,9 +65,9 @@ def _i(path, group, low=None, high=None, unit="", **kw) -> Field:
     return Field(path, group, "integer", low, high, unit, **kw)
 
 
-# 6 L an hour, three small drippers: no zone waters with less. Less is a slip, or a flow in m³/min (25 L/min is
-# 0.025). A smaller one already stored stays as it is.
-FLOW_MIN_LPM = 0.1
+# 0.6 L an hour: a single slow dripper (1 L an hour) gives 0.017, so no zone waters with less. A smaller one
+# already stored loads and waters; Save names it until it is raised.
+FLOW_MIN_LPM = 0.01
 
 FIELDS: tuple[Field, ...] = (
     # site (F-222): each empty value is Home Assistant's own
@@ -358,7 +358,7 @@ def format_value(f: Field, value) -> str | None:
 
 def _g(v) -> str:
     """Exact: what is shown parses back to the same float (repr is the shortest that does)."""
-    if v is None:                                # an infinite price, as the store wrote it: to be typed again
+    if v is None:                                # a lost price (model.Tariff): to be typed again
         return "?"
     if v in ("inf", "Infinity") or (isinstance(v, float) and math.isinf(v)):
         return "inf"

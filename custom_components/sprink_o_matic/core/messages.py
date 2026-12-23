@@ -153,6 +153,8 @@ EN: dict[str, str] = {
     "need.limit.budget": "What cuts it most is this month's budget, {budget}: your setting, in Configure → Budget.",
     "need.limit.year": ("What cuts it most is the yearly ceiling, {year}: the money of the last 12 months is "
                         "nearly used up. It is your setting, in Configure → Budget."),
+    "need.limit.lost_price": ("What cuts it most is a lost price of the water tariff: no budget pays for water that "
+                              "needs it. Type it again in Configure → Tariff, where it shows as ?."),
     "need.limit.care": ("What cuts it most is the budget care, {care}: it holds water back to make the money "
                         "last. It is your setting, the Budget care select."),
     "need.limit.lost_nights": ("What cuts it most is the nights already lost: the watering began late in the "
@@ -172,6 +174,7 @@ EN: dict[str, str] = {
     "need.limit_and": "{first} Less so: {others}.",
     "need.limit_name.budget": "this month's budget",
     "need.limit_name.year": "the yearly ceiling",
+    "need.limit_name.lost_price": "a lost price of the water tariff",
     "need.limit_name.care": "the budget care",
     "need.limit_name.lost_nights": "the nights already lost",
     "need.limit_name.short_nights": "nights that gave less water than worked out",
@@ -405,6 +408,8 @@ EN: dict[str, str] = {
     "panel.warn.need_night_max": ("The absolute maximum per night is under what the zones need: it cut most of the "
                                   "last nights that owed water, whatever the budget."),
     "panel.warn.budget_gone": "This month's money is gone: {spent} of {cap} spent.",
+    "panel.warn.price_lost": ("A price of the water tariff is lost ({prices}): the money pays for no water that needs "
+                              "it. Type it again in Configure → Tariff, where it shows as ?."),
     "panel.warn.coverage_short": ("On an average day of the hottest month the zones need {need_l} "
         "L: the window is {window_pct} of the time that takes; the tank "
         "can give {tank_pct} of it."),
@@ -485,8 +490,15 @@ def mm(v: float) -> str:
     return f"{v:.0f}" if abs(v - round(v)) < 0.05 else f"{v:.1f}"
 
 
-def money(v: float) -> str:
-    """'$ 1 240': no decimals, a space between thousands."""
+def cents(v: float | None) -> float | None:
+    """An amount as data; None: not known (a lost price, F-061)."""
+    return None if v is None else round(v, 2)
+
+
+def money(v: float | None) -> str:
+    """'$ 1 240': no decimals, a space between thousands; '$ ?' when it isn't known, as the form shows a lost price."""
+    if v is None:
+        return "$ ?"
     return "$ " + f"{round(v):,}".replace(",", " ")
 
 

@@ -11,7 +11,7 @@ import datetime as dt
 import typing
 from dataclasses import dataclass, field, fields
 
-from . import budget, rain, sim
+from . import budget, rain, sim, tariff
 from . import fields as F
 from . import night as night_mod
 from . import state as S
@@ -49,7 +49,7 @@ class Request:
 @dataclass(frozen=True)
 class Totals:
     litres: dict[str, float]
-    cost: float
+    cost: float | None
     days_past_due: dict[str, int]
     nights_watered: int
     stops: dict[str, int]                    # nights stopped early, by reason
@@ -64,7 +64,7 @@ class Real:
 
     kind: str                                # 'watered' | 'dry_run' | 'mixed' | 'none'
     litres: dict[str, float]
-    cost: float
+    cost: float | None
     days_watered: int
     dry_run_l: dict[str, float]
 
@@ -87,7 +87,7 @@ class Row:
     deficits_mm: dict[str, float]
     past_due: tuple[str, ...]
     litres: dict[str, float]
-    cost: float
+    cost: float | None
     verdicts: dict[str, str]
     waits_min: dict[str, int]
     stopped: str | None
@@ -246,7 +246,7 @@ def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settin
             dry[r.zone] = dry.get(r.zone, 0.0) + r.litres
             continue
         litres[r.zone] = litres.get(r.zone, 0.0) + r.litres
-        cost += budget.booking_cost(ordered[:i], r, settings)
+        cost = tariff.total((cost, budget.booking_cost(ordered[:i], r, settings)))
         dates.add(r.when.date())
     kind = ("mixed" if litres and dry else "watered" if litres else "dry_run" if dry else "none")
     return Real(kind, dict(sorted(litres.items())), cost, len(dates), dict(sorted(dry.items())))

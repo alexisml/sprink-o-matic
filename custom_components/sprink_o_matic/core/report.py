@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .dryness import Dryness
-from .messages import Join, Message, money, suffix_estimated
+from .messages import Join, Message, cents, money, suffix_estimated
 from .model import Mode, Settings, per_m2
 from .night import NightState, NightWindow, Summary
 from .planner import Verdict, Why
@@ -87,7 +87,7 @@ def force_rows(settings: Settings, p: Plan) -> dict:
     return {"litres": round(sum(s.delivered_l.values())), "night": s.night.isoformat(),
             "start": p.start.isoformat(timespec="minutes") if p.start else None,
             "as_of": p.at.isoformat(timespec="minutes"), "minutes": round(sum(x.minutes for x in s.passes)),
-            "cost": round(p.cost, 2), "budget_cost": round(p.budget_cost, 2), "extra_cost": round(p.extra_cost, 2),
+            "cost": cents(p.cost), "budget_cost": cents(p.budget_cost), "extra_cost": cents(p.extra_cost),
             "assumes": "calm, the tank as reckoned now", "zones": zones}
 
 
@@ -122,7 +122,8 @@ def plan(settings: Settings, p: Plan, *, off: bool) -> Message:
     return Message("plan.text", {"off": Message("plan.off") if off else "", "at": f"{p.at:%H:%M}",
                                  "forced": Message("plan.forced") if s.force else "",
                                  "zones": Join(tuple(parts), "joiner"),
-                                 "cost": Message("plan.cost", {"cost": money(p.cost)}) if p.cost > 0.5 else ""})
+                                 "cost": Message("plan.cost", {"cost": money(p.cost)})
+                                 if p.cost is None or p.cost > 0.5 else ""})
 
 
 def after_restart(mode: Mode) -> Message | None:

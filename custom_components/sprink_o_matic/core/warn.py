@@ -2,7 +2,7 @@
 
 Every dismissable warning is one `Warn`: the absolute maximum's warnings and its error (D-58), the dry-spell
 suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), the zones' split (F-067), and
-a zone's flow that changed or meter that went silent (D-63).
+a zone's flow that changed or meter that went silent (D-63), and a lost price of the tariff (F-061).
 Home Assistant shows each as a repair while it holds; the panel shows the ones not dismissed on its main page.
 
 - **Dismissed for good, per kind and zone (D-62):** a warning dismissed (Home Assistant's Ignore, or the
@@ -13,6 +13,8 @@ Home Assistant shows each as a repair while it holds; the panel shows the ones n
 - **An entry whose warning no longer holds** stays on the list, marked as not holding now; it asks nothing.
 - **The coverage's entry** isn't for good: it leaves the list at 100%, and when coverage falls 10 points under
   the figure it was dismissed at (`coverage.follow`).
+- **The lost price's entry** isn't either: it leaves the list once every price is typed again, and when another
+  one is lost (`still_lost`).
 - **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
   notification points to the panel. The week's slot is used up whether or not anything was up (`due`).
 
@@ -28,6 +30,7 @@ from .model import WEEKDAYS
 REACHED = "night_max_reached"       # the one kind keyed by its night
 REACHED_KEPT = 5
 COVERAGE = "coverage_short"
+PRICE_LOST = "price_lost"
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,19 @@ def dismiss(dismissed: dict[str, Dismissed], w: Warn, now: dt.datetime,
 
 def restore(dismissed: dict[str, Dismissed], key: str) -> dict[str, Dismissed]:
     return {k: d for k, d in dismissed.items() if k != key}
+
+
+def still_lost(dismissed: dict[str, Dismissed], holding: list[Warn]) -> dict[str, Dismissed]:
+    """The list, without the lost price's entry (F-061) when no price is lost now, or one is that wasn't when it
+    was last seen: the next loss is a new warning. Some of them typed again changes nothing."""
+    if (d := dismissed.get(PRICE_LOST)) is None:
+        return dismissed
+    now = next((_prices(w) for w in holding if w.kind == PRICE_LOST), None)
+    return dismissed if now and now <= _prices(d.warn) else restore(dismissed, PRICE_LOST)
+
+
+def _prices(w: Warn) -> set[str]:
+    return set(w.params["prices"].split(", "))
 
 
 def due(now: dt.datetime, day: str, at: dt.time, last: dt.datetime | None) -> bool:

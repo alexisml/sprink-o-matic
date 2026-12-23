@@ -186,6 +186,7 @@ The others:
 |---|---|---|
 | Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or dismiss it. |
 | Sprink-O-Matic: this month's money is gone | The money left doesn't pay a proper watering ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone)). It stands whatever `notify_gone` says. | Force full in the panel waters anyway; or wait for the next billing month. |
+| Sprink-O-Matic: a price of the tariff is lost | A price was saved as `inf` (up to 2026.12.4), or is no price at all ([F-061](../features/money-and-tank.md#f-061-tariff)). The money pays for no water that needs it, and the costs that need it are unknown. | Type it again in Configure → Tariff, where it shows as `?`. Dismissed, it warns again when another price is lost, or one is lost again after it was typed. |
 | Sprink-O-Matic: the settings can't water a hot day in full | An average day of the hottest month doesn't fit the window, or the tank's fill (D-61). Changing the settings past the form's warning dismisses it already; a new installation is warned from day one. Dismissed, it comes back if coverage falls 10 points or more below what it was then (dismissed at 70%: at 60%, not at 65%). At 100% it leaves the dismissed list, and a later shortfall is a new warning. | Lengthen the window, or check the tank's fill. |
 | Sprink-O-Matic: the window is too short for what the zones need | **Not in 2026.12.4 yet.** With money no limit, more than half of the last 14 nights that owed water would still have ended short, because the window closed first ([F-228](../features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost)). No budget reaches full coverage like that. | Lengthen the window, or shorten the soaks. Or dismiss it: a shortfall may be your choice. |
 | Sprink-O-Matic: the tank fills too slowly for what the zones need | **Not in 2026.12.4 yet.** The same, waiting for the tank. | Check the tank's fill, or lengthen the window. Or dismiss it. |
@@ -207,6 +208,7 @@ These appear in **Settings → System → Logs**, in English:
 
 | Line | Meaning |
 |---|---|
+| `a price of the tariff is lost: type it again in Configure → Tariff …` | The repair of the same name says it too ([Repairs](#repairs)). |
 | mode *X* is not in this build; back to off | The saved mode isn't offered by the installed release (for example after going back to an older one). The mode is set to Off. |
 | hourly balance failed; it catches up next hour | Reading the statistics failed. The next hour catches up the missed hours. |
 | tonight's plan failed; it is tried again next hour | The plan couldn't be made. Everything else carries on. The error below it says why, often a setting (see [Troubleshooting](troubleshooting.md)). |

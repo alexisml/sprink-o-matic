@@ -134,9 +134,9 @@ class Plan:
 
     at: dt.datetime
     summary: Summary
-    cost: float                 # what the plan would add to this month's bill
-    budget_cost: float = 0.0    # of it, paid by the month's money
-    extra_cost: float = 0.0     # of it, past the money: booked as extra
+    cost: float | None          # what the plan would add to this month's bill; None: a lost price (F-061)
+    budget_cost: float | None = 0.0    # of it, paid by the month's money
+    extra_cost: float | None = 0.0     # of it, past the money: booked as extra
     budget_l: dict[str, float] = field(default_factory=dict)    # per zone, delivered from the month's money
     extra_l: dict[str, float] = field(default_factory=dict)     # per zone, delivered past it
     start: dt.datetime | None = None    # when its night would begin
@@ -843,7 +843,8 @@ def plan(state: State, settings: Settings, now: dt.datetime,
     over = {k: v - paid[k] for k, v in got.items()}
     cost = tariff.added(m.house_m3, m.irrigation_m3, sum(got.values()), settings.tariff)
     budget_cost = tariff.added(m.house_m3, m.irrigation_m3, sum(paid.values()), settings.tariff)
-    return Plan(now, summary, cost, budget_cost, cost - budget_cost, paid, over, w.start)
+    extra_cost = None if cost is None or budget_cost is None else cost - budget_cost
+    return Plan(now, summary, cost, budget_cost, extra_cost, paid, over, w.start)
 
 
 def now_window(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,

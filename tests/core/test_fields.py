@@ -269,9 +269,13 @@ def test_a_price_without_end_is_refused(path, rows):
 
 
 @pytest.mark.parametrize(("path", "value", "says"), [
-    ("tariff.fixed", 2e12, "at most 1e+12"), ("zones.*.estimate_lpm", 0.025, "at least 0.1 L/min")])
+    ("tariff.fixed", 2e12, "at most 1e+12"), ("zones.*.estimate_lpm", 0.005, "at least 0.01 L/min")])
 def test_a_number_no_bill_or_zone_has_is_refused(path, value, says):
     assert F.check_value(F.field(path), value).detail == says
+
+
+def test_a_zone_of_one_slow_dripper_is_taken():
+    assert F.check_value(F.field("zones.*.estimate_lpm"), 1 / 60) is None                  # 1 L an hour
 
 
 def test_a_price_lost_by_the_store_is_shown_to_be_typed_again():

@@ -251,3 +251,12 @@ def test_the_four_buttons():
         (F.Kind.FORCE, F.When.NOW), (F.Kind.FORCE, F.When.TONIGHT),
         (F.Kind.FULL, F.When.NOW), (F.Kind.FULL, F.When.TONIGHT)]
     assert [key for *_, key in F.BUTTONS] == ["force_now", "force_tonight", "force_full_now", "force_full_tonight"]
+
+
+def test_a_press_whose_cost_needs_a_lost_price_says_it_isnt_known(settings):
+    s = dataclasses.replace(settings, tariff=dataclasses.replace(settings.tariff, blocks=((float("inf"), None),)))
+    now = dt.datetime(2026, 12, 10, 0, 5, tzinfo=UTC)
+    st = dataclasses.replace(S.tank_full(S.new(s, now), s, now), deficits={"lawn": 9.0, "verge": 9.0})
+    p = S.plan(st, s, now, (now, now + dt.timedelta(hours=6)), S.Outlook(), force=FULL)
+    assert sum(p.summary.delivered_l.values()) > 0
+    assert (p.cost, p.extra_cost) == (None, None) and p.budget_cost == 0           # the money pays none of it

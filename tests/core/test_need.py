@@ -577,6 +577,81 @@ def test_free_water_leaves_only_what_isnt_money(over, care, found, said):
     assert n.year.pct == 100 and n.full.summer == n.good.summer == n.projected.shortfall_cost == 0
 
 
+def lose(settings: Settings, last: bool) -> Settings:
+    """A price lost (F-061): the last block's, which a normal month doesn't reach here, or the first one's."""
+    b = settings.tariff.blocks
+    return dataclasses.replace(settings, tariff=dataclasses.replace(
+        settings.tariff, blocks=(*b[:-1], (b[-1][0], None)) if last else ((b[0][0], None), *b[1:])))
+
+
+def test_a_lost_price_leaves_the_need_and_no_budget_to_name():
+    """What the need costs isn't known, so neither are the budgets nor the shortfall's cost; the litres are."""
+    s = made(budget=AMPLE)
+    known, n = need.work_out(lived(s)), need.work_out(lived(lose(s, last=False)))
+    assert n.projected.need == pytest.approx(known.projected.need, rel=0.02) and n.year.need == known.year.need
+    assert (n.full.summer, n.full.winter, n.full.year, n.good.summer, n.good.year) == (None,) * 5
+    assert n.projected.shortfall_cost is None and need.rows(n.year)["shortfall_cost"] is None
+    assert n.projected.pct < 100 and n.limited_by[0] == "lost_price"
+    assert messages.render(need.statement(s, n), None) == (
+        f"This month is on course to cover about {n.projected.pct}% of what the zones need.")
+    assert messages.render(need.hint(s, n), None).startswith(
+        "What cuts it most is a lost price of the water tariff: no budget pays for water that needs it. "
+        "Type it again in Configure → Tariff, where it shows as ?.")
+    assert need.warnings(n) == []                       # the lost price has its own
+    assert need.summary(n)["full"]["year"] is None
+
+
+@pytest.mark.parametrize(("others", "found", "replays"), [
+    ((), {"lost_price": 6000}, 0), (("window",), {"lost_price": 6000, "window": 0}, 2)])
+def test_a_lost_price_is_ranked_without_a_replay_of_its_own(settings, others, found, replays):
+    settings = dataclasses.replace(settings, tariff=dataclasses.replace(settings.tariff, fixed=None))
+    m, asked = S.money(S.new(settings, NOW), settings, NOW.date()), []
+
+    def water_l(*how):
+        asked.append(how)
+        return 4000.0
+    assert need._gains(settings, Care.NORMAL, 10_000, 6000, m, {}, others, water_l) == found
+    assert len(asked) == replays
+
+
+def test_with_no_time_to_rank_the_lost_price_is_still_named():
+    s = lose(made(budget=AMPLE, window=SHUT), last=False)        # the window would need replays
+    assert set(need.work_out(lived(s), spare=lambda: False).limited_by) == {"lost_price", "window"}
+
+
+def test_a_lost_price_that_no_month_reaches_changes_nothing():
+    s = made(night={"max_l": 1000}, budget=AMPLE)      # 31 m3 a month at most, and 10 of the house's
+    n = need.work_out(lived(s))
+    assert n.full.summer is not None and need.work_out(lived(lose(s, last=True))) == n
+
+
+def test_a_normal_year_covers_what_the_known_prices_pay():
+    """In a month that goes past the lost price, the money pays up to it, and only that counts in the year's."""
+    s = lose(made(budget={"summer": 1e6, "winter": 1e6, "year": 1e6}), last=True)
+    n = _year(s)
+    b, up_to = s.budget, tariff.m3_affordable(s.budget.expected_house_m3, 0.0, 1e6, s.tariff) * 1000
+    assert up_to == pytest.approx((50 - b.expected_house_m3) * 1000, abs=1)
+    months = [sum(need.normal_month(s, start.month, days, None).values()) for start, days in
+              need._months(s, NOW.date())]
+    assert max(months) > up_to > min(months)
+    assert n.year.covered == pytest.approx(sum(min(m, up_to) for m in months), abs=12)
+    tight = need.work_out(ask(dataclasses.replace(s, budget=dataclasses.replace(b, year=sum(
+        tariff.added(b.expected_house_m3, 0.0, min(m, up_to), s.tariff) for m in months) / (1 - b.margin) + 1)),
+        hours=None))
+    assert tight.year.covered == pytest.approx(n.year.covered, abs=12)      # it pays for exactly that
+
+
+@pytest.mark.parametrize(("unspent", "any_money", "found"), [
+    (0, 0, "lost_price"), (0, 2000, "lost_price"), (0, 9000, "budget"), (4000, 5000, "lost_price")])
+def test_the_lost_price_is_named_when_it_is_the_larger_part(settings, monkeypatch, unspent, any_money, found):
+    """Of 10 000 L short: what more money would pay for is the budget's, the rest the lost price's."""
+    monkeypatch.setattr(tariff, "m3_affordable", lambda *_: any_money / 1000)
+    m = dataclasses.replace(S.money(S.new(settings, NOW), settings, NOW.date()), allowance_l=unspent)
+    lost = lose(settings, last=True)
+    assert need._purse(lost, m, 10_000) == found
+    assert need._purse(settings, m, 10_000) == "budget"
+
+
 def test_every_way_to_count_a_tank_gives_the_same_month():
     """The forms take a level sensor, a fill flow sensor or a fixed rate, with a float band or not. A replay reads
     no sensor: without a rate it leaves the tank out, or it would empty once and nothing would be needed."""

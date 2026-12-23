@@ -15,7 +15,7 @@ import datetime as dt
 from dataclasses import dataclass
 
 from .budget import Money, normal_dose_mm
-from .messages import Join, Message, mm, money
+from .messages import Join, Message, cents, mm, money
 from .model import Care, Mode, Settings
 
 MAX_A_MONTH = 2             # Q-83: "allow twice a month"
@@ -46,12 +46,12 @@ class Gone:
     cap: float = 0.0                    # the month's cap when the last went
     extra_l: float = 0.0                # the month's litres past the budget (F-233) when the last went: litres,
                                         # since their cost rises with any later watering (the tariff's steps)
-    spent: float = 0.0
+    spent: float | None = 0.0           # None: not known, a price of the tariff is lost (F-061)
     days_left: int = 0
     zones: tuple[ZoneEnd, ...] = ()
     # D-62: the money seen gone at the last window's start, whatever the notices: the repair stands while it is
     now: bool = False
-    now_spent: float = 0.0
+    now_spent: float | None = 0.0
     now_cap: float = 0.0
 
     def this_month(self, start: dt.date) -> Gone:
@@ -68,7 +68,9 @@ def money_gone(settings: Settings, m: Money, zones: list[str]) -> bool:
     """The money left doesn't pay the cheapest zone's proper watering. The spending alone doesn't say it: at its
     cap, what comes next may still be free (F-061)."""
     proper = _proper_l(settings, zones)
-    return m.allowance_l < proper if proper is not None else m.spent >= m.cap and not m.unlimited
+    if proper is not None:
+        return m.allowance_l < proper
+    return (m.spent is None or m.spent >= m.cap) and not m.unlimited
 
 
 def ends(settings: Settings, dryness: dict[str, float | None], zones: list[str], month: int,
@@ -125,7 +127,7 @@ def message(g: Gone, names: dict[str, str]) -> Message:
 
 def data(g: Gone, url: str) -> dict:
     """The event's data: JSON-ready, the zones by key. `url`: the panel's Force full page, for a button."""
-    return {"spent": round(g.spent, 2), "cap": round(g.cap, 2), "days_left": g.days_left, "sent": g.sent,
+    return {"spent": cents(g.spent), "cap": round(g.cap, 2), "days_left": g.days_left, "sent": g.sent,
             "zones": {z.zone: {"dryness_mm": z.dryness_mm, "due_mm": z.due_mm, "month_end_mm": z.month_end_mm}
                       for z in g.zones},
             "url": url}

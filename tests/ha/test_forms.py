@@ -528,6 +528,40 @@ async def test_a_zone_gone_from_the_settings_mid_pass_doesnt_stop_the_night(hass
     # own timed run closes its valve
 
 
+@pytest.mark.parametrize("stored", [None, float("inf")])
+async def test_a_stored_price_without_end_is_asked_for_again(hass: HomeAssistant, options, stored):
+    """The store writes an infinite price as null. The form shows it lost, never as a price nobody typed, and
+    Save asks for it."""
+    options["settings"]["tariff"] |= {"flat": [[5, stored], [10, 100]], "blocks": [[15, 10], ["inf", stored]]}
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "tariff")
+    form = shown(r)
+    assert form["tariff_flat"] == "5 ?\n10 100" and form["tariff_blocks"] == "15 10\ninf ?"
+    r = await _go(hass, r, form)
+    assert set(r["errors"]) == {"tariff_flat", "tariff_blocks"}
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert r["errors"] == {"base": "invalid_settings"} and all(
+        k in r["description_placeholders"]["error"] for k in ("tariff.flat", "tariff.blocks"))
+    r = await _go(hass, r, {})
+    r = await _go(hass, r, {"next_step_id": "tariff"})
+    await _save(hass, await _go(hass, r, form | {"tariff_flat": "5 50\n10 100",
+                                                         "tariff_blocks": "15 10\ninf 40"}))
+    assert entry.options["settings"]["tariff"]["blocks"] == [[15, 10], ["inf", 40]]
+    assert entry.options["settings"]["tariff"]["flat"] == [[5, 50], [10, 100]]
+
+
+async def test_a_stored_flow_under_the_minimum_is_named_at_save(hass: HomeAssistant, options):
+    """It loads and waters; the other forms open and go on, and Save names it until it is raised."""
+    options["settings"]["zones"][1]["estimate_lpm"] = 0.005
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "budget")
+    r = await _go(hass, r, shown(r))
+    assert r["type"] is FlowResultType.MENU
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert "verge.estimate_lpm: at least 0.01 L/min" in r["description_placeholders"]["error"]
+
+
 async def test_a_stored_refused_value_doesnt_lock_the_other_forms(hass: HomeAssistant, options):
     """Two values refused since they were stored, in two groups: each can be fixed on its own; Save
     names what is still to fix."""

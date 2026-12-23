@@ -114,6 +114,17 @@ def test_rounding_never_passes_the_limit_the_money_or_a_need(room):
     assert all(g.litres <= p.most_l + 1e-6 for p in (lawn(12), verge(8)) if (g := s.given[p.zone]))
 
 
+def test_spare_minutes_take_turns_and_never_pass_a_need():
+    """20 L are left when the fast zone is rounded down: the two slow ones take them in turns, and the driest
+    of all, already at its need, takes none."""
+    def part(zone, area_m2, lpm, dryness_mm=12):
+        return Part(zone, dryness_mm, 10, area_m2, lpm)
+
+    s = split([part("full", 10, 1, dryness_mm=30), part("fast", 100, 60), part("slow", 100, 1),
+               part("slow too", 100, 1)], 1600)
+    assert {z: v.minutes for z, v in s.given.items()} == {"full": 100, "fast": 8, "slow": 510, "slow too": 510}
+
+
 def test_a_weight_of_zero_still_stays_inside_what_there_is():
     s = split([lawn(12, 0), verge(8)], 1000)          # the form refuses it; a stored one is next to nothing
     assert s.litres <= 1000 + 1e-6 and s.given["verge"].bound == "need"

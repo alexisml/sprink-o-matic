@@ -34,7 +34,7 @@ import enum
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import balance, budget, clock, rain, water
+from . import balance, budget, clock, rain, tariff, water
 from . import night as night_mod
 from . import state as S
 from .model import Care, Mode, Settings, Supply, SupplyType
@@ -96,7 +96,7 @@ class Day:
     deficits_mm: dict[str, float]           # at the day's end
     past_due: frozenset[str]                # zones at or past their due mark at the day's end
     litres: dict[str, float]                # the runs that started that day (a run belongs to its start's date)
-    cost: float                             # what those runs add to the bill, as the money counts them
+    cost: float | None                      # what those runs add to the bill, as the money counts them
     night: night_mod.Summary | None         # that night: verdicts, reasons, passes, waits, stop, trace
     gaps: Gaps = Gaps()
     assumed: frozenset[str] = frozenset()   # what its night decided inside an hour, which hours don't keep
@@ -105,7 +105,7 @@ class Day:
 @dataclass(frozen=True)
 class Totals:
     litres: dict[str, float] = field(default_factory=dict)
-    cost: float = 0.0
+    cost: float | None = 0.0
     days_past_due: dict[str, int] = field(default_factory=dict)
 
 
@@ -118,7 +118,7 @@ class Result:
     def totals(self) -> Totals:
         zones = {k for d in self.days for k in d.deficits_mm}
         return Totals({z: sum(d.litres.get(z, 0.0) for d in self.days) for z in sorted(zones)},
-                      sum(d.cost for d in self.days),
+                      tariff.total(d.cost for d in self.days),
                       {z: sum(z in d.past_due for d in self.days) for z in sorted(zones)})
 
 
@@ -286,7 +286,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
     if st.probe_now or st.probe_watch or st.meters:     # no probe (F-221) or meter (F-214) readings here: the
         st = dataclasses.replace(st, probe_now={}, probe_watch={}, meters={})    # balance alone, the flows learned
     litres: dict[dt.date, dict[str, float]] = {}
-    cost: dict[dt.date, float] = {}
+    cost: dict[dt.date, float | None] = {}
     nights: dict[dt.date, night_mod.Summary] = {}
     guessed: dict[dt.date, frozenset[str]] = {}
     ends: list[tuple[dt.date, S.State]] = []
@@ -348,7 +348,8 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                             on = x.when.astimezone(tz).date()       # a run belongs to its start's date
                             litres.setdefault(on, {})
                             litres[on][x.zone] = litres[on].get(x.zone, 0.0) + x.litres
-                            cost[on] = cost.get(on, 0.0) + budget.booking_cost(before.runs, st.runs[-1], settings)
+                            cost[on] = tariff.total((cost.get(on, 0.0),
+                                                     budget.booking_cost(before.runs, st.runs[-1], settings)))
                         elif isinstance(x, night_mod.Finished):
                             nights[n.night] = x.summary if traces else _untraced(x.summary)
                     st = S.apply_night(st, settings, night,

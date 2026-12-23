@@ -172,6 +172,7 @@
  "warn.night_max_reached": "The night of {night} reached the absolute maximum per night, {max_l} L: a wrong setting or a bug.",
  "warn.night_max_under_doses": "The absolute maximum per night, {max_l} L, is under the sum of the zones' minimum doses, {than_l} L.",
  "warn.night_max_under_largest_dose": "The absolute maximum per night, {max_l} L, is under the largest zone's minimum dose, {than_l} L.",
+ "warn.price_lost": "A price of the water tariff is lost ({prices}): the money pays for no water that needs it. Type it again in Configure → Tariff, where it shows as ?.",
  "warn.refill_small": "The tank may not be filling: look at it first, the pump can run dry. For {nights} nights it wasn't counted full, and the watering can be held. If it is full, correct the zones' estimates or the house's assumed use, and press Tank full: both.",
  "warn.uneven_weight": "{zone} was left drier than the other zones on {nights} of the last {of} short nights: a weight of {suggested} (now {weight}) would have evened them."
 }
