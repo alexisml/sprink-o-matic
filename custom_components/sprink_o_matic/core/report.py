@@ -44,6 +44,8 @@ def last_night(settings: Settings, s: Summary) -> Message:
                        for k, v in sorted(s.waits_min.items())), "comma")
     return Message("last_night.text", {
         "dry_run": Message("last_night.dry_run") if s.dry_run else "",
+        "tank": Message("last_night.tank_ignored") if s.tank_ignored                 # first: a state is cut at 255
+        else Message("last_night.tank_fallback") if s.tank_fallback else "",
         "zones": Join(tuple(parts), "list"),
         "waits": Message("last_night.waits", {"waits": waits}) if s.waits_min else "",
         "all": Message("last_night.all", {"all": theirs}) if (theirs := in_all(s)) else "",

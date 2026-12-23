@@ -70,7 +70,7 @@ GLOBAL: tuple[Input, ...] = (
     Input("daily_cap", ("binary_sensor",), Kind.STATE, multiple=True, fallback="counts_not_reached"),
     Input("device_limit", ("number",), Kind.STATE, fallback="information_only"),
     # the tank's count (F-227, Q-55): only with a tank. The level in litres or in % of the tank's size; the
-    # fill flow in L/min. Silent for 6 hours, the next way counts (the flow, then the fixed rate)
+    # fill flow in L/min. Silent for 6 hours, the flow counts; with none, the count holds until it failed (F-071)
     Input("tank_level", ("sensor",), max_age_min=360, fallback="tank_calculated", live="volume"),
     Input("tank_fill", ("sensor",), max_age_min=360, fallback="tank_fixed_rate", live="flow"),
     # the supply's water meter (F-214): a running total, a flow, or both. No age limit: a meter with no water

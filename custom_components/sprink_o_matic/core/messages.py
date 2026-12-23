@@ -85,7 +85,7 @@ EN: dict[str, str] = {
     "wait.soak": "soaking in after a block",
     "wait.no_limit": "controller limit unknown",     # nights kept from before 1b; no longer a wait
     # last night
-    "last_night.text": "{dry_run}{zones}.{stopped}{waits}{all}",
+    "last_night.text": "{dry_run}{tank}{zones}.{stopped}{waits}{all}",
     "plan.text": "{off}{forced}Plan for tonight (as of {at}): {zones}{cost}",
     "plan.off": "Off. If it were on: ",
     "plan.zone": "{zone} {minutes} min in {passes} passes, {start}-{end}, {litres} L{estimated}",
@@ -100,6 +100,8 @@ EN: dict[str, str] = {
     "last_night.short": " ({litres} L short)",
     "last_night.didnt_water": "didn't water",
     "last_night.dry_run": "Dry run. ",
+    "last_night.tank_fallback": "Tank in fallback mode: its fill rate counted it, not its sensor. ",
+    "last_night.tank_ignored": "Tank's level sensor ignored: Tank full was pressed against it. ",
     "last_night.waits": " Waits: {waits}.",
     "last_night.wait": "{wait} {minutes} min",
     "last_night.stopped": " Stopped: {reason}.",
@@ -117,10 +119,34 @@ EN: dict[str, str] = {
     "alert.run_ended_early": ("{zone}'s run closed before its end: open {ran} of {minutes} min. If the controller "
                               "has its own run limit, raise it or lower the run maximum (waits.block_max_min)."),
     "alert.night_max_reached": "Tonight reached the absolute maximum per night ({max_l} L): check the settings.",
-    "alert.tank_assumed": ("No sensor has counted the tank since {since}: its water is only assumed, and the pump "
-        "can run dry."),
+    "alert.tank_assumed": ("The tank is in fallback mode: no sensor has counted it since {since}, so its fill rate "
+        "counts it. That count is assumed: if the tank isn't really filling, the pump can run dry."),
+    "tank.fallback_over": ("The tank is out of fallback mode: its sensor counts it again. It says {now} L; the fill "
+        "rate had it at {was} L."),
+    "tank.ignored": ("Tank full was pressed while the tank's level sensor read {read} L: the sensor is ignored "
+        "from now "
+        "on, until the tank's settings are saved."),
+    "tank.ignored_over": "The tank's level sensor agrees that the tank is full: it counts the tank again.",
+    "tank.ignored_saved": "The tank's settings were saved: its level sensor is no longer ignored.",
     "alert.tank_held": ("No sensor has counted the tank since {since}: only the water counted until then is used, "
         "down to the reserve."),
+    "alert.tank_held_low": ("The tank's sensor has been silent since {since}, and its last reading was low "
+        "({read} L): the count "
+        "holds and the watering ends at the reserve. If the tank has water, press Tank full to carry on by "
+        "the fill rate."),
+    "alert.tank_ignored": ("The tank's level sensor is ignored since {since}: Tank full was pressed while it "
+        "read {read} L. The "
+        "fill rate counts the tank: if it isn't really filling, the pump can run dry."),
+    "alert.tank_ignored_flow": ("The tank's level sensor is ignored since {since}: Tank full was pressed while "
+        "it read {read} L. While "
+        "it works, the fill flow sensor counts the tank: if that is wrong too, the pump can run dry."),
+    "alert.tank_ignored_held": ("The tank's level sensor is ignored since {since}: Tank full was pressed while "
+        "it read {read} L. No "
+        "fill rate is set, so the count only falls: nothing refills it but the Tank full button."),
+    "alert.tank_ignored_again": ("The tank's level sensor is ignored since {since}, when Tank full was pressed "
+        "while it read {read} L."
+        " It seems to work again. Save Configure → Tank and meters to put it back in use; until then the tank"
+        " is counted without it."),
     "alert.valve_left_open": ("{zones}: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it "
                               "off. Check it now: only the controller's own timer can close it."),
     "alert.night_unreachable": ("Tonight's watering stopped: {inputs} couldn't be read for 15 minutes, or dropped "
@@ -269,7 +295,9 @@ EN: dict[str, str] = {
     "panel.resume": "Resume",
     "panel.cancel_force": "Take it back",
     "panel.confirm.cut": "End tonight's watering now? Nothing more is watered tonight.",
-    "panel.confirm.tank_full": "Set the tank's estimate to full ({litres} L)? Only when you have seen it full.",
+    "panel.confirm.tank_full": ("Set the tank's estimate to full ({litres} L)? Only when you have seen it full."
+        " A level "
+        "sensor that still reads far less is then ignored, until you save the tank's settings."),
     "panel.confirm.mode.off": "Change to {mode}? No night runs until you change it back.{ends}{forced}",
     "panel.confirm.mode.dry_run": "Change to {mode}? Nights run on paper only: no valve opens.{ends}{forced}",
     "panel.confirm.mode.live": ("Change to {mode}? From then on Sprink-O-Matic opens the valves by "
@@ -443,10 +471,31 @@ EN: dict[str, str] = {
     "panel.warn.meter_off": ("{zone}'s meter says {measured} L/min; between {least} and {most} was expected: "
         "check the meter or the estimate."),
     "panel.warn.estimate_missing": "{zone} has a meter but no estimated flow: it isn't watered until it has one.",
-    "panel.warn.tank_assumed": ("No sensor has counted the tank since {since}: its water is only assumed. If the tank "
-        "isn't filling, the pump can run dry: check the tank and its sensor."),
+    "panel.warn.tank_assumed": ("The tank is in fallback mode: no sensor has counted it since {since}, so its fill "
+        "rate counts it. That count is assumed: if the tank isn't really filling, the pump can run dry. Check the tank "
+        "and its sensor."),
     "panel.warn.tank_held": ("No sensor has counted the tank since {since}: the watering stops once the count is at "
-        "the reserve. Check the sensor, or press Tank full if the tank is full."),
+        "the reserve. Check the tank and its sensor, or press Tank full if the tank is full."),
+    "panel.warn.tank_held_low": ("The tank's sensor has been silent since {since}, and its last reading was low"
+        " ({read} L): the count "
+        "holds and the watering ends at the reserve. If the tank has water, press Tank full to carry on by "
+        "the fill rate."),
+    "panel.warn.tank_ignored": ("The tank's level sensor is ignored since {since}: Tank full was pressed while "
+        "it read {read} L. The "
+        "fill rate counts the tank: if it isn't really filling, the pump can run dry. Remove the sensor in "
+        "Configure → Inputs, or fix it and save Configure → Tank and meters to use it again."),
+    "panel.warn.tank_ignored_flow": ("The tank's level sensor is ignored since {since}: Tank full was pressed "
+        "while it read {read} L. While "
+        "it works, the fill flow sensor counts the tank: if that is wrong too, the pump can run dry. Remove the "
+        "level sensor in Configure → Inputs, or fix it and save Configure → Tank and meters to use it again."),
+    "panel.warn.tank_ignored_held": ("The tank's level sensor is ignored since {since}: Tank full was pressed "
+        "while it read {read} L. No "
+        "fill rate is set, so the count only falls: nothing refills it but the Tank full button. Remove the "
+        "sensor in Configure → Inputs, or fix it and save Configure → Tank and meters to use it again."),
+    "panel.warn.tank_ignored_again": ("The tank's level sensor is ignored since {since}, when Tank full was "
+        "pressed while it read {read} L."
+        " It seems to work again. Save Configure → Tank and meters to put it back in use; until then the tank"
+        " is counted without it."),
     "panel.warn.refill_small": ("The tank may not be filling: look at it first, the pump can run dry. For {nights} "
         "nights it wasn't counted full, and the watering can be held. If it is full, correct the zones' estimates "
         "or the house's assumed use, and press Tank full: both."),
@@ -494,8 +543,13 @@ EN: dict[str, str] = {
     "recap.alert.controller_limit": "the controller's run limit too short",
     "recap.alert.station_gaps_unnamed": "weather data missing",
     "recap.alert.station_gaps": "weather data missing",
-    "recap.alert.tank_assumed": "the tank's water only assumed",
-    "recap.alert.tank_held": "no sensor counting the tank",
+    "recap.alert.tank_assumed": "the tank in fallback mode, counted by its fill rate",
+    "recap.alert.tank_held": "no sensor counting the tank, and its count held",
+    "recap.alert.tank_held_low": "the tank's sensor silent after a low reading, and its count held",
+    "recap.alert.tank_ignored": "the tank's level sensor ignored, counted by its fill rate",
+    "recap.alert.tank_ignored_flow": "the tank's level sensor ignored, counted by its fill flow",
+    "recap.alert.tank_ignored_held": "the tank's level sensor ignored, and nothing refilling the count",
+    "recap.alert.tank_ignored_again": "the tank's level sensor still ignored, though it seems to work",
     "recap.alert.probes_lost": "no usable soil probe",
     "recap.alert.probe_disagrees": "soil probes and the balance disagree",
     "space": " ",

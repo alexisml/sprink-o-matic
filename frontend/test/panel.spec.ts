@@ -443,6 +443,14 @@ test("the warnings not dismissed are on the main page, with Dismiss for an admin
   expect((await got.asked()).at(-1)).toEqual({type: "sprink_o_matic/dismiss", key: view.warnings[0].key});
 });
 
+test("a warning that stays has no Dismiss (F-071)", async ({page}) => {
+  const view = scene("en", "short_night");
+  view.warnings = [{key: "tank_ignored", says: "The sensor is ignored.", error: false, stays: true}];
+  await open(page, "en", view);
+  await expect(page.locator(".warnings .warning")).toHaveText("The sensor is ignored.");
+  await expect(page.locator(".warnings button")).toHaveCount(0);
+});
+
 test("a user sees the warnings without Dismiss, and no dismissed list", async ({page}) => {
   const view = {...scene("en", "short_night"), admin: false, dismissed: null};
   await open(page, "en", view);

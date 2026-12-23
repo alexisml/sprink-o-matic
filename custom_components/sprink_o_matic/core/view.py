@@ -26,7 +26,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Phase, Watering, mode_ends
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 8           # the shape below; the page checks it
+PANEL_VERSION = 9           # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -76,7 +76,8 @@ def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
         "entry_id": read.entry_id,
         "admin": read.admin,
         "alert": read.alert and {"kind": read.alert.key.removeprefix("alert."), "text": read.alert},
-        "warnings": [{"key": w.key, "says": Message(f"panel.warn.{w.kind}", w.params), "error": w.error}
+        "warnings": [{"key": w.key, "says": Message(f"panel.warn.{w.kind}", w.params), "error": w.error,
+                      "stays": w.stays}
                      for w in read.warnings],
         "dismissed": _dismissed(state, read),
         "mode": _mode(state, read),

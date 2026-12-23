@@ -14,7 +14,7 @@ In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
 | `number.sprink_o_matic_probe_trust` | Probe trust | Only when a zone has soil probes. How much they count, 0–100 %; the same setting as Configure → Soil probes ([Soil probes](setup.md#soil-probes)). |
-| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). Only with a tank; with a level sensor, until its next report. |
+| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). Only with a tank; with a level sensor, until its next report. A level sensor that still reads far less is ignored from then on, until you save **Configure → Tank and meters** (not in 2026.12.4 yet). |
 | `button.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight` | Force now, Force tonight, Force full now, Force full tonight | Water through rest nights, rain and wind, and past the month's budget, now or at the next window. Unavailable in Off. See [Force irrigate](force.md). |
 
 ## What it is doing
@@ -65,6 +65,8 @@ The last night that ran, as a sentence. Empty until the first night has run (Off
 | `estimated` | `true` if some litres come from an estimated flow. |
 | `stopped` | Why it stopped early, or `null` if it ended normally. |
 | `waits_min` | Minutes spent on each kind of wait, for example `{"soak": 90, "wind": 12}`. |
+| `tank_fallback` | `true` if the tank was in fallback mode at some time that night: its sensor failed, and its fill rate counted it. The sentence says so too. Not in 2026.12.4 yet. |
+| `tank_ignored` | `true` when the tank's level sensor was ignored during it ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). Not in 2026.12.4 yet. |
 | `zones` | One row per zone. |
 | `trace` | The whole night's trace. |
 
@@ -188,9 +190,10 @@ The reckoned water in the tank, in litres, less the house's assumed use since it
 | `reserve` | `tank.reserve_l`. |
 | `full_at` | When it was last full (the button, or the assumed refill; or the end of a refill the fill flow sensor saw). `null` = never: the tank counts as empty (unless a level sensor's report set the count). |
 | `filling` | `true` while an assumed refill is under way (or while the fill flow sensor reads a refill). |
-| `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). Not while a level or fill flow sensor counts, nor while the count holds for a silent one. |
-| `source` | What sets the count now: `level` (the tank level sensor), `flow` (the tank fill flow sensor), `rate` (the fixed fill rate) or `none` (only the runs and the button; with a tank sensor set, it is silent and the count holds). |
-| `calculated` | `true` when a better way is set but stale or not trusted, so the next one carries on from the last good figure, or the count holds there (`source: none`). |
+| `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). Not while a level or fill flow sensor counts, nor while the count holds for a silent one: until it failed, with no fill rate, or with the tank last seen low. |
+| `source` | What sets the count now: `level` (the tank level sensor), `flow` (the tank fill flow sensor), `rate` (the fixed fill rate) or `none` (only the runs and the button; with a tank sensor set, it is silent or not trusted, and the count holds: until it failed, with no fill rate, or with the tank last seen low). |
+| `calculated` | `true` when a better way is set but stale or not trusted, so the next one carries on from the last good figure, or the count holds there (`source: none`) until the sensor failed. |
+| `sensor_ignored_since` | Since when the level sensor is ignored, because **Tank full** was pressed while it read far less; empty when it isn't. `calculated` is then `true`. Not in 2026.12.4 yet. |
 | `fill_lpm`, `fill_from` | The fill rate in use, in L/min, and where it comes from: `flow` (the sensor, while it fills) or `rate` (the fixed one); both `null` otherwise. |
 
 During a dry run the night draws on its own copy of the tank, so this sensor doesn't drop with dry-run passes.

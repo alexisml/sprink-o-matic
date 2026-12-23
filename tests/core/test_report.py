@@ -41,6 +41,15 @@ def test_last_night_dry_run_stopped_and_estimated(settings):
     assert render(report.last_night(settings, s)).startswith("Lawn 1725 L (15 L short) (estimated); ")
 
 
+def test_last_night_names_the_tanks_fallback_first(settings):
+    """Before the zones: Home Assistant keeps only the first 255 characters of a state."""
+    said = report.last_night(settings, _summary(tank_fallback=True, dry_run=True))
+    assert render(said).startswith("Dry run. Tank in fallback mode: its fill rate counted it, not its sensor. "
+                                   "Lawn 1725 L")
+    assert render(said, ES).startswith("Simulacro. Tanque en modo de respaldo: lo contó su caudal de llenado, no su "
+                                       "sensor. Lawn 1725 L")
+
+
 def test_restart_notice_only_in_live():
     assert render(report.after_restart(Mode.LIVE)).startswith("Sprink-O-Matic restarted in Live mode")
     assert report.after_restart(Mode.DRY_RUN) is None and report.after_restart(Mode.OFF) is None

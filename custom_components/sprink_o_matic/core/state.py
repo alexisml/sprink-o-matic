@@ -380,14 +380,15 @@ def without_unused_meters(state: State, settings: Settings, entities: dict) -> S
 def tank_minute(state: State, settings: Settings, now: dt.datetime, *,
                 level: tuple[float, dt.datetime] | None = None, fill: float | None = None,
                 fill_at: dt.datetime | None = None, level_set: bool = False, fill_set: bool = False,
-                fill_shared: bool = False, running: bool = False, down: bool = False) -> State:
+                fill_shared: bool = False, running: bool = False, down: bool = False,
+                fill_down: bool = False) -> State:
     """A minute of the tank (F-227): the level sensor's fresh reading (litres, when reported) and the fill flow
     sensor's (L/min), None when not set, stale or unavailable (tank_mod.minute). No tank, nothing. A dry run's
     own tank is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on
     paper. `fill_shared`: that flow is the supply meter's, which sees the house too. `running`: a valve
     is open, or its run isn't booked yet. `fill_at`: when the flow was reported (None: now). `down`: every
-    sensor set is unavailable. With a supply meter before the tank, a refill that ended may teach the flow
-    of the one zone that ran since the last (F-073)."""
+    sensor set is unavailable (`fill_down`: every fill flow one). With a supply meter before the tank, a refill that
+    ended may teach the flow of the one zone that ran since the last (F-073)."""
     if not settings.has_tank:
         return state
     if tank_mod.known(state.tank) is None and starts_full(settings, fill_set):
@@ -396,11 +397,19 @@ def tank_minute(state: State, settings: Settings, now: dt.datetime, *,
                   default=0.0) * shortest_pass(settings.waits.run_min) if level_set or fill_set else 0.0
     t = tank_mod.minute(state.tank, now, settings.tank, level=level, fill=fill, fill_at=fill_at,
                         level_set=level_set, fill_set=fill_set, fill_shared=fill_shared, running=running,
-                        down=down, least_l=least_l)
+                        down=down, fill_down=fill_down, least_l=least_l)
     if t.cycle is not state.tank.cycle:
         state = _learn_from_refill(state, settings, t.cycle)
     d = state.dry_tank and tank_mod.assume_fill(state.dry_tank, now, 1, on_paper(settings, t).tank)
-    return state if (t, d) == (state.tank, state.dry_tank) else dataclasses.replace(state, tank=t, dry_tank=d)
+    if (t, d) != (state.tank, state.dry_tank):
+        state = dataclasses.replace(state, tank=t, dry_tank=d)
+    n = state.night                                          # its summary names these, over or not by then
+    if n.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
+        fallback, ignored = n.tank_fallback or in_fallback(state, settings), n.tank_ignored or t.ignored is not None
+        if (fallback, ignored) != (n.tank_fallback, n.tank_ignored):
+            state = dataclasses.replace(state, night=dataclasses.replace(n, tank_fallback=fallback,
+                                                                         tank_ignored=ignored))
+    return state
 
 
 def _learn_from_refill(state: State, settings: Settings, c: tank_mod.Cycle | None) -> State:
@@ -420,10 +429,10 @@ def replayed(settings: Settings) -> Settings:
     return dataclasses.replace(settings, supply=Supply(SupplyType.UNLIMITED))
 
 
-def counted(settings: Settings, t: tank_mod.Tank) -> Settings:
-    """The settings to work out what Live's tank `t` will do. With a sensor set and no float band, nothing is
-    refilled at the fixed rate, now (tank_mod.count_minute) or in a plan: a refill is the sensor's to see."""
-    if settings.tank.float_band_l is not None or not tank_mod.sensed(t):
+def held_low(settings: Settings, t: tank_mod.Tank) -> Settings:
+    """The settings a plan goes by where the real tank `t` holds though it has a fill rate, its level having failed low
+    (`tank_mod.last_low`): it isn't refilled there either."""
+    if not (settings.has_tank and tank_mod.held(t) and t.silence.told and settings.tank.fill_lpm):
         return settings
     return dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=None))
 
@@ -433,17 +442,41 @@ def on_paper(settings: Settings, t: tank_mod.Tank) -> Settings:
     one set it goes by `replayed`, a silent one too: nothing really waters, so one that reports only its changes has
     nothing to say. Once it is unavailable the copy holds where Live's count does. Never for a night that opens
     valves."""
-    return replayed(settings) if tank_mod.sensed(t) and t.silence.down is None else counted(settings, t)
+    if (held := held_low(settings, t)) is not settings:
+        return held
+    return replayed(settings) if tank_mod.sensed(t) and t.silence.down is None else settings
 
 
 def tank_failure(state: State, settings: Settings) -> tuple[str, dt.datetime] | None:
-    """The tank's sensor failed (tank_mod.sensor_watch): the warning's kind, and since when. `tank_held`: nothing
-    refills the count, so the watering ends at the reserve; `tank_assumed`: the refill is assumed, and the pump can
-    run dry. None when it works or merely has nothing to report, and in Off."""
+    """The tank's sensor failed (tank_mod.sensor_watch): the warning's kind, and since when. `tank_assumed`:
+    fallback mode, counted by its fill rate, and the pump can run dry if it isn't really filling; `tank_held`: no rate
+    to go on by, or (`tank_held_low`) its level last read low, so nothing refills the count and the watering ends at
+    the reserve. None when it works or merely has nothing to report, and in Off."""
     t = state.tank
     if t.silence.told is None or not settings.has_tank or state.mode is Mode.OFF:
         return None
-    return "tank_held" if tank_mod.held(t) else "tank_assumed", t.silence.told
+    kind = "tank_assumed" if not tank_mod.held(t) else "tank_held_low" if settings.tank.fill_lpm else "tank_held"
+    return kind, t.silence.told
+
+
+def tank_ignored(state: State, settings: Settings) -> str | None:
+    """The level sensor is ignored since Tank full was pressed against it: the warning's kind, by what counts the tank
+    instead: `tank_ignored` the fill rate, `_flow` the fill flow sensor, `_held` only the runs and the button; or
+    `_again`: it seems to work. It is how the install stands, so in Off too."""
+    t = state.tank
+    if t.ignored is None or not settings.has_tank:
+        return None
+    if t.ignored.again:
+        return "tank_ignored_again"
+    if t.source is tank_mod.Source.FLOW or t.calculated:
+        return "tank_ignored_flow"
+    return "tank_ignored" if settings.tank.fill_lpm else "tank_ignored_held"
+
+
+def in_fallback(state: State, settings: Settings) -> bool:
+    """The tank's sensor failed, and its fill rate counts it."""
+    failed = tank_failure(state, settings)
+    return failed is not None and failed[0] == "tank_assumed"
 
 
 def starts_full(settings: Settings, fill_sensor: bool) -> bool:
@@ -469,11 +502,14 @@ def night_water(state: State, settings: Settings, now: dt.datetime) -> tuple[flo
     return tank_now(settings, state.tank, now)
 
 
-def tank_full(state: State, settings: Settings, now: dt.datetime) -> State:
-    """'Tank full' pressed: counted full (with a level sensor, until its next report). No tank: nothing."""
+def tank_full(state: State, settings: Settings, now: dt.datetime, *, level: tuple[float, dt.datetime] | None = None,
+              fill_set: bool = False) -> State:
+    """'Tank full' pressed: counted full, with a level sensor until its next report; one that contradicts it is
+    ignored (`tank_mod.pressed`). `level`, `fill_set`: as for `tank_minute`. No tank: nothing."""
     if not settings.has_tank:
         return state
-    return dataclasses.replace(state, tank=tank_mod.full(state.tank, now, settings.tank))
+    return dataclasses.replace(state, tank=tank_mod.pressed(state.tank, now, settings.tank, level=level,
+                                                            fill_set=fill_set))
 
 
 # ---- days and months ---------------------------------------------------------------------------
@@ -921,7 +957,7 @@ def plan(state: State, settings: Settings, now: dt.datetime,
     force = force or forced_for(state, w.night)
     t = tonight(state, settings, w.night, outlook, force)
     verdicts, _ = planner.decide(settings, t, state.memory)
-    by = (on_paper if state.mode is Mode.DRY_RUN else counted)(settings, state.tank)
+    by = on_paper(settings, state.tank) if state.mode is Mode.DRY_RUN else held_low(settings, state.tank)
     summary, _ = simulate(by, verdicts, start=w.start, end=w.end, tank=state.tank,
                           flows=water.flows(settings, state.learned),
                           inputs=planner.inputs(settings, t, verdicts), window=w, tz=tz, force=force)

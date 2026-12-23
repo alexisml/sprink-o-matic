@@ -108,22 +108,26 @@ async def test_unlimited_creates_no_tank_entities(hass: HomeAssistant, options):
 
 
 async def test_a_tank_level_in_percent_sets_the_count_and_says_so(hass: HomeAssistant, options, freezer):
-    """F-227: a level sensor in % of the tank's size sets the count each minute; gone, with no float
-    band, the count holds there, marked calculated, and nothing refills it."""
-    hass.states.async_set("sensor.tank_level", "60", {"unit_of_measurement": "%"})
+    """F-227: a level sensor in % of the tank's size sets the count each minute; gone, the count holds there, marked
+    calculated, and after a quarter of an hour the fill rate carries on, with no float band too (F-071)."""
+    hass.states.async_set("sensor.tank_level", "85", {"unit_of_measurement": "%"})
     options["entities"]["tank_level"] = "sensor.tank_level"
     await _setup(hass, options)
     freezer.tick(dt.timedelta(minutes=1))
     await fire(hass)
     tank = hass.states.get("sensor.sprink_o_matic_tank")
-    assert float(tank.state) == 1200 and tank.attributes["source"] == "level" and not tank.attributes["calculated"]
+    assert float(tank.state) == 1700 and tank.attributes["source"] == "level" and not tank.attributes["calculated"]
     hass.states.async_set("sensor.tank_level", "unavailable")
-    freezer.tick(dt.timedelta(minutes=1))
-    await fire(hass)
-    tank = hass.states.get("sensor.sprink_o_matic_tank")
-    assert tank.attributes["source"] == "none" and tank.attributes["calculated"]
-    assert tank.attributes["fill_lpm"] is None and not tank.attributes["assumed_refill"]
-    assert float(tank.state) == pytest.approx(1200, abs=1)                 # the last reading
+    for source in ["none"] * 15 + ["rate"]:
+        freezer.tick(dt.timedelta(minutes=1))
+        await fire(hass)
+        tank = hass.states.get("sensor.sprink_o_matic_tank")
+        assert tank.attributes["source"] == source and tank.attributes["calculated"]
+        assert tank.attributes["assumed_refill"] is (source == "rate")
+    rate = options["settings"]["tank"]["fill_lpm"]
+    assert tank.attributes["fill_lpm"] == rate and tank.attributes["assumed_refill"]
+    house = options["settings"]["tank"]["house_lph"] / 4                   # a quarter of an hour's, while it held
+    assert float(tank.state) == pytest.approx(1700 - house + rate, abs=1)  # the last reading, and a minute of refill
 
 
 async def test_a_valve_run_is_booked_estimated(hass: HomeAssistant, options, freezer):

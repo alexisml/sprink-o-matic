@@ -481,7 +481,7 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "Set the tank's estimate to full (2000 L)? Only when you have seen it full.",
+   "confirm": "Set the tank's estimate to full (2000 L)? Only when you have seen it full. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
    "label": "Tank full",
    "refused": null
   },
@@ -517,12 +517,13 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 8,
+ "version": 9,
  "warnings": [
   {
    "error": false,
    "key": "extreme_suggest_lawn",
-   "says": "Lawn has been at or past the extreme mark (15 mm) since 2026-01-10: Force full, or a higher weight for it, may help."
+   "says": "Lawn has been at or past the extreme mark (15 mm) since 2026-01-10: Force full, or a higher weight for it, may help.",
+   "stays": false
   }
  ],
  "zones": [

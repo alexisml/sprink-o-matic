@@ -80,7 +80,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-068](features/money-and-tank.md#f-068-plan-cost) | Show what tonight's plan would cost | Shipped 0.4.0 |
 | **Tank** | | |
 | [F-070](features/money-and-tank.md#f-070-reckoned-tank) | Keep count of the tank without a level sensor | Shipped ≤ 0.3.0; no count with an unlimited supply, and a tank's sensors (F-227) 2026.12.4 |
-| [F-071](features/money-and-tank.md#f-071-assumed-float-refill) | Assume the float refills the tank | Shipped ≤ 0.3.0; an empty float band as 0, and a tank sensor that failed told, not in 2026.12.4 yet |
+| [F-071](features/money-and-tank.md#f-071-assumed-float-refill) | Assume the float refills the tank | Shipped ≤ 0.3.0; an empty float band as 0, a tank sensor that failed told, and its fallback mode, not in 2026.12.4 yet |
 | [F-072](features/money-and-tank.md#f-072-dry-runs-own-tank) | Let a dry run draw from a tank of its own | Shipped 0.3.0; a tank counted by a sensor not in 2026.12.4 yet |
 | [F-073](features/money-and-tank.md#f-073-refills-and-flows-from-a-supply-meter) | Learn refills and flows from a supply meter | Shipped 2026.12.4 (D-63) |
 | **Modes** | | |

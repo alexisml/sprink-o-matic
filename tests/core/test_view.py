@@ -51,7 +51,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (8, "7b21ec6d261f")                    # the shape's version, and a digest of its keys
+SHAPE = (9, "f81e609cb533")                    # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -569,8 +569,8 @@ def test_the_warnings_are_for_everyone_and_the_dismissed_list_for_administrators
     state = _dismissed_one(state, now)
     for admin in (True, False):
         v = view.render(_everyday(settings, state, now, warnings=(DRY_SPELL,), admin=admin), None)
-        assert v["warnings"] == [{"key": "extreme_suggest_lawn", "error": False, "says": messages.render(
-            Message("panel.warn.extreme_suggest", DRY_SPELL.params))}]
+        assert v["warnings"] == [{"key": "extreme_suggest_lawn", "error": False, "stays": False,
+                                  "says": messages.render(Message("panel.warn.extreme_suggest", DRY_SPELL.params))}]
         assert (v["dismissed"] is None) != admin
     got = view.render(_everyday(settings, state, now), None)["dismissed"]
     assert got == [{"key": "uneven_weight_verge", "holds": False, "at": now.date().isoformat(),

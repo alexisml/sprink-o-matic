@@ -71,7 +71,7 @@ class Inputs:
         % of the tank's size, and the fill flow in L/min (its own sensor's, else that of a supply meter before the
         tank, F-073) and when it was reported; each None when not set, stale, unavailable or in a
         unit that can't be read; whether each is set; and `down`: every one set is unavailable or can't be read,
-        not merely with nothing new to report."""
+        not merely with nothing new to report (`fill_down`: every fill flow sensor)."""
         def litres(st: State | None) -> float | None:
             try:
                 v = float(st.state) if st is not None else math.nan
@@ -93,10 +93,11 @@ class Inputs:
         by, fill = next(((k, v) for k in fills if (v := self.number(k, now=now, aged_as="tank_fill")) is not None),
                         (None, None))
         fill_at = by and self._state(self.entities.get(by)).last_reported
-        return {"level": level, "fill": fill, "fill_at": fill_at, "fill_shared": by == "supply_flow",
+        return {"level": level, "fill": fill, "fill_at": fill_at,
+                "fill_shared": (by or next(iter(fills), None)) == "supply_flow",
                 "level_set": level_set, "fill_set": bool(fills),
                 "down": (level_set or bool(fills)) and litres(self._state(self.entities.get("tank_level"))) is None
-                and not any(map(reads, fills))}
+                and not any(map(reads, fills)), "fill_down": not any(map(reads, fills))}
 
     def meters(self) -> dict[str, tuple[meter.Reading | None, meter.Reading | None]]:
         """Each water meter set (F-214), as `meter.read_all` takes them: its total in L and its flow in L/min."""
