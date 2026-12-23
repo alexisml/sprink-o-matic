@@ -27,6 +27,7 @@ from sprink_o_matic.core import (
     water,
 )
 from sprink_o_matic.core import state as S
+from sprink_o_matic.core.budget import Run
 from sprink_o_matic.core.messages import Join, Message
 from sprink_o_matic.core.model import Care, Mode, Spread
 from sprink_o_matic.core.night import NightWindow, Phase, Sun, Watering
@@ -50,7 +51,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (7, "3b183d94a5ec")                    # the shape's version, and a digest of its keys
+SHAPE = (8, "7b21ec6d261f")                    # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -162,7 +163,8 @@ def scenes(settings, after) -> dict:
                   early_s, now, 2)
     helped = dataclasses.replace(
         watering, night=dataclasses.replace(watering.night, outside_l={"lawn": 300.0}),
-        nights=(*state.nights[:-1], dataclasses.replace(state.nights[-1], outside_l={"lawn": 200.0})))
+        nights=(*state.nights[:-1], dataclasses.replace(state.nights[-1], outside_l={"lawn": 200.0})),
+        runs=(*state.runs, Run(now, "lawn", 20, 500.0, "manual")))
     E = _everyday
     return {
         "planned": E(settings, plan, now, need=_need(settings, plan, now)),

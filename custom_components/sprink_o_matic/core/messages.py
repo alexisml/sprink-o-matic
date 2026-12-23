@@ -16,6 +16,7 @@ EN: dict[str, str] = {
     # verdicts at the window's start: "{zone}: {why}"
     "verdict": "{zone}: {why}",
     "why.water": "water {litres} L ({mm} mm){estimated}",
+    "why.outside": "{why}: {litres} L by someone else since last night",
     "why.paused": "paused",
     "why.skipped": "skipped tonight",
     "why.no_deficit": "no deficit calculated yet",
@@ -51,8 +52,15 @@ EN: dict[str, str] = {
     "night.ended_early": "zone {valve} closed before its end: open {ran} of {minutes} min (booked as run)",
     "night.drop_no_flow": "{zone}: no flow known, not watered",
     "night.drop_remainder": "{zone}: {litres} L left, less than a minimum run",
-    "night.outside": "{zone}: someone else watered {litres} L{estimated}; {left} L still owed tonight",
-    "night.outside_limit": "{zone}: {litres} L less tonight, to stay within the night's limit",
+    "night.outside": ("{zone}: someone else watered {litres} L{estimated}, which doesn't count towards tonight's limit "
+                      "or the budget; {left}"),
+    "night.late": ("{zone}: a late run of ours gave it {litres} L{estimated}, which counts towards tonight's limit "
+                   "and the budget; {left}"),
+    "night.late_open": ("{zone}: its valve reported on {minutes} min after Sprink-O-Matic switched it on, once its "
+                        "watering had been given up. The run counts as ours, in the budget; the valve isn't "
+                        "switched off."),
+    "night.outside_left": "{litres} L still owed there tonight",
+    "night.outside_none": "nothing more is owed there tonight",
     "night.stopped": "night stopped: {reason}",
     "stop.device_offline": "the controller is offline",          # nights kept from before the controller wait
     "stop.device_unreachable": "the controller couldn't be reached for 15 minutes, or dropped out twice",
@@ -77,14 +85,18 @@ EN: dict[str, str] = {
     "wait.soak": "soaking in after a block",
     "wait.no_limit": "controller limit unknown",     # nights kept from before 1b; no longer a wait
     # last night
-    "last_night.text": "{dry_run}{zones}.{waits}{stopped}",
+    "last_night.text": "{dry_run}{zones}.{stopped}{waits}{all}",
     "plan.text": "{off}{forced}Plan for tonight (as of {at}): {zones}{cost}",
     "plan.off": "Off. If it were on: ",
     "plan.zone": "{zone} {minutes} min in {passes} passes, {start}-{end}, {litres} L{estimated}",
     "plan.cost": ", ~{cost}",
     "last_night.zone": "{zone} {litres} L{short}{estimated}{outside}",
     "last_night.outside": ", and {outside}",
+    "last_night.only_theirs": "{why}, and {outside}",
+    "last_night.all": " {all}",
     "outside": "{litres} L by someone else",
+    "outside.all": ("In all {total} L: {ours} L ours and {theirs} L by someone else, which doesn't count towards the "
+                    "limit or the budget."),
     "last_night.short": " ({litres} L short)",
     "last_night.didnt_water": "didn't water",
     "last_night.dry_run": "Dry run. ",
@@ -137,6 +149,9 @@ EN: dict[str, str] = {
                                            "valve is taken the same way, by hand too."),
     "event.valve_switched_off.left_on": ("{zone}: its valve, opened by Sprink-O-Matic, was on with no watering of "
                                          "ours running, so it was switched off."),
+    "event.valve_switched_off.back_on": ("{zone}: its valve turned on again within a minute of our run's end, so it "
+                                         "was taken for ours and switched off. Turned on by hand, it is left alone "
+                                         "once it has been off for a full minute."),
     # restart
     "restart.live": "Sprink-O-Matic restarted in Live mode: tonight's watering will run as planned.",
     # names
@@ -372,6 +387,7 @@ EN: dict[str, str] = {
                               "weather will ask for."),
     "panel.spread.calendar": "Calendar nights: a nightly limit, the month's money over the nights left.",
     "panel.spread.pacing": "Pacing: no nightly limit; the waterings wait longer when the money is short.",
+    "panel.money_outside": "{litres} L watered by someone else this month: not in these figures",
     "panel.gone.0": "not sent this month",
     "panel.gone.1": "sent once this month",
     "panel.gone.2": "sent twice this month, the most there is",

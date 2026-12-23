@@ -9,6 +9,7 @@ import pytest
 from sprink_o_matic.core import budget, clock, meter, model, rain, sim, tariff, water
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
+from sprink_o_matic.core.budget import Run
 from sprink_o_matic.core.model import Care, Mode
 
 TZ = dt.timezone(dt.timedelta(hours=-3))
@@ -102,6 +103,26 @@ def test_a_metered_state_replays_on_the_flows_it_learned(settings):
     lawn = [x for x in r.state.runs if x.zone == "lawn"]
     assert lawn and all(x.litres == pytest.approx(x.minutes * 30) and not x.estimated for x in lawn)
     assert r.state.learned == learned and r.state.meters == {}
+
+
+def test_someone_elses_run_is_booked_when_it_ends_and_is_no_water_of_the_reports(settings):
+    """D-66: off the dryness, off what tonight still owes and out of the tank, at no cost and in no day's litres."""
+    first = dt.date(2027, 1, 10)
+    st = dataclasses.replace(sim.start(settings, first, TZ), deficits={"lawn": 12.0, "verge": 0.0})
+    alone = run(settings, first, 1, state=st)
+    began = min(r.when for r in alone.state.runs)
+    theirs = Run(began - dt.timedelta(minutes=10), "lawn", 20, 1000.0, "manual")          # ends in the night
+    got = run(settings, first, 1, state=st, outside=(theirs,))
+    n = got.days[0].night
+    assert n.outside_l == {"lawn": 1000.0} and theirs in got.state.runs
+    ours, before = (sum(sum(d.litres.values()) for d in x.days) for x in (got, alone))
+    assert before - ours == pytest.approx(1000, abs=60)
+    assert got.days[0].deficits_mm["lawn"] == pytest.approx(alone.days[0].deficits_mm["lawn"], abs=0.3)
+    assert got.days[0].cost < alone.days[0].cost
+    later = dataclasses.replace(theirs, when=theirs.when + dt.timedelta(hours=9), litres=10.0)
+    assert run(settings, first, 1, state=st, outside=(later, theirs)).days[0].night.outside_l == n.outside_l
+    assert run(settings, first, 1, state=st, outside=(dataclasses.replace(
+        theirs, when=theirs.when + dt.timedelta(days=2)),)) == alone                       # not ended yet
 
 
 def test_no_days_is_no_result_and_backwards_is_refused(settings):

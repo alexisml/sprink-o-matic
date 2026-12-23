@@ -989,7 +989,22 @@ def test_a_valve_unread_just_after_a_restart_is_not_an_early_close(settings):
     assert after.ended_early == ()
     snap = dataclasses.replace(snap, started_at=None)
     after, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
-    assert after.ended_early == (("lawn", 3.0, 14),)        # long after a start: early
+    assert after.ended_early == () and after.watering is not None       # long after a start: once may be a report off
+    back, _ = night.step(after, dataclasses.replace(snap, now=later + MIN, open_valves=frozenset({1})), settings,
+                         Mode.LIVE, FLOWS)
+    assert back.watering == state.watering                              # for a moment: the pass goes on
+    after, _ = night.step(after, dataclasses.replace(snap, now=later + MIN), settings, Mode.LIVE, FLOWS)
+    assert after.ended_early == (("lawn", 3.0, 14),)                    # twice: early, and closed at the first
+
+
+def test_a_pass_a_pause_ends_ended_when_its_valve_first_read_off(settings):
+    state, _ = run(settings, begin({"lawn": 350}, Mode.LIVE), Mode.LIVE, minutes=3)
+    snap = Snapshot(now=START + 3 * MIN, tank_available_l=5000.0, open_valves=frozenset(), wind_mean_kmh=3.0,
+                    gust_kmh=8.0)
+    state, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
+    snap = dataclasses.replace(snap, now=START + 4 * MIN, pause_on=True)
+    state, _ = night.step(state, snap, settings, Mode.LIVE, FLOWS)
+    assert state.ended_early == () and state.passes[0].minutes == 3 and state.last_close == START + 3 * MIN
 
 
 # ---- the tank as the last run leaves it ---------------------------------------------------------------------

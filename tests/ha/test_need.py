@@ -87,6 +87,27 @@ async def test_the_sensors_and_the_statement_say_the_same_and_a_shortfall_raises
     assert [d["day"] for d in diagnostics["need"]["days"]] == [f"2027-01-{d}" for d in range(27, 32)]
 
 
+async def test_what_someone_else_waters_lowers_the_need_and_is_not_covered(
+        hass: HomeAssistant, world: World, options):
+    """D-66: the lawn's valve opened by hand before the night, in a month with no money. For hours: so dry a zone
+    would still need whole doses after less."""
+    options["settings"]["budget"] |= {"summer": 0, "winter": 0}
+    await world.install(options, at=LATE - dt.timedelta(hours=4))
+    await world.go_live()
+    await world.minutes(3)
+    before = world.rt.need.projected
+    world.set("switch.valve_1", "on")
+    await world.minutes(200)
+    world.set("switch.valve_1", "off")
+    await world.minutes(1)
+    theirs, = world.rt.state.runs
+    assert theirs.source == "manual" and theirs.litres > 4000
+    await world.rt.async_refresh_need()
+    after, a = world.rt.need.projected, world.attrs(COVERAGE)["month_projected"]
+    assert after.need_l["lawn"] < before.need_l["lawn"] - 0.5 * theirs.litres
+    assert a["covered_l"] == 0 and a["shortfall_l"] == a["need_l"] < round(before.need)
+
+
 async def test_with_a_lost_price_coverage_is_known_and_the_budgets_are_not(
         hass: HomeAssistant, world: World, options, caplog):
     """F-061: stored as null, the tariff's first price. The figures that need it are unknown; nothing fails."""

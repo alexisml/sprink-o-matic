@@ -39,6 +39,15 @@ class Run:
         return water.billed(self.litres, self.metered_l, self.estimated)
 
     @property
+    def end(self) -> dt.datetime:
+        return self.when + dt.timedelta(minutes=self.minutes)
+
+    @property
+    def outside(self) -> bool:
+        """Someone else's (F-213): watering done, and not ours to pay for."""
+        return self.source == "manual"
+
+    @property
     def watering_night(self) -> dt.date:
         """The night it counts for: the one it was booked to, else (an older run) its start's date."""
         return self.night if self.night is not None else self.when.date()
@@ -74,36 +83,47 @@ class MonthUse:
     metered_total_m3: float | None = None    # the supply meter since the month started; None = no meter
     estimated: bool = False                  # some litres come from an estimated flow
     extra_l: float = 0.0                     # booked as extra (D-49): not the month's, and not the house's either
+    outside_l: float = 0.0                   # someone else's watering (D-66): the house's water, not irrigation's
 
 
 def month_use(runs: list[Run], start: dt.date, end: dt.date, metered_total_m3: float | None = None) -> MonthUse:
-    """The month's normal irrigation: what is booked as extra (D-49) is left out, so it never counts against
-    the month's limit or the 12-month ceiling."""
+    """The month's normal irrigation: what is booked as extra (D-49) and what someone else watered (D-66) are
+    left out, so neither ever counts against the month's limit or the 12-month ceiling."""
     used: dict[str, float] = {}
-    estimated, extra_l = False, 0.0
+    estimated, extra_l, outside_l = False, 0.0, 0.0
     for r in runs:
         if r.real and r.billed_l and start <= r.when.date() < end:
-            used[r.zone] = used.get(r.zone, 0.0) + r.billed_l - r.extra_l
             estimated |= r.estimated
+            if r.outside:
+                outside_l += r.billed_l
+                continue
+            used[r.zone] = used.get(r.zone, 0.0) + r.billed_l - r.extra_l
             extra_l += r.extra_l
-    return MonthUse(used, metered_total_m3, estimated, extra_l)
+    return MonthUse(used, metered_total_m3, estimated, extra_l, outside_l)
 
 
 def house_m3(use: MonthUse, b: Budget) -> float:
     """The house's month: what the supply meter saw less the irrigation and its extra, never under its usual
-    month (D-63): early in the month the meter has seen only part of it. Without a meter, the usual month."""
-    irrigation_m3 = (sum(use.irrigation_l.values()) + use.extra_l) / 1000
-    return max((use.metered_total_m3 or 0.0) - irrigation_m3, b.expected_house_m3)
+    month (D-63): early in the month the meter has seen only part of it. Without a meter, the usual month. What
+    someone else watered comes on top (D-66): irrigation doesn't pay it, but the bill's blocks count it."""
+    watered_m3 = (sum(use.irrigation_l.values()) + use.extra_l + use.outside_l) / 1000
+    return max((use.metered_total_m3 or 0.0) - watered_m3, b.expected_house_m3) + use.outside_l / 1000
+
+
+def _planned(runs: list[Run] | tuple[Run, ...], start: dt.date, end: dt.date, settings: Settings
+             ) -> tuple[float, float]:
+    """(house m3, irrigation m3) of the month with `runs`, the house at its planned month."""
+    use = month_use(list(runs), start, end)
+    return house_m3(use, settings.budget), sum(use.irrigation_l.values()) / 1000
 
 
 def booking_cost(before: list[Run] | tuple[Run, ...], run: Run, settings: Settings) -> float | None:
     """What `run` added to its billing month's bill, after the runs `before` it: the house at its
-    planned month, by the tariff. A dry run, or one without litres, adds nothing."""
-    if not run.real or not run.billed_l:
+    planned month, by the tariff. A dry run, one without litres, or someone else's (D-66) adds nothing."""
+    if not run.real or run.outside or not run.billed_l:
         return 0.0
     start, end = billing_month(run.when.date(), settings.budget.reading_day)
-    m3 = sum(month_use(list(before), start, end).irrigation_l.values()) / 1000
-    return tariff.added(settings.budget.expected_house_m3, m3, run.billed_l, settings.tariff)
+    return tariff.added(*_planned(before, start, end, settings), run.billed_l, settings.tariff)
 
 
 def extra(runs: list[Run] | tuple[Run, ...], start: dt.date, end: dt.date, settings: Settings
@@ -113,8 +133,7 @@ def extra(runs: list[Run] | tuple[Run, ...], start: dt.date, end: dt.date, setti
     litres = sum(r.extra_l for r in runs if r.real and start <= r.when.date() < end)
     if not litres:
         return 0.0, 0.0
-    m3 = sum(month_use(list(runs), start, end).irrigation_l.values()) / 1000
-    return tariff.added(settings.budget.expected_house_m3, m3, litres, settings.tariff), litres
+    return tariff.added(*_planned(runs, start, end, settings), litres, settings.tariff), litres
 
 
 def extra_months(runs: list[Run] | tuple[Run, ...], today: dt.date, settings: Settings, months: int = 12
@@ -155,7 +174,7 @@ class Money:
     days_left: int
     ceiling: float
     effective: float            # ceiling less margin
-    house_m3: float
+    house_m3: float             # someone else's watering in it (D-66)
     estimated: bool             # the house's m3 or some litres are estimated
     irrigation_m3: float
     spent: float | None         # this month; None: the bill needs a lost price (F-061)
@@ -163,6 +182,7 @@ class Money:
     cap: float                  # what irrigation may cost in all this month
     limited_by: str             # 'month' | '12_months' | 'yolo'
     allowance_l: float          # litres still affordable: the one pool, every zone (F-202); inf: any amount
+    outside_m3: float = 0.0     # what someone else watered: counted in no figure of the money
 
     @property
     def yolo(self) -> bool:
@@ -184,7 +204,7 @@ def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[Closed
     start, nxt = billing_month(today, b.reading_day)
     days_left = (nxt - today).days
     irrigation_m3 = sum(use.irrigation_l.values()) / 1000
-    house = house_m3(use, b)
+    house, outside_m3 = house_m3(use, b), use.outside_l / 1000
     estimated = use.estimated or use.metered_total_m3 is None
     spent = tariff.extra(house + irrigation_m3, irrigation_m3, t)
     previous = sorted((m for m in closed if m.start < start), key=lambda m: m.start)[-11:]
@@ -195,11 +215,11 @@ def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[Closed
     room_12 = b.year * (1 - b.margin) - sum(c or 0.0 for c in costs)          # one not known holds nothing back
     if care is Care.YOLO:
         return Money(start, days_left, ceil_, effective, house, estimated, irrigation_m3, spent, spent_12,
-                     math.inf, "yolo", math.inf)
+                     math.inf, "yolo", math.inf, outside_m3)
     cap, limited_by = (effective, "month") if effective <= room_12 else (max(room_12, 0.0), "12_months")
     allowance_l = tariff.m3_affordable(house, irrigation_m3, cap, t) * 1000
     return Money(start, days_left, ceil_, effective, house, estimated, irrigation_m3, spent, spent_12,
-                 cap, limited_by, allowance_l)
+                 cap, limited_by, allowance_l, outside_m3)
 
 
 # ---- backing off -------------------------------------------------------------------

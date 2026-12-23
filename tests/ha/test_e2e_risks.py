@@ -8,7 +8,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.sun import get_astral_event_date
 
 from custom_components.sprink_o_matic.core import night as night_mod
-from custom_components.sprink_o_matic.core import tariff
 
 from .harness import World
 
@@ -186,12 +185,12 @@ async def test_the_window_ends_before_home_assistants_sunrise(hass: HomeAssistan
 
 # ---- a real run's booking, and the money it shows ---------------------------------------------------------
 
-async def test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank(hass: HomeAssistant,
+async def test_a_run_of_theirs_lowers_the_deficit_and_the_tank_and_costs_nothing(hass: HomeAssistant,
                                                                                 world: World, options):
     """F-024, F-060, F-096: someone waters the lawn 20 minutes at the controller (25 L/min) between the
     hourly balances. When the valve closes the run is booked: the deficit drops by 500 L over its area, the
-    zone's water, the tank, this month's and the 12 months' cost and the money left all show it, the cost
-    being what 500 L adds to this month's bill."""
+    zone's water and the tank show it. It isn't ours to pay for (F-213): this month's and the 12 months' cost and
+    the money left stay."""
     options["settings"]["tank"]["float_band_l"] = 1500   # the float stays shut: the tank shows the run alone
     await world.install(options, at=dt.datetime(2027, 1, 20, 22, 15))
     before = {e: number(hass, f"sensor.sprink_o_matic_{e}") for e in
@@ -201,14 +200,14 @@ async def test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank(h
     await world.water("switch.valve_1", 20, last_run="sensor.last_run_1")
     await world.minutes(1)
     after = {e: number(hass, f"sensor.sprink_o_matic_{e}") for e in before}
-    cost = tariff.added(money["house_m3"], 0.0, 500, world.rt.settings.tariff)
-    assert cost > 0
     area = options["settings"]["zones"][0]["area_m2"]
     assert after["zone_deficit_lawn"] == round(before["zone_deficit_lawn"] - 500 / area, 2)
     assert after["zone_water_lawn"] == before["zone_water_lawn"] + 500
     assert 500 <= before["tank"] - after["tank"] <= 500 + 10                           # and the house's draw
-    assert after["month_cost"] == after["year_cost"] == round(cost, 2)
-    assert after["budget_left"] == round(money["cap"] - cost, 2)
+    assert {k: after[k] for k in ("month_cost", "year_cost", "budget_left")} == {
+        k: before[k] for k in ("month_cost", "year_cost", "budget_left")}
+    now = world.attrs("sensor.sprink_o_matic_month_cost")
+    assert (now["irrigation_m3"], now["outside_m3"], now["house_m3"]) == (0, 0.5, money["house_m3"] + 0.5)
 
 
 # ---- the logbook in Home Assistant's language -------------------------------------------------------------

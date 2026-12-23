@@ -113,7 +113,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-210](features/planned-night.md#f-210-actuator) | Drive the valves (actuator) | Shipped 2026.12.2 |
 | [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass) | Stop the night if another valve opens during our pass, or in the gap between zones | Shipped 2026.12.2 |
 | [F-212](features/planned-night.md#f-212-notifications) | Events on the bus, a blueprint, an optional safety message | Shipped 2026.12.2; the weekly reminder (D-62) 2026.12.4 |
-| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night) | Outside waterings lower what is still owed tonight | Merged, not in 2026.12.4 yet (B4), with writer's defaults |
+| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night) | Outside waterings: watering done, not in the limit or the budget | Merged, not in 2026.12.4 yet (B4, D-66), with writer's defaults |
 | [F-214](features/planned-night.md#f-214-meters) | Meters (supply or per zone): real litres, outliers set aside, a wrong or silent meter kept in bounds | Shipped 2026.12.4 (D-63), with writer's defaults |
 | [F-215](features/planned-budget.md#f-215-show-the-advice) | Show the advice: a higher weight for an uneven zone | Shipped 2026.12.4, with F-067 |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public) | Rename before going public | Dropped 2026-12-17 |

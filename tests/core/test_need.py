@@ -164,9 +164,9 @@ def test_need_is_the_rules_with_money_off():
 
 
 @pytest.mark.parametrize(("runs", "covered"), [
-    ([run(20, "lawn", 3000), run(21, "verge", 2000, "manual")], {"lawn": 3000, "verge": 2000}),
+    ([run(20, "lawn", 3000), run(21, "verge", 2000, "manual")], {"lawn": 3000, "verge": 0}),     # not theirs
     ([run(16, "lawn", 3000)], {"lawn": 3000, "verge": 0}),                          # the record's first day
-    ([run(20, "lawn", 3000, "dry_run"), run(21, "verge", 2000, "manual")], {"lawn": 0, "verge": 2000}),
+    ([run(20, "lawn", 3000, "dry_run"), run(21, "verge", 2000)], {"lawn": 0, "verge": 2000}),
     ([run(15, "lawn", 3000)], {"lawn": 0, "verge": 0}),                             # before the month's record
 ], ids=["real", "first day", "real beside paper", "before"])
 def test_what_was_booked_counts_from_the_records_first_day(runs, covered):
@@ -202,8 +202,76 @@ def test_a_dry_run_shows_what_live_would_have_covered(summer, pct):
         assert got.need_l == pytest.approx(want.need_l)
         assert got.covered_l == pytest.approx(want.covered_l, rel=0.02)
         assert abs(got.pct - want.pct) <= 1
-    by_hand, _ = after(Mode.DRY_RUN, sim.Accounting.DRY_RUN, run(20, "lawn", 100, "manual"))
-    assert (by_hand.so_far, by_hand.projected) == (paper.so_far, paper.projected)
+    by_hand, _ = after(Mode.DRY_RUN, sim.Accounting.DRY_RUN, run(27, "lawn", 2000, "manual"))      # D-66
+    assert by_hand.projected.need_l["lawn"] < paper.projected.need_l["lawn"] - 1000
+    assert by_hand.so_far.covered_l["verge"] == pytest.approx(paper.so_far.covered_l["verge"], rel=0.05)
+
+
+# ---- what someone else waters (D-66) --------------------------------------------------------------------
+
+def test_what_someone_else_waters_lowers_the_need_and_is_no_water_of_ours():
+    s, theirs = made(budget=AMPLE), run(21, "lawn", 3000, "manual")
+    alone, n = need.work_out(ask(s)), need.work_out(ask(s, runs=[theirs]))
+    assert alone.so_far.need_l["lawn"] - n.so_far.need_l["lawn"] == pytest.approx(3000, rel=0.1)
+    assert n.so_far.need_l["verge"] == pytest.approx(alone.so_far.need_l["verge"], rel=0.02)
+    assert n.projected.need_l["lawn"] < alone.projected.need_l["lawn"]
+    assert n.so_far.covered == 0 and not any(d.covered_l for d in n.days if d.day < NOW.date())
+
+
+@pytest.mark.parametrize("mode", [Mode.LIVE, Mode.DRY_RUN])
+def test_their_run_under_way_when_the_record_began_is_booked_once(monkeypatch, mode):
+    """The dryness kept with the record is of before it ended, so the replays still owe it."""
+    given = []
+    real = sim.run
+    monkeypatch.setattr(sim, "run", lambda *a, **k: given.append(k) or real(*a, **k))
+    began = dt.datetime.combine(SINCE, dt.time(), TZ)
+    over, across = (Run(began - dt.timedelta(minutes=m), "lawn", 30, 1000, "manual") for m in (30, 10))
+    need.work_out(ask(made(budget=AMPLE), mode=mode, runs=[over, across]))
+    assert (given[0]["outside"], given[0]["state"].runs) == ((across,), (over,))
+
+
+@pytest.mark.parametrize("mode", [Mode.LIVE, Mode.DRY_RUN])
+def test_a_month_someone_else_waters_whole_names_no_budget(mode):
+    """No money of ours at all, and nothing is short: they were due, and now they are fine (the owner)."""
+    s = made(budget={"summer": 0, "winter": 0})
+    assert need.work_out(ask(s, mode=mode)).limited_by[0] == "budget"
+    late = dt.datetime(2027, 1, 31, 22, tzinfo=TZ)
+    a = ask(s, mode=mode, hours=weather(now=late), dry=0.0, runs=[
+        run(d, z.key, 20 * z.area_m2, "manual") for d in range(17, 32, 2) for z in s.zones])
+    n = need.work_out(dataclasses.replace(a, now=late, state=dataclasses.replace(
+        a.state, deficits={"lawn": 0.0, "verge": 0.0}, last_hour=late.astimezone(dt.UTC) - H)))
+    assert (n.projected.pct, n.projected.covered, n.limited_by) == (100, 0, ())
+
+
+@pytest.mark.parametrize("mode", [Mode.LIVE, Mode.DRY_RUN])
+def test_their_water_is_the_houses_once_and_costs_the_month_nothing(monkeypatch, mode):
+    seen = []
+    real = need._gains
+    monkeypatch.setattr(need, "_gains", lambda *a: seen.append((a[0].budget.expected_house_m3, a[4])) or real(*a))
+    s = made(budget={"summer": 800})
+    need.work_out(ask(s, mode=mode, runs=[run(20, "lawn", 4000, "manual"), run(14, "lawn", 1000, "manual")]))
+    (expected, m), = seen
+    assert expected == s.budget.expected_house_m3
+    assert (m.house_m3, m.outside_m3) == pytest.approx((expected + 5, 5))
+    assert m.spent <= 800
+
+
+def test_their_run_in_a_lost_night_is_credited_once(monkeypatch):
+    """The night is given back to the replays with our runs alone; theirs comes at its own time."""
+    given = []
+    real = sim.run
+    monkeypatch.setattr(sim, "run", lambda *a, **k: given.append((k.get("given"), k.get("outside"))) or real(*a, **k))
+    ours, theirs = run(20, "lawn", 1000), run(20, "verge", 2000, "manual")
+    need.work_out(ask(made(budget=AMPLE), runs=[ours, theirs]))
+    lost = [g for g, _ in given if g]
+    assert lost and all(g[ours.watering_night] == (ours,) for g in lost)
+    assert [o for g, o in given if g or o] and all(o == (theirs,) for g, o in given if g)
+
+
+@pytest.mark.parametrize("source", ["auto", "manual"])
+def test_a_run_on_a_zone_no_longer_set_up_stops_nothing(source):
+    n = need.work_out(ask(made(budget=AMPLE), runs=[run(20, "gone", 2000, source)]))
+    assert n.problem is None and n.projected.pct is not None
 
 
 def test_an_update_inside_the_month_begins_its_record_that_moment():

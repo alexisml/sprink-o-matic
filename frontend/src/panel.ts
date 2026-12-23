@@ -563,6 +563,7 @@ export class SprinkOMaticPanel extends LitElement {
           <ul class="plain">${n.zones.map((z) => html`<li><b>${z.name}</b>: ${z.says}${z.start
               ? html` <span class="quiet">(${time(z.start)}–${time(z.end)})</span>` : nothing}${
               z.outside ? html` <span class="quiet">· ${z.outside}</span>` : nothing}</li>`)}</ul>
+          ${n.outside ? html`<p class="outside">${n.outside}</p>` : nothing}
           ${n.waits.length ? html`<ul class="plain quiet">${n.waits.map((w) =>
               html`<li>${this.t("waited", {minutes: w.minutes, says: w.says})}</li>`)}</ul>` : nothing}
           ${n.estimated ? html`<p class="quiet small">${this.t("estimated")}</p>` : nothing}`}
@@ -582,6 +583,7 @@ export class SprinkOMaticPanel extends LitElement {
         ${m.limit ? html`<p class="quiet">${m.limit}</p>` : nothing}
         <p>${this.t("money_year", {spent: m.spent_12, year: m.year})}</p>
         ${bar(m.fraction_12, `${m.spent_12} / ${m.year}`)}
+        ${m.outside ? html`<p class="quiet outside">${m.outside}</p>` : nothing}
         <p class="quiet">${this.t("money_extra", {extra: m.extra, extra_12: m.extra_12})}</p>
         ${m.need ? html`<p class="need">${m.need}</p>` : nothing}
         ${m.need_hint ? html`<p class="need-hint quiet small">${m.need_hint}</p>` : nothing}

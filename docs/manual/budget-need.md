@@ -38,10 +38,10 @@ The water the integration's own rules would give if money were no limit: your du
 
 A tank counts only with a fixed fill rate (`tank.fill_lpm`). With a level or fill flow sensor alone, its refills can't be worked out ahead, so the month is shown as if water never ran short, and the tank is never named as the reason; the second line says so, and the sensor's `tank_left_out` is `true`. Set the rate too, as an estimate, to have the tank counted. Set the float band (`tank.float_band_l`) as well: without it the tank is taken to refill as soon as anything is drawn, the best case, and the coverage can come out too high.
 
-- **This month** is replayed on the weather your station recorded, and to the month's end on your normals and the forecast. "Covered" is the water really delivered, by hand too, plus what the money left will water.
+- **This month** is replayed on the weather your station recorded, and to the month's end on your normals and the forecast. "Covered" is the water the integration really delivered, plus what the money left will water. **What someone else waters** (you by hand, another automation, the controller's own program) lowers the need instead: a zone it leaves fine needs nothing, and nothing is short there. It costs irrigation nothing, so the budget is never named for it.
 - **A normal year** comes from your monthly normals. Without `rain_normal` it counts no rain at all, so the need and both budgets come out too high (`upper_bound`): fill it in before you trust them.
 
-In a dry run nothing is really watered. The month then shows what Live would have covered, with your budget and your care (`on_paper`), so you can judge a budget before you go Live. Water you gave by hand meanwhile isn't in it. If the month began in Live, its real nights count up to the day you chose Dry run.
+In a dry run nothing is really watered. The month then shows what Live would have covered, with your budget and your care (`on_paper`), so you can judge a budget before you go Live. Water you gave by hand meanwhile lowers the need, as in Live. If the month began in Live, its real nights count up to the day you chose Dry run.
 
 ## Before you change the budget
 

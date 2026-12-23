@@ -289,6 +289,7 @@
   "need": null,
   "need_hint": null,
   "need_limit": null,
+  "outside": null,
   "spent": "$ 0",
   "spent_12": "$ 0",
   "spread": "Expected waterings: a nightly limit, the month's money over the waterings the weather will ask for.",
@@ -336,7 +337,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 7,
+ "version": 8,
  "warnings": [],
  "zones": [
   {

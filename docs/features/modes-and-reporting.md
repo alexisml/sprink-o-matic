@@ -139,7 +139,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Shows in:** `sensor.sprink_o_matic_zone_deficit_<zone>`, `_zone_water_<zone>`, `_month_cost`, `_year_cost`, `_budget_left`, `_tank`, `_extra_cost`, `_window_start`, `_window_end`
 - **Tests:**
   - `ha/test_integration.py::test_entities_land_off_with_english_ids`
-  - `ha/test_e2e_risks.py::test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank`
+  - `ha/test_e2e_risks.py::test_a_run_of_theirs_lowers_the_deficit_and_the_tank_and_costs_nothing`
 
 ### F-097 Entity ids and names
 - **Want:** I want entity ids that never change with the language, and names in my language.

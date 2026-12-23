@@ -222,6 +222,29 @@ def test_month_use_counts_only_real_runs_in_the_month():
     assert budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1)).irrigation_l == {"lawn": 250}
 
 
+def test_what_someone_else_watered_is_the_houses_water_not_irrigations(settings):
+    """It costs the month nothing, and ours is priced on top of it, as the bill does (F-213)."""
+    t, b = dt.datetime(2026, 12, 5, 9), settings.budget
+    theirs, ours = budget.Run(t, "lawn", 60, 6000, "manual"), budget.Run(t, "lawn", 40, 1000, "auto")
+    use = budget.month_use([theirs, ours], D(2026, 12, 1), D(2027, 1, 1))
+    assert (use.irrigation_l, use.outside_l) == ({"lawn": 1000}, 6000)
+    assert budget.house_m3(use, b) == b.expected_house_m3 + 6
+    m = budget.money(settings, D(2026, 12, 6), use, [], care=Care.NORMAL)
+    assert m.spent == tariff.extra(17, 1, settings.tariff) == budget.booking_cost([theirs], ours, settings)
+    assert budget.booking_cost([], theirs, settings) == 0
+    metered = dataclasses.replace(use, metered_total_m3=20.0)              # the meter saw all of it, once
+    assert budget.house_m3(metered, b) == 19
+    early = dataclasses.replace(use, metered_total_m3=8.0)                 # 1 m3 of the house's own so far
+    assert budget.house_m3(early, b) == b.expected_house_m3 + 6
+
+
+def test_extra_is_priced_past_what_someone_else_watered(settings):
+    t = dt.datetime(2026, 12, 5, 9)
+    runs = [budget.Run(t, "lawn", 60, 6000, "manual"), budget.Run(t, "lawn", 40, 1000, "auto", extra_l=400)]
+    cost, litres = budget.extra(runs, D(2026, 12, 1), D(2027, 1, 1), settings)
+    assert (cost, litres) == (pytest.approx(tariff.added(16, 0.6, 400, settings.tariff)), 400)
+
+
 def test_estimated_litres_flag_the_month(settings):
     runs = [budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 10, 250, "auto", estimated=True)]
     use = budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1), metered_total_m3=3.0)

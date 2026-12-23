@@ -12,6 +12,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - It plans to the ceiling less a safety margin.
   - When the 12-month total would pass its own ceiling (less the margin), then that becomes the month's limit.
   - What irrigation costs is only what it adds to the bill on top of the house's own use.
+  - What someone else waters costs irrigation nothing: it counts as the house's use, for the tariff's blocks alone (D-66, F-213; not in 2026.12.4 yet, which counts it as irrigation).
 - **Since 2026.12.3 (D-49, D-56):** what forced waterings (F-233) cost past the month's money is extra, kept apart in `sensor.sprink_o_matic_extra_cost`: it is not counted in `month_cost`, `_year_cost` or the 12-month total, so it never uses the 12-month ceiling's room. (D-49 was decided for the top-up, F-231, since dropped for Force full.)
 - **Status:** Shipped ≤ 0.3.0; forced waterings' extra kept apart 2026.12.3
 - **Settings:**
@@ -23,7 +24,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Tests:**
   - `core/test_budget.py::test_billing_month_calendar`, `::test_billing_month_from_a_reading_day`, `::test_reading_day_must_exist_every_month`, `::test_ceiling_by_season`, `::test_month_allowance_is_the_tariff_edge_under_the_margin`, `::test_spent_is_irrigations_extra`, `::test_twelve_months_can_be_the_limit`, `::test_only_the_last_eleven_closed_months_count`, `::test_mains_meter_plans_against_at_least_the_usual_house`
   - `core/test_state.py::test_new_day_closes_the_billing_month`
-  - `ha/test_e2e_risks.py::test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank`
+  - `ha/test_e2e_risks.py::test_a_run_of_theirs_lowers_the_deficit_and_the_tank_and_costs_nothing`
 
 ### F-061 Tariff
 - **Want:** I want water priced the way the utility bills it.
@@ -209,7 +210,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Half and 3 are writer's defaults. While refills are taken all the same, or once the house's draws add up to half, the house's own use can count a tank full that isn't, and the pump can run dry: the reserve is taken from the count. Rejected: counting each refusal (three showers in one night used up the 3 before anyone could read the repair); never taking a small refill (a wrong estimate then stops the watering for good); counting only refills that end (a tank counted at its reserve waters nothing, so none ends, and the repair never came).
   - When a refill ends after a cycle where only one zone ran, then that zone's flow is learned, by the rules of F-214 (the last 20, the outliers).
   - When far more came in than was booked, then the cycle is suspicious.
-  - When a billing month has a supply meter, then the house's use is the meter's month less irrigation (a forced night's extra too), and never less than `budget.expected_house_m3` (D-63).
+  - When a billing month has a supply meter, then the house's use is the meter's month less irrigation (a forced night's extra too), and never less than `budget.expected_house_m3` (D-63), plus what someone else watered (D-66).
 - **Known limit, a follow-up:** a tank counted by its own fill flow sensor (F-227) can be held the same way, by a late float or by `house_lph`, and no repair says so. Also: a night held by `house_lph` alone counts only once nothing is left above the reserve, not when less than a minimum run is, so the repair can come later (6 to 8 held nights seen with a very small `house_lph`); and a tank that can't hold a minimum run above its reserve never waters, with no repair.
 - **Status:** Shipped 2026.12.4 (D-63). The suspicious cycle is only told apart, so that nothing is learned from it: it isn't shown (open to the owner).
 - **Settings:** `tank.refill_lpm` 12, `tank.refill_min_minutes` 5, `tank.pump_max_lpm` 80; `supply_meter` `mains`; inputs `supply_flow`, `supply_total`

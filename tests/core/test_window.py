@@ -258,7 +258,7 @@ def test_a_pass_across_the_months_turn_is_billed_to_the_month_it_started_in(sett
     st = S.new_day(st, s, jan1)                                    # December closes at 00:00:10
     dec = next(m for m in st.closed if m.start.month == 12)
     assert dec.irrigation_m3 == 0
-    st = S.book(st, s, "lawn", at(jan1, 0, 9), 14, "manual", night=dt.date(2026, 12, 31))
+    st = S.book(st, s, "lawn", at(jan1, 0, 9), 14, "auto", night=dt.date(2026, 12, 31))
     dec = next(m for m in st.closed if m.start.month == 12)
     litres = st.runs[-1].litres
     assert litres and dec.irrigation_m3 == pytest.approx(litres / 1000) and dec.cost > 0

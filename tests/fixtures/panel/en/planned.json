@@ -224,6 +224,7 @@
   "estimated": false,
   "forced": false,
   "night": "2026-01-11",
+  "outside": null,
   "stopped": null,
   "waits": [],
   "zones": [
@@ -430,6 +431,7 @@
   "need": "By design, this month's budget covers about 70% of what the zones need. Meeting all of it would take about $ 3 668 a month, and 80% about $ 2 463.",
   "need_hint": "What cuts it most is this month's budget, $ 3 000: your setting, in Configure → Budget. Less so: the window.",
   "need_limit": "budget",
+  "outside": null,
   "spent": "$ 50",
   "spent_12": "$ 50",
   "spread": "Expected waterings: a nightly limit, the month's money over the waterings the weather will ask for.",
@@ -486,7 +488,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 7,
+ "version": 8,
  "warnings": [],
  "zones": [
   {

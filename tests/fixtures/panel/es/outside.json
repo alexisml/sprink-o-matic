@@ -10,8 +10,8 @@
     "amount": null,
     "figures": {
      "as_of": "2026-01-13T00:13-03:00",
-     "budget_cost": "$ 150",
-     "cost": "$ 150",
+     "budget_cost": "$ 205",
+     "cost": "$ 205",
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -60,8 +60,8 @@
     "amount": null,
     "figures": {
      "as_of": "2026-01-13T00:13-03:00",
-     "budget_cost": "$ 150",
-     "cost": "$ 150",
+     "budget_cost": "$ 205",
+     "cost": "$ 205",
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -115,8 +115,8 @@
     },
     "figures": {
      "as_of": "2026-01-13T00:13-03:00",
-     "budget_cost": "$ 150",
-     "cost": "$ 150",
+     "budget_cost": "$ 205",
+     "cost": "$ 205",
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -170,8 +170,8 @@
     },
     "figures": {
      "as_of": "2026-01-13T00:13-03:00",
-     "budget_cost": "$ 150",
-     "cost": "$ 150",
+     "budget_cost": "$ 205",
+     "cost": "$ 205",
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -224,6 +224,7 @@
   "estimated": false,
   "forced": false,
   "night": "2026-01-11",
+  "outside": "En total 200 L: 0 L nuestros y 200 L que regó otro, que no cuentan para el límite ni para el presupuesto.",
   "stopped": null,
   "waits": [],
   "zones": [
@@ -423,15 +424,16 @@
    "says": "no se envió este mes",
    "sent": 0
   },
-  "left": "$ 2 500",
+  "left": "$ 2 490",
   "limit": null,
   "month": "enero",
   "month_start": "2026-01-01",
   "need": null,
   "need_hint": null,
   "need_limit": null,
-  "spent": "$ 50",
-  "spent_12": "$ 50",
+  "outside": "500 L que regó otro este mes: no están en estas cifras",
+  "spent": "$ 60",
+  "spent_12": "$ 60",
   "spread": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el clima.",
   "year": "$ 15 000"
  },
@@ -498,7 +500,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 7,
+ "version": 8,
  "warnings": [],
  "zones": [
   {
@@ -512,10 +514,10 @@
    "fraction": 1.0,
    "key": "lawn",
    "last_watering": {
-    "at": "2026-01-10T01:57-03:00",
-    "estimated": true,
-    "litres": 200,
-    "minutes": 8
+    "at": "2026-01-12T20:00-03:00",
+    "estimated": false,
+    "litres": 500,
+    "minutes": 20
    },
    "name": "Lawn",
    "pause": {

@@ -59,14 +59,15 @@ class Totals:
 
 @dataclass(frozen=True)
 class Real:
-    """What the integration's ledger holds for the same days. Watered runs (manual and program ones
-    included) count in litres and cost; dry-run bookings were on paper and are kept apart."""
+    """What the integration's ledger holds for the same days. Every watered run counts in litres; what someone else
+    gave (`outside_l`, part of them) is in no cost (D-66). Dry-run bookings were on paper and are kept apart."""
 
     kind: str                                # 'watered' | 'dry_run' | 'mixed' | 'none'
     litres: dict[str, float]
     cost: float | None
     days_watered: int
     dry_run_l: dict[str, float]
+    outside_l: dict[str, float]
 
 
 @dataclass(frozen=True)
@@ -238,6 +239,7 @@ def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settin
     ordered = sorted((r for r in runs if r.litres), key=lambda r: r.when)
     litres: dict[str, float] = {}
     dry: dict[str, float] = {}
+    outside: dict[str, float] = {}
     cost, dates = 0.0, set()
     for i, r in enumerate(ordered):
         if not first <= r.when.date() <= last:
@@ -246,10 +248,13 @@ def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settin
             dry[r.zone] = dry.get(r.zone, 0.0) + r.litres
             continue
         litres[r.zone] = litres.get(r.zone, 0.0) + r.litres
+        if r.outside:
+            outside[r.zone] = outside.get(r.zone, 0.0) + r.litres
         cost = tariff.total((cost, budget.booking_cost(ordered[:i], r, settings)))
         dates.add(r.when.date())
     kind = ("mixed" if litres and dry else "watered" if litres else "dry_run" if dry else "none")
-    return Real(kind, dict(sorted(litres.items())), cost, len(dates), dict(sorted(dry.items())))
+    return Real(kind, dict(sorted(litres.items())), cost, len(dates), dict(sorted(dry.items())),
+                dict(sorted(outside.items())))
 
 
 def _notes(request: Request, gaps: Gaps, real: Real | None, totals: Totals, ran: Settings) -> tuple[str, ...]:

@@ -37,6 +37,7 @@ from .trace import step as tstep
 from .water import Flow, usable
 
 OPEN_TIMEOUT = dt.timedelta(minutes=2)   # a valve that hasn't reported open by then didn't open
+CLOSED_FOR = dt.timedelta(minutes=1)     # off for less may be a report gone wrong for a moment: not closed yet
 CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is closed by us (its own timer failed)
 EARLY_MARGIN = dt.timedelta(minutes=1)   # closed more than this before its end: ended early (Q-96), not on time
 CLOSE_RETRY = dt.timedelta(seconds=30)   # D-54: a close not reported is sent again this often,
@@ -143,6 +144,7 @@ class Watering:
     pause: Waits = Waits(soak_min=0.0)     # the pause rule after it (settings when it opened)
     closing_since: dt.datetime | None = None   # Live: the first close sent (D-54)
     close_sent: dt.datetime | None = None      # Live: the last close sent
+    off_since: dt.datetime | None = None       # Live: read off before its end, at this step: closed if the next agrees
 
     @property
     def ends(self) -> dt.datetime:
@@ -920,19 +922,23 @@ def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
             return _end_watering(state, now, book=True)
         return state, []
     if w.valve not in snap.open_valves:
-        # closed early, not by us: not a pause entity's own close, nor a valve unread just after a restart
+        # closed early, not by us: not a pause entity's own close, nor a valve unread just after a restart; and
+        # only when it reads so twice, as one look may fall on a report that is off for a moment (CLOSED_FOR)
+        closed = w.off_since or now
         if w.seen_open and not w.closing and not snap.pause_on and not starting_up(snap) \
-                and now < w.ends - EARLY_MARGIN:
-            return _ended_early(state, now)
+                and closed < w.ends - EARLY_MARGIN:
+            if w.off_since is None:
+                return dataclasses.replace(state, watering=dataclasses.replace(w, off_since=now)), []
+            return _ended_early(state, closed)
         if w.seen_open or w.closing:
-            return _end_watering(state, now)
+            return _end_watering(state, closed)
         if now - w.start >= OPEN_TIMEOUT:
             state, more = _finish(dataclasses.replace(state, watering=None), Stop.VALVE_DID_NOT_OPEN, now,
                                   f"the valve reports open within {OPEN_TIMEOUT}", valve=w.valve)
             return state, [Close(w.zone, w.valve)] + more     # in case it opens late
         return state, []
-    if not w.seen_open:
-        w = dataclasses.replace(w, seen_open=True)
+    if not w.seen_open or w.off_since:
+        w = dataclasses.replace(w, seen_open=True, off_since=None)
         state = dataclasses.replace(state, watering=w)
     if others := snap.open_valves - {w.valve}:              # F-211: someone else is watering: we give way
         state, more = _end_watering(state, now)
@@ -1005,39 +1011,60 @@ def _end_watering(state: NightState, now: dt.datetime, book: bool = False, early
 
 
 def outside(state: NightState, run: Run, names: dict[str, str]) -> tuple[NightState, list[Action]]:
-    """Someone else's run was booked during the night (F-213): what the zone was credited comes off what it is still
-    owed tonight. All of theirs counts towards the night's limit too, a zone's that was owed nothing included: what
-    is owed past it is taken from the last zones in the night's order. A forced night's budget pays theirs first."""
+    """Someone else's run was booked during the night (F-213, D-66): watering done, so what the zone was credited
+    comes off what it is still owed tonight. It isn't ours, so it counts towards neither the night's limit nor a
+    forced night's budget, and the other zones keep all of theirs."""
     if state.phase in (Phase.IDLE, Phase.DONE) or not run.litres:
         return state, []
     given = {**state.outside_l, run.zone: state.outside_l.get(run.zone, 0.0) + run.litres}
-    owed, paid = dict(state.owed_l), dict(state.budget_l)
-    for left in (owed, paid):
-        if run.zone in left:
-            left[run.zone] = max(left[run.zone] - run.litres, 0.0)
-    name = names.get(run.zone, run.zone)
-    said = []
-    if had := state.owed_l.get(run.zone, 0.0):
-        said.append(Message("night.outside", {
-            "zone": name, "litres": f"{run.litres:.0f}", "estimated": suffix_estimated(run.estimated),
-            "left": f"{owed[run.zone]:.0f}"}))
-    room, less = state.limit.get("room_l"), {}                    # rounded to the litre: under 1 L over isn't over
-    over = 0.0 if room is None else sum((*given.values(), *state.delivered_l.values(), *owed.values())) - room
-    for k in reversed(state.order):
-        if over >= 1 and owed.get(k, 0.0) > 0:
-            less[k] = min(owed[k], over)
-            owed[k], over = owed[k] - less[k], over - less[k]
-            said.append(Message("night.outside_limit", {"zone": names.get(k, k), "litres": f"{less[k]:.0f}"}))
-    text = f"someone else watered {run.zone} {num(run.minutes)} min, {run.litres:.0f} L: " + (
-        f"{owed[run.zone]:.0f} L still owed of {had:.0f} L" if had else "nothing was owed there")
-    if less:
-        text += f"; the night's limit is {room} L with theirs, so " + ", ".join(
-            f"{k} gets {v:.0f} L less" for k, v in less.items())
+    had = state.owed_l.get(run.zone, 0.0)
+    left = max(had - run.litres, 0.0)
+    owed = {**state.owed_l, run.zone: left} if run.zone in state.owed_l else state.owed_l
+    text = (f"someone else watered {run.zone} {num(run.minutes)} min, {run.litres:.0f} L: "
+            + (f"{left:.0f} L still owed of {had:.0f} L" if had else "nothing was owed there")
+            + "; not counted towards tonight's limit or the budget")
     trace = state.trace.add(tstep(
-        "outside", "info", "someone else's water comes off what the zone is owed tonight, and theirs and ours together "
-        "stay within the night's limit (F-213)", at=run.when + dt.timedelta(minutes=run.minutes), text=text,
-        zone=run.zone, ran_min=run.minutes, litres_l=run.litres, estimated=run.estimated, owed_l=owed, room_l=room))
-    return dataclasses.replace(state, owed_l=owed, budget_l=paid, outside_l=given, trace=trace), [Log(m) for m in said]
+        "outside", "info", "someone else's water comes off what the zone is owed tonight; tonight's limit and the "
+        "budget count only ours (F-213, D-66)", at=run.end, text=text,
+        zone=run.zone, ran_min=run.minutes, litres_l=run.litres, estimated=run.estimated, owed_l=owed))
+    said = Message("night.outside", {
+        "zone": names.get(run.zone, run.zone), "litres": f"{run.litres:.0f}",
+        "estimated": suffix_estimated(run.estimated),
+        "left": _left(left)})
+    return dataclasses.replace(state, owed_l=owed, outside_l=given, trace=trace), [Log(said)]
+
+
+def late(state: NightState, run: Run, names: dict[str, str]) -> tuple[NightState, list[Action]]:
+    """A run of ours that an earlier night had let go of was booked during this one (D-66): ours, so it counts in what
+    this night gives. It comes off what its zone is owed; when that takes the night past what there was to share
+    (`room_l`), the last zones in the order get that much less."""
+    if state.phase in (Phase.IDLE, Phase.DONE) or not run.litres:
+        return state, []
+    had = state.owed_l.get(run.zone, 0.0)
+    left = max(had - run.litres, 0.0)
+    owed = {**state.owed_l, run.zone: left} if run.zone in state.owed_l else dict(state.owed_l)
+    done = {**state.delivered_l, run.zone: state.delivered_l.get(run.zone, 0.0) + run.litres}
+    room = state.limit.get("room_l")
+    over = 0.0 if room is None else max(sum(done.values()) + sum(owed.values()) - room, 0.0)
+    for zone in reversed(state.order):
+        less = min(owed.get(zone, 0.0), over)
+        if less > 0:
+            owed[zone], over = owed[zone] - less, over - less
+    left = owed.get(run.zone, 0.0)
+    trace = state.trace.add(tstep(
+        "late", "info", "a run of ours counts towards the limit, whichever night asked for it (D-66)", at=run.end,
+        text=f"a late run of ours gave {run.zone} {num(run.minutes)} min, {run.litres:.0f} L: "
+             f"{left:.0f} L still owed there of {had:.0f} L",
+        zone=run.zone, ran_min=run.minutes, litres_l=run.litres, estimated=run.estimated, owed_l=owed))
+    said = Message("night.late", {
+        "zone": names.get(run.zone, run.zone), "litres": f"{run.litres:.0f}",
+        "estimated": suffix_estimated(run.estimated), "left": _left(left)})
+    passes = state.passes + (Pass(run.zone, run.when, run.minutes, run.litres),)
+    return dataclasses.replace(state, owed_l=owed, delivered_l=done, passes=passes, trace=trace), [Log(said)]
+
+
+def _left(litres: float) -> Message:
+    return Message("night.outside_left", {"litres": f"{litres:.0f}"}) if litres else Message("night.outside_none")
 
 
 def _drop(state: NightState, zone: str, message: Message, why: Step) -> tuple[NightState, list[Action]]:

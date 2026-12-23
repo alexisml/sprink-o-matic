@@ -71,7 +71,7 @@ flowchart LR
 | `force.py` | Forced waterings (F-233): what a press would water and cost, and the mark for tonight. |
 | `dryness.py` | Soil probes (F-221): which readings count, the two points and learning them, the blend with the balance. |
 | `events.py` | The events on the bus and what goes in the safety message (F-212). |
-| `guard.py` | A valve of ours until it is seen closed: when to switch it off again, and when it stops being ours (F-052). |
+| `guard.py` | A valve of ours until it has closed (off for a minute): when to switch it off again, and when it stops being ours (F-052). |
 | `coverage.py` | Whether the window and the tank can water an average day of the hottest month (D-61). |
 | `need.py` | Budget versus need (F-228): the month replayed with money off, what is booked and what the money left will water, a normal year, the full and the good budget, what else keeps the need out of reach, and the statement. Runs in an executor (not in 2026.12.4 yet). |
 | `uneven.py` | The advice on a zone's weight after uneven short nights (F-067). |
@@ -138,7 +138,7 @@ flowchart TD
 1. **Inputs.** Station statistics (hourly mean or change from the recorder); the forecast (hourly, 48 h, probability-weighted); per-minute entity states (wind, gust, raining, valves, controller online / stuck / daily limit / per-run limit, pause and hold entities); soil readings.
 2. **Decision** (00:05 by default). `planner.decide` gives one verdict per zone (water N litres, or why not), with its trace. `night.begin` turns the verdicts into litres owed.
 3. **Night.** Every minute, `night.step` first checks the stops (faults, mode), then tends the running pass, drops leftovers under a minimum pass and checks the window. It then either waits (first reason wins) or opens the next pass.
-4. **Actuator.** Dry run: an `Open` is only a log line, and the pass "ends" by the clock and is booked as `dry_run`. Live: the actuator opens the valve, and the run is booked when it reports closed, by the same path as any outside run.
+4. **Actuator.** Dry run: an `Open` is only a log line, and the pass "ends" by the clock and is booked as `dry_run`. Live: the actuator opens the valve, and the run is booked when it reports closed, by the same path as any outside run; whose it is, is whose valve it is (`core/guard.py`).
 5. **Report.** The logbook gets each verdict, pass and stop. When the night ends, a `Summary` becomes the last-night sensor (text, per-zone rows, waits, trace).
 
 ## State and storage
@@ -155,7 +155,7 @@ One `State` dataclass, saved as JSON through HA's `Store`. It is saved right awa
 | `learned` | Per zone: its last measured runs as L/min, which were outliers, the runs its meter was silent in, and the last change of flow (F-214). |
 | `meters` | Each meter's counter and its month (F-214): saved every hour, after a run and at the new day. |
 | `extreme`, `memory` | The dry-spell counter (and the day its spell began, for its suggestion, F-066); per zone the last night watered and the forecast holds. |
-| `ours` | The valves switched on and not yet seen closed. |
+| `ours` | The valves switched on that haven't closed yet. |
 | `gone` | This billing month's budget-gone notices (F-230): how many, and the money when the last went. |
 | `night` | Tonight's `NightState`, including its trace. |
 | `nights` | The last 30 `Summary`s; only the newest keeps its trace. |

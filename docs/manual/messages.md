@@ -46,8 +46,10 @@ Dry run. Lawn 2400 L (estimated); Verge: not needed (6.2 of 7 mm). Waits: soakin
 - **Dry run.** at the start if it ran on paper.
 - For each zone that watered: the litres, and **(N L short)** if it got less than it was owed.
 - For each zone that didn't: its reason, or **didn't water** if it was due but the night gave it nothing.
-- **Waits:** the minutes spent on each wait ([F-041](../features/passes-and-safety.md#f-041-waits-counted-once)): each minute counts once, under the first reason that held it.
 - **Stopped:** the reason, if the night stopped early.
+- **Waits:** the minutes spent on each wait ([F-041](../features/passes-and-safety.md#f-041-waits-counted-once)): each minute counts once, under the first reason that held it.
+
+The sensor's state is cut at 255 characters, so the stop comes before the waits (**not in 2026.12.4 yet**, which gives it after them), and the total of a night someone else watered in comes last. With several zones, a long reason and waits, that total can still be cut; the attributes and the panel have it whole.
 
 The same sentence goes to the logbook when the night ends ([F-091](../features/modes-and-reporting.md#f-091-last-night)).
 
@@ -116,10 +118,14 @@ Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-n
 
 | Message | Meaning |
 |---|---|
-| *Zone*: someone else watered 300 L (estimated); 500 L still owed tonight | Their water came off what the night still owed the zone. "(estimated)" when no meter measured it. |
-| *Zone*: 200 L less tonight, to stay within the night's limit | Theirs and ours together would have passed the night's limit, so the last zones in the order get less. |
+| *Zone*: someone else watered 300 L (estimated), which doesn't count towards tonight's limit or the budget; 500 L still owed there tonight | Their water came off what the night still owed the zone, and the other zones keep all of theirs. "(estimated)" when no meter measured it. |
+| *Zone*: its valve reported on 25 min after Sprink-O-Matic switched it on, once its watering had been given up. The run counts as ours, in the budget; the valve isn't switched off. | A late report of our own switch-on ([The controller](controller.md#in-live)). |
+| *Zone*: a late run of ours gave it 300 L (estimated), which counts towards tonight's limit and the budget; 500 L still owed there tonight | A run an earlier night had given up on ended while this one was under way. |
+| …; nothing more is owed there tonight | The zone has all it needed, or was owed nothing. |
 
-In the last-night sentence: "Lawn 500 L, and 300 L by someone else". The panel says the same beside the zone. In a Dry run, the paper figures can pass the zone's maximum or the night's limit by about one pass when a real run ends during a paper pass on the same valve.
+**Someone else's water is watering done, and not yours to pay for through Sprink-O-Matic.** It lowers the zone's dryness, at any hour; it counts towards neither the night's limit nor the month's or the 12 months' money. A zone it makes fine gets nothing more, and the verdict says so, wherever their water made the difference: "not needed (2 of 10 mm): 3000 L by someone else since last night".
+
+In the last-night sentence: "Lawn 500 L, and 300 L by someone else", then "In all 800 L: 500 L ours and 300 L by someone else, which doesn't count towards the limit or the budget." So a night's total can be above its limit. The panel says the same. In a Dry run, the paper figures can pass the zone's maximum by about one pass when a real run ends during a paper pass on the same valve.
 
 ## Why a night stopped
 

@@ -1,7 +1,7 @@
-// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 7). Every sentence
+// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 8). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 7;
+export const PANEL_VERSION = 8;
 
 export interface Call {
   domain: string;
@@ -144,6 +144,7 @@ export interface LastNight {
   estimated: boolean;
   stopped: string | null;
   waits: {says: string; minutes: number}[];
+  outside: string | null;        // someone else watered too: the total, ours and theirs (F-213)
   zones: {key: string; name: string; says: string; minutes: number; litres: number; mm: number;
           start: string | null; end: string | null; outside: string | null}[];      // outside: by someone else (F-213)
 }
@@ -158,6 +159,7 @@ export interface Money {
   spent_12: string;
   year: string;
   fraction_12: number;
+  outside: string | null;        // what someone else watered this month: in none of these figures (F-213)
   extra: string;
   extra_12: string;
   estimated: boolean;

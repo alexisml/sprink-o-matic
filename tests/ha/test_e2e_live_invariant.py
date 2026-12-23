@@ -3,19 +3,21 @@
 The faults: the controller unreachable for a while (shorter and longer than the night's 15-minute wait),
 Home Assistant restarting with a valve running, the entry reloaded, disabled or deleted mid-pass, the mode
 changed away from Live mid-pass and back, calls refused, valve reports late (within the open timeout and
-beyond it), a valve that won't close for a while, and the owner watering by hand. The faults that need a
+beyond it), a valve that won't close for a while, one that reads off for a moment while it
+waters, and the owner watering by hand. The faults that need a
 pass running wait for one.
 
 The test keeps its own record of which valves are ours, from our service calls and the valves' reports
-only, not from the integration's state: a valve is ours from our switch-on until it is seen off after being
-seen on; one never seen on is ours until its pass could have ended (open timeout + the pass + the close
-grace). Then, whatever happens:
+only, not from the integration's state: a valve is ours from our switch-on until, once seen on, it
+has stayed off for a minute with no pass of ours on it; one never seen on is ours until its pass could have
+ended (open timeout + the pass + the close grace). Then, whatever happens:
 - never two valves of ours on at once;
 - a valve of ours on with no pass of ours running is switched off within 3 minutes (also while the entry is
   disabled or deleted), unless the alert says it is left on;
 - at the end no valve of ours is on;
 - and the opposite: a valve that isn't ours (never opened by us, already seen closed, or opened by hand) is
-  never switched off by us while it is on.
+  never switched off by us while it is on;
+- no run is booked as someone else's unless the owner's hand was on that valve (D-66).
 The controller's own run limit is set high, so it can't close a valve for us."""
 import datetime as dt
 import random
@@ -34,17 +36,18 @@ from .test_e2e_live import AT
 ZONES = {"lawn": "switch.valve_1", "verge": "switch.valve_2"}
 VALVES = tuple(ZONES.values())
 MODE = "select.sprink_o_matic_mode"
-MIDPASS = ("unreachable_long", "restart", "disable", "remove", "mode", "stuck", "hand_midpass")
+MIDPASS = ("unreachable_long", "restart", "disable", "remove", "mode", "stuck", "hand_midpass", "flicker")
 ANYTIME = ("unreachable", "reload", "refuse", "late", "late_long", "hand", "mode_away", "late_stuck")
 # each seed's first faults: one of the guard's cases, in turn (the rest of a seed is random)
 THEMES = (("unreachable_long",), ("late_long", "hand"), ("refuse", "hand"), ("disable",), ("remove",),
-          ("mode",), ("restart",), ("stuck",), ("hand_midpass",), ("late_stuck", "mode_away"), ("late_stuck",))
-SEEDS = 33
+          ("mode",), ("restart",), ("stuck",), ("hand_midpass",), ("late_stuck", "mode_away"), ("late_stuck",),
+          ("flicker", "disable"), ("flicker", "mode"), ("flicker", "restart"))
+SEEDS = 42
 SLACK = dt.timedelta(seconds=30)
 LENGTHS = {"unreachable": (1, 14), "unreachable_long": (16, 30), "restart": (1, 8), "disable": (2, 10),
            "mode": (1, 10), "stuck": (3, 8), "refuse": (1, 4), "late": (5, 15), "late_long": (10, 20),
            "hand": (5, 20), "hand_midpass": (3, 10), "reload": (0, 1), "remove": (0, 1), "mode_away": (15, 25),
-           "late_stuck": (10, 20)}
+           "late_stuck": (10, 20), "flicker": (0, 1)}
 
 
 def plan(seed: int) -> tuple[dict, list[tuple[int, str, int]]]:
@@ -76,14 +79,20 @@ async def test_random_live_nights_with_faults_keep_every_invariant(hass: HomeAss
     # ---- the test's own record of what is ours, and the opposite invariant -----------------------------
     mine: dict[str, dict] = {}              # valve -> {"seen": bool, "until": datetime}
     hand: set[str] = set()                  # valves the owner opened
+    theirs: list[tuple[str, dt.datetime, dt.datetime | None]] = []     # ... each time: zone, from, to
     not_ours_closed: list[tuple[str, str]] = []
     offs: dict[str, list[dt.datetime]] = {v: [] for v in VALVES}     # our switch-offs, by valve
     both: list[str] = []
     gone = {"removed": False}
 
     def expire(now: dt.datetime) -> None:
-        for v in [v for v, m in mine.items() if not m["seen"] and now > m["until"]]:
+        for v in [v for v, m in mine.items() if (not m["seen"] and now > m["until"]) or (
+                m.get("off") and now - m["off"] >= night_mod.CLOSED_FOR and not tended(v))]:
             del mine[v]
+
+    def tended(v: str) -> bool:
+        n = world.rt.state.night if loaded() else None
+        return n is not None and n.watering is not None and ZONES[n.watering.zone] == v
 
     @callback
     def calls(event) -> None:
@@ -119,11 +128,13 @@ async def test_random_live_nights_with_faults_keep_every_invariant(hass: HomeAss
             on_since[v] = dt_util.utcnow()
         expire(dt_util.utcnow())
         if new.state == "on" and v in mine:
-            mine[v]["seen"] = True
+            mine[v] |= {"seen": True, "off": None}
         elif new.state == "off":
             if mine.get(v, {}).get("seen"):
-                del mine[v]
+                mine[v]["off"] = mine[v].get("off") or dt_util.utcnow()
             hand.discard(v)
+        elif v in mine:
+            mine[v]["off"] = None           # unread: nothing says it stayed off
         if sum(hass.states.get(x).state == "on" for x in mine if hass.states.get(x)) > 1:
             both.append(dt_util.utcnow().isoformat())
 
@@ -200,6 +211,13 @@ async def test_random_live_nights_with_faults_keep_every_invariant(hass: HomeAss
                 return False
             v = r.choice([v for v in free if v in opened_ever] or free)     # one we opened before, if any
             hand.add(v)
+            theirs.append((next(z for z in ZONES if ZONES[z] == v), dt_util.utcnow(), None))
+            world.set(v, "on")
+        elif fault == "flicker":                        # its report alone: the water runs on, and its timer too
+            v = ZONES[world.rt.state.night.watering.zone]
+            world.set(v, "off")
+            await hass.async_block_till_done()
+            world.freezer.tick(dt.timedelta(seconds=r.choice([1, 5, 20, 40])))
             world.set(v, "on")
         await hass.async_block_till_done()
         return True
@@ -228,6 +246,7 @@ async def test_random_live_nights_with_faults_keep_every_invariant(hass: HomeAss
         elif fault in ("hand", "hand_midpass"):
             for v in list(hand):
                 world.set(v, "off")
+            theirs[:] = [(z, a, b or dt_util.utcnow()) for z, a, b in theirs]
         await hass.async_block_till_done()
 
     # ---- each minute ------------------------------------------------------------------------------------------
@@ -290,3 +309,7 @@ async def test_random_live_nights_with_faults_keep_every_invariant(hass: HomeAss
     on = [v for v in mine if hass.states.get(v).state == "on" and not left_on_told(v)]
     assert (on, both, silent, not_ours_closed) == ([], [], [], []), (seed, timed, trace)
     assert any(k == "Open" for k, _, _ in world.driven), (seed, faults)       # the night did water
+    if loaded():
+        free = [r for r in world.rt.state.runs if r.outside and not any(
+            z == r.zone and a < r.end + SLACK and r.when < b + SLACK for z, a, b in theirs)]
+        assert free == [], (seed, trace)                                      # ours, booked as theirs

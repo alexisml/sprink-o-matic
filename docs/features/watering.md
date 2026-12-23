@@ -217,7 +217,8 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When a zone's valve closes, then the run is booked from the controller's "last run minutes", or from the time it was open if that figure is missing or more than 2 minutes off.
   - When a meter measured the run, then its litres are the meter's (F-214); else the zone's flow × the minutes.
-  - A real run lowers the deficit, adds to the zone's water and the month's money, and draws on the tank.
+  - A real run lowers the deficit, adds to the zone's water, and draws on the tank, whoever started it.
+  - Ours adds to the month's money. Someone else's doesn't, at any hour, nor to the night's limit: it is watering done, and not ours to pay for (D-66, F-213; not in 2026.12.4 yet, which counts its cost).
   - Known limit: a run that spans a Home Assistant restart is counted only from the restart on, and one that ends while it is down isn't counted (F-213).
   - A dry-run pass is written to the ledger only. It changes no money, no deficit, and only the dry run's own tank (F-072).
 - **Status:** Shipped ≤ 0.3.0
@@ -229,5 +230,5 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `::test_dry_run_runs_are_ledger_only`
   - `core/test_budget.py::test_dry_run_runs_never_count`
   - `ha/test_dry_run.py::test_an_outside_watering_is_booked_and_holds_the_dry_run`
-  - `ha/test_e2e_risks.py::test_a_real_run_lowers_the_deficit_and_shows_in_money_water_and_tank`
+  - `ha/test_e2e_risks.py::test_a_run_of_theirs_lowers_the_deficit_and_the_tank_and_costs_nothing`
   - `ha/test_e2e_risks.py::test_live_a_night_opens_waters_and_closes_through_the_valves`

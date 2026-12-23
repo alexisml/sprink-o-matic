@@ -87,6 +87,8 @@ class Tonight:
     force: Force | None = None             # a forced night (F-233): decided by the force rules
     done_mm: dict[str, float] = field(default_factory=dict)   # forced: what each zone already had that night
     ahead: limit_mod.Ahead = field(default_factory=limit_mod.Ahead)   # the evaporation and rain ahead (F-200)
+    outside_l: dict[str, float] = field(default_factory=dict)   # since last night, someone else's (F-213)
+    own_watering: frozenset[str] = frozenset()     # ... and the zones that got a minimum dose from ours alone
 
 
 @dataclass(frozen=True)
@@ -139,6 +141,7 @@ class Verdict:
     joined: bool = False                   # not due, but joined a night another zone opened (F-203)
     part: allot.Given | None = None        # its part of the night's split (F-201)
     night: NightSplit | None = None        # the night's limit and split, shared by every verdict
+    outside_l: float = 0.0                 # someone else's water since last night that made it this (F-213)
 
     @property
     def cut(self) -> bool:
@@ -178,7 +181,8 @@ class Verdict:
             p = {"deficit": mm(self.deficit), "minimum": mm(self.threshold)}
         elif self.why is Why.TOO_SMALL:
             p = {"litres": f"{self.part.offered_l if self.part else 0.0:.0f}"}
-        return Message(f"why.{self.why}", p)
+        why = Message(f"why.{self.why}", p)
+        return Message("why.outside", {"why": why, "litres": f"{self.outside_l:.0f}"}) if self.outside_l else why
 
 
 def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
@@ -213,13 +217,29 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
     if any(v.joined for v in split.values()) and not any(v.owes and not v.joined for v in split.values()):
         # every due zone dropped out: nobody joins, and the due zones are split again on their own (F-203)
         split = _split(settings, t, {k: _unjoined(v) if v.joined else v for k, v in verdicts.items()})
-    verdicts = split
+    # what set a dose, from before the split: it renames that when the night is short
+    verdicts = {k: _with_theirs(settings.zone(k), v, t.outside_l.get(k, 0.0), k in t.own_watering,
+                                verdicts[k].sized_by) for k, v in split.items()}
     for z in settings.zones:
         mem, v = memory.get(z.key, ZoneMemory()), verdicts[z.key]
         holds = mem.forecast_holds + 1 if v.why is Why.RAIN_FORECAST else 0
         cut = (t.night if v.cut else None) if v.owes else mem.cut
         new_memory[z.key] = dataclasses.replace(mem, forecast_holds=holds, cut=cut)
     return verdicts, new_memory
+
+
+def _with_theirs(z: Zone, v: Verdict, litres: float, own_watering: bool, sized_by: str) -> Verdict:
+    """The verdict names what someone else gave the zone since last night (F-213) where that made it: the zone is no
+    longer due, rests though ours alone (`own_watering`) was no watering, or gets only the rest: a dose set by its
+    dryness (`sized_by`), not by its maximum, the money or a short night."""
+    counts = {Why.WATER: sized_by == "deficit" and v.dose_mm < z.dose_max_mm and not v.cut,
+              Why.WATERED_LAST_NIGHT: not own_watering,
+              Why.NOT_DUE: z.area_m2 > 0 and v.deficit is not None and v.deficit + litres / z.area_m2 >= z.due_mm}
+    if not litres or not counts.get(v.why, False):
+        return v
+    return dataclasses.replace(v, outside_l=litres, trace=v.trace + (step(
+        "outside", "info", "someone else's water is watering done: it lowered the dryness, for none of the "
+        "budget (F-213, D-66)", text=f"someone else gave it {num(litres, ' L')} since last night", litres_l=litres),))
 
 
 def _unjoined(v: Verdict) -> Verdict:
