@@ -14,7 +14,7 @@ blueprint:
       name: What to send
       description: The kinds of event that send a message.
       default: [night_started, pass_started, night_ended, alert_on, live_restart, valve_switched_off, force_cancelled,
-                budget_gone]
+                budget_gone, summary]
       selector:
         select:
           multiple: true
@@ -39,6 +39,8 @@ blueprint:
               value: force_cancelled
             - label: This month's budget is used up (at most twice a month)
               value: budget_gone
+            - label: The month's summary (set when in the integration's Budget form)
+              value: summary
     modes:
       name: In which modes
       description: >-

@@ -142,6 +142,7 @@ class Need:
     missing_hours: int = 0
     estimated: bool = True                              # normals, or estimated flows, are in the month
     on_paper: bool = False                              # a dry run: covered is what Live would have watered
+    paper: tuple[budget.Run, ...] | None = None         # those waterings, to the month's end: one a zone and night
     limits: tuple[Limit, ...] = ()                      # what cuts the month's coverage, the most first (`limits`)
     care: Care = Care.NORMAL                            # the care the month was worked out with
     unlimited: bool = False                             # money sets no limit: it pays any amount, or care is YOLO
@@ -391,10 +392,23 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
             raise                                       # else no time for them on this machine: ranked without
     found = limits(projected.need, short, money_, others, gains, bool(lost), _purse(s, money_, short))
     return {"since": rec.day, "missing_hours": lacks, "on_paper": on_paper,
+            "paper": _by_night((*booked, *to_come)) if on_paper else None,
             "so_far": cover(s, by_zone(_ours(asks.state.runs, began, now)), by_zone(booked), house),
             "projected": projected, "limits": found, "unlimited": money_.unlimited,
             "days": tuple(DayNeed(d.date, round(sum(d.litres.values()), 1), round(by_day.get(d.date, 0.0), 1))
                           for d in asks.days)}
+
+
+def _by_night(runs: tuple[budget.Run, ...]) -> tuple[budget.Run, ...]:
+    """The passes of one zone in one night as one run, for the month's summary to keep (F-234)."""
+    out: dict[tuple, budget.Run] = {}
+    for r in runs:
+        had = out.get(k := (r.watering_night, r.zone))
+        out[k] = budget.Run(r.when, r.zone, r.minutes, r.litres or 0.0, r.source, r.estimated,
+                            night=r.watering_night, extra_l=r.extra_l) if had is None else dataclasses.replace(
+            had, minutes=had.minutes + r.minutes, litres=had.litres + (r.litres or 0.0),
+            extra_l=had.extra_l + r.extra_l)
+    return tuple(out.values())
 
 
 def causes(settings: Settings, days: list[sim.Day], flows: dict[str, water.Flow | None]) -> dict[str, float]:

@@ -165,6 +165,7 @@ class Extreme:
 
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+SUMMARIES = ("off", "month_end", "mid_and_month_end")
 
 
 @dataclass(frozen=True)
@@ -174,10 +175,13 @@ class Notices:
 
     weekly_day: str = "wed"
     weekly_at: dt.time = dt.time(9, 0)
+    summary: str = "month_end"      # when the summary of what happened goes (F-234): SUMMARIES
 
     def __post_init__(self):
         if self.weekly_day not in WEEKDAYS:
             raise ValueError(f"notices.weekly_day: {self.weekly_day!r} is not one of {', '.join(WEEKDAYS)}")
+        if self.summary not in SUMMARIES:
+            raise ValueError(f"notices.summary: {self.summary!r} is not one of {', '.join(SUMMARIES)}")
 
 
 @dataclass(frozen=True)

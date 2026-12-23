@@ -15,7 +15,7 @@ from .messages import Message
 from .night import Finished, NightState, Phase, Stop
 
 TYPES = ("night_started", "pass_started", "pass_ended", "night_ended", "alert_on", "alert_off", "live_restart",
-         "valve_switched_off", "force_cancelled", "budget_gone")
+         "valve_switched_off", "force_cancelled", "budget_gone", "summary")
 
 # D-52: a normal end sends no safety message: finished with nothing owed, or out of time (the window's end,
 # no time for a pass, no window tonight)

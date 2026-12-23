@@ -139,7 +139,8 @@
           "night_catch_up_max_min": "Minutos de recuperación",
           "night_join_pct": "Se suma desde",
           "notices_weekly_day": "Recordatorio semanal: día",
-          "notices_weekly_at": "Recordatorio semanal: hora"
+          "notices_weekly_at": "Recordatorio semanal: hora",
+          "notices_summary": "Resumen de lo que pasó"
         },
         "data_description": {
           "budget_summer": "Obligatorio. Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
@@ -163,7 +164,8 @@
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
           "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
           "notices_weekly_day": "Opcional; por defecto, el miércoles. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
-          "notices_weekly_at": "Opcional; por defecto, 09:00, hora local."
+          "notices_weekly_at": "Opcional; por defecto, 09:00, hora local.",
+          "notices_summary": "Opcional; por defecto, a fin de mes. Los riegos, la plata, cuánto de lo necesario se cubrió y lo que haya fuera de lo común, como el evento \"summary\" a las 09:00: lo envía el blueprint. A fin de mes, el primer día del mes de facturación siguiente; a mitad de mes, su día del medio."
         }
       },
       "tank": {
@@ -505,7 +507,8 @@
           "night_catch_up_max_min": "Minutos de recuperación",
           "night_join_pct": "Se suma desde",
           "notices_weekly_day": "Recordatorio semanal: día",
-          "notices_weekly_at": "Recordatorio semanal: hora"
+          "notices_weekly_at": "Recordatorio semanal: hora",
+          "notices_summary": "Resumen de lo que pasó"
         },
         "data_description": {
           "budget_summer": "Obligatorio. Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
@@ -529,7 +532,8 @@
           "night_catch_up_max_min": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
           "night_join_pct": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
           "notices_weekly_day": "Opcional; por defecto, el miércoles. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
-          "notices_weekly_at": "Opcional; por defecto, 09:00, hora local."
+          "notices_weekly_at": "Opcional; por defecto, 09:00, hora local.",
+          "notices_summary": "Opcional; por defecto, a fin de mes. Los riegos, la plata, cuánto de lo necesario se cubrió y lo que haya fuera de lo común, como el evento \"summary\" a las 09:00: lo envía el blueprint. A fin de mes, el primer día del mes de facturación siguiente; a mitad de mes, su día del medio."
         }
       },
       "tank": {
@@ -1069,6 +1073,14 @@
         "fri": "Viernes",
         "sat": "Sábado",
         "sun": "Domingo"
+      }
+    },
+    "notices_summary": {
+      "options": {
+        "none": "Por defecto (a fin de mes)",
+        "off": "No",
+        "month_end": "A fin de mes",
+        "mid_and_month_end": "A mitad y a fin de mes"
       }
     }
   },
