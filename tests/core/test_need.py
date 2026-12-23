@@ -247,7 +247,7 @@ def test_a_month_someone_else_waters_whole_names_no_budget(mode):
 def test_their_water_is_the_houses_once_and_costs_the_month_nothing(monkeypatch, mode):
     seen = []
     real = need._gains
-    monkeypatch.setattr(need, "_gains", lambda *a: seen.append((a[0].budget.expected_house_m3, a[4])) or real(*a))
+    monkeypatch.setattr(need, "_gains", lambda *a: seen.append((a[0].budget.expected_house_m3, a[5])) or real(*a))
     s = made(budget={"summer": 800})
     need.work_out(ask(s, mode=mode, runs=[run(20, "lawn", 4000, "manual"), run(14, "lawn", 1000, "manual")]))
     (expected, m), = seen
@@ -478,7 +478,7 @@ def test_only_a_limit_that_can_matter_is_replayed_without(settings, care, short,
     def water_l(care_, s, given) -> float:
         seen.append((care_, s, given))
         return 100.0 if len(seen) == 1 else 90.0 + 10 * len(seen)
-    gains = need._gains(settings, care, 10_000, short, money, lost, others, water_l)
+    gains = need._gains(settings, care, 10_000, short, 10_000 - short, money, lost, others, water_l)
     assert set(gains) == keys and len(seen) == len(keys) + bool(keys)
     assert all(v >= 0 for v in gains.values())
     for (care_, s, given), key in zip(seen[1:], gains, strict=True):                   # one thing lifted at a time
@@ -558,6 +558,18 @@ def test_nights_that_waited_for_a_slow_tank_are_not_called_lost(told, found):
     assert "lost_nights" not in quick.limited_by
 
 
+def test_nights_that_gave_everything_are_not_named_behind_the_tank():
+    """The slow tank waters the zones in turns: at the month's end one has more than its need and the other less.
+    All of it was given, so only the tank is named."""
+    n = need.work_out(lived(made(budget=AMPLE, tank={"fill_lpm": 3}), days=12))
+    assert n.projected.pct < 100 and n.limited_by == ("tank",)
+
+
+def test_a_month_with_lost_nights_says_so_without_time_to_rank():
+    n = need.work_out(lived(made(budget=AMPLE), range(16, 24)), spare=lambda: False)
+    assert n.limited_by == ("lost_nights",)
+
+
 def test_a_covered_month_still_says_that_the_tank_isnt_counted():
     s = made(budget=AMPLE, tank={"fill_lpm": None})
     n = need.work_out(dataclasses.replace(lived(made(budget=AMPLE)), settings=s))
@@ -603,7 +615,7 @@ def test_a_stopped_night_keeps_what_it_gave(monkeypatch):
     seen = {}
     watered = []
 
-    def gains(s, care, _need, _short, _money, lost, _others, water_l) -> dict:
+    def gains(s, care, _need, _short, _got, _money, lost, _others, water_l) -> dict:
         seen.update(lost)
         watered.extend(water_l(care, s, x) for x in ({}, lost, dict.fromkeys(lost, ())))
         return {}
@@ -679,7 +691,7 @@ def test_a_lost_price_is_ranked_without_a_replay_of_its_own(settings, others, fo
     def water_l(*how):
         asked.append(how)
         return 4000.0
-    assert need._gains(settings, Care.NO_BRAKES, 10_000, 6000, m, {}, others, water_l) == found
+    assert need._gains(settings, Care.NO_BRAKES, 10_000, 6000, 4000, m, {}, others, water_l) == found
     assert len(asked) == replays
 
 
