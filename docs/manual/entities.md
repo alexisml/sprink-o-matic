@@ -2,7 +2,7 @@
 
 All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
-In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 33 entities, and one more with soil probes (the probe trust). Without a tank, 31. **Not in 2026.12.4 yet:** three more, the budget coverage and the full and the good budget.
+In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 33 entities. Up to 2026.12.4 there is one more with soil probes, the *Probe trust* number; it is gone since, with its value kept as the setting ([Soil probes](setup.md#probes-soil-probes)). Without a tank, 31. **Not in 2026.12.4 yet:** three more, the budget coverage and the full and the good budget.
 
 ## Controls
 
@@ -13,8 +13,7 @@ In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids
 | `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. The month's money is one pool, so the others can use it ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
-| `number.sprink_o_matic_probe_trust` | Probe trust | Only when a zone has soil probes. How much they count, 0–100 %; the same setting as Configure → Soil probes ([Soil probes](setup.md#soil-probes)). |
-| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). Only with a tank; with a level sensor, until its next report. A level sensor that still reads far less is ignored from then on, until you save **Configure → Tank and meters** (not in 2026.12.4 yet). |
+| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). Only with a tank; with a level sensor, until its next report. A level sensor that still reads far less is ignored from then on, until you save **Tank and meters**, in the panel's Settings or in Configure (not in 2026.12.4 yet). |
 | `button.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight` | Force now, Force tonight, Force full now, Force full tonight | Water through rest nights, rain and wind, and past the month's budget, now or at the next window. Unavailable in Off. See [Force irrigate](force.md). |
 
 ## What it is doing

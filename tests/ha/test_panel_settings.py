@@ -3,6 +3,8 @@ the plan before saving, and what a save asks first."""
 import copy
 import datetime as dt
 import json
+import os
+import pathlib
 
 import pytest
 from homeassistant.core import HomeAssistant, SupportsResponse
@@ -246,11 +248,27 @@ async def test_zones_added_moved_and_removed(admin: Client, world: World):
     assert world.entry.options["entities"]["zones"]["zone_1"] == {"valve": "switch.valve_3"}
     assert (await _save(admin, "zones", zone="zone_1", action="up"))["status"] == "saved"
     assert [z.key for z in world.rt.settings.zones] == ["lawn", "zone_1", "verge"]
-    assert (await _save(admin, "zones", zone="zone_1", action="remove"))["status"] == "saved"
+    asked = await _save(admin, "zones", zone="zone_1", action="remove")
+    assert asked["status"] == "ask" and asked["asks"] == [
+        "Remove Pots? Its settings and entities go, and what is known of its dryness. Its past runs stay in the books."]
+    assert (await _save(admin, "zones", zone="zone_1", action="remove", confirm=asked["confirm"]))["status"] == "saved"
     assert [z.key for z in world.rt.settings.zones] == ["lawn", "verge"]
     assert "zone_1" not in world.entry.options["entities"]["zones"]
     for wrong in ({"page": "waits"}, {"page": "zones"}):
         assert (await _ask(admin, "save", action="remove", seen="", **wrong))["code"] == "invalid_format"
+
+
+async def test_the_site_page_says_what_is_in_use(admin: Client, world: World):
+    rest = "What is left empty here is Home Assistant's own location, where sunrise always comes from."
+    assert (await _page(admin, "site"))["says"] == [f"In use: -30, -60, 10 m. {rest}"]
+    got = await _ask(admin, "check", page="site", values={"site_latitude": None})
+    assert got["says"] == [f"In use: {world.hass.config.latitude:g}, -60, 10 m. {rest}"]
+
+
+async def test_a_month_left_out_of_twelve_is_refused_as_such(admin: Client):
+    got = await _ask(admin, "check", page="budget", values={"budget_et0_normal": [1] * 6 + [None] * 2 + [2] * 4})
+    assert [(p["key"], p["says"]) for p in got["problems"]] == [
+        ("budget_et0_normal", "12 numbers, January to December")]
 
 
 async def test_a_zone_tonight_needs_isnt_removed(admin: Client, world: World):
@@ -521,7 +539,7 @@ async def test_moving_and_removing_a_zone_ask_too(admin: Client, world: World):
     await world.rt.async_force(Kind.FORCE, When.TONIGHT)
     for action in ("up", "remove"):
         asked = await _save(admin, "zones", zone="verge", action=action)
-        assert asked["status"] == "ask" and "Saving cancels it" in asked["asks"][0]
+        assert asked["status"] == "ask" and "Saving cancels it" in asked["asks"][-1]
     assert [z.key for z in world.rt.settings.zones] == ["lawn", "verge"] and world.rt.state.forced
 
 
@@ -543,3 +561,28 @@ async def test_no_entry_loaded_says_so(hass: HomeAssistant, admin: Client, world
 async def test_a_page_goes_out_as_json_of_a_modest_size(admin: Client):
     for page in panel_settings.PAGES:
         assert len(json.dumps(await _page(admin, page, "lawn" if page == "zones" else None))) < 30_000, page
+
+
+# ---- what the frontend's tests draw with ------------------------------------------------------------
+
+@pytest.mark.parametrize("language", ["en", "es"])
+async def test_the_recorded_settings_are_what_the_commands_give(admin: Client, world: World, language):
+    """The pages drawn and each kind of answer, for the browser tests: UPDATE_PANEL_FIXTURES=1 writes them again."""
+    said = {"language": language}
+    got = {"list": await _ask(admin, "get", **said),                      # `zones` is a new zone's page, `zone` one's
+           **{p: await _ask(admin, "get", page=p, **said) for p in panel_settings.PAGES},
+           "zone": await _ask(admin, "get", page="zones", zone="verge", **said),
+           "remove": await _save(admin, "zones", zone="verge", action="remove", **said),
+           "refused": await _save(admin, "tank", {"tank_capacity_l": None}, **said),
+           "preview": await _ask(admin, "preview", page="tank", values={"tank_reserve_l": 1200}, **said)}
+    got["no_plan"] = await _ask(admin, "preview", page="tank", values={"entities.tank_level": "sensor.other"}, **said)
+    await world.rt.async_force(Kind.FULL, When.TONIGHT, 4)
+    got["ask"] = await _save(admin, "tank", {"tank_reserve_l": 1200, "tank_fill_lpm": 0.1}, **said)
+    assert [got[k]["status"] for k in ("refused", "remove", "ask")] == ["refused", "ask", "ask"]
+    assert len(got["ask"]["asks"]) == 2
+    assert set(got["preview"]["plans"]) == {"now", "changed"}
+    text = json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
+    path = pathlib.Path(__file__).parents[1] / "fixtures" / "panel" / f"settings.{language}.json"
+    if os.environ.get("UPDATE_PANEL_FIXTURES"):
+        path.write_text(text)
+    assert path.read_text() == text, "run with UPDATE_PANEL_FIXTURES=1 after a deliberate change"

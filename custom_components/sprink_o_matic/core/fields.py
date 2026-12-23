@@ -312,7 +312,7 @@ def parse(f: Field, raw):
                                                   else str(raw).replace(",", " ").split())})
     if f.kind == "monthly":
         items = raw if isinstance(raw, (list, tuple)) else str(raw).replace(",", " ").split()
-        return [_number(x) for x in items]
+        return [_number(x) for x in items if x not in (None, "")]           # one left out: "12 numbers", not a bad one
     if f.kind == "rows":
         return _rows(raw)
     raise AssertionError(f.kind)

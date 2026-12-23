@@ -73,7 +73,7 @@ Up to 2026.12.4 the wait is called "tank refilling", whether or not anything ref
 - The tank was **never marked full**: press **Tank full**, or set `tank.fill_lpm` so the refill is assumed (up to 2026.12.4, `tank.float_band_l` too).
 - With a supply meter before the tank, a zone's estimate or a `house_lph` that is too high can leave the count stuck at the reserve ([When the tank's count is stuck](setup.md#when-the-tanks-count-is-stuck)). Look whether the tank fills. If it is full, correct it and press **Tank full**, both.
 - A tank **sensor is silent**: the count holds until the sensor reads again, or, with a fill rate set, until it failed; with no fill rate, or after a low last reading, it holds on. A repair says so when the sensor is unavailable or the count is at the reserve. Check the sensor, or press **Tank full** if the tank is full.
-- The **level sensor reads wrong**: with the tank full, press **Tank full**. A sensor that still reads far less is then ignored, with a warning that stays until you save **Configure → Tank and meters** or remove it (not in 2026.12.4 yet).
+- The **level sensor reads wrong**: with the tank full, press **Tank full**. A sensor that still reads far less is then ignored, with a warning that stays until you save **Tank and meters**, in the panel's Settings or in Configure, or remove it (not in 2026.12.4 yet).
 - The tank's **reserve** is close to its capacity, so little is left for watering.
 - `tank.house_lph` is high: the house's assumed use grows every hour since the tank was last full.
 

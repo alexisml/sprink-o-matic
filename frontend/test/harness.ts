@@ -32,13 +32,16 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
 <style>body{margin:0}</style></head><body></body></html>`;
 
 /** The page with the panel in it, fed `view` in `lang`; Home Assistant's side is a stand-in that records
- * every service call and websocket command the page makes. Its router is as in Home Assistant 2026.10
+ * every service call and websocket command the page makes. Its router is as in Home Assistant 2026.11
  * (`common/navigate.ts`, `ha-panel-custom`): the panel's parent has `navigate`, which writes the entry behind
  * into the history state as `from` and fires `location-changed`; the panel gets `route`, and is taken off when
  * the address is another panel's. `path` is what follows the panel's address; with `after`, the person was on
- * that page of Home Assistant before; `reload` loads the page the browser is on again. */
+ * that page of Home Assistant before; `reload` loads the page the browser is on again. The settings' commands
+ * give the recorded answers, or those in `answers` by command, one a call, the last one again (after `wait` ms); `picker` puts a
+ * stand-in where Home Assistant's own entity picker is. */
 export async function open(page: Page, lang: string, view: any,
-                           opts: {narrow?: boolean; figures?: any; path?: string; after?: string; reload?: boolean} = {}) {
+                           opts: {narrow?: boolean; figures?: any; path?: string; after?: string; reload?: boolean;
+                                  answers?: Record<string, any[]>; picker?: boolean} = {}) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -50,8 +53,9 @@ export async function open(page: Page, lang: string, view: any,
   const path = `${PANEL}${opts.path ?? ""}`;
   if (opts.reload) await page.reload();
   else await page.goto(`${ORIGIN}${opts.after ?? path}`);
+  if (opts.picker) await page.evaluate(() => customElements.define("ha-selector", class extends HTMLElement {}));
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
-  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path}) => {
+  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers}) => {
     const w = window as any;
     w.calls = [];
     w.ledgerTotal = ledger.total;
@@ -59,8 +63,19 @@ export async function open(page: Page, lang: string, view: any,
     w.push = (v: any) => w.listener?.(v);
     const listeners: Record<string, Array<() => void>> = {};
     w.fire = (event: string) => (listeners[event] ?? []).forEach((f) => f());
+    const fine = {problems: [], asks: [], confirm: null, changed: true, zone: null, says: []};
+    const given: Record<string, any[]> = {get: [], check: [fine], preview: [settings.preview],
+                                          save: [{status: "saved", ...fine}], ...answers};
+    const recorded = ({page, zone}: any) => !zone ? settings[page] ?? settings.list       // one zone's page stands for all
+      : {...settings.zone, page: {...settings.zone.page, zone}};
+    const entity = (id: string, state: string, unit = "") =>
+      [id, {entity_id: id, state, attributes: {unit_of_measurement: unit}}] as const;
     const hass = {
       language: lang,
+      states: Object.fromEntries([entity("sensor.tank", "812", "L"), entity("sensor.flow", "3", "L/min"),
+                                  entity("switch.pump", "off")]),
+      formatEntityState: (s: any) => `${s.state} ${s.attributes.unit_of_measurement}`.trim(),
+      services: {notify: {notify: {}}, script: {tell: {}}, light: {turn_on: {}}},
       locale: {language: lang},
       connection: {
         addEventListener: (event: string, f: () => void) => { (listeners[event] ??= []).push(f); },
@@ -89,6 +104,14 @@ export async function open(page: Page, lang: string, view: any,
           const press = {...figures.press, call: {...figures.press.call,
                                                   data: {...figures.press.call.data, amount_mm: msg.amount_mm}}};
           return {...figures, press, amount: {...figures.amount, mm: msg.amount_mm}};
+        }
+        const command = msg.type.split("/settings/")[1];
+        if (command in given) {
+          const list = given[command];
+          const got = list.length > 1 ? list.shift() : list[0] ?? recorded(msg);
+          if (got.wait) await new Promise((then) => setTimeout(then, got.wait));
+          if (got.code) throw got;
+          return got;
         }
         throw {code: "unknown_command", message: msg.type};
       },
@@ -121,7 +144,8 @@ export async function open(page: Page, lang: string, view: any,
     show();
     if (path) void host.navigate(path);
   }, {lang, view, words: words(lang), narrow: !!opts.narrow, figures: opts.figures ?? null,
-      debug: fixture("debug"), ledger: fixture("ledger"), prefix: PANEL, path: opts.after ? path : null});
+      debug: fixture("debug"), ledger: fixture("ledger"), prefix: PANEL, path: opts.after ? path : null,
+      settings: fixture(`settings.${lang}`), answers: opts.answers ?? {}});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
           asked: () => page.evaluate(() => (window as any).asked)};

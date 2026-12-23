@@ -11,10 +11,13 @@ from homeassistant.components import websocket_api
 from homeassistant.components.frontend import DATA_PANELS
 from homeassistant.components.websocket_api import commands
 from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.config_entries import ConfigEntryDisabler
+from homeassistant.const import EVENT_PANELS_UPDATED
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_capture_events
 
 from custom_components.sprink_o_matic import panel
 from custom_components.sprink_o_matic.core import view
@@ -67,10 +70,25 @@ async def test_the_panel_is_in_the_sidebar_for_everyone_and_goes_with_the_entry(
     assert p.config["_panel_custom"]["name"] == panel.ELEMENT
     url = p.config["_panel_custom"]["module_url"]
     assert url.startswith(f"{panel.STATIC}/{panel.BUILT}?v=") and str(int((built / panel.BUILT).stat().st_mtime)) in url
-    assert await hass.config_entries.async_reload(world.entry.entry_id)        # registered again: no clash
-    assert panel.URL_PATH in hass.data[DATA_PANELS]
-    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    assert await hass.config_entries.async_remove(world.entry.entry_id)
     assert panel.URL_PATH not in hass.data[DATA_PANELS]
+
+
+async def test_an_open_page_outlives_a_reload(hass: HomeAssistant, world: World, options, built):
+    """Home Assistant throws an open page away whenever the panels change, with what was typed on it: saving the
+    settings reloads, and changes none. Another title does, and disabling the entry takes the page away."""
+    await world.install(options)
+    changed = async_capture_events(hass, EVENT_PANELS_UPDATED)
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    assert await hass.config_entries.async_unload(world.entry.entry_id)              # failed, or on its way back
+    assert changed == [] and panel.URL_PATH in hass.data[DATA_PANELS]
+    hass.config.language = "es"
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    assert hass.data[DATA_PANELS][panel.URL_PATH].sidebar_title == "Riego"
+    await hass.config_entries.async_set_disabled_by(world.entry.entry_id, ConfigEntryDisabler.USER)
+    assert panel.URL_PATH not in hass.data[DATA_PANELS]
+    await hass.config_entries.async_set_disabled_by(world.entry.entry_id, None)
+    assert panel.URL_PATH in hass.data[DATA_PANELS]
 
 
 async def test_without_a_built_file_there_is_no_sidebar_entry(hass: HomeAssistant, world: World, options,

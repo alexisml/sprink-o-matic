@@ -232,7 +232,7 @@ Without a sensor, Sprink-O-Matic **reckons** the tank: full when you say so, min
 - **A level sensor that moves in big steps** can't show a refill smaller than its step. Expect the warning that the tank is in fallback mode, for most of the day, on a tank that is filling well; a float band of at least that step makes it rarer (**not in 2026.12.4 yet**). With a stored 0, and a float that really needs much more, it can come once too: set the float's real band.
 - **A dry run's own tank** (F-072) is calculated only, from the fixed rate: a reading of the real tank would undo what it drew on paper. In Live, tonight's plan starts from the tank's count now. Without a fill rate it assumes no refill, so it can show less than the night gives. With a rate it assumes the refill, whatever the float band, and shows more than the night gives if the tank isn't filling.
 - **No tank at all** (watering straight from the mains): leave `supply` out (unlimited, the default).
-- **A level sensor that is wrong (not in 2026.12.4 yet):** look at the tank, and if it is full, press **Tank full**. If the sensor still reads far less, it is ignored from then on, and the tank is counted as if it had none: by the fill flow sensor or the fill rate, else only by the runs. A warning says so and can't be dismissed. Remove the sensor in **Configure → Inputs**, or fix it and save **Configure → Tank and meters**, changed or not, to use it again. Press it only when you have seen the tank full: the pump can run dry if it isn't filling.
+- **A level sensor that is wrong (not in 2026.12.4 yet):** look at the tank, and if it is full, press **Tank full**. If the sensor still reads far less, it is ignored from then on, and the tank is counted as if it had none: by the fill flow sensor or the fill rate, else only by the runs. A warning says so and can't be dismissed. In the panel's **Settings → Tank and meters** (the warning's button, **Tank settings**), remove the sensor, or fix it and save, changed or not, to use it again; in Configure, remove it in **Inputs**, or save **Tank and meters**. Press it only when you have seen the tank full: the pump can run dry if it isn't filling.
 - **Changing a tank to unlimited:** the Tank sensor and the **Tank full** button are no longer provided; Home Assistant lists them as such, and you can remove them from its entity settings.
 
 ### `waits`: when the night waits
@@ -285,7 +285,7 @@ window:
 
 ### `probes`: soil probes
 
-In Configure, *Soil probes*; also the *Probe trust* number, shown once a zone has probes.
+In Configure, *Soil probes*, or the panel's settings. The *Probe trust* number entity of 2026.12.4 and before is removed (not in 2026.12.4 yet): an automation or a card that used it must go. Its value is kept.
 
 | Setting | Meaning | Default |
 |---|---|---|

@@ -30,5 +30,5 @@ target-version = "py314"
 select = ["E", "F", "W", "I"]
 
 [tool.codespell]
-skip = ".git,.venv,uv.lock,*/translations/*,*/messages/*,./tests/oracle/si_hourly_et.py,./tests/fixtures/panel/es/*,./tests/fixtures/panel/words.es.json,./frontend/node_modules,./frontend/package-lock.json,./frontend/test-results,./frontend/playwright-report,./custom_components/sprink_o_matic/panel/panel.js"
+skip = ".git,.venv,uv.lock,*/translations/*,*/messages/*,./tests/oracle/si_hourly_et.py,./tests/fixtures/panel/es/*,./tests/fixtures/panel/*.es.json,./frontend/node_modules,./frontend/package-lock.json,./frontend/test-results,./frontend/playwright-report,./custom_components/sprink_o_matic/panel/panel.js"
 ignore-words-list = "hass,BU,TE,ETo,hace,thats,theres"   # the last two: the owner's quotes, kept as said (D-62)

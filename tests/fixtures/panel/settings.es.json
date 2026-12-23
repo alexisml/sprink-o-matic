@@ -1,0 +1,3076 @@
+{
+ "ask": {
+  "asks": [
+   "Forzar completo, 4 mm está marcado para la noche del 2026-12-17. Al guardar se cancela.",
+   "En un día promedio del mes más caluroso las zonas necesitan 1575 L: la ventana es el 100% del tiempo que eso lleva; el tanque puede dar el 44%."
+  ],
+  "changed": true,
+  "confirm": "20d1511292f0038b",
+  "problems": [],
+  "says": [],
+  "status": "ask",
+  "zone": null
+ },
+ "budget": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
+     "high": null,
+     "key": "budget_summer",
+     "kind": "number",
+     "label": "Mes de verano",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 3000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. Lo máximo que puede costar un mes de invierno.",
+     "high": null,
+     "key": "budget_winter",
+     "kind": "number",
+     "label": "Mes de invierno",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 1500.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. Lo máximo que pueden costar 12 meses.",
+     "high": null,
+     "key": "budget_year",
+     "kind": "number",
+     "label": "Año",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 15000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. 12 números, de enero a diciembre: la evaporación diaria habitual de cada mes. Completa las horas que faltan.",
+     "high": 20,
+     "key": "budget_et0_normal",
+     "kind": "monthly",
+     "label": "Evaporación normal",
+     "low": 0,
+     "required": true,
+     "unit": "mm/day",
+     "value": [
+      4.5,
+      3.8,
+      2.8,
+      1.8,
+      1.1,
+      0.8,
+      0.9,
+      1.2,
+      1.9,
+      2.6,
+      3.4,
+      4.2
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: el cuidado relajado no cuenta lluvia por venir. 12 números, de enero a diciembre: la lluvia habitual de cada mes.",
+     "high": 1000,
+     "key": "budget_rain_normal",
+     "kind": "monthly",
+     "label": "Lluvia normal",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.15,
+     "help": "Opcional; vacío: el valor por defecto. Cada tope se planifica a (1 − margen) de su valor.",
+     "high": 0.9,
+     "key": "budget_margin",
+     "kind": "number",
+     "label": "Margen",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 0.15
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": [
+      1,
+      2,
+      3,
+      11,
+      12
+     ],
+     "help": "Opcional; vacío: el valor por defecto. Los meses que usan el tope de verano.",
+     "high": null,
+     "key": "budget_summer_months",
+     "kind": "months",
+     "label": "Meses de verano",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": [
+      1,
+      2,
+      3,
+      11,
+      12
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1,
+     "help": "Opcional; vacío: el valor por defecto. El primer día del mes de facturación (1 a 28).",
+     "high": 28,
+     "key": "budget_reading_day",
+     "kind": "integer",
+     "label": "Día de lectura",
+     "low": 1,
+     "required": false,
+     "unit": "",
+     "value": 1
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 18.0,
+     "help": "Opcional; vacío: el valor por defecto. Frenar por dinero nunca deja una zona más seca que esto.",
+     "high": 300,
+     "key": "budget_floor_mm",
+     "kind": "number",
+     "label": "Piso",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 18.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Opcional; vacío: el valor por defecto. El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
+     "high": 1000,
+     "key": "budget_expected_house_m3",
+     "kind": "number",
+     "label": "Mes de la casa",
+     "low": 0,
+     "required": false,
+     "unit": "m³",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Por defecto (esperado)",
+       "value": null
+      },
+      {
+       "label": "Riegos esperados",
+       "value": "expected"
+      },
+      {
+       "label": "Noches del calendario",
+       "value": "calendar"
+      },
+      {
+       "label": "Espaciado",
+       "value": "pacing"
+      }
+     ],
+     "default": "expected",
+     "help": "Opcional; vacío: el valor por defecto, esperado. Esperado: un límite por noche, el dinero del mes entre los riegos que pedirá el tiempo. Calendario: un límite por noche, el dinero entre las noches que quedan. Espaciado: sin límite por noche; los riegos esperan más cuando falta dinero. Nunca dos a la vez.",
+     "high": null,
+     "key": "budget_spread",
+     "kind": "choice",
+     "label": "Hacer durar el dinero",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "expected"
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": true,
+     "help": "Opcional; vacío: el valor por defecto, encendido. Encendido: cuando el dinero del mes ya no paga un riego normal y una zona lo necesita, un evento lo avisa (como mucho dos veces al mes); lo envía el blueprint de mensajes.",
+     "high": null,
+     "key": "budget_notify_gone",
+     "kind": "boolean",
+     "label": "Avisar cuando se acaba el dinero",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": true
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Opcional; vacío: el valor por defecto, 80 %. El sensor del presupuesto bueno dice cuánto costaría por mes dar a las zonas esta parte del agua que necesitan.",
+     "high": 100,
+     "key": "budget_good_pct",
+     "kind": "number",
+     "label": "El presupuesto bueno, % de lo necesario",
+     "low": 1,
+     "required": false,
+     "unit": "%",
+     "value": 80.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Por defecto (miércoles)",
+       "value": null
+      },
+      {
+       "label": "Lunes",
+       "value": "mon"
+      },
+      {
+       "label": "Martes",
+       "value": "tue"
+      },
+      {
+       "label": "Miércoles",
+       "value": "wed"
+      },
+      {
+       "label": "Jueves",
+       "value": "thu"
+      },
+      {
+       "label": "Viernes",
+       "value": "fri"
+      },
+      {
+       "label": "Sábado",
+       "value": "sat"
+      },
+      {
+       "label": "Domingo",
+       "value": "sun"
+      }
+     ],
+     "default": "wed",
+     "help": "Opcional; por defecto, el miércoles. Una vez por semana, si hay un aviso sin descartar, una notificación a la acción de notificar (la de las entradas) lleva al panel.",
+     "high": null,
+     "key": "notices_weekly_day",
+     "kind": "choice",
+     "label": "Recordatorio semanal: día",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "wed"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": "09:00:00",
+     "help": "Opcional; por defecto, 09:00, hora local.",
+     "high": null,
+     "key": "notices_weekly_at",
+     "kind": "time",
+     "label": "Recordatorio semanal: hora",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "09:00:00"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Por defecto (a fin de mes)",
+       "value": null
+      },
+      {
+       "label": "No",
+       "value": "off"
+      },
+      {
+       "label": "A fin de mes",
+       "value": "month_end"
+      },
+      {
+       "label": "A mitad y a fin de mes",
+       "value": "mid_and_month_end"
+      }
+     ],
+     "default": "month_end",
+     "help": "Opcional; por defecto, a fin de mes. Los riegos, la plata, cuánto de lo necesario se cubrió y lo que haya fuera de lo común, como el evento \"summary\" a las 09:00: lo envía el blueprint. A fin de mes, el primer día del mes de facturación siguiente; a mitad de mes, su día del medio.",
+     "high": null,
+     "key": "notices_summary",
+     "kind": "choice",
+     "label": "Resumen de lo que pasó",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "month_end"
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: se completa una vez, y se guarda, con la dosis máxima de cada zona × su área, sumadas, × 1,2. Lo más que puede dar una noche de riego, en litros, digan lo que digan las reglas: una protección contra un ajuste mal puesto o un error. Limita solo nuestra agua: lo que riega otro no cuenta para este límite, ni para el presupuesto. Un aviso (Reparaciones) dice cuando no tiene sentido; un error cuando una noche lo alcanza.",
+     "high": 10000000,
+     "key": "night_max_l",
+     "kind": "number",
+     "label": "Máximo absoluto por noche",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 6000.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 1.2,
+     "help": "Opcional; vacío: el valor por defecto, 1,2. Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
+     "high": 3,
+     "key": "night_catch_up_factor",
+     "kind": "number",
+     "label": "Factor de recuperación",
+     "low": 1,
+     "required": false,
+     "unit": "",
+     "value": 1.2
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 20.0,
+     "help": "Opcional; vacío: el valor por defecto, 20 minutos. Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
+     "high": 600,
+     "key": "night_catch_up_max_min",
+     "kind": "number",
+     "label": "Minutos de recuperación",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 20.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Opcional; vacío: el valor por defecto, 80 %. Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
+     "high": 100,
+     "key": "night_join_pct",
+     "kind": "number",
+     "label": "Se suma desde",
+     "low": 1,
+     "required": false,
+     "unit": "%",
+     "value": 80.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 15.0,
+     "help": "Opcional; vacío: el valor por defecto. Sequedad desde la cual hay extremo.",
+     "high": 300,
+     "key": "extreme_mm",
+     "kind": "number",
+     "label": "Extremo desde",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 15.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 5,
+     "help": "Opcional; vacío: el valor por defecto. Días en esa sequedad o más antes de que haya extremo.",
+     "high": 60,
+     "key": "extreme_days_in",
+     "kind": "integer",
+     "label": "Días para empezar",
+     "low": 1,
+     "required": false,
+     "unit": "d",
+     "value": 5
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3,
+     "help": "Opcional; vacío: el valor por defecto. Días por debajo antes de que deje de haberlo.",
+     "high": 60,
+     "key": "extreme_days_out",
+     "kind": "integer",
+     "label": "Días para terminar",
+     "low": 1,
+     "required": false,
+     "unit": "d",
+     "value": 3
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Un sensor cuyo estado es la evaporación de referencia del día que viene, en mm (un atributo forecast puede listar los días siguientes). Con Hacer durar el dinero en esperado, cuenta la evaporación por venir. Sin él, las máximas y mínimas diarias del pronóstico (ajustadas a tu estación), si no las normales del mes.",
+     "key": "entities.et0_forecast",
+     "kind": "entity",
+     "label": "Pronóstico de ET0",
+     "multiple": false,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "budget",
+   "says": [],
+   "seen": "c704d20675f62d0a",
+   "title": "Presupuesto",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "inputs": {
+  "page": {
+   "fields": [
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Obligatoria. Temperatura del aire, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
+     "key": "entities.temperature",
+     "kind": "entity",
+     "label": "Temperatura",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.t"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Obligatoria. Humedad relativa, leída cada hora para la evaporación. Una hora que falta usa la evaporación normal del mes.",
+     "key": "entities.humidity",
+     "kind": "entity",
+     "label": "Humedad",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.rh"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Obligatoria. Velocidad media del viento, leída cada hora para la evaporación y cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
+     "key": "entities.wind",
+     "kind": "entity",
+     "label": "Velocidad del viento",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.wind"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Obligatoria. Ráfaga, leída cada minuto durante la noche. Si no está disponible, o no informa durante 15 minutos, cuenta como viento y la noche espera.",
+     "key": "entities.gust",
+     "kind": "entity",
+     "label": "Ráfaga",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.gust"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Obligatoria. Radiación solar, leída cada hora de sus estadísticas para la evaporación. Una hora que falta usa la evaporación normal del mes.",
+     "key": "entities.solar",
+     "kind": "entity",
+     "label": "Radiación solar",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.solar"
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Presión del aire, leída cada hora. Sin ella, la presión se calcula a partir de la altitud del sitio en la configuración.",
+     "key": "entities.pressure",
+     "kind": "entity",
+     "label": "Presión",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Hace falta un sensor de lluvia o la entidad del clima de abajo; mejor un sensor de lluvia. El total de lluvia del día, leído cada hora. Sin sensor de lluvia, el pronóstico de la entidad del clima da la lluvia de cada hora. Si tu pluviómetro está en el chorro de un aspersor, configura un sensor de lluvia (encendido/apagado) o muévelo: la lluvia medida sola hace esperar a la noche.",
+     "key": "entities.rain_daily",
+     "kind": "entity",
+     "label": "Lluvia de hoy (total diario)",
+     "multiple": false,
+     "required": false,
+     "value": "sensor.rain_today"
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Intensidad de lluvia, leída cada hora cuando no hay total diario. Sin ninguno de los dos sensores de lluvia, el pronóstico de la entidad del clima da la lluvia de cada hora. Si tu pluviómetro está en el chorro de un aspersor, configura un sensor de lluvia (encendido/apagado) o muévelo: la lluvia medida sola hace esperar a la noche.",
+     "key": "entities.rain_rate",
+     "kind": "entity",
+     "label": "Intensidad de lluvia",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Opcional. Encendido mientras llueve: la noche espera antes del siguiente riego, si además se mide lluvia. Sin él, la lluvia medida al mínimo (intensidad o total diario) hace esperar a la noche por sí sola; sin ninguno, no hay espera por lluvia. Los totales de lluvia y el pronóstico cuentan igual.",
+     "key": "entities.raining",
+     "kind": "entity",
+     "label": "Lloviendo ahora",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "weather"
+     ],
+     "help": "Obligatoria si no hay sensor de lluvia. Una entidad del clima: la lluvia de su pronóstico por hora retiene una zona. Sin sensor de lluvia, su pronóstico para cada hora cuenta además como la lluvia de esa hora: una estimación para la zona, no una medida en el lugar. Sin ella, o si el pronóstico no se puede leer, nada se retiene por lluvia prevista.",
+     "key": "entities.forecast",
+     "kind": "entity",
+     "label": "Pronóstico",
+     "multiple": false,
+     "required": false,
+     "value": "weather.home"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Opcional. Prendido mientras se puede llegar al controlador. Apagado, desconocido o no disponible: la noche espera y sigue cuando vuelve, hasta 15 minutos, una vez por noche; después la noche se detiene con una alerta. Sin él, el controlador cuenta como en línea.",
+     "key": "entities.device_online",
+     "kind": "entity",
+     "label": "Controlador en línea",
+     "multiple": false,
+     "required": false,
+     "value": "binary_sensor.online"
+    },
+    {
+     "advanced": true,
+     "changed": true,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Opcional. Prendido cuando una válvula no cerró: la noche se detiene, con una alerta. Desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin él, ninguna válvula cuenta como trabada.",
+     "key": "entities.valve_stuck",
+     "kind": "entity",
+     "label": "Válvula sin cerrar",
+     "multiple": false,
+     "required": false,
+     "value": "binary_sensor.stuck"
+    },
+    {
+     "advanced": true,
+     "changed": true,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Opcional. Prendido cuando se alcanza uno de los límites diarios del controlador: la noche se detiene, con una alerta. Alguno desconocido o no disponible: la noche espera como con un controlador al que no se puede llegar. Sin ellos, ningún límite cuenta como alcanzado.",
+     "key": "entities.daily_cap",
+     "kind": "entity",
+     "label": "Límites diarios alcanzados",
+     "multiple": true,
+     "required": false,
+     "value": [
+      "binary_sensor.cap"
+     ]
+    },
+    {
+     "advanced": true,
+     "changed": true,
+     "domains": [
+      "number"
+     ],
+     "help": "Opcional, solo informativo: el límite propio del controlador para un riego, en minutos. Cada pasada dura como máximo el máximo por pasada (waits.block_max_min en la configuración). Poné el límite del controlador al menos 1 minuto por encima; si no, una alerta avisa que el controlador puede cortar una pasada.",
+     "key": "entities.device_limit",
+     "kind": "entity",
+     "label": "Límite por riego del controlador (minutos)",
+     "multiple": false,
+     "required": false,
+     "value": "number.limit"
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "help": "Opcional. Una acción de notificación (por ejemplo notify.notify) que recibe un mensaje de seguridad en texto en modo Real: de vuelta en Real tras un reinicio, una noche detenida por algo que no es un final normal, una alerta que se enciende. Vacío: no se envía nada. Todo lo demás se anuncia como eventos (sprink_o_matic_event), que el blueprint incluido convierte en mensajes.",
+     "key": "entities.notify_action",
+     "kind": "action",
+     "label": "Mensaje de seguridad: acción de notificación",
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "help": "Opcional. Datos que se agregan a la llamada del mensaje de seguridad, por ejemplo un título o el destino que tu acción de notificación necesita.",
+     "key": "entities.notify_data",
+     "kind": "data",
+     "label": "Mensaje de seguridad: datos",
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "inputs",
+   "says": [],
+   "seen": "03d69e81d045977a",
+   "title": "Clima y controlador",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "list": {
+  "page": null,
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "no_plan": {
+  "asks": [],
+  "changed": true,
+  "confirm": null,
+  "note": "El plan no se puede calcular con una entidad recién cambiada: se ve después de guardar.",
+  "plans": null,
+  "problems": [],
+  "says": [],
+  "zone": null
+ },
+ "preview": {
+  "asks": [],
+  "changed": true,
+  "confirm": null,
+  "note": null,
+  "plans": {
+   "changed": {
+    "as_of": "2026-12-16T23:00-08:00",
+    "budget_cost": "$ 49",
+    "cost": "$ 49",
+    "extra": false,
+    "extra_cost": "$ 0",
+    "litres": 4925,
+    "minutes": 197,
+    "night": "2026-12-17",
+    "start": "2026-12-17T00:05-08:00",
+    "zones": [
+     {
+      "key": "lawn",
+      "litres": 2950,
+      "minutes": 118,
+      "mm": 9.8,
+      "name": "Lawn",
+      "says": "riega 3000 L (10 mm) (estimado)"
+     },
+     {
+      "key": "verge",
+      "litres": 1975,
+      "minutes": 79,
+      "mm": 9.9,
+      "name": "Verge",
+      "says": "riega 2000 L (10 mm) (estimado)"
+     }
+    ]
+   },
+   "now": {
+    "as_of": "2026-12-16T23:00-08:00",
+    "budget_cost": "$ 49",
+    "cost": "$ 49",
+    "extra": false,
+    "extra_cost": "$ 0",
+    "litres": 4925,
+    "minutes": 197,
+    "night": "2026-12-17",
+    "start": "2026-12-17T00:05-08:00",
+    "zones": [
+     {
+      "key": "lawn",
+      "litres": 2975,
+      "minutes": 119,
+      "mm": 9.9,
+      "name": "Lawn",
+      "says": "riega 3000 L (10 mm) (estimado)"
+     },
+     {
+      "key": "verge",
+      "litres": 1950,
+      "minutes": 78,
+      "mm": 9.8,
+      "name": "Verge",
+      "says": "riega 2000 L (10 mm) (estimado)"
+     }
+    ]
+   }
+  },
+  "problems": [],
+  "says": [],
+  "zone": null
+ },
+ "probes": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Opcional; vacío: el valor por defecto. Cuánto cuentan las sondas de suelo, en %: sequedad usada = confianza × las sondas + el resto × el balance propio. 0: solo observar (se leen y muestran, no se usan); 100: solo las sondas mientras sirvan. Una zona puede fijar la suya.",
+     "high": 100,
+     "key": "probes_trust",
+     "kind": "number",
+     "label": "Confianza en las sondas",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": 80.0
+    }
+   ],
+   "page": "probes",
+   "says": [],
+   "seen": "d872d8bc91e2b94c",
+   "title": "Sondas de suelo",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "refused": {
+  "asks": [],
+  "changed": false,
+  "confirm": null,
+  "problems": [
+   {
+    "detail": null,
+    "key": "tank_capacity_l",
+    "says": "obligatorio"
+   }
+  ],
+  "says": [],
+  "status": "refused",
+  "zone": null
+ },
+ "remove": {
+  "asks": [
+   "¿Quitar Verge? Se van su configuración y sus entidades, y lo que se sabe de su sequedad. Sus riegos pasados siguen en las cuentas."
+  ],
+  "changed": true,
+  "confirm": "b9d9f25f985e8fcd",
+  "problems": [],
+  "says": [],
+  "status": "ask",
+  "zone": "verge"
+ },
+ "site": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": 32.87336,
+     "help": "Opcional; vacío: la ubicación de Home Assistant. Grados, sur negativo. Para la evaporación.",
+     "high": 90,
+     "key": "site_latitude",
+     "kind": "number",
+     "label": "Latitud",
+     "low": -90,
+     "required": false,
+     "unit": "°",
+     "value": -30.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": -117.22743,
+     "help": "Opcional; vacío: la ubicación de Home Assistant. Grados, oeste negativo. Para la evaporación.",
+     "high": 180,
+     "key": "site_longitude",
+     "kind": "number",
+     "label": "Longitud",
+     "low": -180,
+     "required": false,
+     "unit": "°",
+     "value": -60.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": 0.0,
+     "help": "Opcional; vacío: la altura de Home Assistant. Metros sobre el nivel del mar, para la presión cuando no hay sensor de presión.",
+     "high": 9000,
+     "key": "site_elevation_m",
+     "kind": "number",
+     "label": "Altura",
+     "low": -500,
+     "required": false,
+     "unit": "m",
+     "value": 10
+    }
+   ],
+   "page": "site",
+   "says": [
+    "En uso: -30, -60, 10 m. Lo que queda vacío acá es la ubicación de Home Assistant, de donde sale siempre el amanecer."
+   ],
+   "seen": "64f72eb94010f942",
+   "title": "Lugar",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "tank": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": [
+      {
+       "label": "Por defecto (ilimitado)",
+       "value": null
+      },
+      {
+       "label": "Ilimitado",
+       "value": "unlimited"
+      },
+      {
+       "label": "Tanque",
+       "value": "tank"
+      }
+     ],
+     "default": "unlimited",
+     "help": "Opcional; vacío: el valor por defecto, ilimitado. Ilimitado: la red o cualquier suministro que no se agota; sin cuenta del tanque y sin esperar al tanque. Tanque: las zonas toman de un tanque del tamaño de abajo, contado por un sensor de nivel o un sensor de caudal de llenado (los dos son entradas) o el caudal de llenado fijo; al menos uno de los tres.",
+     "high": null,
+     "key": "supply_type",
+     "kind": "choice",
+     "label": "Suministro de agua",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "tank"
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; obligatorio con un tanque como suministro: su tamaño. No se usa con un suministro ilimitado.",
+     "high": 1000000,
+     "key": "tank_capacity_l",
+     "kind": "number",
+     "label": "Capacidad",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 2000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 0.0,
+     "help": "Opcional; vacío: el valor por defecto. Nunca se usa para regar.",
+     "high": 1000000,
+     "key": "tank_reserve_l",
+     "kind": "number",
+     "label": "Reserva",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 1000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": true,
+     "help": "Opcional; vacío: el valor por defecto. Encendido si la casa también toma del tanque.",
+     "high": null,
+     "key": "tank_house_on_tank",
+     "kind": "boolean",
+     "label": "Casa en el tanque",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": true
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": 0.0,
+     "help": "Opcional; vacío: el valor por defecto. El consumo de la casa que se supone, no medido, desde el tanque.",
+     "high": 1000,
+     "key": "tank_house_lph",
+     "kind": "number",
+     "label": "Consumo de la casa",
+     "low": 0,
+     "required": false,
+     "unit": "L/h",
+     "value": 20.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 12.0,
+     "help": "Opcional; vacío: el valor por defecto. Una entrada de agua desde este caudal es un llenado.",
+     "high": 1000,
+     "key": "tank_refill_lpm",
+     "kind": "number",
+     "label": "Llenado desde",
+     "low": 0,
+     "required": false,
+     "unit": "L/min",
+     "value": 12.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 5,
+     "help": "Opcional; vacío: el valor por defecto. Una entrada más corta no es un llenado.",
+     "high": 120,
+     "key": "tank_refill_min_minutes",
+     "kind": "integer",
+     "label": "Llenado dura",
+     "low": 1,
+     "required": false,
+     "unit": "min",
+     "value": 5
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Opcional; vacío: el valor por defecto. Lo máximo que puede usar una zona. Un medidor que dice más, en un riego o calculado a partir de un llenado del tanque, se toma como error. Con una estimación mayor que eso dividido por el margen de abajo, para un riego cuenta la estimación por el margen.",
+     "high": 1000,
+     "key": "tank_pump_max_lpm",
+     "kind": "number",
+     "label": "Máximo de una zona",
+     "low": 1,
+     "required": false,
+     "unit": "L/min",
+     "value": 80.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Opcional. Los litros usados antes de que abra el flotador. Vacío o 0: el tanque se empieza a llenar apenas se saca agua. Cuenta con el caudal de llenado fijo; sin caudal ni sensor, el tanque se da por lleno solo con el botón Tanque lleno. Con un sensor del tanque, la banda real ayuda a saber cuándo falló.",
+     "high": 1000000,
+     "key": "tank_float_band_l",
+     "kind": "number",
+     "label": "Banda del flotador",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 500.0
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: sin caudal de llenado fijo. Con un tanque: el caudal estimado con que se llena; con la banda del flotador, el llenado se calcula con él. Se usa sin un sensor de nivel ni de caudal de llenado configurado. Si el configurado falla, el tanque sigue con este caudal (modo de respaldo) y se te avisa; vacío, o con el tanque visto bajo por última vez, el riego queda entonces en espera en la reserva (visto bajo: hasta que presiones Tanque lleno).",
+     "high": 1000,
+     "key": "tank_fill_lpm",
+     "kind": "number",
+     "label": "Caudal de llenado",
+     "low": 0,
+     "required": false,
+     "unit": "L/min",
+     "value": 40.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguno",
+       "value": null
+      },
+      {
+       "label": "Antes del tanque (red)",
+       "value": "mains"
+      },
+      {
+       "label": "Después de la bomba del tanque",
+       "value": "pump"
+      }
+     ],
+     "default": null,
+     "help": "Opcional; solo hace falta con un tanque y un medidor de entrada (entradas). Antes del tanque (red) ve los llenados, no cada zona; después de su bomba, mide cada riego.",
+     "high": null,
+     "key": "supply_meter",
+     "kind": "choice",
+     "label": "Lugar del medidor de entrada",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 1.5,
+     "help": "Opcional; vacío: 1,5 veces. A un medidor que dice menos que el caudal estimado de la zona dividido por esto no se le cree: se calcula con ese mínimo, y un aviso lo dice. También es lo máximo que un medidor equivocado puede alargar un riego.",
+     "high": 3,
+     "key": "meter_factor",
+     "kind": "number",
+     "label": "Cuánto puede alejarse un medidor de la estimación",
+     "low": 1.1,
+     "required": false,
+     "unit": "",
+     "value": 1.5
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Solo con un tanque: un sensor del agua que tiene, en litros (u otro volumen) o en % del tamaño del tanque. Cada lectura fija la cuenta del tanque. Sin él, o callado 6 horas, o quieto mientras las zonas regaron 10 minutos y le tocaba informar (entonces no se confía en él hasta que informe otra cosa), cuenta el sensor de caudal de llenado. Sin ninguno, la cuenta queda en espera, y cuando el sensor falló cuenta el caudal de llenado fijo y se te avisa. Si presionas Tanque lleno y sigue leyendo mucho menos, se ignora hasta que guardes Tanque y medidores.",
+     "key": "entities.tank_level",
+     "kind": "entity",
+     "label": "Nivel del tanque",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Solo con un tanque: un sensor de caudal en lo que lo llena, en L/min (u otro caudal). Desde el caudal de llenado se está llenando y sus litros se suman; cuando un llenado se corta, con el sensor todavía disponible, el tanque está lleno. Sin él, cuenta el caudal de llenado fijo. No disponible o callado 6 horas, la cuenta queda en espera, y cuando el sensor falló cuenta el caudal de llenado fijo y se te avisa.",
+     "key": "entities.tank_fill",
+     "kind": "entity",
+     "label": "Caudal de llenado del tanque",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Un medidor de agua en la entrada de todas las zonas (la casa puede compartirlo), como total acumulado en L o m³ (u otro volumen). Mide los riegos de cada zona, que riegan de a una, y lo que usa la casa para el dinero. Con un tanque, indica en los ajustes de agua dónde está. Agrega también su caudal, si lo tiene.",
+     "key": "entities.supply_total",
+     "kind": "entity",
+     "label": "Medidor de entrada: total",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. El caudal del medidor de entrada ahora, en L/min (u otro caudal), sumado durante cada riego; solo, o junto al total. Con un tanque y el medidor antes de él, también cuenta los llenados, y dice que el tanque está lleno cuando se cortan. Sin medidor de entrada, o mientras no responde, los litros de una zona son su caudal aprendido o estimado × los minutos, y el mes de la casa es el esperado.",
+     "key": "entities.supply_flow",
+     "kind": "entity",
+     "label": "Medidor de entrada: caudal",
+     "multiple": false,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "tank",
+   "says": [],
+   "seen": "587f3a487f11aa7f",
+   "title": "Tanque y medidores",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "tariff": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. El cargo fijo de la factura cada mes, en la moneda de la factura.",
+     "high": 1000000000000.0,
+     "key": "tariff_fixed",
+     "kind": "number",
+     "label": "Cargo fijo",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 100.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio, puede quedar vacío (sin escalones fijos). Una fila por línea: hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos.",
+     "high": null,
+     "key": "tariff_flat",
+     "kind": "rows",
+     "label": "Escalones fijos",
+     "low": 0,
+     "required": true,
+     "unit": "m³",
+     "value": [
+      [
+       5.0,
+       50.0
+      ],
+      [
+       10.0,
+       100.0
+      ]
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. Una fila por línea, en orden: hasta cuántos m³, y el precio de cada m³ en ese bloque. El límite de la última fila es inf.",
+     "high": null,
+     "key": "tariff_blocks",
+     "kind": "rows",
+     "label": "Bloques de precio",
+     "low": 0,
+     "required": true,
+     "unit": "m³",
+     "value": [
+      [
+       15.0,
+       10.0
+      ],
+      [
+       20.0,
+       30.0
+      ],
+      [
+       25.0,
+       40.0
+      ],
+      [
+       30.0,
+       50.0
+      ],
+      [
+       50.0,
+       60.0
+      ],
+      [
+       "inf",
+       70.0
+      ]
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: cada m³ al precio de su bloque. Pasados estos m³ en el mes, cada m³ por encima cuesta el precio del bloque al que llegó el mes.",
+     "high": null,
+     "key": "tariff_whole_block_from",
+     "kind": "number",
+     "label": "Bloque entero desde",
+     "low": 0,
+     "required": false,
+     "unit": "m³",
+     "value": 15.0
+    }
+   ],
+   "page": "tariff",
+   "says": [],
+   "seen": "3ef9fb9a36576b94",
+   "title": "Tarifa",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "waits": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 12.0,
+     "help": "Opcional; vacío: el valor por defecto. Viento medio por encima del cual la noche espera.",
+     "high": 200,
+     "key": "waits_wind_mean_kmh",
+     "kind": "number",
+     "label": "Límite de viento",
+     "low": 0,
+     "required": false,
+     "unit": "km/h",
+     "value": 12.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 25.0,
+     "help": "Opcional; vacío: el valor por defecto. Ráfaga por encima de la cual la noche espera.",
+     "high": 200,
+     "key": "waits_gust_kmh",
+     "kind": "number",
+     "label": "Límite de ráfaga",
+     "low": 0,
+     "required": false,
+     "unit": "km/h",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1,
+     "help": "Opcional; vacío: el valor por defecto. Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
+     "high": 14,
+     "key": "waits_rest_nights",
+     "kind": "integer",
+     "label": "Noches de descanso",
+     "low": 0,
+     "required": false,
+     "unit": "nights",
+     "value": 1
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Opcional; vacío: el valor por defecto. Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
+     "high": 240,
+     "key": "waits_pause_hold_min",
+     "kind": "number",
+     "label": "Espera tras pausa",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 2.0,
+     "help": "Opcional; vacío: el valor por defecto. Lluvia pronosticada desde la cual una zona espera.",
+     "high": 100,
+     "key": "waits_forecast_skip_mm",
+     "kind": "number",
+     "label": "Lluvia por venir",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 2.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 2,
+     "help": "Opcional; vacío: el valor por defecto. Lo máximo de noches seguidas que una zona espera por lluvia pronosticada.",
+     "high": 10,
+     "key": "waits_forecast_max_holds",
+     "kind": "integer",
+     "label": "Esperas seguidas",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 2
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.2,
+     "help": "Opcional; vacío: el valor por defecto. Lluvia medida, por hora, con la que cuenta el indicador de lluvia; con menos, el indicador encendido se toma como el riego. Sin un pluviómetro que se pueda leer, el indicador cuenta solo.",
+     "high": 50,
+     "key": "waits_rain_min_mmh",
+     "kind": "number",
+     "label": "Lluvia que cuenta",
+     "low": 0,
+     "required": false,
+     "unit": "mm/h",
+     "value": 0.2
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3.0,
+     "help": "Opcional; vacío: el valor por defecto. Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
+     "high": 60,
+     "key": "waits_run_min",
+     "kind": "number",
+     "label": "Riego más corto",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 3.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 30.0,
+     "help": "Opcional; vacío: el valor por defecto. La pausa después de cada bloque de riego (0: ninguna).",
+     "high": 120,
+     "key": "waits_soak_min",
+     "kind": "number",
+     "label": "Remojo",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 0.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.0,
+     "help": "Opcional; vacío: el valor por defecto. La pausa es al menos esto por los minutos de riego del bloque (0: apagado).",
+     "high": 10,
+     "key": "waits_soak_factor",
+     "kind": "number",
+     "label": "Factor de remojo",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 0.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 15.0,
+     "help": "Opcional; vacío: 15 min, o el riego más corto si es mayor. Lo máximo de minutos de riego en un bloque, las zonas que riegan una tras otra antes de la espera larga (las pausas entre zonas no cuentan). Mantenelo por debajo del límite del controlador, si tiene uno.",
+     "high": 120.0,
+     "key": "waits_block_max_min",
+     "kind": "number",
+     "label": "Bloque más largo",
+     "low": 1,
+     "required": false,
+     "unit": "min",
+     "value": 14.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 30.0,
+     "help": "Opcional; vacío: 30 s. Dentro de un bloque, la espera entre que cierra una válvula y abre la siguiente. Muchas bombas siguen andando unos segundos después de cerrar una válvula: una pausa más corta mantiene la bomba andando en el cambio, una más larga la deja parar y arrancar de nuevo. Al menos la demora propia del controlador entre zonas, si tiene una.",
+     "high": 600.0,
+     "key": "waits_zone_gap_s",
+     "kind": "number",
+     "label": "Pausa entre zonas",
+     "low": 0,
+     "required": false,
+     "unit": "s",
+     "value": 30.0
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "light",
+      "switch",
+      "binary_sensor",
+      "input_boolean"
+     ],
+     "help": "Opcional. Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
+     "key": "entities.pause_while_on",
+     "kind": "entity",
+     "label": "Pausar mientras alguna esté prendida",
+     "multiple": true,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "light",
+      "switch",
+      "binary_sensor",
+      "input_boolean"
+     ],
+     "help": "Opcional. Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
+     "key": "entities.wait_while_on",
+     "kind": "entity",
+     "label": "Esperar mientras alguna esté prendida",
+     "multiple": true,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "waits",
+   "says": [],
+   "seen": "c882dce68abd036a",
+   "title": "Esperas",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "window": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": "00:05:00",
+     "help": "Opcional; vacío: el valor por defecto. Una hora; o dejala vacía y elegí el sol abajo.",
+     "high": null,
+     "key": "window_start_at",
+     "kind": "time",
+     "label": "Inicio: hora",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "00:05:00"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguno (una hora)",
+       "value": null
+      },
+      {
+       "label": "Amanecer",
+       "value": "sunrise"
+      },
+      {
+       "label": "Atardecer",
+       "value": "sunset"
+      }
+     ],
+     "default": null,
+     "help": "Opcional; vacío: el valor por defecto. Amanecer o atardecer, en lugar de una hora.",
+     "high": null,
+     "key": "window_start_sun",
+     "kind": "choice",
+     "label": "Inicio: o el sol",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 0.0,
+     "help": "Opcional; vacío: el valor por defecto. Minutos después de la hora o del sol; negativo: antes. −720 a 720.",
+     "high": 720,
+     "key": "window_start_offset_min",
+     "kind": "number",
+     "label": "Inicio: desfase",
+     "low": -720,
+     "required": false,
+     "unit": "min",
+     "value": 0.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: el valor por defecto. Un inicio más temprano que esto lo espera.",
+     "high": null,
+     "key": "window_start_earliest",
+     "kind": "time",
+     "label": "Inicio: no antes de",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: el valor por defecto. Una hora; o dejala vacía y elegí el sol abajo.",
+     "high": null,
+     "key": "window_end_at",
+     "kind": "time",
+     "label": "Fin: hora",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguno (una hora)",
+       "value": null
+      },
+      {
+       "label": "Amanecer",
+       "value": "sunrise"
+      },
+      {
+       "label": "Atardecer",
+       "value": "sunset"
+      }
+     ],
+     "default": "sunrise",
+     "help": "Opcional; vacío: el valor por defecto. Amanecer o atardecer, en lugar de una hora.",
+     "high": null,
+     "key": "window_end_sun",
+     "kind": "choice",
+     "label": "Fin: o el sol",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "sunrise"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": -15.0,
+     "help": "Opcional; vacío: el valor por defecto. Minutos después de la hora o del sol; negativo: antes. −720 a 720.",
+     "high": 720,
+     "key": "window_end_offset_min",
+     "kind": "number",
+     "label": "Fin: desfase",
+     "low": -720,
+     "required": false,
+     "unit": "min",
+     "value": -15.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": "07:00:00",
+     "help": "Opcional; vacío: el valor por defecto. Un fin más tarde que esto termina acá.",
+     "high": null,
+     "key": "window_end_latest",
+     "kind": "time",
+     "label": "Fin: no después de",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "07:00:00"
+    }
+   ],
+   "page": "window",
+   "says": [
+    "En el próximo año alcanza para regar todas las noches."
+   ],
+   "seen": "1db2465c0628bfbc",
+   "title": "Ventana",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "zone": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. El nombre de la zona: cómo se muestra en todas partes, y de qué se forman los ids de sus entidades al agregarla. Dos zonas no pueden compartirlo.",
+     "high": null,
+     "key": "name",
+     "kind": "text",
+     "label": "Nombre",
+     "low": null,
+     "required": true,
+     "unit": "",
+     "value": "Verge"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. El número de zona del controlador.",
+     "high": 64,
+     "key": "valve",
+     "kind": "integer",
+     "label": "Número de válvula",
+     "low": 1,
+     "required": true,
+     "unit": "",
+     "value": 2
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. La superficie regada: litros a partir de milímetros.",
+     "high": 100000,
+     "key": "area_m2",
+     "kind": "number",
+     "label": "Superficie",
+     "low": 0,
+     "required": true,
+     "unit": "m²",
+     "value": 200.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.7,
+     "help": "Opcional; vacío: el valor por defecto. Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
+     "high": 2,
+     "key": "kc",
+     "kind": "number",
+     "label": "Coeficiente de cultivo",
+     "low": 0.1,
+     "required": false,
+     "unit": "",
+     "value": 0.7
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 8.0,
+     "help": "Opcional; vacío: el valor por defecto. La zona necesita riego cuando su sequedad llega a esto.",
+     "high": 100,
+     "key": "due_mm",
+     "kind": "number",
+     "label": "Toca riego en",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 7.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 5.0,
+     "help": "Opcional; vacío: el valor por defecto. Un riego menor que esto no vale la pena.",
+     "high": 100,
+     "key": "dose_min_mm",
+     "kind": "number",
+     "label": "Dosis mínima",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 5.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Opcional; vacío: el valor por defecto. Lo máximo que da una noche.",
+     "high": 100,
+     "key": "dose_max_mm",
+     "kind": "number",
+     "label": "Dosis máxima",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 25.0,
+     "help": "Opcional; vacío: el valor por defecto. El balance nunca pasa de esta sequedad.",
+     "high": 300,
+     "key": "cap_mm",
+     "kind": "number",
+     "label": "Sequedad máxima contada",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3.0,
+     "help": "Opcional; vacío: el valor por defecto. Lo que pase de lleno por más que esto se escurre.",
+     "high": 50,
+     "key": "surplus_mm",
+     "kind": "number",
+     "label": "Exceso que queda",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 3.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: sin estimación, y la zona nunca se riega sola. El caudal de la zona. Obligatorio en una zona con medidor de agua, propio o de la entrada: la zona empieza con él hasta medir un riego de 5 minutos o más, y le pone límites a un medidor equivocado.",
+     "high": 1000,
+     "key": "estimate_lpm",
+     "kind": "number",
+     "label": "Caudal estimado",
+     "low": 0.01,
+     "required": false,
+     "unit": "L/min",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
+     "high": 100,
+     "key": "wet_mark",
+     "kind": "number",
+     "label": "Marca de húmedo",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
+     "high": 100,
+     "key": "soaked_pct",
+     "kind": "number",
+     "label": "Lectura de la sonda empapada",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
+     "high": 100,
+     "key": "dry_pct",
+     "kind": "number",
+     "label": "Lectura de la sonda al vencer",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Opcional; vacío: el valor por defecto, apagado. Solo para un sensor de balance hídrico (mm) elegido como sonda. Apagado: un valor positivo son esos mm de sequedad. Encendido: lo es un valor negativo, como en un balance que baja de 0 cuando al suelo le falta agua. Mal puesto, la zona riega cuando está húmeda, o nunca.",
+     "high": null,
+     "key": "balance_negative_dry",
+     "kind": "boolean",
+     "label": "Balance hídrico: negativo es seco",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1.0,
+     "help": "Opcional; vacío: el valor por defecto, 1. Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1 (ver el manual, Cómo se reparte una noche corta). Mayor que 0.",
+     "high": 100,
+     "key": "weight",
+     "kind": "number",
+     "label": "Peso",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 1.0
+    },
+    {
+     "above_low": true,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: sin máximo propio. Lo más que recibe esta zona en una noche de riego, en litros. El máximo absoluto de la noche (Presupuesto) se aplica siempre.",
+     "high": 10000000,
+     "key": "max_night_l",
+     "kind": "number",
+     "label": "Máximo por noche",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
+     "high": null,
+     "key": "watch_extreme",
+     "kind": "boolean",
+     "label": "Decide el extremo",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
+     "high": 14,
+     "key": "rest_nights",
+     "kind": "integer",
+     "label": "Noches de descanso",
+     "low": 0,
+     "required": false,
+     "unit": "nights",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
+     "high": 100,
+     "key": "trust",
+     "kind": "number",
+     "label": "Confianza en las sondas",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "switch"
+     ],
+     "help": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
+     "key": "entities.valve",
+     "kind": "entity",
+     "label": "Válvula",
+     "multiple": false,
+     "required": true,
+     "value": "switch.valve_2"
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+     "key": "entities.last_run_minutes",
+     "kind": "entity",
+     "label": "Último riego (minutos)",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Un medidor de agua solo de esta zona, como total acumulado en L o m³ (u otro volumen). Mejor uno que informe cada pocos segundos mientras la zona riega. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
+     "key": "entities.meter_total",
+     "kind": "entity",
+     "label": "Su medidor de agua: total",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. El caudal ahora del medidor de esta zona, en L/min (u otro caudal), sumado durante cada riego; solo, o junto al total. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
+     "key": "entities.meter_flow",
+     "kind": "entity",
+     "label": "Su medidor de agua: caudal",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "number"
+     ],
+     "help": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
+     "key": "entities.run_time",
+     "kind": "entity",
+     "label": "Tiempo de riego",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
+     "key": "entities.soil",
+     "kind": "entity",
+     "label": "Humedad del suelo",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm; no un total de lluvia), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas y, mientras cuentan, la falta de datos de lluvia no frena la zona. Sin ellas, o si ninguna sirve, solo el balance.",
+     "key": "entities.probes",
+     "kind": "entity",
+     "label": "Sondas de suelo",
+     "multiple": true,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "zones",
+   "says": [],
+   "seen": "b201abc81cd054f1",
+   "title": "Zonas",
+   "zone": "verge"
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "zones": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. El nombre de la zona: cómo se muestra en todas partes, y de qué se forman los ids de sus entidades al agregarla. Dos zonas no pueden compartirlo.",
+     "high": null,
+     "key": "name",
+     "kind": "text",
+     "label": "Nombre",
+     "low": null,
+     "required": true,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. El número de zona del controlador.",
+     "high": 64,
+     "key": "valve",
+     "kind": "integer",
+     "label": "Número de válvula",
+     "low": 1,
+     "required": true,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Obligatorio. La superficie regada: litros a partir de milímetros.",
+     "high": 100000,
+     "key": "area_m2",
+     "kind": "number",
+     "label": "Superficie",
+     "low": 0,
+     "required": true,
+     "unit": "m²",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.7,
+     "help": "Opcional; vacío: el valor por defecto. Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
+     "high": 2,
+     "key": "kc",
+     "kind": "number",
+     "label": "Coeficiente de cultivo",
+     "low": 0.1,
+     "required": false,
+     "unit": "",
+     "value": 0.7
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 8.0,
+     "help": "Opcional; vacío: el valor por defecto. La zona necesita riego cuando su sequedad llega a esto.",
+     "high": 100,
+     "key": "due_mm",
+     "kind": "number",
+     "label": "Toca riego en",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 8.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 5.0,
+     "help": "Opcional; vacío: el valor por defecto. Un riego menor que esto no vale la pena.",
+     "high": 100,
+     "key": "dose_min_mm",
+     "kind": "number",
+     "label": "Dosis mínima",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 5.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Opcional; vacío: el valor por defecto. Lo máximo que da una noche.",
+     "high": 100,
+     "key": "dose_max_mm",
+     "kind": "number",
+     "label": "Dosis máxima",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 25.0,
+     "help": "Opcional; vacío: el valor por defecto. El balance nunca pasa de esta sequedad.",
+     "high": 300,
+     "key": "cap_mm",
+     "kind": "number",
+     "label": "Sequedad máxima contada",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3.0,
+     "help": "Opcional; vacío: el valor por defecto. Lo que pase de lleno por más que esto se escurre.",
+     "high": 50,
+     "key": "surplus_mm",
+     "kind": "number",
+     "label": "Exceso que queda",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 3.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: sin estimación, y la zona nunca se riega sola. El caudal de la zona. Obligatorio en una zona con medidor de agua, propio o de la entrada: la zona empieza con él hasta medir un riego de 5 minutos o más, y le pone límites a un medidor equivocado.",
+     "high": 1000,
+     "key": "estimate_lpm",
+     "kind": "number",
+     "label": "Caudal estimado",
+     "low": 0.01,
+     "required": false,
+     "unit": "L/min",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: la sonda de suelo no frena la zona. Humedad del suelo desde la cual la zona sigue húmeda.",
+     "high": 100,
+     "key": "wet_mark",
+     "kind": "number",
+     "label": "Marca de húmedo",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: se aprende del primer empapado. La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer.",
+     "high": 100,
+     "key": "soaked_pct",
+     "kind": "number",
+     "label": "Lectura de la sonda empapada",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
+     "high": 100,
+     "key": "dry_pct",
+     "kind": "number",
+     "label": "Lectura de la sonda al vencer",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Opcional; vacío: el valor por defecto, apagado. Solo para un sensor de balance hídrico (mm) elegido como sonda. Apagado: un valor positivo son esos mm de sequedad. Encendido: lo es un valor negativo, como en un balance que baja de 0 cuando al suelo le falta agua. Mal puesto, la zona riega cuando está húmeda, o nunca.",
+     "high": null,
+     "key": "balance_negative_dry",
+     "kind": "boolean",
+     "label": "Balance hídrico: negativo es seco",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1.0,
+     "help": "Opcional; vacío: el valor por defecto, 1. Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1 (ver el manual, Cómo se reparte una noche corta). Mayor que 0.",
+     "high": 100,
+     "key": "weight",
+     "kind": "number",
+     "label": "Peso",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 1.0
+    },
+    {
+     "above_low": true,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: sin máximo propio. Lo más que recibe esta zona en una noche de riego, en litros. El máximo absoluto de la noche (Presupuesto) se aplica siempre.",
+     "high": 10000000,
+     "key": "max_night_l",
+     "kind": "number",
+     "label": "Máximo por noche",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
+     "high": null,
+     "key": "watch_extreme",
+     "kind": "boolean",
+     "label": "Decide el extremo",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
+     "high": 14,
+     "key": "rest_nights",
+     "kind": "integer",
+     "label": "Noches de descanso",
+     "low": 0,
+     "required": false,
+     "unit": "nights",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
+     "high": 100,
+     "key": "trust",
+     "kind": "number",
+     "label": "Confianza en las sondas",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "switch"
+     ],
+     "help": "Obligatoria. El interruptor de la válvula de esta zona, leído para saber cuándo riega la zona.",
+     "key": "entities.valve",
+     "kind": "entity",
+     "label": "Válvula",
+     "multiple": false,
+     "required": true,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. La duración del último riego de esta zona según el controlador, en minutos, para registrar un riego. Sin ella, se usa la cuenta propia de la integración.",
+     "key": "entities.last_run_minutes",
+     "kind": "entity",
+     "label": "Último riego (minutos)",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Un medidor de agua solo de esta zona, como total acumulado en L o m³ (u otro volumen). Mejor uno que informe cada pocos segundos mientras la zona riega. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
+     "key": "entities.meter_total",
+     "kind": "entity",
+     "label": "Su medidor de agua: total",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. El caudal ahora del medidor de esta zona, en L/min (u otro caudal), sumado durante cada riego; solo, o junto al total. Sin él, el medidor de entrada mide esta zona; sin ninguno, cuenta su caudal estimado.",
+     "key": "entities.meter_flow",
+     "kind": "entity",
+     "label": "Su medidor de agua: caudal",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "number"
+     ],
+     "help": "Opcional, para el modo Real. El tiempo de riego del controlador para esta zona, en minutos: se pone en los minutos de cada pasada (redondeados hacia arriba) antes de encender su válvula, así el propio temporizador del controlador la cierra. Sin él, la válvula se apaga al final de la pasada.",
+     "key": "entities.run_time",
+     "kind": "entity",
+     "label": "Tiempo de riego",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
+     "key": "entities.soil",
+     "kind": "entity",
+     "label": "Humedad del suelo",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Opcional. Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm; no un total de lluvia), una o más: su sequedad se mezcla con el balance propio según la confianza en las sondas y, mientras cuentan, la falta de datos de lluvia no frena la zona. Sin ellas, o si ninguna sirve, solo el balance.",
+     "key": "entities.probes",
+     "kind": "entity",
+     "label": "Sondas de suelo",
+     "multiple": true,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "zones",
+   "says": [],
+   "seen": "2c2f615cb1254513",
+   "title": "Zonas",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "page": "window",
+    "title": "Ventana"
+   },
+   {
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ }
+}

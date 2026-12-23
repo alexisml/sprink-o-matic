@@ -1,13 +1,13 @@
 # The panel
 
-Sprink-O-Matic adds its own page to Home Assistant's sidebar: **Irrigation** ("Riego" in Spanish), with a sprinkler icon. It shows what is happening tonight and lets you do the few everyday things, in Home Assistant's own look, light or dark, on a phone or a computer. It is the simple view, and for administrators the debug view, of [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views); the settings view comes later.
+Sprink-O-Matic adds its own page to Home Assistant's sidebar: **Irrigation** ("Riego" in Spanish), with a sprinkler icon. It shows what is happening tonight and lets you do the few everyday things, in Home Assistant's own look, light or dark, on a phone or a computer. It is the simple view of [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views), and for administrators the settings and the debug view.
 
 Everything it says comes from the integration, in your user's language (English or Spanish): the same sentences as the sensors and the logbook.
 
 ## The first page
 
 - **The alert,** when there is one, in words, at the top. It is the same one alert as the alert sensor, the first by priority: a valve left open, a night stopped, a run the controller closed early, the absolute maximum reached, and the rest.
-- **Warnings:** the warnings not dismissed (the absolute maximum's, a long dry spell, the money gone, the settings' coverage, a zone left drier on short nights, a meter's warnings), the same as Home Assistant's repairs. An administrator can **Dismiss** each: for good, but the settings' coverage can come back, and so does the tank's sensor at its next failure ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)); see [Repairs](messages.md#repairs).
+- **Warnings:** the warnings not dismissed (the absolute maximum's, a long dry spell, the money gone, the settings' coverage, a zone left drier on short nights, a meter's warnings), the same as Home Assistant's repairs. An administrator can **Dismiss** each: for good, but the settings' coverage can come back, and so does the tank's sensor at its next failure ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)); see [Repairs](messages.md#repairs). One about the tank's sensors has a **Tank settings** button too, to that page (not in 2026.12.4 yet).
 - **Tonight:** the window, what the night is doing now (watering, waiting and why, done), and what each zone will do, with the cost. **Cut** ends a night under way. Under it, tonight's limit in litres with its minutes beside it (or why there is none), what the night may use and what set that (tonight's limit, the money left, or the absolute maximum), and the absolute maximum per night. If the night reached the absolute maximum, or the plan is held there, that is said in red: check the settings (not in Off).
 - **The zones:** each zone's dryness against its due mark, as a bar with the figures beside it; its weight; whether it is paused, skipped or watering; when it last watered; its flow, measured or estimated; its soil probes, if it has any. **Skip tonight** and **Pause** are here. Below the zones, the last short night: tap it to see how it was shared by weight, each zone's litres and how dry it was left (see [Short nights](short-nights.md)).
 - **Force…** opens force irrigate.
@@ -26,8 +26,10 @@ The mode is the button at the top right. Only an administrator may change it; ot
 | Force irrigate, and one choice | `/sprink-o-matic/force`, `/sprink-o-matic/force/force_now` (or `force_tonight`, `force_full_now`, `force_full_tonight`) |
 | Last night, This month, Tank | `/sprink-o-matic/last_night`, `/sprink-o-matic/money`, `/sprink-o-matic/tank` |
 | Dismissed warnings, Debug (administrators) | `/sprink-o-matic/dismissed`, `/sprink-o-matic/debug` |
+| Settings, and one page of them (administrators) | `/sprink-o-matic/settings`, `/sprink-o-matic/settings/tank`; `?show=` and a setting's key scrolls to it and marks it: `/sprink-o-matic/settings/tank?show=entities.tank_level` |
+| A zone's settings, and a new zone's (administrators) | `/sprink-o-matic/settings/zones/lawn`, by its key; `/sprink-o-matic/settings/zones/new-zone` |
 
-**Back** (the browser's, or your phone's back gesture) does what the arrow at the top does: from a page to the first page, from a force choice to the force page. With a question or a list of choices open, Back closes that first, without answering. Up to 2026.12.4, Back left the panel from any of its pages.
+**Back** (the browser's, or your phone's back gesture) does what the arrow at the top does: from a page to the first page, from a force choice to the force page, from a page of settings to their list, from a zone's to the zones. With a question or a list of choices open, Back closes that first, without answering. Up to 2026.12.4, Back left the panel from any of its pages.
 
 ## What asks first
 
@@ -43,6 +45,19 @@ A forced watering set for tonight shows on the first page, and on the force page
 
 Every user of your Home Assistant may open the panel. A read-only user sees everything, with each button greyed and the reason beside it. Changing the mode needs an administrator; everything else is for every user who isn't read-only ([D-47](../DESIGN.md#d-47-who-may-act-the-top-up-and-the-mode-for-administrators-the-rest-for-everyone), [D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)).
 
+## The settings
+
+**Not in 2026.12.4 yet.** For administrators, the first page has one more line: **Settings**, with a page for each part: site, tariff, zones, budget, tank and meters, waits, window, soil probes, and weather and controller (the entities that belong to no other part, and the safety message). Configure keeps them all too. Both change the same settings, by the same rules ([Setup](setup.md)); editing them all at once as YAML is only in Configure.
+
+- **Each setting** has a **?** with its help, what a number may be and its default. A number takes a point or a comma for its decimals. What isn't a number, or could be read as two (1,500 in English: 1.5 or 1500), is refused, never guessed. An entity is chosen in Home Assistant's own picker, among the kinds that fit, with what it says now under it; if a version of Home Assistant has no such picker, in a plain list. If the picker shows but doesn't work, use Configure. An emptied setting goes back to its default.
+- **Zones** lists them, in the order that breaks ties, and **Add a zone**. A zone's page has its settings and its entities, **Move up** and **Remove**, which asks first: its settings and entities go, and what is known of its dryness; its past runs stay in the books. A zone that tonight still waters, or owes water to, can't be removed until the night ends; nor can one whose valve we opened hasn't closed yet, and until then its valve can't be changed either. Two zones can't have the same valve, so to trade valves between two, use Configure, which looks at the whole when you save.
+- **The tariff's rows:** a new row goes before the last one, whose limit is *inf*, no limit: leave it empty.
+- **Advanced:** most pages have settings few people need. They show with the **Advanced** switch on; each browser remembers it. With it off, the page says how many of them were changed from their defaults, and one still shows when something is wrong with it.
+- **What you type** is checked once you stop, with the reason under the setting. It is kept, not saved, until you save it, press **Discard** or reload the browser's page: going back, or to another page of Home Assistant, doesn't lose it. The page, its line in the list and **Settings** on the first page are marked "not saved".
+- **See tonight's plan** shows the next night as it is and with your changes, before saving. With an entity changed that a plan reads, it says that the plan shows after saving: a sensor just chosen has nothing counted yet.
+- **Save** applies the page at once: the integration reloads, and the page stays. It asks first, in one question, when it is watering now or tonight isn't over (the rest of the night takes the new values, or stops after this pass when the new window isn't open now; a new zone waits for the next night: [Setup](setup.md#changing-anything-later)), when a force is set for later (saving cancels it, [Force irrigate](force.md)), and when the window or the tank would fall short of what the zones need.
+- **Changed elsewhere meanwhile,** in Configure or another browser: the page shows the new values, keeps what you typed, and saves only when you press Save again.
+
 ## The debug view
 
 For administrators, the first page has one more line: **Debug**, why it decided what it decided. Its tabs:
@@ -57,6 +72,6 @@ The traces are the integration's working notes, in English in every language. It
 
 ## When it can't show anything
 
-- **"Sprink-O-Matic isn't loaded":** the integration is reloading, failed, or was removed. The page comes back by itself.
+- **"Sprink-O-Matic isn't loaded":** the integration is reloading. The page comes back by itself. (Up to 2026.12.4, a reload took the page away for a moment, and with it what was open on it.)
 - **"This page is older than the integration":** after an update, reload the page (in the companion app, pull down or restart it).
-- **No Irrigation entry in the sidebar:** an install copied from the repository with git has no built page; install a release through HACS. The sensors and entities work the same without it.
+- **No Irrigation entry in the sidebar:** the integration couldn't start (Settings, Devices & services says why), or it was copied from the repository with git, which has no built page: install a release through HACS. Without the page the sensors and entities work the same.

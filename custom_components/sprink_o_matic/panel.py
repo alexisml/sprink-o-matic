@@ -62,6 +62,7 @@ def _whole(low: int, high: int):
 TITLE = {"es": "Riego"}                              # the sidebar's title by language; English otherwise
 _REGISTERED = f"{DOMAIN}_panel_commands"
 _SERVED = f"{DOMAIN}_panel_static"
+_SHOWN = f"{DOMAIN}_panel_shown"                    # the title and the address it is in the sidebar with
 
 
 def built_mtime() -> int | None:
@@ -72,7 +73,9 @@ def built_mtime() -> int | None:
 
 
 async def async_register(hass: HomeAssistant, version: str) -> None:
-    """The commands (once), and the page in the sidebar for every user when the built file is there."""
+    """The commands (once), and the page in the sidebar for every user when the built file is there. As it is
+    already, it is left alone: Home Assistant throws an open page away when the panels change, and with it what was
+    typed there, so a reload (each save of the settings) must not change them."""
     from . import panel_settings  # it is built on this module
 
     if not hass.data.get(_REGISTERED):
@@ -86,14 +89,20 @@ async def async_register(hass: HomeAssistant, version: str) -> None:
         hass.data[_SERVED] = True
         await hass.http.async_register_static_paths([StaticPathConfig(STATIC, str(FILES), cache_headers=True)])
     title = TITLE.get(hass.config.language.split("-")[0], "Irrigation")
+    shown = (title, f"{STATIC}/{BUILT}?v={version}-{mtime}")
+    if hass.data.get(_SHOWN) == shown:
+        return
+    async_unregister(hass)
     await panel_custom.async_register_panel(
         hass, frontend_url_path=URL_PATH, webcomponent_name=ELEMENT, sidebar_title=title,
-        sidebar_icon="mdi:sprinkler-variant", module_url=f"{STATIC}/{BUILT}?v={version}-{mtime}",
-        require_admin=False, config={})
+        sidebar_icon="mdi:sprinkler-variant", module_url=shown[1], require_admin=False, config={})
+    hass.data[_SHOWN] = shown
 
 
 @callback
 def async_unregister(hass: HomeAssistant) -> None:
+    """Out of the sidebar: the entry was removed or disabled, or its setup failed."""
+    hass.data.pop(_SHOWN, None)
     frontend.async_remove_panel(hass, URL_PATH, warn_if_unknown=False)
 
 

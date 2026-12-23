@@ -1,0 +1,3076 @@
+{
+ "ask": {
+  "asks": [
+   "Force full, 4 mm is set for the night of 2026-12-17. Saving cancels it.",
+   "On an average day of the hottest month the zones need 1575 L: the window is 100% of the time that takes; the tank can give 44% of it."
+  ],
+  "changed": true,
+  "confirm": "20d1511292f0038b",
+  "problems": [],
+  "says": [],
+  "status": "ask",
+  "zone": null
+ },
+ "budget": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. The most a summer month may cost, in the bill's currency.",
+     "high": null,
+     "key": "budget_summer",
+     "kind": "number",
+     "label": "Summer month",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 3000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. The most a winter month may cost.",
+     "high": null,
+     "key": "budget_winter",
+     "kind": "number",
+     "label": "Winter month",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 1500.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. The most 12 months may cost.",
+     "high": null,
+     "key": "budget_year",
+     "kind": "number",
+     "label": "Year",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 15000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. 12 numbers, January to December: each month's usual daily evaporation. It fills missing hours.",
+     "high": 20,
+     "key": "budget_et0_normal",
+     "kind": "monthly",
+     "label": "Normal evaporation",
+     "low": 0,
+     "required": true,
+     "unit": "mm/day",
+     "value": [
+      4.5,
+      3.8,
+      2.8,
+      1.8,
+      1.1,
+      0.8,
+      0.9,
+      1.2,
+      1.9,
+      2.6,
+      3.4,
+      4.2
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the relaxed care counts no rain to come. 12 numbers, January to December: each month's usual rain.",
+     "high": 1000,
+     "key": "budget_rain_normal",
+     "kind": "monthly",
+     "label": "Normal rain",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.15,
+     "help": "Optional; empty: the default. Each ceiling is planned to (1 − margin) of its value.",
+     "high": 0.9,
+     "key": "budget_margin",
+     "kind": "number",
+     "label": "Margin",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 0.15
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": [
+      1,
+      2,
+      3,
+      11,
+      12
+     ],
+     "help": "Optional; empty: the default. The months that use the summer ceiling.",
+     "high": null,
+     "key": "budget_summer_months",
+     "kind": "months",
+     "label": "Summer months",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": [
+      1,
+      2,
+      3,
+      11,
+      12
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1,
+     "help": "Optional; empty: the default. The first day of the billing month (1 to 28).",
+     "high": 28,
+     "key": "budget_reading_day",
+     "kind": "integer",
+     "label": "Reading day",
+     "low": 1,
+     "required": false,
+     "unit": "",
+     "value": 1
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 18.0,
+     "help": "Optional; empty: the default. Backing off for money never leaves a zone drier than this.",
+     "high": 300,
+     "key": "budget_floor_mm",
+     "kind": "number",
+     "label": "Floor",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 18.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Optional; empty: the default. The house's own use in a month, when no bill or meter says.",
+     "high": 1000,
+     "key": "budget_expected_house_m3",
+     "kind": "number",
+     "label": "House's month",
+     "low": 0,
+     "required": false,
+     "unit": "m³",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Default (expected)",
+       "value": null
+      },
+      {
+       "label": "Expected waterings",
+       "value": "expected"
+      },
+      {
+       "label": "Calendar nights",
+       "value": "calendar"
+      },
+      {
+       "label": "Pacing",
+       "value": "pacing"
+      }
+     ],
+     "default": "expected",
+     "help": "Optional; empty: the default, expected. Expected: a nightly limit, the month's money over the waterings the weather will ask for. Calendar: a nightly limit, the money over the nights left. Pacing: no nightly limit; the waterings wait longer when the money is short. Never two at once.",
+     "high": null,
+     "key": "budget_spread",
+     "kind": "choice",
+     "label": "Making the money last",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "expected"
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": true,
+     "help": "Optional; empty: the default, on. On: when the month's money no longer pays a proper watering and a zone is due, an event says so (at most twice a month); the messages blueprint sends it.",
+     "high": null,
+     "key": "budget_notify_gone",
+     "kind": "boolean",
+     "label": "Say when the money is gone",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": true
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Optional; empty: the default, 80 %. The good budget sensor says what a month would cost that gives the zones this part of the water they need.",
+     "high": 100,
+     "key": "budget_good_pct",
+     "kind": "number",
+     "label": "The good budget, % of the need",
+     "low": 1,
+     "required": false,
+     "unit": "%",
+     "value": 80.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Default (Wednesday)",
+       "value": null
+      },
+      {
+       "label": "Monday",
+       "value": "mon"
+      },
+      {
+       "label": "Tuesday",
+       "value": "tue"
+      },
+      {
+       "label": "Wednesday",
+       "value": "wed"
+      },
+      {
+       "label": "Thursday",
+       "value": "thu"
+      },
+      {
+       "label": "Friday",
+       "value": "fri"
+      },
+      {
+       "label": "Saturday",
+       "value": "sat"
+      },
+      {
+       "label": "Sunday",
+       "value": "sun"
+      }
+     ],
+     "default": "wed",
+     "help": "Optional; default Wednesday. Once a week, when a warning is not dismissed, one notification to the notify action (set with the inputs) points to the panel.",
+     "high": null,
+     "key": "notices_weekly_day",
+     "kind": "choice",
+     "label": "Weekly reminder: day",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "wed"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": "09:00:00",
+     "help": "Optional; default 09:00, local time.",
+     "high": null,
+     "key": "notices_weekly_at",
+     "kind": "time",
+     "label": "Weekly reminder: time",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "09:00:00"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Default (at the month's end)",
+       "value": null
+      },
+      {
+       "label": "Off",
+       "value": "off"
+      },
+      {
+       "label": "At the month's end",
+       "value": "month_end"
+      },
+      {
+       "label": "Mid-month and at the month's end",
+       "value": "mid_and_month_end"
+      }
+     ],
+     "default": "month_end",
+     "help": "Optional; default at the month's end. The waterings, the money, how much of the need was covered and anything unusual, as the event \"summary\" at 09:00: the blueprint sends it. At the month's end, on the next billing month's first day; mid-month, on its middle day.",
+     "high": null,
+     "key": "notices_summary",
+     "kind": "choice",
+     "label": "Summary of what happened",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "month_end"
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: filled in once, and then kept, with every zone's maximum dose × its area, summed, × 1.2. The most one watering night may give, in litres, whatever the rules say: a guard against a wrong setting or a bug. It limits our water only: what someone else waters doesn't count towards it, nor towards the budget. A warning (Repairs) says when it makes no sense; an error when a night reaches it.",
+     "high": 10000000,
+     "key": "night_max_l",
+     "kind": "number",
+     "label": "Absolute maximum per night",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 6000.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 1.2,
+     "help": "Optional; empty: the default, 1.2. A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
+     "high": 3,
+     "key": "night_catch_up_factor",
+     "kind": "number",
+     "label": "Catch-up factor",
+     "low": 1,
+     "required": false,
+     "unit": "",
+     "value": 1.2
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 20.0,
+     "help": "Optional; empty: the default, 20 minutes. The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
+     "high": 600,
+     "key": "night_catch_up_max_min",
+     "kind": "number",
+     "label": "Catch-up minutes",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 20.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Optional; empty: the default, 80%. A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
+     "high": 100,
+     "key": "night_join_pct",
+     "kind": "number",
+     "label": "Join from",
+     "low": 1,
+     "required": false,
+     "unit": "%",
+     "value": 80.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 15.0,
+     "help": "Optional; empty: the default. Dryness at which it is extreme.",
+     "high": 300,
+     "key": "extreme_mm",
+     "kind": "number",
+     "label": "Extreme at",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 15.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 5,
+     "help": "Optional; empty: the default. Days at or past it before it is extreme.",
+     "high": 60,
+     "key": "extreme_days_in",
+     "kind": "integer",
+     "label": "Days to begin",
+     "low": 1,
+     "required": false,
+     "unit": "d",
+     "value": 5
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3,
+     "help": "Optional; empty: the default. Days under it before it no longer is.",
+     "high": 60,
+     "key": "extreme_days_out",
+     "kind": "integer",
+     "label": "Days to end",
+     "low": 1,
+     "required": false,
+     "unit": "d",
+     "value": 3
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. A sensor whose state is the coming day's reference evaporation in mm (an attribute forecast may list the days after it). With Making the money last on expected, it counts the evaporation ahead. Without it, the weather forecast's daily highs and lows (scaled to your station), else the month's normals.",
+     "key": "entities.et0_forecast",
+     "kind": "entity",
+     "label": "ET0 forecast",
+     "multiple": false,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "budget",
+   "says": [],
+   "seen": "c704d20675f62d0a",
+   "title": "Budget",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "inputs": {
+  "page": {
+   "fields": [
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Required. Air temperature, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
+     "key": "entities.temperature",
+     "kind": "entity",
+     "label": "Temperature",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.t"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Required. Relative humidity, read hourly for the evaporation. A missing hour uses the month's normal evaporation.",
+     "key": "entities.humidity",
+     "kind": "entity",
+     "label": "Humidity",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.rh"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Required. Mean wind speed, read hourly for the evaporation and every minute during the night. Unavailable, or silent for 15 minutes, it counts as windy and the night waits.",
+     "key": "entities.wind",
+     "kind": "entity",
+     "label": "Wind speed",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.wind"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Required. Wind gust, read every minute during the night. Unavailable, or silent for 15 minutes, it counts as windy and the night waits.",
+     "key": "entities.gust",
+     "kind": "entity",
+     "label": "Wind gust",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.gust"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Required. Solar radiation, read hourly from its statistics for the evaporation. A missing hour uses the month's normal evaporation.",
+     "key": "entities.solar",
+     "kind": "entity",
+     "label": "Solar radiation",
+     "multiple": false,
+     "required": true,
+     "value": "sensor.solar"
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Air pressure, read hourly. Without it, the pressure is worked out from the site's elevation in the settings.",
+     "key": "entities.pressure",
+     "kind": "entity",
+     "label": "Pressure",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "sensor"
+     ],
+     "help": "A rain sensor or the weather entity below is required; a rain sensor is better. The day's rain total, read hourly. Without a rain sensor, the weather entity's forecast gives each hour's rain. If your gauge is in a sprinkler's spray, set a raining flag or move it: measured rain alone makes the night wait.",
+     "key": "entities.rain_daily",
+     "kind": "entity",
+     "label": "Rain today (daily total)",
+     "multiple": false,
+     "required": false,
+     "value": "sensor.rain_today"
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Rain rate, read hourly when there is no daily total. Without either rain sensor, the weather entity's forecast gives each hour's rain. If your gauge is in a sprinkler's spray, set a raining flag or move it: measured rain alone makes the night wait.",
+     "key": "entities.rain_rate",
+     "kind": "entity",
+     "label": "Rain rate",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Optional. On while it rains: the night waits before the next run, when rain is also measured. Without it, rain measured at the minimum (rain rate or daily total) makes the night wait by itself; with neither, there is no rain wait. The rain totals and the forecast still count.",
+     "key": "entities.raining",
+     "kind": "entity",
+     "label": "Raining now",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "weather"
+     ],
+     "help": "Required when there is no rain sensor. A weather entity: rain in its hourly forecast holds a zone. Without a rain sensor, its forecast for each hour also counts as that hour's rain: an estimate for the area, not a measurement in the garden. Without it, or when the forecast can't be read, nothing is held for rain ahead.",
+     "key": "entities.forecast",
+     "kind": "entity",
+     "label": "Weather forecast",
+     "multiple": false,
+     "required": false,
+     "value": "weather.home"
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Optional. On while the controller can be reached. Off, unknown or unavailable: the night waits and resumes when it is back, up to 15 minutes, once a night; then the night stops with an alert. Without it, the controller counts as online.",
+     "key": "entities.device_online",
+     "kind": "entity",
+     "label": "Controller online",
+     "multiple": false,
+     "required": false,
+     "value": "binary_sensor.online"
+    },
+    {
+     "advanced": true,
+     "changed": true,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Optional. On when a valve didn't close: the night stops, with an alert. Unknown or unavailable: the night waits as for a controller that can't be reached. Without it, no valve counts as stuck.",
+     "key": "entities.valve_stuck",
+     "kind": "entity",
+     "label": "A valve didn't close",
+     "multiple": false,
+     "required": false,
+     "value": "binary_sensor.stuck"
+    },
+    {
+     "advanced": true,
+     "changed": true,
+     "domains": [
+      "binary_sensor"
+     ],
+     "help": "Optional. On when one of the controller's daily limits is reached: the night stops, with an alert. Any unknown or unavailable: the night waits as for a controller that can't be reached. Without them, no limit counts as reached.",
+     "key": "entities.daily_cap",
+     "kind": "entity",
+     "label": "Daily limits reached",
+     "multiple": true,
+     "required": false,
+     "value": [
+      "binary_sensor.cap"
+     ]
+    },
+    {
+     "advanced": true,
+     "changed": true,
+     "domains": [
+      "number"
+     ],
+     "help": "Optional, information only: the controller's own limit for one run, in minutes. Each pass is at most the run maximum (waits.block_max_min in the settings). Set the controller's limit at least 1 minute above it; if it isn't, an alert warns you that the controller may cut a pass short.",
+     "key": "entities.device_limit",
+     "kind": "entity",
+     "label": "Controller's run limit (minutes)",
+     "multiple": false,
+     "required": false,
+     "value": "number.limit"
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "help": "Optional. A notify action (for example notify.notify) that gets a plain-text safety message in Live: back in Live after a restart, a night stopped for anything but a normal end, an alert turning on. Empty: nothing is sent. Everything else is announced as events (sprink_o_matic_event), which the shipped blueprint turns into messages.",
+     "key": "entities.notify_action",
+     "kind": "action",
+     "label": "Safety message: notify action",
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "help": "Optional. Data added to the safety message's call, for example a title or the target your notify action needs.",
+     "key": "entities.notify_data",
+     "kind": "data",
+     "label": "Safety message: data",
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "inputs",
+   "says": [],
+   "seen": "03d69e81d045977a",
+   "title": "Weather and controller",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "list": {
+  "page": null,
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "no_plan": {
+  "asks": [],
+  "changed": true,
+  "confirm": null,
+  "note": "The plan can't be worked out with an entity just changed: it shows after saving.",
+  "plans": null,
+  "problems": [],
+  "says": [],
+  "zone": null
+ },
+ "preview": {
+  "asks": [],
+  "changed": true,
+  "confirm": null,
+  "note": null,
+  "plans": {
+   "changed": {
+    "as_of": "2026-12-16T23:00-08:00",
+    "budget_cost": "$ 49",
+    "cost": "$ 49",
+    "extra": false,
+    "extra_cost": "$ 0",
+    "litres": 4925,
+    "minutes": 197,
+    "night": "2026-12-17",
+    "start": "2026-12-17T00:05-08:00",
+    "zones": [
+     {
+      "key": "lawn",
+      "litres": 2950,
+      "minutes": 118,
+      "mm": 9.8,
+      "name": "Lawn",
+      "says": "water 3000 L (10 mm) (estimated)"
+     },
+     {
+      "key": "verge",
+      "litres": 1975,
+      "minutes": 79,
+      "mm": 9.9,
+      "name": "Verge",
+      "says": "water 2000 L (10 mm) (estimated)"
+     }
+    ]
+   },
+   "now": {
+    "as_of": "2026-12-16T23:00-08:00",
+    "budget_cost": "$ 49",
+    "cost": "$ 49",
+    "extra": false,
+    "extra_cost": "$ 0",
+    "litres": 4925,
+    "minutes": 197,
+    "night": "2026-12-17",
+    "start": "2026-12-17T00:05-08:00",
+    "zones": [
+     {
+      "key": "lawn",
+      "litres": 2975,
+      "minutes": 119,
+      "mm": 9.9,
+      "name": "Lawn",
+      "says": "water 3000 L (10 mm) (estimated)"
+     },
+     {
+      "key": "verge",
+      "litres": 1950,
+      "minutes": 78,
+      "mm": 9.8,
+      "name": "Verge",
+      "says": "water 2000 L (10 mm) (estimated)"
+     }
+    ]
+   }
+  },
+  "problems": [],
+  "says": [],
+  "zone": null
+ },
+ "probes": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Optional; empty: the default. How much the soil probes count, in %: dryness used = trust × the probes + the rest × the own balance. 0: observe only (read and shown, not used); 100: the probes alone while usable. A zone may set its own.",
+     "high": 100,
+     "key": "probes_trust",
+     "kind": "number",
+     "label": "Probe trust",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": 80.0
+    }
+   ],
+   "page": "probes",
+   "says": [],
+   "seen": "d872d8bc91e2b94c",
+   "title": "Soil probes",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "refused": {
+  "asks": [],
+  "changed": false,
+  "confirm": null,
+  "problems": [
+   {
+    "detail": null,
+    "key": "tank_capacity_l",
+    "says": "required"
+   }
+  ],
+  "says": [],
+  "status": "refused",
+  "zone": null
+ },
+ "remove": {
+  "asks": [
+   "Remove Verge? Its settings and entities go, and what is known of its dryness. Its past runs stay in the books."
+  ],
+  "changed": true,
+  "confirm": "b9d9f25f985e8fcd",
+  "problems": [],
+  "says": [],
+  "status": "ask",
+  "zone": "verge"
+ },
+ "site": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": 32.87336,
+     "help": "Optional; empty: Home Assistant's own location. Degrees, south negative. For the evaporation.",
+     "high": 90,
+     "key": "site_latitude",
+     "kind": "number",
+     "label": "Latitude",
+     "low": -90,
+     "required": false,
+     "unit": "°",
+     "value": -30.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": -117.22743,
+     "help": "Optional; empty: Home Assistant's own location. Degrees, west negative. For the evaporation.",
+     "high": 180,
+     "key": "site_longitude",
+     "kind": "number",
+     "label": "Longitude",
+     "low": -180,
+     "required": false,
+     "unit": "°",
+     "value": -60.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": 0.0,
+     "help": "Optional; empty: Home Assistant's elevation. Metres above sea level, for the air pressure when there is no pressure sensor.",
+     "high": 9000,
+     "key": "site_elevation_m",
+     "kind": "number",
+     "label": "Elevation",
+     "low": -500,
+     "required": false,
+     "unit": "m",
+     "value": 10
+    }
+   ],
+   "page": "site",
+   "says": [
+    "In use: -30, -60, 10 m. What is left empty here is Home Assistant's own location, where sunrise always comes from."
+   ],
+   "seen": "64f72eb94010f942",
+   "title": "Site",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "tank": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": [
+      {
+       "label": "Default (unlimited)",
+       "value": null
+      },
+      {
+       "label": "Unlimited",
+       "value": "unlimited"
+      },
+      {
+       "label": "Tank",
+       "value": "tank"
+      }
+     ],
+     "default": "unlimited",
+     "help": "Optional; empty: the default, unlimited. Unlimited: mains or any supply that never runs out; no tank count and no wait for the tank. Tank: the zones draw from a tank of the size below, counted by a level sensor or a fill flow sensor (both are inputs) or the fixed fill rate; at least one of the three.",
+     "high": null,
+     "key": "supply_type",
+     "kind": "choice",
+     "label": "Water supply",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "tank"
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Optional; required with a tank as the water supply: its size. Not used with an unlimited supply.",
+     "high": 1000000,
+     "key": "tank_capacity_l",
+     "kind": "number",
+     "label": "Capacity",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 2000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 0.0,
+     "help": "Optional; empty: the default. Never used for watering.",
+     "high": 1000000,
+     "key": "tank_reserve_l",
+     "kind": "number",
+     "label": "Reserve",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 1000.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": true,
+     "help": "Optional; empty: the default. On when the house draws from the tank too.",
+     "high": null,
+     "key": "tank_house_on_tank",
+     "kind": "boolean",
+     "label": "House on the tank",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": true
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": 0.0,
+     "help": "Optional; empty: the default. The house's assumed unseen draw from the tank.",
+     "high": 1000,
+     "key": "tank_house_lph",
+     "kind": "number",
+     "label": "House draw",
+     "low": 0,
+     "required": false,
+     "unit": "L/h",
+     "value": 20.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 12.0,
+     "help": "Optional; empty: the default. Inflow at or above this is a refill.",
+     "high": 1000,
+     "key": "tank_refill_lpm",
+     "kind": "number",
+     "label": "Refill at",
+     "low": 0,
+     "required": false,
+     "unit": "L/min",
+     "value": 12.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 5,
+     "help": "Optional; empty: the default. A shorter inflow isn't a refill.",
+     "high": 120,
+     "key": "tank_refill_min_minutes",
+     "kind": "integer",
+     "label": "Refill lasts",
+     "low": 1,
+     "required": false,
+     "unit": "min",
+     "value": 5
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 80.0,
+     "help": "Optional; empty: the default. The most a zone can draw. A meter that says more, in a run or worked out from a tank's refill, is read as wrong. With an estimate more than that divided by the bound below, the estimate times the bound counts for a run instead.",
+     "high": 1000,
+     "key": "tank_pump_max_lpm",
+     "kind": "number",
+     "label": "A zone's most",
+     "low": 1,
+     "required": false,
+     "unit": "L/min",
+     "value": 80.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Optional. The litres used before the float opens. Empty or 0: the tank refills as soon as water is drawn. It counts with the fixed fill rate; without a rate or a sensor the tank refills only by the Tank full button. With a tank sensor, the real band helps to tell when it failed.",
+     "high": 1000000,
+     "key": "tank_float_band_l",
+     "kind": "number",
+     "label": "Float band",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": 500.0
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: no fixed fill rate. With a tank: the estimated rate it refills at; with the float band, the refill is calculated from it. Used with no level or fill flow sensor set. If the one set fails, the tank goes on by this rate (fallback mode) and you are warned; left empty, or with the tank last seen low, the watering then holds at the reserve (last seen low: until you press Tank full).",
+     "high": 1000,
+     "key": "tank_fill_lpm",
+     "kind": "number",
+     "label": "Fill rate",
+     "low": 0,
+     "required": false,
+     "unit": "L/min",
+     "value": 40.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "value": null
+      },
+      {
+       "label": "Before the tank (mains)",
+       "value": "mains"
+      },
+      {
+       "label": "After the tank's pump",
+       "value": "pump"
+      }
+     ],
+     "default": null,
+     "help": "Optional; needed only with a tank and a supply meter (inputs). Before the tank (mains), it sees the refills, not each zone; after its pump, it measures each run.",
+     "high": null,
+     "key": "supply_meter",
+     "kind": "choice",
+     "label": "Supply meter's place",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 1.5,
+     "help": "Optional; empty: 1.5 times. A meter that says less than the zone's estimated flow divided by this isn't believed: that much is reckoned with instead, and a repair says so. It is also the most a wrong meter can stretch a watering.",
+     "high": 3,
+     "key": "meter_factor",
+     "kind": "number",
+     "label": "How far a meter may be from the estimate",
+     "low": 1.1,
+     "required": false,
+     "unit": "",
+     "value": 1.5
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Only with a tank: a sensor of the water in it, in litres (or another volume) or in % of the tank's size. Its reports set the tank's count. Without it, or silent for 6 hours, or not moving while zones ran 10 minutes and a report was due (then not trusted until it says something else), the fill flow sensor counts. With none, the count holds, and once the sensor failed the fixed fill rate counts and you are warned. If you press Tank full and it still reads far less, it is ignored until you save Tank and meters.",
+     "key": "entities.tank_level",
+     "kind": "entity",
+     "label": "Tank level",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Only with a tank: a flow sensor on what fills it, in L/min (or another flow). At or over the refill rate it is filling and its litres are added; when a refill stops, with the sensor still available, the tank is full. Without it, the fixed fill rate counts. Unavailable or silent for 6 hours, the count holds, and once it failed the fixed fill rate counts and you are warned.",
+     "key": "entities.tank_fill",
+     "kind": "entity",
+     "label": "Tank fill flow",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. A water meter on the supply of every zone (the house may share it), as a running total in L or m³ (or another volume). It measures each zone's runs, zones running one at a time, and the house's use for the money. With a tank, say in the Water supply settings where it is. Set its flow too if there is one.",
+     "key": "entities.supply_total",
+     "kind": "entity",
+     "label": "Supply meter: total",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. The supply meter's flow now, in L/min (or another flow), added up over each run; alone, or beside the total. With a tank and the meter before it, it also counts the refills, and says the tank is full when they stop. Without a supply meter, or while it doesn't report, a zone's litres are its learned or estimated flow × the minutes, and the house's month is its expected one.",
+     "key": "entities.supply_flow",
+     "kind": "entity",
+     "label": "Supply meter: flow",
+     "multiple": false,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "tank",
+   "says": [],
+   "seen": "587f3a487f11aa7f",
+   "title": "Tank and meters",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "tariff": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. The bill's fixed charge each month, in the bill's currency.",
+     "high": 1000000000000.0,
+     "key": "tariff_fixed",
+     "kind": "number",
+     "label": "Fixed charge",
+     "low": 0,
+     "required": true,
+     "unit": "",
+     "value": 100.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required, may be empty (no flat steps). One row per line: up to how many m³, and the charge for the whole month when its use is at or under that.",
+     "high": null,
+     "key": "tariff_flat",
+     "kind": "rows",
+     "label": "Flat steps",
+     "low": 0,
+     "required": true,
+     "unit": "m³",
+     "value": [
+      [
+       5.0,
+       50.0
+      ],
+      [
+       10.0,
+       100.0
+      ]
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. One row per line, rising: up to how many m³, and the price of each m³ in that block. The last row's limit is inf.",
+     "high": null,
+     "key": "tariff_blocks",
+     "kind": "rows",
+     "label": "Price blocks",
+     "low": 0,
+     "required": true,
+     "unit": "m³",
+     "value": [
+      [
+       15.0,
+       10.0
+      ],
+      [
+       20.0,
+       30.0
+      ],
+      [
+       25.0,
+       40.0
+      ],
+      [
+       30.0,
+       50.0
+      ],
+      [
+       50.0,
+       60.0
+      ],
+      [
+       "inf",
+       70.0
+      ]
+     ]
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: each m³ at its own block's price. Past this many m³ in a month, every m³ above it costs the price of the block the month reached.",
+     "high": null,
+     "key": "tariff_whole_block_from",
+     "kind": "number",
+     "label": "Whole block from",
+     "low": 0,
+     "required": false,
+     "unit": "m³",
+     "value": 15.0
+    }
+   ],
+   "page": "tariff",
+   "says": [],
+   "seen": "3ef9fb9a36576b94",
+   "title": "Tariff",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "waits": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 12.0,
+     "help": "Optional; empty: the default. Mean wind above which the night waits.",
+     "high": 200,
+     "key": "waits_wind_mean_kmh",
+     "kind": "number",
+     "label": "Wind limit",
+     "low": 0,
+     "required": false,
+     "unit": "km/h",
+     "value": 12.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 25.0,
+     "help": "Optional; empty: the default. A gust above which the night waits.",
+     "high": 200,
+     "key": "waits_gust_kmh",
+     "kind": "number",
+     "label": "Gust limit",
+     "low": 0,
+     "required": false,
+     "unit": "km/h",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1,
+     "help": "Optional; empty: the default. Nights a zone rests after a watering (0: none, it may water every night). A zone may set its own.",
+     "high": 14,
+     "key": "waits_rest_nights",
+     "kind": "integer",
+     "label": "Rest nights",
+     "low": 0,
+     "required": false,
+     "unit": "nights",
+     "value": 1
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
+     "high": 240,
+     "key": "waits_pause_hold_min",
+     "kind": "number",
+     "label": "Pause hold",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 2.0,
+     "help": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
+     "high": 100,
+     "key": "waits_forecast_skip_mm",
+     "kind": "number",
+     "label": "Rain ahead",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 2.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 2,
+     "help": "Optional; empty: the default. The most nights in a row a zone is held for forecast rain.",
+     "high": 10,
+     "key": "waits_forecast_max_holds",
+     "kind": "integer",
+     "label": "Holds in a row",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 2
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.2,
+     "help": "Optional; empty: the default. Measured rain, per hour, that makes the 'raining' flag count; a flag on with less is taken as spray. Without a rain gauge that can be read, the flag counts alone.",
+     "high": 50,
+     "key": "waits_rain_min_mmh",
+     "kind": "number",
+     "label": "Rain that counts",
+     "low": 0,
+     "required": false,
+     "unit": "mm/h",
+     "value": 0.2
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3.0,
+     "help": "Optional; empty: the default. Shorter runs only start the pump (0: no minimum).",
+     "high": 60,
+     "key": "waits_run_min",
+     "kind": "number",
+     "label": "Shortest run",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 3.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 30.0,
+     "help": "Optional; empty: the default. The pause after every block of watering (0: none).",
+     "high": 120,
+     "key": "waits_soak_min",
+     "kind": "number",
+     "label": "Soak",
+     "low": 0,
+     "required": false,
+     "unit": "min",
+     "value": 0.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.0,
+     "help": "Optional; empty: the default. The pause is at least this times the block's watering minutes (0: off).",
+     "high": 10,
+     "key": "waits_soak_factor",
+     "kind": "number",
+     "label": "Soak factor",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 0.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 15.0,
+     "help": "Optional; empty: 15 min, or the shortest run if longer. The most watering minutes in one block, the zones that run one after another before the long wait (the gaps between zones don't count). Keep it under the controller's own limit, if it has one.",
+     "high": 120.0,
+     "key": "waits_block_max_min",
+     "kind": "number",
+     "label": "Longest block",
+     "low": 1,
+     "required": false,
+     "unit": "min",
+     "value": 14.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 30.0,
+     "help": "Optional; empty: 30 s. Inside a block, the wait between one valve closing and the next opening. Many pumps keep running a few seconds after a valve closes: a gap shorter than that keeps the pump running through the change, a longer one lets it stop and start again. At least the controller's own delay between zones, if it has one.",
+     "high": 600.0,
+     "key": "waits_zone_gap_s",
+     "kind": "number",
+     "label": "Gap between zones",
+     "low": 0,
+     "required": false,
+     "unit": "s",
+     "value": 30.0
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "light",
+      "switch",
+      "binary_sensor",
+      "input_boolean"
+     ],
+     "help": "Optional. While any is on, a running watering is cut and the night waits. Without them, nothing pauses it.",
+     "key": "entities.pause_while_on",
+     "kind": "entity",
+     "label": "Pause while any is on",
+     "multiple": true,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "light",
+      "switch",
+      "binary_sensor",
+      "input_boolean"
+     ],
+     "help": "Optional. While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it.",
+     "key": "entities.wait_while_on",
+     "kind": "entity",
+     "label": "Wait while any is on",
+     "multiple": true,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "waits",
+   "says": [],
+   "seen": "c882dce68abd036a",
+   "title": "Waits",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "window": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": "00:05:00",
+     "help": "Optional; empty: the default. A clock time; or leave it empty and pick the sun below.",
+     "high": null,
+     "key": "window_start_at",
+     "kind": "time",
+     "label": "Start: clock time",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "00:05:00"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None (a clock time)",
+       "value": null
+      },
+      {
+       "label": "Sunrise",
+       "value": "sunrise"
+      },
+      {
+       "label": "Sunset",
+       "value": "sunset"
+      }
+     ],
+     "default": null,
+     "help": "Optional; empty: the default. Sunrise or sunset, instead of a clock time.",
+     "high": null,
+     "key": "window_start_sun",
+     "kind": "choice",
+     "label": "Start: or the sun",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 0.0,
+     "help": "Optional; empty: the default. Minutes after the time or the sun event; negative: before. −720 to 720.",
+     "high": 720,
+     "key": "window_start_offset_min",
+     "kind": "number",
+     "label": "Start: offset",
+     "low": -720,
+     "required": false,
+     "unit": "min",
+     "value": 0.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the default. A start earlier than this waits for it.",
+     "high": null,
+     "key": "window_start_earliest",
+     "kind": "time",
+     "label": "Start: not before",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the default. A clock time; or leave it empty and pick the sun below.",
+     "high": null,
+     "key": "window_end_at",
+     "kind": "time",
+     "label": "End: clock time",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None (a clock time)",
+       "value": null
+      },
+      {
+       "label": "Sunrise",
+       "value": "sunrise"
+      },
+      {
+       "label": "Sunset",
+       "value": "sunset"
+      }
+     ],
+     "default": "sunrise",
+     "help": "Optional; empty: the default. Sunrise or sunset, instead of a clock time.",
+     "high": null,
+     "key": "window_end_sun",
+     "kind": "choice",
+     "label": "End: or the sun",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "sunrise"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": -15.0,
+     "help": "Optional; empty: the default. Minutes after the time or the sun event; negative: before. −720 to 720.",
+     "high": 720,
+     "key": "window_end_offset_min",
+     "kind": "number",
+     "label": "End: offset",
+     "low": -720,
+     "required": false,
+     "unit": "min",
+     "value": -15.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": "07:00:00",
+     "help": "Optional; empty: the default. An end later than this ends here instead.",
+     "high": null,
+     "key": "window_end_latest",
+     "kind": "time",
+     "label": "End: not after",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": "07:00:00"
+    }
+   ],
+   "page": "window",
+   "says": [
+    "Over the coming year it has time to water every night."
+   ],
+   "seen": "1db2465c0628bfbc",
+   "title": "Window",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "zone": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. The zone's name: how it is shown everywhere, and what its entity ids are made from when first added. No two zones may share one.",
+     "high": null,
+     "key": "name",
+     "kind": "text",
+     "label": "Name",
+     "low": null,
+     "required": true,
+     "unit": "",
+     "value": "Verge"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. The controller's zone number.",
+     "high": 64,
+     "key": "valve",
+     "kind": "integer",
+     "label": "Valve number",
+     "low": 1,
+     "required": true,
+     "unit": "",
+     "value": 2
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Required. The watered area: litres from millimetres.",
+     "high": 100000,
+     "key": "area_m2",
+     "kind": "number",
+     "label": "Area",
+     "low": 0,
+     "required": true,
+     "unit": "m²",
+     "value": 200.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.7,
+     "help": "Optional; empty: the default. How thirsty the plants are next to the reference grass (1: as thirsty).",
+     "high": 2,
+     "key": "kc",
+     "kind": "number",
+     "label": "Crop coefficient",
+     "low": 0.1,
+     "required": false,
+     "unit": "",
+     "value": 0.7
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": 8.0,
+     "help": "Optional; empty: the default. The zone is due when its dryness reaches this.",
+     "high": 100,
+     "key": "due_mm",
+     "kind": "number",
+     "label": "Due at",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 7.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 5.0,
+     "help": "Optional; empty: the default. A watering under this isn't worth it.",
+     "high": 100,
+     "key": "dose_min_mm",
+     "kind": "number",
+     "label": "Smallest dose",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 5.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Optional; empty: the default. The most one night gives.",
+     "high": 100,
+     "key": "dose_max_mm",
+     "kind": "number",
+     "label": "Largest dose",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 25.0,
+     "help": "Optional; empty: the default. The balance never goes drier than this.",
+     "high": 300,
+     "key": "cap_mm",
+     "kind": "number",
+     "label": "Driest counted",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3.0,
+     "help": "Optional; empty: the default. Wetter than full by more than this drains away.",
+     "high": 50,
+     "key": "surplus_mm",
+     "kind": "number",
+     "label": "Surplus kept",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 3.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": true,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: no estimate, and the zone is never watered by itself. The zone's flow. Required for a zone with a water meter, its own or the supply's: the zone starts from it until a run of 5 minutes or more is measured, and it keeps a wrong meter in bounds.",
+     "high": 1000,
+     "key": "estimate_lpm",
+     "kind": "number",
+     "label": "Estimated flow",
+     "low": 0.01,
+     "required": false,
+     "unit": "L/min",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
+     "high": 100,
+     "key": "wet_mark",
+     "kind": "number",
+     "label": "Wet mark",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
+     "high": 100,
+     "key": "soaked_pct",
+     "kind": "number",
+     "label": "Probe reading when soaked",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
+     "high": 100,
+     "key": "dry_pct",
+     "kind": "number",
+     "label": "Probe reading when due",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Optional; empty: the default, off. Only for a water-balance sensor (mm) picked as a probe. Off: a positive value is that many mm dry. On: a negative value is, as in a balance that goes below 0 when the soil is short of water. Set wrong, the zone waters when it is wet, or never.",
+     "high": null,
+     "key": "balance_negative_dry",
+     "kind": "boolean",
+     "label": "Water balance: negative is dry",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1.0,
+     "help": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
+     "high": 100,
+     "key": "weight",
+     "kind": "number",
+     "label": "Weight",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 1.0
+    },
+    {
+     "above_low": true,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: no own maximum. The most this zone gets in one watering night, in litres. The night's absolute maximum (Budget) always applies.",
+     "high": 10000000,
+     "key": "max_night_l",
+     "kind": "number",
+     "label": "Most per night",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
+     "high": null,
+     "key": "watch_extreme",
+     "kind": "boolean",
+     "label": "Decides extreme",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
+     "high": 14,
+     "key": "rest_nights",
+     "kind": "integer",
+     "label": "Rest nights",
+     "low": 0,
+     "required": false,
+     "unit": "nights",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
+     "high": 100,
+     "key": "trust",
+     "kind": "number",
+     "label": "Probe trust",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": true,
+     "domains": [
+      "switch"
+     ],
+     "help": "Required. The switch of this zone's valve, read to see when the zone waters.",
+     "key": "entities.valve",
+     "kind": "entity",
+     "label": "Valve",
+     "multiple": false,
+     "required": true,
+     "value": "switch.valve_2"
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
+     "key": "entities.last_run_minutes",
+     "kind": "entity",
+     "label": "Last run (minutes)",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. A water meter on this zone alone, as a running total in L or m³ (or another volume). Best one that reports every few seconds while the zone runs. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
+     "key": "entities.meter_total",
+     "kind": "entity",
+     "label": "Its water meter: total",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. This zone's meter's flow now, in L/min (or another flow), added up over each run; alone, or beside the total. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
+     "key": "entities.meter_flow",
+     "kind": "entity",
+     "label": "Its water meter: flow",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "number"
+     ],
+     "help": "Optional, for Live. The controller's run time for this zone, in minutes: set to each pass's minutes (rounded up) before its valve is switched on, so the controller's own timer closes it. Without it, the valve is switched off at the pass's end.",
+     "key": "entities.run_time",
+     "kind": "entity",
+     "label": "Run time",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
+     "key": "entities.soil",
+     "kind": "entity",
+     "label": "Soil moisture",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Soil moisture probes (%), or another integration's water balance (mm; not a rain total), one or more: their dryness is blended with the own balance by the probe trust, and while they count, missing rain figures don't stop the zone. Without them, or when none is usable, the balance alone.",
+     "key": "entities.probes",
+     "kind": "entity",
+     "label": "Soil probes",
+     "multiple": true,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "zones",
+   "says": [],
+   "seen": "b201abc81cd054f1",
+   "title": "Zones",
+   "zone": "verge"
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "zones": {
+  "page": {
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Required. The zone's name: how it is shown everywhere, and what its entity ids are made from when first added. No two zones may share one.",
+     "high": null,
+     "key": "name",
+     "kind": "text",
+     "label": "Name",
+     "low": null,
+     "required": true,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Required. The controller's zone number.",
+     "high": 64,
+     "key": "valve",
+     "kind": "integer",
+     "label": "Valve number",
+     "low": 1,
+     "required": true,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Required. The watered area: litres from millimetres.",
+     "high": 100000,
+     "key": "area_m2",
+     "kind": "number",
+     "label": "Area",
+     "low": 0,
+     "required": true,
+     "unit": "m²",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 0.7,
+     "help": "Optional; empty: the default. How thirsty the plants are next to the reference grass (1: as thirsty).",
+     "high": 2,
+     "key": "kc",
+     "kind": "number",
+     "label": "Crop coefficient",
+     "low": 0.1,
+     "required": false,
+     "unit": "",
+     "value": 0.7
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 8.0,
+     "help": "Optional; empty: the default. The zone is due when its dryness reaches this.",
+     "high": 100,
+     "key": "due_mm",
+     "kind": "number",
+     "label": "Due at",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 8.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 5.0,
+     "help": "Optional; empty: the default. A watering under this isn't worth it.",
+     "high": 100,
+     "key": "dose_min_mm",
+     "kind": "number",
+     "label": "Smallest dose",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 5.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 10.0,
+     "help": "Optional; empty: the default. The most one night gives.",
+     "high": 100,
+     "key": "dose_max_mm",
+     "kind": "number",
+     "label": "Largest dose",
+     "low": 0.5,
+     "required": false,
+     "unit": "mm",
+     "value": 10.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 25.0,
+     "help": "Optional; empty: the default. The balance never goes drier than this.",
+     "high": 300,
+     "key": "cap_mm",
+     "kind": "number",
+     "label": "Driest counted",
+     "low": 1,
+     "required": false,
+     "unit": "mm",
+     "value": 25.0
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": 3.0,
+     "help": "Optional; empty: the default. Wetter than full by more than this drains away.",
+     "high": 50,
+     "key": "surplus_mm",
+     "kind": "number",
+     "label": "Surplus kept",
+     "low": 0,
+     "required": false,
+     "unit": "mm",
+     "value": 3.0
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: no estimate, and the zone is never watered by itself. The zone's flow. Required for a zone with a water meter, its own or the supply's: the zone starts from it until a run of 5 minutes or more is measured, and it keeps a wrong meter in bounds.",
+     "high": 1000,
+     "key": "estimate_lpm",
+     "kind": "number",
+     "label": "Estimated flow",
+     "low": 0.01,
+     "required": false,
+     "unit": "L/min",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the soil probe doesn't hold the zone. Soil moisture at or above which the zone is still wet.",
+     "high": 100,
+     "key": "wet_mark",
+     "kind": "number",
+     "label": "Wet mark",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: learned from the first soaking. The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due.",
+     "high": 100,
+     "key": "soaked_pct",
+     "kind": "number",
+     "label": "Probe reading when soaked",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
+     "high": 100,
+     "key": "dry_pct",
+     "kind": "number",
+     "label": "Probe reading when due",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Optional; empty: the default, off. Only for a water-balance sensor (mm) picked as a probe. Off: a positive value is that many mm dry. On: a negative value is, as in a balance that goes below 0 when the soil is short of water. Set wrong, the zone waters when it is wet, or never.",
+     "high": null,
+     "key": "balance_negative_dry",
+     "kind": "boolean",
+     "label": "Water balance: negative is dry",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": true,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": 1.0,
+     "help": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
+     "high": 100,
+     "key": "weight",
+     "kind": "number",
+     "label": "Weight",
+     "low": 0,
+     "required": false,
+     "unit": "",
+     "value": 1.0
+    },
+    {
+     "above_low": true,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: no own maximum. The most this zone gets in one watering night, in litres. The night's absolute maximum (Budget) always applies.",
+     "high": 10000000,
+     "key": "max_night_l",
+     "kind": "number",
+     "label": "Most per night",
+     "low": 0,
+     "required": false,
+     "unit": "L",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": false,
+     "help": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
+     "high": null,
+     "key": "watch_extreme",
+     "kind": "boolean",
+     "label": "Decides extreme",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": false
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
+     "high": 14,
+     "key": "rest_nights",
+     "kind": "integer",
+     "label": "Rest nights",
+     "low": 0,
+     "required": false,
+     "unit": "nights",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
+     "high": 100,
+     "key": "trust",
+     "kind": "number",
+     "label": "Probe trust",
+     "low": 0,
+     "required": false,
+     "unit": "%",
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "switch"
+     ],
+     "help": "Required. The switch of this zone's valve, read to see when the zone waters.",
+     "key": "entities.valve",
+     "kind": "entity",
+     "label": "Valve",
+     "multiple": false,
+     "required": true,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. The controller's last run length for this zone, in minutes, to book a run. Without it, the integration's own count is used.",
+     "key": "entities.last_run_minutes",
+     "kind": "entity",
+     "label": "Last run (minutes)",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. A water meter on this zone alone, as a running total in L or m³ (or another volume). Best one that reports every few seconds while the zone runs. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
+     "key": "entities.meter_total",
+     "kind": "entity",
+     "label": "Its water meter: total",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. This zone's meter's flow now, in L/min (or another flow), added up over each run; alone, or beside the total. Without it, the supply meter measures this zone; without either, its estimated flow counts.",
+     "key": "entities.meter_flow",
+     "kind": "entity",
+     "label": "Its water meter: flow",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "number"
+     ],
+     "help": "Optional, for Live. The controller's run time for this zone, in minutes: set to each pass's minutes (rounded up) before its valve is switched on, so the controller's own timer closes it. Without it, the valve is switched off at the pass's end.",
+     "key": "entities.run_time",
+     "kind": "entity",
+     "label": "Run time",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": true,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
+     "key": "entities.soil",
+     "kind": "entity",
+     "label": "Soil moisture",
+     "multiple": false,
+     "required": false,
+     "value": null
+    },
+    {
+     "advanced": false,
+     "changed": false,
+     "domains": [
+      "sensor"
+     ],
+     "help": "Optional. Soil moisture probes (%), or another integration's water balance (mm; not a rain total), one or more: their dryness is blended with the own balance by the probe trust, and while they count, missing rain figures don't stop the zone. Without them, or when none is usable, the balance alone.",
+     "key": "entities.probes",
+     "kind": "entity",
+     "label": "Soil probes",
+     "multiple": true,
+     "required": false,
+     "value": null
+    }
+   ],
+   "page": "zones",
+   "says": [],
+   "seen": "2c2f615cb1254513",
+   "title": "Zones",
+   "zone": null
+  },
+  "pages": [
+   {
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "page": "window",
+    "title": "Window"
+   },
+   {
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ }
+}

@@ -18,7 +18,6 @@ from .test_force import force
 
 PROBE = "sensor.probe_lawn"
 DEFICIT = "sensor.sprink_o_matic_zone_deficit_lawn"
-TRUST = "number.sprink_o_matic_probe_trust"
 
 
 BATTERY = "binary_sensor.probe_lawn_battery"
@@ -49,7 +48,6 @@ async def test_a_default_install_has_no_probe_entity_and_the_balance_alone(hass:
                                                                           options):
     await world.install(options)
     await world.minutes(1)
-    assert hass.states.get(TRUST) is None
     attrs = world.attrs(DEFICIT)
     assert "probe_mm" not in attrs and "probes" not in attrs
     assert float(hass.states.get(DEFICIT).state) == round(world.rt.state.deficits["lawn"], 2)
@@ -76,16 +74,25 @@ async def test_at_full_trust_a_soaked_probe_holds_the_zone(hass: HomeAssistant, 
     assert step.inputs["used_mm"] == 0.0 and step.inputs["model_mm"] == model
 
 
-async def test_the_trust_number_writes_the_setting(hass: HomeAssistant, world: World, options):
-    with_probe(world, options, trust=100)
+async def test_the_old_trust_number_goes_and_what_it_stored_stays(hass: HomeAssistant, world: World, options):
+    """D-69: up to 2026.12.4 a number entity wrote the trust too. An update leaves none behind."""
+    with_probe(world, options, trust=35)
     entry = await world.install(options)
-    await world.minutes(1)
-    assert float(hass.states.get(TRUST).state) == 100
-    await hass.services.async_call("number", "set_value", {"entity_id": TRUST, "value": 0}, blocking=True)
+    ents = er.async_get(hass)
+    old = ents.async_get_or_create("number", DOMAIN, f"{entry.entry_id}_probe_trust", config_entry=entry,
+                                   suggested_object_id="sprink_o_matic_probe_trust").entity_id
+    others = {e.entity_id for e in er.async_entries_for_config_entry(ents, entry.entry_id)} - {old}
+    assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert world.rt.settings.probes.trust == 0 and entry.options["settings"]["probes"] == {"trust": 0}
-    assert float(hass.states.get(TRUST).state) == 0
-    assert float(hass.states.get(DEFICIT).state) == round(world.rt.state.deficits["lawn"], 2)   # the balance
+    assert {e.entity_id for e in er.async_entries_for_config_entry(ents, entry.entry_id)} == others
+    assert world.rt.settings.probes.trust == 35 and entry.options["settings"]["probes"] == {"trust": 35}
+
+
+async def test_no_trust_in_the_probes_is_the_balance_alone(hass: HomeAssistant, world: World, options):
+    with_probe(world, options, trust=0)
+    await world.install(options)
+    await world.minutes(1)
+    assert float(hass.states.get(DEFICIT).state) == round(world.rt.state.deficits["lawn"], 2)
     assert world.attrs(DEFICIT)["trust_used"] == 0
 
 
