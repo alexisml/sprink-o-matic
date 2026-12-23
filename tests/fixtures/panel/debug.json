@@ -618,6 +618,45 @@
  },
  "runs_count": 16,
  "state": {
+  "basis": {
+   "at": "2026-01-11T00:05:00-03:00",
+   "deficits": {
+    "lawn": 20.970961185982414,
+    "verge": 20.84423043789486
+   },
+   "force": null,
+   "memory": {
+    "lawn": {
+     "cut": null,
+     "forecast_holds": 0,
+     "last_watered": "2026-01-10"
+    },
+    "verge": {
+     "cut": null,
+     "forecast_holds": 0,
+     "last_watered": "2026-01-10"
+    }
+   },
+   "outlook": {
+    "ahead": {
+     "et0_mm": [],
+     "rain_mm": [],
+     "scale": null,
+     "source": ""
+    },
+    "forecast_failed": false,
+    "forecast_rain_mm": null,
+    "rain_record_short": false,
+    "rain_source": "gauge",
+    "soil": {
+     "lawn": null,
+     "verge": null
+    }
+   },
+   "pressed": false,
+   "probe_now": {},
+   "skip": []
+  },
   "care": "normal",
   "closed": [],
   "deficits": {

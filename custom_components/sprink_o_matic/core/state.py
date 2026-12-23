@@ -95,6 +95,7 @@ class State:
     memory: dict[str, ZoneMemory] = field(default_factory=dict)
     night: NightState = field(default_factory=NightState)
     nights: tuple[Summary, ...] = ()
+    basis: Basis | None = None                  # what the night was decided from, to decide its rest (`replan`)
     dry_tank: tank_mod.Tank | None = None       # a dry-run night's own tank: what it would have drawn
     plan: Plan | None = None                    # the next night as it looks now (until it begins)
     # rain from the forecast (F-223): the latest forecast figure for each hour the balance hasn't used yet
@@ -710,6 +711,20 @@ class Outlook:
     ahead: limit_mod.Ahead = field(default_factory=limit_mod.Ahead)   # the evaporation and rain ahead (F-200)
 
 
+@dataclass(frozen=True)
+class Basis:
+    """What night `State.night` was decided from, as it was then and as nothing else keeps it."""
+
+    at: dt.datetime
+    outlook: Outlook
+    deficits: dict[str, float]
+    probe_now: dict[str, float]
+    memory: dict[str, ZoneMemory]
+    skip: frozenset[str] = frozenset()
+    force: force_mod.Force | None = None
+    pressed: bool = False               # begun by 'now' (F-233), not by its window
+
+
 def station_record(state: State, before: dt.date) -> list[tuple[dt.date, float, float, float]]:
     """The station's whole days before `before`, as limit.make_ahead takes them."""
     return [(d, e, tx, tn) for d, e, tx, tn, n in state.station_days if d < before and n >= STATION_DAY_HOURS]
@@ -823,8 +838,43 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     waited = night_mod.Wait.TANK in state.night.waits_min and not state.night.dry_run    # on paper: its own tank
     at = window.start if window else end
     empty = at is not None and tank_mod.available_l(state.tank, at, settings.tank) <= 0
-    return dataclasses.replace(state, night=ns, memory=memory, skip=skip, dry_tank=dry, plan=None,
+    basis = Basis(window.start, outlook, state.deficits, state.probe_now, state.memory, state.skip, force,
+                  pressed=force is not None and state.forced is not force) if window and window.start else None
+    return dataclasses.replace(state, night=ns, basis=basis, memory=memory, skip=skip, dry_tank=dry, plan=None,
                                forced=forced, gone=gone, tank=tank_mod.new_night(state.tank, waited, empty))
+
+
+def replanned_end(state: State, was: Settings, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
+                  sun: night_mod.SunTable) -> dt.datetime | None:
+    """When the night under way ends if the settings change from `was` now: None when the new window isn't open."""
+    n, b = state.night, state.basis
+    if b is None or settings.window == was.window:
+        return n.window_end
+    if b.pressed:
+        return now_window(state, settings, now, tz, sun).end.astimezone(tz)
+    return next((w.end.astimezone(tz) for i in (-1, 0, 1) if not (
+        w := night_mod.window(n.night + dt.timedelta(days=i), settings.window, tz, sun)).problem
+        and w.start <= now < w.end), None)
+
+
+def replan(state: State, was: Settings, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
+           sun: night_mod.SunTable) -> State:
+    """The settings change from `was` while a night is under way: the rest of it by the new ones (F-232, D-68). The
+    planner decides the night as it began twice, by each, and `night.replanned` takes over what differs, so a setting
+    that decides nothing tonight moves nothing. The end is that of the window open now; when none is, the night ends."""
+    n, b = state.night, state.basis
+    if b is None or not night_mod.under_way(n) or n.no_window:
+        return state
+    end = replanned_end(state, was, settings, now, tz, sun) or now.astimezone(tz)
+
+    def decided(s: Settings) -> dict[str, planner.Verdict]:
+        began = dataclasses.replace(           # its zones are these settings': one may be gone since, or new
+            state, deficits={z.key: b.deficits.get(z.key, 0.0) for z in s.zones}, probe_now=b.probe_now,
+            skip=b.skip, runs=tuple(r for r in state.runs if r.end <= b.at))
+        return planner.decide(s, tonight(began, s, n.night, b.outlook, b.force), b.memory)[0]
+    old, new = decided(was), decided(settings)
+    night = night_mod.replanned(n, old, new, end, now.astimezone(tz), {z.key: z.weight for z in settings.zones})
+    return state if night is n else dataclasses.replace(state, night=night)
 
 
 def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night_mod.NightWindow | None:

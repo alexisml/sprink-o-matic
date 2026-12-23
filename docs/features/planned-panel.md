@@ -6,7 +6,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 
 ### F-232 A panel of its own: simple, advanced and debug views
 - **Want:** the owner's words: "We probably want to implement a custom dashboard, like alarm does or the other irrigation integration does. I think we can move the configuration there as well, and make all usage more comprehensible. With a simple view and an advanced one (at least). Maybe and a debug view."
-- **Status:** Shipped in part: the backend (the websocket commands and the view) 2026.12.1; the page, with the simple and debug views, 2026.12.3; design E on the pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back: merged, not in 2026.12.4 yet. Not built: the settings view (stage 4).
+- **Status:** Shipped in part: the backend (the websocket commands and the view) 2026.12.1; the page, with the simple and debug views, 2026.12.3; design E on the pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back: merged, not in 2026.12.4 yet. The settings view (stage 4): its commands are built, not released; the view itself is not.
 - **Decided in part** 2026-12-17 (D-45): the owner decided to build the panel, read-only first ("yes, build the panel, read-only first"), and accepted the twelve details listed in D-45. From "How the two named integrations do it" on, this page is the design as proposed; where the build differs, the points below win.
 - **Changed 2026-12-19 (D-57), over what the rest of this page says:** the first page is short (alert, tonight, zones, "Force…"), with last night, the money and the tank on their own pages; one force page shows the four choices, each leading to its confirmation; every press but skip and pause asks first; the words come from the integration's message tables; the page is tested in a real browser. The data behind these pages is built (`core/view.py`, the websocket commands in [ARCHITECTURE](../ARCHITECTURE.md)), since 2026.12.1.
 - **The simple view, since 2026.12.3** (`frontend/`, Lit and TypeScript, built by Rollup into `custom_components/sprink_o_matic/panel/panel.js` by CI and the release workflows, never committed). Its pages are D-57's; its words are `panel.page.*` in the message tables; it is tested in Chromium on every recorded scene in both languages at phone and desktop widths, plus each press flow, against a stand-in for Home Assistant (`frontend/test/`). The settings view is not built.
@@ -194,18 +194,26 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
   - the panel draws its fields, sent to it by the integration;
   - Configure's forms (F-226) are kept and generated, not written by hand (D-45).
   Rules that tie fields together (unique zone keys, a meter or an estimate, a tariff ending in `inf`, the window resolving) stay in the model and come back as errors on named fields.
-- **A small websocket API** in the integration, the panel's only door. As proposed; the commands built are `subscribe`, `words`, `force_figures`, `dismiss`, `restore`, `debug` and `ledger` ([ARCHITECTURE](../ARCHITECTURE.md)), and none of the `settings/…` ones:
+- **A small websocket API** in the integration, the panel's only door. As proposed; the commands built are `subscribe`, `words`, `force_figures`, `dismiss`, `restore`, `debug` and `ledger` ([ARCHITECTURE](../ARCHITECTURE.md)), and since 2026-12-23, not released, the four `settings/…` below as built (`schema` went into `get`):
 
 | Command | Who | Does |
 |---|---|---|
 | `sprink_o_matic/state` | any user | tonight, last night, zones, money, tank, alert; then pushes changes as they happen |
-| `sprink_o_matic/settings/schema` | admin | the field list: groups, types, units, ranges, defaults, help keys |
-| `sprink_o_matic/settings/get` | admin | the current settings and inputs |
-| `sprink_o_matic/settings/preview` | admin | tonight's plan with candidate settings, not saved |
-| `sprink_o_matic/settings/save` | admin | checks with the model, writes the options, reloads; or returns errors by field |
+| `sprink_o_matic/settings/get` | admin | the pages and zones; a page's fields: value, default, range, unit, choices, label and help in the user's language, whether it is advanced |
+| `sprink_o_matic/settings/check` | admin | what changes to a page would be refused for, by field, and what saving them would ask |
+| `sprink_o_matic/settings/preview` | admin | the next night's plan as it is and with the changes, not saved |
+| `sprink_o_matic/settings/save` | admin | checks again, writes the options, reloads; or answers `refused`, `ask` or `stale`. Also moves a zone up and removes one |
 | `sprink_o_matic/debug` | admin | inputs with ages, the last 48 hours of balance, the budget's arithmetic |
 
 - **Actions stay entity actions:** mode, skip, pause, cut, tank full and force are called as the existing select, switch and button entities, and Force full's amount as the `sprink_o_matic.force` action, not through new commands.
+
+#### How the settings are saved (D-68)
+
+- **A page at a time.** The page sends only the fields changed; they go onto the settings as stored then, never onto a copy opened earlier. If the same page was changed elsewhere since it was read, nothing is stored and it is `stale`. Another page's change doesn't matter.
+- **Refused for what the change adds.** A value already wrong on another page (a check added later, a notify action gone) doesn't block this one: two such pages would lock each other. Configure still names them all at its Save.
+- **Asked first, all in one question:** it is watering now, or tonight isn't over (Live; a dry-run night isn't asked about), with what counts only from the next night (a deciding sensor, a new zone) and whether tonight ends because the new window isn't open now, a force is waiting and will be cancelled, the coverage falls short (F-227), the site is far from Home Assistant's. The question's code stands for what was asked, so if another force is pressed meanwhile, it asks again.
+- **The preview** drops the waiting force, as the save would. With an input changed that a plan reads there is none, and a note says so: a sensor just chosen has no hours counted yet.
+- **Rejected:** sending the whole page back (a page older than the integration would empty a field it doesn't know); one save for the whole view (one mistake anywhere would hold everything); checking the whole at each save (the lock above).
 
 #### Permissions, phones, languages
 
@@ -256,7 +264,7 @@ The owner tried a dashboard tab of built-in cards with seven sections: tonight w
 4. **The advanced view (settings)**, once the settings stop moving: after blocks, the window, design E and the supply are built (roadmap rows 5, 6, 8 and 10). Until then settings are edited as YAML or by F-226's forms.
 
 - **Shows in:** the sidebar panel `Irrigation`; websocket commands `sprink_o_matic/*`; the manual's [panel page](../manual/panel.md).
-- **Tests:** `ha/test_panel.py`, `ha/test_warnings.py`, `core/test_view.py`; `frontend/test/panel.spec.ts`, `frontend/test/pages.spec.ts` (addresses, Back, the arrow, a reload, dialogs) and `frontend/test/debug.spec.ts` in a browser, in English and Spanish, at phone and desktop widths. For the settings view, proposed: each command, save errors by field, a preview without saving.
+- **Tests:** `ha/test_panel.py`, `ha/test_panel_settings.py`, `ha/test_warnings.py`, `core/test_view.py`; `frontend/test/panel.spec.ts`, `frontend/test/pages.spec.ts` (addresses, Back, the arrow, a reload, dialogs) and `frontend/test/debug.spec.ts` in a browser, in English and Spanish, at phone and desktop widths. For the settings view, still to come: its pages in the browser.
 
 #### Risks
 

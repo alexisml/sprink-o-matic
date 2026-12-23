@@ -23,7 +23,7 @@ from . import warn as warn_mod
 from .dryness import Dryness
 from .messages import Join, Message, Name
 from .model import Care, Mode, Settings
-from .night import NightWindow, Pass, Phase, Watering, mode_ends
+from .night import NightWindow, Pass, Watering, mode_ends, under_way
 from .trace import NightTrace, Step
 
 PANEL_VERSION = 9           # the shape below; the page checks it
@@ -137,7 +137,7 @@ def _mode(state: S.State, read: Read) -> dict:
     n = state.night
 
     def ends(m: Mode) -> Message | str:
-        if not _under_way(state) or not mode_ends(n, m):
+        if not under_way(state.night) or not mode_ends(n, m):
             return ""
         return Message("panel.confirm.ends_dry_night" if n.dry_run else "panel.confirm.ends_night")
 
@@ -150,10 +150,6 @@ def _mode(state: S.State, read: Read) -> dict:
             if read.admin else None}
 
 
-def _under_way(state: S.State) -> bool:
-    return state.night.night is not None and state.night.phase not in (Phase.IDLE, Phase.DONE)
-
-
 # ---- the pages ----------------------------------------------------------------------------------
 
 def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict:
@@ -162,17 +158,17 @@ def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
     night = plan.summary.night if plan else n.night
     out = {"night": night.isoformat() if night else None, "plan": plan is not None,
            "dry_run": plan.summary.dry_run if plan else n.dry_run, "window": _window(read, now),
-           "under_way": _under_way(state), "phase": Name(f"entity.sensor.phase.state.{n.phase.value}"),
+           "under_way": under_way(state.night), "phase": Name(f"entity.sensor.phase.state.{n.phase.value}"),
            "forced": bool(plan.summary.force if plan else n.force), "doing": None, "cost": None, "as_of": None,
-           "cut": None, "limit": _limit(plan.summary.limit if plan else n.limit if _under_way(state) else None,
+           "cut": None, "limit": _limit(plan.summary.limit if plan else n.limit if under_way(state.night) else None,
                                          planned=plan is not None, off=state.mode is Mode.OFF)}
     if plan:
         return out | {"as_of": plan.at.isoformat(timespec="minutes"), "cost": messages.money(plan.cost),
                       "doing": Message("panel.off") if state.mode is Mode.OFF else _no_window(read)}
-    if _under_way(state):
+    if under_way(state.night):
         out["cut"] = _on_entity(read, "cut", "cut", Name("entity.button.cut.name"), "button", "press",
                                 confirm=Message("panel.confirm.cut_dry_run" if n.dry_run else "panel.confirm.cut"))
-    return out | {"doing": _doing(settings, state, now) or (None if _under_way(state) else _no_window(read))}
+    return out | {"doing": _doing(settings, state, now) or (None if under_way(state.night) else _no_window(read))}
 
 
 def _limit(lim: dict | None, *, planned: bool = False, off: bool = False) -> dict | None:
@@ -209,7 +205,7 @@ def _doing(settings: Settings, state: S.State, now: dt.datetime) -> Message | No
     n = state.night
     if n.stopped:
         return Message(f"stop.{n.stopped}")
-    if _under_way(state) and mode_ends(n, state.mode):
+    if under_way(state.night) and mode_ends(n, state.mode):
         return Message("stop.mode_changed")              # its next step ends it
     if w := _watering(state):
         return Message("panel.doing.dry_run" if n.dry_run else "event.pass_started", {
@@ -226,7 +222,7 @@ def _zone_name(settings: Settings, key: str) -> str:
 def _watering(state: S.State) -> Watering | None:
     """The pass that runs; none once the mode changed under its night."""
     n = state.night
-    return n.watering if _under_way(state) and not mode_ends(n, state.mode) else None
+    return n.watering if under_way(state.night) and not mode_ends(n, state.mode) else None
 
 
 def _zone(settings: Settings, state: S.State, now: dt.datetime, read: Read, z) -> dict:
@@ -336,7 +332,7 @@ def _force(settings: Settings, state: S.State, read: Read) -> dict:
     """Force irrigate (F-233): the four choices with their figures, and what is set for tonight. The choice
     set for tonight carries its amount, in its figures and its press alike (`force.asked`)."""
     f = force_mod.mark(state)
-    return {"set": f and {"label": _force_label(f), "night": f.night.isoformat() if f.night else None,
+    return {"set": f and {"label": force_mod.label(f), "night": f.night.isoformat() if f.night else None,
                           "cancel": _action("cancel_force", Message("panel.cancel_force"), "sprink_o_matic",
                                             "cancel_force", {"config_entry_id": read.entry_id},
                                             confirm=Message("panel.confirm.cancel_force"),
@@ -345,9 +341,16 @@ def _force(settings: Settings, state: S.State, read: Read) -> dict:
                         for key, (asked, when) in force_mod.asked(state).items()]}
 
 
-def _force_label(f: force_mod.Force) -> Message:
-    kind = "amount" if f.amount_mm is not None else f.kind.value
-    return Message(f"force.kind.{kind}", {"mm": f"{f.amount_mm:g}" if f.amount_mm is not None else ""})
+def figures(settings: Settings, plan: S.Plan) -> dict:
+    """What a plan would water and cost, zone by zone."""
+    rows = report.force_rows(settings, plan)
+    s = plan.summary
+    return {k: rows[k] for k in ("start", "as_of", "minutes", "litres")} | {
+        "cost": messages.money(plan.cost),
+        "budget_cost": messages.money(plan.budget_cost), "extra_cost": messages.money(plan.extra_cost),
+        "extra": round(plan.extra_cost or 0) > 0,
+        "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key),
+                   **{k: rows["zones"][z.key][k] for k in ("mm", "litres", "minutes")}} for z in settings.zones]}
 
 
 def force_choice(settings: Settings, read: Read, f: force_mod.Force, when: force_mod.When,
@@ -359,18 +362,8 @@ def force_choice(settings: Settings, read: Read, f: force_mod.Force, when: force
     if f.amount_mm is not None:
         call["amount_mm"] = f.amount_mm
     why = read.refused.get(when)
-    figures = None
-    if plan:
-        rows = report.force_rows(settings, plan)
-        s = plan.summary
-        figures = {k: rows[k] for k in ("start", "as_of", "minutes", "litres")} | {
-            "cost": messages.money(plan.cost),
-            "budget_cost": messages.money(plan.budget_cost), "extra_cost": messages.money(plan.extra_cost),
-            "extra": round(plan.extra_cost or 0) > 0,
-            "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key),
-                       **{k: rows["zones"][z.key][k] for k in ("mm", "litres", "minutes")}} for z in settings.zones]}
     return {"key": key, "kind": f.kind.value, "when": when.value, "label": Name(f"entity.button.{key}.name"),
-            "figures": figures,
+            "figures": figures(settings, plan) if plan else None,
             "amount": {"mm": f.amount_mm, **amount_limits(settings)} if f.kind is force_mod.Kind.FULL else None,
             "press": _action("force", Name(f"entity.button.{key}.name"), "sprink_o_matic", "force", call,
                              refused=(why and Name(f"exceptions.force_{why}.message")) if read.acts else READ_ONLY)}

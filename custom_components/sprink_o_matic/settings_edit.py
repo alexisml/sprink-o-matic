@@ -12,23 +12,28 @@ empty: about the whole.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant, valid_entity_id
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
 from . import const, sun
-from .core import codec, coverage, input_table, rain
+from .core import codec, coverage, input_table, messages, rain
 from .core import fields as F
+from .core import force as force_mod
 from .core import meter as meter_mod
 from .core import night as night_mod
+from .core.messages import Message
 from .core.model import Settings, Site, block_max_pending, upgrade
 from .probes import is_rain
 from .probes import kind as probe_kind
 
+NOTIFY = ("notify_action", "notify_data")   # the safety message's, given with the inputs (D-51)
 NOTIFY_DOMAINS = ("notify", "script")       # the safety message goes to a notify action or a script (C-86)
 
 
@@ -58,7 +63,7 @@ def _entity_problems(typed: dict[str, Any], zone: str | None = None) -> list[F.P
     """What the inputs' table refuses, of every input that isn't a zone's or of all of a zone's: a required one
     missing, an entity of a kind it doesn't take, one where it takes several (or the other way), an unknown key."""
     table = {i.key: i for i in (input_table.GLOBAL if zone is None else input_table.ZONE)}
-    out = [_input_problem("bad_value", key, zone) for key in typed if key not in table]
+    out = [_input_problem("bad_value", key, zone) for key in typed if key not in table and key not in NOTIFY]
     for key, spec in table.items():
         value = typed.get(key)
         if value in (None, "", []):
@@ -68,6 +73,11 @@ def _entity_problems(typed: dict[str, Any], zone: str | None = None) -> list[F.P
                 for e in (value if spec.multiple else [value])):
             out.append(_input_problem("bad_value", key, zone))
     return out
+
+
+def _given(typed: dict[str, Any]) -> dict[str, Any]:
+    """The inputs that are set, as they are stored: an empty one is left out."""
+    return {k: v for k, v in typed.items() if v not in (None, "", [])}
 
 
 def _is_action(hass, action: str) -> bool:
@@ -101,29 +111,38 @@ def window_problems(hass: HomeAssistant, data: dict) -> list[F.Problem]:
     return out
 
 
-def coverage_warning(hass: HomeAssistant, data: dict) -> str | None:
-    """F-227 (D-61): the warning when the window or the tank can't deliver what the zones need on an average day
-    of the hottest month, naming the cause; None when they can, or it can't be told (the settings don't load,
-    no zone has a flow estimate, no window that night)."""
+def coverage_short(hass: HomeAssistant, data: dict) -> coverage.Coverage | None:
+    """F-227 (D-61): the coverage when the window or the tank can't deliver what the zones need on an average day
+    of the hottest month; None when they can, or it can't be told (the settings don't load, no zone has a flow
+    estimate, no window that night)."""
     try:
         settings = Settings.from_dict(F.resolve(data, home_site(hass)))
     except (KeyError, TypeError, ValueError):
         return None
     c = sun.coverage(hass, settings)
-    return coverage.say(c) if c is not None and c.causes else None
+    return c if c is not None and c.causes else None
+
+
+def coverage_warning(hass: HomeAssistant, data: dict) -> str | None:
+    """Coverage that falls short in words, for the forms: the cause named."""
+    return coverage.say(c) if (c := coverage_short(hass, data)) is not None else None
+
+
+def window_says(hass: HomeAssistant, data: dict) -> list[Message]:
+    """On how many nights of the coming year the window is empty or too short; nothing if it can't be told."""
+    y = window_year(hass, data)
+    if y is None:
+        return []
+    out = [Message("settings.window.short", {"empty": y.empty, "short": y.short}) if y.empty or y.short
+           else Message("settings.window.enough")]
+    if y.long:                                   # start = end gives a whole day (C4): say so
+        out.append(Message("settings.window.long", {"long": y.long}))
+    return out
 
 
 def window_text(hass: HomeAssistant, data: dict) -> str:
-    """The window form's description: on how many nights of the coming year it is empty or too short."""
-    y = window_year(hass, data)
-    if y is None:
-        return ""
-    text = ("Over the coming year it has time to water every night." if not (y.empty or y.short) else
-            f"Over the coming year it is empty on {y.empty} nights and shorter than a minimum pass on "
-            f"{y.short} nights.")
-    if y.long:                                   # start = end gives a whole day (C4): say so
-        text += f" It is longer than 16 hours on {y.long} nights: check it isn't meant to be shorter."
-    return text
+    """The window form's description."""
+    return " ".join(messages.render(m) for m in window_says(hass, data))
 
 
 def _same_ids(data: dict) -> list[F.Problem]:
@@ -269,12 +288,13 @@ class Draft:
             return None
         return F.site_far(change.settings, home_site(self.hass))
 
-    def coverage_short(self, change: Change) -> str | None:
-        """The coverage warning (F-227) a change of the tank or the window brings: not one that was there."""
+    def coverage_short(self, change: Change) -> coverage.Coverage | None:
+        """The coverage (F-227) a change of the tank or the window leaves short: not as it was already."""
         if change.group not in ("tank", "window") or self.new:
             return None
-        warn = coverage_warning(self.hass, change.settings)
-        return warn if warn != coverage_warning(self.hass, self.settings) else None
+        if coverage_warning(self.hass, change.settings) == coverage_warning(self.hass, self.settings):
+            return None
+        return coverage_short(self.hass, change.settings)
 
     def take(self, change: Change) -> None:
         self.settings, self.numbered = change.settings, change.numbered
@@ -289,9 +309,8 @@ class Draft:
                 and isinstance(z.get("key"), str)}
         if refused:                                             # F-225: a key isn't changed here either
             return refused
-        if gone := sorted(self.tonight() - keys):
-            return [F.Problem(f"zones {', '.join(gone)}", "zone_in_tonight",
-                              "tonight's night still needs them; remove after it")]
+        if gone := self._gone_tonight(keys):
+            return gone
         if problems := F.check(pasted, home_site(self.hass)) or _same_ids(pasted) or \
                 window_problems(self.hass, upgrade(pasted)):
             return problems
@@ -305,6 +324,14 @@ class Draft:
         rt = self._runtime()
         return night_mod.needs(rt.state.night) if rt is not None else set()
 
+    def _gone_tonight(self, keys: set[str]) -> list[F.Problem]:
+        """The zones left out of `keys` that tonight's night still needs, or whose valve is still open."""
+        if gone := sorted(self.tonight() - keys):
+            return [F.Problem(f"zones {', '.join(gone)}", "zone_in_tonight",
+                              "tonight's night still needs them; remove after it")]
+        ours = self._runtime().state.ours if self._runtime() is not None else {}
+        return [self._valve_open(z, f"zones.{z}") for z in sorted(set(ours) - keys) if self._held(z)]
+
     def move_up(self, key: str) -> None:
         zones = self.zones
         if i := [z["key"] for z in zones].index(key):
@@ -314,6 +341,8 @@ class Draft:
         """With its inputs, unless refused."""
         if key in self.tonight():
             return [F.Problem(f"zones.{key}", "zone_in_tonight", "")]
+        if self._held(key):
+            return [self._valve_open(key, f"zones.{key}")]
         data = {**self.settings, "zones": [z for z in self.zones if z["key"] != key]}
         if problems := F.check(data, home_site(self.hass)):
             return problems
@@ -326,35 +355,107 @@ class Draft:
     def set_inputs(self, typed: dict[str, Any]) -> list[F.Problem]:
         """Every input that isn't a zone's, by key, with the safety message's `notify_action` and `notify_data`
         (D-51). Kept as typed, refused or not, to be shown again: `options` is only for a draft without problems."""
-        typed = dict(typed)
-        action, data = typed.pop("notify_action", None) or None, typed.pop("notify_data", None) or None
-        self.entities = {**typed, "zones": self.entities.get("zones", {})}
-        if action:
+        self.entities = {**{k: v for k, v in _given(typed).items() if k not in NOTIFY},
+                         "zones": self.entities.get("zones", {})}
+        if action := typed.get("notify_action") or None:
+            data = typed.get("notify_data")
             self.entities["notify"] = {"action": action} | ({"data": data} if data else {})
-        if problems := _entity_problems(typed):
-            return problems
+        return _entity_problems(typed) or list(self._input_problems(typed))[:1] or self._together()
+
+    def _input_problems(self, typed: dict[str, Any]) -> Iterator[F.Problem]:
+        action, data = typed.get("notify_action") or None, typed.get("notify_data") or None
         weather = self.hass.states.get(typed.get("forecast") or "")
-        if action and action.partition(".")[0] not in NOTIFY_DOMAINS:
-            return [_input_problem("not_a_notify_action", "notify_action")]
-        if action and not _is_action(self.hass, action):
-            return [_input_problem("unknown_action", "notify_action")]
+        if action and not (isinstance(action, str) and action.partition(".")[0] in NOTIFY_DOMAINS):
+            yield _input_problem("not_a_notify_action", "notify_action")
+        elif action and not _is_action(self.hass, action):
+            yield _input_problem("unknown_action", "notify_action")
         if data is not None and not isinstance(data, dict):
-            return [_input_problem("notify_data", "notify_data")]
+            yield _input_problem("notify_data", "notify_data")
         if rain.source(typed) is None:                            # a gauge or the forecast (F-223, D-42)
-            return [_input_problem("no_rain_source")]
+            yield _input_problem("no_rain_source")
         if weather and not rain.offers_hourly(weather.attributes.get("supported_features")):
-            return [_input_problem("no_hourly_forecast", "forecast")]
-        return self._together()
+            yield _input_problem("no_hourly_forecast", "forecast")
+
+    def inputs(self, zone: str | None = None) -> dict[str, Any]:
+        """The inputs by key, as `set_inputs` (or a zone's, `set_zone_inputs`) takes them."""
+        if zone is not None:
+            return dict(self.entities.get("zones", {}).get(zone, {}))
+        notify = self.entities.get("notify") or {}
+        return {k: v for k, v in self.entities.items() if k not in input_table.NOT_INPUTS} \
+            | {f"notify_{k}": notify[k] for k in ("action", "data") if notify.get(k)}
+
+    def change_inputs(self, typed: dict[str, Any], zone: str | None = None) -> list[F.Problem]:
+        """Some inputs, by key, the others left as they are; an empty one is taken off. Refused for what is typed
+        and for what it adds, so one refused since (a notify action gone) doesn't lock the others."""
+        before = self.inputs(zone)
+        after = _given(before | typed)
+        for refused in (lambda inputs: _entity_problems(inputs, zone),
+                        lambda inputs: _zone_unit_problems(self.hass, zone, inputs) if zone
+                        else list(self._input_problems(inputs)),
+                        lambda inputs: self._valve_problems(zone, inputs) if zone else []):
+            had = [p for p in refused(before) if p.path.rpartition(".")[2] not in typed]
+            if problems := [p for p in refused(after) if p not in had]:
+                return problems
+        if zone is not None:
+            self.entities.setdefault("zones", {})[zone] = after
+        else:
+            self.set_inputs(after)
+        return []
 
     def set_zone_inputs(self, zone: str, typed: dict[str, Any]) -> list[F.Problem]:
         """A zone's inputs, by key: taken unless refused."""
         if zone not in {z["key"] for z in self.zones}:
             return [F.Problem(f"zones.{zone}", "unknown_zone", f"no zone {zone}")]
         if problems := _entity_problems(typed, zone) or _zone_unit_problems(self.hass, zone, typed) \
-                or meter_estimate_problems(self.settings, {"zones": {zone: typed}}):
+                or meter_estimate_problems(self.settings, {"zones": {zone: typed}}) \
+                or self._running_valve(zone, typed) or self.new and self._shared_valve(zone, typed):
             return problems
-        self.entities.setdefault("zones", {})[zone] = typed
+        self.entities.setdefault("zones", {})[zone] = _given(typed)
         return []
+
+    def _held(self, zone: str) -> bool:
+        """A valve we opened is followed, booked and closed by its zone (F-210, guard.py): so the zone keeps it while
+        a pass runs, and after one that was cut or stopped, while it reads on or its report may be on its way.
+        One that can't be read isn't held, so that a dead one can be replaced."""
+        if (rt := self._runtime()) is None:
+            return False
+        night, o = rt.state.night, rt.state.ours.get(zone)
+        if night.watering is not None and night.watering.zone == zone and not night.dry_run:
+            return True
+        if o is None:
+            return False
+        if not o.seen_on and dt_util.utcnow() - o.opened < night_mod.OPEN_TIMEOUT:
+            return True
+        st = self.hass.states.get(o.entity or rt.entities["zones"].get(zone, {}).get("valve") or "")
+        return st is not None and st.state == STATE_ON
+
+    def _running_valve(self, zone: str, inputs: dict[str, Any]) -> list[F.Problem]:
+        if not self._held(zone) or inputs.get("valve") == self._runtime().entities["zones"].get(zone, {}).get("valve"):
+            return []
+        return [self._valve_open(zone, f"entities.zones.{zone}.valve")]
+
+    def _valve_open(self, zone: str, path: str) -> F.Problem:
+        return F.Problem(path, "valve_running", f"{self._name(zone)} is being watered, or its valve hasn't closed yet: "
+                                                "change the valve, or remove the zone, once it has closed")
+
+    def _shared_valve(self, zone: str, inputs: dict[str, Any]) -> list[F.Problem]:
+        """One valve on two zones: its water would be counted twice, and each would stop the other's night. Refused
+        only when it is new, not two that have shared it since before this rule."""
+        valve = inputs.get("valve")
+        stored = self.entry.options.get("entities", {}).get("zones", {}) if self.entry else {}
+
+        def had(z: str) -> bool:
+            return stored.get(z, {}).get("valve") == valve
+        other = next((z["key"] for z in self.zones if z["key"] != zone and valve
+                      and self.inputs(z["key"]).get("valve") == valve and not (had(zone) and had(z["key"]))), None)
+        return [F.Problem(f"entities.zones.{zone}.valve", "valve_shared",
+                          f"{self._name(zone)} has the same valve as {self._name(other)}")] if other else []
+
+    def _valve_problems(self, zone: str, inputs: dict[str, Any]) -> list[F.Problem]:
+        return self._running_valve(zone, inputs) or self._shared_valve(zone, inputs)
+
+    def _name(self, zone: str) -> str:
+        return next((str(z.get("name") or zone) for z in self.zones if z["key"] == zone), zone)
 
     def drop_stray_inputs(self) -> None:
         """The inputs of zones no longer in the settings go."""
@@ -363,15 +464,23 @@ class Draft:
 
     # --- the whole ---
 
+    def together(self) -> list[F.Problem]:
+        """All the settings and the inputs lack of each other."""
+        return [p for check in (tank_count_problems, meter_place_problems, meter_estimate_problems)
+                for p in check(self.settings, self.entities)]
+
     def _together(self) -> list[F.Problem]:
-        """What the settings and the inputs need of each other."""
-        return tank_count_problems(self.settings, self.entities) \
-            or meter_place_problems(self.settings, self.entities) \
-            or meter_estimate_problems(self.settings, self.entities)
+        """The first kind of them: what a form says at once."""
+        problems = self.together()
+        return [p for p in problems if p.code == problems[0].code]
 
     def problems(self) -> list[F.Problem]:
-        """The whole, before it is stored."""
-        return F.check(self.settings, home_site(self.hass)) or self._together()
+        """The whole, before it is stored: tonight's night may have begun since a part was taken."""
+        if problems := F.check(self.settings, home_site(self.hass)) or self._together():
+            return problems
+        if gone := self._gone_tonight({z["key"] for z in self.zones}):
+            return gone
+        return [p for z in self.zones for p in self._valve_problems(z["key"], self.inputs(z["key"]))]
 
     def _to_store(self) -> dict:
         """The settings as they will be stored. Opened while the update step waited, the draft shows no run maximum:
@@ -381,6 +490,10 @@ class Draft:
             return self.settings
         stored = (self.entry.options.get("settings", {}).get("waits") or {}).get("block_max_min")
         return self.settings if stored is None else {**self.settings, "waits": {**waits, "block_max_min": stored}}
+
+    def _settings(self) -> Settings:
+        """The settings the integration will run by once this is stored."""
+        return Settings.from_dict(F.resolve(self._to_store(), home_site(self.hass)))
 
     def options(self) -> dict:
         """The entry's options to store: only what differs from the defaults."""
@@ -392,15 +505,42 @@ class Draft:
         return {"settings": settings, "entities": self.entities,
                 **({"zones_numbered": self.numbered} if self.numbered else {})}
 
+    @property
+    def changed(self) -> bool:
+        """Whether storing it changes anything."""
+        return self.options() != Draft.of(self.hass, self.entry).options()
+
+    def asks(self) -> list[Message]:
+        """What storing a change does to tonight, to be asked first (F-232): the watering under way goes on with
+        it, and a force waiting for its night is cancelled."""
+        out: list[Message] = []
+        if (rt := self._runtime()) is None or not self.changed:
+            return out
+        if night_mod.under_way(rt.state.night) and not rt.state.night.dry_run:
+            what = "watering" if rt.state.night.watering else "night"
+            out.append(Message(f"settings.ask.{what}") if rt.night_goes_on(self._settings()) else
+                       Message(f"settings.ask.{what}_ends", {"night": str(rt.state.night.night)}))
+            if {z["key"] for z in self.zones} - {z.key for z in rt.settings.zones}:
+                out.append(Message("settings.ask.new_zone"))
+            if input_table.changed(rt.entities, self.entities) & input_table.DECIDING:
+                out.append(Message("settings.ask.deciding"))
+        if f := rt.state.forced:
+            out.append(Message("settings.ask.force", {"force": force_mod.label(f), "night": f.night.isoformat()}))
+        return out
+
+    def cancel_force(self) -> None:
+        """Just before a change is stored: the force waiting for its night goes, as `asks` said."""
+        if (rt := self._runtime()) is not None and (f := rt.state.forced):
+            rt.drop_force("settings_changed", Message("force.dropped_settings", {"night": f.night.isoformat()}))
+
     def tell_runtime(self, coverage_accepted: bool) -> None:
         """Just before the options are stored: what saving them says to the integration running."""
         if (rt := self._runtime()) is None:
             return
+        settings = self._settings()
         if coverage_accepted:                                  # saved past its warning: dismissed (D-62)
-            try:
-                rt.accept_coverage(Settings.from_dict(F.resolve(self._to_store(), home_site(self.hass))))
-            except (KeyError, TypeError, ValueError):
-                pass
+            rt.accept_coverage(settings)
+        rt.replan_night(settings)
         if self.tank_saved or self._tank_part() != self._tank_stored:
             rt.heed_tank_sensor()
 

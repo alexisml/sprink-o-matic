@@ -14,7 +14,10 @@ It is always created in **Off**: it keeps its books but never runs a night until
 **Settings → Devices & services → Sprink-O-Matic → Configure** opens a menu of the parts, with the soil probes and the YAML editor. Each form comes back to the menu, and **Save** keeps them all and reloads the integration in a second; no restart is needed ([F-225](../features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration)).
 
 - **An emptied field** goes back to its default, and a cleared optional input is removed.
+- **Saving while a night is under way** (not in 2026.12.4 yet) applies to the rest of that night too: the pass under way ends as planned, and each zone the new settings decide otherwise gets its new part, less what it already had. A sensor that says how dry a zone is, or what the weather does, counts from the next night, and so does a new zone. **If the new window isn't open at the hour you save, tonight's watering stops after the pass under way**: what is left waits for the next night, and the same night isn't begun again (with the start moved from 00:05 to 01:00 and saved at 00:30, nothing begins at 01:00).
 - **A zone's name** can change freely; its entity ids stay. A zone's key can't be changed: to start a zone from zero, remove it and add it again. A zone tonight's night still waters or owes water can't be removed until the night ends.
+- **A zone's valve can't be changed, nor the zone removed, while a valve we switched on for it hasn't closed** (not in 2026.12.4 yet): during its pass, and after a night cut or stopped for as long as the valve still reads on. If it stays open, close it at the controller. A valve that can't be read doesn't hold its zone, so a broken one can be replaced.
+- **Two zones can't have the same valve** (not in 2026.12.4 yet). Zones that already shared one are left as they are.
 - **A save is refused only for problems it adds.** A setting refused since it was stored (by a newer check) doesn't lock the other forms; **Save** names whatever is still refused.
 
 **What a save stores.** Only the settings that differ from their defaults (the required ones and the site are kept as given), so a default improved in a later release reaches you. That includes a value you typed that equals today's default: it follows the default if that changes. The stored settings can look much shorter after a save; the settings in use are the same.
@@ -432,7 +435,7 @@ One page per zone. In the forms it follows each zone's settings; in the YAML set
 
 | Field | Entity type | Needed | What it does |
 |---|---|---|---|
-| Valve | switch | Yes | On while the zone's valve is open. Every run is booked when it turns off, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)). |
+| Valve | switch | Yes | On while the zone's valve is open. Each zone has its own; it can't be changed while the zone is being watered (not in 2026.12.4 yet). Every run is booked when it turns off, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). A valve that is on makes the night wait ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)). |
 | Last run (minutes) | sensor | No | The controller's own count of the last run's minutes. Used for the booking when it is within 2 minutes of Sprink-O-Matic's own count. |
 | Its water meter: total | sensor | No | A water meter on this zone alone, as a running total in L or m³ ([Water meters](#water-meters)). Without it, the supply meter; without either, the estimate. |
 | Its water meter: flow | sensor | No | The same meter's flow now, in L/min (or another flow). Alone, or beside the total. |

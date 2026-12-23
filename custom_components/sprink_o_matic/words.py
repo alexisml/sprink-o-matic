@@ -20,6 +20,7 @@ from .core import messages
 FOLDER = pathlib.Path(__file__).parent / "messages"
 TRANSLATED = pathlib.Path(__file__).parent / "translations"
 NAMED = ("entity", "exceptions")                 # the parts of the translations the panel says
+EDITED = ("options", "selector")                  # and, with these, its settings view: Configure's own words
 _TABLES = f"{DOMAIN}_message_tables"
 
 
@@ -43,13 +44,13 @@ async def async_messages(hass: HomeAssistant, language: str) -> dict[str, str]:
     return messages.choose((await _files(hass))[0], language)
 
 
-async def async_table(hass: HomeAssistant, language: str) -> dict[str, str]:
+async def async_table(hass: HomeAssistant, language: str, parts: tuple[str, ...] = NAMED) -> dict[str, str]:
     """The sentences, with the names and errors of the translations under their path
     ('entity.select.mode.state.live', 'exceptions.force_off.message')."""
     has = (await _files(hass))[1]
     lang = next((x for x in (language, language.split("-")[0]) if x in has), "en")
     out = dict(await async_messages(hass, language))
-    for part in NAMED:
+    for part in parts:
         got = await async_get_translations(hass, lang, part, {DOMAIN})
         out |= {k.removeprefix(f"component.{DOMAIN}."): v for k, v in got.items()}
     return out

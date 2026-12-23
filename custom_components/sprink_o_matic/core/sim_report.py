@@ -176,21 +176,8 @@ def inputs(hours: list[S.Hour], gusts: dict[dt.datetime, float], winds: dict[dt.
 
 
 def refusal(problems: list[F.Problem]) -> Join:
-    """Refused settings in words, in any language: each path with its reason (messages `problem.<code>`),
-    a number's range from its row."""
-    def reason(p: F.Problem) -> Message:
-        try:
-            f = F.field(p.path)
-        except ValueError:
-            f = None
-        if p.code == "out_of_range" and f is not None:
-            return Message("problem.out_of_range", {"low": "−∞" if f.low is None else f"{f.low:g}",
-                                                    "high": "∞" if f.high is None else f"{f.high:g}",
-                                                    "unit": f" {f.unit}" if f.unit else ""})
-        if p.code == "bad_value" and f is not None and f.choices:
-            return Message("problem.bad_choice", {"choices": ", ".join(f.choices)})
-        return Message(f"problem.{p.code}")
-    return Join(tuple(Message("problem", {"path": p.path or "settings", "reason": reason(p)}) for p in problems))
+    """Refused settings in words, in any language: each path with its reason."""
+    return Join(tuple(Message("problem", {"path": p.path or "settings", "reason": F.reason(p)}) for p in problems))
 
 
 ASSUMED = ("rain", "wind")               # what a night may decide inside an hour (sim.assumed)

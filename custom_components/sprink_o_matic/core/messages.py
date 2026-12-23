@@ -41,6 +41,8 @@ EN: dict[str, str] = {
     "force.cancelled": "Force for tonight cancelled",
     "force.dropped_mode": ("Force for the night of {night} dropped: the mode changed. "
                            "Press it again to force in this mode"),
+    "force.dropped_settings": ("Force for the night of {night} dropped: the settings changed. "
+                               "Press it again to force with the new ones"),
     "plan.forced": "Forced. ",
     "estimated": " (estimated)",
     "joiner": " · ",
@@ -54,6 +56,7 @@ EN: dict[str, str] = {
     "night.drop_remainder": "{zone}: {litres} L left, less than a minimum run",
     "night.outside": ("{zone}: someone else watered {litres} L{estimated}, which doesn't count towards tonight's limit "
                       "or the budget; {left}"),
+    "night.replanned": "The settings changed: the rest of the night follows the new ones.",
     "night.late": ("{zone}: a late run of ours gave it {litres} L{estimated}, which counts towards tonight's limit "
                    "and the budget; {left}"),
     "night.late_open": ("{zone}: its valve reported on {minutes} min after Sprink-O-Matic switched it on, once its "
@@ -283,6 +286,27 @@ EN: dict[str, str] = {
     "sim.note.ledger_dry_run": ("The integration was in dry run in this period: beside the replay is what a dry run "
         "booked, not water used."),
     "sim.note.ledger_mixed": "In this period the integration watered on some days and ran a dry run on others.",
+    # editing the settings (F-226, F-232): what the window's form and page say, what a save asks first
+    "settings.inputs": "Weather and controller",
+    "settings.window.enough": "Over the coming year it has time to water every night.",
+    "settings.window.short": ("Over the coming year it is empty on {empty} nights and shorter than a minimum pass on "
+                              "{short} nights."),
+    "settings.window.long": "It is longer than 16 hours on {long} nights: check it isn't meant to be shorter.",
+    "settings.ask.watering": "It is watering now. The change applies at once, for the rest of the night too; the pass "
+                             "under way ends as planned.",
+    "settings.ask.night": "Tonight's watering isn't over. The change applies at once, for the rest of the night too.",
+    "settings.ask.watering_ends": "It is watering now, and the new window isn't open at this hour: tonight's "
+                                  "watering stops after this pass. What is left waits for the next night: the night "
+                                  "of {night} isn't begun again.",
+    "settings.ask.night_ends": "Tonight's watering isn't over, and the new window isn't open at this hour: it stops as "
+                               "you save. What is left waits for the next night: the night of {night} isn't begun "
+                               "again.",
+    "settings.ask.new_zone": "The new zone waters from the next night on, not tonight.",
+    "settings.ask.deciding": "A sensor that says how dry a zone is, or what the weather does, counts for the next "
+                             "night: this one is already decided.",
+    "settings.preview.inputs": "The plan can't be worked out with an entity just changed: it shows after saving.",
+    "settings.ask.force": "{force} is set for the night of {night}. Saving cancels it.",
+    "settings.ask.site_far": "The site is {km} km from Home Assistant's location, where sunrise comes from.",
     # the panel (F-232): what its buttons say and ask, and short states
     "panel.off": "Off: no night runs. This is what tonight would be.",
     "panel.limit.12_months": "the last 12 months' limit holds this month's down",

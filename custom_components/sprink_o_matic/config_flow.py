@@ -18,8 +18,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
+from .core import coverage, input_table
 from .core import fields as F
-from .core import input_table
 from .core.model import upgrade
 from .settings_edit import Draft, coverage_warning, home_site, say, window_text
 
@@ -148,9 +148,9 @@ class _Steps:
                 self.site_warned = site                                      # said once; saved if sent again
                 error = f"{far:.0f} km from Home Assistant's location, where sunrise comes from"
                 errors["base"] = "site_far"
-            if not errors and change.settings != self.coverage_warned and (warn := draft.coverage_short(change)):
+            if not errors and change.settings != self.coverage_warned and (short := draft.coverage_short(change)):
                 self.coverage_warned = F.copy(change.settings)               # said once; saved if sent again
-                error, errors["base"] = warn, "coverage_short"
+                error, errors["base"] = coverage.say(short), "coverage_short"
             if not errors:
                 draft.take(change)
                 return await (self._zone_saved(change.zone) if group == "zones" else self._next())
@@ -304,7 +304,7 @@ class _Steps:
                 self.zone_index += 1
         if self.zone_index == len(self.zone_keys):
             self.draft.drop_stray_inputs()
-            return await self._next() if self.forms else self._finish()
+            return await (self._next() if self.forms else self._done())
         key = self.zone_keys[self.zone_index]
         shown = user_input if errors else self.draft.entities.get("zones", {}).get(key, {})
         return self.async_show_form(step_id="zone", data_schema=_schema(input_table.ZONE, shown), errors=errors,
@@ -312,6 +312,10 @@ class _Steps:
 
     async def _next(self) -> ConfigFlowResult:
         raise NotImplementedError
+
+    async def _done(self) -> ConfigFlowResult:
+        """The YAML's route, at its end."""
+        return self._finish()
 
     def _finish(self) -> ConfigFlowResult:
         raise NotImplementedError
@@ -397,6 +401,9 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
                                         errors={"base": "invalid_settings"},
                                         description_placeholders={"error": say(problems)})
         return self._finish()
+
+    async def _done(self) -> ConfigFlowResult:
+        return await self.async_step_save()
 
     def _finish(self) -> ConfigFlowResult:
         self.draft.tell_runtime(coverage_accepted=self.coverage_warned is not None)
