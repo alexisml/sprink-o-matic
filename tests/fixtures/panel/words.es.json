@@ -11,7 +11,7 @@
  "confirm.mode.dry_run": "¿Cambiar a {mode}? Las noches corren solo en papel: no se abre ninguna válvula.{ends}{forced}",
  "confirm.mode.live": "¿Cambiar a {mode}? Desde ese momento Sprink-O-Matic abre las válvulas por su cuenta.{ends}{forced}",
  "confirm.mode.off": "¿Cambiar a {mode}? No corre ninguna noche hasta que lo vuelvas a cambiar.{ends}{forced}",
- "confirm.tank_full": "¿Marcar el tanque como lleno ({litres} L)? Solo si lo viste lleno.",
+ "confirm.tank_full": "¿Marcar el tanque como lleno ({litres} L)? Solo si lo viste lleno. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes la configuración del tanque.",
  "doing.dry_run": "Simulacro, no se abre ninguna válvula: {zone} regaría {minutes} min, hasta las {end}.",
  "flow.estimate": "Caudal {lpm} L/min, estimado",
  "flow.meter": "Caudal {lpm} L/min, medido",
@@ -175,7 +175,12 @@
  "warn.night_max_under_largest_dose": "El máximo absoluto por noche, {max_l} L, está por debajo de la dosis mínima de la zona más grande, {than_l} L.",
  "warn.price_lost": "Se perdió un precio de la tarifa de agua ({prices}): el dinero no paga agua que lo necesite. Escríbelo de nuevo en Configurar → Tarifa, donde aparece como ?.",
  "warn.refill_small": "Puede que el tanque no se esté llenando: miralo primero, la bomba puede funcionar en seco. Hace {nights} noches que no se cuenta lleno, y el riego puede quedar en espera. Si está lleno, corregí las estimaciones de las zonas o el uso supuesto de la casa, y tocá Tanque lleno: las dos cosas.",
- "warn.tank_assumed": "Ningún sensor cuenta el tanque desde {since}: su agua solo se supone. Si el tanque no se está llenando, la bomba puede funcionar en seco: revisá el tanque y su sensor.",
- "warn.tank_held": "Ningún sensor cuenta el tanque desde {since}: el riego se detiene cuando la cuenta llega a la reserva. Revisá el sensor, o presioná Tanque lleno si el tanque está lleno.",
+ "warn.tank_assumed": "El tanque está en modo de respaldo: ningún sensor lo cuenta desde {since}, así que lo cuenta su caudal de llenado. Esa cuenta es supuesta: si el tanque no se está llenando de verdad, la bomba puede funcionar en seco. Revisá el tanque y su sensor.",
+ "warn.tank_held": "Ningún sensor cuenta el tanque desde {since}: el riego se detiene cuando la cuenta llega a la reserva. Revisá el tanque y su sensor, o presioná Tanque lleno si el tanque está lleno.",
+ "warn.tank_held_low": "El sensor del tanque no informa desde {since}, y su última lectura fue baja ({read} L): la cuenta queda en espera y el riego termina en la reserva. Si el tanque tiene agua, presioná Tanque lleno para seguir con el caudal de llenado.",
+ "warn.tank_ignored": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. El tanque lo cuenta su caudal de llenado: si no se está llenando de verdad, la bomba puede funcionar en seco. Quitá el sensor en Configurar → Entradas, o arreglalo y guardá Configurar → Tanque y medidores para volver a usarlo.",
+ "warn.tank_ignored_again": "El sensor de nivel del tanque se ignora desde {since}, cuando se presionó Tanque lleno mientras leía {read} L. Parece que funciona otra vez. Guardá Configurar → Tanque y medidores para volver a usarlo; hasta entonces el tanque se cuenta sin él.",
+ "warn.tank_ignored_flow": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. Mientras funcione, el tanque lo cuenta su sensor de caudal de llenado: si también está mal, la bomba puede funcionar en seco. Quitá el sensor de nivel en Configurar → Entradas, o arreglalo y guardá Configurar → Tanque y medidores para volver a usarlo.",
+ "warn.tank_ignored_held": "El sensor de nivel del tanque se ignora desde {since}: se presionó Tanque lleno mientras leía {read} L. No hay caudal de llenado, así que la cuenta solo baja: nada la recarga salvo el botón Tanque lleno. Quitá el sensor en Configurar → Entradas, o arreglalo y guardá Configurar → Tanque y medidores para volver a usarlo.",
  "warn.uneven_weight": "{zone} quedó más seca que las otras zonas en {nights} de las últimas {of} noches cortas: un peso de {suggested} (ahora {weight}) las habría igualado."
 }

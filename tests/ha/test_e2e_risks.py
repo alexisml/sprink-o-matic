@@ -4,6 +4,7 @@ marked full, the window's end from Home Assistant's sunrise, a real run's bookin
 and the logbook in Spanish. Each test changes only what it is about (tests/ha/harness.py)."""
 import dataclasses
 import datetime as dt
+import re
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -14,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.sprink_o_matic.core import night as night_mod
 
 from .harness import World
+from .test_forms import shown
 from .test_warnings import ours
 
 AT = dt.datetime(2027, 1, 20, 23, 0)          # installed: the first night is the 21st, from 00:05
@@ -191,21 +193,22 @@ async def test_a_tank_never_seen_full_without_a_refill_is_empty_and_waters_nothi
     assert number(hass, "sensor.sprink_o_matic_tank") > 0
 
 
-def low_tank(world: World, options, sensor: str, **tank) -> str:
-    """Live's tank counted by `sensor`, 300 L in it under a reserve of 1000. Returns the sensor's entity."""
+def low_tank(world: World, options, sensor: str, litres: int = 300, **tank) -> str:
+    """A tank of 2000 L with a reserve of 1000 counted by `sensor`, `litres` in it. Returns the sensor's entity."""
     options["settings"]["tank"] |= {"capacity_l": 2000, "reserve_l": 1000, "house_lph": 0} | tank
     options["entities"][sensor] = entity = f"sensor.{sensor}"
-    world.sensors[entity] = 300 if sensor == "tank_level" else 0
+    world.sensors[entity] = litres if sensor == "tank_level" else 0
     return entity
 
 
-@pytest.mark.parametrize(("sensor", "rate", "silent"), [("tank_level", None, False), ("tank_level", 40, True),
-                                                        ("tank_fill", 40, True)])
+@pytest.mark.parametrize(("sensor", "silent", "rate"), [("tank_level", False, None), ("tank_level", True, None),
+                                                        ("tank_level", True, 40), ("tank_fill", True, None)])
 async def test_live_opens_nothing_from_a_tank_under_its_reserve(hass: HomeAssistant, world: World, options, sensor,
-                                                                rate, silent):
-    """F-227: a dry run's rule for its own copy never reaches Live, and a sensor that went silent, no float band set,
-    leaves the count where it was: not a valve opens. The evening's plan says so too, and the night's words speak of no
-    refill. Unavailable, the held count is a repair, the panel's line and the alert."""
+                                                                silent, rate):
+    """F-227: a dry run's rule for its own copy never reaches Live, and a sensor that went silent, no fill rate set
+    or its level last seen low (F-071), leaves the count where it was: not a valve opens. The evening's plan says so
+    too, and the night's words speak of no refill. Unavailable, the held count is a repair, the panel's line and the
+    alert."""
     entity = low_tank(world, options, sensor, fill_lpm=rate, float_band_l=None)
     await world.install(options, at=AT, tank_full=False)
     await world.go_live()
@@ -220,15 +223,16 @@ async def test_live_opens_nothing_from_a_tank_under_its_reserve(hass: HomeAssist
     assert "not enough water in the tank" in said and "refill" not in said
     await world.until(dt.time(20, 30))
     assert sum(world.rt.state.plan.summary.delivered_l.values()) == 0
-    assert ours(hass, "tank_assumed") == {} and bool(ours(hass, "tank_held")) is silent
-    assert ("tank_held" in [w.kind for w in world.rt.active_warnings()]) is silent
-    assert ("down to the reserve" in (world.attrs("binary_sensor.sprink_o_matic_alert").get("text") or "")) is silent
+    kind, says = ("tank_held_low", "press Tank full") if rate else ("tank_held", "down to the reserve")
+    assert ours(hass, "tank_assumed") == {} and bool(ours(hass, kind)) is silent
+    assert (kind in [w.kind for w in world.rt.active_warnings()]) is silent
+    assert (says in (world.attrs("binary_sensor.sprink_o_matic_alert").get("text") or "")) is silent
 
 
 async def test_a_refill_assumed_past_a_silent_sensor_is_told(hass: HomeAssistant, world: World, options):
     """F-227: with a float band the count goes on without its sensor, so a repair, the panel's line and the alert say
     that the pump can run dry, until the sensor counts again."""
-    entity = low_tank(world, options, "tank_level", fill_lpm=40, float_band_l=250)
+    entity = low_tank(world, options, "tank_level", 1700, fill_lpm=40, float_band_l=250)
     await world.install(options, at=AT, tank_full=False)
     await world.go_live()
     await world.minutes(2)
@@ -246,10 +250,45 @@ async def test_a_refill_assumed_past_a_silent_sensor_is_told(hass: HomeAssistant
     assert ours(hass, "tank_assumed") == {} and "pump" not in (world.attrs(alert).get("text") or "")
 
 
+@pytest.mark.parametrize("back_l", [None, 700])
+async def test_a_tank_whose_sensor_failed_waters_by_its_fill_rate_and_says_so(hass: HomeAssistant, world: World,
+                                                                              options, back_l):
+    """F-071: Live, no float band: the level goes unavailable at 1700 L, the fill rate counts on from there and the
+    night waters. The logbook, the alert, the night's summary and the month's count name the fallback. The sensor back
+    amid the night counts at once: 700 L is under the reserve, so no other run opens, and the logbook says both."""
+    entity = low_tank(world, options, "tank_level", 1700, fill_lpm=40, float_band_l=None)
+    await world.install(options, at=AT, tank_full=False)
+    await world.go_live()
+    await world.minutes(2)
+    world.sensors[entity] = "unavailable"
+    await world.until(dt.time(0, 40))
+    began = [x for x in world.log if "fallback mode" in x]
+    assert len(began) == 1 and "its fill rate counts it" in began[0]
+    assert "fallback mode" in world.attrs("binary_sensor.sprink_o_matic_alert")["text"]
+    assert world.rt.state.recap.now.alerts == {"alert.tank_assumed": 1}
+    opened = [k for k, _, _ in world.driven].count("Open")
+    assert opened
+    if back_l:
+        by_rate = number(hass, "sensor.sprink_o_matic_tank")
+        world.sensors[entity] = back_l
+        await world.minutes(2)
+        assert number(hass, "sensor.sprink_o_matic_tank") == back_l and ours(hass, "tank_assumed") == {}
+    await world.until(NIGHT_OVER)
+    after = [k for k, _, _ in world.driven].count("Open")
+    assert after == opened if back_l else after > opened
+    assert last_night(world)["tank_fallback"] is True
+    assert "fallback mode" in hass.states.get("sensor.sprink_o_matic_last_night").state
+    over = [x for x in world.log if "sensor counts it again" in x]
+    assert len(over) == bool(back_l)
+    if back_l:
+        said, was = (float(x) for x in re.findall(r"(\d+) L", over[0]))
+        assert said == 700 and by_rate <= was <= by_rate + 40                              # a minute's refill at most
+
+
 async def test_a_dismissed_tank_sensor_warns_again_when_it_fails_again(hass: HomeAssistant, world: World, options):
     """F-227: dismissed, it stays quiet while that failure lasts, in Off and back too; the sensor back and gone again
     is a new one."""
-    entity = low_tank(world, options, "tank_level", fill_lpm=40, float_band_l=250)
+    entity = low_tank(world, options, "tank_level", 1700, fill_lpm=40, float_band_l=250)
     await world.install(options, at=AT, tank_full=False)
     world.sensors[entity] = "unavailable"
     await world.minutes(17)
@@ -260,12 +299,72 @@ async def test_a_dismissed_tank_sensor_warns_again_when_it_fails_again(hass: Hom
         await world.select("select.sprink_o_matic_mode", mode)
         await world.minutes(2)
         assert world.rt.active_warnings() == () and "tank_assumed" in world.rt.state.dismissed
-    world.sensors[entity] = 500
+    await hass.config_entries.async_reload(world.entry.entry_id)
+    await world.minutes(2)
+    assert sum("fallback mode: no sensor" in x for x in world.log) == 1        # not again, after Off or a restart
+    world.sensors[entity] = 1650
     await world.minutes(2)
     assert "tank_assumed" not in world.rt.state.dismissed
     world.sensors[entity] = "unavailable"
     await world.minutes(17)
     assert [w.kind for w in world.rt.active_warnings()] == ["tank_assumed"] and ours(hass, "tank_assumed")
+    assert sum("fallback mode: no sensor" in x for x in world.log) == 2
+
+
+async def test_tank_full_against_a_low_reading_ignores_the_sensor_until_the_tanks_settings_are_saved(
+        hass: HomeAssistant, world: World, options):
+    """F-071, the owner's word: from the press the fill rate counts the tank. A warning that can't be dismissed, the
+    alert, the logbook and the night's summary say so, over a restart, until the tank's form is saved."""
+    low_tank(world, options, "tank_level", 700, fill_lpm=40, float_band_l=250)
+    await world.install(options, at=dt.datetime(2027, 1, 20, 23, 40), tank_full=False)
+    await world.go_live()
+    await world.minutes(2)
+    press = "button.sprink_o_matic_tank_full"
+    await world.press(press)
+    assert number(hass, "sensor.sprink_o_matic_tank") == 2000 and sum("read 700 L" in x for x in world.log) == 1
+    (issue,) = ours(hass, "tank_ignored")
+    ir.async_ignore_issue(hass, "sprink_o_matic", issue, True)
+    await hass.async_block_till_done()
+    assert ours(hass, "tank_ignored") and ir.async_get(hass).async_get_issue(
+        "sprink_o_matic", issue).dismissed_version is None
+    assert not world.rt.dismiss("tank_ignored") and world.rt.state.dismissed == {}
+    await world.until(dt.time(0, 20))
+    attrs = world.attrs("sensor.sprink_o_matic_tank")
+    assert attrs["source"] == "rate" and attrs["calculated"] and attrs["sensor_ignored_since"]
+    assert "ignored" in world.attrs("binary_sensor.sprink_o_matic_alert")["text"]
+    assert "Open" in [k for k, _, _ in world.driven] and world.rt.state.night.tank_ignored
+    assert world.rt.state.recap.now.alerts == {"alert.tank_ignored": 1}
+    await world.restart()
+    assert world.rt.state.tank.ignored and [w.kind for w in world.rt.active_warnings() if w.stays] == ["tank_ignored"]
+
+    async def saved(step, **change):
+        r = await hass.config_entries.options.async_init(world.entry.entry_id)
+        for data in ({"next_step_id": step}, None, {"next_step_id": "save"}):
+            r = await hass.config_entries.options.async_configure(r["flow_id"], data or shown(r) | change)
+        assert r["type"] == "create_entry", r.get("errors")
+        await hass.async_block_till_done()
+        await world.minutes(1)
+        return world.rt.state.tank.ignored is None
+    assert not await saved("window") and not await saved("inputs") and await saved("tank")
+    assert number(hass, "sensor.sprink_o_matic_tank") == 700 and ours(hass, "tank_ignored") == {}
+    assert sum("no longer ignored" in x for x in world.log) == 1
+    await world.press(press)
+    world.sensors["sensor.another"] = 700
+    await world.minutes(1)
+    assert ours(hass, "tank_ignored") and await saved("inputs", tank_level="sensor.another")      # another sensor set
+
+
+async def test_a_sensor_that_was_only_late_to_say_full_counts_again_by_itself(hass: HomeAssistant, world: World,
+                                                                              options):
+    entity = low_tank(world, options, "tank_level", 700, fill_lpm=40, float_band_l=250)
+    await world.install(options, at=AT, tank_full=False)
+    await world.minutes(2)
+    await world.press("button.sprink_o_matic_tank_full")
+    assert ours(hass, "tank_ignored")
+    world.sensors[entity] = 1990
+    await world.minutes(2)
+    assert ours(hass, "tank_ignored") == {} and number(hass, "sensor.sprink_o_matic_tank") == 1990
+    assert sum("agrees that the tank is full" in x for x in world.log) == 1
 
 
 async def test_a_tank_sensor_is_down_only_when_it_cannot_be_read(hass: HomeAssistant, world: World, options):

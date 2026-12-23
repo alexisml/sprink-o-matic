@@ -62,7 +62,7 @@ async def test_one_with_an_alert_it_has_no_name_for_goes_out_all_the_same(hass: 
         t, now=dataclasses.replace(t.now, alerts={"alert.moles_at_work": 1, "alert.tank_assumed": 1})))
     await world.until(dt.time(9, 5))
     (e,) = summaries(world)
-    assert "Alerts: moles at work; the tank's water only assumed." in e["text"]
+    assert "Alerts: moles at work; the tank in fallback mode, counted by its fill rate." in e["text"]
     assert caplog.text.count("no name for: alert.moles_at_work") == 1
 
 

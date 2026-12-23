@@ -314,11 +314,11 @@ def test_the_flow_stopping_is_full_only_after_a_refill_while_available(settings)
     assert stopped.full_at == NOW + 6 * M and stopped.estimate_l == 2000 and not stopped.filling
 
 
-def test_a_stale_fill_sensor_falls_back_to_the_fixed_rate(settings):
+def test_a_silent_fill_sensor_holds_the_count_until_it_failed(settings):
     s = dataclasses.replace(settings.tank, float_band_l=500, fill_lpm=40)
     t = T.book(T.full(T.Tank(), NOW, s), "lawn", 40, 1000)               # 1000 L: the float is open
     t = T.minute(t, NOW, s, fill=None, fill_set=True)                    # stale or unavailable
-    assert t.source is T.Source.RATE and t.calculated and t.filling and t.estimate_l == 1040
+    assert t.source is T.Source.NONE and t.calculated and not t.filling and t.estimate_l == 1000
     assert T.minute(t, NOW + M, s).calculated is False                   # no sensor set: plainly the rate
 
 
@@ -348,25 +348,85 @@ def test_a_level_silent_for_6_hours_is_stale():
     assert input_table.fresh(spec, NOW - 6 * H, NOW) and not input_table.fresh(spec, NOW - 6 * H - M, NOW)
 
 
-def test_a_level_that_doesnt_move_while_a_zone_runs_10_minutes_is_not_trusted_that_night(settings):
+def test_a_level_that_doesnt_move_while_a_zone_runs_10_minutes_is_not_trusted_until_it_does(settings):
     s = dataclasses.replace(settings.tank, float_band_l=500, fill_lpm=40)
-    t = T.minute(T.Tank(), NOW, s, level=(1800.0, NOW), level_set=True)
+    t = T.Tank()
+    for i in range(-20, 1):                                              # one that reports each minute
+        t = T.minute(t, NOW + i * M, s, level=(1800.0, NOW + i * M), level_set=True)
     t = T.book(t, "lawn", 9, 225)
     t = T.minute(t, NOW + 9 * M, s, level=(1800.0, NOW + 9 * M), level_set=True)
     assert t.source is T.Source.LEVEL and t.estimate_l == 1800           # 9 minutes: still trusted
     t = T.book(t, "lawn", 1, 25)
     frozen = T.minute(t, NOW + 10 * M, s, level=(1800.0, NOW + 10 * M), level_set=True)
-    assert frozen.level_frozen and frozen.source is T.Source.RATE and frozen.calculated
-    assert frozen.estimate_l == 1800 - 25                               # carries on from the last good reading
-    later = T.minute(frozen, NOW + 11 * M, s, level=(1700.0, NOW + 11 * M), level_set=True)
-    assert later.source is T.Source.RATE                                 # not trusted for the rest of the night
-    trusted = T.minute(T.new_night(later), NOW + 12 * M, s, level=(1700.0, NOW + 12 * M), level_set=True)
-    assert trusted.source is T.Source.LEVEL and trusted.estimate_l == 1700
-    moved = T.book(T.minute(T.Tank(), NOW, s, level=(1800.0, NOW), level_set=True), "lawn", 12, 300)
-    assert not T.minute(moved, NOW + 12 * M, s, level=(1500.0, NOW + 12 * M), level_set=True).level_frozen
+    assert frozen.level_frozen and frozen.source is T.Source.NONE and frozen.calculated
+    assert frozen.estimate_l == 1800 - 25                                # holds from the last good reading
+    same = T.minute(frozen, NOW + 11 * M, s, level=(1800.0, NOW + 11 * M), level_set=True)
+    assert same.level_frozen and same.estimate_l == 1775
+    moved = T.minute(same, NOW + 12 * M, s, level=(1700.0, NOW + 12 * M), level_set=True)
+    assert moved.source is T.Source.LEVEL and moved.estimate_l == 1700 and moved.ran_min == 0
+    night = T.new_night(same)                                    # a new night: its next report, whatever it says
+    assert T.minute(night, NOW + 12 * M, s, level=(1800.0, NOW + 11 * M), level_set=True).level_frozen
+    again = T.minute(night, NOW + 12 * M, s, level=(1800.0, NOW + 12 * M), level_set=True)
+    assert again.source is T.Source.LEVEL and again.estimate_l == 1800 and not again.level_any
 
 
-def test_the_level_wins_then_the_flow_then_the_rate(settings):
+@pytest.mark.parametrize(("every", "level", "trusted"), [(1, 2000.0, False), (60, 2000.0, True), (60, 1200.0, False)])
+def test_the_same_level_after_a_run_is_believed_only_if_it_may_have_filled_up_in_between(
+        settings, every, level, trusted):
+    """F-227: a level each hour may read full again after a run; one each minute can't have, nor one that reads low."""
+    s = dataclasses.replace(settings.tank, capacity_l=2000, float_band_l=250, fill_lpm=40)
+    t = T.Tank()
+    for i in range(3):
+        t = T.minute(t, NOW + i * every * M, s, level=(level, NOW + i * every * M), level_set=True)
+    t = T.book(t, "lawn", 14, 350)
+    before = T.minute(t, NOW + (3 * every - 1) * M, s, level=(level, NOW + 2 * every * M), level_set=True)
+    assert before.estimate_l == level - 350                              # until its next report: less our run
+    got = T.minute(before, NOW + 3 * every * M, s, level=(level, NOW + 3 * every * M), level_set=True)
+    assert (got.source is T.Source.LEVEL, got.estimate_l == level) == (trusted, trusted)
+
+
+def test_a_level_that_was_out_is_believed_whatever_it_says(settings):
+    s = dataclasses.replace(settings.tank, capacity_l=2000, float_band_l=250, fill_lpm=40)
+    t = T.minute(T.Tank(), NOW, s, level=(1200.0, NOW), level_set=True)
+    t = T.minute(T.book(t, "lawn", 14, 350), NOW + M, s, level_set=True, down=True)
+    assert t.level_frozen and t.estimate_l == 850
+    t = T.minute(t, NOW + 2 * M, s, level=(1200.0, NOW + 2 * M), level_set=True)
+    assert (t.source, t.estimate_l, t.ran_min) == (T.Source.LEVEL, 1200, 0)
+
+
+@pytest.mark.parametrize(("shared", "level_set", "down", "drawn", "full"), [
+    (False, False, False, 0, True), (True, False, False, 0, False), (False, True, False, 0, False),
+    (False, False, True, 0, False), (False, False, False, 100, False)])
+def test_a_flow_that_stopped_and_went_silent_left_the_tank_full(settings, shared, level_set, down, drawn, full):
+    """F-227: a refill too small to count, seen since the last run. Not a shared meter's: that may be the house."""
+    s = dataclasses.replace(settings.tank, capacity_l=2000, fill_lpm=40, house_lph=0)
+    t = T.book(T.full(T.Tank(), NOW, s), "lawn", 14, 350, NOW)
+    for i, flow in enumerate((5.0, 0.0)):
+        t = T.minute(t, NOW + i * M, s, fill=flow, fill_set=True, fill_shared=shared)
+    assert t.estimate_l == 1650
+    t = T.book(t, "lawn", 4, drawn, NOW + 10 * M)
+    t = T.minute(t, NOW + 7 * H, s, fill_set=True, fill_shared=shared, level_set=level_set, down=down)
+    assert (t.estimate_l == 2000) is full and t.source is T.Source.NONE
+    later = T.minute(t, NOW + 8 * H, dataclasses.replace(s, house_lph=20, house_on_tank=True), fill_set=True,
+                     fill_shared=shared, level_set=level_set, down=down)
+    assert later.full_at == t.full_at                                        # once: the house's draw comes off after
+
+
+def test_a_level_is_not_distrusted_before_its_next_report_is_due(settings):
+    """F-227: hourly, and 20 minutes of runs since: it counts, less the runs, until its report is overdue."""
+    s = dataclasses.replace(settings.tank, capacity_l=2000, fill_lpm=40, float_band_l=250, house_lph=0)
+    t = T.Tank()
+    for i in range(4):
+        t = T.minute(t, NOW + i * H, s, level=(1990.0 - i, NOW + i * H), level_set=True)
+    t = T.book(t, "lawn", 20, 500, NOW + 3 * H + 30 * M)
+    last = (1987.0, NOW + 3 * H)
+    early = T.minute(t, NOW + 3 * H + 59 * M, s, level=last, level_set=True)
+    assert (early.source, early.estimate_l, early.calculated) == (T.Source.LEVEL, 1487, False)
+    late = T.minute(t, NOW + 4 * H, s, level=last, level_set=True)
+    assert (late.source, late.estimate_l, late.calculated) == (T.Source.NONE, 1487, True)
+
+
+def test_the_level_wins_then_the_flow_then_the_count_holds(settings):
     s = dataclasses.replace(settings.tank, float_band_l=500, fill_lpm=40)
     t = T.book(T.full(T.Tank(), NOW, s), "lawn", 40, 1000)
     both = dict(level_set=True, fill_set=True)
@@ -374,8 +434,8 @@ def test_the_level_wins_then_the_flow_then_the_rate(settings):
     assert by_level.source is T.Source.LEVEL and by_level.estimate_l == 1200
     by_flow = T.minute(t, NOW, s, level=None, fill=20.0, **both)         # the level stale: the flow counts
     assert by_flow.source is T.Source.FLOW and by_flow.calculated and by_flow.estimate_l == 1000
-    by_rate = T.minute(t, NOW, s, level=None, fill=None, **both)
-    assert by_rate.source is T.Source.RATE and by_rate.calculated and by_rate.estimate_l == 1040
+    none = T.minute(t, NOW, s, level=None, fill=None, **both)          # held, until they failed
+    assert none.source is T.Source.NONE and none.calculated and none.estimate_l == 1000
 
 
 def test_a_level_that_moves_during_a_run_stays_trusted_and_the_run_is_not_taken_off_twice(settings):
@@ -443,13 +503,13 @@ def test_a_stuck_level_that_keeps_reporting_has_the_run_taken_off_then_is_not_tr
 def test_paper_waters_like_live_on_the_same_tank(settings, source, rate, band, refills):
     """A dry run's plan and its night, for a tank that holds one pass: with a sensor on the real tank they
     go on, as Live does when it sees the refill; without one, only where Live's own count refills. Live's plan
-    counts on no refill that only a sensor would see: with one set, the rate alone promises nothing."""
+    refills by the rate, whatever the band and the sensor, and counts on no refill that only a sensor would see."""
     from sprink_o_matic.core import state as S
     s = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=rate, float_band_l=band))
     st = S.new(s, NOW)
     st = dataclasses.replace(st, tank=dataclasses.replace(T.full(st.tank, NOW, s.tank), source=T.Source(source)),
                              deficits={"lawn": 9.0, "verge": 9.0})
-    for mode, goes_on in ((Mode.DRY_RUN, refills), (Mode.LIVE, bool(rate and (source == "rate" or band is not None)))):
+    for mode, goes_on in ((Mode.DRY_RUN, refills), (Mode.LIVE, bool(rate))):
         p = S.plan(dataclasses.replace(st, mode=mode), s, NOW, (NOW, NOW + dt.timedelta(hours=8)), S.Outlook())
         assert (sum(p.summary.delivered_l.values()) > 1000) is goes_on
     paper = S.on_paper(s, st.tank)
@@ -462,45 +522,49 @@ def test_paper_waters_like_live_on_the_same_tank(settings, source, rate, band, r
 
 
 @pytest.mark.parametrize("sensor", ["level", "fill"])
-@pytest.mark.parametrize(("rate", "band", "assumed"), [(40, 250, True), (40, 0, True), (40, None, False),
+@pytest.mark.parametrize(("rate", "band", "assumed"), [(40, 250, True), (40, 0, True), (40, None, True),
                                                        (None, 250, False), (None, None, False)])
-def test_an_unavailable_sensor_leaves_the_refill_assumed_only_with_a_band(settings, sensor, rate, band, assumed):
-    """F-227: unavailable, the count holds at its last figure, and its plan and a dry run's copy hold too; with a rate
-    and a band the refill is assumed. After a quarter of an hour either is told, until a sensor counts again."""
+def test_an_unavailable_sensor_leaves_the_tank_to_its_fill_rate_or_holds_the_count(settings, sensor, rate, band,
+                                                                                   assumed):
+    """F-227: unavailable, the count holds for a quarter of an hour; then it goes on from there by the fill rate,
+    whatever the band, or holds with no rate. Either is told from that minute on, until a sensor counts again."""
     from sprink_o_matic.core import state as S
     s = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=rate, float_band_l=band,
                                                                house_on_tank=False))
     st = dataclasses.replace(S.new(s, NOW), mode=Mode.LIVE, deficits={"lawn": 9.0, "verge": 9.0},
-                             tank=dataclasses.replace(T.full(T.Tank(), NOW, s.tank), estimate_l=300.0))
-    on = {"level": {"level": (300.0, NOW), "level_set": True}, "fill": {"fill": 0.0, "fill_set": True}}[sensor]
+                             tank=dataclasses.replace(T.full(T.Tank(), NOW, s.tank), estimate_l=1700.0))
+    on = {"level": {"level": (1700.0, NOW), "level_set": True}, "fill": {"fill": 0.0, "fill_set": True}}[sensor]
     st = dataclasses.replace(S.tank_minute(st, s, NOW, **on), dry_tank=st.tank)
+    st = dataclasses.replace(st, dry_tank=dataclasses.replace(st.tank, estimate_l=300.0))
     said, kind = [], "tank_assumed" if assumed else "tank_held"
     for i in range(1, 21):
         st = S.tank_minute(st, s, NOW + i * M, **{f"{sensor}_set": True}, down=True)
         said.append(S.tank_failure(st, s))
-    assert st.tank.calculated and st.tank.estimate_l == (1100 if assumed else 300) and T.held(st.tank) is not assumed
-    assert st.dry_tank.estimate_l == st.tank.estimate_l
+    assert st.tank.calculated and st.tank.estimate_l == (1900 if assumed else 1700) and T.held(st.tank) is not assumed
+    assert st.dry_tank.estimate_l == (1100 if assumed else 300)                     # a copy goes by the rate throughout
     assert said == [None] * 15 + [(kind, NOW + M)] * 5
     assert S.tank_failure(dataclasses.replace(st, mode=Mode.OFF), s) is None
-    for by in (S.counted(s, st.tank), S.on_paper(s, st.tank)):
-        assert by.has_tank and by.tank.fill_lpm == (rate if band is not None else None)
+    assert S.on_paper(s, st.tank) is s
     st = S.tank_full(st, s, NOW)                                                    # counted full: still unavailable
     assert S.tank_failure(st, s) == (kind, NOW + M)
-    back = S.tank_minute(st, s, NOW + 21 * M, **(on | {"level": (300.0, NOW + 21 * M)} if sensor == "level" else on))
+    back = S.tank_minute(st, s, NOW + 21 * M, **(on | {"level": (1700.0, NOW + 21 * M)} if sensor == "level" else on))
     assert S.tank_failure(back, s) is None and not back.tank.calculated
 
 
 def watered_days(settings, sensor, *, band=250.0, real_band=250.0, rate=40.0, house=0.0, over=1.0, every=0, step=1,
-                 fails=None, fail_h=None, days=5, runs=6):
+                 fails=None, fail_h=None, back_h=None, days=5, runs=6, reserve=1000,
+                 count=None):
     """Live, `days` days of a real 2000 L tank, its float opening `real_band` L down (`rate` L/min), its house drawing
     `house` L/h, and each night, an hour in, `runs` runs of 14 min (less when the count holds less, 3 at least), booked
     at 25 L/min, really 25 / `over`. The sensor reports every `every` minutes (0: only its changes), a level in steps
     of `step` L. At hour `fail_h` the float sticks shut, and the sensor goes `quiet` (still available), is `stuck` (the
-    same report over and over) or still `works`. Yields each minute: its number, the state's failure, the real litres.
+    same report over and over) or still `works`; from hour `back_h` on it works again.
+    `count`: called each minute with the state and what the sensor shows. Yields each minute: its number, the
+    state's failure, the real litres.
     """
     from sprink_o_matic.core import state as S
     s = dataclasses.replace(settings, tank=dataclasses.replace(
-        settings.tank, capacity_l=2000, reserve_l=1000, fill_lpm=rate, float_band_l=band, house_on_tank=True,
+        settings.tank, capacity_l=2000, reserve_l=reserve, fill_lpm=rate, float_band_l=band, house_on_tank=True,
         house_lph=house))
     st = dataclasses.replace(S.tank_full(S.new(s, NOW), s, NOW), mode=Mode.LIVE)
     real, opened, shown, at, ends, minutes = 2000.0, False, None, NOW, None, 0
@@ -512,8 +576,10 @@ def watered_days(settings, sensor, *, band=250.0, real_band=250.0, rate=40.0, ho
         real += came
         reads = min(round(real / step) * step, 2000) if sensor == "level" else round(came, 1)
         opened = opened and real < 2000
-        if not (failed and fails == "quiet") and (i % every == 0 if every else reads != shown):
-            shown, at = shown if failed and fails == "stuck" else reads, now
+        broken = failed and (back_h is None or i < back_h * 60)
+        if not (broken and fails == "quiet") and (i % every == 0 if every else
+                                                  reads != shown or i == (back_h or -1) * 60):
+            shown, at = shown if broken and fails == "stuck" else reads, now
         fresh = now - at < dt.timedelta(hours=6)
         st = S.tank_minute(st, s, now, running=ends is not None, **(
             {"level": (float(shown), at) if fresh else None, "level_set": True} if sensor == "level"
@@ -526,6 +592,8 @@ def watered_days(settings, sensor, *, band=250.0, real_band=250.0, rate=40.0, ho
         if not ends and i % 1440 >= 60 and (i % 1440 - 60) % 45 == 0 and (i % 1440 - 60) // 45 < runs \
                 and (minutes := min(int(S.night_water(st, s, now)[0] // 25), 14)) >= 3:
             ends = i + minutes
+        if count:
+            count(st, shown, at == now)
         yield i, S.tank_failure(st, s), real
 
 
@@ -533,7 +601,7 @@ def watered_days(settings, sensor, *, band=250.0, real_band=250.0, rate=40.0, ho
 @pytest.mark.parametrize(("house", "over", "band", "runs"), [
     (0, 1, 250, 0), (20, 1, 250, 0), (0, 1, 250, 6), (20, 1, 250, 6),      # nobody waters; and five nights
     (0, 2, 250, 1), (0, 2, 250, 6), (20, 1, 250, 1),                       # estimates twice the real flow; one run
-    (0, 1, None, 6), (0, 1, None, 0),                                      # no band: nothing assumed, nothing held
+    *((house, over, None, runs) for house in (0, 20) for over in (1, 2) for runs in (0, 1, 6)),   # no band: a band of 0
 ])
 def test_a_working_sensor_that_reports_only_changes_is_never_a_failure(settings, sensor, house, over, band, runs):
     """F-227: silent for days on a full tank, or between refills: it has nothing to say, and no minute warns."""
@@ -545,14 +613,16 @@ def test_a_working_sensor_that_reports_only_changes_is_never_a_failure(settings,
 @pytest.mark.parametrize(("sensor", "how"), [
     *(("level", {"every": m}) for m in (1, 5, 15, 30, 60)), *(("fill", {"every": m}) for m in (1, 15, 60)),
     ("level", {"step": 200}), ("level", {"step": 200, "every": 1}), ("level", {"step": 200, "every": 60}),
-    ("level", {"step": 500, "band": 550, "real_band": 550}), ("level", {"step": 200, "band": 0, "real_band": 120}),
+    ("level", {"step": 500, "band": 550, "real_band": 550}),
     ("level", {"every": 15, "rate": 10}), ("level", {"every": 60, "rate": 10}), ("level", {"rate": 10}),
     ("fill", {"band": 0, "real_band": 50}), ("fill", {"band": 0, "real_band": 0.5}),
     ("level", {"band": 0, "real_band": 50}),
     *(("level", {"every": m, "rate": 10, "band": 0, "real_band": 50}) for m in (60, 90)),
     ("level", {"every": 30, "rate": 10, "band": 400, "real_band": 400}),             # falls for hours, slower to fill
-    ("level", {"every": 10, "rate": 10, "band": 400, "real_band": 400, "step": 400}),
     ("fill", {"rate": 10, "over": 2, "band": 0, "real_band": 50}),                   # under the refill rate all along
+    *(("level", {"every": m, "band": None, "real_band": 50}) for m in (1, 15, 60)),        # no band: a band of 0
+    ("fill", {"every": 60, "band": None, "real_band": 50}),
+    ("level", {"every": 90, "rate": 10, "band": None, "real_band": 50}),
 ])
 def test_a_working_sensor_that_reports_seldom_or_in_big_steps_is_never_a_failure(settings, sensor, how, house):
     """F-227: a refill can come and go between two reports, or never move a level that shows only big steps."""
@@ -561,7 +631,7 @@ def test_a_working_sensor_that_reports_seldom_or_in_big_steps_is_never_a_failure
 
 
 @pytest.mark.parametrize("sensor", ["level", "fill"])
-@pytest.mark.parametrize(("band", "kind"), [(250, "tank_assumed"), (0, "tank_assumed"), (None, "tank_held")])
+@pytest.mark.parametrize(("band", "kind"), [(250, "tank_assumed"), (0, "tank_assumed"), (None, "tank_assumed")])
 @pytest.mark.parametrize("fail_h", [20, 26.5])                              # by day, on a full tank; amid the night
 def test_a_sensor_that_stops_reporting_is_told_once_the_runs_should_have_shown_a_refill(settings, sensor, band, kind,
                                                                                        fail_h):
@@ -577,18 +647,16 @@ def test_a_sensor_that_stops_reporting_is_told_once_the_runs_should_have_shown_a
     *(("level", "quiet", {"every": m}) for m in (1, 15, 60)), ("level", "quiet", {"step": 200}),
     ("level", "quiet", {"step": 200, "every": 1}), ("level", "quiet", {"rate": 10}), ("fill", "quiet", {"every": 60}),
     ("level", "stuck", {"every": 1}), ("level", "stuck", {"every": 1, "step": 200}),      # reports, and never moves
-    ("level", "works", {"every": 15}), ("level", "works", {"every": 60}),          # not trusted, and right: no refill
-    ("level", "works", {"every": 15, "rate": 10}),
 ])
 def test_a_sensor_that_reports_seldom_or_in_big_steps_is_told_too_when_it_fails(settings, sensor, fails, how, fail_h):
-    """F-227: the night it matters, whatever the sensor's habits; also when the level shows that no refill came."""
+    """F-227: the night it matters, whatever the sensor's habits."""
     first = next(i for i, told, _ in watered_days(settings, sensor, fails=fails, fail_h=fail_h, **how) if told)
     night = 24 * 60 if fail_h == 20 else 48 * 60
     assert night + 60 < first <= night + 60 + 6 * 45
 
 
-@pytest.mark.parametrize(("level", "band", "told"), [(1400, 250, True), (1600, 250, False), (1400, None, False),
-                                                     (1550, 0, True), (1700, 0, False)])
+@pytest.mark.parametrize(("level", "band", "told"), [(1400, 250, True), (1600, 250, False), (1400, None, True),
+                                                     (1550, None, False), (1550, 0, True), (1700, 0, False)])
 def test_a_level_that_went_quiet_on_a_low_tank_is_told_before_anything_is_drawn(settings, level, band, told):
     """F-227: twice the band down (or a level's own unknown step, a tenth of the tank): it was filling, and the sensor
     didn't show it. Told as soon as the last report is past its age limit."""
@@ -605,7 +673,7 @@ def test_a_level_that_went_quiet_on_a_low_tank_is_told_before_anything_is_drawn(
 def test_how_a_sensor_reports_is_learnt_from_its_reports(settings):
     s = dataclasses.replace(settings.tank, capacity_l=2000, fill_lpm=40, float_band_l=250)
     h = T.hear(T.Heard(), 2000.0, NOW)
-    assert (h.every_min, T.step_l(h, s)) == (60, 200)                                  # heard once: hourly, coarse
+    assert (h.every_min, T.step_l(h, s)) == (360, 200)                                 # heard once: seldom, coarse
     for i in range(1, 12):
         h = T.hear(h, 2000.0 - 30 * (i % 2), NOW + i * 30 * M)
     h = T.hear(h, 2000.0, NOW + 11 * 30 * M + M)                                       # a reconnection's extra report
@@ -636,25 +704,9 @@ def test_what_a_report_answers_for(settings, sensor, every, value, drawn):
     last = T.Heard(1900.0 if sensor == "level" else 0.0, NOW, (float(every),) * 5, (10.0,))
     t = dataclasses.replace(T.full(T.Tank(), NOW, s), drawn_l=600.0, **{f"{sensor}_heard": last})
     now = NOW + every * M
-    got = T.listen(t, now, s, running=False, level=(value, now) if sensor == "level" else None,
+    got = T.listen(t, now, s, level=(value, now) if sensor == "level" else None,
                    fill=(value, now) if sensor == "fill" else None)
     assert got.drawn_l == drawn
-
-
-@pytest.mark.parametrize(("frozen", "running", "house_h", "level", "denied"), [
-    (True, False, 0, 1490.0, True), (True, False, 0, 1510.0, False),
-    (False, False, 0, 1400.0, False),                          # trusted: the count goes by it
-    (True, True, 0, 1400.0, False),                            # a run under way isn't booked yet
-    (True, False, 5, 1450.0, False),                           # the house drew 100 L of the difference
-])
-def test_an_untrusted_level_far_under_the_count_denies_the_refill(settings, frozen, running, house_h, level, denied):
-    s = dataclasses.replace(settings.tank, capacity_l=2000, fill_lpm=40, float_band_l=250, house_on_tank=True,
-                            house_lph=20)
-    t = dataclasses.replace(T.full(T.Tank(), NOW, s), level_frozen=frozen,
-                            level_heard=T.Heard(2000.0, NOW, (15.0,), (1.0,)))
-    now = NOW + house_h * H + M
-    got = T.listen(t, now, s, level=(level, now), fill=None, running=running)
-    assert got.denied is denied
 
 
 def test_the_failures_clocks_are_kept_by_what_failed(settings):
@@ -682,12 +734,269 @@ def test_only_the_part_of_a_run_after_the_refill_showed_is_unanswered(settings):
 @pytest.mark.parametrize(("over_l", "told"), [(74, True), (76, False)])
 def test_a_held_count_that_no_longer_holds_the_shortest_run_is_told(settings, over_l, told):
     """F-227: a night never draws the last litres above the reserve, so under a run of `run_min` (3 min at 25 L/min)
-    the watering has stopped. The sensor is only silent, not unavailable."""
+    the watering has stopped. The sensor is only silent, not unavailable, and there is no rate to go on by."""
     from sprink_o_matic.core import state as S
-    s = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=40, float_band_l=None,
+    s = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=None, float_band_l=None,
                                                                house_lph=0))
     st = dataclasses.replace(S.new(s, NOW), mode=Mode.LIVE, tank=dataclasses.replace(
         T.full(T.Tank(), NOW, s.tank), estimate_l=s.tank.reserve_l + over_l))
     for i in range(16):
         st = S.tank_minute(st, s, NOW + i * M, fill_set=True)
     assert S.tank_failure(st, s) == (("tank_held", NOW) if told else None)
+
+
+@pytest.mark.parametrize("house", [0, 20])
+@pytest.mark.parametrize("how", [{"every": 60}, {"step": 200}, {"step": 500, "every": 15}])
+def test_with_an_empty_band_a_coarse_level_that_fails_is_told_before_the_tank_is_dry(settings, how, house):
+    """F-071: its steps say nothing of a small refill, so what tells is that the zones drew all the water above the
+    reserve since it last showed anything: what a held count, which stopped the watering there, was told by."""
+    told = dry = None
+    for i, failed, real in watered_days(settings, "level", band=None, fails="quiet", fail_h=20, house=house, days=2,
+                                        **how):
+        told, dry = told or (failed and i), dry or (real <= 0 and i)
+    assert told and dry and told < dry
+
+
+@pytest.mark.parametrize(("sensor", "fails"), [("level", "quiet"), ("fill", "quiet"), ("level", "stuck")])
+def test_an_empty_float_band_is_a_band_of_0_with_a_sensor_too(settings, sensor, fails):
+    """F-071: the tank and the nights are the same minute by minute, before and after the sensor fails. Only the proof
+    that it failed may take longer: what the float needs isn't known."""
+    how = dict(house=20, real_band=50, every=1 if fails == "stuck" else 0, fails=fails, fail_h=20, days=3)
+    empty, zero = (list(watered_days(settings, sensor, band=b, **how)) for b in (None, 0))
+    assert [real for *_, real in empty] == [real for *_, real in zero]
+    told = [next(i for i, failed, _ in days if failed) for days in (empty, zero)]
+    assert told[0] >= told[1] and empty[-1][1] == zero[-1][1]
+
+
+def test_the_fallback_starts_from_the_last_reading_and_never_passes_the_tanks_size(settings):
+    """F-071: 1500 L read, then nothing: held for a quarter of an hour, then it fills from there at 40 L/min, up to the
+    2000 L it holds, and a reading that comes back counts at once, however far under."""
+    s = dataclasses.replace(settings.tank, fill_lpm=40, float_band_l=None, house_lph=0)
+    t = T.minute(T.full(T.Tank(), NOW, s), NOW, s, level=(1500.0, NOW), level_set=True)
+    got = []
+    for i in range(1, 31):
+        t = T.minute(t, NOW + i * M, s, level_set=True, down=True)
+        got.append(t.estimate_l)
+    assert got == [min(1500 + 40 * max(i - 15, 0), 2000) for i in range(1, 31)] and t.silence.told == NOW + M
+    t = T.minute(t, NOW + 31 * M, s, level=(700.0, NOW + 31 * M), level_set=True)
+    assert (t.estimate_l, T.available_l(t, NOW + 31 * M, s)) == (700, 0)
+    assert (t.source, t.silence) == (T.Source.LEVEL, T.Silence())
+
+
+@pytest.mark.parametrize(("rate", "under_way", "named"), [(40, True, True), (40, False, False), (None, True, False)])
+def test_a_night_keeps_that_its_tank_was_in_fallback_though_the_sensor_came_back(settings, rate, under_way, named):
+    from sprink_o_matic.core import night as N
+    from sprink_o_matic.core import state as S
+    s = dataclasses.replace(settings, tank=dataclasses.replace(settings.tank, fill_lpm=rate, float_band_l=None))
+    st = dataclasses.replace(S.tank_full(S.new(s, NOW), s, NOW), mode=Mode.LIVE, night=N.NightState(
+        NOW.date(), NOW + 5 * H, phase=N.Phase.WAITING if under_way else N.Phase.DONE))
+    for i in range(20):
+        assert not st.night.tank_fallback or i > 15
+        st = S.tank_minute(st, s, NOW + i * M, level_set=True, down=True)
+    st = S.tank_minute(st, s, NOW + H, level=(1500.0, NOW + H), level_set=True)
+    assert S.tank_failure(st, s) is None and st.night.tank_fallback is named
+    done, acts = N.cut(st.night, NOW + H, N.Stop.MODE_CHANGED) if under_way else (None, ())
+    assert [a.summary.tank_fallback for a in acts if isinstance(a, N.Finished)] == [named] * under_way
+
+
+@pytest.mark.parametrize("fail_h", [16, 25 + 40 / 60])                                 # the day before; amid the night
+@pytest.mark.parametrize("band", [None, 0, 250])
+@pytest.mark.parametrize("every", [0, 1, 5, 10, 15, 30, 60, 120, 240])
+def test_a_working_level_never_lets_the_pump_run_dry_when_the_mains_fail(settings, every, band, fail_h):
+    """F-227: whatever its pace, its reading beats the assumed refill, and between two reports nothing is assumed."""
+    days = watered_days(settings, "level", every=every, band=band, reserve=500, fails="works", fail_h=fail_h)
+    assert min(real for *_, real in days) > 0
+
+
+@pytest.mark.parametrize("every", [0, 1, 15, 60])
+def test_a_level_that_comes_back_counts_at_once(settings, every):
+    """F-071: quiet amid a night whose mains failed, then back: its first report is the count, and ends the fallback."""
+    seen = []
+    for _ in watered_days(settings, "level", every=every, band=None, reserve=500, fails="quiet", fail_h=25 + 40 / 60,
+                          back_h=29, days=2, count=lambda st, shown, new: seen.append((st, shown, new))):
+        pass
+    i = next(i for i, (*_, new) in enumerate(seen) if new and i >= 29 * 60)
+    st, shown, _ = seen[i]
+    assert st.tank.source is T.Source.LEVEL and st.tank.silence == T.Silence()
+    assert T.level_l(st.tank, NOW + i * M, settings.tank) <= shown < 1400
+
+
+@pytest.mark.parametrize("how", [
+    *({"every": m, "fails": f} for m in (0, 1, 15, 60, 240) for f in ("quiet", "stuck", "works", None)), {"step": 500}])
+@pytest.mark.parametrize("sensor", ["level", "fill"])
+def test_the_rate_counts_exactly_while_the_warning_shows(settings, sensor, how):
+    """F-071: never a refill assumed with nothing said, and never the warning gone while it still is."""
+    seen = []
+    for _, told, _ in watered_days(settings, sensor, band=None, fail_h=25 + 40 / 60 if how.get("fails") else None,
+                                   back_h=80, **how, count=lambda st, *_: seen.append(st.tank)):
+        assert (seen[-1].source is T.Source.RATE) is (told is not None and told[0] == "tank_assumed")
+        assert T.held(seen[-1]) or told is None or told[0] == "tank_assumed"
+
+
+@pytest.mark.parametrize("every", [0, 1, 15, 30, 60, 90, 120, 150, 240])
+@pytest.mark.parametrize("band", [None, 250])
+def test_a_healthy_level_keeps_all_its_litres_whatever_its_pace(settings, every, band):
+    """Each night's four runs of 14 minutes are watered whole, and there is never a warning."""
+    ran = []
+    for i, told, _ in watered_days(settings, "level", every=every, band=band, reserve=500, runs=4, days=4,
+                                   count=lambda st, *_: ran.append(sum(st.tank.cycle_minutes.values()))):
+        assert told is None
+        assert i % 1440 != 1439 or ran[-1] == (i // 1440 + 1) * 4 * 14
+
+
+@pytest.mark.parametrize("how", [{"step": 200, "band": 0, "real_band": 120},
+                                 {"every": 10, "rate": 10, "band": 400, "real_band": 400, "step": 400}])
+def test_a_level_coarser_than_the_refills_can_be_warned_about_and_never_runs_the_pump_dry(settings, how):
+    """A known limit (F-071): its steps show neither the refill nor its lack, so its count sinks to the reserve."""
+    days = list(watered_days(settings, "level", **how))
+    assert any(told for _, told, _ in days) and min(real for *_, real in days) > 0
+
+
+@pytest.mark.parametrize(("level", "band", "full_since", "kind"), [
+    (1400, None, False, "tank_held_low"), (1450, None, False, "tank_assumed"), (1400, None, True, "tank_assumed"),
+    (550, 1000, False, "tank_held_low")])                              # by the reserve, though that float opens late
+@pytest.mark.parametrize("mode", [Mode.LIVE, Mode.DRY_RUN])
+def test_a_tank_last_seen_low_is_held_not_assumed(settings, level, band, full_since, kind, mode):
+    """F-071: the one exception to going on by the rate: what the sensor last said is that the tank wasn't filling. Its
+    plan doesn't refill either."""
+    from sprink_o_matic.core import state as S
+    s = dataclasses.replace(settings, tank=dataclasses.replace(
+        settings.tank, capacity_l=2000, reserve_l=500, fill_lpm=40, float_band_l=band, house_lph=0, house_on_tank=True))
+    st = dataclasses.replace(S.new(s, NOW), mode=mode, deficits={"lawn": 30.0, "verge": 30.0})
+    st = S.tank_minute(st, s, NOW, level=(float(level), NOW), level_set=True)
+    if full_since:
+        st = S.tank_full(st, s, NOW + M)
+    count = st.tank.estimate_l
+    for i in range(2, 60):
+        st = S.tank_minute(st, s, NOW + i * M, level_set=True, down=True)
+    assert S.tank_failure(st, s)[0] == kind and (st.tank.estimate_l == count or kind == "tank_assumed")
+    got = S.plan(st, s, NOW + H, (NOW + H, NOW + 9 * H), S.Outlook()).summary.delivered_l
+    assert (sum(got.values()) <= max(count - 500, 0)) is (kind == "tank_held_low")
+
+
+# ---- Tank full against a sensor (F-071) --------------------------------------------------------------
+
+def _pressed(settings, reads=1000.0, every=10, *, step=1, rate=40, band=250, fill_set=False, silent=False, quiet_min=0):
+    """A 2000 L tank whose level reports each `every` minutes and reads about `reads`, and Tank full pressed
+    `quiet_min` minutes after its last report. Gives the settings, the state, the press, and the last report."""
+    from sprink_o_matic.core import state as S
+    s = dataclasses.replace(settings, tank=dataclasses.replace(
+        settings.tank, capacity_l=2000, reserve_l=500, fill_lpm=rate, float_band_l=band, house_lph=0))
+    st = dataclasses.replace(S.new(s, NOW), mode=Mode.LIVE)
+    for i in range(5):
+        at = NOW + i * every * M
+        last = (reads + i % 2 * step, at)
+        st = S.tank_minute(st, s, at, level=last, level_set=True)
+    press = at + quiet_min * M
+    st = S.tank_full(st, s, press, level=None if silent else last, fill_set=fill_set)
+    return s, st, press, last
+
+
+@pytest.mark.parametrize(("how", "kind", "source"), [
+    ({}, "tank_ignored", T.Source.RATE), ({"rate": None}, "tank_ignored_held", T.Source.NONE),
+    ({"rate": None, "fill_set": True}, "tank_ignored_flow", T.Source.FLOW)])
+def test_tank_full_against_a_low_reading_ignores_the_sensor_until_it_is_heeded(settings, how, kind, source):
+    """F-071, the owner's: the count is his full tank and goes on as if no level were set, whatever it says next."""
+    from sprink_o_matic.core import state as S
+    s, st, press, last = _pressed(settings, **how)
+    assert st.tank.ignored.since == press and st.tank.ignored.read_l == last[0]
+    fill = {"fill": 0.0, "fill_at": press, "fill_set": True} if how.get("fill_set") else {}
+    for i in range(1, 60):
+        now = press + i * M
+        last = (1000.0 + i % 3, now) if i % 10 == 0 else last
+        st = S.tank_minute(st, s, now, level=last, level_set=True, **fill)
+        assert S.tank_ignored(st, s) == kind and S.tank_failure(st, s) is None
+    assert (st.tank.source, st.tank.estimate_l) == (source, 2000)
+    st = dataclasses.replace(st, tank=T.book(st.tank, "lawn", 20, 500, now))
+    after = S.tank_minute(st, s, now + M, level=last, level_set=True, **fill)
+    assert after.tank.estimate_l == (1540 if source is T.Source.RATE else 1500)
+    assert S.tank_ignored(dataclasses.replace(after, mode=Mode.OFF), s) == kind          # how the install stands
+    used = S.tank_minute(dataclasses.replace(after, tank=T.heed(after.tank)), s, now + 2 * M, level=last,
+                         level_set=True)
+    assert (used.tank.source, used.tank.estimate_l, used.tank.ignored) == (T.Source.LEVEL, last[0], None)
+    gone = S.tank_minute(after, s, now + 2 * M, level=None, level_set=False)             # the sensor removed
+    assert gone.tank.ignored is None
+
+
+@pytest.mark.parametrize(("how", "why"), [
+    ({"reads": 1990.0}, "agrees"), ({"reads": 1755.0}, "within the float's band and its step"),
+    ({"silent": True}, "unavailable")])
+def test_tank_full_ignores_no_sensor_that_agrees_or_is_silent(settings, how, why):
+    s, st, press, last = _pressed(settings, **how)
+    assert st.tank.ignored is None and st.tank.estimate_l == 2000, why
+
+
+def test_a_reading_past_the_band_and_the_step_contradicts_tank_full(settings):
+    assert _pressed(settings, reads=1747.0)[1].tank.ignored and not _pressed(settings, reads=1750.0)[1].tank.ignored
+    assert not _pressed(settings, reads=1705.0, band=None)[1].tank.ignored     # the float's need isn't known: 15%
+
+
+def test_a_coarse_sensor_contradicts_tank_full_only_past_its_step(settings):
+    assert not _pressed(settings, reads=1600.0, step=200)[1].tank.ignored
+    assert _pressed(settings, reads=1500.0, step=200)[1].tank.ignored
+
+
+def test_a_sensor_quiet_at_a_low_value_or_stuck_at_one_is_ignored_while_it_still_counts_or_reports(settings):
+    """One that reports only its changes counts the tank for hours without a word; a stuck one reports, not trusted."""
+    from sprink_o_matic.core import state as S
+    assert _pressed(settings, quiet_min=180)[1].tank.ignored
+    s, st, press, last = _pressed(settings, reads=1700.0, every=5)
+    st = dataclasses.replace(st, tank=T.book(T.heed(st.tank), "lawn", 14, 350, press + 15 * M))
+    st = dataclasses.replace(st, tank=dataclasses.replace(st.tank, level_any=False))
+    for i in (20, 30):
+        st = S.tank_minute(st, s, press + i * M, level=(1700.0, press + i * M), level_set=True)
+    assert T.held(st.tank)
+    assert S.tank_full(st, s, press + 31 * M, level=(1700.0, press + 30 * M)).tank.ignored
+
+
+def test_an_ignored_sensor_stuck_where_the_count_comes_to_doesnt_seem_to_work(settings):
+    from sprink_o_matic.core import state as S
+    s, st, press, last = _pressed(settings, rate=None)
+    st = dataclasses.replace(st, tank=T.book(st.tank, "lawn", 40, 1000, press + 40 * M))
+    st = S.tank_minute(st, s, press + H, level=(1001.0, press + H), level_set=True)
+    assert st.tank.estimate_l == 1000 and S.tank_ignored(st, s) == "tank_ignored_held"
+
+
+def test_tank_full_after_a_low_reading_and_silence_goes_on_by_the_rate_until_the_next_report(settings):
+    """F-071: the way out of the hold (`tank_held_low`): fallback mode, and the sensor isn't ignored."""
+    from sprink_o_matic.core import state as S
+    s, st, press, last = _pressed(settings, reads=1000.0)
+    st = dataclasses.replace(st, tank=T.heed(st.tank))                                     # as if it was never pressed
+    st = S.tank_minute(st, s, press, level=(1000.0, press), level_set=True)
+    st = dataclasses.replace(st, tank=T.book(st.tank, "lawn", 12, 300, press + 12 * M))
+    for i in range(12, 60):
+        st = S.tank_minute(st, s, press + i * M, level=(1000.0, press), level_set=True)
+    assert S.tank_failure(st, s)[0] == "tank_held_low" and st.tank.estimate_l == 700
+    st = S.tank_full(st, s, press + H, level=(1000.0, press))
+    assert st.tank.ignored is None
+    st = S.tank_minute(st, s, press + H + M, level=(1000.0, press), level_set=True)
+    assert S.tank_failure(st, s)[0] == "tank_assumed" and st.tank.source is T.Source.RATE
+    st = S.tank_minute(st, s, press + H + 2 * M, level=(990.0, press + H + 2 * M), level_set=True)
+    assert (st.tank.source, st.tank.estimate_l) == (T.Source.LEVEL, 990) and S.tank_failure(st, s) is None
+
+
+@pytest.mark.parametrize(("after_min", "reads", "kind"), [
+    (10, 1995.0, None),                       # full with its next report: it was only late to say so
+    (24, 1995.0, None), (26, 1995.0, "tank_ignored_again"),     # past its usual time: only the settings end it
+    (10, 1100.0, "tank_ignored"), (300, 1100.0, "tank_ignored")])
+def test_a_sensor_that_agrees_with_its_next_report_was_fine_a_later_one_only_seems_to_work(
+        settings, after_min, reads, kind):
+    from sprink_o_matic.core import state as S
+    s, st, press, last = _pressed(settings)
+    at = press + after_min * M
+    st = S.tank_minute(st, s, at, level=(reads, at), level_set=True)
+    assert S.tank_ignored(st, s) == kind
+    assert (st.tank.source, st.tank.estimate_l) == ((T.Source.RATE, 2000) if kind else (T.Source.LEVEL, 1995))
+    st = S.tank_minute(st, s, at + 7 * H, level=None, level_set=True, down=True)
+    assert S.tank_ignored(st, s) == (kind and "tank_ignored")                               # gone, it says nothing
+    assert S.tank_failure(st, s) is None
+
+
+def test_a_second_press_keeps_what_the_first_said_and_a_failed_flow_is_still_told(settings):
+    from sprink_o_matic.core import state as S
+    s, st, press, last = _pressed(settings, fill_set=True)
+    again = S.tank_full(st, s, press + H, level=(1200.0, press + H), fill_set=True)
+    assert again.tank.ignored == st.tank.ignored and again.tank.full_at == press + H
+    for i in range(1, 20):                          # the level still reads: only the flow is unavailable
+        st = S.tank_minute(st, s, press + i * M, level=last, level_set=True, fill_set=True, fill_down=True)
+    assert S.tank_failure(st, s)[0] == "tank_assumed" and S.tank_ignored(st, s) == "tank_ignored_flow"

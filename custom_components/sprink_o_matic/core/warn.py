@@ -18,6 +18,7 @@ Home Assistant shows each as a repair while it holds; the panel shows the ones n
   one is lost (`still_lost`).
 - **The tank's sensor's entry** isn't either: it leaves the list once a sensor counts again, and when the failure is
   another one, since another time (`same_silence`).
+- **The tank's sensor ignored** (F-071) can't be dismissed (`Warn.stays`): it goes when the tank's settings are saved.
 - **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
   notification points to the panel. The week's slot is used up whether or not anything was up (`due`).
 
@@ -34,7 +35,7 @@ REACHED = "night_max_reached"       # the one kind keyed by its night
 REACHED_KEPT = 5
 COVERAGE = "coverage_short"
 PRICE_LOST = "price_lost"
-TANK_SENSOR = ("tank_assumed", "tank_held")
+TANK_SENSOR = ("tank_assumed", "tank_held", "tank_held_low")
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class Warn:
     zone: str = ""                              # the zone it is about, by key ("": none)
     night: dt.date | None = None                # REACHED only: the night it is about
     error: bool = False                         # an error, not a warning (REACHED)
+    stays: bool = False                         # can't be dismissed: it is how the install stands, not an event
 
     @property
     def key(self) -> str:

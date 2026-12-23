@@ -113,6 +113,7 @@ class Runtime:
         self._spans: meter_mod.Spans = {}       # the valves' runs under way, or not booked yet, as they saw them
         self._unbooked: dict[tuple[str, dt.datetime], Unbooked] = {}    # by zone and when it opened (F-213)
         self._alert: Message | None = None      # the alert last announced (D-51)
+        self._tank_fallback = False             # the tank's fallback mode is in the logbook, its end isn't (F-071)
         self._recap_failed = False              # the month's summary failed at its moment, and that is logged
         self._recap_odd: set[str] = set()       # ... and what it has no name for, logged since it last went
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
@@ -150,6 +151,7 @@ class Runtime:
             _LOGGER.warning("mode %s is not in this build; back to off", self.state.mode)
             self.state = dataclasses.replace(self.state, mode=Mode.OFF)
         self._alert = self.alert_message()             # an alert already on isn't announced again
+        self._tank_fallback = S.in_fallback(self.state, self.settings)
         self._watch_block_max()
         self._store_night_max()
         self.state = S.without_unused_probes(self.state, self.probes.zones)    # probes taken off (P1)
@@ -518,8 +520,8 @@ class Runtime:
         """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
         the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), a
         zone's flow that changed or meter that went silent (D-63), a lost price (F-061), a tank whose
-        sensor failed (F-227), what keeps the need out of reach (F-228) and the zones' split (F-067).
-        Never changes a setting itself."""
+        sensor failed (F-227) or is ignored (F-071), what keeps the need out of reach (F-228) and the zones' split
+        (F-067). Never changes a setting itself."""
         out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
         window_min = self.shown_window().minutes or None
@@ -549,8 +551,8 @@ class Runtime:
         if "supply_flow" in meter_mod.fill_inputs(self.settings, self.entities) \
                 and self.state.tank.refused >= tank_mod.REFUSED_MAX:
             out.append(warn_mod.Warn("refill_small", {"nights": f"{self.state.tank.refused}"}))
-        if failed := S.tank_failure(self.state, self.settings):
-            out.append(warn_mod.Warn(failed[0], {"since": f"{failed[1].astimezone(self.tz):%Y-%m-%d %H:%M}"}))
+        out += [warn_mod.Warn(kind, says, stays=kind.startswith("tank_ignored"))
+                for kind, says in alerts.tank_warnings(self.state, self.settings, self.tz)]
         out += need_mod.warnings(self.need, settled) if self.state.mode is not Mode.OFF else []
         return out + uneven.advice(self.settings, self.state.nights)
 
@@ -595,13 +597,16 @@ class Runtime:
             return
         issue = ir.async_get(self.hass).async_get_issue(const.DOMAIN, event.data["issue_id"])
         if issue is not None and issue.dismissed_version is not None:
-            self.dismiss(w.key)
+            if w.stays:                                         # Home Assistant offers Ignore on every repair
+                ir.async_ignore_issue(self.hass, const.DOMAIN, event.data["issue_id"], False)
+            else:
+                self.dismiss(w.key)
 
     @callback
     def dismiss(self, key: str) -> bool:
         """Dismiss the warning `key` that holds now (Ignore, or the panel): onto the list, for good."""
         w = next((w for w in self._active.values() if w.key == key), None)
-        if w is None or self._stopped:
+        if w is None or w.stays or self._stopped:
             return False
         self.state = dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
             self.state.dismissed, w, dt_util.now(self.tz)))
@@ -726,11 +731,16 @@ class Runtime:
         self._follow_dryness()
         self._read_meters()
         running = bool(self._spans) or any(self.inputs.on("valve", z.key) for z in self.settings.zones)
+        before = self.state.tank
         state = S.tank_minute(self.state, self.settings, now, **self.inputs.tank(now), running=running)
-        if S.tank_failure(state, self.settings) != S.tank_failure(self.state, self.settings):
+        if before.ignored and not state.tank.ignored and state.tank.source is tank_mod.Source.LEVEL:
+            self.log(Message("tank.ignored_over"))
+        if any(told(state, self.settings) != told(self.state, self.settings)
+               for told in (S.tank_failure, S.tank_ignored)):
             self.update(state)
             self.check_repairs()                        # its repair and the panel's line, with the alert
             state = self.state
+        self._log_fallback(before, state, now)
         if self._beginning is None and (due := S.night_due(state, self.settings, now, self.tz, self.sun)):
             self.update(state)                          # a start missed (a restart inside the window): late
             self._start_night(due, now)
@@ -743,6 +753,38 @@ class Runtime:
         snap = self._snapshot(state, now)
         night, actions = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
         self.apply_night(night, actions, state)
+
+    @callback
+    def tank_full(self) -> None:
+        """The Tank full button (F-070). A level sensor it contradicts is ignored from now on, and that is told."""
+        now, was = dt_util.now(self.tz), self.state.tank.ignored
+        read = self.inputs.tank(now)
+        self.update(S.tank_full(self.state, self.settings, now, level=read["level"], fill_set=read["fill_set"]),
+                    now=True)
+        if self.state.tank.ignored and not was:
+            self._tank_fallback = False
+            self.log(Message("tank.ignored", {"read": f"{self.state.tank.ignored.read_l:.0f}"}))
+        if self._on_started is None:                    # else the check waits for Home Assistant to start
+            self.check_repairs()
+
+    @callback
+    def heed_tank_sensor(self) -> None:
+        """The tank's settings were saved: a level sensor that was ignored is used again, if it is still set."""
+        if self.state.tank.ignored:
+            self.log(Message("tank.ignored_saved"))
+            self.update(dataclasses.replace(self.state, tank=tank_mod.heed(self.state.tank)), now=True)
+            self.check_repairs()
+
+    def _log_fallback(self, before: tank_mod.Tank, state: S.State, now: dt.datetime) -> None:
+        """The tank's fallback mode in the logbook: when it starts, and when a sensor counts the tank again, with
+        what it says and the count until then (`before`). Off neither ends it nor starts it."""
+        if not self._tank_fallback and S.in_fallback(state, self.settings):
+            self._tank_fallback = True
+            self.log(alerts.tank(state, self.settings, self.tz))
+        elif self._tank_fallback and state.tank.silence.since is None:
+            self._tank_fallback = False
+            was, is_now = (f"{tank_mod.level_l(t, now, self.settings.tank):.0f}" for t in (before, state.tank))
+            self.log(Message("tank.fallback_over", {"now": is_now, "was": was}))
 
     def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
         """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank

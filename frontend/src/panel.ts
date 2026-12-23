@@ -391,7 +391,7 @@ export class SprinkOMaticPanel extends LitElement {
       ${v.warnings?.length ? html`<section class="card warnings">
           <h2>${this.t("warnings")}</h2>
           ${v.warnings.map((w) => html`<div class="row warning${w.error ? " error" : ""}"><p>${w.says}</p>
-            ${v.admin ? html`<button class="text" ?disabled=${this.busy}
+            ${v.admin && !w.stays ? html`<button class="text" ?disabled=${this.busy}
               @click=${() => void this.keyed("dismiss", w.key)}>${this.t("dismiss")}</button>` : nothing}</div>`)}
         </section>` : nothing}
       ${this.tonightCard()}

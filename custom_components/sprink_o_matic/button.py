@@ -5,7 +5,6 @@ from homeassistant.util import dt as dt_util
 
 from .core import force as force_mod
 from .core import night as night_mod
-from .core import state as S
 from .core.model import Mode
 from .entity import SprinkEntity
 
@@ -50,5 +49,4 @@ class TankFullButton(SprinkEntity, ButtonEntity):
     platform_domain = "button"
 
     async def async_press(self) -> None:
-        rt = self.runtime
-        rt.update(S.tank_full(rt.state, rt.settings, dt_util.now(rt.tz)), now=True)
+        self.runtime.tank_full()

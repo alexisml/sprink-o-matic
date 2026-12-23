@@ -391,7 +391,7 @@ async def test_a_refill_that_ends_with_a_valve_open_teaches_nothing(hass: HomeAs
 
 
 async def test_a_supply_flow_silent_for_hours_counts_no_refill(hass: HomeAssistant, world: World, options):
-    """As the tank's own fill sensor: past 6 hours without a report, the fixed rate counts instead."""
+    """As the tank's own fill sensor: past 6 hours without a report the count holds, until it failed (F-071)."""
     options["settings"]["tank"]["fill_lpm"] = 40
     await start(world, with_meters(options, tank=True, supply="mains", supply_flow="sensor.supply_flow"))
     await world.minutes(1)
@@ -400,7 +400,9 @@ async def test_a_supply_flow_silent_for_hours_counts_no_refill(hass: HomeAssista
     await world.minutes(5 * 60)
     assert world.attrs("sensor.sprink_o_matic_tank")["source"] == "flow"
     await world.minutes(90)
-    assert world.attrs("sensor.sprink_o_matic_tank")["source"] == "rate"
+    a = world.attrs("sensor.sprink_o_matic_tank")
+    assert (a["source"], a["calculated"], a["assumed_refill"]) == ("none", True, False)
+    assert world.rt.inputs.tank(dt_util.now(world.tz))["fill_shared"]         # silent, it is still the house's too
 
 
 # ---- outliers --------------------------------------------------------------------------------------------

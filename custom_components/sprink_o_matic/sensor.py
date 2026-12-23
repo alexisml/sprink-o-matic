@@ -152,7 +152,9 @@ def _last_night_attrs(rt: Runtime, _z) -> dict:
         return {}
     s = rt.state.nights[-1]
     return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": s.estimated, "stopped": s.stopped,
-            "waits_min": dict(s.waits_min), "zones": report.zone_rows(rt.settings, s), "trace": s.trace.compact()}
+            "waits_min": dict(s.waits_min), "tank_fallback": s.tank_fallback,
+            "tank_ignored": s.tank_ignored,
+            "zones": report.zone_rows(rt.settings, s), "trace": s.trace.compact()}
 
 
 def _money_attrs(rt: Runtime, _z) -> dict:
@@ -195,7 +197,8 @@ def _tank_attrs(rt: Runtime, _z) -> dict:
             and not tank_mod.held(t),                                                   # nor a silent one's count
             # F-227: what sets the count (level, flow, rate or none), and whether a better way is set but stale
             # or untrusted; the fill rate in use and where it comes from
-            "source": t.source.value, "calculated": t.calculated,
+            "source": t.source.value, "calculated": t.calculated or t.ignored is not None,
+            "sensor_ignored_since": t.ignored.since.isoformat() if t.ignored else None,
             **({"fill_lpm": round(t.fill_lpm, 1), "fill_from": "flow"} if t.fill_lpm is not None
                else {"fill_lpm": s.fill_lpm, "fill_from": "rate"} if t.source is tank_mod.Source.RATE
                else {"fill_lpm": None, "fill_from": None})}

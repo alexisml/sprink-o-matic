@@ -267,6 +267,7 @@ class _Steps:
     zones_numbered: int = 0                # F-225: the highest zone number given (never given again)
     site_warned: dict | None = None
     coverage_warned: dict | None = None       # the settings last warned of short coverage (F-227): kept if sent again
+    tank_saved: bool = False                  # the tank's form was sent: a sensor kept on purpose (F-071)
     coverage_stored: str | None = None        # the warning the stored settings already had (the YAML route's)
 
     # --- the group forms ---
@@ -313,6 +314,7 @@ class _Steps:
                 error, errors["base"] = warn, "coverage_short"
             if not errors:
                 self.settings = data
+                self.tank_saved = self.tank_saved or group == "tank"
                 if new:
                     self.zones_numbered = numbered
                 return await (self._zone_saved(zone) if group == "zones" else self._next())
@@ -618,6 +620,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
             del self.settings["waits"]["block_max_min"]     # not the form's to write: the update step's
             self.hidden = frozenset({"waits.block_max_min"})
         self.entities = json.loads(json.dumps(self.config_entry.options.get("entities", {})))
+        self.tank_stored = self._tank_part()
         self.coverage_stored = coverage_warning(self.hass, self.settings)
         self.zones_numbered = F.highest_zone(self.settings.get("zones") or [],
                                              self.config_entry.options.get("zones_numbered", 0))
@@ -647,6 +650,11 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         rt = getattr(self.config_entry, "runtime_data", None)
         return night_mod.needs(rt.state.night) if rt is not None and rt.state is not None else set()
 
+    def _tank_part(self) -> dict:
+        """What Tank full's word against the level sensor stands on (F-071)."""
+        return F.copy({"tank": Settings.from_dict(F.resolve(self.settings, home_site(self.hass))).tank,
+                       "level": self.entities.get("tank_level")})
+
     def _finish(self) -> ConfigFlowResult:
         # a form opened while the update step waited showed no run maximum: keep the one stored since.
         # A form that showed it and comes back without it was emptied by the owner: the default.
@@ -660,6 +668,8 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
                 rt.accept_coverage(Settings.from_dict(F.resolve(self.settings, home_site(self.hass))))
             except (KeyError, TypeError, ValueError):
                 pass
+        if rt is not None and rt.state is not None and (self.tank_saved or self._tank_part() != self.tank_stored):
+            rt.heed_tank_sensor()
         settings = F.minimal(self.settings)                 # only what differs from the defaults
         if self.hid_block_max and "block_max_min" not in waits:
             settings.setdefault("waits", {})               # the update step still to write it

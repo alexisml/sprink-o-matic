@@ -1,7 +1,7 @@
-// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 8). Every sentence
+// The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION 9). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 8;
+export const PANEL_VERSION = 9;
 
 export interface Call {
   domain: string;
@@ -191,6 +191,8 @@ export interface Warning {
   key: string;
   says: string;
   error: boolean;
+  /** It can't be dismissed: how the install stands, not an event (F-071). */
+  stays: boolean;
 }
 
 /** An entry of the dismissed list (D-62): administrators only. */

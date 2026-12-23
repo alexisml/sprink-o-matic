@@ -481,7 +481,7 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "¿Marcar el tanque como lleno (2000 L)? Solo si lo viste lleno.",
+   "confirm": "¿Marcar el tanque como lleno (2000 L)? Solo si lo viste lleno. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes la configuración del tanque.",
    "label": "Tanque lleno",
    "refused": null
   },
@@ -517,12 +517,13 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 8,
+ "version": 9,
  "warnings": [
   {
    "error": false,
    "key": "extreme_suggest_lawn",
-   "says": "Lawn está en la marca extrema (15 mm) o más desde el 2026-01-10: Forzar completo, o un peso mayor para ella, puede ayudar."
+   "says": "Lawn está en la marca extrema (15 mm) o más desde el 2026-01-10: Forzar completo, o un peso mayor para ella, puede ayudar.",
+   "stays": false
   }
  ],
  "zones": [

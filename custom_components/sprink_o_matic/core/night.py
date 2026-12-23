@@ -182,6 +182,8 @@ class Summary:
     force: str = ""                          # a forced night (F-233): its kind, else ""
     limit: dict = field(default_factory=dict)    # tonight's limit and split (F-200, planner.NightSplit.summary)
     outside_l: dict[str, float] = field(default_factory=dict)    # what someone else gave each zone meanwhile (F-213)
+    tank_fallback: bool = False              # the tank's sensor failed during it: its fill rate counted (F-071)
+    tank_ignored: bool = False               # its level sensor was ignored, by the Tank full button (F-071)
 
 
 @dataclass(frozen=True)
@@ -226,6 +228,8 @@ class NightState:
     # minutes open, minutes planned); the alert shows the last until the next night begins
     ended_early: tuple[tuple[str, float, int], ...] = ()
     outside_l: dict[str, float] = field(default_factory=dict)  # litres someone else gave each zone since then (F-213)
+    tank_fallback: bool = False                      # `Summary.tank_fallback`, so far (state.tank_minute)
+    tank_ignored: bool = False                       # ... and `Summary.tank_ignored`
 
 
 @dataclass(frozen=True)
@@ -1079,7 +1083,8 @@ def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str
     summary = Summary(state.night, dict(state.verdicts), dict(state.reasons), dict(state.delivered_l),
                       {k: v for k, v in state.owed_l.items() if v > 0}, dict(state.waits_min),
                       str(stopped) if stopped else None, state.dry_run, state.estimated, state.passes,
-                      dict(state.limits), trace, state.force, dict(state.limit), dict(state.outside_l))
+                      dict(state.limits), trace, state.force, dict(state.limit), dict(state.outside_l),
+                      state.tank_fallback, state.tank_ignored)
     done = dataclasses.replace(state, owed_l={}, watering=None, phase=Phase.DONE, trace=trace,
                                reason=str(stopped or ""), stopped=str(stopped) if stopped else None)
     acts: list[Action] = [Finished(summary)]

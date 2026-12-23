@@ -455,7 +455,7 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "Set the tank's estimate to full (2000 L)? Only when you have seen it full.",
+   "confirm": "Set the tank's estimate to full (2000 L)? Only when you have seen it full. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
    "label": "Tank full",
    "refused": null
   },
@@ -482,7 +482,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 8,
+ "version": 9,
  "warnings": [],
  "zones": [
   {

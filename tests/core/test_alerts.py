@@ -114,8 +114,10 @@ def test_a_run_closed_early_shows_until_the_next_night_begins(quiet, settings):
 
 
 @pytest.mark.parametrize(("source", "says"), [
-    ("rate", "its water is only assumed, and the pump can run dry."),
-    ("none", "only the water counted until then is used, down to the reserve.")])
+    ("rate", "The tank is in fallback mode: no sensor has counted it since 2026-12-16 14:07, so its fill rate counts "
+             "it. That count is assumed: if the tank isn't really filling, the pump can run dry."),
+    ("none", "No sensor has counted the tank since 2026-12-16 14:07: only the water counted until then is "
+             "used, down to the reserve.")])
 def test_a_tank_whose_sensor_failed_is_told_after_the_rain(quiet, settings, source, says):
     """F-227: with the time in the install's own zone; never in place of the rain's alert, which stops every
     watering; before the station's gaps; not in Off (S.tank_failure)."""
@@ -124,7 +126,7 @@ def test_a_tank_whose_sensor_failed_is_told_after_the_rain(quiet, settings, sour
     s = dataclasses.replace(quiet, mode=Mode.LIVE, filled_hours=tuple(NOW - i * HOUR for i in range(7)),
                             tank=dataclasses.replace(quiet.tank, source=tank.Source(source), calculated=True,
                                                      silence=tank.Silence(told=NOW.astimezone(dt.UTC))))
-    assert text(s, settings, tz=NOW.tzinfo) == f"No sensor has counted the tank since 2026-12-16 14:07: {says}"
+    assert text(s, settings, tz=NOW.tzinfo) == says
     rainless = dataclasses.replace(s, rain_gaps=tuple(NOW - i * HOUR for i in range(5)))
     assert text(rainless, settings, tz=NOW.tzinfo).startswith("No rain data")
     assert "tank" not in text(dataclasses.replace(s, mode=Mode.OFF), settings)

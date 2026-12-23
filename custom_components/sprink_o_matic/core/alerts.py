@@ -34,6 +34,27 @@ def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:
     return out
 
 
+def tank_warnings(state: State, settings: Settings, tz: dt.tzinfo | None) -> list[tuple[str, dict[str, str]]]:
+    """What holds of the tank's sensors, with its figures: one failed (`S.tank_failure`), one is ignored
+    (`S.tank_ignored`)."""
+    def at(when: dt.datetime) -> str:
+        return f"{when.astimezone(tz):%Y-%m-%d %H:%M}"
+
+    out = []
+    if failed := S.tank_failure(state, settings):
+        low = {"read": f"{state.tank.level_heard.value:.0f}"} if failed[0] == "tank_held_low" else {}
+        out.append((failed[0], {"since": at(failed[1]), **low}))
+    if kind := S.tank_ignored(state, settings):
+        out.append((kind, {"since": at(state.tank.ignored.since), "read": f"{state.tank.ignored.read_l:.0f}"}))
+    return out
+
+
+def tank(state: State, settings: Settings, tz: dt.tzinfo | None) -> Message | None:
+    """The first of `tank_warnings`; none in Off. The logbook says the fallback and the ignored sensor too."""
+    held = tank_warnings(state, settings, tz) if state.mode is not Mode.OFF else []
+    return Message(f"alert.{held[0][0]}", held[0][1]) if held else None
+
+
 def current(state: State, settings: Settings, controller_limit_min: float | None = None,
             block_max_pending: bool = False, names: dict[str, str] | None = None,
             tz: dt.tzinfo | None = None) -> Message | None:
@@ -72,8 +93,8 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
             return Message("alert.rain_unknown_some", {"input": source, "zones": ", ".join(
                 settings.zone(z).name for z in held)})
         return Message("alert.rain_unknown_probes", {"input": source})
-    if failed := S.tank_failure(state, settings):              # F-227; after the rain's, which stop every watering
-        return Message(f"alert.{failed[0]}", {"since": f"{failed[1].astimezone(tz):%Y-%m-%d %H:%M}"})
+    if (failed := tank(state, settings, tz)) is not None:       # F-227; after the rain's, which stop every watering
+        return failed
     if len(state.filled_hours) > STATION_GAP_HOURS:
         if missing := S.gap_inputs(state):
             return Message("alert.station_gaps", {"hours": len(state.filled_hours), "inputs": called(missing)})
