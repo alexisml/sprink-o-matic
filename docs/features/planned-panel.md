@@ -124,7 +124,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 - **Addresses and Back** (merged, not in 2026.12.4 yet):
   - Each page has its own address under the panel's (`/sprink-o-matic/money`, `/sprink-o-matic/force/force_now`), so it can be linked and survives a reload. An address the panel doesn't have shows the first page.
   - When a page is opened, then it adds one history entry, and the browser's or the app's Back returns from it.
-  - When the arrow is pressed (or a force choice's Cancel), then it goes to the page above: a step back when the person came from there, else in this page's place. So Back after the arrow never returns to the page just left.
+  - When the arrow is pressed (or a force choice's Cancel), then it goes to the page above: a step back when the person came from there, else in this page's place. So Back after the arrow never returns to the page just left. Pressed twice at once, it goes up one page.
   - When a question or a picker is open, then Back closes it, unanswered, and stays on the page.
   - When a notice's button opens `?page=force` (F-230), then the force page shows, at its own address.
   - The debug view's tabs have no address (writer's default): they are parts of one page.

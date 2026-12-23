@@ -119,7 +119,7 @@ All amounts are in your Home Assistant currency, and are irrigation's **extra** 
 
 ### `sensor.sprink_o_matic_month_cost` (Month cost)
 
-What irrigation has added to this billing month so far, never under 0. Unknown while the bill needs a [lost price](../features/money-and-tank.md#f-061-tariff); so are the 12-month cost and Budget left then. What someone else watered isn't in it, nor in the 12-month cost or the budget left ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night); **not in 2026.12.4 yet**, which counts it).
+What irrigation has added to this billing month so far, never under 0: it is 0 until something is irrigated. After that it is unknown while the bill needs a [lost price](../features/money-and-tank.md#f-061-tariff), and so are the 12-month cost and Budget left. When the house's own use already needs the lost price, nothing irrigated yet, Budget left is still the whole budget, but it buys no water (`litres` is 0) and the money counts as gone. What someone else watered isn't in it, nor in the 12-month cost or the budget left ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night); **not in 2026.12.4 yet**, which counts it).
 
 | Attribute | Meaning |
 |---|---|
@@ -168,7 +168,7 @@ What forced waterings cost this billing month past the month's money. It is not 
 
 ### `sensor.sprink_o_matic_budget_full` and `sensor.sprink_o_matic_budget_good` (Full budget, Good budget)
 
-**Not in 2026.12.4 yet.** The monthly budget that would meet all of the need in a normal year (full), or `good_pct` of its water (good), for the current season. Attributes: `summer`, `winter` and `year`, to compare with `budget_summer`, `budget_winter` and `budget_year`, your own; `upper_bound`; `as_of`; and `good_pct` on the good one. Unknown when the need costs a lost price of the tariff ([F-061](../features/money-and-tank.md#f-061-tariff)). Nothing changes your budget by itself.
+**Not in 2026.12.4 yet.** The monthly budget that would meet all of the need in a normal year (full), or `good_pct` of its water (good), for the current season. Attributes: `summer`, `winter` and `year`, to compare with `budget_summer`, `budget_winter` and `budget_year`, your own; `upper_bound`; `as_of`; and `good_pct` on the good one. Unknown when the need costs a lost price of the tariff, or lies past one: no money gets there ([F-061](../features/money-and-tank.md#f-061-tariff)). Nothing changes your budget by itself.
 
 ## Force irrigate
 

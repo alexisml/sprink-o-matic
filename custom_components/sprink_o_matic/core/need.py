@@ -203,11 +203,13 @@ def _year(ask: Ask) -> tuple[Cover, Ceilings, Ceilings]:
         w = night_mod.window(night, s.window, ask.tz, ask.sun)
         months.append((start, normal_month(s, start.month, days, None if w.problem else w.minutes)))
 
-    def cost(litres: float) -> float | None:
-        return tariff.added(house, 0.0, litres, t)
-
     def pays(money_: float) -> float:
         return tariff.m3_affordable(house, 0.0, money_, t) * 1000
+    # no money gets past a lost price, though the bill beyond it may be known (`whole_block_from`)
+    reach = pays(NO_LIMIT) + 1                          # m3_affordable rounds down to whole litres
+
+    def cost(litres: float) -> float | None:
+        return tariff.added(house, 0.0, litres, t) if litres <= reach else None
 
     def ceilings(part: float) -> Ceilings:
         costs = [(start, cost(part * sum(need.values()))) for start, need in months]

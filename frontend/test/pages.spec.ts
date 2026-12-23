@@ -59,6 +59,17 @@ for (const [name, word] of PAGES) {
   });
 }
 
+test("the arrow pressed twice at once goes one page up, and works again after", async ({page}) => {
+  await fromDashboard(page);
+  for (let i = 0; i < 2; i++) {
+    await openPage(page, "money");
+    await expect.poll(() => at(page)).toBe(`${PANEL}/money`);
+    await arrow(page).evaluate((b: HTMLElement) => { b.click(); b.click(); });
+    await page.waitForTimeout(200);
+    expect(await at(page)).toBe(PANEL);
+  }
+});
+
 test("a force choice is under the force page: Back, the arrow and Cancel go there", async ({page}) => {
   await fromDashboard(page);
   const choice = planned.force.choices.find((c: any) => !c.press.refused);
@@ -102,8 +113,10 @@ test("an address the panel doesn't have shows the first page", async ({page}) =>
 
 test("a notice's ?page=force opens the force page also when the panel is already open", async ({page}) => {
   await fromDashboard(page);
+  const before = await entries(page);
   await goTo(page, `${PANEL}?page=force`);
   await expect.poll(() => at(page)).toBe(`${PANEL}/force`);
+  expect(await entries(page)).toBe(before + 1);           // the link's own entry, which the page's address replaces
   await expect(page.locator("h2.page")).toHaveText(W["page.force_title"]);
   await arrow(page).click();
   await expect.poll(() => at(page)).toBe(PANEL);
@@ -173,6 +186,25 @@ test("asked again at once after a cancel, the question stays, and Back still clo
   await page.goBack();
   await expect(dialog(page)).toHaveCount(0);
   expect(await at(page)).toBe(PANEL);
+});
+
+test("cancelled, asked again and cancelled at once: one step back, not two", async ({page}) => {
+  const view = scene("en", "watering");
+  await fromDashboard(page, view);
+  await page.getByRole("button", {name: view.tonight.cut.label}).click();
+  await expect(dialog(page)).toBeVisible();
+  await page.locator("sprink-o-matic-panel").evaluate(async (el: any, label: string) => {
+    const cancel = () => (el.shadowRoot.querySelector(".dialog button") as HTMLButtonElement).click();
+    cancel();
+    await el.updateComplete;
+    ([...el.shadowRoot.querySelectorAll("button")].find((b: any) => b.textContent.trim() === label) as any).click();
+    await el.updateComplete;
+    cancel();
+    await el.updateComplete;
+  }, view.tonight.cut.label);
+  await page.waitForTimeout(200);
+  await expect(dialog(page)).toHaveCount(0);
+  expect([await at(page), await page.evaluate(() => history.state?.from)]).toEqual([PANEL, DASHBOARD]);
 });
 
 test("a reload with a question open shows the page without it, and one Back leaves", async ({page}) => {
