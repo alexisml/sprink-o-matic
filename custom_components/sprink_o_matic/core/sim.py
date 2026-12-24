@@ -169,11 +169,11 @@ def assumed(w: Minute, before: Minute, settings: Settings) -> frozenset[str]:
     - rain: rain in this hour or the one before (the real rule reads the rain of the last minutes, and the
       flag when one is set; a replay has the hour's total, and the flag as on whenever it rained; with no
       flag, measured rain alone decides, Q-76);
-    - wind: the hour's recorded lowest and highest readings straddle the limit, or aren't known (every
+    - wind: the hour's recorded lowest and highest readings straddle a zone's limit, or aren't known (every
       10-minute mean lies between them, so on one side the replay decided as the night would)."""
-    w_ = settings.waits
     rain = any(m.rain_mmh for m in (w, before))
-    wind = w.wind_kmh is not None and (w.wind_range is None or w.wind_range[0] <= w_.wind_mean_kmh < w.wind_range[1])
+    wind = w.wind_kmh is not None and (w.wind_range is None or any(
+        w.wind_range[0] <= settings.zone_setting(z.key, "wind_mean_kmh") < w.wind_range[1] for z in settings.zones))
     return frozenset(k for k, on in (("rain", rain), ("wind", wind)) if on)
 
 

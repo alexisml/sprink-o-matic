@@ -230,6 +230,7 @@ class NightState:
     outside_l: dict[str, float] = field(default_factory=dict)  # litres someone else gave each zone since then (F-213)
     tank_fallback: bool = False                      # `Summary.tank_fallback`, so far (state.tank_minute)
     tank_ignored: bool = False                       # ... and `Summary.tank_ignored`
+    wind_held: tuple[str, ...] = ()                  # the zones the wind held at the last run (F-035): said once
 
 
 @dataclass(frozen=True)
@@ -711,11 +712,40 @@ def _waiting(state: NightState, wait: Wait, why: Step) -> NightState:
     return dataclasses.replace(state, phase=phase, reason=str(wait), waits_min=waits, trace=trace)
 
 
+def _next_zones(state: NightState, s: Settings) -> list[str]:
+    """The zones the next run may be for, in the night's order: those still owed and, in a block under way, not in
+    it yet (one closed early leaves its rest for later, Q-96)."""
+    names = [z.key for z in s.zones]
+    order = [k for k in state.order if k in names] + [k for k in names if k not in state.order]
+    return [k for k in order if state.owed_l.get(k, 0) > 0 and (state.gap_until is None or k not in state.block_zones)]
+
+
+def _wind_limits(s: Settings, key: str) -> tuple[float, float]:
+    """A zone's wind limits, mean and gust: its own, else the general ones (F-035, D-50)."""
+    return s.zone_setting(key, "wind_mean_kmh"), s.zone_setting(key, "gust_kmh")
+
+
+def _windy(state: NightState, snap: Snapshot, s: Settings, key: str) -> bool:
+    """Whether the wind holds this zone: over one of its limits, or unknown. Never on a forced night."""
+    mean, gust = _wind_limits(s, key)
+    return not state.force and (snap.wind_mean_kmh is None or snap.gust_kmh is None
+                                or snap.wind_mean_kmh > mean or snap.gust_kmh > gust)
+
+
+def _may_go(state: NightState, snap: Snapshot, s: Settings, zones: list[str]) -> list[str]:
+    """Of the zones the next run may be for, in order, those the wind lets go now; none: the night waits for it. The
+    one place that decides the order in the wind (F-035): a zone it holds is passed over, and a later one goes first
+    (D-50)."""
+    return [k for k in zones if not _windy(state, snap, s, k)]
+
+
 def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] | None:
-    """The first reason to wait, in order, with what it read."""
+    """The first reason to wait, in order, with what it read. The wind is one only when it holds every zone the next
+    run may be for."""
     w, now, last = s.waits, snap.now, state.pause_last_on
-    windy = not state.force and (snap.wind_mean_kmh is None or snap.gust_kmh is None
-                                 or snap.wind_mean_kmh > w.wind_mean_kmh or snap.gust_kmh > w.gust_kmh)
+    zones = _next_zones(state, s)
+    windy = bool(zones) and not _may_go(state, snap, s, zones)
+    says, read = _wind_says(snap, s, zones)
     rain = (False, "a forced night doesn't wait for rain (F-233)", "", {}) if state.force else \
         _rain(snap, w, state.rain_measured_at)
     hm = lambda t: t.strftime("%H:%M") if t else "-"                    # noqa: E731
@@ -736,9 +766,7 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
          {"hold_on": snap.hold_on}),
         (Wait.RAIN, *rain),
         (Wait.WIND, windy, "10-min mean and gust under their limits (unknown = windy)",
-         _wind_text(snap, w),
-         {"wind_kmh": snap.wind_mean_kmh, "wind_limit_kmh": w.wind_mean_kmh,
-          "gust_kmh": snap.gust_kmh, "gust_limit_kmh": w.gust_kmh}),
+         says, read),
     )
     on = [c for c in checks if c[1]]
     if not on:
@@ -780,33 +808,41 @@ def _rain_flag_ignored(state: NightState, snap: Snapshot, s: Settings) -> NightS
     return dataclasses.replace(state, rain_ignored=ignored, trace=trace)
 
 
-def _wind_text(snap: Snapshot, w) -> str:
-    """The wind wait's text; a reading that can't be had is named (F-224)."""
+def _wind_says(snap: Snapshot, s: Settings, zones: list[str]) -> tuple[str, dict]:
+    """The wind and the zones' limits, as a text and as the trace's inputs; one pair of limits when the zones share
+    it. A reading that can't be had is named (F-224)."""
+    limits = {k: _wind_limits(s, k) for k in zones}
+    wind, gust = num(snap.wind_mean_kmh), num(snap.gust_kmh)
+    if len(set(limits.values())) == 1:
+        mean, most = next(iter(limits.values()))
+        text = f"wind {wind} km/h (limit {num(mean)}), gust {gust} (limit {num(most)})"
+        read = {"wind_kmh": snap.wind_mean_kmh, "wind_limit_kmh": mean,
+                "gust_kmh": snap.gust_kmh, "gust_limit_kmh": most}
+    else:
+        text = f"wind {wind} km/h, gust {gust} (limits: " + ", ".join(
+            f"{k} {num(mean)} and {num(most)}" for k, (mean, most) in limits.items()) + ")"
+        read = {"wind_kmh": snap.wind_mean_kmh, "gust_kmh": snap.gust_kmh, "limits_kmh": limits}
     unknown = [n for n, v in (("wind", snap.wind_mean_kmh), ("gust", snap.gust_kmh)) if v is None]
-    if unknown:
-        return f"{' and '.join(unknown)} unknown (no reading counts as windy)"
-    return (f"wind {num(snap.wind_mean_kmh)} km/h (limit {num(w.wind_mean_kmh)}), gust {num(snap.gust_kmh)} "
-            f"(limit {num(w.gust_kmh)})")
+    return f"{' and '.join(unknown)} unknown (no reading counts as windy)" if unknown else text, read
 
 
 def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[str, Flow | None]
                    ) -> tuple[NightState, list[Action]]:
     """The next run: the next zone of the block under way, after the gap, or the first of a new block. Sized
-    by `blocks.lay`, as the planner sizes them; then the tank and the window."""
+    by `blocks.lay`, as the planner sizes them; then the tank and the window. A zone the wind holds is passed over: the
+    next one it doesn't hold goes first, and it is tried again at the next zone change or block (F-035)."""
     names = {z.key: z for z in s.zones}
-    order = [k for k in (state.order or tuple(names)) if k in names] + [k for k in names if k not in state.order]
-    pending = [k for k in order if state.owed_l.get(k, 0) > 0]
     going = state.gap_until is not None
-    first = next(k for k in pending if not going or k not in state.block_zones) if pending else None
+    zones = _next_zones(state, s)
+    pending = _may_go(state, snap, s, zones)
+    first = pending[0] if pending else None
     if first is not None and usable(flows.get(first)) is None:    # 0 or less L/min: no flow, never divided by
         zone = names[first]
         return _drop(state, zone.key, Message("night.drop_no_flow", {"zone": zone.name}),
                      tstep("no_flow", "stop", "a flow is known", f"{zone.key} dropped", snap.now,
                            text=f"{zone.name}: no flow known, dropped for tonight"))
     w = s.waits
-    owed = [(k, state.owed_l[k], usable(flows.get(k)).lpm) for k in pending if usable(flows.get(k)) is not None
-            and not (going and k in state.block_zones)]   # a block under way goes on with zones not yet in it
-                                                          # (one closed early leaves its rest for later, Q-96)
+    owed = [(k, state.owed_l[k], usable(flows.get(k)).lpm) for k in pending if usable(flows.get(k)) is not None]
     laid = blocks_mod.lay(owed, w.block_max_min, w.run_min, used=state.block_min if going else 0.0,
                           done=state.block_zones if going else ())
     block = laid[0] if laid else ()
@@ -859,10 +895,19 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
                 owed_l=owed_l, flow_lpm=flow.lpm, source="estimate" if flow.estimated else "meter",
                 block_max_min=w.block_max_min, **({"block_used_min": state.block_min} if going else {}),
                 controller_limit_min=snap.controller_limit_min, room_min=room, **tank)
+    trace = state.trace
+    over = tuple(zones[:zones.index(zone.key)])               # before it in the order: held by the wind
+    if over and over != state.wind_held:                      # once, not before every run
+        says, read = _wind_says(snap, s, over)
+        trace = trace.add(tstep("wind", "info", "a zone the wind holds lets the next one it doesn't hold go first, and "
+                                "is tried again at the next zone change or block (F-035)", at=snap.now,
+                                text=f"{', '.join(over)} waits for calm, {zone.key} goes first: {says}",
+                                waiting=list(over), **read))
     state = dataclasses.replace(state, watering=wtr, phase=Phase.WATERING, reason=zone.key,
-                                estimated=state.estimated or flow.estimated, trace=state.trace.add(run),
+                                estimated=state.estimated or flow.estimated, trace=trace.add(run),
                                 gap_until=None, block_min=state.block_min if going else 0.0,
-                                block_zones=(state.block_zones if going else ()) + (zone.key,))
+                                block_zones=(state.block_zones if going else ()) + (zone.key,),
+                                wind_held=over)
     return state, [Open(zone.key, zone.valve, minutes, state.dry_run), Log(text)]
 
 

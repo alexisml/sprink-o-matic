@@ -47,7 +47,7 @@ HOUR = dt.timedelta(hours=1)
 MISSING_MAX = 0.2           # more of the hours so far than this without a value: coverage unknown
 CAUSE_NIGHTS = 14           # the last nights of the replay a cause is looked for in ...
 CAUSE_MIN = 3               # ... on at least this many of them, and on more than half of those that owed water
-CAUSES = ("window", "tank", "night_max")          # not money: each has a repair
+CAUSES = ("window", "wind", "tank", "night_max")  # not money: each has a repair
 LIMITS = ("budget", "year", "lost_price", "care", "lost_nights", "short_nights", *CAUSES, "missing_data")
 CALM = sim.Minute(0.0, 0.0, False, 0.0)
 NAMED_MIN = 0.01            # a limit that gives back less than this part of the need isn't named
@@ -416,10 +416,10 @@ def causes(settings: Settings, days: list[sim.Day], flows: dict[str, water.Flow 
     CAUSE_NIGHTS nights that owed water, more than half (and at least CAUSE_MIN) ended short, and a zone they
     left short was past its due mark on average since: a night caught up by the next one is no cause.
 
-    A short night's cause: the absolute maximum, when it cut the night; else the tank, when it is the larger
-    part of what was missing: waiting for it was at least half of the night's waiting (the soaks aside), and at
-    least half as long as watering what was missing takes, at the zones' flows; else the window (the soaks and
-    the waits for wind and rain are part of it). Returns each cause of at least a third of the short nights, with
+    A short night's cause: the absolute maximum, when it cut the night; else the tank or the wind, when it is the
+    larger part of what was missing: waiting for it was at least half of the night's waiting (the soaks aside), and
+    at least half as long as watering what was missing takes, at the zones' flows; else the window (the soaks and
+    the waits for rain are part of it). Returns each cause of at least a third of the short nights, with
     its share of them."""
     owed = [d for d in days if d.night is not None and (d.night.delivered_l or d.night.short_l)][-CAUSE_NIGHTS:]
     found: dict[str, int] = {}
@@ -434,9 +434,10 @@ def causes(settings: Settings, days: list[sim.Day], flows: dict[str, water.Flow 
         short += 1
         zones |= left or set(n.limit.get("parts", {}))
         wait = {k: v for k, v in n.waits_min.items() if k != night_mod.Wait.SOAK}
-        tank = wait.get(night_mod.Wait.TANK, 0)
         missing = sum(v / f.lpm for k, v in n.short_l.items() if (f := water.usable(flows.get(k))) is not None)
-        why = "night_max" if cut else "tank" if tank and tank * 2 >= max(missing, sum(wait.values())) else "window"
+        least = max(missing, sum(wait.values())) / 2
+        waited = (w for w in (night_mod.Wait.TANK, night_mod.Wait.WIND) if wait.get(w) and wait[w] >= least)
+        why = "night_max" if cut else str(next(waited, "window"))
         found[why] = found.get(why, 0) + 1
     if short < CAUSE_MIN or short * 2 <= len(owed):
         return {}
@@ -454,6 +455,10 @@ def _lifted(s: Settings, key: str) -> Settings:
     if key == "window":                                 # from its start until just before the next one's
         a = s.window.start
         return dataclasses.replace(s, window=Window(a, WindowEnd(a.at, a.sun, a.offset_min - 30, latest=None)))
+    if key == "wind":                                   # the general limits and every zone's own
+        return dataclasses.replace(
+            s, waits=dataclasses.replace(s.waits, wind_mean_kmh=NO_LIMIT, gust_kmh=NO_LIMIT),
+            zones=tuple(dataclasses.replace(z, wind_mean_kmh=None, gust_kmh=None) for z in s.zones))
     if key == "tank":
         return dataclasses.replace(s, supply=Supply(SupplyType.UNLIMITED))
     return dataclasses.replace(s, night=dataclasses.replace(s.night, max_l=NO_LIMIT))
@@ -466,7 +471,7 @@ def _gains(s: Settings, care: Care, need_l: float, short_l: float, got_l: float,
     limit (`water_l`), less those it waters with them all. The nights lost stay lost in it (`lost`), except to
     measure them. `short_nights`: the replay with every limit on, less all the month really gets (`got_l`, a
     zone's water past its need too, as in the replay); it needs no replay of its own. Each replay takes as long as
-    the need's, so only a limit that can matter gets one: at most six and the one they are compared with, and none
+    the need's, so only a limit that can matter gets one: at most seven and the one they are compared with, and none
     when nothing is short."""
     least = NAMED_MIN * need_l
     unspent = min(money_.allowance_l, short_l)
@@ -511,8 +516,8 @@ def limits(need_l: float, short_l: float, money_: budget.Money, others: tuple[st
     the nightly warning and its repair all read this.
 
     Ranked by the litres that lifting each one alone would give back (`gains`; equal ones in LIMITS' order). One
-    under NAMED_MIN of the need isn't named; `others` (the window, the tank, the absolute maximum, from `causes`)
-    always are, since each has a warning. When none reaches that and the month is still short (two limits that
+    under NAMED_MIN of the need isn't named; `others` (the window, the wind, the tank, the absolute maximum, from
+    `causes`) always are, since each has a warning. When none reaches that and the month is still short (two limits that
     only give water back together, or no time to measure: None), the money decides: it is the budget's or the year's
     when what is left of it at the month's end wouldn't pay for half of the shortfall. Else it is the nights': the
     lost ones' only if nothing was measured and some were `lost`, or the ones that ran gave less than they should."""

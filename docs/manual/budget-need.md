@@ -21,7 +21,7 @@ The second line names what cuts the coverage most, by the water you would get ba
 | `care` | There is money left, and the budget care keeps it back to make it last. | Your choice: the Budget care select. |
 | `lost_nights` | Watering began late in the month, or some nights were off, in Dry run or stopped. | Nothing; look at the stopped nights, if any. |
 | `short_nights` | The nights ran, and gave less water than worked out: they waited for the tank, the wind or the rain, or a zone gave less than its flow. | With a tank, check its fill rate and `float_band_l` in Configure → Tank. |
-| `window`, `tank`, `night_max` | The water can't be delivered, whatever the budget. | See [below](#when-money-isnt-the-reason). |
+| `window`, `wind`, `tank`, `night_max` | The water can't be delivered, whatever the budget. | See [below](#when-money-isnt-the-reason). |
 | `missing_data` | The coverage isn't known: too much weather is missing, or there is no rain gauge. | See `problem` on the sensor. |
 
 If your budget would be enough in a normal month and this one still falls short, it says that the month is on course to cover about 70%, with no budget to suggest. The first statement of each billing month also goes to the logbook.
@@ -53,7 +53,7 @@ Nothing changes your budget by itself.
 
 ## When money isn't the reason
 
-A repair names what else keeps the need out of reach, on most of the last 14 nights of this billing month that owed water: the window is too short, the tank fills too slowly, or the absolute maximum per night is too low. No budget helps there. The tank is named only when waiting for it cost at least half of the missing watering time; otherwise it is the window. The count starts again with each billing month, so a repair can go on its first day and come back some nights later. See [Repairs](messages.md#repairs); you can dismiss it for good. When the warning about your [settings' coverage](messages.md#repairs) already stands for the same cause, or you dismissed that one, this one stays quiet.
+A repair names what else keeps the need out of reach, on most of the last 14 nights of this billing month that owed water: the window is too short, the wind limits leave too little calm, the tank fills too slowly, or the absolute maximum per night is too low. No budget helps there. The wind or the tank is named only when waiting for it cost at least half of the missing watering time; otherwise it is the window. The count starts again with each billing month, so a repair can go on its first day and come back some nights later. See [Repairs](messages.md#repairs); you can dismiss it for good. When the warning about your [settings' coverage](messages.md#repairs) already stands for the same cause, or you dismissed that one, this one stays quiet.
 
 A low coverage also explains why [tonight's limit](entities.md#money) holds most nights: the money is spread over the month.
 

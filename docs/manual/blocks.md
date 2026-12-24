@@ -55,7 +55,7 @@ The rules behind the above (DESIGN.md Q-52, Q-58, Q-60 to Q-64):
 - **The order** is the driest zone first (Q-52), its dryness times its [weight](short-nights.md).
 - **Too little of the block left** for the next zone's shortest run: the block ends early and that zone opens the next block (Q-62).
 - **The tank:** while it refills, a block starts only when all its runs fit above the reserve; with no refill coming, a shorter block if at least one shortest run fits. At a zone change, a next run the tank can't hold ends the block (Q-63).
-- **Wind, rain, a pause or wait switch, or someone else watering, seen when the gap ends:** the block ends there, and the long wait counts from the last valve's close (Q-64).
+- **Wind (when it holds every zone left for the block), rain, a pause or wait switch, or someone else watering, seen when the gap ends:** the block ends there, and the long wait counts from the last valve's close (Q-64).
 - **Another valve opening during a gap** stops the night in Live (D-53): nothing of ours is open, and nothing more opens. In Dry run it waits like any other watering (it ends the block).
 - **A run closed before its end** (the controller's own run limit, or by hand; Q-96, D-60): the minutes it was open are booked, an alert says so until the next night, and the block goes on with the next zone after the gap; the zone's rest comes in a later block.
 - **In Live**, the gap starts when our valve reports closed; a valve that doesn't is switched off again every 30 seconds for 2 minutes, then the night stops (D-54).

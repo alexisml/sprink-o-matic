@@ -730,6 +730,85 @@ def test_a_wait_at_the_zone_change_ends_the_block_and_the_soak_counts_from_the_l
     assert any(s.check == "block" and "ends" in s.text for s in state.trace.run)
 
 
+def _exposed(settings, *zones, **waits):
+    """The zones named wait above 6 km/h of wind or a gust of 15; the others follow the general 12 and 25."""
+    s = _blocks(settings, **waits)
+    for z in zones:
+        s = s.with_zone(z, wind_mean_kmh=6, gust_kmh=15)
+    return s
+
+
+@pytest.mark.parametrize("wind, gust", [(9.0, 8.0), (3.0, 20.0)])
+def test_a_zone_over_its_own_wind_limits_lets_the_next_go_first(settings, wind, gust):
+    """F-035, D-50: Lawn is the driest, but only Verge may run; Lawn waters once it is calm for it."""
+    gets_calm = lambda v: lambda i: v if i < 60 else 3.0                   # noqa: E731  until 01:05
+    state, acts = run(_exposed(settings, "lawn"), _both(10, 5), minutes=120, wind=gets_calm(wind), gust=gets_calm(gust))
+    assert _passes(state) == [("verge", 5, "00:05:00"), ("lawn", 10, "01:05:00")]
+    (over,) = [s for s in state.trace.run if s.check == "wind" and s.outcome == "info"]
+    assert over.inputs["waiting"] == ["lawn"] and "lawn" in over.text and "verge goes first" in over.text
+    assert not summary(acts).short_l
+
+
+def test_the_trace_says_once_that_a_zone_waits_for_calm(settings):
+    """Not before every run, or a windy night fills the steps kept; again when it is held anew."""
+    said = lambda st: [s.inputs["waiting"] for s in st.trace.run                                  # noqa: E731
+                       if s.check == "wind" and s.outcome == "info"]
+    s = _exposed(settings, "lawn", soak_min=5)
+    state, _ = run(s, _both(10, 60), minutes=100, wind=9.0)
+    assert [p.zone for p in state.passes] == ["verge"] * 4 and said(state) == [["lawn"]]
+    state, _ = run(s, _both(40, 60), minutes=200, wind=lambda i: 3.0 if 30 <= i < 45 else 9.0)
+    assert "lawn" in [p.zone for p in state.passes] and said(state) == [["lawn"]] * 2
+
+
+def test_the_trace_says_it_again_when_the_wind_holds_another_zone_too(settings):
+    s = _exposed(settings, "lawn", "verge", soak_min=5)
+    s = dataclasses.replace(s, zones=(*s.zones, dataclasses.replace(s.zones[1], key="beds", name="Beds", valve=3,
+                                                                    wind_mean_kmh=None, gust_kmh=None)))
+    s = s.with_zone("verge", wind_mean_kmh=9)
+    owed = {z: Verdict(z, Why.WATER, deficit=12.0, litres=1000.0) for z in ("lawn", "verge", "beds")}
+    state, _ = run(s, night.begin(START.date(), END, owed, Mode.DRY_RUN), minutes=60, flows=FLOWS | {
+        "beds": FLOWS["verge"]}, wind=lambda i: 7.0 if i < 10 else 11.0)
+    assert [st.inputs["waiting"] for st in state.trace.run if st.check == "wind" and st.outcome == "info"] == [
+        ["lawn"], ["lawn", "verge"]]
+
+
+def test_a_zone_that_waited_for_wind_is_tried_again_at_the_zone_change(settings):
+    """Calm again while Verge runs: Lawn goes on in the same block, after the gap."""
+    state, _ = run(_exposed(settings, "lawn"), _both(10, 5), minutes=60, wind=lambda i: 9.0 if i < 3 else 3.0)
+    assert _passes(state) == [("verge", 5, "00:05:00"), ("lawn", 10, "00:10:30")]
+
+
+def test_a_block_with_only_windy_zones_left_ends_and_the_calm_zone_gets_its_rest_after_the_soak(settings):
+    """Verge owes more than a block's 15 min gives it once Lawn is passed over: nobody waits for Lawn."""
+    state, acts = run(_exposed(settings, "lawn"), _both(10, 25), wind=9.0)
+    assert [(z, m) for z, m, _ in _passes(state)] == [("verge", 15), ("verge", 10)]
+    s = summary(acts)
+    assert s.stopped == Stop.WINDOW_CLOSED and s.short_l == {"lawn": 250.0}
+
+
+def test_the_night_waits_for_wind_when_no_owed_zone_may_run_and_names_each_limit(settings):
+    s = _exposed(settings, "lawn")
+    state, acts = run(s, _both(10, 5), minutes=5, wind=14.0)
+    assert state.reason == "wind" and not of(acts, Open)
+    assert "lawn 6 and 15" in state.trace.run[-1].text and "verge 12 and 25" in state.trace.run[-1].text
+    assert state.trace.run[-1].inputs["limits_kmh"] == {"lawn": [6, 15], "verge": [12.0, 25.0]}
+    state, _ = run(s, _both(10, 0), minutes=5, wind=9.0)                  # Verge may run, but is owed nothing
+    assert state.reason == "wind" and state.trace.run[-1].inputs["wind_limit_kmh"] == 6
+
+
+def test_a_zones_own_wind_limits_may_be_higher_and_unknown_wind_stops_every_zone(settings):
+    s = settings.with_zone("lawn", wind_mean_kmh=40)                      # its gust limit: the general one
+    assert _passes(run(s, begin({"lawn": 300}), minutes=30, wind=30.0)[0])
+    assert run(s, begin({"lawn": 300}), minutes=5, wind=30.0, gust=26.0)[0].reason == "wind"
+    assert run(s, begin({"lawn": 300}), minutes=5, wind=None)[0].reason == "wind"
+
+
+def test_a_forced_night_heeds_no_zones_wind_limits(settings):
+    state = dataclasses.replace(_both(10, 5), force="force")
+    state, _ = run(_exposed(settings, "lawn"), state, minutes=30, wind=50.0)
+    assert [p.zone for p in state.passes] == ["lawn", "verge"]
+
+
 def test_a_tail_too_short_ends_the_block_early(settings):
     """Q-62: Lawn's 13 min leave 2 of the block, under the 3-min run: Verge opens the next block."""
     state, _ = run(_blocks(settings), _both(13, 6), minutes=90)
@@ -1023,3 +1102,14 @@ def test_a_paper_night_never_draws_the_tank_under_its_reserve(settings, waits):
                             end=at + dt.timedelta(hours=5), tank=T.full(T.Tank(), at, s.tank),
                             flows=FLOWS)
     assert sum(p.litres for p in summary.passes) == 800, summary.passes
+
+
+def test_a_block_whose_other_zones_were_watered_by_someone_else_in_the_gap_just_ends(settings):
+    """F-213: Verge's water came from outside during the gap; only Lawn, already in the block, is still owed."""
+    s = _blocks(settings, block_max_min=10)
+    state, _ = run(s, _both(20, 5), minutes=8)
+    state = dataclasses.replace(state, watering=None, gap_until=START + 10 * MIN, block_min=5.0, block_zones=("lawn",),
+                                last_close=START + 9 * MIN, phase=Phase.WAITING, reason="",
+                                owed_l={"lawn": 250.0, "verge": 0.0})
+    state, acts = run(s, state, minutes=1, at=START + 11 * MIN)
+    assert state.gap_until is None and state.block_zones == () and not of(acts, Open)

@@ -133,6 +133,7 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 | `dose_min_mm` | The smallest watering worth giving. Also the amount a day's runs must reach to count as "watered" ([F-005](../features/watering.md#f-005-not-two-nights-running)). | mm | 5 |
 | `dose_max_mm` | The largest watering in one night ([F-020](../features/watering.md#f-020-dose)). | mm | 10 |
 | `rest_nights` | This zone's own rest nights after a watering; empty follows `waits.rest_nights` ([F-005](../features/watering.md#f-005-not-two-nights-running)). | nights | empty |
+| `wind_mean_kmh`, `gust_kmh` | **Not in 2026.12.4 yet.** This zone's own wind and gust limits, for one more exposed than the rest, or with fine spray; each empty one follows the general limit in [`waits`](#waits-when-the-night-waits). While the wind holds this zone, another that may run goes first. So when the tank or the night is short, this zone can lose water to a less dry one, even if it is the driest ([F-035](../features/passes-and-safety.md#f-035-wind)). | km/h | empty |
 | `cap_mm` | The deficit never counts drier than this. | mm | 25 |
 | `surplus_mm` | The deficit never counts wetter than this much above full; the rest drains away. | mm | 3 |
 | `estimate_lpm` | The zone's flow, measured or estimated: at least 0.01 (0.6 L an hour, less than one slow dripper gives). Up to 2026.12.4 anything above 0 was taken: a smaller one still stored goes on watering, but **Save** saves no setting until it is raised or emptied. **A zone needs this to water.** With a [water meter](#water-meters) it is still required: what the zone starts from, and what keeps a wrong meter in bounds. | L/min | null |
@@ -241,8 +242,8 @@ Without a sensor, Sprink-O-Matic **reckons** the tank: full when you say so, min
 
 | Setting | Meaning | Unit | Default |
 |---|---|---|---|
-| `wind_mean_kmh` | Wait while the 10-minute mean wind is above this ([F-035](../features/passes-and-safety.md#f-035-wind)). | km/h | 12 |
-| `gust_kmh` | Wait while the gust is above this. | km/h | 25 |
+| `wind_mean_kmh` | Wait while the 10-minute mean wind is above this ([F-035](../features/passes-and-safety.md#f-035-wind)). A zone may set its own (not in 2026.12.4 yet). | km/h | 12 |
+| `gust_kmh` | Wait while the gust is above this. A zone may set its own (not in 2026.12.4 yet). | km/h | 25 |
 | `pause_hold_min` | After the last "pause while on" entity turns off, wait this long more ([F-037](../features/passes-and-safety.md#f-037-pause-while-in-use)). | min | 10 |
 | `forecast_skip_mm` | A zone waits for forecast rain of at least this much in the next 48 hours (and at least half its deficit) ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | mm | 2 |
 | `forecast_max_holds` | …but waits at most this many nights in a row. | nights | 2 |
@@ -254,7 +255,7 @@ Without a sensor, Sprink-O-Matic **reckons** the tank: full when you say so, min
 | `soak_min` | The pause after every block, so the water soaks in. Between 0 and 120. | min | 30 |
 | `soak_factor` | Or a pause this many times the block's watering minutes, if longer. Between 0 and 10; 0 = off ([F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass)). | × | 0 |
 
-If the wind or gust reading is unknown (the entity is unavailable), the night counts it as windy and waits.
+If the wind or gust reading is unknown (the entity is unavailable), the night counts it as windy and waits, whatever a zone's own limits.
 
 The pause after a block is the larger of `soak_min` and `soak_factor` × the block's watering minutes. A factor close to "zone flow ÷ tank refill rate" (for example 40 ÷ 10 = 4) makes the pause about as long as the tank needs to refill what the block drew.
 

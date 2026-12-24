@@ -791,6 +791,7 @@
     "wind_mean_kmh": 12.0,
     "zone_gap_s": 30.0
    },
+   "wind_held": [],
    "window_end": "2026-01-11T06:15:00-03:00"
   },
   "nights": [

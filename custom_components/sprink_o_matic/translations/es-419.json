@@ -218,8 +218,8 @@
           "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio por encima del cual la noche espera.",
-          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga por encima de la cual la noche espera.",
+          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio por encima del cual la noche espera. Cada zona puede tener el suyo.",
+          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga por encima de la cual la noche espera. Cada zona puede tener el suyo.",
           "waits_rest_nights": "Opcional; vacío: el valor por defecto. Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
           "waits_pause_hold_min": "Opcional; vacío: el valor por defecto. Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
           "waits_forecast_skip_mm": "Opcional; vacío: el valor por defecto. Lluvia pronosticada desde la cual una zona espera.",
@@ -275,6 +275,8 @@
           "dry_pct": "Lectura de la sonda al vencer",
           "balance_negative_dry": "Balance hídrico: negativo es seco",
           "watch_extreme": "Decide el extremo",
+          "wind_mean_kmh": "Límite de viento",
+          "gust_kmh": "Límite de ráfaga",
           "rest_nights": "Noches de descanso",
           "trust": "Confianza en las sondas",
           "weight": "Peso",
@@ -296,6 +298,8 @@
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
           "balance_negative_dry": "Opcional; vacío: el valor por defecto, apagado. Solo para un sensor de balance hídrico (mm) elegido como sonda. Apagado: un valor positivo son esos mm de sequedad. Encendido: lo es un valor negativo, como en un balance que baja de 0 cuando al suelo le falta agua. Mal puesto, la zona riega cuando está húmeda, o nunca.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
+          "wind_mean_kmh": "Opcional; vacío: el límite de viento general (Esperas). Viento medio por encima del cual esta zona espera, para una más expuesta que el resto o con rociado fino. Otra zona que sí puede regar va primero.",
+          "gust_kmh": "Opcional; vacío: el límite de ráfaga general (Esperas). Ráfaga por encima de la cual esta zona espera.",
           "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
           "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
           "weight": "Opcional; vacío: el valor por defecto, 1. Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1 (ver el manual, Cómo se reparte una noche corta). Mayor que 0.",
@@ -588,8 +592,8 @@
           "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio por encima del cual la noche espera.",
-          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga por encima de la cual la noche espera.",
+          "waits_wind_mean_kmh": "Opcional; vacío: el valor por defecto. Viento medio por encima del cual la noche espera. Cada zona puede tener el suyo.",
+          "waits_gust_kmh": "Opcional; vacío: el valor por defecto. Ráfaga por encima de la cual la noche espera. Cada zona puede tener el suyo.",
           "waits_rest_nights": "Opcional; vacío: el valor por defecto. Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
           "waits_pause_hold_min": "Opcional; vacío: el valor por defecto. Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
           "waits_forecast_skip_mm": "Opcional; vacío: el valor por defecto. Lluvia pronosticada desde la cual una zona espera.",
@@ -645,6 +649,8 @@
           "dry_pct": "Lectura de la sonda al vencer",
           "balance_negative_dry": "Balance hídrico: negativo es seco",
           "watch_extreme": "Decide el extremo",
+          "wind_mean_kmh": "Límite de viento",
+          "gust_kmh": "Límite de ráfaga",
           "rest_nights": "Noches de descanso",
           "trust": "Confianza en las sondas",
           "weight": "Peso",
@@ -666,6 +672,8 @@
           "dry_pct": "Opcional; vacío: se aprende de los días secos tras un empapado. La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento.",
           "balance_negative_dry": "Opcional; vacío: el valor por defecto, apagado. Solo para un sensor de balance hídrico (mm) elegido como sonda. Apagado: un valor positivo son esos mm de sequedad. Encendido: lo es un valor negativo, como en un balance que baja de 0 cuando al suelo le falta agua. Mal puesto, la zona riega cuando está húmeda, o nunca.",
           "watch_extreme": "Opcional; vacío: el valor por defecto. Encendido: la sequedad de esta zona decide si hay extremo.",
+          "wind_mean_kmh": "Opcional; vacío: el límite de viento general (Esperas). Viento medio por encima del cual esta zona espera, para una más expuesta que el resto o con rociado fino. Otra zona que sí puede regar va primero.",
+          "gust_kmh": "Opcional; vacío: el límite de ráfaga general (Esperas). Ráfaga por encima de la cual esta zona espera.",
           "rest_nights": "Opcional; vacío: las noches de descanso generales (Esperas). La cantidad propia de esta zona de noches de descanso tras un riego.",
           "trust": "Opcional; vacío: la confianza general en las sondas (Sondas de suelo). La confianza propia de esta zona en sus sondas, en %.",
           "weight": "Opcional; vacío: el valor por defecto, 1. Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1 (ver el manual, Cómo se reparte una noche corta). Mayor que 0.",
@@ -942,7 +950,11 @@
     },
     "need_window": {
       "title": "Sprink-O-Matic: la ventana es corta para lo que necesitan las zonas",
-      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, porque la ventana se cerró antes (las pausas, y las esperas por viento y lluvia, ocupan parte de ella). Así ningún presupuesto llega a la cobertura completa: alargá la ventana en Configurar → Ventana si la querés. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, porque la ventana se cerró antes (las pausas, y las esperas por lluvia, ocupan parte de ella). Así ningún presupuesto llega a la cobertura completa: alargá la ventana en Configurar → Ventana si la querés. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "need_wind": {
+      "title": "Sprink-O-Matic: los límites de viento dejan poca calma para lo que necesitan las zonas",
+      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, esperando que bajara el viento. Así ningún presupuesto llega a la cobertura completa: subí los límites de viento en Configurar → Esperas, o los propios de una zona en Configurar → Zonas, o alargá la ventana en Configurar → Ventana, si la querés. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "need_tank": {
       "title": "Sprink-O-Matic: el tanque se llena muy despacio para lo que necesitan las zonas",
