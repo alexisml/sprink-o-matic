@@ -46,7 +46,7 @@ It lifts every money limit, and nothing else: the due mark, the waits and the ab
 No. Saving in **Configure** or in the panel's settings reloads the integration.
 
 **Which languages does it speak?**
-English and Spanish, for entity names and sentences. Other languages show English. One part is in English only for now: in **Configure**, the detailed reason a value is refused (such as `tariff.blocks: each row's upper limit above the one before`). The short reason beside the field, and the panel's settings, are in your language.
+English and Spanish, for entity names and sentences. Other languages show English.
 
 **Where does it keep its data?**
 In `config/.storage/sprink_o_matic.<entry id>`, as JSON. Settings live in the integration's options. **Download diagnostics** gives you both.

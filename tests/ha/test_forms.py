@@ -334,7 +334,7 @@ async def test_a_supply_meter_with_a_tank_needs_its_place(hass: HomeAssistant, o
     r = await _open(hass, entry, "tank")
     r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "supply_meter"} | {"tank_fill_lpm": 40})
     r = await _go(hass, r, {"next_step_id": "save"})
-    assert r["step_id"] == "save" and "supply_meter" in r["description_placeholders"]["error"]
+    assert r["step_id"] == "save" and "Supply meter's place: With a tank" in r["description_placeholders"]["error"]
     hass.config_entries.options.async_abort(r["flow_id"])
     await hass.config_entries.async_remove(entry.entry_id)
     r, _ = await _by_forms(hass, options, {}, {"supply_total": "sensor.total", "supply_flow": "sensor.flow"})
@@ -364,7 +364,8 @@ async def test_a_metered_zone_needs_its_estimate(hass: HomeAssistant, options):
     r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "estimate_lpm"})
     r = await _go(hass, r, shown(r))                                     # its inputs
     r = await _go(hass, r, {"next_step_id": "save"})
-    assert r["step_id"] == "save" and "estimate_lpm" in r["description_placeholders"]["error"]
+    assert r["step_id"] == "save" and "Lawn: Estimated flow: A zone with a water meter" in \
+        r["description_placeholders"]["error"]
 
 
 async def test_a_tank_needs_a_level_a_flow_or_a_rate(hass: HomeAssistant, options):
@@ -394,7 +395,7 @@ async def test_a_tank_needs_a_level_a_flow_or_a_rate(hass: HomeAssistant, option
     r = await _open(hass, entry, "tank")
     r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "tank_fill_lpm"})      # emptied
     r = await _go(hass, r, {"next_step_id": "save"})
-    assert r["step_id"] == "save" and "a tank needs a level sensor" in r["description_placeholders"]["error"]
+    assert r["step_id"] == "save" and "A tank needs a level sensor" in r["description_placeholders"]["error"]
 
 
 async def test_a_tank_or_window_short_of_the_hottest_day_is_warned_once(hass: HomeAssistant, options):
@@ -538,7 +539,8 @@ async def test_a_zone_tonight_still_owes_cant_be_removed(hass: HomeAssistant, wo
     yaml = F.copy(world.entry.options["settings"])
     yaml["zones"] = yaml["zones"][1:]
     r = await _go(hass, r, {"settings": yaml})
-    assert r["errors"] == {"settings": "invalid_settings"} and "lawn" in r["description_placeholders"]["error"]
+    assert r["errors"] == {"settings": "invalid_settings"} and "zones.lawn: Tonight" in \
+        r["description_placeholders"]["error"]
 
 
 async def test_a_zone_gone_from_the_settings_mid_pass_doesnt_stop_the_night(hass: HomeAssistant, world, options):
@@ -575,7 +577,7 @@ async def test_a_stored_price_without_end_is_asked_for_again(hass: HomeAssistant
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await _go(hass, r, {"next_step_id": "save"})
     assert r["errors"] == {"base": "invalid_settings"} and all(
-        k in r["description_placeholders"]["error"] for k in ("tariff.flat", "tariff.blocks"))
+        k in r["description_placeholders"]["error"] for k in ("Flat steps: a number", "Price blocks: a number"))
     r = await _go(hass, r, {})
     r = await _go(hass, r, {"next_step_id": "tariff"})
     await _save(hass, await _go(hass, r, form | {"tariff_flat": "5 50\n10 100",
@@ -592,7 +594,7 @@ async def test_a_stored_flow_under_the_minimum_is_named_at_save(hass: HomeAssist
     r = await _go(hass, r, shown(r))
     assert r["type"] is FlowResultType.MENU
     r = await _go(hass, r, {"next_step_id": "save"})
-    assert "verge.estimate_lpm: at least 0.01 L/min" in r["description_placeholders"]["error"]
+    assert "Verge: Estimated flow: out of range (from 0.01 to" in r["description_placeholders"]["error"]
 
 
 async def test_a_stored_refused_value_doesnt_lock_the_other_forms(hass: HomeAssistant, options):
@@ -609,7 +611,7 @@ async def test_a_stored_refused_value_doesnt_lock_the_other_forms(hass: HomeAssi
     assert r["type"] is FlowResultType.MENU
     r = await _go(hass, r, {"next_step_id": "save"})
     assert r["step_id"] == "save" and r["errors"] == {"base": "invalid_settings"}
-    assert "zones.lawn.dose_min_mm" in r["description_placeholders"]["error"]
+    assert "Lawn: Smallest dose: the smallest dose is above" in r["description_placeholders"]["error"]
     r = await _go(hass, r, {})                                           # back to the menu
     r = await _go(hass, r, {"next_step_id": "zones"})
     r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
@@ -626,7 +628,7 @@ async def test_the_settings_step_refuses_no_area_and_no_zones(hass: HomeAssistan
     flat = F.copy(options["settings"])
     flat["zones"][0]["area_m2"] = 0
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": flat})
-    assert r["errors"] == {"settings": "invalid_settings"} and "zones.lawn.area_m2: above 0" in \
+    assert r["errors"] == {"settings": "invalid_settings"} and "zones.lawn.area_m2: out of range (above 0" in \
         r["description_placeholders"]["error"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"] | {"zones": []}})
     assert r["errors"] == {"settings": "invalid_settings"} and "at least one zone" in \
@@ -673,7 +675,7 @@ async def test_the_yaml_step_refuses_a_changed_key_and_numbers_a_new_zone(hass: 
     renamed["zones"][1]["key"] = "front"
     r = await _go(hass, r, {"settings": renamed})
     assert r["errors"] == {"settings": "invalid_settings"}
-    assert "zones.front.key: zone key front isn't one of the zones there" in r["description_placeholders"]["error"]
+    assert "zones.front.key: a zone's key is given by number" in r["description_placeholders"]["error"]
     added = F.copy(shown_)
     added["zones"].append({"name": "Back", "valve": 3, "area_m2": 50, "estimate_lpm": 20})
     r = await _go(hass, r, {"settings": added})
@@ -688,6 +690,75 @@ async def test_the_yaml_step_refuses_a_changed_key_and_numbers_a_new_zone(hass: 
     assert entry.options["zones_numbered"] == 1
 
 
+@pytest.mark.parametrize(("change", "says"), [
+    (lambda d: d["waits"].update(run_min=""), "waits.run_min: vacío"),
+    (lambda d: d["waits"].update(block_max_min=[]), "waits.block_max_min: vacío"),
+    (lambda d: d["waits"].update(zone_gap_s=None), "waits.zone_gap_s: vacío"),
+    (lambda d: d["zones"][0].pop("area_m2"), "zones.lawn.area_m2: obligatorio"),
+    (lambda d: d["budget"].update(summer=None), "budget.summer: obligatorio"),
+    (lambda d: d.pop("budget"), "budget.winter: obligatorio"),
+    (lambda d: d["zones"][1].update(share=2), "zones.verge.share: no existe esa configuración"),
+])
+@pytest.mark.parametrize("new", [True, False])
+async def test_the_yaml_step_stays_open_and_says_where_it_is_wrong(hass: HomeAssistant, options, change, says, new):
+    hass.config.language = "es"
+    if new:
+        flow, data = hass.config_entries.flow, options["settings"]
+        r = await flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        r = await flow.async_configure(r["flow_id"], {"next_step_id": "settings"})
+    else:
+        flow = hass.config_entries.options
+        r, data = await _yaml(hass, await _setup(hass, options))
+    data = F.copy(data)
+    change(data)
+    r = await flow.async_configure(r["flow_id"], {"settings": data})
+    assert r["step_id"] == "settings" and r["errors"] == {"settings": "invalid_settings"}
+    assert says in r["description_placeholders"]["error"]
+
+
+async def test_a_required_value_stored_as_null_is_named_and_set_from_its_form(hass: HomeAssistant, options):
+    """The YAML step took one until now: that install opens Configure, whose Save names it, and typing it is enough."""
+    options["settings"]["budget"]["summer"] = None
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "save")
+    assert "Summer" in r["description_placeholders"]["error"] and "required" in r["description_placeholders"]["error"]
+    r = await _open(hass, entry, "budget")
+    r = await _go(hass, r, shown(r) | {"budget_summer": 3000})
+    await _save(hass, r)
+    assert hass.config_entries.async_get_entry(entry.entry_id).options["settings"]["budget"]["summer"] == 3000
+
+
+async def test_an_empty_value_stored_is_named_by_save_and_cleared_by_its_form(hass: HomeAssistant, options):
+    """Also taken by the YAML step until now. Its form shows the default, and sending it is enough."""
+    stored = options["settings"]
+    stored["budget"] |= {"notify_gone": None, "rain_normal": []}
+    stored["tank"]["house_on_tank"] = None
+    stored["zones"][0]["watch_extreme"] = None
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "save")
+    assert r["description_placeholders"]["error"].count("empty: give a value") == 4
+    for part in ("budget", "tank"):
+        r = await _open(hass, entry, part) if part == "budget" else await _go(hass, r, {"next_step_id": part})
+        r = await _go(hass, r, shown(r))
+    r = await _go(hass, r, {"next_step_id": "zones"})
+    r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
+    r = await _go(hass, r, shown(r))
+    r = await _go(hass, r, ENTITIES["zones"]["lawn"])
+    await _save(hass, r)
+    now = hass.config_entries.async_get_entry(entry.entry_id).options["settings"]
+    assert not {"notify_gone", "rain_normal"} & set(now["budget"]) and "house_on_tank" not in now["tank"]
+
+
+async def test_the_yaml_step_names_both_problems_of_a_zone_whose_key_has_a_dot(hass: HomeAssistant, options):
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "settings"})
+    data = F.copy(options["settings"])
+    data["zones"][0] |= {"key": "front.lawn", "area_m2": 0}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": data})
+    said = r["description_placeholders"]["error"]
+    assert "zones.front.lawn.key: " in said and "zones.front.lawn.area_m2: out of range (above 0" in said
+
+
 async def test_the_yaml_step_ends_in_the_check_of_the_whole(hass: HomeAssistant, options):
     entry = await _setup(hass, options)
     r, shown_ = await _yaml(hass, entry)
@@ -695,7 +766,7 @@ async def test_the_yaml_step_ends_in_the_check_of_the_whole(hass: HomeAssistant,
     r = await _go(hass, r, {k: v for k, v in ENTITIES.items() if k != "zones"})
     for z in ("lawn", "verge"):
         r = await _go(hass, r, ENTITIES["zones"]["lawn"])
-    assert r["step_id"] == "save" and "same valve" in r["description_placeholders"]["error"]
+    assert r["step_id"] == "save" and "Verge: Valve: the same valve as Lawn" in r["description_placeholders"]["error"]
     assert entry.options == options
 
 
@@ -838,6 +909,23 @@ async def test_what_configure_says_of_the_whole_is_in_home_assistants_language(h
     assert "ubicación de Home Assistant" in r["description_placeholders"]["error"]
     r = await _go(hass, await _go(hass, r, {"site_latitude": -31.0, "site_longitude": -60.0}), {"next_step_id": "save"})
     assert "Al guardar se cancela" in _question(r)
+
+
+async def test_why_configure_refuses_a_value_is_in_home_assistants_language(hass: HomeAssistant, options):
+    """By the names the forms have, a zone by its own; the YAML's by path, as they are written there."""
+    hass.config.language = "es"
+    options["settings"]["zones"][1]["estimate_lpm"] = 0.005                # refused since it was stored
+    entry = await _setup(hass, options)
+    said = lambda r: r["description_placeholders"]["error"]                # noqa: E731
+    r = await _open(hass, entry, "zones")
+    r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
+    r = await _go(hass, r, {**shown(r), "weight": 0})
+    assert r["errors"] == {"weight": "out_of_range"} and said(r).startswith("Peso: fuera de rango (más de 0, hasta ")
+    r = await _open(hass, entry, "save")
+    assert said(r).startswith("Verge: Caudal estimado: fuera de rango (de 0.01 a ")
+    r, yaml = await _yaml(hass, entry)
+    r = await _go(hass, r, {"settings": {**yaml, "waits": {"gust_kmh": 999, "run_min": "x"}}})
+    assert "waits.gust_kmh: fuera de rango (de 0 a 200 km/h)" in said(r) and "waits.run_min: un número" in said(r)
 
 
 async def test_a_removed_zones_number_is_not_given_again(hass: HomeAssistant, options):

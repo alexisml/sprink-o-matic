@@ -337,16 +337,6 @@ class Edge:
     sun: str | None = None                   # "sunrise" or "sunset"
     offset_min: float = 0.0
 
-    def edge_errors(self, path: str) -> list[str]:
-        errors = []
-        if (self.at is None) == (self.sun is None):
-            errors.append(f"{path}: exactly one of a clock time (at) and a sun event (sun)")
-        if self.sun is not None and self.sun not in SUN_EVENTS:
-            errors.append(f"{path}.sun: sunrise or sunset")
-        if not -EDGE_OFFSET_MOST_MIN <= self.offset_min <= EDGE_OFFSET_MOST_MIN:
-            errors.append(f"{path}.offset_min: between -{EDGE_OFFSET_MOST_MIN} and {EDGE_OFFSET_MOST_MIN} min")
-        return errors
-
 
 @dataclass(frozen=True)
 class WindowStart(Edge):
@@ -366,8 +356,6 @@ class Window:
     start: WindowStart = WindowStart(at=dt.time(0, 5))
     end: WindowEnd = WindowEnd(sun="sunrise", offset_min=-15.0, latest=dt.time(7, 0))
 
-    def form_errors(self) -> list[str]:
-        return self.start.edge_errors("window.start") + self.end.edge_errors("window.end")
 
 
 OLD_WINDOW_KEYS = ("latest_end", "before_sunrise_min")
@@ -484,15 +472,6 @@ class Settings:
     @classmethod
     def from_dict(cls, data: dict) -> "Settings":
         return codec.load(cls, upgrade(data))
-
-    def form_errors(self) -> list[str]:
-        """What the settings form refuses, though stored settings with it still load (an install that
-        saved it before the check existed must keep working: the core treats it safely)."""
-        errors = ([] if self.zones else ["zones: at least one zone"]) + self.window.form_errors()
-        errors += [f"zones.{z.key}.area_m2: must be above 0 m²" for z in self.zones if z.area_m2 <= 0]
-        errors += [f"zones.{z.key}.weight: must be above 0" for z in self.zones if z.weight <= 0]
-        return errors + [f"zones.{z.key}.estimate_lpm: must be above 0 L/min" for z in self.zones
-                         if z.estimate_lpm is not None and z.estimate_lpm <= 0]
 
     def with_zone(self, key: str, **changes) -> "Settings":
         """A copy with one zone changed (tests, options)."""

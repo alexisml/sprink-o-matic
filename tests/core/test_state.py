@@ -261,21 +261,14 @@ def test_a_zone_with_no_area_loads_and_is_safe(settings):
     from sprink_o_matic.core.model import Settings
     flat = settings.with_zone("lawn", area_m2=0)
     assert Settings.from_dict(__import__("sprink_o_matic.core.codec", fromlist=["dump"]).dump(flat)) == flat
-    assert flat.form_errors() == ["zones.lawn.area_m2: must be above 0 m²"]
     s = _all_steps(flat)
     assert s.night.owed_l.get("lawn", 0) == 0                      # no area: nothing to water
-    assert settings.with_zone("lawn", area_m2=-5).form_errors() == ["zones.lawn.area_m2: must be above 0 m²"]
 
 
 def test_settings_with_no_zones_load_and_are_safe(settings):
     empty = dataclasses.replace(settings, zones=())
-    assert empty.form_errors() == ["zones: at least one zone"]
     s = _all_steps(empty)
     assert s.extreme == S.new(empty, NOW).extreme and s.night.owed_l == {}
-
-
-def test_good_settings_have_no_form_errors(settings):
-    assert settings.form_errors() == []
 
 
 def test_a_missing_solar_reading_at_night_is_dark_not_a_gap(settings):

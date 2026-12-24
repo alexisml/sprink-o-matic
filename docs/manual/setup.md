@@ -26,9 +26,11 @@ It is always created in **Off**: it keeps its books but never runs a night until
 
 **Names from another release.** The window's old names (`latest_end`, `before_sunrise_min`) are still read. A setting name this release doesn't know is never dropped silently: the integration doesn't load, and the log names it. **Configure doesn't open either** until that name is gone, so it can't be fixed from the form: install the release that knows it, or restore a backup from before. An *input* name it doesn't know is never read; a warning in the log names it each time the integration loads, and it goes when the form that holds it is saved.
 
+**An empty value stored by an earlier release** (not in 2026.12.4 yet). The YAML editor used to take an empty value (`null`, or `[]`) for any setting. It is now refused where empty means nothing, for example in `budget.notify_gone`, `budget.rain_normal: []`, `zones.lawn.watch_extreme` or `tank.house_on_tank`. If your settings hold one, **Save** in Configure names it, and saves nothing until it is cleared. Open the form it is in: it shows the default. Send the form as it is, or set your own value, and save. In the YAML editor, take the line out. `budget.summer_months: []` is still a value: no summer months, so the winter budget all year.
+
 ## Step 1: Settings
 
-The forms have a field for each setting below. The YAML editor holds them all, as in this example; if something is wrong, it stays open and shows the reason above, for example `Zone: unknown settings ['aera_m2']` (a misspelt name) or `missing 1 required positional argument: 'area_m2'` (a required value left out).
+The forms have a field for each setting below. The YAML editor holds them all, as in this example; if something is wrong, it stays open and shows the reason above, for example `zones.lawn.aera_m2: no such setting` (a misspelt name) or `zones.lawn.area_m2: required` (a required value left out).
 
 ### A complete example
 

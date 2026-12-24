@@ -7,6 +7,7 @@ import random
 import zoneinfo
 
 import pytest
+from sprink_o_matic.core import fields as F
 from sprink_o_matic.core import model, water
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
@@ -168,8 +169,9 @@ def test_settings_of_2026_12_0_load_as_the_same_window():
 ])
 def test_an_edge_needs_exactly_one_event(edge):
     """The form refuses it; one stored anyway still loads, and its night has no window (nothing waters)."""
-    s = Settings.from_dict({**GENERIC, "window": {"start": edge}})
-    assert any(e.startswith("window.start") for e in s.form_errors())
+    data = {**GENERIC, "window": {"start": edge}}
+    s = Settings.from_dict(data)
+    assert all(p.path.startswith("window.start") for p in F.check(data)) and F.check(data)
     assert night_mod.window(DEC21, s.window, SOUTH, steady()).problem is not None or edge.get("at")
 
 

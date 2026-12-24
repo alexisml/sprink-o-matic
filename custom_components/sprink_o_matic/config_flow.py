@@ -22,7 +22,7 @@ from .core import coverage, input_table, soil
 from .core import fields as F
 from .core.messages import Message, Name, render
 from .core.model import upgrade
-from .settings_edit import Draft, coverage_warning, home_site, say, window_says
+from .settings_edit import Draft, coverage_warning, home_site, window_says, zone_of
 from .words import EDITED, async_table
 
 FORM_GROUPS = ("site", "tariff", "budget", "tank", "waits", "window")      # zones have steps of their own
@@ -152,7 +152,7 @@ class _Steps:
         error = ""
         if user_input is not None:
             change = draft.change(group, {k: _typed(v) for k, v in user_input.items()}, zone)
-            errors, error = self._refused(change.problems, {f.key for f in specs})
+            errors, error = self._refused(change.problems, {f.key for f in specs}, change.zone)
             site = change.settings.get("site")
             if not errors and (far := draft.site_far(change)) and site != self.site_warned:
                 self.site_warned = site                                      # said once; saved if sent again
@@ -172,9 +172,9 @@ class _Steps:
                                       "soil": self._text(soil.says(draft.settings), "\n\n")
                                       if group == "waits" else ""})
 
-    @staticmethod
-    def _refused(problems: list[F.Problem], keys: Container[str]) -> tuple[dict[str, str], str]:
-        """The form's errors, each under its field when the form has it, and their text."""
+    def _refused(self, problems: list[F.Problem], keys: Container[str], zone: str | None = None
+                 ) -> tuple[dict[str, str], str]:
+        """The form's errors, each under its field when the form has it, and their text; `zone`: the form's own."""
         errors = {}
         for p in problems:
             try:
@@ -182,7 +182,7 @@ class _Steps:
             except ValueError:
                 key = p.path.split(".")[-1]
             errors[key if key in keys else "base"] = p.code
-        return errors, say(problems)
+        return errors, self._text([self.draft.says(problems, zone)])
 
     def _zone_name(self, key: str | None) -> str:
         """A zone as shown: by its name (F-225); its key only while a defaults file gives it none."""
@@ -230,7 +230,7 @@ class _Steps:
         """Pick a zone, and edit, remove or move it up; or add one."""
         zones = self.draft.zones
         keys = [z["key"] for z in zones]
-        errors, error = {}, ""
+        errors = {}
         if user_input is not None:
             action, key = user_input["action"], user_input.get("zone")
             if action == "add":
@@ -244,7 +244,7 @@ class _Steps:
                 self.draft.move_up(key)
                 return await self._next()
             elif problems := self.draft.remove_zone(key):
-                errors["zone"], error = problems[0].code, say(problems)
+                errors["zone"] = problems[0].code                  # says it all
             else:
                 return await self._next()
         schema = vol.Schema({
@@ -255,8 +255,7 @@ class _Steps:
             vol.Required("action", default="edit"): selector.SelectSelector(selector.SelectSelectorConfig(
                 options=["edit", "add", "up", "remove"], translation_key="zone_action")),
         })
-        return self.async_show_form(step_id="zones", data_schema=schema, errors=errors,
-                                    description_placeholders={"error": error})
+        return self.async_show_form(step_id="zones", data_schema=schema, errors=errors)
 
     async def _zone_saved(self, key: str) -> ConfigFlowResult:
         """A zone's settings saved: its inputs next."""
@@ -272,7 +271,7 @@ class _Steps:
         if user_input is not None:
             if problems := self.draft.paste(user_input["settings"]):
                 errors["settings"] = "invalid_settings"
-                placeholders["error"] = say(problems)
+                placeholders["error"] = self._text([F.refusal(problems)])    # by path, as in the YAML
             else:
                 self.zone_keys = [z["key"] for z in self.draft.zones]
                 self.forms = False                                  # today's route: inputs, every zone, saved
@@ -290,14 +289,14 @@ class _Steps:
             settings = self.draft.settings
             if problems := self.draft.set_inputs(user_input):
                 errors, text = self._refused(problems, INPUT_KEYS)
-                error = text if problems[0].path.startswith("zones.") else ""     # which zone; else the code says it
+                error = text if zone_of(problems[0]) else ""      # which zone; else the code says it
             elif (self.draft.new or not self.forms) and settings != self.coverage_warned \
                     and (warn := coverage_warning(self.hass, settings)) \
                     and warn != self.coverage_stored:                       # the whole settings: once, if new
                 self.coverage_warned = F.copy(settings)
                 errors["base"], error = "coverage_short", self._text(warn)
             elif self.forms and self.draft.new and (problems := self.draft.problems()):
-                errors["base"], error = "invalid_settings", say(problems)      # a new entry: the whole, last
+                errors["base"], error = "invalid_settings", self._text([self.draft.says(problems)])  # a new one: last
             elif self.forms:
                 self.inputs_done = True
                 return await self._next()
@@ -420,7 +419,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         if problems := self.draft.problems():
             return self.async_show_form(step_id="save", data_schema=vol.Schema({}),
                                         errors={"base": "invalid_settings"},
-                                        description_placeholders={"error": say(problems)})
+                                        description_placeholders={"error": self._text([self.draft.says(problems)])})
         if (asks := self.draft.asks()) and asks != self.asked:
             self.asked = asks
             return self.async_show_menu(step_id="ask", menu_options=["store", "back"],

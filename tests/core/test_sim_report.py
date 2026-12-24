@@ -230,20 +230,20 @@ def test_what_a_replay_assumed_inside_an_hour_is_counted_and_said(settings):
 
 
 def test_every_refusal_of_the_settings_reads_in_both_languages():
-    """Every problem code the settings table can give (fields.py) has its sentence in English and Spanish,
-    with the same blanks; the refusal names each path with its reason, the range from the row."""
+    """Every reason the settings table can give (fields.py) has its sentence (test_report.py holds the Spanish to the
+    same keys and blanks); the refusal names each path with its reason, the range from the row."""
     import pathlib
     import re
 
     from sprink_o_matic.core import fields as F
     src = pathlib.Path(F.__file__).read_text()
-    codes = set(re.findall(r'Problem\([^,]+,\s*"(\w+)"', src))
+    codes = set(re.findall(r'(?:Problem\([^,]+,\s*"|Unread\("|"problem\.)(\w+)"\s*[),]', src))
+    codes -= {"bad_rows"}                                       # each says which: rows_*
     es = json.loads((pathlib.Path(sim_report.__file__).parents[1] / "messages" / "es.json").read_text())
-    assert codes >= {"out_of_range", "bad_key", "unknown"}
-    for c in codes | {"bad_choice"}:
-        assert messages.placeholders(messages.EN[f"problem.{c}"]) == messages.placeholders(es[f"problem.{c}"]), c
-    said = messages.render(sim_report.refusal([F.Problem("waits.gust_kmh", "out_of_range", "at most 200 km/h"),
-                                               F.Problem("zones.lawn.key", "bad_key", "x")]), es)
+    assert codes >= {"out_of_range", "bad_key", "unknown", "whole_number", "rows_rising", "duplicate_key"}
+    assert {f"problem.{c}" for c in codes} <= set(messages.EN)
+    said = messages.render(F.refusal([F.check_value(F.field("waits.gust_kmh"), -1),
+                                      F.Problem("zones.lawn.key", "bad_key")]), es)
     assert said.startswith("waits.gust_kmh: ") and "200 km/h" in said and "; zones.lawn.key: " in said
 
 

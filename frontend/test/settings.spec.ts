@@ -128,7 +128,7 @@ test("advanced settings are behind one switch, which this browser remembers; how
 test("an advanced setting shows with the switch off when the address, a value typed or a problem is about it",
      async ({page}) => {
   await page.setViewportSize(PHONE);
-  const problem = {key: "meter_factor", says: "Too much", detail: null};
+  const problem = {key: "meter_factor", says: "Too much"};
   await tank(page, {path: "/settings/tank?show=tank_float_band_l", answers: {save: [{...S.refused, problems: [problem]}]}});
   await expect(setting(page, "tank_float_band_l")).toHaveClass(/shown/);
   await expect(setting(page, "tank_float_band_l")).toBeInViewport();
@@ -229,7 +229,7 @@ test("a change is checked once typing stops, its problem under its field, and go
 test("what is wrong stays marked after a question answered no, and is marked again on a page come back to",
      async ({page}) => {
   const {got} = await on(page, "zones/verge", {answers: {check: [{...S.refused,
-    problems: [{key: "name", says: "Taken", detail: null}]}], save: [S.remove]}});
+    problems: [{key: "name", says: "Taken"}]}], save: [S.remove]}});
   const wrong = setting(page, "name").getByRole("alert");
   await setting(page, "name").getByRole("textbox").fill("Lawn");
   await expect(wrong).toHaveText("Taken");
@@ -270,10 +270,10 @@ test("a refused save keeps what was typed, and says so", async ({page}) => {
 });
 
 test("a problem that is no field's of this page is said with the page", async ({page}) => {
-  const problem = {key: null, says: "Lawn has a meter", detail: "in English"};
+  const problem = {key: null, says: "Lawn has a meter"};
   await tank(page, {answers: {save: [{...S.refused, problems: [problem]}]}});
   await button(page, "settings_save").click();
-  await expect(page.locator(".problem")).toHaveText("Lawn has a meter (in English)");
+  await expect(page.locator(".problem")).toHaveText("Lawn has a meter");
 });
 
 test("what a save asks is asked in one dialog; no answer saves nothing, yes sends the code", async ({page}) => {
@@ -623,7 +623,7 @@ test("a zone is removed once asked, and the list takes its page's place; no remo
 });
 
 test("a zone tonight still needs isn't removed: it says why, on its page", async ({page}) => {
-  const why = {key: null, says: "Tonight still needs it", detail: null};
+  const why = {key: null, says: "Tonight still needs it"};
   await on(page, "zones/verge", {answers: {save: [{...S.refused, problems: [why]}]}});
   await button(page, "settings_zone_remove").click();
   await expect(page.locator(".problem")).toHaveText(why.says);

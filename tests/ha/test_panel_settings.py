@@ -532,7 +532,7 @@ async def test_a_valve_belongs_to_one_zone(admin: Client, world: World):
     taken = {"entities.valve": "switch.valve_1"}
     got = await _save(admin, "zones", taken, "verge")
     assert got["status"] == "refused" and got["problems"] == [
-        {"key": "entities.valve", "says": "Another zone has this valve.", "detail": None}]
+        {"key": "entities.valve", "says": "the same valve as Lawn"}]
     new = {"name": "Pots", "valve": 3, "area_m2": 4, "estimate_lpm": 10, "due_mm": 5, **taken}
     assert (await _save(admin, "zones", new))["problems"][0]["key"] == "entities.valve"
 

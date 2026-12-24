@@ -10,14 +10,16 @@ Start with three places:
 
 ### The settings step says "The settings are not valid"
 
-The reason is shown above the editor:
+The reason is shown above the editor, in Home Assistant's language, after the path of the setting it is about (`zones.lawn.area_m2` is the area of the zone with the key `lawn`):
 
 | It says | Meaning |
 |---|---|
-| `Zone: unknown settings ['…']` (or `Budget:`, `Tank:` …) | A misspelt or unknown setting name in that section. |
-| `missing 1 required positional argument: '…'` | A required setting is missing. |
-| `waits.soak_min: … is not between 0 and 120 minutes` | Out of range. The same for `soak_factor` (0–10). |
-| `supply_meter: … is not mains, pump or null` | It is the [meter's place](setup.md#supply_meter), needed only with a tank: leave it empty otherwise. |
+| `zones.lawn.aera_m2: no such setting` | A misspelt or unknown name, where it is written. |
+| `budget.summer: required` | A required setting is missing, or empty. |
+| `waits.zone_gap_s: empty: give a value, or leave it out for its default` | A name with nothing after it. Take the line out to use the default. |
+| `waits.soak_min: out of range (from 0 to 120 min)` | The number is outside its range. |
+| `window.start.at: write times in quotes, as "21:30"` | Unquoted, YAML reads a time as a number. |
+| `supply_meter: one of mains, pump` | It is the [meter's place](setup.md#supply_meter), needed only with a tank: leave it empty otherwise. |
 
 ### It was set up, but fails to start
 

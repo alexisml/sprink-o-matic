@@ -1033,7 +1033,6 @@
   "confirm": null,
   "problems": [
    {
-    "detail": null,
     "key": "tank_capacity_l",
     "says": "required"
    }

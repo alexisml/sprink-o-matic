@@ -20,7 +20,7 @@ import typing
 from dataclasses import dataclass
 
 from . import messages, model
-from .messages import Message, Name
+from .messages import Join, Message, Name, render
 from .model import Settings, Site
 
 GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probes")
@@ -266,28 +266,40 @@ def default(f: Field):
 
 @dataclass(frozen=True)
 class Problem:
-    """Why a value is refused: `code` is the form's error key, `detail` the English reason."""
+    """Why a value is refused: `code` is the form's error key, `why` the reason when it says more than the code's
+    own (`reason`). The path is where it is written: a zone by its key, or by its place when it has none."""
 
     path: str
     code: str
-    detail: str
+    why: Message | None = None
+
+
+class Unread(ValueError):
+    """A value that can't be read as its kind, with why (messages `problem.<key>`)."""
+
+    def __init__(self, key: str):
+        self.why = Message(f"problem.{key}")
+        super().__init__(render(self.why))
 
 
 def reason(p: Problem) -> Message | Name:
-    """Why it is refused, in any language (messages `problem.<code>`), a number's range from its row; a reason
-    only the forms give is their own translation."""
-    try:
-        f = field(p.path)
-    except ValueError:
-        f = None
-    if p.code == "out_of_range" and f is not None:
-        return Message("problem.out_of_range", {"low": "−∞" if f.low is None else f"{f.low:g}",
-                                                "high": "∞" if f.high is None else f"{f.high:g}",
-                                                "unit": f" {f.unit}" if f.unit else ""})
-    if p.code == "bad_value" and f is not None and f.choices:
-        return Message("problem.bad_choice", {"choices": ", ".join(f.choices)})
+    """Why it is refused, in any language: its own `why`, else its code's (messages `problem.<code>`); a reason only
+    the forms give is their own translation."""
+    if p.why is not None:
+        return p.why
     key = f"problem.{p.code}"
     return Message(key) if key in messages.EN else Name(f"options.error.{p.code}")
+
+
+def refusal(problems: list[Problem]) -> Join:
+    """Refused settings in words, in any language, for whoever writes them as text: each path with its reason."""
+    return Join(tuple(Message("problem", {"path": p.path or "settings", "reason": reason(p)}) for p in problems))
+
+
+def _outside(low: float | None, high: float | None, unit: str | None, above_low: bool = False) -> Message:
+    return Message("problem.out_of_range_above" if above_low else "problem.out_of_range", {
+        "low": "−∞" if low is None else f"{low:g}", "high": "∞" if high is None else f"{high:g}",
+        "unit": f" {unit}" if unit else ""})
 
 
 def parse(f: Field, raw):
@@ -304,10 +316,10 @@ def parse(f: Field, raw):
     if f.kind == "boolean":
         if isinstance(raw, bool):
             return raw
-        raise ValueError("on or off")
+        raise Unread("on_or_off")
     if f.kind in ("text", "key", "choice"):
         if not isinstance(raw, str):
-            raise ValueError("text")
+            raise Unread("text")
         return raw.strip() or None
     if f.kind == "time":
         return _time(raw).isoformat()
@@ -327,34 +339,34 @@ def _time(raw) -> dt.time:
     if isinstance(raw, dt.time):
         return raw.replace(microsecond=0)
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
-        raise ValueError('write times in quotes, as "21:30"')      # YAML reads 21:30 unquoted as a number
+        raise Unread("time_in_quotes")      # YAML reads 21:30 unquoted as a number
     parts = str(raw).strip().split(":")
     try:
         if not 2 <= len(parts) <= 3:
             raise ValueError
         return dt.time(*(int(float(x)) for x in parts))
-    except ValueError:
-        raise ValueError("a time, as H:MM") from None
+    except (ValueError, OverflowError):
+        raise Unread("time") from None
 
 
 def _number(raw) -> float:
     if isinstance(raw, bool):
-        raise ValueError("a number")
+        raise Unread("number")
     if isinstance(raw, str) and raw.strip().lower() in ("inf", "infinity"):
         return math.inf
     try:
         v = float(raw)
-    except (TypeError, ValueError):
-        raise ValueError("a number") from None
+    except (TypeError, ValueError, OverflowError):
+        raise Unread("number") from None
     if math.isnan(v):
-        raise ValueError("a number")
+        raise Unread("number")
     return v
 
 
 def _whole(raw) -> int:
     v = _number(raw)
     if not v.is_integer():                      # infinity isn't either
-        raise ValueError("a whole number")
+        raise Unread("whole_number")
     return int(v)
 
 
@@ -365,11 +377,11 @@ def _rows(raw) -> list[list]:
     elif isinstance(raw, (list, tuple)) and all(isinstance(r, (list, tuple)) for r in raw):
         lines = raw
     else:
-        raise ValueError("rows of two numbers")
+        raise Unread("two_numbers")
     out = []
     for r in lines:
         if len(r) != 2:
-            raise ValueError("each row two numbers: up to, and the price")
+            raise Unread("two_numbers")
         upper, value = _number(r[0]), _number(r[1])
         out.append(["inf" if math.isinf(upper) else upper, value])
     return out
@@ -402,34 +414,31 @@ def check_value(f: Field, value, path: str | None = None) -> Problem | None:
     if f.kind in ("number", "integer"):
         return _range(f, value, path)
     if f.kind == "key" and not (value.replace("_", "").isalnum() and value.isascii() and value == value.lower()):
-        return Problem(path, "bad_key", "lower-case letters, digits and _ only")
+        return Problem(path, "bad_key")
     if f.kind == "choice" and value not in f.choices:
-        return Problem(path, "bad_value", f"one of {', '.join(f.choices)}")
+        return Problem(path, "bad_value", Message("problem.bad_choice", {"choices": ", ".join(f.choices)}))
     if f.kind == "months" and (not value or not all(1 <= m <= 12 for m in value)):
-        return Problem(path, "bad_value", "months 1 to 12")
+        return Problem(path, "bad_value", Message("problem.months"))
     if f.kind == "monthly":
         if len(value) != 12:
-            return Problem(path, "twelve_numbers", f"12 numbers, January to December (got {len(value)})")
+            return Problem(path, "twelve_numbers")
         return next((p for v in value if (p := _range(f, v, path))), None)
     if f.kind == "rows":
         uppers = [math.inf if u == "inf" else u for u, _ in value]
         if any(b <= a for a, b in zip(uppers, uppers[1:])):
-            return Problem(path, "bad_rows", "each row's upper limit above the one before")
+            return Problem(path, "bad_rows", Message("problem.rows_rising"))
         if any(v < 0 for _, v in value) or any(u < 0 for u in uppers):
-            return Problem(path, "bad_rows", "no negative numbers")
+            return Problem(path, "bad_rows", Message("problem.rows_negative"))
         if any(v > model.PRICE_MAX for _, v in value):
-            return Problem(path, "bad_rows", f"each price a number up to {model.PRICE_MAX:g}")
+            return Problem(path, "bad_rows", Message("problem.rows_price", {"max": f"{model.PRICE_MAX:g}"}))
     return None
 
 
 def _range(f: Field, v: float, path: str) -> Problem | None:
-    unit = f" {f.unit}" if f.unit else ""
     if not math.isfinite(v):
-        return Problem(path, "out_of_range", "a finite number")
-    if f.low is not None and (v <= f.low if f.above_low else v < f.low):
-        return Problem(path, "out_of_range", f"{'above' if f.above_low else 'at least'} {f.low:g}{unit}")
-    if f.high is not None and v > f.high:
-        return Problem(path, "out_of_range", f"at most {f.high:g}{unit}")
+        return Problem(path, "out_of_range", Message("problem.number"))
+    if f.low is not None and (v <= f.low if f.above_low else v < f.low) or f.high is not None and v > f.high:
+        return Problem(path, "out_of_range", _outside(f.low, f.high, f.unit, f.above_low))
     return None
 
 
@@ -535,11 +544,11 @@ def apply(data: dict, f: Field, raw, zone: str | None = None) -> Problem | None:
     path = f.path.replace("*", zone) if zone else f.path
     try:
         value = parse(f, raw)
-    except ValueError as err:
-        return Problem(path, "bad_value", str(err))
+    except Unread as err:
+        return Problem(path, "bad_value", err.why)
     if value is None:
         if f.required:
-            return Problem(path, "required", "required")
+            return Problem(path, "required")
         node = _node(data, f.path, zone, create=False)
         if node is not None:
             node.pop(f.name, None)
@@ -550,7 +559,7 @@ def apply(data: dict, f: Field, raw, zone: str | None = None) -> Problem | None:
         return problem
     node = _node(data, f.path, zone, create=True)
     if node is None:
-        return Problem(path, "unknown_zone", f"no zone {zone}")
+        return Problem(path, "unknown_zone")
     node[f.name] = value
     return None
 
@@ -559,7 +568,7 @@ class Refused(ValueError):
     """Settings refused, with each problem (`problems`); its text names every refused path in English."""
 
     def __init__(self, problems: list[Problem]):
-        super().__init__("; ".join(f"{p.path}: {p.detail}" for p in problems))
+        super().__init__(render(refusal(problems)))
         self.problems = problems
 
 
@@ -573,14 +582,14 @@ def override(data: dict, changes: dict[str, typing.Any], *, new_only: bool = Fal
     for path, raw in changes.items():
         try:
             f = field(path)
-        except ValueError as err:
-            problems.append(Problem(path, "unknown", str(err)))
+        except ValueError:
+            problems.append(Problem(path, "unknown"))
             continue
         zone = path.split(".")[1] if f.per_zone else None
         if f.kind == "key":
-            problems.append(Problem(path, "bad_key", "a zone's key can't be changed (remove it and add one)"))
+            problems.append(Problem(path, "bad_key"))
         elif zone == "*":
-            problems.append(Problem(path, "unknown_zone", "name the zone by its key"))
+            problems.append(Problem(path, "unknown_zone"))
         elif p := apply(out, f, raw, zone):
             problems.append(p)
     if not problems:
@@ -626,12 +635,9 @@ def number_zones(data: dict, known: set[str] | None, used: int) -> tuple[dict, i
             key, used = next_zone_key(zones, used)
             zones[i] = {"key": key, **{k: v for k, v in z.items() if k != "key"}}
         elif not isinstance(key, str):
-            problems.append(Problem(f"zones.{i + 1}.key", "bad_key", "a key is text: lower-case letters, digits and _"))
+            problems.append(Problem(f"zones.{i + 1}.key", "bad_key"))
         elif known is not None and key not in known:
-            problems.append(Problem(f"zones.{key}.key", "key_given",
-                                    f"zone key {key} isn't one of the zones there: keys are given by number, "
-                                    "so leave it out for a new zone; to rename a key, remove the zone and add "
-                                    "it again"))
+            problems.append(Problem(f"zones.{key}.key", "key_given"))
     return out, used, problems
 
 
@@ -644,85 +650,139 @@ def copy(x):
     return x
 
 
-def check(data: dict, home: Site | None = None) -> list[Problem]:
-    """What the form refuses: each value against its row, then across settings (X-13), then whatever the
-    model itself refuses. Stored settings that fail these still load (a check added later mustn't break
-    an install)."""
-    if not isinstance(data, dict):
-        return [Problem("settings", "bad_value", "the settings are a mapping of groups")]
-    zones = data.get("zones")
-    if zones is not None and not (isinstance(zones, list) and all(isinstance(z, dict) for z in zones)):
-        return [Problem("zones", "bad_value", "a list of zones, each a mapping of its settings")]
-    if bad := [g for g in GROUPS if g != "zones" and data.get(g) is not None and not isinstance(data[g], dict)]:
-        return [Problem(g, "bad_value", "a mapping of its settings") for g in bad]
-    data = model.upgrade(data)
-    out: list[Problem] = []
+def check(data: dict) -> list[Problem]:
+    """What the form refuses (`read`)."""
+    return read(data)[1]
+
+
+def read(data: dict) -> tuple[dict, list[Problem]]:
+    """Settings as anyone may write them, in their plain stored form, and what is refused in them: each value against
+    its row, then across settings (X-13). Every check after the first reads the plain form, and so does the model, which
+    has nothing left to refuse in it. Stored settings that fail these still load (a check added later mustn't
+    break an install)."""
+    if out := _misshapen(data):
+        return data, out
+    data = copy(model.upgrade(data))
+    if out := [Problem(e, "bad_value", Message("problem.mapping")) for e in EDGES
+               if (name := e.split(".")[1]) in data.get("window", {}) and not isinstance(data["window"][name], dict)]:
+        return data, out
+    missing: list[Problem] = []
     for f in FIELDS:
-        for zone in ([z.get("key") for z in data.get("zones") or []] if f.per_zone else [None]):
-            raw = get(data, f.path, zone)
-            if raw is None:
+        for node, path in _places(data, f):
+            raw = node.get(f.name)
+            if raw is None and (f.nullable or not f.required and f.name not in node):
                 continue
-            path = f.path.replace("*", str(zone)) if zone else f.path
             try:
                 value = parse(f, raw)
-            except ValueError as err:
-                out.append(Problem(path, "bad_value", str(err)))
+            except Unread as err:
+                out.append(Problem(path, "bad_value", err.why))
                 continue
-            if value is not None and (p := check_value(f, value, path)):
+            if f.kind == "months" and raw == []:                # no month: the winter budget all year
+                continue
+            if value is None and f.required:
+                missing.append(Problem(path, "missing_name" if f.path == "zones.*.name" else "required"))
+            elif value is None:
+                out.append(Problem(path, "bad_value", Message("problem.empty")))
+            elif p := check_value(f, value, path):
                 out.append(p)
-    if out:                                     # a value already refused: the checks across values would trip on it
+            else:
+                node[f.name] = value
+    # with a value refused, the checks across values would trip on it
+    return data, [*out, *missing, *_unknown(data), *([] if out else _across(data))]
+
+
+def _misshapen(data) -> list[Problem]:
+    """What isn't in the shape its values are looked for in: nothing inside it can be read."""
+    def no_mapping(path: str) -> Problem:
+        return Problem(path, "bad_value", Message("problem.mapping"))
+    if not isinstance(data, dict):
+        return [no_mapping("settings")]
+    zones = data.get("zones")
+    if zones is not None and not (isinstance(zones, list) and all(isinstance(z, dict) for z in zones)):
+        return [Problem("zones", "bad_value", Message("problem.zone_list"))]
+    sections = dict.fromkeys(f.path.split(".")[0] for f in FIELDS if "." in f.path and not f.per_zone)
+    if out := [no_mapping(s) for s in sections if s in data and not isinstance(data[s], dict)]:
         return out
-    zones = data.get("zones") or []
-    keys = [z.get("key") for z in zones]
-    if dupes := sorted({k for k in keys if keys.count(k) > 1}):
-        out.append(Problem("zones", "duplicate_key", f"zone keys used twice: {', '.join(map(str, dupes))}"))
+    for name, like in zip(model.OLD_WINDOW_KEYS, ("window.end.latest", "window.end.offset_min"), strict=True):
+        if name in (window := data.get("window", {})):                  # `upgrade` works with their values
+            if p := apply({}, dataclasses.replace(field(like), path=f"window.{name}", required=True), window[name]):
+                out.append(p)
+    return out
+
+
+def _zone_places(data: dict) -> list[tuple[dict, str]]:
+    """Each zone with its path: by its key, or by its place in the list when it has none to tell it by."""
+    return [(z, f"zones.{key if isinstance(key := z.get('key'), str) and key else i}")
+            for i, z in enumerate(data.get("zones") or [], 1)]
+
+
+def _places(data: dict, f: Field) -> list[tuple[dict, str]]:
+    """Where a row's value is: the mapping that holds it, or would, and its path, one per zone for a zone's row."""
+    if f.per_zone:
+        return [(z, f"{path}.{f.name}") for z, path in _zone_places(data)]
+    return [(_node(data, f.path, None, create=False) or {}, f.path)]
+
+
+_ROWS = {tuple(f.path.split(".")) for f in FIELDS}
+
+
+def _unknown(data: dict) -> list[Problem]:
+    """The names no row has, each where it is written."""
+    def walk(node: dict, row: tuple, path: str) -> list[Problem]:
+        out = []
+        for name, value in node.items():
+            here = (*row, name)
+            if here not in _ROWS and any(r[:len(here)] == here for r in _ROWS):
+                out += walk(value, here, f"{path}{name}.")
+            elif here not in _ROWS:
+                out.append(Problem(f"{path}{name}", "unknown"))
+        return out
+    return walk({k: v for k, v in data.items() if k != "zones"}, (), "") + [
+        p for z, path in _zone_places(data) for p in walk(z, ("zones", "*"), f"{path}.")]
+
+
+def _across(data: dict) -> list[Problem]:
+    """The checks across settings, on plain ones; a value left out is another check's (`read`)."""
+    out: list[Problem] = []
+    zones = _zone_places(data)
+    keys = [z.get("key") for z, _ in zones]
+    if dupes := sorted({k for k in keys if k is not None and keys.count(k) > 1}):
+        out.append(Problem("zones", "duplicate_key", Message("problem.duplicate_key", {"keys": ", ".join(dupes)})))
     if not zones:
-        out.append(Problem("zones", "no_zones", "at least one zone"))
+        out.append(Problem("zones", "no_zones"))
     seen: set[str] = set()
-    for z in zones:                                     # F-225: the name is what's shown, so it tells zones apart
-        name = str(z.get("name") or "").strip().casefold()
-        if not name:
-            out.append(Problem(f"zones.{z.get('key')}.name", "missing_name", "every zone needs a name"))
-        elif name in seen:
-            out.append(Problem(f"zones.{z.get('key')}.name", "duplicate_name", "another zone has this name"))
-        seen.add(name)
-    for z in zones:
-        zf = {k: z.get(k, default(field(f"zones.*.{k}"))) for k in ("dose_min_mm", "dose_max_mm")}
-        if None not in zf.values() and zf["dose_min_mm"] > zf["dose_max_mm"]:
-            out.append(Problem(f"zones.{z.get('key')}.dose_min_mm", "dose_order",
-                               "the smallest dose is above the largest"))
-        pts = z.get("soaked_pct"), z.get("dry_pct")
-        if None not in pts and pts[0] <= pts[1]:                 # F-221: soaked reads wetter than dry
-            out.append(Problem(f"zones.{z.get('key')}.soaked_pct", "probe_points_order",
-                               "the soaked reading must be above the dry one"))
-    if (data.get("supply") or {}).get("type") == "tank" and (data.get("tank") or {}).get("capacity_l") is None:
-        out.append(Problem("tank.capacity_l", "required", "a tank needs its size"))       # F-227
-    blocks = (data.get("tariff") or {}).get("blocks")
-    if not blocks or blocks[-1][0] not in ("inf", "Infinity", math.inf):
-        out.append(Problem("tariff.blocks", "last_block_inf",
-                           "the last block's upper limit must be inf (no tariff ends)"))
+    for z, path in zones:                               # F-225: the name is what's shown, so it tells zones apart
+        if (name := str(z.get("name") or "").casefold()) in seen:
+            out.append(Problem(f"{path}.name", "duplicate_name"))
+        seen |= {name} - {""}
+        dose = [z.get(k, default(field(f"zones.*.{k}"))) for k in ("dose_min_mm", "dose_max_mm")]
+        if dose[0] > dose[1]:
+            out.append(Problem(f"{path}.dose_min_mm", "dose_order"))
+        soaked, dry = z.get("soaked_pct"), z.get("dry_pct")
+        if None not in (soaked, dry) and soaked <= dry:          # F-221: soaked reads wetter than dry
+            out.append(Problem(f"{path}.soaked_pct", "probe_points_order"))
+    if get(data, "supply.type") == "tank" and get(data, "tank.capacity_l") is None:
+        out.append(Problem("tank.capacity_l", "required"))       # F-227
+    blocks = get(data, "tariff.blocks")
+    if blocks is not None and (not blocks or blocks[-1][0] != "inf"):
+        out.append(Problem("tariff.blocks", "last_block_inf"))
     for edge in EDGES:
-        e = get_edge(data, edge)
-        if e is None:
-            continue                                    # the default edge
-        given = e if isinstance(e, dict) else {"at": e}
-        if (given.get("at") is None) == (given.get("sun") is None):
-            out.append(Problem(f"{edge}.at", "window_edge",
-                               "a clock time or a sunrise or sunset: exactly one of the two"))
-    if out:
-        return out
-    try:
-        settings = Settings.from_dict(resolve(data, home or Site(0.0, 0.0)))
-    except (ValueError, TypeError, KeyError) as err:
-        return [Problem("", "invalid_settings", str(err))]
-    return [Problem("", "invalid_settings", e) for e in settings.form_errors()]
+        given = get_edge(data, edge)                    # None: the default edge
+        if given is not None and (given.get("at") is None) == (given.get("sun") is None):
+            out.append(Problem(f"{edge}.at", "window_edge"))
+    if (block_max := get(data, "waits.block_max_min")) is not None:
+        run_min = get(data, "waits.run_min")
+        low, high = model.block_max_range(default(field("waits.run_min")) if run_min is None else run_min)
+        if not low <= block_max <= high:
+            out.append(Problem("waits.block_max_min", "out_of_range", _outside(low, high, "min")))
+    return out
 
 
-def new_problems(before: dict, after: dict, home: Site | None = None) -> list[Problem]:
+def new_problems(before: dict, after: dict) -> list[Problem]:
     """The problems `after` has that `before` didn't: a save is refused only for what it adds, so a
     stored value refused since doesn't lock every other form (each is still named at Save)."""
-    old = check(before, home)
-    return [p for p in check(after, home) if p not in old]
+    old = check(before)
+    return [p for p in check(after) if p not in old]
 
 
 def minimal(data: dict) -> dict:
