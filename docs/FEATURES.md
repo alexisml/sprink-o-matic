@@ -23,7 +23,7 @@ Examples use two neutral zones, *Lawn* and *Verge*, as the tests do.
 | **Parked** | Considered and set aside for now. |
 | **Dropped** | Won't be built, or was removed. |
 
-The statuses were checked against the code at each release's tag, up to 2026.12.5, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
+The statuses were checked against the code at each release's tag, up to 2026.12.6, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
 
 ## Index
 
@@ -132,7 +132,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) | Notification when the month's budget is gone, at most twice a month | Shipped 2026.12.3; a repair too (D-62) 2026.12.4 |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
-| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): merged, not in 2026.12.5 yet |
+| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): 2026.12.6 |
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
 | [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Shipped 2026.12.5 (D-60) |
 | [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Shipped 2026.12.5 (D-60) |

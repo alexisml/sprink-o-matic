@@ -5,7 +5,7 @@ Add the integration from **Settings → Devices & services → Add integration �
 - **Set up with forms:** one form per part: site, tariff, budget, tank, waits and window; then each zone, its settings and then its valve and sensors; then the inputs.
 - **Advanced: paste as YAML:** all the settings as one block of text, then the inputs, then a page per zone.
 
-Both ask for the same things. This page explains them in three parts: [the settings](#step-1-settings), [the inputs](#step-2-inputs) and [the zones' entities](#step-3-zones). Each field in the forms says whether it is required or optional and what an empty field means. Each form is checked when saved, and the reason shows under the field.
+Both ask for the same things. This page explains them in three parts: [the settings](#step-1-settings), [the inputs](#step-2-inputs) and [the zones' entities](#step-3-zones). The forms mark the required fields. The help under a field says what it does, and what empty means where that isn't its default. Each form is checked when saved, and the reason shows under the field.
 
 It is always created in **Off**: it keeps its books but never runs a night until you choose Dry run or Live ([Modes](modes.md)).
 
@@ -310,7 +310,7 @@ How far a [meter](#water-meters) may be from a zone's estimate, 1.1 to 3; 1.5 un
 
 ## Step 2: Inputs
 
-The entities it reads. None of these is ever switched or written (a zone's valve and run time, in [Step 3](#step-3-zones), are, in Live). Each field's help text in the form says whether it is required and what happens without it.
+The entities it reads. None of these is ever switched or written (a zone's valve and run time, in [Step 3](#step-3-zones), are, in Live). The form marks the required ones. Each field's help says what it is for, and for many what happens without it; the table below has them all.
 
 Some measurements are read as they are now, every minute: wind, gust and soil moisture. Those have an **age limit**: one that has not reported for longer counts as unavailable, the same as when Home Assistant shows it unavailable, and the same fallback applies. On/off entities and settings have none: they report only when they change, so silence means unchanged. Hourly figures come from the recorder's statistics, where a missing hour is already a gap, so they have none either.
 

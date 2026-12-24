@@ -10,7 +10,7 @@
 | [UX.md](UX.md) | The panel's UX protocol: the rules its pages follow, which of Home Assistant's elements they use, and what happens when one is missing. | You are about to change the panel. |
 | [DECISIONS.md](DECISIONS.md) | The night as yes/no trees, each box tagged with its trace check and feature id. | You want to follow one night by hand, or read a trace. |
 
-These docs describe `main`. What is on `main` but not in the latest release is marked **not in 2026.12.5 yet**, and [FEATURES.md](FEATURES.md) says which release has each feature. Install and configuration are in the [main README](../README.md).
+These docs describe `main`. What is on `main` but not in the latest release is marked **not in 2026.12.6 yet**, and [FEATURES.md](FEATURES.md) says which release has each feature. Install and configuration are in the [main README](../README.md).
 
 ## Keeping them current
 

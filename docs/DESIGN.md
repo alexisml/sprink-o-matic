@@ -848,7 +848,7 @@ Contents:
   - *Home's figures go with its buttons* (the month's money and the tank's litres): each is a tap away on its tab. *Rejected:* keeping them as a line on Home, which D-57 wants short.
   - *Back from any tab is Home, and from Home out of the panel,* as before the tabs, however many were looked at. *Rejected:* a step for each tab, as in Home Assistant's dashboards: after five tabs, five Backs to leave.
   - *The tabs are on a row under the title,* which scrolls sideways when they don't fit. *Rejected:* the tabs in the title's place, which leaves no room on a phone for the arrow and the mode; icons alone; a menu for the tabs that don't fit. They are Home Assistant's own element (D-71); a first version drew its own, on the belief that a custom panel can't count on Home Assistant's. Measured, it can.
-- **Status:** Merged, not in 2026.12.5 yet.
+- **Status:** Shipped 2026.12.6.
 - **Features:** F-232.
 
 ### D-71 A UX protocol for the panel, on Home Assistant's own elements; choices that explain themselves
@@ -886,7 +886,7 @@ Contents:
   - *Our settings are "Ajustes" in Spanish,* the tab, its pages and every sentence (the word for the tab is the owner's). "Configuración" is only Home Assistant's menu, and "Configurar" its flow. *Rejected:* "Configuración", Home Assistant's own word, which its bottom bar cuts off with five tabs.
   - *Tonight is one card,* the same on Home and the force pages, with each zone's dryness added where the page has no place for it.
   - *The page's lines aren't in Configure:* its forms keep their own descriptions.
-- **Status:** Merged, not in 2026.12.5 yet.
+- **Status:** Shipped 2026.12.6.
 - **Features:** F-232, F-064 (its rules corrected, X-15).
 
 ## Open questions
@@ -1025,3 +1025,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-24 | Release 2026.12.5: everything merged since 2026.12.4 (#60–#84), which the rows above call not released: the panel's settings, with Configure asking the same (F-232, D-68, D-69), budget versus need and the month's summary (F-228, F-234), outside waterings as watering done (F-213, D-66), the tank's fallback (F-071, F-072, F-227), free water and lost prices (F-061), wind limits per zone (F-035), soil and sprinkler types (F-235), refusals in Home Assistant's language (F-226), a night that fails told (F-236), and Home Assistant 2026.11.0 as the oldest (D-67). |
 | 2026-12-24 | D-70, the owner's, built, not released: the panel's main pages are tabs (Home, Last night, Money, Tank, Settings) instead of buttons on the first page, and the mode is changed in the settings, above their list; every page shows it as text. Debug moves under Settings. Every address stays, and Back from any tab still goes to the first page (F-232). |
 | 2026-12-24 | D-71, the owner's, built, not released: the panel follows a written protocol, [UX.md](UX.md), and is drawn with Home Assistant's own elements, each with a plain stand-in. Help is under each field instead of behind a "?"; every settings page has its line; the mode and budget care explain each option and wait for Save; force irrigate has its own section on Home and keeps tonight's plan in view (F-232). The tabs are at the bottom on a phone, with icons; Home has the tank and no mode, and tonight's sentence names Dry run and Off in every state; budget care needs no question after Save, but for YOLO. F-064's rule on care under `calendar` corrected (X-15). |
+| 2026-12-24 | Release 2026.12.6: everything merged since 2026.12.5 (#86, messages that name each settings page by its title, and a test that failed at some seconds of the clock), which the rows above call not released: the panel's tabs and the mode in its settings (D-70), and the UX protocol on Home Assistant's own elements (D-71). |
