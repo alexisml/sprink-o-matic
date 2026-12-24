@@ -56,8 +56,8 @@ def test_each_override_mark_has_its_zone_row_and_model_field():
     and the model resolves it (Settings.zone_setting)."""
     from sprink_o_matic.core import model
     marked = {f.name: f.path.split(".")[0] for f in F.FIELDS if f.zone_override}
-    assert marked == model.OVERRIDES == {
-        "wind_mean_kmh": "waits", "gust_kmh": "waits", "rest_nights": "waits", "trust": "probes"}
+    assert marked == model.OVERRIDES == {"soil": "site", "wind_mean_kmh": "waits", "gust_kmh": "waits",
+                                         "rest_nights": "waits", "trust": "probes"}
     for name in marked:
         row = F.field(f"zones.*.{name}")
         assert row.nullable and not row.zone_override and F.default(row) is None

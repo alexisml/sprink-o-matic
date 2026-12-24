@@ -303,6 +303,26 @@ EN: dict[str, str] = {
     "settings.window.short": ("Over the coming year it is empty on {empty} nights and shorter than a minimum pass on "
                               "{short} nights."),
     "settings.window.long": "It is longer than 16 hours on {long} nights: check it isn't meant to be shorter.",
+    # suggestions by soil and sprinkler type (F-235)
+    "soil.intro": ("Typical longest runs before the water needs a pause to soak in, on flat ground, for "
+                   "spray heads that give about {spray} mm an hour and rotors that give {rotor}; longer where less "
+                   "falls, shorter on slopes. The pause between: 30 to 60 minutes, at least 60 on clay. Only a "
+                   "suggestion: nothing here is set by it."),
+    "soil.row": "{soil}: about {runs}.",
+    "soil.zone": "{zone} ({soil}): about {runs}.",
+    "soil.runs.both": "{spray} min with spray heads, {rotor} min with rotors",
+    "soil.runs.spray": "{spray} min with spray heads",
+    "soil.runs.rotor": "{rotor} min with rotors",
+    "soil.clay": "Clay",
+    "soil.clay_loam": "Clay loam",
+    "soil.loam": "Loam",
+    "soil.sandy_loam": "Sandy loam",
+    "soil.sand": "Sand",
+    "soil.of.clay": "clay",
+    "soil.of.clay_loam": "clay loam",
+    "soil.of.loam": "loam",
+    "soil.of.sandy_loam": "sandy loam",
+    "soil.of.sand": "sand",
     "settings.ask.watering": "It is watering now. The change applies at once, for the rest of the night too; the pass "
                              "under way ends as planned.",
     "settings.ask.night": "Tonight's watering isn't over. The change applies at once, for the rest of the night too.",

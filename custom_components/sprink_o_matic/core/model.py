@@ -51,11 +51,17 @@ class Care(enum.StrEnum):
     YOLO = "yolo"
 
 
+# Soil and sprinkler types (F-235, D-60): for the suggestions of `soil.py` only; no rule reads them.
+SOILS = ("clay", "clay_loam", "loam", "sandy_loam", "sand")
+SPRINKLERS = ("spray", "rotor")
+
+
 @dataclass(frozen=True)
 class Site:
     latitude: float
     longitude: float          # degrees east (west is negative)
     elevation_m: float = 0.0
+    soil: str | None = None   # one of SOILS
 
 
 PRICE_MAX = 1e12            # any currency's; more is no price, and infinity can't be saved or added up
@@ -117,7 +123,9 @@ class Zone:
     soaked_pct: float | None = None     # a probe's reading when the soil is full (0 mm of dryness)
     dry_pct: float | None = None        # its reading when the zone has dried to its due mark
     balance_negative_dry: bool = False  # a water balance as a probe (Q-37): negative is dry, not positive
+    sprinkler: str | None = None        # one of SPRINKLERS
     # Per-zone overrides of general settings (D-50): None follows the general value (OVERRIDES).
+    soil: str | None = None
     wind_mean_kmh: float | None = None
     gust_kmh: float | None = None
     rest_nights: int | None = None
@@ -409,7 +417,8 @@ def per_m2(litres: float, area_m2: float) -> float | None:
 
 # The general settings a zone may override, by name, and the group holding the general value (D-50). The
 # zone field has the same name and None as its default; the settings table marks the general row.
-OVERRIDES: dict[str, str] = {"wind_mean_kmh": "waits", "gust_kmh": "waits", "rest_nights": "waits", "trust": "probes"}
+OVERRIDES: dict[str, str] = {"soil": "site", "wind_mean_kmh": "waits", "gust_kmh": "waits", "rest_nights": "waits",
+                             "trust": "probes"}
 
 
 @dataclass(frozen=True)

@@ -1103,13 +1103,54 @@
      "required": false,
      "unit": "m",
      "value": 10
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Sin definir",
+       "value": null
+      },
+      {
+       "label": "Arcilla",
+       "value": "clay"
+      },
+      {
+       "label": "Franco arcilloso",
+       "value": "clay_loam"
+      },
+      {
+       "label": "Franco",
+       "value": "loam"
+      },
+      {
+       "label": "Franco arenoso",
+       "value": "sandy_loam"
+      },
+      {
+       "label": "Arena",
+       "value": "sand"
+      }
+     ],
+     "default": null,
+     "help": "Opcional; vacío: no se sabe. El suelo del jardín, solo para sugerencias: con él, Esperas dice cuánto puede regar una zona, por lo general, antes de una pausa. Cada zona puede tener el suyo.",
+     "high": null,
+     "key": "site_soil",
+     "kind": "choice",
+     "label": "Suelo",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
     }
    ],
    "page": "site",
    "says": [
     "En uso: -30, -60, 10 m. Lo que queda vacío acá es la ubicación de Home Assistant, de donde sale siempre el amanecer."
    ],
-   "seen": "64f72eb94010f942",
+   "seen": "066ec4013ccaf31e",
    "title": "Lugar",
    "zone": null
   },
@@ -1883,7 +1924,14 @@
     }
    ],
    "page": "waits",
-   "says": [],
+   "says": [
+    "Riegos más largos típicos antes de que el agua necesite una pausa para infiltrarse, en terreno llano, con difusores que dan unos 38 mm por hora y rotores que dan 25; más largos donde cae menos agua, más cortos en pendiente. La pausa entre ellos: de 30 a 60 minutos, al menos 60 en arcilla. Es solo una sugerencia: no cambia ningún valor.",
+    "Arcilla: unos 6–8 min con difusores, 13 min con rotores.",
+    "Franco arcilloso: unos 12 min con difusores, 19 min con rotores.",
+    "Franco: unos 15 min con difusores, 27 min con rotores.",
+    "Franco arenoso: unos 18 min con difusores, 33 min con rotores.",
+    "Arena: unos 26 min con difusores, 60 min con rotores."
+   ],
    "seen": "c882dce68abd036a",
    "title": "Esperas",
    "zone": null
@@ -2431,6 +2479,76 @@
      "above_low": false,
      "advanced": true,
      "changed": false,
+     "choices": [
+      {
+       "label": "Sin definir",
+       "value": null
+      },
+      {
+       "label": "Difusores",
+       "value": "spray"
+      },
+      {
+       "label": "Rotores",
+       "value": "rotor"
+      }
+     ],
+     "default": null,
+     "help": "Opcional; vacío: no se sabe. Los difusores riegan toda su área a la vez; los rotores la barren, más despacio. Solo para las sugerencias de Esperas.",
+     "high": null,
+     "key": "sprinkler",
+     "kind": "choice",
+     "label": "Tipo de aspersor",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": [
+      {
+       "label": "El suelo general",
+       "value": null
+      },
+      {
+       "label": "Arcilla",
+       "value": "clay"
+      },
+      {
+       "label": "Franco arcilloso",
+       "value": "clay_loam"
+      },
+      {
+       "label": "Franco",
+       "value": "loam"
+      },
+      {
+       "label": "Franco arenoso",
+       "value": "sandy_loam"
+      },
+      {
+       "label": "Arena",
+       "value": "sand"
+      }
+     ],
+     "default": null,
+     "help": "Opcional; vacío: el suelo general (Sitio). El propio de esta zona, solo para las sugerencias de Esperas.",
+     "high": null,
+     "key": "soil",
+     "kind": "choice",
+     "label": "Suelo",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
      "choices": null,
      "default": null,
      "help": "Opcional; vacío: el límite de viento general (Esperas). Viento medio por encima del cual esta zona espera, para una más expuesta que el resto o con rociado fino. Otra zona que sí puede regar va primero.",
@@ -2592,7 +2710,7 @@
    ],
    "page": "zones",
    "says": [],
-   "seen": "3e6d417ebf5079fa",
+   "seen": "4a772aef959a6945",
    "title": "Zonas",
    "zone": "verge"
   },
@@ -2924,6 +3042,76 @@
      "above_low": false,
      "advanced": true,
      "changed": false,
+     "choices": [
+      {
+       "label": "Sin definir",
+       "value": null
+      },
+      {
+       "label": "Difusores",
+       "value": "spray"
+      },
+      {
+       "label": "Rotores",
+       "value": "rotor"
+      }
+     ],
+     "default": null,
+     "help": "Opcional; vacío: no se sabe. Los difusores riegan toda su área a la vez; los rotores la barren, más despacio. Solo para las sugerencias de Esperas.",
+     "high": null,
+     "key": "sprinkler",
+     "kind": "choice",
+     "label": "Tipo de aspersor",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": [
+      {
+       "label": "El suelo general",
+       "value": null
+      },
+      {
+       "label": "Arcilla",
+       "value": "clay"
+      },
+      {
+       "label": "Franco arcilloso",
+       "value": "clay_loam"
+      },
+      {
+       "label": "Franco",
+       "value": "loam"
+      },
+      {
+       "label": "Franco arenoso",
+       "value": "sandy_loam"
+      },
+      {
+       "label": "Arena",
+       "value": "sand"
+      }
+     ],
+     "default": null,
+     "help": "Opcional; vacío: el suelo general (Sitio). El propio de esta zona, solo para las sugerencias de Esperas.",
+     "high": null,
+     "key": "soil",
+     "kind": "choice",
+     "label": "Suelo",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
      "choices": null,
      "default": null,
      "help": "Opcional; vacío: el límite de viento general (Esperas). Viento medio por encima del cual esta zona espera, para una más expuesta que el resto o con rociado fino. Otra zona que sí puede regar va primero.",
@@ -3085,7 +3273,7 @@
    ],
    "page": "zones",
    "says": [],
-   "seen": "a1cf2c401703ca66",
+   "seen": "19da4988ac7d3a41",
    "title": "Zonas",
    "zone": null
   },

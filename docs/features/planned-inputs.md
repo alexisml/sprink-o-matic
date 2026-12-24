@@ -401,7 +401,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 
 ### F-235 Soil type and sprinkler type, for suggestions only
 - **Want:** the owner's words: "should we have a soil type selector for the entire integration, so we can give better suggestions??? only for suggestions, not because it might do anything differently", then "yes".
-- **Status:** Decided 2026-12-20 (D-60). Not built.
+- **Status:** Decided 2026-12-20 (D-60). Merged, not in 2026.12.4 yet.
 - **Rules:**
   - **Soil type:** one general value, with an optional per-zone override; a zone left empty follows the general value (D-50's rule). Clay, clay loam, loam, sandy loam or sand.
   - **Sprinkler type:** per zone, spray or rotor.
@@ -409,16 +409,36 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
   - They feed help-text suggestions only: the block maximum (F-204), the soak wait (F-033), later the doses (F-020).
   - **Unset shows the whole table** below. **Writer's default:** with the soil set, its row; with the sprinkler type set too, that one figure.
   - They never change what the integration does: no rule reads them.
-- **The table (D-60, Q-58):** typical maximum run times before a soak, on flat ground. Shorter on slopes. The soak between: 30–60 minutes, at least 60 on clay.
+- **The table (D-60, Q-58):** typical maximum run times before a soak, on flat ground, for spray heads that give about 38 mm/h (1.5 in/h) and rotors that give about 25 mm/h (1 in/h). Longer at a lower rate, shorter on slopes. The page and the manual state both rates. The soak between: 30–60 minutes, at least 60 on clay.
 
 | Soil | Spray heads | Rotors |
 |---|---|---|
 | Clay | 6–8 min | about 13 min |
-| Clay loam | about 12 min | about 20 min |
-| Loam | about 15 min | about 25 min |
+| Clay loam | about 12 min | about 19 min |
+| Loam | about 15 min | about 27 min |
 | Sandy loam | about 18 min | about 33 min |
 | Sand | about 26 min | about 60 min |
 
-- **Sources:** [a sprinkler maker's cycle-and-soak guide](https://support.rachio.com/en_us/cycle-and-soak-features-for-rachio-irrigation-devices-r1_FwL1Kw.md), [a city's runoff leaflet (PDF)](https://www.heathtx.com/wp-content/uploads/2023/04/preventing-runoff-with-cycle-and-soak-irrigation.pdf), [a city's cycle-and-soak page](https://www.friscotexas.gov/1157/Cycle-and-Soak), [a city's watering guide](https://bozeman.net/home/showpublisheddocument/6901/638584474561200000).
-- **Settings (proposed names):** `site.soil` none; per zone `soil` none (the override) and `sprinkler` none.
-- **Shows in:** the help texts of the block maximum and the soak wait; the manual's [blocks page](../manual/blocks.md).
+- **Where each figure comes from** (`core/soil.py` has it beside each):
+  - **[A sprinkler maker's cycle-and-soak guide](https://support.rachio.com/en_us/cycle-and-soak-features-for-rachio-irrigation-devices-r1_FwL1Kw.md): every figure but one,** its flat-ground rows at 1.5 in/h (spray heads) and 1 in/h (rotors).
+  - **[A city's cycle-and-soak page](https://www.friscotexas.gov/1157/Cycle-and-Soak): the 6 of clay's 6–8,** no more than six minutes for a spray zone on the city's clay. It gives neither slope nor rate.
+  - **[A runoff leaflet of the Texas A&M AgriLife Extension Service (AGEN-PU-218, PDF)](https://www.heathtx.com/wp-content/uploads/2023/04/preventing-runoff-with-cycle-and-soak-irrigation.pdf): the soak,** 30 to 60 minutes, at least 60 on clay. The guide's own minimum is 30.
+- **Where they differ:** the leaflet's table, for flat ground at the same rates, is shorter on clay, and longer on loam and on sand up to its limit of 60 minutes. It has only three soils. Its graphs, for clay and sandy loam, agree with the guide (about 8 and 13 minutes on clay). The guide is used throughout, since it has all five soils. On clay, the shorter figure is the safer one.
+
+| Soil in the leaflet's table | At 1.5 in/h | At 1 in/h |
+|---|---|---|
+| Clay | 5 min | 7 min |
+| Loamy | 24 min | 35 min |
+| Sandy | 47 min | 60 min (its limit) |
+
+- **Corrected 2026-12-23:** rotors on clay loam said 20 and on loam 25 (D-60). No source that could be read gives those, so both now follow the guide: 19 and 27. [A city's watering guide](https://bozeman.net/home/showpublisheddocument/6901/638584474561200000), also listed in D-60, couldn't be read and is no source of any figure.
+- **Settings:** `site.soil` none; per zone `soil` none (the override) and `sprinkler` none. All three under Advanced (writer's default): they change nothing the integration does.
+- **Shows in:** the top of the Waits page, in Configure and in the panel's settings, in English or Spanish; the manual's [blocks page](../manual/blocks.md#suggested-longest-runs-by-soil).
+- **As built (writer's defaults):**
+  - **The suggestions stand above the page's fields**, not inside the help of the block maximum and the soak. A help text is a fixed translation, the same for everyone, and it is closed until asked for; the page's own sentences follow the settings, as the window page's do.
+  - **Each zone with a soil has its line,** its own soil or the general one: the soil's row, or one figure when its sprinkler type is set. While any zone has no soil, the whole table follows.
+  - **The doses** get no suggestion yet (F-020).
+  - `core/soil.py` holds the table and makes the sentences, from the stored settings. No other module reads the two settings, and a test replays the same days with and without them.
+  - **The site's distance warning** (F-222) is no longer said again when the site is as far from Home Assistant's location as before: setting only the soil would have repeated it.
+- **Rejected:** filling in the block maximum from the soil: the owner wants suggestions only.
+- **Tests:** `core/test_soil.py`; `ha/test_forms.py::test_the_waits_form_suggests_runs_by_soil`; `ha/test_panel_settings.py::test_soil_and_sprinkler_types_only_change_what_the_waits_page_suggests`.

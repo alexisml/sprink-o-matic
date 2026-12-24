@@ -1103,13 +1103,54 @@
      "required": false,
      "unit": "m",
      "value": 10
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Not set",
+       "value": null
+      },
+      {
+       "label": "Clay",
+       "value": "clay"
+      },
+      {
+       "label": "Clay loam",
+       "value": "clay_loam"
+      },
+      {
+       "label": "Loam",
+       "value": "loam"
+      },
+      {
+       "label": "Sandy loam",
+       "value": "sandy_loam"
+      },
+      {
+       "label": "Sand",
+       "value": "sand"
+      }
+     ],
+     "default": null,
+     "help": "Optional; empty: not known. The garden's soil, for suggestions only: with it, Waits says how long a zone can typically water before a pause. A zone may set its own.",
+     "high": null,
+     "key": "site_soil",
+     "kind": "choice",
+     "label": "Soil",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
     }
    ],
    "page": "site",
    "says": [
     "In use: -30, -60, 10 m. What is left empty here is Home Assistant's own location, where sunrise always comes from."
    ],
-   "seen": "64f72eb94010f942",
+   "seen": "066ec4013ccaf31e",
    "title": "Site",
    "zone": null
   },
@@ -1883,7 +1924,14 @@
     }
    ],
    "page": "waits",
-   "says": [],
+   "says": [
+    "Typical longest runs before the water needs a pause to soak in, on flat ground, for spray heads that give about 38 mm an hour and rotors that give 25; longer where less falls, shorter on slopes. The pause between: 30 to 60 minutes, at least 60 on clay. Only a suggestion: nothing here is set by it.",
+    "Clay: about 6–8 min with spray heads, 13 min with rotors.",
+    "Clay loam: about 12 min with spray heads, 19 min with rotors.",
+    "Loam: about 15 min with spray heads, 27 min with rotors.",
+    "Sandy loam: about 18 min with spray heads, 33 min with rotors.",
+    "Sand: about 26 min with spray heads, 60 min with rotors."
+   ],
    "seen": "c882dce68abd036a",
    "title": "Waits",
    "zone": null
@@ -2431,6 +2479,76 @@
      "above_low": false,
      "advanced": true,
      "changed": false,
+     "choices": [
+      {
+       "label": "Not set",
+       "value": null
+      },
+      {
+       "label": "Spray heads",
+       "value": "spray"
+      },
+      {
+       "label": "Rotors",
+       "value": "rotor"
+      }
+     ],
+     "default": null,
+     "help": "Optional; empty: not known. Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only.",
+     "high": null,
+     "key": "sprinkler",
+     "kind": "choice",
+     "label": "Sprinkler type",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": [
+      {
+       "label": "The general soil",
+       "value": null
+      },
+      {
+       "label": "Clay",
+       "value": "clay"
+      },
+      {
+       "label": "Clay loam",
+       "value": "clay_loam"
+      },
+      {
+       "label": "Loam",
+       "value": "loam"
+      },
+      {
+       "label": "Sandy loam",
+       "value": "sandy_loam"
+      },
+      {
+       "label": "Sand",
+       "value": "sand"
+      }
+     ],
+     "default": null,
+     "help": "Optional; empty: the general soil (Site). This zone's own, for the suggestions in Waits only.",
+     "high": null,
+     "key": "soil",
+     "kind": "choice",
+     "label": "Soil",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
      "choices": null,
      "default": null,
      "help": "Optional; empty: the general wind limit (Waits). Mean wind above which this zone waits, for one more exposed than the rest, or with fine spray. Another zone that may run goes first.",
@@ -2592,7 +2710,7 @@
    ],
    "page": "zones",
    "says": [],
-   "seen": "3e6d417ebf5079fa",
+   "seen": "4a772aef959a6945",
    "title": "Zones",
    "zone": "verge"
   },
@@ -2924,6 +3042,76 @@
      "above_low": false,
      "advanced": true,
      "changed": false,
+     "choices": [
+      {
+       "label": "Not set",
+       "value": null
+      },
+      {
+       "label": "Spray heads",
+       "value": "spray"
+      },
+      {
+       "label": "Rotors",
+       "value": "rotor"
+      }
+     ],
+     "default": null,
+     "help": "Optional; empty: not known. Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only.",
+     "high": null,
+     "key": "sprinkler",
+     "kind": "choice",
+     "label": "Sprinkler type",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
+     "choices": [
+      {
+       "label": "The general soil",
+       "value": null
+      },
+      {
+       "label": "Clay",
+       "value": "clay"
+      },
+      {
+       "label": "Clay loam",
+       "value": "clay_loam"
+      },
+      {
+       "label": "Loam",
+       "value": "loam"
+      },
+      {
+       "label": "Sandy loam",
+       "value": "sandy_loam"
+      },
+      {
+       "label": "Sand",
+       "value": "sand"
+      }
+     ],
+     "default": null,
+     "help": "Optional; empty: the general soil (Site). This zone's own, for the suggestions in Waits only.",
+     "high": null,
+     "key": "soil",
+     "kind": "choice",
+     "label": "Soil",
+     "low": null,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": true,
+     "changed": false,
      "choices": null,
      "default": null,
      "help": "Optional; empty: the general wind limit (Waits). Mean wind above which this zone waits, for one more exposed than the rest, or with fine spray. Another zone that may run goes first.",
@@ -3085,7 +3273,7 @@
    ],
    "page": "zones",
    "says": [],
-   "seen": "a1cf2c401703ca66",
+   "seen": "19da4988ac7d3a41",
    "title": "Zones",
    "zone": null
   },

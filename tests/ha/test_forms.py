@@ -54,6 +54,21 @@ async def _save(hass, r):
     return r
 
 
+async def test_the_waits_form_suggests_runs_by_soil(hass: HomeAssistant, options):
+    """F-235: the whole table, then with a soil set in the same edit, each zone's row."""
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "waits")
+    assert "Clay loam: about 12 min" in r["description_placeholders"]["soil"]
+    r = await _open(hass, entry, "site")
+    r = await _go(hass, r, {**shown(r), "site_soil": "sand"})        # its site is far from home, as it was: not said
+    r = await _go(hass, r, {"next_step_id": "waits"})
+    assert "Lawn (sand): about 26 min" in r["description_placeholders"]["soil"]
+    assert "Clay" not in r["description_placeholders"]["soil"]
+    hass.config.language = "es"                                      # it follows Home Assistant's language
+    r = await _open(hass, entry, "waits")
+    assert "con difusores que dan unos 38 mm por hora" in r["description_placeholders"]["soil"]
+
+
 async def test_every_setting_has_a_form_field(hass: HomeAssistant, options):
     entry = await _setup(hass, options)
     seen = set()
@@ -155,7 +170,7 @@ async def test_a_site_far_from_home_is_said_once_then_kept(hass: HomeAssistant, 
     entry = await _setup(hass, options)
     r = await _open(hass, entry, "site")
     form = shown(r)
-    assert form == {"site_latitude": -30.0, "site_longitude": -60.0, "site_elevation_m": 10}
+    assert form == {"site_latitude": -30.0, "site_longitude": -60.0, "site_elevation_m": 10, "site_soil": "none"}
     r = await _go(hass, r, form)                                   # untouched: already stored, not said again
     assert r["type"] is FlowResultType.MENU
     r = await _go(hass, r, {"next_step_id": "site"})
@@ -222,7 +237,7 @@ async def test_a_new_entry_by_forms(hass: HomeAssistant, options):
         return await hass.config_entries.flow.async_configure(flow, data)
 
     r = await go({"next_step_id": "forms"})
-    assert r["step_id"] == "site" and shown(r) == {}
+    assert r["step_id"] == "site" and shown(r) == {"site_soil": "none"}
     r = await go({})                                               # Home Assistant's location
     assert r["step_id"] == "tariff"
     r = await go({"tariff_fixed": 100, "tariff_flat": "5 50\n10 100", "tariff_blocks": "15 10\n50 60"})

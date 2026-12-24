@@ -54,6 +54,20 @@ def _values(page: dict) -> dict:
     return {f["key"]: f["value"] for f in page["fields"]}
 
 
+async def test_soil_and_sprinkler_types_only_change_what_the_waits_page_suggests(admin: Client, world: World):
+    """F-235: set on the site's and a zone's page; the waits page then says each zone's figure, in the language."""
+    assert len((await _page(admin, "waits"))["says"]) == 6                                 # the whole table
+    plan = (await _ask(admin, "preview", page="site", values={"site_soil": "clay"}))["plans"]
+    assert plan["now"] == plan["changed"]
+    assert (await _save(admin, "site", {"site_soil": "clay"}))["status"] == "saved"
+    assert (await _accept(admin, "zones", {"soil": "sand", "sprinkler": "rotor"}, "lawn"))["status"] == "saved"
+    assert (await _page(admin, "waits"))["says"][1:] == [
+        "Lawn (sand): about 60 min with rotors.", "Verge (clay): about 6–8 min with spray heads, 13 min with rotors."]
+    assert "arena" in (await _page(admin, "waits", language="es"))["says"][1]
+    s = world.entry.runtime_data.settings
+    assert (s.site.soil, s.zone("lawn").sprinkler, s.zone("verge").soil) == ("clay", "rotor", None)
+
+
 # ---- who, and what is shown -----------------------------------------------------------------------
 
 async def test_every_command_is_for_administrators_only(hass: HomeAssistant, world: World, options):

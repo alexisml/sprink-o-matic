@@ -15,6 +15,7 @@ Built and tested on `main` after 2026.12.4. The other pages of this manual mark 
 | **Saving settings asks first**, from the panel and from Configure, when it is watering or a force is set for later, which a change cancels. Configure opened before a change stored elsewhere no longer undoes it: it says so, and saves nothing. | [Changing anything later](setup.md#changing-anything-later) |
 | **The *Probe trust* number entity is removed.** Its value is kept, and is set in the panel's settings or in Configure → Soil probes. An automation or a card that used it must go. | [`probes`: soil probes](setup.md#probes-soil-probes) |
 | **Wind limits per zone**: a zone more exposed than the rest, or with fine spray, may have its own wind and gust limits; one left empty follows the general ones. A zone the wind holds lets the next one go first. | [F-035](../features/passes-and-safety.md#f-035-wind) |
+| **Soil and sprinkler type**, optional: with them, the Waits page says how long a zone can typically water before a pause. They change nothing the integration does. | [F-235](../features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) |
 | **Free water**: a price of 0, or a budget no one could use up, no longer stops a night; the money then sets no limit. | [F-061](../features/money-and-tank.md#f-061-tariff) |
 | **[Budget and need](budget-need.md)**: how much of the zones' need your budget covers, shown as a plain fact, what budget would meet all of it or 80% of it, and a repair when the window, the wind limits, the tank or the absolute maximum keeps full coverage out of reach. | [F-228](../features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) |
 | **A tank with a fixed fill rate and no float band** refills as soon as water is drawn, in Live too. Before, only the **Tank full** button filled it. | [F-071](../features/money-and-tank.md#f-071-assumed-float-refill) |
@@ -28,7 +29,6 @@ Built and tested on `main` after 2026.12.4. The other pages of this manual mark 
 
 | What | Feature |
 |---|---|
-| **Soil and sprinkler type**, optional, only to suggest values in help texts (such as the run before a soak): they change nothing the integration does. | [F-235](../features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) |
 
 ## Proposed, not decided
 

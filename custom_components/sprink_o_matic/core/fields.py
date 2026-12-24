@@ -76,6 +76,9 @@ FIELDS: tuple[Field, ...] = (
     _n("site.latitude", "site", -90, 90, "°", nullable=True, advanced=True),
     _n("site.longitude", "site", -180, 180, "°", nullable=True, advanced=True),
     _n("site.elevation_m", "site", -500, 9000, "m", nullable=True, advanced=True),
+    # what the garden is, for suggestions only (F-235)
+    Field("site.soil", "site", "choice", nullable=True, zone_override=True, choices=model.SOILS,
+          advanced=True),
     # tariff
     _n("tariff.fixed", "tariff", 0, model.PRICE_MAX, "", required=True),
     Field("tariff.flat", "tariff", "rows", 0, None, "m³", required=True),
@@ -100,6 +103,7 @@ FIELDS: tuple[Field, ...] = (
     _n("zones.*.weight", "zones", 0, 100, above_low=True),
     _n("zones.*.max_night_l", "zones", 0, 10_000_000, "L", nullable=True, above_low=True, advanced=True),
     Field("zones.*.watch_extreme", "zones", "boolean", advanced=True),
+    Field("zones.*.sprinkler", "zones", "choice", nullable=True, choices=model.SPRINKLERS, advanced=True),
     # budget, and the 'extreme' it relaxes for
     _n("budget.summer", "budget", 0, None, required=True),
     _n("budget.winter", "budget", 0, None, required=True),
@@ -770,8 +774,8 @@ SITE_WARN_KM = 10.0
 def resolve(data: dict, home: Site) -> dict:
     """The settings to load: each site value left out is Home Assistant's own."""
     given = data.get("site") or {}
-    site = {k: given[k] if given.get(k) is not None else getattr(home, k)
-            for k in ("latitude", "longitude", "elevation_m")}
+    site = {**given, **{k: given[k] if given.get(k) is not None else getattr(home, k)
+                        for k in ("latitude", "longitude", "elevation_m")}}
     return {**data, "site": site}
 
 
