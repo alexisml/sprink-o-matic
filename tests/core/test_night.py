@@ -1113,3 +1113,16 @@ def test_a_block_whose_other_zones_were_watered_by_someone_else_in_the_gap_just_
                                 owed_l={"lawn": 250.0, "verge": 0.0})
     state, acts = run(s, state, minutes=1, at=START + 11 * MIN)
     assert state.gap_until is None and state.block_zones == () and not of(acts, Open)
+
+
+def test_a_pass_closed_by_the_watch_is_booked_by_the_next_step(settings):
+    """F-236: only a real pass, and once: the retries go on from the first ask."""
+    now = START + dt.timedelta(minutes=3)
+    w = night.Watering("lawn", 1, START, 10, 25.0)
+    real = dataclasses.replace(begin({"lawn": 500}, Mode.LIVE), watering=w)
+    closing = night.closing(real, now)
+    assert closing.watering.closing and closing.watering.closing_since == closing.watering.close_sent == now
+    again = night.closing(closing, now + night.CLOSE_RETRY).watering
+    assert again.closing_since == now and again.close_sent == now + night.CLOSE_RETRY
+    for other in (dataclasses.replace(real, dry_run=True), dataclasses.replace(real, watering=None)):
+        assert night.closing(other, now) is other

@@ -252,10 +252,10 @@ async def test_nothing_is_changed_or_driven_after_the_unload(hass: HomeAssistant
     old.store.async_save = lambda data: saves.append(data) or asyncio.sleep(0)
     old.store.async_delay_save = lambda *a: saves.append(a)
     old._apply_hours = lambda: read.append(1) or asyncio.sleep(0)
-    old._guard(dt_util.utcnow())
+    old._guard_due(dt_util.utcnow())
     world.freezer.move_to(dt.datetime(2027, 1, 22, 0, 4, 10, tzinfo=world.tz))
     now = dt_util.utcnow()
-    for call in (old._minute, old._gap_end, old._guard, old._new_day, old._window_opens):
+    for call in (old._minute, old._gap_end, old._guard_due, old._new_day, old._window_opens):
         call(now)
     old.check_repairs()
     old.apply_night(night, [night_mod.Open("verge", 2, 5, False), night_mod.Log(Message("restart.live"))])

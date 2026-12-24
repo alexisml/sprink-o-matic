@@ -115,13 +115,12 @@ def window_problems(hass: HomeAssistant, data: dict) -> list[F.Problem]:
 
 def coverage_short(hass: HomeAssistant, data: dict) -> coverage.Coverage | None:
     """F-227 (D-61): the coverage when the window or the tank can't deliver what the zones need on an average day
-    of the hottest month; None when they can, or it can't be told (the settings don't load, no zone has a flow
+    of the hottest month; None when they can, or it can't be told (the settings can't be used, no zone has a flow
     estimate, no window that night)."""
     try:
-        settings = Settings.from_dict(F.resolve(data, home_site(hass)))
+        c = sun.coverage(hass, Settings.from_dict(F.resolve(data, home_site(hass))))
     except (KeyError, TypeError, ValueError):
         return None
-    c = sun.coverage(hass, settings)
     return c if c is not None and c.causes else None
 
 

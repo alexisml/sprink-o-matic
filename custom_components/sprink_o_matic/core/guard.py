@@ -129,6 +129,14 @@ def step(ours: dict[str, Ours], *, open_valves: frozenset, closed_valves: frozen
     return out, closes
 
 
+def unwatched(ours: dict[str, Ours], *, closed_valves: frozenset, now: dt.datetime) -> list[Close]:
+    """What closes when the watch itself, or the count of the water, fails (F-236): every valve of ours that doesn't
+    read off, whoever tends it, at every try. Only while a run of ours can last: with no watch nothing lets go of a
+    valve that has closed, and later it may be the owner's hand."""
+    return [Close(z, o.valve) for z, o in ours.items()
+            if key(o) not in closed_valves and (o.late_until is None or now < o.late_until)]
+
+
 def outstanding(late: dict[str, Late], before: dict[str, Ours], after: dict[str, Ours], *, open_valves: frozenset,
                 closed_valves: frozenset, gone: frozenset = frozenset(), now: dt.datetime) -> dict[str, Late]:
     """The opens of ours still outstanding, by the valve's entity, once `step` made `after` of `before`: those whose

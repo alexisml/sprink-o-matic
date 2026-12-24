@@ -86,6 +86,7 @@ class Stop(enum.StrEnum):
     MODE_CHANGED = "mode_changed"
     ANOTHER_VALVE = "another_valve"          # F-211, D-53: Live, a valve we didn't open, in our pass or its gap
     VALVE_DID_NOT_CLOSE = "valve_did_not_close"   # D-54: no close report after CLOSE_RETRY_FOR of asking
+    FAILED = "failed"                        # F-236: its steps fail on an error, and it can't go on
 
 
 # ---- actions ---------------------------------------------------------------------------
@@ -1018,6 +1019,17 @@ def _tend(state: NightState, snap: Snapshot) -> tuple[NightState, list[Action]]:
                                                                          close_sent=now)),
                 [Close(w.zone, w.valve)] + msg)
     return state, []
+
+
+def closing(state: NightState, now: dt.datetime) -> NightState:
+    """The pass under way is being closed before its end, not by its own step (F-236): the next step books it and goes
+    on with the night, or asks again while the valve still reads open. Closing already: asked again now."""
+    w = state.watering
+    if w is None or state.dry_run:
+        return state
+    since = w.closing_since if w.closing and w.closing_since else now
+    return dataclasses.replace(state, watering=dataclasses.replace(w, closing=True, closing_since=since,
+                                                                   close_sent=now))
 
 
 def _ended_early(state: NightState, now: dt.datetime) -> tuple[NightState, list[Action]]:

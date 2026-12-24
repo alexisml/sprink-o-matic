@@ -62,7 +62,8 @@ def test_the_safety_message_is_sent_for_exactly_three_things():
     on, once per alert per night. A night starting, each pass and a normal end are events only."""
     sent: set = set()
     say = lambda ev: E.safety(ev, sent, dt.date(2026, 12, 17))            # noqa: E731
-    assert say(E.Event("live_restart", {})) == Message("restart.live")
+    assert say(E.Event("live_restart", {}, Message("restart.live"))) == Message("restart.live")
+    assert say(E.Event("live_restart", {})) is None                          # the nights fail: nothing is promised
     assert say(E.Event("night_started", {})) is None
     assert say(E.Event("pass_started", {})) is None
     assert say(E.Event("pass_ended", {})) is None

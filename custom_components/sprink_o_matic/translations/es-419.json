@@ -908,6 +908,18 @@
     }
   },
   "issues": {
+    "night_failed": {
+      "title": "Sprink-O-Matic: no se riega",
+      "description": "No se riega desde la noche del {night}: {why}. Cada noche se intenta de nuevo a cada minuto de su ventana, y no se riega nada hasta que una empiece. Si se nombra un ajuste, corregilo en Configurar. Este aviso se va cuando empieza una noche con algo que regar."
+    },
+    "night_broke": {
+      "title": "Sprink-O-Matic: una noche no pudo seguir",
+      "description": "La noche del {night} empezó, pero no pudo seguir: {why}. Si había agua corriendo, se cerró su válvula y la noche terminó; la noche siguiente se intenta como siempre. Si se nombra un ajuste, corregilo en Configurar. Este aviso se va cuando una noche riega y termina sin esta falla; una sin nada que regar no cuenta."
+    },
+    "setup_failed": {
+      "title": "Sprink-O-Matic no pudo iniciar",
+      "description": "Hay ajustes guardados que no se pueden usar, así que no se riega nada: {why}. Corregilos en Configurar (Ajustes → Dispositivos y servicios → Sprink-O-Matic) y recargá la integración. Si los guardó una versión más nueva, volvé a instalar esa versión."
+    },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} está deshabilitada",
       "description": "La entrada {input} apunta a {entity}, que está deshabilitada, así que nunca se lee. Habilitala, o elegí otra entidad en Configurar."
@@ -1166,6 +1178,9 @@
     }
   },
   "exceptions": {
+    "setup_failed": {
+      "message": "Hay ajustes guardados que no se pueden usar: {why}"
+    },
     "sim_no_entry": {
       "message": "No hay una instalación de Sprink-O-Matic cargada {entry}."
     },

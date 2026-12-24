@@ -671,6 +671,7 @@
    "run": 2,
    "since": null
   },
+  "failed": null,
   "filled_hours": [],
   "forced": null,
   "forecast_rain": [],

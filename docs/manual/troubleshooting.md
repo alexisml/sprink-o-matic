@@ -23,7 +23,7 @@ The reason is shown above the editor, in Home Assistant's language, after the pa
 
 ### It was set up, but fails to start
 
-Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know stops the integration from loading, and the log names it ([First setup](setup.md)). In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
+Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know, or an empty value, can stop the integration from loading. A repair and the integration's own line in **Devices & services** name it (not in 2026.12.4 yet; before, only the log). Configure still opens, except for a name this release doesn't know. In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
 
 ## The balance
 
@@ -48,6 +48,15 @@ It clears by itself once 22 of the last 24 hours have a rain figure.
 - The wind statistic is read as if measured at 2 m. A station mounted much higher reads windier, which raises the evaporation.
 
 ## The night
+
+### No night starts, and an alert says watering has not run
+
+Not in 2026.12.4 yet; before, only the log said so. The alert, a repair and the panel's main page say since which night, and why ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)):
+
+- **"stored settings can't be used (`budget.summer: required`)":** set the setting it names; the repair's link and the panel's button open its page. If a night is due, it starts within a minute of the save. The alert goes with that night's first step, so it can stay for some days if nothing is due.
+- **"the cause isn't known, Home Assistant's log has the error":** open the log, filtered on `sprink_o_matic`. Each error is there once, with its details, not at every try. Please report it.
+
+While its figures can't be worked out either, the panel shows only the alert, the warnings and the mode.
 
 ### The plan shows watering, but no night ran
 

@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from . import balance, budget, et0, planner, rain, tariff, water
 from . import dryness as dryness_mod
+from . import failed as failed_mod
 from . import force as force_mod
 from . import gone as gone_mod
 from . import guard as guard_mod
@@ -125,6 +126,7 @@ class State:
     opened: MonthOpen | None = None
     dry_from: MonthOpen | None = None   # the same, as Dry run was chosen: what is real ends there (`dry_from`)
     need_said: dt.date | None = None
+    failed: failed_mod.Failure | None = None    # what stops the nights (F-236), until one works
     # what the summary of the month says and nothing else keeps (F-234)
     recap: recap_mod.Tallies = field(default_factory=recap_mod.Tallies)
 

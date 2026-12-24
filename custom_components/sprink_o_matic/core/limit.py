@@ -226,15 +226,16 @@ def parse_daily(items, temp_unit: str | None, rain_unit: str | None, tz: dt.tzin
 def et0_entity_days(state: str | None, attributes: dict | None) -> list[float]:
     """An ET0 forecast entity's days, mm (the writer's reading, D-58 names no shape): its state is the
     coming day's ET0; an attribute `forecast`, when there is one, gives the days after it, each a number or
-    an item with an `et0` number. Nothing usable: an empty list."""
-    out: list[float] = []
+    an item with an `et0` number. Nothing usable, `nan` and `inf` included: an empty list, or the days before."""
     try:
-        out.append(float(state))
+        out = [float(state)]
     except (TypeError, ValueError):
+        return []
+    if not math.isfinite(out[0]):
         return []
     for item in (attributes or {}).get("forecast") or []:
         v = item.get("et0") if isinstance(item, dict) else item
-        if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0:
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v < 0:
             break
         out.append(float(v))
     return out

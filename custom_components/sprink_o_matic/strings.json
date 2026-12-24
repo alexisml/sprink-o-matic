@@ -908,6 +908,18 @@
     }
   },
   "issues": {
+    "night_failed": {
+      "title": "Sprink-O-Matic: watering doesn't run",
+      "description": "Watering has not run since the night of {night}: {why}. Every night is tried again each minute of its window, and nothing is watered until one starts. If a setting is named, set it in Configure. This goes when a night with something to water starts."
+    },
+    "night_broke": {
+      "title": "Sprink-O-Matic: a night couldn't go on",
+      "description": "The night of {night} started but couldn't go on: {why}. With water running, its valve was closed and the night ended; the next night is tried as usual. If a setting is named, set it in Configure. This goes when a night has watered and ended without this failure; one with nothing due doesn't count."
+    },
+    "setup_failed": {
+      "title": "Sprink-O-Matic couldn't start",
+      "description": "Stored settings can't be used, so nothing is watered: {why}. Set them in Configure (Settings → Devices & services → Sprink-O-Matic), then reload the integration. If a newer release stored them, install that release again."
+    },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} is disabled",
       "description": "The input {input} is set to {entity}, which is disabled, so it is never read. Enable it, or pick another entity in Configure."
@@ -1166,6 +1178,9 @@
     }
   },
   "exceptions": {
+    "setup_failed": {
+      "message": "Stored settings can't be used: {why}"
+    },
     "sim_no_entry": {
       "message": "No loaded Sprink-O-Matic installation {entry}."
     },

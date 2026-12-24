@@ -136,6 +136,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
 | [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Merged (D-60), not in 2026.12.4 yet |
 | [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Merged (D-60), not in 2026.12.4 yet |
+| [F-236](features/planned-night.md#f-236-a-night-that-fails-is-never-silent) | A night that fails is never silent | Merged, not in 2026.12.4 yet |
 
 **Counts,** each feature once, by the first word of its status:
 
@@ -144,7 +145,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | Shipped | 85 |  |
 | Shipped in part | 1 | F-232 |
 | Shipped (tests) | 1 | F-104 |
-| Merged | 4 | F-213, F-228, F-234, F-235 |
+| Merged | 5 | F-213, F-228, F-234, F-235, F-236 |
 | Built, not wired | 0 |  |
 | Decided | 0 |  |
 | Proposed | 0 |  |
