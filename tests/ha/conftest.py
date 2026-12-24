@@ -41,6 +41,16 @@ def auto_enable_custom_integrations(recorder_mock, enable_custom_integrations):
 
 
 @pytest.fixture
+def freezer(freezer):
+    """Every test that steps the clock starts at the same time, on a whole minute, by day and far from midnight.
+    `async_fire_time_changed` fires what is due up to half a second ahead. From the real clock, a test begun in the
+    half second before the minute's step (clock.MINUTE_AT_SECOND) ran it while the clock was still short of it, and
+    the steps no longer went one to a minute. The world and the tests that need another time set their own."""
+    freezer.move_to("2027-01-20 20:00:00+00:00")
+    return freezer
+
+
+@pytest.fixture
 def hass_config_dir(hass_tmp_config_dir: str) -> str:
     """Each test gets its own config folder, a copy of the test plugin's, as the plugin offers. Its own is one
     folder in site-packages, shared by every test and, under pytest-xdist, by every worker at once: a defaults

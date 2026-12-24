@@ -475,7 +475,6 @@ async def test_an_untouched_save_keeps_every_number_exactly(hass: HomeAssistant,
     import random
 
     from tests.core.test_fields import _random_settings
-    freezer.move_to("2027-01-20 20:00:00+00:00")
     options["settings"] = _random_settings(random.Random(seed))
     entry = await _setup(hass, options)
     await _save_untouched_everywhere(hass, entry)
