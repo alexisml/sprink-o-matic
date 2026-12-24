@@ -430,19 +430,20 @@ def _strings(path):
 
 @pytest.mark.parametrize("path", ["strings.json", "translations/en.json", "translations/es.json",
                                   "translations/es-419.json"])
-def test_every_field_has_a_label_and_help_saying_whether_it_is_required(path):
-    """F-223, F-226: each field says whether it is required or optional, and what happens without it."""
+def test_every_field_has_a_label_and_a_short_help(path):
+    """docs/UX.md, 3: what it does, in a sentence or two. What the form shows itself isn't said again."""
     d = _strings(path)
-    required, optional = ("Required", "Optional") if "/es" not in path else ("Obligatorio", "Opcional")
     for section in ("config", "options"):
         steps = d[section]["step"]
         for f in (f for f in F.FIELDS if f.path != "zones.*.key"):             # a key: never shown (F-225)
             step = steps["zone_settings" if f.group == "zones" else f.group]
             assert step["data"][f.key], (section, f.key)
-            help_ = step["data_description"][f.key]
-            assert help_.startswith(required if f.required else optional), (path, f.key)
-            assert f.required or ";" in help_ or "default" in help_ or "defecto" in help_   # what empty means
         assert set(steps["zone_settings"]["data"]) == {f.key for f in F.FIELDS if f.per_zone and f.name != "key"}
+        for name, step in steps.items():
+            for key, help_ in step.get("data_description", {}).items():
+                assert 0 < len(help_) <= 200, (name, key, len(help_))
+                assert not help_.startswith(("Optional", "Required", "Opcional", "Obligatori")), (name, key)
+                assert "the default" not in help_ and "por defecto" not in help_, (name, key)
 
 
 def test_strings_and_english_agree():
@@ -697,7 +698,7 @@ async def test_the_yaml_step_refuses_a_changed_key_and_numbers_a_new_zone(hass: 
     (lambda d: d["zones"][0].pop("area_m2"), "zones.lawn.area_m2: obligatorio"),
     (lambda d: d["budget"].update(summer=None), "budget.summer: obligatorio"),
     (lambda d: d.pop("budget"), "budget.winter: obligatorio"),
-    (lambda d: d["zones"][1].update(share=2), "zones.verge.share: no existe esa configuración"),
+    (lambda d: d["zones"][1].update(share=2), "zones.verge.share: no existe ese ajuste"),
 ])
 @pytest.mark.parametrize("new", [True, False])
 async def test_the_yaml_step_stays_open_and_says_where_it_is_wrong(hass: HomeAssistant, options, change, says, new):

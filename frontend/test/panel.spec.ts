@@ -1,6 +1,7 @@
-import {expect, test} from "@playwright/test";
+import {expect, test, type Locator} from "@playwright/test";
 
-import {DESKTOP, LANGUAGES, PANEL, PHONE, SCENES, fixture, open, scene, text, words} from "./harness";
+import {DESKTOP, LANGUAGES, PANEL, PHONE, SCENES, alerts, choose, asks, dialog, fixture, link, links, open, opener, scene, tab, tabs, text, words}
+  from "./harness";
 
 // Every recorded scene, in both languages, at phone and desktop widths: it draws, says what the view says,
 // and leaves no key or placeholder unfilled.
@@ -29,9 +30,14 @@ test("every button and summary a finger presses is at least 44 px tall", async (
   await page.setViewportSize(PHONE);
   await open(page, "en", scene("en", "watering"), {narrow: true});
   const small = await page.locator("sprink-o-matic-panel").evaluate((el) =>
-    [...(el.shadowRoot as ShadowRoot).querySelectorAll("button, summary")]
+    [...(function* all(root: ShadowRoot): Generator<Element> {
+      for (const e of root.querySelectorAll("*")) {
+        if (e.matches("button, summary, [role=button], [role=tab]")) yield e;
+        if (e.shadowRoot) yield* all(e.shadowRoot);
+      }
+    })(el.shadowRoot as ShadowRoot)]
       .filter((b) => b.getBoundingClientRect().height > 0 && b.getBoundingClientRect().height < 44)
-      .map((b) => b.textContent?.trim()));
+      .map((b) => b.outerHTML));
   expect(small).toEqual([]);
 });
 
@@ -44,17 +50,18 @@ test("skip and pause act at once (D-57)", async ({page}) => {
   expect((await calls())[1]).toEqual(view.zones[1].pause.call);
 });
 
-test("cut asks first; cancel does nothing, yes cuts", async ({page}) => {
-  const view = scene("en", "watering");
+test("cut asks first; cancel does nothing, its own name cuts", async ({page}) => {
+  const view = scene("en", "watering"), {cut} = view.tonight;
   const {calls} = await open(page, "en", view);
-  await page.getByRole("button", {name: view.tonight.cut.label}).click();
-  await expect(page.getByRole("alertdialog")).toContainText(view.tonight.cut.confirm);
-  await page.getByRole("button", {name: words("en")["page.cancel"]}).click();
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.getByRole("button", {name: cut.label}).click();
+  await expect(dialog(page)).toHaveAccessibleName(cut.ask);
+  await expect(asks(page)).toContainText(cut.confirm);
+  await asks(page).getByRole("button", {name: words("en")["page.cancel"]}).click();
+  await expect(dialog(page)).toHaveCount(0);
   expect(await calls()).toEqual([]);
-  await page.getByRole("button", {name: view.tonight.cut.label}).click();
-  await page.getByRole("button", {name: words("en")["page.confirm"]}).click();
-  expect(await calls()).toEqual([view.tonight.cut.call]);
+  await page.getByRole("button", {name: cut.label}).click();
+  await asks(page).getByRole("button", {name: cut.label}).click();
+  expect(await calls()).toEqual([cut.call]);
 });
 
 test("a read-only user sees every press refused, with why, and nothing is called", async ({page}) => {
@@ -63,20 +70,111 @@ test("a read-only user sees every press refused, with why, and nothing is called
   const skip = page.getByRole("button", {name: view.zones[0].skip.label}).first();
   await expect(skip).toBeDisabled();
   expect(await text(page)).toContain(view.zones[0].skip.refused);
-  await expect(page.getByRole("button", {name: new RegExp(`${words("en")["page.mode"]}`)})).toBeDisabled();
   await skip.click({force: true});
   expect(await calls()).toEqual([]);
 });
 
-test("the mode is changed from its chip, after its question", async ({page}) => {
-  const view = scene("en", "planned");
-  const off = view.mode.choices.find((c: any) => c.value === "off");
+test("the mode is in the settings alone; the first page's sentence says what tonight is (D-71)", async ({page}) => {
+  for (const [lang, name] of [["en", "user"], ["en", "read_only"], ["en", "off"], ["en", "dry_run"], ["es", "planned"]] as const) {
+    const view = scene(lang, name);
+    await open(page, lang, view);
+    await expect(page.locator(".now")).toContainText(view.tonight.doing);
+    await expect(page.locator(".now .tank")).toBeVisible();
+    for (const at of ["home", "last_night", "money", "tank"]) {
+      if (at !== "home") await tab(page, at, lang).click();
+      await expect(page.locator(".choice.mode")).toHaveCount(0);
+      expect(await text(page)).not.toContain(view.mode.says);
+    }
+  }
+});
+
+test("the mode is changed first of all in the settings: what each does, then Save, then its question", async ({page}) => {
+  const view = scene("en", "planned"), w = words("en");
+  const {value, says, choices} = view.mode, off = choices.find((c: any) => c.value === "off");
   const {calls} = await open(page, "en", view);
-  await page.getByRole("button", {name: `${words("en")["page.mode"]}: ${view.mode.label}`}).click();
-  await page.getByRole("dialog").getByRole("button", {name: off.action.label}).click();
-  await expect(page.getByRole("alertdialog")).toContainText(off.action.confirm);
-  await page.getByRole("button", {name: words("en")["page.confirm"]}).click();
+  await tab(page, "settings").click();
+  const mode = page.locator(".choice.mode");
+  await expect(page.locator("main ha-card").first()).toContainText(w["page.mode"]);
+  await expect(mode).toContainText(says);
+  await expect(mode.getByRole("radio", {name: new RegExp(`^${off.action.label}`)})).toBeHidden();
+  await opener(page, "mode").click();
+  await expect(mode.getByRole("radio")).toHaveCount(choices.length);
+  for (const c of choices) {
+    await expect(mode.getByRole("radio", {name: `${c.action.label} ${c.says}`}).or(mode.getByRole("radio", {name: `${c.action.label}${c.says}`})))
+      .toBeChecked({checked: c.value === value});
+  }
+  const save = mode.getByRole("button", {name: w["page.settings_save"], exact: true});
+  await expect(save).toBeDisabled();                                        // nothing else is marked yet
+  await mode.getByRole("radio", {name: new RegExp(`^${off.action.label}`)}).click();
+  expect(await calls()).toEqual([]);
+  await save.click();
+  await expect(dialog(page)).toHaveAccessibleName(off.action.ask);
+  await expect(asks(page)).toContainText(off.action.confirm);
+  expect(await calls()).toEqual([]);
+  await asks(page).getByRole("button", {name: w["page.change"]}).click();
   expect(await calls()).toEqual([off.action.call]);
+  await expect(mode.getByRole("radio").first()).toBeHidden();
+});
+
+for (const lang of LANGUAGES) {
+  test(`budget care says what each does, beside tonight's limit, and changes only on Save, in ${lang}`, async ({page}) => {
+    const view = scene(lang, "short_night"), w = words(lang), {care} = view.money;
+    const other = care.choices.find((c: any) => c.value === "strict");
+    const {calls} = await open(page, lang, view, {path: "/money"});
+    const card = page.locator(".choice.care");
+    await expect(card).toContainText(care.label);
+    await expect(card).toContainText(care.says);
+    await expect(card.locator(".limit li")).not.toHaveCount(0);
+    await opener(page, "care", lang).click();
+    for (const c of care.choices) await expect(card).toContainText(c.says);
+    await card.getByRole("radio", {name: new RegExp(`^${other.action.label}`)}).click();
+    await card.getByRole("button", {name: w["page.cancel"], exact: true}).click();
+    await expect(card.getByRole("radio").first()).toBeHidden();
+    await opener(page, "care", lang).click();                               // opened again: what is in use is marked
+    await expect(card.getByRole("radio", {name: new RegExp(`^${care.label}`)})).toBeChecked();
+    expect(await calls()).toEqual([]);
+    await opener(page, "care", lang).click();
+    await choose(page, "care", other.action.label, lang);                   // explained, so Save is enough (D-71)
+    await expect.poll(calls).toEqual([other.action.call]);
+    await expect(asks(page)).toHaveCount(0);
+    await expect(card.getByRole("radio").first()).toBeHidden();
+    const yolo = care.choices.find((c: any) => c.value === "yolo");         // but for the one with no limit
+    await choose(page, "care", yolo.action.label, lang);
+    await expect(dialog(page)).toHaveAccessibleName(yolo.action.ask);
+    expect(await calls()).toHaveLength(1);
+    await asks(page).getByRole("button", {name: w["page.change"]}).click();
+    expect(await calls()).toEqual([other.action.call, yolo.action.call]);
+  });
+}
+
+test("a user who may not change the budget care reads it, with why", async ({page}) => {
+  const view = scene("en", "read_only");
+  await open(page, "en", view, {path: "/money"});
+  await expect(page.locator(".choice.care .refused")).toHaveText(view.money.care.choices[0].action.refused);
+  await expect(opener(page, "care")).toHaveCount(0);
+});
+
+test("Home's force card says what forcing does and gives now, and tonight", async ({page}) => {
+  const view = scene("en", "planned");
+  await open(page, "en", view);
+  const card = page.locator(".force");
+  await expect(card).toContainText(words("en")["page.force_hint"]);
+  for (const c of view.force.choices.filter((x: any) => x.kind === "force")) {
+    await expect(card.locator("li", {hasText: c.label})).toContainText(c.press.refused ?? c.figures.cost);
+  }
+  await expect(card.getByRole("button")).toHaveCount(1);
+});
+
+test("the force pages keep in view what the choice depends on", async ({page}) => {
+  const view = scene("en", "planned"), choice = view.force.choices.find((c: any) => !c.press.refused);
+  for (const path of ["/force", `/force/${choice.key}`]) {
+    await open(page, "en", view, {path});
+    await expect(page.locator(".in-mode")).toContainText(view.force.mode);
+    const now = page.locator(".now");
+    for (const z of view.zones) await expect(now.locator("li", {hasText: z.name})).toContainText(z.tonight?.says ?? "dryness");
+    await expect(now.locator(".limit li")).not.toHaveCount(0);
+    await expect(now.locator(".tank")).toBeVisible();
+  }
 });
 
 test("force: one button, the four choices, then the chosen one's page with the press", async ({page}) => {
@@ -85,12 +183,12 @@ test("force: one button, the four choices, then the chosen one's page with the p
   const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
   const {calls, asked} = await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: w["page.force_open"]}).click();
-  for (const c of view.force.choices) await expect(page.getByRole("button", {name: new RegExp(c.label)})).toBeVisible();
+  await expect(links(page)).toHaveText(view.force.choices.map((c: any) => c.label));
   expect(await calls()).toEqual([]);
-  await page.getByRole("button", {name: new RegExp(full.label)}).click();
+  await link(page, full.label).click();
   for (const z of full.figures.zones) expect(await text(page)).toContain(z.name);
   const go = page.getByRole("button", {name: full.press.label, exact: true});
-  await page.locator("input.number").fill("6");
+  await page.locator(".amount").getByRole("textbox").fill("6");
   await expect(go).toBeDisabled();                        // no figures for 6 mm yet: nothing to press
   await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures"))
     .toEqual([{type: "sprink_o_matic/force_figures", when: "tonight", amount_mm: 6, language: "en"}]);
@@ -102,36 +200,42 @@ test("force: one button, the four choices, then the chosen one's page with the p
 test("opened at ?page=force (a budget-gone notice's button), the panel shows the force choices", async ({page}) => {
   const view = scene("en", "planned");
   await open(page, "en", view, {path: "?page=force"});
-  for (const c of view.force.choices) await expect(page.getByRole("button", {name: new RegExp(c.label)})).toBeVisible();
+  await expect(links(page)).toHaveText(view.force.choices.map((c: any) => c.label));
 });
 
 test("a force set for tonight is shown, and taken back after its question", async ({page}) => {
-  const view = scene("en", "forced");
+  const view = scene("en", "forced"), {cancel, label} = view.force.set;
   const {calls} = await open(page, "en", view);
-  expect(await text(page)).toContain(view.force.set.label);
+  expect(await text(page)).toContain(label);
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
-  await page.getByRole("button", {name: view.force.set.cancel.label}).click();
-  await page.getByRole("button", {name: words("en")["page.confirm"]}).click();
-  expect(await calls()).toEqual([view.force.set.cancel.call]);
+  await page.locator(".set").getByRole("button", {name: cancel.label}).click();
+  await expect(dialog(page)).toHaveAccessibleName(cancel.ask);
+  await asks(page).getByRole("button", {name: cancel.label}).click();
+  expect(await calls()).toEqual([cancel.call]);
 });
 
-test("last night, the money and the tank are a page each, one tap away", async ({page}) => {
+test("the mode can be changed while the settings can't be read", async ({page}) => {
+  await open(page, "en", scene("en", "planned"), {path: "/settings", answers: {get: [{code: "x", message: "No"}]}});
+  await expect(alerts(page, "error")).toContainText("No");
+  await opener(page, "mode").click();
+  await expect(page.locator(".choice.mode").getByRole("radio").first()).toBeEnabled();
+});
+
+test("last night, the money and the tank are a tab each", async ({page}) => {
   const view = scene("es", "planned");
   const w = words("es");
   expect(view.last_night).not.toBeNull();
   const {calls} = await open(page, "es", view);
-  await page.getByRole("button", {name: new RegExp(w["page.last_night"])}).click();
+  await tab(page, "last_night", "es").click();
   expect(await text(page)).toContain(view.last_night.zones[0].says);
-  await page.getByRole("button", {name: w["page.back"]}).click();
-  await page.getByRole("button", {name: new RegExp(w["page.money"])}).click();
+  await tab(page, "money", "es").click();
   expect(await text(page)).toContain(view.money.month);
   await expect(page.locator(".need")).toHaveText(view.money.need!);        // what the budget covers, by design
   await expect(page.locator(".need-hint")).toHaveText(view.money.need_hint!);        // and what cuts it (D-64)
-  await page.getByRole("button", {name: w["page.back"]}).click();
-  await page.getByRole("button", {name: new RegExp(w["page.tank"])}).click();
+  await tab(page, "tank", "es").click();
   await page.getByRole("button", {name: view.tank.full.label}).click();
-  await expect(page.getByRole("alertdialog")).toContainText(view.tank.full.confirm);
-  await page.getByRole("button", {name: w["page.confirm"]}).click();
+  await expect(asks(page)).toContainText(view.tank.full.confirm);
+  await asks(page).getByRole("button", {name: view.tank.full.label}).click();
   expect(await calls()).toEqual([view.tank.full.call]);
 });
 
@@ -139,7 +243,7 @@ test("the view pushed later is drawn at once", async ({page}) => {
   const view = scene("en", "planned");
   await open(page, "en", view);
   await page.evaluate((v) => (window as any).push(v), scene("en", "alert"));
-  await expect(page.locator(".card.alert")).toContainText(scene("en", "alert").alert.text);
+  await expect(page.locator(".fault")).toContainText(scene("en", "alert").alert.text);
 });
 
 test("while the integration is away the page says so, and a newer integration asks for a reload",
@@ -148,7 +252,7 @@ test("while the integration is away the page says so, and a newer integration as
   await open(page, "en", {version, loaded: false});
   expect(await text(page)).toContain(words("en")["page.unloaded"]);
   await page.evaluate((newer) => (window as any).push({version: newer, loaded: true}), version + 1);
-  await expect(page.locator(".banner")).toContainText(words("en")["page.too_old"]);
+  await expect(alerts(page)).toContainText(words("en")["page.too_old"]);
 });
 
 test("a call that fails says why, and the page stays", async ({page}) => {
@@ -159,7 +263,7 @@ test("a call that fails says why, and the page stays", async ({page}) => {
       async () => { throw {message: "Not allowed"}; };
   });
   await page.getByRole("button", {name: view.zones[0].skip.label}).first().click();
-  await expect(page.locator(".banner.error")).toContainText("Not allowed");
+  await expect(alerts(page, "error")).toContainText("Not allowed");
   await expect(page.locator(".zone").first()).toBeVisible();
 });
 
@@ -172,7 +276,7 @@ test("the page asks in the user's language", async ({page}) => {
 test("before any night, last night says there is none yet", async ({page}) => {
   const w = words("en");
   await open(page, "en", scene("en", "fresh"));
-  await page.getByRole("button", {name: new RegExp(w["page.last_night"])}).click();
+  await tab(page, "last_night").click();
   expect(await text(page)).toContain(w["page.no_night"]);
 });
 
@@ -182,11 +286,11 @@ test("an amount the choice doesn't take leaves nothing to press; emptying it giv
   const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
   const {asked} = await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
-  await page.getByRole("button", {name: new RegExp(full.label)}).click();
+  await link(page, full.label).click();
   const go = page.getByRole("button", {name: full.press.label, exact: true});
-  await page.locator("input.number").fill(String(full.amount.max + 1));
+  await page.locator(".amount").getByRole("textbox").fill(String(full.amount.max + 1));
   await expect(go).toBeDisabled();
-  await page.locator("input.number").fill("");
+  await page.locator(".amount").getByRole("textbox").fill("");
   await expect(go).toBeEnabled();
   expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")).toEqual([]);
 });
@@ -197,10 +301,10 @@ test("figures that come back after leaving the page are dropped", async ({page})
   const other = view.force.choices.find((c: any) => c.key !== full.key && !c.press.refused);
   const {calls} = await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
-  await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.locator("input.number").fill("6");
+  await link(page, full.label).click();
+  await page.locator(".amount").getByRole("textbox").fill("6");
   await page.getByRole("button", {name: words("en")["page.back"]}).click();   // before the 600 ms are up
-  await page.getByRole("button", {name: new RegExp(other.label)}).click();
+  await link(page, other.label).click();
   await page.waitForTimeout(900);
   await page.getByRole("button", {name: other.press.label, exact: true}).click();
   expect(await calls()).toEqual([other.press.call]);
@@ -210,9 +314,7 @@ test("with no money cap (budget care yolo) the money says what was spent, and no
   const view = scene("en", "paused");
   expect(view.money.cap).toBeNull();
   await open(page, "en", view);
-  const link = page.getByRole("button", {name: new RegExp(words("en")["page.money"])});
-  await expect(link).toContainText(view.money.spent);
-  await link.click();
+  await tab(page, "money").click();
   const said = await text(page);
   expect(said).toContain(view.money.spent);
   expect(said).not.toMatch(/\bnull\b|undefined/);
@@ -228,22 +330,25 @@ test("a last watering with no litres says its minutes only", async ({page}) => {
 
 test("a press that asks with no question of its own still asks", async ({page}) => {
   const view = scene("en", "watering");
-  view.tonight.cut = {...view.tonight.cut, confirm: null};
+  view.tonight.cut = {...view.tonight.cut, ask: null, confirm: null};
   const {calls} = await open(page, "en", view);
   await page.getByRole("button", {name: view.tonight.cut.label}).click();
-  await expect(page.getByRole("alertdialog")).toContainText(view.tonight.cut.label);
+  await expect(dialog(page)).toHaveAccessibleName(view.tonight.cut.label);
   expect(await calls()).toEqual([]);
 });
 
 test("a question takes the focus, Escape closes it, and the focus goes back", async ({page}) => {
   const view = scene("en", "watering");
   const {calls} = await open(page, "en", view);
-  const cut = page.getByRole("button", {name: view.tonight.cut.label});
+  const cut = page.locator(".now").getByRole("button", {name: view.tonight.cut.label});
   await cut.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("alertdialog").getByRole("button").first()).toBeFocused();
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).locator(":focus")).toHaveCount(1);
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");              // round the dialog, never to the page behind
+  await expect(cut).not.toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
   await expect(cut).toBeFocused();
   expect(await calls()).toEqual([]);
 });
@@ -251,12 +356,71 @@ test("a question takes the focus, Escape closes it, and the focus goes back", as
 test("after Home Assistant comes back the page subscribes again, and says when it is away", async ({page}) => {
   const {asked} = await open(page, "en", scene("en", "planned"));
   await page.evaluate(() => (window as any).fire("disconnected"));
-  await expect(page.locator(".banner")).toContainText(words("en")["page.lost"]);
+  await expect(page.locator(".lost")).toContainText(words("en")["page.lost"]);
+  for (const b of await page.locator("main").getByRole("button", {name: /^(Skip tonight|Pause)$/}).all()) await expect(b).toBeDisabled();
   await page.evaluate(() => (window as any).fire("ready"));
-  await expect(page.locator(".banner")).toHaveCount(0);
+  await expect(page.locator(".lost")).toHaveCount(0);
   await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/subscribe").length)
     .toBe(2);
   expect(await page.evaluate(() => (window as any).unsubscribed)).toBe(1);
+});
+
+test("while the connection is lost, nothing that Home Assistant must take can be pressed", async ({page}) => {
+  const view = scene("en", "short_night"), w = words("en"), lang = "en";
+  view.warnings = [{key: "tank_ignored", says: "The sensor is ignored.", error: false, stays: false}];
+  const lost = (is: boolean) => page.evaluate((e) => (window as any).fire(e), is ? "disconnected" : "ready");
+  const button = (name: string) => page.locator("main").getByRole("button", {name, exact: true});
+  const only = async (buttons: Locator[]) => {
+    for (const is of [false, true, false]) {
+      await lost(is);
+      for (const b of buttons) await expect(b).toBeEnabled({enabled: !is});
+    }
+  };
+  await open(page, lang, view);
+  await only([button(w["page.dismiss"])]);
+  await open(page, lang, view, {path: "/dismissed"});
+  await only([button(w["page.restore"]).first()]);
+  await open(page, lang, view, {path: "/debug"});
+  await page.evaluate(() => { (window as any).ledgerTotal = 55; });
+  await button(w["page.debug_refresh"]).click();
+  await page.getByRole("tab", {name: w["page.debug_runs"], exact: true}).click();
+  await only([button(w["page.debug_refresh"]), button(w["page.debug_more"])]);
+  await open(page, lang, view, {path: "/money"});
+  await opener(page, "care").click();
+  await page.locator(".choice.care").getByRole("radio", {name: /^Strict/}).click();
+  await only([button(w["page.settings_save"])]);
+  await open(page, lang, view, {path: "/settings/zones/verge"});
+  await only(["settings_save", "settings_zone_up", "settings_zone_remove"].map((k) => button(w[`page.${k}`])));
+  await open(page, lang, view, {path: "/settings/tank"});
+  await page.locator('.setting[data-key="tank_reserve_l"]').getByRole("textbox").fill("12");
+  await only([button(w["page.settings_save"]), button(w["page.settings_preview"])]);
+  await lost(true);
+  await button(w["page.settings_discard"]).click();                          // the panel's own: it asks nobody
+  await expect(page.locator(".save.pending")).toHaveCount(0);
+});
+
+for (const lang of LANGUAGES) {
+  test(`a tank whose level was never known says so, and shows no 0 and no bar, in ${lang}`, async ({page}) => {
+    const view = scene(lang, "planned"), w = words(lang);
+    Object.assign(view.tank, {level_l: null, available_l: 0, fraction: 0});
+    const unknown = w["page.tank_unknown"].split("{")[0];
+    for (const path of ["", "/tank", "/force"]) {
+      await open(page, lang, view, {path});
+      await expect(page.locator("main")).toContainText(unknown);
+      await expect(page.locator("main")).not.toContainText(/(^|[^\d.,])0 (of|de) [\d.,]+ L/);
+    }
+    await open(page, lang, view, {path: "/tank"});
+    await expect(page.locator("main")).toContainText(w["page.tank_unknown_means"]);
+    await expect(page.locator("main .bar")).toHaveCount(0);
+  });
+}
+
+test("a zone's own line says when its watering is a dry run", async ({page}) => {
+  for (const [name, says] of [["dry_run", "would water until"], ["watering", "watering until"]]) {
+    await open(page, "en", scene("en", name));
+    await expect(page.locator(".zone").first()).toContainText(says);
+    await expect(page.locator(".zone", {hasText: "dry run"})).toHaveCount(name === "dry_run" ? 1 : 0);
+  }
 });
 
 test("loading the page's script twice defines it once", async ({page}) => {
@@ -266,43 +430,14 @@ test("loading the page's script twice defines it once", async ({page}) => {
   expect(errors).toEqual([]);
 });
 
-test("a question opened from the mode picker has the focus, and gives it back to the chip", async ({page}) => {
-  const view = scene("en", "planned");
-  const off = view.mode.choices.find((c: any) => c.value === "off");
-  await open(page, "en", view);
-  const chip = page.getByRole("button", {name: `${words("en")["page.mode"]}: ${view.mode.label}`});
-  await chip.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog").getByRole("button").first()).toBeFocused();
-  await page.getByRole("dialog").getByRole("button", {name: off.action.label}).click();
-  await expect(page.getByRole("alertdialog").getByRole("button").first()).toBeFocused();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");                      // round the dialog, not out of it
-  await expect(page.getByRole("alertdialog").getByRole("button").first()).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(chip).toBeFocused();
-});
-
-test("Escape closes the picker and gives the focus back", async ({page}) => {
-  const view = scene("en", "planned");
-  const {calls} = await open(page, "en", view);
-  const chip = page.getByRole("button", {name: `${words("en")["page.mode"]}: ${view.mode.label}`});
-  await chip.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(chip).toBeFocused();
-  expect(await calls()).toEqual([]);
-});
 
 test("text the amount field can't read leaves nothing to press", async ({page}) => {
   const view = scene("en", "planned");
   const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
   await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
-  await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.locator("input.number").pressSequentially("6e");
+  await link(page, full.label).click();
+  await page.locator(".amount").getByRole("textbox").pressSequentially("6e");
   await expect(page.getByRole("button", {name: full.press.label, exact: true})).toBeDisabled();
 });
 
@@ -311,10 +446,10 @@ test("a reconnect keeps the amount being typed", async ({page}) => {
   const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
   await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
-  await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.locator("input.number").fill("6");
+  await link(page, full.label).click();
+  await page.locator(".amount").getByRole("textbox").fill("6");
   await page.evaluate(() => (window as any).fire("ready"));
-  await expect(page.locator("input.number")).toHaveValue("6");
+  await expect(page.locator(".amount").getByRole("textbox")).toHaveValue("6");
 });
 
 test("an amount off the page's step leaves nothing to press and asks for nothing", async ({page}) => {
@@ -322,8 +457,8 @@ test("an amount off the page's step leaves nothing to press and asks for nothing
   const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
   const {asked} = await open(page, "en", view, {figures: full});
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
-  await page.getByRole("button", {name: new RegExp(full.label)}).click();
-  await page.locator("input.number").fill(String(full.amount.step * 3 + full.amount.step / 3));
+  await link(page, full.label).click();
+  await page.locator(".amount").getByRole("textbox").fill(String(full.amount.step * 3 + full.amount.step / 3));
   await expect(page.getByRole("button", {name: full.press.label, exact: true})).toBeDisabled();
   await page.waitForTimeout(800);
   expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")).toEqual([]);
@@ -354,7 +489,7 @@ for (const lang of LANGUAGES) {
     const s = view.short_night;
     const night = await page.evaluate(([l, iso]) => new Intl.DateTimeFormat(l, {weekday: "short", day: "numeric",
       month: "short", timeZone: "UTC"}).format(new Date(`${iso}T12:00:00Z`)), [lang, s.night] as const);
-    const summary = page.locator(".short-night summary");
+    const summary = page.locator(".short-night").locator("summary .title, .header");
     await expect(summary).toHaveText(await filled(page, lang, "page.short_night_min",
                                                   {night, minutes: s.minutes}, {litres: [s.litres]}));
     await summary.click();
@@ -380,8 +515,7 @@ for (const lang of LANGUAGES) {
       await filled(page, lang, "page.night_room_min", {minutes: l.room_min, by: l.by}, {litres: [l.room_l]}),
       await filled(page, lang, "page.night_max", {}, {litres: [l.max_l]}),
     ]);
-    await expect(page.locator(".reached")).toHaveText(l.reached);
-    await expect(page.getByRole("alert")).toHaveCount(0);       // a plan's: no alert to a screen reader
+    await expect(page.locator(".reached")).toContainText(l.reached);
   });
 }
 
@@ -410,8 +544,8 @@ for (const [name, sent] of [["short_night", 1], ["ended_early", 2], ["planned", 
   test(`the money page shows the spread in use and the money-gone notice sent ${sent} times`, async ({page}) => {
     const view = scene("es", name);
     await open(page, "es", view);
-    await page.getByRole("button", {name: new RegExp(words("es")["page.money"])}).click();
-    await expect(page.locator(".spread")).toHaveText(view.money.spread);
+    await tab(page, "money", "es").click();
+    await expect(page.locator(".spread")).toHaveText(`${view.money.spread.label}. ${view.money.spread.says}`);
     expect(view.money.gone.sent).toBe(sent);
     const said = await filled(page, "es", "page.gone", {says: view.money.gone.says});
     const at = view.money.gone.at;
@@ -429,16 +563,16 @@ test("a run closed early is the alert, beside the others (Q-96)", async ({page})
   const view = scene("es", "ended_early");
   expect(view.alert.kind).toBe("run_ended_early");
   await open(page, "es", view);
-  await expect(page.locator(".card.alert")).toContainText(view.alert.text);
-  await expect(page.locator(".card.alert h2")).toHaveText(words("es")["page.alert"]);
+  await expect(page.locator(".fault")).toContainText(view.alert.text);
+  await expect(page.locator(".fault")).toHaveAttribute("data-level", "error");
 });
 
 test("the warnings not dismissed are on the main page, with Dismiss for an administrator (D-62)", async ({page}) => {
   const view = scene("en", "short_night");
   const got = await open(page, "en", view);
-  const rows = page.locator(".warnings .warning");
+  const rows = page.locator("main .warning");
   await expect(rows).toHaveCount(view.warnings.length);
-  await expect(rows.first().locator("p")).toHaveText(view.warnings[0].says);
+  await expect(rows.first()).toContainText(view.warnings[0].says);
   await rows.first().getByRole("button", {name: words("en")["page.dismiss"]}).click();
   expect((await got.asked()).at(-1)).toEqual({type: "sprink_o_matic/dismiss", key: view.warnings[0].key});
 });
@@ -447,8 +581,8 @@ test("a warning that stays has no Dismiss (F-071)", async ({page}) => {
   const view = scene("en", "short_night");
   view.warnings = [{key: "tank_ignored", says: "The sensor is ignored.", error: false, stays: true}];
   await open(page, "en", view);
-  await expect(page.locator(".warnings .warning")).toHaveText("The sensor is ignored.");
-  await expect(page.locator(".warnings button")).toHaveCount(0);
+  await expect(page.locator("main .warning")).toContainText("The sensor is ignored.");
+  await expect(page.locator("main .warning").getByRole("button")).toHaveCount(0);
 });
 
 test("a view with no figures shows what stops the nights, and the way to the setting (F-236)", async ({page}) => {
@@ -457,10 +591,9 @@ test("a view with no figures shows what stops the nights, and the way to the set
   const view = {version, loaded, at, entry_id, admin, dismissed, mode, alert: {kind: "night_failed", text: says},
                 warnings: [{key: "night_failed", says, error: true, stays: true, settings: "budget?show=budget_margin"}]};
   const {errors} = await open(page, "en", view);
-  await expect(page.locator(".alert p")).toHaveText(says);
-  await expect(page.locator(".chip")).toBeVisible();
+  await expect(page.locator(".fault")).toContainText(says);
   await expect(page.getByRole("heading", {name: w["page.zones"], exact: true})).toHaveCount(0);
-  await expect(page.getByRole("button", {name: w["page.last_night"]})).toHaveCount(0);
+  await expect(tabs(page)).toHaveText([w["page.home"], w["page.settings"]]);
   await page.getByRole("button", {name: w["page.budget_settings"], exact: true}).click();
   await expect(page.locator("[data-key=budget_margin]")).toBeInViewport();
   expect(errors).toEqual([]);
@@ -479,13 +612,9 @@ test("a warning about the tank opens its settings, for an administrator", async 
   view.warnings = [{key: "tank_ignored", says: "The sensor is ignored.", error: false, stays: true, settings: "tank"},
                    {key: "refill", says: "Another.", error: false, stays: false, settings: null}];
   await open(page, "en", {...view, admin: false});
-  await expect(page.locator(".warnings button")).toHaveCount(0);
+  await expect(page.locator("main .warning").getByRole("button")).toHaveCount(0);
   await open(page, "en", view);
-  await expect(page.locator(".warnings button")).toHaveText([w["page.tank_settings"], w["page.dismiss"]]);
-  await page.setViewportSize(PHONE);
-  view.warnings[0].stays = false;                           // both buttons on one, on a phone: its text has room
-  await open(page, "es", view);
-  expect((await page.locator(".warnings .warning p").first().boundingBox())!.width).toBeGreaterThan(180);
+  await expect(page.locator("main .warning").locator("button.press, ha-button")).toHaveText([w["page.tank_settings"], w["page.dismiss"]]);
   await open(page, "en", view);
   await page.getByRole("button", {name: w["page.tank_settings"], exact: true}).click();
   await expect.poll(() => page.evaluate(() => location.pathname)).toBe(`${PANEL}/settings/tank`);
@@ -517,16 +646,16 @@ test("another warning opens the page that settles it, a zone's its own", async (
 test("a user sees the warnings without Dismiss, and no dismissed list", async ({page}) => {
   const view = {...scene("en", "short_night"), admin: false, dismissed: null};
   await open(page, "en", view);
-  await expect(page.locator(".warnings .warning")).toHaveCount(view.warnings.length);
-  await expect(page.locator(".warnings button")).toHaveCount(0);
-  await expect(page.getByRole("button", {name: new RegExp(words("en")["page.dismissed"])})).toHaveCount(0);
+  await expect(page.locator("main .warning")).toHaveCount(view.warnings.length);
+  await expect(page.locator("main .warning").getByRole("button")).toHaveCount(0);
+  await expect(link(page, words("en")["page.dismissed"])).toHaveCount(0);
 });
 
 test("the dismissed list says each entry, whether it holds now, and restores it (D-62)", async ({page}) => {
   const view = scene("en", "short_night");
   const got = await open(page, "en", view);
-  await page.getByRole("button", {name: new RegExp(words("en")["page.dismissed"])}).click();
-  const rows = page.locator(".row.dismissed");
+  await link(page, words("en")["page.dismissed"]).click();
+  const rows = page.locator(".dismissed");
   await expect(rows).toHaveCount(view.dismissed.length);
   await expect(rows.first()).toContainText(view.dismissed[0].says);
   await expect(rows.first()).toContainText(words("en")["page.not_holding"]);
@@ -536,18 +665,17 @@ test("the dismissed list says each entry, whether it holds now, and restores it 
 
 test("no warnings card without a warning", async ({page}) => {
   await open(page, "en", scene("en", "planned"));
-  await expect(page.locator(".warnings")).toHaveCount(0);
+  await expect(page.locator("main .warning")).toHaveCount(0);
 });
 
 test("what someone else watered shows beside the zone, tonight and last night (F-213)", async ({page}) => {
   const view = scene("en", "outside");
   await open(page, "en", view);
   await expect(page.locator("li", {hasText: "300 L by someone else"})).toHaveCount(1);
-  await page.locator("button", {hasText: words("en")["page.last_night"]}).click();
+  await tab(page, "last_night").click();
   await expect(page.locator("li", {hasText: "200 L by someone else"})).toHaveCount(1);
   await expect(page.locator(".outside")).toHaveText(view.last_night.outside);
   expect(view.last_night.outside).toMatch(/^In all \d+ L: \d+ L ours and 200 L by someone else, which doesn't count/);
-  await page.getByRole("button", {name: words("en")["page.back"]}).click();
-  await page.locator("button", {hasText: words("en")["page.money"]}).click();
+  await tab(page, "money").click();
   await expect(page.locator(".outside")).toHaveText("500 L watered by someone else this month: not in these figures");
 });

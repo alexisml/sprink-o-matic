@@ -29,15 +29,15 @@ from homeassistant.core import HomeAssistant
 
 from . import words
 from .const import DOMAIN
-from .core import coverage, input_table, soil, view
+from .core import coverage, input_table, messages, soil, view
 from .core import fields as F
 from .core.messages import Message, Name
 from .core.model import Settings
 from .panel import LANGUAGE, entry_shown, language, not_loaded
 from .settings_edit import Draft, home_site, window_says, zone_of
 
-INPUTS = "inputs"                                     # the page of the inputs that serve no group in particular
-PAGES = (*F.GROUPS, INPUTS)
+INPUTS = F.INPUTS
+MANUAL = "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/setup.md"
 NOTIFY = {"notify_action": "action", "notify_data": "data"}          # the safety message (D-51): key -> kind
 INPUT = "entities."                                   # what an input's key starts with
 
@@ -55,13 +55,15 @@ def _said(step: str, key: str) -> dict[str, Name]:
 
 
 def _setting(draft: Draft, f: F.Field, zone: str | None) -> dict:
-    default = getattr(home_site(draft.hass), f.name) if f.group == "site" else F.default(f)
+    default = None if f.group == "site" else F.default(f)            # the site's is said in words: Home Assistant's
     value = F.get(draft.settings, f.path) if f.group == "site" else F.shown(draft.settings, f, zone)
     return {"key": f.key, "kind": f.kind, "value": value, "default": default,
             "changed": value is not None if f.group == "site" else value != default,
             "low": f.low, "high": f.high, "above_low": f.above_low, "unit": f.unit, "required": f.required,
-            "advanced": f.advanced, "choices": [
-                {"value": c, "label": Name(f"selector.{f.key}.options.{c or 'none'}")} for c in (None, *f.choices)]
+            "nullable": f.nullable, "advanced": f.advanced, "choices": [
+                {"value": c, "label": Name(f"selector.{f.key}.options.{c or 'none'}"),
+                 "says": Message(says) if (says := f"settings.option.{f.key}.{c}") in messages.EN else None}
+                for c in (None, *f.choices)]
             if f.choices else None, **_said("zone_settings" if f.per_zone else f.group, f.key)}
 
 
@@ -79,14 +81,19 @@ def _title(page: str) -> Name | Message:
     return Message("settings.inputs") if page == INPUTS else Name(f"options.step.{page}.title")
 
 
+def _named(page: str) -> dict:
+    return {"title": _title(page), "about": Message(f"settings.about.{page}")}
+
+
 def page_of(draft: Draft, page: str, zone: str | None = None) -> dict:
     """A page as it is stored: its fields in table order, and `seen`, which stands for their values. `zones` with
     no `zone`: a new one's."""
     settings = [] if page == INPUTS else [_setting(draft, f, zone) for f in draft.fields(page)]
     rows = settings + _inputs(draft, page, zone)
     values = json.dumps({r["key"]: r["value"] for r in rows}, sort_keys=True, default=str)
-    return {"page": page, "zone": zone, "title": _title(page), "fields": rows, "says": _says(draft, page),
-            "seen": _digest(values)}
+    more = {"says": Message(f"settings.more.{page}"), "manual": f"{MANUAL}#{F.PAGES[page].manual}"}
+    return {"page": page, "zone": zone, **_named(page), "more": more if F.PAGES[page].more else None,
+            "fields": rows, "says": _says(draft, page), "seen": _digest(values)}
 
 
 def _says(draft: Draft, page: str) -> list[Message]:
@@ -166,7 +173,7 @@ def edit(draft: Draft, page: str, zone: str | None, values: dict[str, Any]) -> E
 
 # ---- the commands ---------------------------------------------------------------------------------
 
-PAGE = {vol.Required("page"): vol.In(PAGES), vol.Optional("zone"): vol.Any(None, str)}
+PAGE = {vol.Required("page"): vol.In(list(F.PAGES)), vol.Optional("zone"): vol.Any(None, str)}
 CHANGE = {**PAGE, vol.Required("values"): {str: object}, **LANGUAGE}
 
 
@@ -192,14 +199,15 @@ async def _asked(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
 
 @websocket_api.require_admin
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/get", vol.Optional("page"): vol.In(PAGES),
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/get",
+                                  vol.Optional("page"): vol.In(list(F.PAGES)),
                                   vol.Optional("zone"): vol.Any(None, str), **LANGUAGE})
 @websocket_api.async_response
 async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     if (asked := await _asked(hass, connection, msg)) is None:
         return
     _, draft, table = asked
-    got = {"pages": [{"page": p, "title": _title(p)} for p in PAGES],
+    got = {"pages": [{"page": p, **_named(p)} for p in F.PAGES],
            "zones": [{"key": z["key"], "name": z.get("name") or z["key"]} for z in draft.zones],
            "page": page_of(draft, msg["page"], msg.get("zone")) if "page" in msg else None}
     connection.send_result(msg["id"], view.render(got, table))

@@ -8,6 +8,7 @@ import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult
 import {property, state} from "lit/decorators.js";
 
 import {say, when} from "./format";
+import {alert, button, card, elements, spinner, tabs} from "./ha";
 import type {Hass} from "./types";
 
 type Words = Record<string, string>;
@@ -68,6 +69,7 @@ const MARKS: Record<string, string> = {
 
 export class SprinkOMaticDebug extends LitElement {
   @property({attribute: false}) hass?: Hass;
+  @property({type: Boolean}) lost = false;                // the connection is: nothing can be asked
   @property({attribute: false}) words: Words = {};
   @property({attribute: false}) names: Record<string, string> = {};    // zone key → name, from the view
   @property() language = "en";
@@ -140,14 +142,11 @@ export class SprinkOMaticDebug extends LitElement {
     return html`
       <div class="head">
         <p class="quiet">${d ? this.t("debug_as_of", {when: when(d.at, this.language)}) : this.t("debug_hint")}</p>
-        <button class="outline" ?disabled=${this.loading} @click=${() => this.load()}>${this.t("debug_refresh")}</button>
+        ${button(this.t("debug_refresh"), () => void this.load(), {disabled: this.loading || this.lost})}
       </div>
-      ${this.error ? html`<div class="banner error" role="alert">${this.error}</div>` : nothing}
-      <div class="tabs" role="group" aria-label=${this.t("debug")}>
-        ${TABS.map((t) => html`<button aria-pressed=${this.tab === t ? "true" : "false"}
-            class=${this.tab === t ? "tab on" : "tab"} @click=${() => { this.tab = t; }}>${this.t(`debug_${t}`)}</button>`)}
-      </div>
-      <section class="card">${d ? this.body(d) : html`<p class="quiet">…</p>`}</section>`;
+      ${this.error ? alert("error", this.error) : nothing}
+      ${tabs(TABS.map((t) => ({key: t, label: this.t(`debug_${t}`)})), this.tab, this.t("debug"), (t) => { this.tab = t as Tab; })}
+      ${card("", d ? this.body(d) : spinner(this.t("loading")))}`;
   }
 
   private body(d: Debug): TemplateResult {
@@ -239,65 +238,54 @@ export class SprinkOMaticDebug extends LitElement {
     return html`<p class="quiet small">${this.t("debug_runs_shown", {shown: l.runs.length, total: l.total})}</p>
       <ol class="runs">${l.runs.map((r) => html`<li><code>${Object.entries(r)
         .map(([k, v]) => `${k}=${v === null ? "—" : String(v)}`).join("  ")}</code></li>`)}</ol>
-      ${l.runs.length < l.total ? html`<button class="outline" @click=${() => this.more()}>${this.t("debug_more")}</button>`
+      ${l.runs.length < l.total ? button(this.t("debug_more"), () => void this.more(), {disabled: this.lost})
         : nothing}`;
   }
 
-  static styles = css`
+  static styles = [elements, css`
     :host { display: block; }
     .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
             margin: 0 4px 8px; }
     .head p { margin: 0; }
-    .quiet { color: var(--secondary-text-color, #727272); }
+    .quiet { color: var(--secondary-text-color); }
     .small { font-size: 13px; }
     h3 { font-size: 16px; font-weight: 500; margin: 0 0 8px; }
-    h4 { font-size: 14px; font-weight: 500; margin: 14px 0 4px; color: var(--secondary-text-color, #727272);
+    h4 { font-size: 14px; font-weight: 500; margin: 14px 0 4px; color: var(--secondary-text-color);
          text-transform: uppercase; letter-spacing: .04em; }
-    button { font: inherit; cursor: pointer; min-height: 44px; border-radius: 22px; padding: 0 18px; font-weight: 500;
-             border: 1px solid var(--divider-color, #c0c0c0); background: none; color: var(--primary-color, #03a9f4); }
-    button:disabled { cursor: default; opacity: .5; }
-    .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: thin; }
-    .tab { white-space: nowrap; color: inherit; padding: 0 14px; }
-    .tab.on { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); border-color: transparent; }
-    .card { display: block; box-sizing: border-box; width: 100%; padding: 16px; margin: 0 0 12px;
-            background: var(--ha-card-background, var(--card-background-color, #fff));
-            border-radius: var(--ha-card-border-radius, 12px);
-            border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0)); overflow-wrap: anywhere; }
-    .banner.error { padding: 12px 16px; border-radius: 12px; margin-bottom: 12px;
-                    background: var(--error-color, #db4437); color: var(--text-primary-color, #fff); }
+    ha-card { overflow-wrap: anywhere; margin-top: 12px; }
     ol.steps, ol.runs, ul.plain { list-style: none; padding: 0; margin: 0; }
     .step summary { display: flex; align-items: baseline; gap: 8px; min-height: 44px; cursor: pointer;
-                    padding: 6px 0; box-sizing: border-box; border-top: 1px solid var(--divider-color, #e0e0e0); }
+                    padding: 6px 0; box-sizing: border-box; border-top: 1px solid var(--divider-color); }
     .step summary::-webkit-details-marker { display: none; }
     .step .mark { width: 1.2em; flex: none; text-align: center; font-weight: 700; }
     .step .check { flex: none; font-family: var(--code-font-family, monospace); font-size: 13px;
-                   color: var(--secondary-text-color, #727272); min-width: 9em; }
+                   color: var(--secondary-text-color); min-width: 9em; }
     .step .text { flex: 1; }
     .step .at { flex: none; }
     .step.would { opacity: .75; }
-    .step.pass .mark { color: var(--success-color, #43a047); }
-    .step.stop .mark, .step.fail .mark { color: var(--error-color, #db4437); }
-    .step.wait .mark, .step.adjust .mark { color: var(--warning-color, #ffa600); }
+    .step.pass .mark { color: var(--success-color); }
+    .step.stop .mark, .step.fail .mark { color: var(--error-color); }
+    .step.wait .mark, .step.adjust .mark { color: var(--warning-color); }
     dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0 10px 2em;
          font-size: 13px; }
-    dt { color: var(--secondary-text-color, #727272); font-family: var(--code-font-family, monospace); }
+    dt { color: var(--secondary-text-color); font-family: var(--code-font-family, monospace); }
     dd { margin: 0; font-family: var(--code-font-family, monospace); white-space: pre-wrap; }
-    .input { padding: 8px 0; border-top: 1px solid var(--divider-color, #e0e0e0); }
+    .input { padding: 8px 0; border-top: 1px solid var(--divider-color); }
     .input:first-child { border-top: none; }
     .reading { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
                gap: 8px; font-size: 14px; padding-top: 4px; }
     .entity { font-family: var(--code-font-family, monospace); font-size: 13px; }
-    .ok { color: var(--success-color, #43a047); }
-    .stale { color: var(--warning-color, #ffa600); font-weight: 500; }
+    .ok { color: var(--success-color); }
+    .stale { color: var(--warning-color); font-weight: 500; }
     @media (max-width: 600px) {
       .reading { grid-template-columns: 1fr 1fr; }
       .step .check { min-width: 0; }
       .step summary { flex-wrap: wrap; }
     }
-    .runs li { padding: 4px 0; border-top: 1px solid var(--divider-color, #e0e0e0); font-size: 12px; }
+    .runs li { padding: 4px 0; border-top: 1px solid var(--divider-color); font-size: 12px; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .raw { font-size: 12px; white-space: pre-wrap; margin: 0; max-height: 70vh; overflow: auto; }
-  `;
+  `];
 }
 
 /** A value from the trace or the state, as text: numbers and strings as they are, the rest as JSON. */

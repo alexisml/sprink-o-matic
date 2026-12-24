@@ -1,0 +1,170 @@
+# The panel's UX protocol
+
+The rules every page of [the panel](manual/panel.md) follows (D-71). A change to the panel is reviewed against them, and says which it touches. A page that must break one says so here, with the reason. The decisions behind it, with what was rejected, are in [D-71](DESIGN.md#d-71-a-ux-protocol-for-the-panel-on-home-assistants-own-elements-choices-that-explain-themselves).
+
+## In ten lines
+
+1. **Looks like Home Assistant:** its own elements and theme; ours only where it has none.
+2. **Tabs for the main pages,** at the bottom on a phone. Every page has an address. Back goes up, and from Home out.
+3. **Help is in view:** a line under every title and field; anything longer opens at the bottom of the page. No "?" and no hover hints.
+4. **A choice says what each option does,** and nothing changes until Save. Save is enough, but for the mode and YOLO.
+5. **Every action has a place:** a title, a line on what it does, then its button. Skip and Pause act at once; the others ask.
+6. **A page that asks for a decision shows what it depends on:** tonight's plan, the tank, what is limiting, and what the mode makes of it.
+7. **State is never hidden:** every sentence about a night says if it is a dry run or Off; problems, unknown values, estimates, loading and empty lists each have one look.
+8. **Plain words, in every language:** a label is a statement or a question; one word for each thing; units always.
+9. **Phone first, and for everyone:** one column, big targets, no hover, keyboard, screen reader, contrast.
+10. **Everyone sees the state; administrators also see what changes it for good.** What you may not do is absent or says why.
+
+## 1. Looks like Home Assistant
+
+- When Home Assistant has an element for the job, then use it. Colours, type and spacing come from its theme variables, never from a fixed value, so the user's theme applies, light or dark.
+- Never style the inside of one of its elements, only its documented variables.
+- Every one of them is drawn by `frontend/src/ha.ts` (a line of text to type in: `numbers.ts`), never by a page.
+
+| Job | Element |
+|---|---|
+| The page's frame: title, menu, arrow and the main tabs | `hass-tabs-subpage`, the frame of Home Assistant's own settings |
+| Tabs inside a page (debug) | `ha-tab-group`, `ha-tab-group-tab` |
+| Card | `ha-card` |
+| List of pages | `ha-list-base`, `ha-list-item-button` |
+| On or off | `ha-settings-row` with `ha-switch` |
+| A number, a line of text | `ha-input` |
+| Any other field: a time, an entity, a list, an object | `ha-selector` |
+| Explained choice | `ha-selector`, `select` in `box` mode: each option with its description |
+| More, details | `ha-expansion-panel` |
+| Buttons, icons | `ha-button`, `ha-icon-button` |
+| Alerts, warnings, notes | `ha-alert` |
+| Questions | `ha-adaptive-dialog` with `ha-dialog-footer` (a sheet from the bottom on a phone) |
+| Loading | `ha-spinner` |
+| "Saved." | Home Assistant's toast (the `hass-notification` event) |
+
+**Ours, and why:**
+
+- **The bars** (dryness, money, tank): Home Assistant has none that a panel can use. `ha-bar` and `ha-gauge` aren't loaded.
+- **How a number is read.** Home Assistant's number selector leaves "1,5" to the browser, which may make it 15. The field is its `ha-input`, as text, and the panel reads the number: a point or a comma, and what could be two numbers is refused.
+- **The tariff's rows and the twelve monthly numbers:** no selector takes them. Their inputs and buttons are Home Assistant's.
+- **The debug tables:** plain tables in its colours.
+
+### What this relies on, and when it goes missing
+
+Home Assistant's contributor docs advise against this: it has no public library of components for custom pages, and its elements "can change in any release" [1]. The owner chose its look and its elements over that (D-71). The price is that an update can break a page, so:
+
+- **What is relied on is a list:** each element and the properties set on it, `RELIED` in `frontend/test/elements.ts`. A test fails when the panel uses an element that isn't in it.
+- **All of them are there before the panel draws,** also when the panel is the first page opened: checked in 2026.11.0 and 2026.12.3.
+- **When one is missing,** then a plain HTML stand-in in Home Assistant's colours takes its place, and the browser's log says so once. The panel stays usable. The entity picker's is a plain list.
+- **Every browser test runs twice:** with copies of the elements, and with none of them.
+- **The copies can be wrong, so a real Home Assistant is asked too,** before each release and when a version of Home Assistant comes out: `npm run test:real` ([how](../CONTRIBUTING.md#the-panel)). It checks each element and property, and the panel's pages on a phone and a computer.
+- **Not covered:** an element that is there and changes how it behaves shows only in that run, or to a user.
+
+## 2. Finding the way
+
+- Main pages are tabs: Home, Last night, Money, Tank, Settings. A tab that has nothing for this user or this garden isn't drawn.
+- **On a phone the tabs are a bar at the bottom, each an icon with its name,** as in Home Assistant's settings. On a wide screen they are in the bar at the top, in the title's place. The same element does both.
+  - *Rejected by the owner:* a row at the top that slides sideways, as in Home Assistant's developer tools. It hid the last tabs, and is far from the thumb.
+  - A name too long for its place is cut with "…", as Home Assistant's own; the icon and the full name for a screen reader stay. So a tab's name is one short word where the language has one.
+- Any other page is under one tab, which stays marked. It has the arrow, its title, and one way in.
+- Every page has an address that opens it directly. An address never changes meaning, and an old one still works.
+- Back and the arrow go one page up. From any tab, Back is Home, and from Home it leaves the panel.
+- An open question closes first on Back.
+- What was typed and not saved survives going anywhere in the panel, and its tab says so. Home Assistant asks "save or discard?" on leaving [8]; keeping it needs no question.
+
+## 3. Help
+
+- **Every page of the settings** starts with a line, three at most, on what it is for. The list of pages shows the same line under each name.
+- **Every field** has its help under it, in view: one short sentence on what it does, then its limits and what empty means, with the value ("Empty: 20 mm").
+- **What needs more** goes in "More about this page", closed, at the bottom, with a link to the manual. There is none where the line is enough.
+- **An error takes the help's place** under its field until it is solved [5].
+- **Never** a "?", a tooltip, or anything that needs hover or a tap to know what a field does [11]. An icon alone still has its name for a screen reader.
+- **Rarely used settings** show with one switch, **Advanced**, at the top of the page: Home Assistant's own switch, the same on every page, remembered by the browser. Under it is a line saying what it shows and, while it is off, how many of them were changed.
+  - *Rejected by the owner:* a closed "Advanced" part at the end of each page ("I like the advanced switch").
+- Pages are data, beside the list of fields (`PAGES` in `core/fields.py`), and their texts are in the message tables. A test fails for a page without its line, or a field without its help, in any language.
+
+## 4. Choices and Save
+
+- **A choice of a few** shows the current value and **Change**. It opens in place: each option with a line saying what it does. Nothing changes until Save; Cancel closes it.
+- **Save is the confirmation.** A choice explained this way needs no second question, except where a wrong one costs most: any change of mode, and YOLO, which takes the money's limits away.
+- **The explanations are true for this garden:** when an option changes nothing with the present settings, then its line says so.
+- **On or off** is a switch whose label is true when on ("The house also draws from the tank"). Home Assistant's switches act at once [6]; on the settings pages they wait for Save, and the bar below says so.
+- **Options that explain themselves** (a weekday, sunrise or sunset) stay a plain list; so do many options [7].
+- **Settings wait for Save.** While something isn't saved, a bar with Save, Discard and See tonight's plan stays at the bottom.
+- **Refused:** the message is at the field, and the bar says that something is marked.
+- **Saved:** a toast. A toast never carries an error or anything needed later [10].
+
+## 5. Actions
+
+- An action is in a section with a title, one line on what pressing it does, and what it would do now if that is known. Never a lone button.
+- A button is named by its verb: "Cut", "Save", "Change". Never "OK" or "Yes".
+- **At once, without a question:** Skip tonight, Pause, and what undoes them (D-57). **With Save alone:** budget care, but for YOLO (4). **Every other press asks,** a change of mode always, but not dismissing a warning or restoring one, which change nothing that waters.
+- The question's title is the question ("Change to Live?"), its text says what will happen, and its buttons are the action's name and Cancel [8].
+- **Kept apart from Home Assistant's way:** it doesn't ask before what can be undone, and offers Undo instead [8]. Here a press can open a valve or spend money, and the owner wants the question.
+- After Save on a settings page it asks only when saving has a consequence beyond the setting: it is watering, a force is set (D-68).
+- One main button to a section. What takes something away is in the danger colour.
+- A refused action stays in view, disabled, with the reason beside it.
+
+## 6. Decisions keep their context
+
+- When a page asks for a decision, then what the decision depends on is on that page, up to date, above the choice.
+- **The Tonight card** is one component, the same on Home and wherever it is needed: what the night is doing, the plan for each zone, what limits it and the tank's litres. Where the zones have no part of their own on the page, it has each zone's dryness too.
+  - *Rejected by the owner:* the month's money on Home as well, or neither money nor tank.
+- **Home has no mode on it,** neither to change nor to read: that is in Settings. What a person needs from it is in the card's own sentence: "Dry run: no valve opens. This is what tonight would be.", "Off: no night runs." In those two modes it is always there and starts with the mode, with a plan or without one, before, during and after a night. In Live it says nothing of the mode, because the plan is then what will happen.
+- **Force** says first what forcing does in the mode there is ("Dry run: forcing waters on paper only."). Then it has the card above the four ways to force, each with what it gives, what it costs and what goes past the budget. Each way's own page keeps it above "With this".
+- **Budget care** has tonight's limit beside it.
+
+## 7. State
+
+| State | Looks like |
+|---|---|
+| Mode | In Settings only, to read and to change. Elsewhere, sentences say what it makes of a night: tonight's on Home, what forcing does on its pages, "A dry run: no valve opened." on Last night |
+| Something is wrong now | Error alert, at the top |
+| Something to look at | Warning alert, with its button |
+| Good to know | Info alert |
+| Estimated | Said in words, with the figure |
+| Unknown | "—" or why, in words. Never 0, never an empty space: a tank whose level was never known has no bar |
+| Nothing yet | A sentence: "No night yet." |
+| Loading | A spinner, with its text |
+| Failed | An error alert with the reason |
+| Connection lost | A warning alert; what is shown stays, and every press that Home Assistant must take is disabled, in Settings and Debug too |
+
+Colour never says it alone: an icon or a word does too.
+
+## 8. Words
+
+- Plain words, short sentences, the active voice [13]. "You" in English; in the panel's Spanish, `vos`. Sentence case.
+- A label is a statement or a question a person can answer. It is written in each language, not translated word for word.
+- One word for each thing, everywhere (in Spanish, money is "dinero", never "plata"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
+- A setting's code (`budget.spread`) is never shown.
+- "Optional" isn't written; what is required has an asterisk, as in Home Assistant.
+- Numbers in the user's own format, with the unit. Litres first, minutes after them.
+
+## 9. Phone first, and for everyone
+
+- Drawn for 320 px in one column first. Settings are one column, 720 px wide at most [2].
+- Nothing needs hover, a long press or a drag.
+- Targets are the size Home Assistant gives its own [3], or larger.
+- Every control has a name, and every page one main heading. Focus is visible, and returns to where it was when a question closes.
+- Everything works with the keyboard. What changes by itself is announced.
+- Text contrast is at least 4.5 to 1 [4]. Text uses the theme's text colours, never its primary or warning colour: in the default light theme those are too pale for text [3].
+
+## 10. Who sees what
+
+- Everyone sees the state and may do the everyday actions. Settings, the mode, debug and dismissing warnings are for administrators.
+- What a user may never do isn't drawn, or says why. What they can't do now is drawn, disabled, with the reason.
+- The integration refuses what a user may not do, whatever the panel draws.
+
+## References
+
+Home Assistant's contributor docs, and the web's accessibility standard, read on 2026-12-24. They say nothing on how many tabs, Back between tabs, or Save against at once for a whole page: there this protocol decides.
+
+1. Custom UI, which tools to use: <https://contributors.home-assistant.io/frontend/custom-ui/#which-tools-to-use>
+2. Layout: <https://contributors.home-assistant.io/design/foundations/layout/>
+3. Accessibility: <https://contributors.home-assistant.io/design/foundations/accessibility/>
+4. WCAG 2.2: <https://www.w3.org/TR/WCAG22/>
+5. Forms: <https://contributors.home-assistant.io/design/patterns/forms/>
+6. Switch: <https://contributors.home-assistant.io/design/components/switch/>
+7. Select box: <https://contributors.home-assistant.io/design/components/select-box/>
+8. Confirmations and undo: <https://contributors.home-assistant.io/design/patterns/confirmations/>
+9. Loading: <https://contributors.home-assistant.io/design/patterns/loading/>
+10. Errors: <https://contributors.home-assistant.io/design/patterns/errors/>
+11. Tooltip: <https://contributors.home-assistant.io/design/components/tooltip/>
+12. Expansion panel: <https://contributors.home-assistant.io/design/components/expansion-panel/>
+13. UI text: <https://contributors.home-assistant.io/design/ui-text/>

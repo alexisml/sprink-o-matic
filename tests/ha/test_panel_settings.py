@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 
 import pytest
 from homeassistant.core import HomeAssistant, SupportsResponse
@@ -12,7 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.sprink_o_matic import panel_settings
 from custom_components.sprink_o_matic.core import fields as F
-from custom_components.sprink_o_matic.core import input_table
+from custom_components.sprink_o_matic.core import input_table, messages
 from custom_components.sprink_o_matic.core.force import Kind, When
 from custom_components.sprink_o_matic.settings_edit import Draft
 
@@ -94,11 +95,37 @@ async def test_every_setting_and_input_is_on_one_page(admin: Client):
 
 @pytest.mark.parametrize("language", ["en", "es", "es-419"])
 async def test_every_word_of_every_page_is_translated(admin: Client, language):
-    for page in panel_settings.PAGES:
+    for page in F.PAGES:
         got = await _page(admin, page, "lawn" if page == "zones" else None, language=language)
-        said = [got["title"], *(f[k] for f in got["fields"] for k in ("label", "help")),
+        said = [got["title"], got["about"], *(got["more"] or {"says": "-"}).values(),
+                *(f[k] for f in got["fields"] for k in ("label", "help")),
                 *(c["label"] for f in got["fields"] for c in f.get("choices") or ())]
         assert all(said) and not [w for w in said if w.startswith(("options.", "selector.", "settings."))], page
+        assert len(got["about"]) <= 200 and (got["more"] is not None) == F.PAGES[page].more, page
+
+
+async def test_the_list_says_what_each_page_is_for(admin: Client):
+    got = await _ask(admin, "get")
+    assert [(p["page"], p["about"]) for p in got["pages"]] == [
+        (p, messages.EN[f"settings.about.{p}"]) for p in F.PAGES]
+
+
+def test_every_page_of_the_settings_has_its_line_and_its_place_in_the_manual():
+    """docs/UX.md, 3: a page without its line, or whose link leads nowhere, can't be added."""
+    assert tuple(F.PAGES) == (*F.GROUPS, F.INPUTS)
+    assert {k.removeprefix("settings.about.") for k in messages.EN if k.startswith("settings.about.")} == set(F.PAGES)
+    assert {k.removeprefix("settings.more.") for k in messages.EN if k.startswith("settings.more.")} == {
+        p for p, x in F.PAGES.items() if x.more}
+    manual = (pathlib.Path(__file__).parents[2] / "docs" / "manual" / "setup.md").read_text()
+    heads = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", manual, re.M)}
+    assert {x.manual for x in F.PAGES.values()} <= heads
+
+
+def test_only_what_needs_it_explains_its_options():
+    """An option's line is one of a setting there is, and all of the setting's options have one, or none."""
+    said = {k.removeprefix("settings.option.") for k in messages.EN if k.startswith("settings.option.")}
+    of = {f.key: f.choices for f in F.FIELDS if any(k.startswith(f"{f.key}.") for k in said)}
+    assert said == {f"{key}.{c}" for key, choices in of.items() for c in choices}
 
 
 async def test_a_page_shows_the_value_the_default_and_what_was_changed(admin: Client, world: World):
@@ -109,7 +136,7 @@ async def test_a_page_shows_the_value_the_default_and_what_was_changed(admin: Cl
     assert [waits["waits_gust_kmh"][k] for k in ("value", "default", "changed")] == [30, 25, True]
     del world.entry.options["settings"]["site"]                                 # Home Assistant's own location
     site = {f["key"]: f for f in (await _page(admin, "site"))["fields"]}["site_latitude"]
-    assert site["value"] is None and site["default"] == world.hass.config.latitude
+    assert site["value"] is None and site["default"] is None                     # said in words, not as a number
     assert "year" in (await _page(admin, "window"))["says"][0]
 
 
@@ -592,7 +619,7 @@ async def test_no_entry_loaded_says_so(hass: HomeAssistant, admin: Client, world
 
 
 async def test_a_page_goes_out_as_json_of_a_modest_size(admin: Client):
-    for page in panel_settings.PAGES:
+    for page in F.PAGES:
         assert len(json.dumps(await _page(admin, page, "lawn" if page == "zones" else None))) < 30_000, page
 
 
@@ -603,7 +630,7 @@ async def test_the_recorded_settings_are_what_the_commands_give(admin: Client, w
     """The pages drawn and each kind of answer, for the browser tests: UPDATE_PANEL_FIXTURES=1 writes them again."""
     said = {"language": language}
     got = {"list": await _ask(admin, "get", **said),                      # `zones` is a new zone's page, `zone` one's
-           **{p: await _ask(admin, "get", page=p, **said) for p in panel_settings.PAGES},
+           **{p: await _ask(admin, "get", page=p, **said) for p in F.PAGES},
            "zone": await _ask(admin, "get", page="zones", zone="verge", **said),
            "remove": await _save(admin, "zones", zone="verge", action="remove", **said),
            "refused": await _save(admin, "tank", {"tank_capacity_l": None}, **said),

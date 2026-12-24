@@ -40,6 +40,7 @@
     "kind": "force",
     "label": "Force now",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -90,6 +91,7 @@
     "kind": "force",
     "label": "Force tonight",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -145,6 +147,7 @@
     "kind": "full",
     "label": "Force full now",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -200,6 +203,7 @@
     "kind": "full",
     "label": "Force full tonight",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -218,8 +222,10 @@
     "when": "tonight"
    }
   ],
+  "mode": "Dry run: forcing waters on paper only. No valve opens and nothing is spent.",
   "set": {
    "cancel": {
+    "ask": "Take back the forced watering set for tonight?",
     "asks": "question",
     "call": {
      "data": {
@@ -228,7 +234,7 @@
      "domain": "sprink_o_matic",
      "service": "cancel_force"
     },
-    "confirm": "Take back the forced watering set for tonight?",
+    "confirm": "Tonight is then watered as planned.",
     "label": "Take it back",
     "refused": "Your user may look, but not change anything."
    },
@@ -275,6 +281,7 @@
  "mode": {
   "choices": null,
   "label": "Dry run",
+  "says": "Nights run on paper, in real time: no valve opens and nothing is spent.",
   "value": "dry_run"
  },
  "money": {
@@ -283,7 +290,8 @@
    "choices": [
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -292,16 +300,17 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "Change budget care to Strict?",
+      "confirm": null,
       "label": "Strict",
       "refused": "Your user may look, but not change anything."
      },
-     "current": false,
+     "says": "Expects dry weather, whatever the forecast says: the lowest nightly limit, and the most money kept for later.",
      "value": "strict"
     },
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -310,16 +319,17 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "Change budget care to Normal?",
+      "confirm": null,
       "label": "Normal",
       "refused": "Your user may look, but not change anything."
      },
-     "current": true,
+     "says": "Goes by the forecast: rain on its way leaves more money, and water, for each night.",
      "value": "normal"
     },
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -328,16 +338,17 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "Change budget care to Relaxed?",
+      "confirm": null,
       "label": "Relaxed",
       "refused": "Your user may look, but not change anything."
      },
-     "current": false,
+     "says": "The same as Normal here: it would count on the month's usual rain, and Normal rain isn't set in Budget.",
      "value": "relaxed"
     },
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -346,15 +357,16 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "Change budget care to No brakes?",
+      "confirm": null,
       "label": "No brakes",
       "refused": "Your user may look, but not change anything."
      },
-     "current": false,
+     "says": "Nothing is held back to make the money last: zones get what they need until the month's or the year's money is gone.",
      "value": "no_brakes"
     },
     {
      "action": {
+      "ask": "Change budget care to YOLO?",
       "asks": "question",
       "call": {
        "data": {
@@ -364,15 +376,16 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "Change budget care to YOLO? Money stops being a limit.",
+      "confirm": "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
       "label": "YOLO",
       "refused": "Your user may look, but not change anything."
      },
-     "current": false,
+     "says": "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
      "value": "yolo"
     }
    ],
    "label": "Normal",
+   "says": "Goes by the forecast: rain on its way leaves more money, and water, for each night.",
    "value": "normal"
   },
   "days_left": 20,
@@ -396,7 +409,10 @@
   "outside": null,
   "spent": "$ 50",
   "spent_12": "$ 50",
-  "spread": "Expected waterings: a nightly limit, the month's money over the waterings the weather will ask for.",
+  "spread": {
+   "label": "Expected waterings",
+   "says": "A nightly limit: the month's money over the waterings the weather will ask for."
+  },
   "year": "$ 15 000"
  },
  "short_night": null,
@@ -406,6 +422,7 @@
   "filling": false,
   "fraction": 0.73,
   "full": {
+   "ask": "Set the tank to full?",
    "asks": "question",
    "call": {
     "data": {
@@ -414,7 +431,7 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "Set the tank's estimate to full (2000 L)? Only when you have seen it full. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
+   "confirm": "Only when you have seen it full: the estimate goes to 2000 L. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
    "label": "Tank full",
    "refused": "Your user may look, but not change anything."
   },
@@ -426,7 +443,7 @@
   "as_of": "2026-01-12T20:00-03:00",
   "cost": "$ 60",
   "cut": null,
-  "doing": null,
+  "doing": "Dry run: no valve opens. This is what tonight would be.",
   "dry_run": true,
   "forced": true,
   "limit": {
@@ -450,7 +467,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 10,
+ "version": 11,
  "warnings": [],
  "zones": [
   {
@@ -471,6 +488,7 @@
    },
    "name": "Lawn",
    "pause": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {
@@ -486,6 +504,7 @@
    "paused": false,
    "probes": null,
    "skip": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {
@@ -533,6 +552,7 @@
    },
    "name": "Verge",
    "pause": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {
@@ -548,6 +568,7 @@
    "paused": false,
    "probes": null,
    "skip": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {

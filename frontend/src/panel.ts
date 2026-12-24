@@ -1,25 +1,29 @@
-// The Sprink-O-Matic sidebar panel (F-232, D-45, D-57): the simple view. A short first page (the alert,
-// tonight, the zones, "Force…"), and one tap away last night, the money and the tank, and force irrigate's
-// choices with the chosen one's own page. Every word, figure and press comes ready from the integration
+// The Sprink-O-Matic sidebar panel (F-232, D-45, D-57, D-70): a tab for each of its main pages. Home is short (the
+// alert, tonight, the zones, "Force…"); last night, the money, the tank and, for administrators, the settings have a
+// tab each; the other pages are under one of them. Every word, figure and press comes ready from the integration
 // (core/view.py); the page only draws them and does what a press says: at once, after a question, or on
-// its own page (D-57). Home Assistant's look: its theme's colours, its cards, light and dark.
+// its own page (D-57). Its look and its rules are docs/UX.md's; every element of Home Assistant's comes through ./ha.
 
 import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
 import {property, state} from "lit/decorators.js";
 
 import {day, decimal, number, say, share, time, when, type Words} from "./format";
-import {arrow, burger, caret, chevron} from "./icons";
+import {alert, button, card, dialog, elements, frame, links, more, options, spinner, type Kind} from "./ha";
+import {PAGES} from "./icons";
 import {numeric, type Typed} from "./numbers";
 import {SETTINGS_PAGES, type Draft} from "./settings";
 import {shared} from "./styles";
-import {PANEL_VERSION, type Action, type Choice, type ForceChoice, type Hass, type Host,
-  type NightLimit, type Picker, type Question, type Route, type ShortNight, type View, type Zone} from "./types";
+import {PANEL_VERSION, type Action, type ForceChoice, type Hass, type Host,
+  type NightLimit, type Picker, type Question, type Route, type ShortNight, type Tank, type View, type Zone} from "./types";
 import "./debug";
 
-const PAGES = ["force", "last_night", "money", "tank", "dismissed", "settings", "debug"] as const;
+const TABS = ["home", "last_night", "money", "tank", "settings"] as const;
+type Tab = typeof TABS[number];
+/** The other pages, each with the tab it is under. */
+const UNDER = {force: "home", dismissed: "home", debug: "settings"} as const;
 /** The pages with pages of their own under them, `/<name>/<key>`. */
 type Under = "force" | "settings";
-type Page = {name: "home"} | {name: typeof PAGES[number]} | {name: "under"; above: Under; key: string};
+type Page = {name: Tab | keyof typeof UNDER} | {name: "under"; above: Under; key: string};
 
 /** A page's address under the panel's own, and the page at an address (one it doesn't have: the first page). */
 const address = (page: Page): string =>
@@ -30,8 +34,18 @@ function pageAt(path: string): Page {
   if (key && (name === "force" || name === "settings" && SETTINGS_PAGES.includes(key))) {
     return {name: "under", above: name, key: name === "settings" && key === "zones" && zone ? `${key}/${zone}` : key};
   }
-  return {name: PAGES.find((p) => p === name) ?? "home"};
+  return {name: [...TABS, ...Object.keys(UNDER) as (keyof typeof UNDER)[]].find((p) => p === name) ?? "home"};
 }
+
+const isTab = (page: Page): page is {name: Tab} => (TABS as readonly string[]).includes(page.name);
+
+/** The page above one under a tab; above a tab's own, the first page. */
+function above(page: Page): Page {
+  if (page.name === "under") return page.key.includes("/") ? {...page, key: page.key.split("/")[0]} : {name: page.above};
+  return {name: isTab(page) ? "home" : UNDER[page.name as keyof typeof UNDER]};
+}
+
+const tabOf = (page: Page): Tab => isTab(page) ? page.name : tabOf(above(page));
 
 const DIALOG = "sprink_o_matic_dialog";                   // marks the history entry of an open dialog
 
@@ -52,9 +66,10 @@ export class SprinkOMaticPanel extends LitElement {
   @state() private page: Page = {name: "home"};
   @state() private error: string | null = null;
   @state() private named: string | null = null;           // the setting the address names (?show=)
-  @state() private admin = false;                          // as last seen: the view has none while it reloads
+  @state() private tabs: Tab[] = [];                       // as last seen: the view has none while it reloads
+  @state() private unsaved = drafts.size > 0;              // something typed in the settings isn't
   @state() private asking: (Question & {then: (yes: boolean) => void}) | null = null;
-  @state() private picking: {title: string; picker: Picker} | null = null;
+  @state() private choosing: {name: string; value: string} | null = null;     // the choice open, and what is marked in it
   @state() private busy = false;
   @state() private amount: Typed = null;
   @state() private asked: ForceChoice | null = null;       // the chosen choice's figures for the amount typed
@@ -88,25 +103,10 @@ export class SprinkOMaticPanel extends LitElement {
     this.named = search.get("show");
     if (this.route && search.get("page") === "force") this.go({name: "force"}, true);
   };
-  private readonly onKey = (e: KeyboardEvent) => {
-    if (!this.asking && !this.picking) return;
-    if (e.key === "Escape") {
-      this.dismiss();
-    } else if (e.key === "Tab") {                         // the focus stays in the dialog while it is open
-      const buttons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>(".dialog button:not([disabled])")];
-      if (!buttons.length) return;
-      const at = buttons.indexOf((this.renderRoot as ShadowRoot).activeElement as HTMLButtonElement);
-      const next = e.shiftKey ? (at <= 0 ? buttons.length - 1 : at - 1) : (at + 1) % buttons.length;
-      e.preventDefault();
-      buttons[next].focus();
-    }
-  };
-
   // ---- life cycle --------------------------------------------------------------------------------------
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("keydown", this.onKey);
     window.removeEventListener("popstate", this.onPop);
     window.removeEventListener("location-changed", this.onLocation);
     this.popping = false;
@@ -118,7 +118,6 @@ export class SprinkOMaticPanel extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    this.addEventListener("keydown", this.onKey);
     window.addEventListener("popstate", this.onPop);
     window.addEventListener("location-changed", this.onLocation);
     this.onLocation();
@@ -151,10 +150,10 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   protected updated(changed: PropertyValues): void {
-    if ((changed.has("asking") && this.asking) || (changed.has("picking") && this.picking)) {
-      this.renderRoot.querySelector<HTMLElement>(".dialog button")?.focus();
+    if (changed.has("asking")) this.dialogEntry();         // the first time too: after a reload
+    if (changed.has("page") || changed.has("tabs")) {
+      this.renderRoot.querySelector(".tabs [aria-current]")?.scrollIntoView({block: "nearest", inline: "center"});
     }
-    if (changed.has("asking") || changed.has("picking")) this.dialogEntry();   // the first time too: after a reload
   }
 
   private async start(): Promise<void> {
@@ -174,7 +173,11 @@ export class SprinkOMaticPanel extends LitElement {
         (view) => {
           if (run !== this.run) return;
           this.view = view;
-          if (view.loaded) this.admin = !!view.admin;
+          if (view.loaded) {
+            const has = {home: true, last_night: view.last_night !== undefined, money: !!view.money, tank: !!view.tank,
+                         settings: !!view.admin};
+            this.tabs = TABS.filter((tab) => has[tab]);
+          }
         }, {type: "sprink_o_matic/subscribe", language});
       if (run !== this.run) {
         void Promise.resolve(unsubscribe()).catch(() => undefined);
@@ -210,31 +213,25 @@ export class SprinkOMaticPanel extends LitElement {
     return this.t("failed", {error: message});
   }
 
-  /** A press, as its data says: at once, after its question, or (asks "page") from its own page. */
-  private press(action: Action, fromItsPage = false): void {
-    if (action.refused || this.busy) return;
-    if (action.asks === "page" && !fromItsPage) {
-      const choice = this.view?.force?.choices.find((c) => c.press === action);
-      if (choice) this.go({name: "under", above: "force", key: choice.key});
-      return;
-    }
-    if (action.asks === "question") {                  // every press but skip and pause asks first (D-57)
-      const says = [action.confirm ?? this.t("ask", {label: action.label})];
-      void this.ask({label: action.label, says, yes: this.t("confirm")}).then((yes) => { if (yes) void this.call(action); });
-      return;
-    }
-    void this.call(action);
+  /** A press, as its data says: at once, or after its question; one that asks "page" is only on its own page (D-57).
+   * True once it is done. `yes`: its button's name in the question, when the press's own wouldn't say it. */
+  private async press(action: Action, yes = action.label): Promise<boolean> {
+    if (action.refused || this.busy) return false;
+    if (action.asks === "question"
+        && !await this.ask({title: action.ask ?? action.label, says: [action.confirm ?? ""], yes})) return false;
+    return this.call(action);
   }
 
-  private async call(action: Action): Promise<void> {
-    if (!this.hass) return;
+  private async call(action: Action): Promise<boolean> {
+    if (!this.hass) return false;
     this.busy = true;
     try {
       await this.hass.callService(action.call.domain, action.call.service, action.call.data);
       this.error = null;
-      return;
+      return true;
     } catch (err) {
       this.error = this.reason(err);
+      return false;
     } finally {
       this.busy = false;
     }
@@ -244,7 +241,7 @@ export class SprinkOMaticPanel extends LitElement {
    * left before it came (nobody would see it, and its history entry would be one Back that does nothing). */
   private readonly ask = async (question: Question): Promise<boolean> => {
     if (!this.isConnected) return false;
-    this.open();
+    this.keepFocus();
     return new Promise((then) => { this.asking = {...question, then}; });
   };
 
@@ -255,14 +252,8 @@ export class SprinkOMaticPanel extends LitElement {
     asking?.then(yes);
   }
 
-  private pick(choice: Choice): void {
-    this.picking = null;
-    if (!choice.current) this.press(choice.action);       // its question keeps the opener: the chip
-    this.close();
-  }
-
   /** A dialog takes the focus, and gives it back to what had it before the first one opened. */
-  private open(): void {
+  private keepFocus(): void {
     if (this.opener) return;
     let at = (this.renderRoot as ShadowRoot).activeElement;
     while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;       // in a view of its own
@@ -270,20 +261,14 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   private close(): void {
-    if (this.asking || this.picking) return;
+    if (this.asking) return;
     const opener = this.opener;
     this.opener = null;
-    if (opener) void this.updateComplete.then(() => { if (!this.asking && !this.picking) opener.focus?.(); });
-  }
-
-  private choose(title: string, picker: Picker): void {
-    this.open();
-    this.picking = {title, picker};
+    if (opener) void this.updateComplete.then(() => { if (!this.asking) opener.focus?.(); });
   }
 
   /** Whatever dialog is open is closed, unanswered. */
   private dismiss(): void {
-    this.picking = null;
     this.answer(false);
   }
 
@@ -291,7 +276,7 @@ export class SprinkOMaticPanel extends LitElement {
    * added when it opens, stepped back over when it closes any other way or is found with no dialog open. */
   private dialogEntry(): void {
     if (this.popping) return;                             // onPop comes here again
-    const open = !!(this.asking || this.picking);
+    const open = !!this.asking;
     const here = !!history.state?.[DIALOG];
     if (open && !here) history.pushState({[DIALOG]: true}, "");
     else if (!open && here) {
@@ -310,17 +295,33 @@ export class SprinkOMaticPanel extends LitElement {
     void (this.parentElement as Host | null)?.navigate(`${this.route?.prefix}${address(page)}`, {replace});
   }
 
+  /** The page the browser is on: `page` follows it only once Home Assistant has passed the new `route` on. */
+  private get here(): Page {
+    return pageAt(location.pathname.slice(this.route?.prefix.length));
+  }
+
   /** The arrow: to the page above. A step back when that is where the person came from (Home Assistant writes
-   * the entry behind as `from`), else in this one's place, so that Back never returns to the page just left. */
-  private up(): void {
+   * the entry behind as `from`), else in this one's place, so that Back never returns to the page just left.
+   * With `tab`, on to that tab from there. */
+  private up(tab?: Tab): void {
     if (this.popping) return;                             // pressed twice at once: one step, not two
-    const {page} = this;
-    const above: Page = page.name !== "under" ? {name: "home"}
-      : page.key.includes("/") ? {...page, key: page.key.split("/")[0]} : {name: page.above};
-    if (history.state?.from === `${this.route?.prefix}${address(above)}`) {
+    const to = above(this.here);
+    if (history.state?.from === `${this.route?.prefix}${address(to)}`) {
       this.popping = true;
+      if (tab) this.next = () => this.open(tab);
       history.back();
-    } else this.go(above, true);
+    } else this.go(tab ? {name: tab} : to, true);
+  }
+
+  /** A tab: it takes the place of the page shown, so that Back from any tab is the first page, and from there out
+   * of the panel, however many were looked at. */
+  private open(tab: Tab): void {
+    const {here} = this;
+    if (this.popping) this.next = () => this.open(tab);
+    else if (here.name === tab) return;
+    else if (here.name === "home") this.go({name: tab});
+    else if (isTab(here) && tab !== "home") this.go({name: tab}, true);
+    else this.up(tab);
   }
 
   private show(page: Page): void {
@@ -328,8 +329,9 @@ export class SprinkOMaticPanel extends LitElement {
     this.page = page;
     this.dismiss();
     this.forget();
+    this.choosing = null;
     this.error = null;
-    this.renderRoot.querySelector("main")?.scrollTo?.(0, 0);
+    this.renderRoot.querySelector("main")?.scrollIntoView();                // from its top, whatever it is that scrolls
   }
 
   private menu(): void {
@@ -375,39 +377,39 @@ export class SprinkOMaticPanel extends LitElement {
   // ---- drawing -----------------------------------------------------------------------------------------
 
   protected render(): TemplateResult {
-    const v = this.view;
     const title = this.words["page.title"] ?? "Sprink-O-Matic";
-    const sub = this.page.name !== "home";
-    return html`
-      <header class="toolbar">
-        ${sub
-          ? html`<button class="icon" @click=${this.up}
-              aria-label=${this.t("back")}>${arrow}</button>`
-          : this.narrow ? html`<button class="icon" @click=${this.menu} aria-label=${this.t("menu")}>${burger}</button>` : nothing}
-        <h1>${title}</h1>
-        ${v?.loaded && v.mode ? this.modeChip(v.mode) : nothing}
-      </header>
-      <main>
-        ${this.lost ? html`<div class="banner" role="status">${this.t("lost")}</div>` : nothing}
-        ${this.error ? html`<div class="banner error" role="alert">
-            <span>${this.error}</span>
-            <button class="text" @click=${() => { this.error = null; }}>${this.t("close")}</button></div>` : nothing}
+    const page = this.shown;
+    const at = (to: Page) => `${this.route?.prefix}${address(to)}`;
+    const places = this.tabs.map((tab) => ({key: tab, label: this.t(tab), icon: PAGES[tab],
+      to: tab === "home" ? `${at({name: tab})}/${tab}` : at({name: tab}),            // none begins with another's
+      mark: tab === "settings" && this.unsaved ? this.t("settings_unsaved") : null}));
+    return html`${frame({title, narrow: this.narrow, tabs: places, current: tabOf(page), open: (tab) => this.open(tab as Tab),
+        up: isTab(page) ? null : {label: this.t("back"), to: at(above(page)) || "/", go: () => this.up()},
+        menu: {label: this.t("menu"), open: () => this.menu()}}, html`
+      <main class=${tabOf(page) === "settings" ? "narrow" : ""}>
+        ${this.lost ? alert("warning", this.t("lost"), nothing, "lost") : nothing}
+        ${this.error ? alert("error", this.error,
+                             button(this.t("close"), () => { this.error = null; }, {kind: "text"}), "failed") : nothing}
         ${this.body()}
-      </main>
-      ${this.asking ? this.question() : nothing}
-      ${this.picking ? this.picker() : nothing}`;
+      </main>`)}
+      ${this.asking ? this.question(this.asking) : nothing}`;
+  }
+
+  /** The page to draw: Home for one whose tab this view hasn't (no tank; the settings, not an administrator). */
+  private get shown(): Page {
+    return !this.tabs.length || this.tabs.includes(tabOf(this.page)) ? this.page : {name: "home"};
   }
 
   private body(): TemplateResult {
-    const v = this.view;
-    if (!v) return html`<p class="quiet">${this.words["page.loading"] ?? "…"}</p>`;
-    if (v.version !== PANEL_VERSION) return html`<div class="banner">${this.t("too_old")}</div>`;
-    const under = this.page.name === "under" ? this.page : null;
+    const v = this.view, page = this.shown;
+    if (!v) return spinner(this.words["page.loading"] ?? "…");
+    if (v.version !== PANEL_VERSION) return alert("warning", this.t("too_old"));
+    const under = page.name === "under" ? page : null;
     // Saving reloads the integration: the settings stay meanwhile, and say how it went.
-    if (this.admin && (under?.above ?? this.page.name) === "settings") return this.settingsPage(under?.key ?? null);
-    if (!v.loaded) return html`<div class="banner">${this.t("unloaded")}</div>`;
+    if (this.tabs.length && (under?.above ?? page.name) === "settings") return this.settingsPage(under?.key ?? null);
+    if (!v.loaded) return alert("info", this.t("unloaded"));
     if (under?.above === "force") return this.choicePage(under.key);
-    switch (this.page.name) {
+    switch (page.name) {
       case "force": return this.forcePage();
       case "last_night": return this.lastNightPage();
       case "money": return this.moneyPage();
@@ -418,73 +420,68 @@ export class SprinkOMaticPanel extends LitElement {
     }
   }
 
-  private modeChip(mode: Picker): TemplateResult {
-    const can = !!mode.choices?.length;
-    return html`<button class="chip" ?disabled=${!can} aria-label="${this.t("mode")}: ${mode.label}"
-      @click=${() => { if (can) this.choose(this.t("mode"), mode); }}>
-      ${mode.label}${can ? html` ${caret}` : nothing}</button>`;
+  // ---- the parts pages share (docs/UX.md, 4 to 6) --------------------------------------------------------
+
+  private head(title: string, about?: string): TemplateResult {
+    return html`<h2 class="page">${title}</h2>${about ? html`<p class="about">${about}</p>` : nothing}`;
   }
 
-  private home(): TemplateResult {
-    const v = this.view!;
-    return html`
-      ${v.alert ? html`<section class="card alert" role="alert">
-          <h2>${this.t("alert")}</h2><p>${v.alert.text}</p></section>` : nothing}
-      ${v.warnings?.length ? html`<section class="card warnings">
-          <h2>${this.t("warnings")}</h2>
-          ${v.warnings.map((w) => html`<div class="row warning${w.error ? " error" : ""}"><p>${w.says}</p>
-            ${v.admin && w.settings ? html`<button class="text"
-              @click=${() => this.go({name: "under", above: "settings", key: w.settings!})}>${
-                this.t(`${w.settings.split(/[/?]/)[0]}_settings`)}</button>` : nothing}
-            ${v.admin && !w.stays ? html`<button class="text" ?disabled=${this.busy}
-              @click=${() => void this.keyed("dismiss", w.key)}>${this.t("dismiss")}</button>` : nothing}</div>`)}
-        </section>` : nothing}
-      ${this.tonightCard()}
-      ${v.zones ? html`<section class="card">
-          <h2>${this.t("zones")}</h2>
-          ${v.zones.map((z) => this.zone(z))}
-          ${v.short_night ? this.shortNight(v.short_night) : nothing}
-        </section>` : nothing}
-      ${v.force ? html`<section class="card row">
-          ${v.force.set ? html`<p>${this.t("force_set", {label: v.force.set.label})}</p>` : nothing}
-          <button class="primary" @click=${() => this.go({name: "force"})}>${this.t("force_open")}</button>
-        </section>` : nothing}
-      <nav class="card links" aria-label=${this.t("more")}>
-        ${v.last_night !== undefined ? html`<button class="link" @click=${() => this.go({name: "last_night"})}>
-            ${this.t("last_night")} ${chevron}</button>` : nothing}
-        ${v.money ? html`<button class="link" @click=${() => this.go({name: "money"})}>
-            ${this.t("money")}<span class="quiet">${v.money.cap === null ? v.money.spent
-              : `${v.money.spent} / ${v.money.cap}`}</span>${chevron}</button>` : nothing}
-        ${v.tank ? html`<button class="link" @click=${() => this.go({name: "tank"})}>
-            ${this.t("tank")}<span class="quiet">${number(v.tank.level_l, this.language)} L</span>${chevron}</button>`
-          : nothing}
-        ${v.dismissed?.length ? html`<button class="link" @click=${() => this.go({name: "dismissed"})}>
-            ${this.t("dismissed")}<span class="quiet">${v.dismissed.length}</span>${chevron}</button>` : nothing}
-        ${v.admin ? html`<button class="link" @click=${() => this.go({name: "settings"})}>
-            ${this.t("settings")}${drafts.size ? html`<span class="quiet">${this.t("settings_unsaved")}</span>`
-              : nothing}${chevron}</button>
-          <button class="link" @click=${() => this.go({name: "debug"})}>
-            ${this.t("debug")}<span class="quiet">${this.t("debug_hint")}</span>${chevron}</button>` : nothing}
-      </nav>`;
+  /** A press as a button; a refused one is disabled with its reason beside it, never hidden. */
+  private button(action: Action, kind: Kind = "plain", hold = false): TemplateResult {
+    return html`<span class="pressing">${button(action.label, () => void this.press(action),
+        {kind, disabled: !!action.refused || this.busy || this.lost || hold})}
+      ${action.refused ? html`<span class="refused quiet small">${action.refused}</span>` : nothing}</span>`;
   }
 
-  private tonightCard(): TemplateResult {
-    const n = this.view!.tonight;
+  /** A choice that says what each option does: what is in use, and once opened the options. Nothing changes until Save,
+   * and what the change asks is asked then. `beside`: what the choice depends on, or what it does right now. */
+  private choice(name: string, title: string, hint: string, picker: Picker, beside: TemplateResult | typeof nothing = nothing,
+                 ): TemplateResult {
+    const {choices} = picker, open = this.choosing?.name === name, value = open ? this.choosing!.value : picker.value;
+    const mark = (to: string) => { this.choosing = {name, value: to}; };
+    const refused = choices?.find((c) => c.action.refused)?.action.refused;
+    const save = async () => {
+      if (await this.press(choices!.find((c) => c.value === value)!.action, this.t("change"))) this.choosing = null;
+    };
+    const says = html`<p class="lead">${picker.label}</p><p class="quiet">${picker.says}</p>`;
+    return card(title, html`<p class="quiet">${hint}</p>${says}${beside}
+      ${refused ? html`<p class="refused quiet small">${refused}</p>` : !choices ? nothing
+        : more(this.t("change"), html`${options({label: title, disabled: this.busy}, this.hass,
+              choices.map((c) => ({value: c.value, label: c.action.label, says: c.says})), value, mark)}
+            <div class="actions end">${button(this.t("cancel"), () => { this.choosing = null; }, {kind: "text"})}
+              ${button(this.t("settings_save"), () => void save(),
+                       {kind: "main", busy: this.busy, disabled: value === picker.value || this.lost})}</div>`,
+            {open, opened: (now) => { if (now) mark(picker.value); else if (open) this.choosing = null; }})}`, `choice ${name}`);
+  }
+
+  /** What a decision depends on (docs/UX.md, 6): what tonight's plan is, what limits it and what the tank has; where the
+   * zones have no part of their own on the page (`all`), how dry each is too. */
+  private now(all = false): TemplateResult {
+    const v = this.view!, n = v.tonight;
     if (!n) return html``;
     const w = n.window;
-    return html`<section class="card">
-      <h2>${this.t("tonight")}${n.dry_run ? html` <span class="tag">${this.view!.mode?.label ?? ""}</span>` : nothing}</h2>
-      ${w ? html`<p class="quiet">${w.problem ?? this.t("window", {start: time(w.start), end: time(w.end)})}</p>`
-        : nothing}
-      ${n.doing ? html`<p class="lead">${n.doing}</p>` : nothing}
-      <ul class="plain">
-        ${(this.view!.zones ?? []).filter((z) => z.tonight).map((z) => html`<li><b>${z.name}</b>: ${z.tonight!.says}${
-          z.tonight!.outside ? html` <span class="quiet">· ${z.tonight!.outside}</span>` : nothing}</li>`)}
-      </ul>
-      ${n.cost ? html`<p class="quiet">${this.t("cost", {cost: n.cost})}</p>` : nothing}
-      ${n.limit ? this.limit(n.limit) : nothing}
-      ${n.cut ? html`<div class="actions">${this.button(n.cut, "danger")}</div>` : nothing}
-    </section>`;
+    return html`${card(this.t("tonight"), html`
+        ${w ? html`<p class="quiet">${w.problem ?? this.t("window", {start: time(w.start), end: time(w.end)})}</p>` : nothing}
+        ${n.doing ? html`<p class="lead">${n.doing}</p>` : nothing}
+        <ul class="plain">${(v.zones ?? []).filter((z) => all || z.tonight).map((z) => html`<li><b>${z.name}</b>${
+          z.tonight ? `: ${z.tonight.says}` : ""}${z.tonight?.outside ? html` <span class="quiet">· ${z.tonight.outside}</span>` : nothing}${
+          all ? html` <span class="quiet">· ${this.dryness(z)}</span>` : nothing}</li>`)}</ul>
+        ${n.cost ? html`<p class="quiet">${this.t("cost", {cost: n.cost})}</p>` : nothing}
+        ${n.limit ? this.limit(n.limit) : nothing}
+        ${v.tank ? html`<p class="quiet small tank">${this.t("tank")}: ${this.tankLevel(v.tank)}</p>` : nothing}
+        ${n.cut ? html`<p class="quiet small">${this.t("cut_hint")}</p>
+          <div class="actions">${this.button(n.cut, "danger")}</div>` : nothing}`, "now")}`;
+  }
+
+  private dryness(z: Zone): string {
+    return this.t("dry", {dryness: this.t("dryness", {deficit: number(z.deficit_mm, this.language, 1),
+                                                     due: number(z.due_mm, this.language, 1)})});
+  }
+
+  private tankLevel(k: Tank): string {
+    const capacity = number(k.capacity_l, this.language);
+    return k.level_l === null ? this.t("tank_unknown", {capacity})
+      : this.t("tank_level", {level: number(k.level_l, this.language), capacity});
   }
 
   /** Tonight's limit with its minutes, what set the night's room, and the absolute maximum (F-200, D-58). */
@@ -502,34 +499,62 @@ export class SprinkOMaticPanel extends LitElement {
         <li>${room}</li>
         <li>${this.t("night_max", {litres: litres(l.max_l)})}</li>
       </ul>
-      ${l.reached ? html`<p class="error reached">${l.reached}</p>` : nothing}`;
+      ${l.reached ? alert("error", l.reached, nothing, "reached") : nothing}`;
+  }
+
+  /** What a way to force waters and costs, in a line; why it can't be pressed, when it can't. */
+  private gives(c: ForceChoice): TemplateResult {
+    const f = c.figures;
+    return html`${f && !(c.press.refused && !f.litres) ? html`${this.t("force_total", {litres: number(f.litres, this.language), minutes: f.minutes})} · ${f.cost}${
+        f.extra ? html` · <span class="extra">${this.t("force_extra", {extra: f.extra_cost})}</span>` : nothing}` : nothing}${
+      c.press.refused ? html` <span class="refused-by">${c.press.refused}</span>` : nothing}`;
+  }
+
+  // ---- the pages ---------------------------------------------------------------------------------------
+
+  private home(): TemplateResult {
+    const v = this.view!;
+    return html`
+      ${v.alert ? alert("error", v.alert.text, nothing, "fault") : nothing}
+      ${(v.warnings ?? []).map((w) => alert(w.error ? "error" : "warning", w.says, html`
+        ${v.admin && w.settings ? button(this.t(`${w.settings.split(/[/?]/)[0]}_settings`),
+          () => this.go({name: "under", above: "settings", key: w.settings!}), {kind: "text"}) : nothing}
+        ${v.admin && !w.stays ? button(this.t("dismiss"), () => void this.keyed("dismiss", w.key),
+          {kind: "text", disabled: this.busy || this.lost}) : nothing}`, "warning"))}
+      ${this.now()}
+      ${v.zones ? card(this.t("zones"), html`<p class="quiet small">${this.t("zones_hint")}</p>
+          ${v.zones.map((z) => this.zone(z))}
+          ${v.short_night ? this.shortNight(v.short_night) : nothing}`, "zones") : nothing}
+      ${v.force ? card(this.t("force_title"), html`<p class="quiet">${this.t("force_hint")}</p>
+          ${v.force.set ? html`<p class="set">${this.t("force_set", {label: v.force.set.label})}</p>` : nothing}
+          <ul class="plain">${v.force.choices.filter((c) => c.kind === "force").map((c) =>
+            html`<li><b>${c.label}</b>: ${this.gives(c)}</li>`)}</ul>
+          <div class="actions">${button(this.t("force_open"), () => this.go({name: "force"}), {kind: "main"})}</div>`, "force") : nothing}
+      ${v.dismissed?.length ? links(this.t("dismissed"), [{title: this.t("dismissed"), mark: String(v.dismissed.length),
+                                                           go: () => this.go({name: "dismissed"})}]) : nothing}`;
   }
 
   /** The last short night: what there was, and each zone's part of it by weight (F-201). */
   private shortNight(s: ShortNight): TemplateResult {
     const at = day(s.night, this.language);
     const litres = number(s.litres, this.language);
-    return html`<details class="short-night"><summary class="quiet small">${s.minutes === null
-        ? this.t("short_night", {night: at, litres}) : this.t("short_night_min", {night: at, litres, minutes: s.minutes})}
-      </summary>
-      <ul class="plain small">${s.zones.map((z) => html`<li>${z.dropped
+    return more(s.minutes === null ? this.t("short_night", {night: at, litres})
+                  : this.t("short_night_min", {night: at, litres, minutes: s.minutes}),
+      html`<ul class="plain small">${s.zones.map((z) => html`<li>${z.dropped
           ? this.t("short_night_dropped", {name: z.name, weight: decimal(z.weight, this.language)})
           : this.t("short_night_zone", {name: z.name, weight: decimal(z.weight, this.language),
                                         litres: number(z.litres, this.language),
-                                        left: number(z.left_mm, this.language, 1)})}</li>`)}</ul>
-    </details>`;
+                                        left: number(z.left_mm, this.language, 1)})}</li>`)}</ul>`, {name: "short-night"});
   }
 
   private zone(z: Zone): TemplateResult {
-    const due = z.deficit_mm >= z.due_mm;
     const marks = [z.paused && this.t("paused"), z.skipped && this.t("skipped"),
-                   z.watering && this.t("watering_until", {until: time(z.watering.until)}), z.valve]
+                   z.watering && this.t(z.watering.dry_run ? "watering_dry_run" : "watering_until", {until: time(z.watering.until)}), z.valve]
       .filter(Boolean) as string[];
-    const dryness = this.t("dryness", {deficit: number(z.deficit_mm, this.language, 1),
-                                       due: number(z.due_mm, this.language, 1)});
+    const dryness = this.dryness(z);
     return html`<div class="zone">
       <div class="zone-head"><b>${z.name}</b>
-        <span class="quiet">${dryness}${due ? html` · <span class="due">${this.t("due")}</span>` : nothing}
+        <span class="quiet">${dryness}${z.deficit_mm >= z.due_mm ? html` · <span class="due">${this.t("due")}</span>` : nothing}
           · <span class="weight">${this.t("weight", {weight: decimal(z.weight, this.language)})}</span></span></div>
       ${bar(z.fraction, `${z.name}: ${dryness}`)}
       ${marks.length ? html`<p class="marks">${marks.join(" · ")}</p>` : nothing}
@@ -540,11 +565,11 @@ export class SprinkOMaticPanel extends LitElement {
                                      litres: number(z.last_watering.litres, this.language)})}${z.last_watering.estimated
           ? ` ${this.t("estimated")}` : ""}</p>` : nothing}
       ${z.flow ? html`<p class="quiet small">${z.flow.says}</p>` : nothing}
-      ${z.probes ? html`<details><summary class="quiet small">${this.t("probes", {
+      ${z.probes ? more(this.t("probes", {
             probe: z.probes.probe_mm === null ? "—" : number(z.probes.probe_mm, this.language, 1),
-            model: number(z.probes.model_mm, this.language, 1)})}</summary>
-          <ul class="plain small">${z.probes.probes.map((p) => html`<li>${this.t("probe", {name: p.name, says: p.says})}</li>`)}</ul>
-        </details>` : nothing}
+            model: number(z.probes.model_mm, this.language, 1)}),
+          html`<ul class="plain small">${z.probes.probes.map((p) => html`<li>${this.t("probe", {name: p.name, says: p.says})}</li>`)}</ul>`,
+          {name: "probes"}) : nothing}
       <div class="actions">${this.button(z.skip)} ${this.button(z.pause)}</div>
     </div>`;
   }
@@ -552,21 +577,14 @@ export class SprinkOMaticPanel extends LitElement {
   private forcePage(): TemplateResult {
     const f = this.view!.force;
     if (!f) return this.home();
-    return html`
-      <h2 class="page">${this.t("force_title")}</h2>
-      ${f.set ? html`<section class="card row"><p>${this.t("force_set", {label: f.set.label})}</p>
-          ${this.button(f.set.cancel)}</section>` : nothing}
-      <div class="grid">
-        ${f.choices.map((c) => html`<button class="card choice" ?disabled=${!!c.press.refused}
-            @click=${() => this.go({name: "under", above: "force", key: c.key})}>
-          <h3>${c.label}</h3>
-          ${c.figures ? html`<p>${this.t("force_total", {litres: number(c.figures.litres, this.language),
-                                                        minutes: c.figures.minutes})}</p>
-              <p class="quiet">${c.figures.cost}${c.figures.extra ? html` · <span class="extra">${c.figures.extra_cost}</span>` : nothing}</p>`
-            : nothing}
-          ${c.press.refused ? html`<p class="refused">${c.press.refused}</p>` : nothing}
-        </button>`)}
-      </div>`;
+    return html`${this.head(this.t("force_title"), this.t("force_hint"))}
+      ${alert("info", f.mode, nothing, "in-mode")}
+      ${this.now(true)}
+      ${f.set ? card("", html`<p>${this.t("force_set", {label: f.set.label})}</p>
+          <div class="actions">${this.button(f.set.cancel)}</div>`, "set") : nothing}
+      <p class="about">${this.t("force_pick")}</p>
+      ${links(this.t("force_title"), f.choices.map((c) => ({title: c.label, says: this.gives(c), disabled: !!c.press.refused,
+        go: () => this.go({name: "under", above: "force", key: c.key})})))}`;
   }
 
   private choicePage(key: string): TemplateResult {
@@ -578,54 +596,45 @@ export class SprinkOMaticPanel extends LitElement {
     // The press waters what the page shows: while an amount typed has no figures yet, or is not one it takes,
     // there is nothing to press.
     const waiting = mm !== null && (Number.isNaN(mm) || this.asked?.amount?.mm !== mm);
-    return html`
-      <h2 class="page">${base.label}</h2>
-      ${fig ? html`<section class="card">
+    return html`${this.head(base.label, this.t("force_pick"))}
+      ${alert("info", this.view!.force!.mode, nothing, "in-mode")}
+      ${this.now(true)}
+      ${base.amount ? card("", html`<div class="amount">${numeric({label: this.t("amount"), help: this.t("amount_hint"), unit: "mm",
+          low: base.amount.min, placeholder: base.amount.mm}, this.amount, this.language, (v) => this.typed(base, v))}</div>`) : nothing}
+      ${fig ? card(this.t("force_with"), html`
           ${fig.zones.map((z) => html`<div class="figure"><b>${z.name}</b>
               <span>${this.t("force_zone", {mm: number(z.mm, this.language, 1),
                   litres: number(z.litres, this.language), minutes: z.minutes})}</span>
               <span class="quiet small">${z.says}</span></div>`)}
           <p class="lead">${this.t("force_total", {litres: number(fig.litres, this.language), minutes: fig.minutes})}</p>
           <p>${this.t("force_cost", {cost: fig.cost, budget: fig.budget_cost, extra: fig.extra_cost})}</p>
-          ${fig.start ? html`<p class="quiet">${this.t("force_starts", {when: when(fig.start, this.language)})}</p>` : nothing}
-        </section>` : nothing}
-      ${base.amount ? html`<section class="card">
-          <label class="field">${this.t("amount")}
-            <span class="input">${numeric(this.t("amount"), this.amount, this.language, (v) => this.typed(base, v),
-              {low: base.amount.min, placeholder: base.amount.mm})} mm</span></label>
-          <p class="quiet small">${this.t("amount_hint")}</p>
-        </section>` : nothing}
-      <div class="actions end">
-        <button class="text" @click=${this.up}>${this.t("cancel")}</button>
-        ${this.button(c.press, "primary", true, waiting)}
-      </div>`;
+          ${fig.start ? html`<p class="quiet">${this.t("force_starts", {when: when(fig.start, this.language)})}</p>` : nothing}`,
+        "with") : nothing}
+      <div class="actions end">${button(this.t("cancel"), () => this.up(), {kind: "text"})}
+        ${this.button(c.press, "main", waiting)}</div>`;
   }
 
   private lastNightPage(): TemplateResult {
     const n = this.view!.last_night;
-    return html`<h2 class="page">${this.t("last_night")}</h2>
-      <section class="card">
-        ${!n ? html`<p>${this.t("no_night")}</p>` : html`
+    return html`${this.head(this.t("last_night"))}
+      ${n?.dry_run ? alert("info", this.t("dry_run_night"), nothing, "dry-run") : nothing}
+      ${card("", !n ? html`<p>${this.t("no_night")}</p>` : html`
           <p class="quiet">${day(n.night, this.language)}</p>
-          ${n.dry_run ? html`<p>${this.t("dry_run_night")}</p>` : nothing}
           ${n.forced ? html`<p>${this.t("forced_night")}</p>` : nothing}
-          ${n.stopped ? html`<p class="refused">${this.t("stopped", {says: n.stopped})}</p>` : nothing}
+          ${n.stopped ? alert("warning", this.t("stopped", {says: n.stopped}), nothing, "stopped") : nothing}
           <ul class="plain">${n.zones.map((z) => html`<li><b>${z.name}</b>: ${z.says}${z.start
               ? html` <span class="quiet">(${time(z.start)}–${time(z.end)})</span>` : nothing}${
               z.outside ? html` <span class="quiet">· ${z.outside}</span>` : nothing}</li>`)}</ul>
           ${n.outside ? html`<p class="outside">${n.outside}</p>` : nothing}
           ${n.waits.length ? html`<ul class="plain quiet">${n.waits.map((w) =>
               html`<li>${this.t("waited", {minutes: w.minutes, says: w.says})}</li>`)}</ul>` : nothing}
-          ${n.estimated ? html`<p class="quiet small">${this.t("estimated")}</p>` : nothing}`}
-      </section>`;
+          ${n.estimated ? html`<p class="quiet small">${this.t("estimated")}</p>` : nothing}`)}`;
   }
 
   private moneyPage(): TemplateResult {
-    const m = this.view!.money;
-    if (!m) return this.home();
-    return html`<h2 class="page">${this.t("money")} · ${m.month}</h2>
-      <section class="card">
-        ${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
+    const m = this.view!.money!, limit = this.view!.tonight?.limit;
+    return html`${this.head(`${this.t("money")} · ${m.month}`)}
+      ${card("", html`${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
           ? html`<p class="lead">${this.t("money_spent_open", {spent: m.spent, days: m.days_left})}</p>`
           : html`<p class="lead">${this.t("money_spent", {spent: m.spent, cap: m.cap, days: m.days_left})}</p>
               ${bar(m.fraction, `${m.spent} / ${m.cap}`)}`}
@@ -637,54 +646,37 @@ export class SprinkOMaticPanel extends LitElement {
         <p class="quiet">${this.t("money_extra", {extra: m.extra, extra_12: m.extra_12})}</p>
         ${m.need ? html`<p class="need">${m.need}</p>` : nothing}
         ${m.need_hint ? html`<p class="need-hint quiet small">${m.need_hint}</p>` : nothing}
-        ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}
-      </section>
-      <section class="card">
-        <h3>${this.t("spread")}</h3>
-        <p class="quiet spread">${m.spread}</p>
-        <p class="gone">${this.t("gone", {says: m.gone.says})}${!m.gone.at ? ""
+        ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}`)}
+      ${this.choice("care", this.t("care"), this.t("care_hint"), m.care,
+                    limit ? html`<h3>${this.t("tonight")}</h3>${this.limit(limit)}` : nothing)}
+      ${card(this.t("spread"), html`<p class="spread"><b>${m.spread.label}.</b> ${m.spread.says}</p>
+        <p class="gone quiet">${this.t("gone", {says: m.gone.says})}${!m.gone.at ? ""
           : m.gone.sent > 1 ? ` · ${this.t("gone_first", {when: when(m.gone.at, this.language)})}`
-          : ` · ${when(m.gone.at, this.language)}`}</p>
-      </section>
-      <section class="card row">
-        <p>${this.t("care")}</p>
-        <button class="chip" ?disabled=${!m.care.choices?.length}
-          @click=${() => { if (m.care.choices?.length) this.choose(this.t("care"), m.care); }}>
-          ${m.care.label}${m.care.choices?.length ? html` ${caret}` : nothing}</button>
-      </section>`;
+          : ` · ${when(m.gone.at, this.language)}`}</p>`)}`;
   }
 
   private tankPage(): TemplateResult {
-    const k = this.view!.tank;
-    if (!k) return this.home();
-    return html`<h2 class="page">${this.t("tank")}</h2>
-      <section class="card">
-        <p class="lead">${this.t("tank_level", {level: number(k.level_l, this.language),
-                                                capacity: number(k.capacity_l, this.language)})}
-          ${k.filling ? html`<span class="tag">${this.t("tank_filling")}</span>` : nothing}</p>
-        ${bar(k.fraction, this.t("tank_level", {level: number(k.level_l, this.language),
-                                                capacity: number(k.capacity_l, this.language)}))}
+    const k = this.view!.tank!, level = this.tankLevel(k);
+    return html`${this.head(this.t("tank"))}
+      ${card("", html`<p class="lead">${level}${k.filling ? html` <span class="quiet">· ${this.t("tank_filling")}</span>` : nothing}</p>
+        ${k.level_l === null ? html`<p>${this.t("tank_unknown_means")}</p>` : html`${bar(k.fraction, level)}
         <p>${this.t("tank_available", {available: number(k.available_l, this.language),
-                                       reserve: number(k.reserve_l, this.language)})}</p>
-        ${k.full_at ? html`<p class="quiet">${this.t("tank_full_at", {when: when(k.full_at, this.language)})}</p>` : nothing}
-        <div class="actions">${this.button(k.full)}</div>
-      </section>`;
+                                       reserve: number(k.reserve_l, this.language)})}</p>`}
+        ${k.full_at ? html`<p class="quiet">${this.t("tank_full_at", {when: when(k.full_at, this.language)})}</p>` : nothing}`)}
+      ${card(k.full.label, html`<p class="quiet">${this.t("tank_full_hint")}</p>
+        <div class="actions">${this.button(k.full)}</div>`)}`;
   }
 
-  /** For administrators only: the commands behind it refuse anyone else. */
   /** The dismissed warnings (D-62), newest first, each with Restore: administrators only. */
   private dismissedPage(): TemplateResult {
     const list = this.view!.dismissed;
     if (!list) return this.home();
-    return html`<h2 class="page">${this.t("dismissed")}</h2>
-      <section class="card">
-        ${list.length ? list.map((d) => html`<div class="row dismissed">
+    return html`${this.head(this.t("dismissed"), this.t("dismissed_hint"))}
+      ${card("", list.length ? list.map((d) => html`<div class="dismissed">
             <p>${d.says}<span class="quiet"> · ${this.t("dismissed_at", {at: d.at})}${d.holds ? ""
               : ` · ${this.t("not_holding")}`}</span></p>
-            <button class="text" ?disabled=${this.busy}
-              @click=${() => void this.keyed("restore", d.key)}>${this.t("restore")}</button></div>`)
-          : html`<p class="quiet">${this.t("dismissed_none")}</p>`}
-      </section>`;
+            ${button(this.t("restore"), () => void this.keyed("restore", d.key), {kind: "text", disabled: this.busy || this.lost})}</div>`)
+          : html`<p class="quiet">${this.t("dismissed_none")}</p>`)}`;
   }
 
   /** Dismiss or restore a warning (D-62); the view that follows shows where it went. */
@@ -701,108 +693,61 @@ export class SprinkOMaticPanel extends LitElement {
     }
   }
 
+  /** For administrators only, as all under Settings: the commands behind it refuse anyone else. */
   private debugPage(): TemplateResult {
     const v = this.view!;
-    if (!v.admin) return this.home();
-    return html`<h2 class="page">${this.t("debug")}</h2>
-      <sprink-o-matic-debug .hass=${this.hass} .words=${this.words} .language=${this.language}
+    return html`${this.head(this.t("debug"))}
+      <sprink-o-matic-debug .hass=${this.hass} .lost=${this.lost} .words=${this.words} .language=${this.language}
         .names=${Object.fromEntries((v.zones ?? []).map((z) => [z.key, z.name]))}></sprink-o-matic-debug>`;
   }
 
-  /** For administrators only, as debug: the commands behind it refuse anyone else. */
+  /** A page of the settings; without one, the mode and the list of them. */
   private settingsPage(page: string | null): TemplateResult {
-    return html`<sprink-o-matic-settings .hass=${this.hass} .words=${this.words} .language=${this.language}
-      .loaded=${!!this.view?.loaded} .page=${page} .show=${this.named} .drafts=${drafts} .ask=${this.ask}
+    const v = this.view!, {mode} = v, list = page === null;
+    const tonight = [v.tonight?.under_way && !v.tonight.dry_run && this.t("settings_watering"),
+                     v.force?.set && this.t("settings_forced", {label: v.force.set.label})].filter(Boolean) as string[];
+    return html`${list ? html`${this.head(this.t("settings"))}
+        ${mode ? this.choice("mode", this.t("mode"), this.t("mode_hint"), mode) : nothing}` : nothing}
+      <sprink-o-matic-settings .hass=${this.hass} .words=${this.words} .language=${this.language} .tonight=${tonight}
+      .loaded=${!!this.view?.loaded} .lost=${this.lost} .page=${page} .show=${this.named} .drafts=${drafts} .ask=${this.ask}
       @settings-page=${({detail}: CustomEvent<{page: string; replace: boolean}>) =>
         this.go({name: "under", above: "settings", key: detail.page}, detail.replace)}
-      ></sprink-o-matic-settings>`;
+      @settings-drawn=${() => { this.unsaved = drafts.size > 0; }}></sprink-o-matic-settings>
+      ${list ? links(this.t("debug"), [{title: this.t("debug"), says: this.t("debug_hint"), go: () => this.go({name: "debug"})}])
+        : nothing}`;
   }
 
-  /** A press as a button; a refused one is disabled with its reason beside it, never hidden. */
-  private button(action: Action, kind = "", fromItsPage = false, hold = false): TemplateResult {
-    return html`<span class="press">
-      <button class=${kind || "outline"} ?disabled=${!!action.refused || this.busy || hold}
-        @click=${() => this.press(action, fromItsPage)}>${action.label}</button>
-      ${action.refused ? html`<span class="refused small">${action.refused}</span>` : nothing}</span>`;
+  private question({title, says, yes, danger}: Question): TemplateResult {
+    return dialog(title, html`${says.filter(Boolean).map((s) => html`<p>${s}</p>`)}`,
+                  button(this.t("cancel"), () => this.answer(false), {kind: "text"}),
+                  button(yes, () => this.answer(true), {kind: danger ? "danger" : "main"}), () => this.answer(false));
   }
 
-  private question(): TemplateResult {
-    const {label, says, yes} = this.asking!;
-    return html`<div class="scrim" @click=${() => this.answer(false)}>
-      <div class="dialog" role="alertdialog" aria-modal="true" aria-label=${label}
-        @click=${(e: Event) => e.stopPropagation()}>
-        ${says.map((s) => html`<p>${s}</p>`)}
-        <div class="actions end">
-          <button class="text" @click=${() => this.answer(false)}>${this.t("cancel")}</button>
-          <button class="primary" @click=${() => this.answer(true)}>${yes}</button>
-        </div>
-      </div></div>`;
-  }
-
-  private picker(): TemplateResult {
-    const {title, picker} = this.picking!;
-    return html`<div class="scrim" @click=${() => this.dismiss()}>
-      <div class="dialog" role="dialog" aria-modal="true" aria-label=${title} @click=${(e: Event) => e.stopPropagation()}>
-        <h2>${title}</h2>
-        ${(picker.choices ?? []).map((c) => html`<button class="option ${c.current ? "current" : ""}"
-            ?disabled=${!!c.action.refused} aria-pressed=${c.current ? "true" : "false"}
-            @click=${() => this.pick(c)}>${c.action.label}${c.action.refused
-              ? html`<span class="refused small">${c.action.refused}</span>` : nothing}</button>`)}
-        <div class="actions end"><button class="text" @click=${() => this.dismiss()}>${this.t("cancel")}</button></div>
-      </div></div>`;
-  }
-
-  static styles = [shared, css`
+  static styles = [shared, elements, css`
     :host {
+      --as-it-was: var(--ha-font-size-s, 12px);
       display: block;
       min-height: 100vh;
-      background: var(--primary-background-color, #fafafa);
-      color: var(--primary-text-color, #212121);
-      font-family: var(--paper-font-body1_-_font-family, Roboto, "Noto Sans", sans-serif);
+      background: var(--primary-background-color);
+      color: var(--primary-text-color);
+      font-family: var(--ha-font-family-body, Roboto, Noto, sans-serif);
+      font-size: var(--ha-font-size-m, 14px);
       -webkit-font-smoothing: antialiased;
     }
-    .toolbar {
-      display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px;
-      background: var(--app-header-background-color, var(--primary-color, #03a9f4));
-      color: var(--app-header-text-color, #fff);
-      border-bottom: var(--app-header-border-bottom, none);
-      position: sticky; top: 0; z-index: 2; box-sizing: border-box;
-    }
-    .toolbar h1 { flex: 1; margin: 0 0 0 4px; font-size: 20px; font-weight: 400; white-space: nowrap;
-                  overflow: hidden; text-overflow: ellipsis; }
-    .toolbar .chip { color: inherit; border-color: currentColor; background: transparent; }
-    main { max-width: 960px; margin: 0 auto; padding: 16px 12px 48px; box-sizing: border-box; }
-    .card.alert { border-color: var(--error-color, #db4437); border-width: 2px; }
-    .row.warning, .row.dismissed { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
-      gap: 8px; }
-    .row.warning p, .row.dismissed p { flex: 1 1 12em; }      /* the buttons go below when the text would be narrower */
-    .row.warning.error p { color: var(--error-color, #db4437); }
-    .card.alert h2 { color: var(--error-color, #db4437); }
-    .due { color: var(--warning-color, #ffa600); font-weight: 500; }
-    .extra { color: var(--warning-color, #ffa600); }
-    .refused { color: var(--secondary-text-color, #727272); display: block; }
-    .zone { padding: 12px 0; border-top: 1px solid var(--divider-color, #e0e0e0); }
-    .zone:first-of-type { border-top: none; padding-top: 0; }
+    main { scroll-margin-top: 200px; max-width: 960px; margin: 0 auto; padding: 16px 12px 48px; box-sizing: border-box; }
+    main.narrow { max-width: 720px; }
+    .extra { font-weight: 500; }
+    .refused { display: block; }
+    .zone { padding: 12px 0; border-top: 1px solid var(--divider-color); }
+    .zone:first-of-type { border-top: none; }
     .zone-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
     .marks { font-weight: 500; }
-    .bar { height: 8px; border-radius: 4px; background: var(--secondary-background-color, #e5e5e5); overflow: hidden;
-           margin: 6px 0; }
-    .bar > span { display: block; height: 100%; background: var(--primary-color, #03a9f4); }
-    details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
-    .press { display: inline-flex; flex-direction: column; gap: 2px; max-width: 100%; }
-    .danger { border-color: var(--error-color, #db4437); color: var(--error-color, #db4437); }
-    .chip { min-height: 44px; border-color: var(--divider-color, #c0c0c0); color: inherit; padding: 0 12px;
-            display: inline-flex; align-items: center; gap: 4px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
-    .grid .card { margin: 0; cursor: pointer; }
-    .field { display: flex; flex-direction: column; gap: 6px; }
-    .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: center;
-             justify-content: center; z-index: 10; padding: 16px; }
-    .dialog { background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121);
-              border-radius: 24px; padding: 24px; max-width: 420px; width: 100%; box-sizing: border-box; }
-    .option { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%;
-              border-radius: 12px; color: inherit; text-align: start; }
-    .option.current { background: var(--secondary-background-color, #e5e5e5); }
+    .bar { height: 8px; border-radius: 4px; background: var(--secondary-background-color); overflow: hidden; margin: 6px 0; }
+    .bar > span { display: block; height: 100%; background: var(--primary-color); }
+    .pressing { display: inline-flex; flex-direction: column; gap: 2px; max-width: 100%; }
+    .dismissed { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+    .dismissed p { flex: 1 1 12em; }                          /* the button goes below when the text would be narrower */
+    .amount { max-width: 480px; }
     @media (min-width: 870px) { main { padding: 24px; } }
   `];
 }

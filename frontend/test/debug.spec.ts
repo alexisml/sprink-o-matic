@@ -1,23 +1,27 @@
 import {expect, test} from "@playwright/test";
 
-import {DESKTOP, LANGUAGES, PHONE, fixture, open, scene, text, words} from "./harness";
+import {DESKTOP, LANGUAGES, PHONE, alerts, fixture, link, open, scene, tab, text, words} from "./harness";
 
 const TABS = ["tonight", "last_night", "inputs", "gaps", "runs", "state"];
 
+const debugTab = (page: any, name: string, lang = "en") => page.locator("sprink-o-matic-debug")
+  .getByRole("tab", {name: words(lang)[`page.debug_${name}`], exact: true});
+
 async function debugPage(page: any, lang: string, narrow = false) {
-  const got = await open(page, lang, scene(lang, "planned"), {narrow});
-  await page.getByRole("button", {name: new RegExp(words(lang)["page.debug"])}).click();
-  await expect(page.locator("sprink-o-matic-debug .tab").first()).toBeVisible();
+  const got = await open(page, lang, scene(lang, "planned"), {narrow, path: "/settings"});
+  await link(page, words(lang)["page.debug"]).click();
+  await expect(debugTab(page, "tonight", lang)).toBeVisible();
   return got;
 }
 
 test("only an administrator is offered the debug view", async ({page}) => {
   for (const name of ["read_only", "user"]) {
     await open(page, "en", scene("en", name));
-    await expect(page.getByRole("button", {name: new RegExp(words("en")["page.debug"])})).toHaveCount(0);
+    await expect(link(page, words("en")["page.debug"])).toHaveCount(0);
   }
   await open(page, "en", scene("en", "planned"));
-  await expect(page.getByRole("button", {name: new RegExp(words("en")["page.debug"])})).toBeVisible();
+  await tab(page, "settings").click();
+  await expect(link(page, words("en")["page.debug"])).toBeVisible();
 });
 
 for (const lang of LANGUAGES) {
@@ -25,11 +29,9 @@ for (const lang of LANGUAGES) {
     test(`every debug tab draws in ${lang} on a ${width}`, async ({page}) => {
       await page.setViewportSize(size);
       const {errors} = await debugPage(page, lang, width === "phone");
-      const w = words(lang);
       for (const tab of TABS) {
-        await page.getByRole("button", {name: w[`page.debug_${tab}`], exact: true}).click();
-        await expect(page.getByRole("button", {name: w[`page.debug_${tab}`], exact: true}))
-          .toHaveAttribute("aria-pressed", "true");
+        await debugTab(page, tab, lang).click();
+        await expect(debugTab(page, tab, lang)).toHaveAttribute("aria-selected", "true");
         const said = await text(page);
         expect(said, tab).not.toMatch(/page\.[a-z_]+|\{[a-z_]+\}|undefined|NaN|\[object/);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -57,7 +59,7 @@ test("an input past its age limit is marked stale with the limit; one with no re
   const debug = fixture("debug");
   const w = words("en");
   await debugPage(page, "en");
-  await page.getByRole("button", {name: w["page.debug_inputs"], exact: true}).click();
+  await debugTab(page, "inputs").click();
   const rows = Object.values(debug.inputs).flat() as any[];
   const stale = rows.find((x) => !x.fresh && x.max_age_min !== null);
   const gone = rows.find((x) => !x.fresh && x.max_age_min === null);
@@ -70,7 +72,7 @@ test("an input past its age limit is marked stale with the limit; one with no re
 test("the runs come a page at a time, newest first", async ({page}) => {
   const ledger = fixture("ledger");
   const {asked} = await debugPage(page, "en");
-  await page.getByRole("button", {name: words("en")["page.debug_runs"], exact: true}).click();
+  await debugTab(page, "runs").click();
   const runs = page.locator("sprink-o-matic-debug .runs li");
   await expect(runs).toHaveCount(ledger.total);                 // fewer than a page: all of them
   await expect(runs.first()).toContainText(ledger.runs[0].when);
@@ -90,7 +92,7 @@ test("a run booked between pages starts the runs again, so none shows twice", as
   const {asked} = await debugPage(page, "en");
   await page.evaluate(() => { (window as any).ledgerTotal = 60; });
   await page.getByRole("button", {name: words("en")["page.debug_refresh"]}).click();
-  await page.getByRole("button", {name: words("en")["page.debug_runs"], exact: true}).click();
+  await debugTab(page, "runs").click();
   await expect(page.locator("sprink-o-matic-debug .runs li")).toHaveCount(50);
   await page.evaluate(() => { (window as any).ledgerTotal = 61; });          // a run booked
   await page.getByRole("button", {name: words("en")["page.debug_more"]}).click();
@@ -107,7 +109,7 @@ test("refresh reads the debug view again; a refusal says why", async ({page}) =>
     (document.querySelector("sprink-o-matic-panel") as any).hass.callWS = async () => { throw {message: "Unauthorized"}; };
   });
   await page.getByRole("button", {name: words("en")["page.debug_refresh"]}).click();
-  await expect(page.locator("sprink-o-matic-debug .banner.error")).toContainText("Unauthorized");
+  await expect(alerts(page, "error", "sprink-o-matic-debug")).toContainText("Unauthorized");
 });
 
 test("an input whose entity is gone is unavailable, whatever its age limit", async ({page}) => {
@@ -120,7 +122,7 @@ test("an input whose entity is gone is unavailable, whatever its age limit", asy
     hass.callWS = async (m: any) => m.type === "sprink_o_matic/debug" ? d : ask(m);
   }, {...debug, inputs: {...debug.inputs, humidity: [gone]}});
   await page.getByRole("button", {name: words("en")["page.debug_refresh"]}).click();
-  await page.getByRole("button", {name: words("en")["page.debug_inputs"], exact: true}).click();
+  await debugTab(page, "inputs").click();
   await expect(page.locator("sprink-o-matic-debug .reading", {hasText: "sensor.gone"}).locator(".stale"))
     .toHaveText(words("en")["page.debug_unavailable"]);
 });

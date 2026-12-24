@@ -320,7 +320,7 @@ def test_a_price_lost_by_the_store_is_shown_to_be_typed_again():
      "zones: claves de zona usadas dos veces: lawn"),
     (lambda d: d.update(zones=5), "zones: una lista de zonas"),
     (lambda d: d.update(waits=5), "waits: un mapa de sus ajustes"),
-    (lambda d: d["waits"].update(gusts=2), "waits.gusts: no existe esa configuración"),
+    (lambda d: d["waits"].update(gusts=2), "waits.gusts: no existe ese ajuste"),
 ])
 def test_a_refused_value_says_what_it_should_be_in_spanish_too(change, says):
     data = copy.deepcopy(GENERIC)

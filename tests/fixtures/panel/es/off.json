@@ -13,6 +13,7 @@
     "kind": "force",
     "label": "Forzar ahora",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -36,6 +37,7 @@
     "kind": "force",
     "label": "Forzar esta noche",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -64,6 +66,7 @@
     "kind": "full",
     "label": "Forzar completo ahora",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -92,6 +95,7 @@
     "kind": "full",
     "label": "Forzar completo esta noche",
     "press": {
+     "ask": null,
      "asks": "page",
      "call": {
       "data": {
@@ -109,6 +113,7 @@
     "when": "tonight"
    }
   ],
+  "mode": "Apagado: no se puede forzar nada.",
   "set": null
  },
  "last_night": {
@@ -151,6 +156,7 @@
   "choices": [
    {
     "action": {
+     "ask": "¿Cambiar a Apagado?",
      "asks": "question",
      "call": {
       "data": {
@@ -160,15 +166,16 @@
       "domain": "select",
       "service": "select_option"
      },
-     "confirm": "¿Cambiar a Apagado? No corre ninguna noche hasta que lo vuelvas a cambiar.",
+     "confirm": "No corre ninguna noche hasta que lo vuelvas a cambiar.",
      "label": "Apagado",
      "refused": null
     },
-    "current": true,
+    "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
     "value": "off"
    },
    {
     "action": {
+     "ask": "¿Cambiar a Simulacro?",
      "asks": "question",
      "call": {
       "data": {
@@ -178,15 +185,16 @@
       "domain": "select",
       "service": "select_option"
      },
-     "confirm": "¿Cambiar a Simulacro? Las noches corren solo en papel: no se abre ninguna válvula.",
+     "confirm": "Las noches corren solo en papel: no se abre ninguna válvula.",
      "label": "Simulacro",
      "refused": null
     },
-    "current": false,
+    "says": "Las noches corren en papel, en tiempo real: no se abre ninguna válvula y no se gasta nada.",
     "value": "dry_run"
    },
    {
     "action": {
+     "ask": "¿Cambiar a Real?",
      "asks": "question",
      "call": {
       "data": {
@@ -196,15 +204,16 @@
       "domain": "select",
       "service": "select_option"
      },
-     "confirm": "¿Cambiar a Real? Desde ese momento Sprink-O-Matic abre las válvulas por su cuenta.",
+     "confirm": "Desde ese momento Sprink-O-Matic abre las válvulas por su cuenta.",
      "label": "Real",
      "refused": null
     },
-    "current": false,
+    "says": "Las noches riegan: Sprink-O-Matic abre y cierra las válvulas por su cuenta.",
     "value": "live"
    }
   ],
   "label": "Apagado",
+  "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
   "value": "off"
  },
  "money": {
@@ -213,7 +222,8 @@
    "choices": [
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -222,16 +232,17 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "¿Cambiar el cuidado del presupuesto a Estricto?",
+      "confirm": null,
       "label": "Estricto",
       "refused": null
      },
-     "current": false,
+     "says": "Espera tiempo seco, diga lo que diga el pronóstico: el límite por noche más bajo, y más dinero guardado para después.",
      "value": "strict"
     },
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -240,16 +251,17 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "¿Cambiar el cuidado del presupuesto a Normal?",
+      "confirm": null,
       "label": "Normal",
       "refused": null
      },
-     "current": true,
+     "says": "Se guía por el pronóstico: si viene lluvia, queda más dinero, y más agua, para cada noche.",
      "value": "normal"
     },
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -258,16 +270,17 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "¿Cambiar el cuidado del presupuesto a Suave?",
+      "confirm": null,
       "label": "Suave",
       "refused": null
      },
-     "current": false,
+     "says": "Acá es igual a Normal: contaría con la lluvia habitual del mes, y en Presupuesto no está puesta la lluvia normal.",
      "value": "relaxed"
     },
     {
      "action": {
-      "asks": "question",
+      "ask": null,
+      "asks": "nothing",
       "call": {
        "data": {
         "entity_id": "select.sprink_o_matic_budget_care",
@@ -276,15 +289,16 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "¿Cambiar el cuidado del presupuesto a Sin freno?",
+      "confirm": null,
       "label": "Sin freno",
       "refused": null
      },
-     "current": false,
+     "says": "No se frena nada para que el dinero dure: las zonas reciben lo que necesitan hasta que se termina el dinero del mes o la del año.",
      "value": "no_brakes"
     },
     {
      "action": {
+      "ask": "¿Cambiar el cuidado del presupuesto a YOLO?",
       "asks": "question",
       "call": {
        "data": {
@@ -294,15 +308,16 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "¿Cambiar el cuidado del presupuesto a YOLO? La plata deja de ser un límite.",
+      "confirm": "El dinero no es ningún límite. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
       "label": "YOLO",
       "refused": null
      },
-     "current": false,
+     "says": "El dinero no es ningún límite. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
      "value": "yolo"
     }
    ],
    "label": "Normal",
+   "says": "Se guía por el pronóstico: si viene lluvia, queda más dinero, y más agua, para cada noche.",
    "value": "normal"
   },
   "days_left": 20,
@@ -326,7 +341,10 @@
   "outside": null,
   "spent": "$ 50",
   "spent_12": "$ 50",
-  "spread": "Riegos esperados: un límite por noche, la plata del mes entre los riegos que va a pedir el clima.",
+  "spread": {
+   "label": "Riegos esperados",
+   "says": "Un límite por noche: el dinero del mes entre los riegos que va a pedir el clima."
+  },
   "year": "$ 15 000"
  },
  "short_night": null,
@@ -336,6 +354,7 @@
   "filling": false,
   "fraction": 0.73,
   "full": {
+   "ask": "¿Marcar el tanque como lleno?",
    "asks": "question",
    "call": {
     "data": {
@@ -344,7 +363,7 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "¿Marcar el tanque como lleno (2000 L)? Solo si lo viste lleno. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes la configuración del tanque.",
+   "confirm": "Solo si lo viste lleno: la estimación pasa a 2000 L. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes los ajustes del tanque.",
    "label": "Tanque lleno",
    "refused": null
   },
@@ -357,7 +376,7 @@
   "cost": "$ 147",
   "cut": null,
   "doing": "Apagado: no corre ninguna noche. Así sería la de hoy.",
-  "dry_run": true,
+  "dry_run": false,
   "forced": false,
   "limit": {
    "by": "el límite de esta noche",
@@ -380,7 +399,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 10,
+ "version": 11,
  "warnings": [],
  "zones": [
   {
@@ -401,6 +420,7 @@
    },
    "name": "Lawn",
    "pause": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {
@@ -416,6 +436,7 @@
    "paused": false,
    "probes": null,
    "skip": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {
@@ -463,6 +484,7 @@
    },
    "name": "Verge",
    "pause": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {
@@ -478,6 +500,7 @@
    "paused": false,
    "probes": null,
    "skip": {
+    "ask": null,
     "asks": "nothing",
     "call": {
      "data": {

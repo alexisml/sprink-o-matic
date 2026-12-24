@@ -19,7 +19,7 @@ from .core import messages
 
 FOLDER = pathlib.Path(__file__).parent / "messages"
 TRANSLATED = pathlib.Path(__file__).parent / "translations"
-NAMED = ("entity", "exceptions")                 # the parts of the translations the panel says
+NAMED = ("entity", "exceptions", "selector")     # the parts of the translations the panel says
 EDITED = ("options", "selector")                  # and, with these, its settings view: Configure's own words
 _TABLES = f"{DOMAIN}_message_tables"
 

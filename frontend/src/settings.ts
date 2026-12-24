@@ -7,9 +7,9 @@
 import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
 import {property, state} from "lit/decorators.js";
 
-import {control, said, type Around, type Field} from "./controls";
+import {control, type Around, type Field} from "./controls";
 import {number, say, when, type Words} from "./format";
-import {chevron} from "./icons";
+import {alert, button, card, elements, links, more, spinner, toast, toggle, type Link} from "./ha";
 import {plain, same} from "./numbers";
 import {shared} from "./styles";
 import type {Figures, Hass, Question} from "./types";
@@ -29,13 +29,15 @@ interface SettingsPage {
   page: string;
   zone: string | null;
   title: string;
+  about: string;                          // what it is for
+  more: {says: string; manual: string} | null;        // what few people need of it, and where the manual has it
   fields: Field[];
   says: string[];
   seen: string;                           // stands for the values, so a save can tell they changed elsewhere
 }
 
 interface Got {
-  pages: {page: string; title: string}[];
+  pages: {page: string; title: string; about: string}[];
   zones: {key: string; name: string}[];
   page: SettingsPage | null;
 }
@@ -69,9 +71,11 @@ export class SprinkOMaticSettings extends LitElement {
   @property({attribute: false}) words: Words = {};
   @property() language = "en";
   @property({type: Boolean}) loaded = false;          // the integration is: a save reloads it
+  @property({type: Boolean}) lost = false;            // the connection is: nothing can be sent
   @property() page: string | null = null;             // its address; null: the list of pages
   @property() show: string | null = null;             // the field the address names
   @property({attribute: false}) drafts = new Map<string, Draft>();       // by page: the panel keeps them
+  @property({attribute: false}) tonight: string[] = [];                 // what a save would change of tonight's
   @property({attribute: false}) ask!: (question: Question) => Promise<boolean>;
 
   @state() private got?: Got;
@@ -82,9 +86,7 @@ export class SprinkOMaticSettings extends LitElement {
   @state() private note: {says: string; error?: boolean} | null = null;
   @state() private busy = false;
   @state() private advanced = localStorage.getItem(ADVANCED) === "1";
-  @state() private open: ReadonlySet<string> = new Set();                // the fields whose help is open
 
-  private said: string | null = null;                 // to say on the page gone to
   private asked = 0;                                  // the latest read of the page: an older answer is dropped
   private checked = 0;                                // and the latest check or preview
   private timer?: number;
@@ -97,13 +99,13 @@ export class SprinkOMaticSettings extends LitElement {
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("page")) {
       this.got = undefined;
-      this.note = this.said ? {says: this.said} : null;
-      this.said = null;
+      this.note = null;
       this.forget();
     }
   }
 
   protected updated(changed: PropertyValues): void {
+    this.dispatchEvent(new Event("settings-drawn"));             // the drafts may have changed: the panel marks them
     // Loaded again, the page is read again too: it may have been changed elsewhere. A save reads its own page
     // itself; another one opened meanwhile is read after it.
     const read = ["page", "language", "loaded"].some((k) => changed.has(k)) || changed.has("busy") && !this.got;
@@ -221,8 +223,8 @@ export class SprinkOMaticSettings extends LitElement {
     const page = this.page!, name = this.got!.zones.find((z) => z.key === named(page).zone)?.name ?? "";
     const what = {...named(page), seen: this.got!.page!.seen, ...(action ? {action} : {values: this.typed})};
     const remove = this.t("settings_zone_remove");
-    const question = action === "remove" ? {label: `${remove}: ${name}`, yes: remove}
-      : {label: this.t(action ? "settings_zone_up" : "settings_save"), yes: this.t("settings_anyway")};
+    const question = action === "remove" ? {title: `${remove}: ${name}`, yes: remove, danger: true}
+      : {title: this.t("settings_ask"), yes: this.t("settings_anyway")};
     this.forget();
     this.note = null;
     this.busy = true;
@@ -244,13 +246,13 @@ export class SprinkOMaticSettings extends LitElement {
       }
       const to = action === "remove" ? ZONES : page === `${ZONES}/${NEW}` ? `${ZONES}/${got.zone}` : page;
       if (got.status === "saved" && to !== page) {
-        this.said = this.t("settings_saved");
+        toast(this, this.t("settings_saved"));
         this.go(to, true);
         return;
       }
       if (!await this.load()) return;
-      this.note = got.status === "saved" ? {says: this.t("settings_saved")}
-        : {says: this.t("settings_stale"), error: true};
+      if (got.status === "saved") toast(this, this.t("settings_saved"));
+      else this.note = {says: this.t("settings_stale"), error: true};
     } catch (err) {
       this.failed(err);
     } finally {
@@ -265,33 +267,32 @@ export class SprinkOMaticSettings extends LitElement {
   // ---- drawing -----------------------------------------------------------------------------------------
 
   protected render(): TemplateResult {
-    const note = this.note ? html`<div class=${this.note.error ? "banner error" : "banner"}
-      role=${this.note.error ? "alert" : "status"}>${this.note.says}</div>`
-      : !this.loaded && !this.busy ? html`<div class="banner">${this.t("unloaded")}</div>` : nothing;
-    if (!this.got) return html`${note}${this.note?.error ? nothing : html`<p class="quiet">${this.t("loading")}</p>`}`;
+    const note = this.note ? alert(this.note.error ? "error" : "info", this.note.says, nothing, "said")
+      : !this.loaded && !this.busy ? alert("info", this.t("unloaded")) : nothing;
+    if (!this.got) return html`${note}${this.note?.error ? nothing : spinner(this.t("loading"))}`;
     if (this.got.page) return this.settings(this.got.page, note);
     return html`${this.page === ZONES ? this.zones(this.got) : this.list(this.got.pages)}${note}`;
   }
 
   private list(pages: Got["pages"]): TemplateResult {
-    return html`<h2 class="page">${this.t("settings")}</h2>
-      <nav class="card links" aria-label=${this.t("settings")}>${pages.map((p) => this.link(p.page, p.title))}</nav>
+    return html`${links(this.t("settings"), pages.map((p) => this.link(p.page, p.title, p.about)))}
       <p class="quiet small rest">${this.t("settings_rest")}</p>`;
   }
 
+  private head(title: string, about = ""): TemplateResult {
+    return html`<h2 class="page">${title}</h2><p class="about">${about}</p>`;
+  }
+
   private zones(got: Got): TemplateResult {
-    const title = got.pages.find((p) => p.page === ZONES)?.title ?? "";
-    return html`<h2 class="page">${title}</h2>
-      <nav class="card links" aria-label=${title}>
-        ${got.zones.map((z) => this.link(`${ZONES}/${z.key}`, z.name))}
-        ${this.link(`${ZONES}/${NEW}`, this.t("settings_zone_add"))}</nav>`;
+    const {title = "", about} = got.pages.find((p) => p.page === ZONES) ?? {};
+    return html`${this.head(title, about)}${links(title, [...got.zones.map((z) => this.link(`${ZONES}/${z.key}`, z.name)),
+                                                          this.link(`${ZONES}/${NEW}`, this.t("settings_zone_add"))])}`;
   }
 
   /** To a page of the settings, marked while something typed on it, or under it, isn't saved. */
-  private link(to: string, title: string): TemplateResult {
+  private link(to: string, title: string, says?: string): Link {
     const unsaved = [...this.drafts.keys()].some((k) => k === to || k.startsWith(`${to}/`));
-    return html`<button class="link" @click=${() => this.go(to)}>${title}${
-      unsaved ? html`<span class="quiet">${this.t("settings_unsaved")}</span>` : nothing}${chevron}</button>`;
+    return {title, says, mark: unsaved ? this.t("settings_unsaved") : null, go: () => this.go(to)};
   }
 
   private settings(page: SettingsPage, note: TemplateResult | typeof nothing): TemplateResult {
@@ -302,128 +303,83 @@ export class SprinkOMaticSettings extends LitElement {
     const title = page.page !== ZONES ? page.title : this.got!.zones[zone]?.name ?? this.t("settings_zone_add");
     const cards = [false, true].map((e) => ({entities: e, fields: shown.filter((f) => (f.kind === "entity") === e)}));
     if (page.fields[0]?.kind === "entity") cards.reverse();              // the page of the inputs: they come first
+    const typed = Object.keys(this.typed).length > 0;
     return html`
-      <div class="head"><h2 class="page">${title}</h2>
-        ${Object.keys(this.typed).length ? html`<span class="unsaved small">${this.t("settings_unsaved")}</span>` : nothing}
-        <label class="switch"><input type="checkbox" role="switch" .checked=${this.advanced}
-          @change=${this.toggle}>${this.t("settings_advanced")}</label></div>
-      ${hidden ? html`<p class="quiet small hidden">${hidden === 1 ? this.t("settings_hidden_one")
-        : this.t("settings_hidden", {count: hidden})}</p>` : nothing}
+      ${this.head(title, page.about)}
+      ${this.tonight.map((says) => alert("info", says, nothing, "tonight"))}
       ${(this.says ?? page.says).map((s) => html`<p class="quiet says">${s}</p>`)}
-      <fieldset ?disabled=${this.busy}>
+      ${page.fields.some((f) => f.advanced) ? html`<div class="advanced">${toggle({label: this.t("settings_advanced"),
+        help: [this.t("settings_advanced_help"), hidden === 1 ? this.t("settings_hidden_one")
+          : hidden ? this.t("settings_hidden", {count: hidden}) : ""].join(" ").trim()},
+        this.advanced, (on) => this.toggle(on))}</div>` : nothing}
       ${shown.length ? nothing : html`<p class="quiet none">${this.t("settings_all_advanced")}</p>`}
-      ${cards.filter((c) => c.fields.length).map((c) => html`<section class="card">
-          ${c.entities ? html`<h2>${this.t("settings_entities")}</h2>` : nothing}
-          ${c.fields.map((f) => this.field(f))}</section>`)}
-      </fieldset>
+      ${cards.filter((c) => c.fields.length).map((c) =>
+        card(c.entities ? this.t("settings_entities") : "", c.fields.map((f) => this.field(f))))}
+      ${zone >= 0 ? card(this.t("settings_zone_this"), html`<p class="quiet">${this.t("settings_zone_hint")}</p>
+        <div class="actions">
+          ${zone ? button(this.t("settings_zone_up"), () => void this.save("up"), {disabled: this.busy || this.lost}) : nothing}
+          ${button(this.t("settings_zone_remove"), () => void this.save("remove"), {kind: "danger", disabled: this.busy || this.lost})}</div>`)
+        : nothing}
       ${this.plans ? this.preview(this.plans) : nothing}
-      ${this.noPlan ? html`<p class="banner no-plan" role="status">${this.noPlan}</p>` : nothing}
+      ${this.noPlan ? alert("info", this.noPlan, nothing, "no-plan") : nothing}
       ${note}
-      ${this.problems.filter((p) => !p.key).map((p) => html`<p class="error problem" role="alert">${p.says}</p>`)}
-      <div class="actions end">
-        ${zone >= 0 ? html`<span class="zone">
-          <button class="text error" ?disabled=${this.busy}
-            @click=${() => void this.save("remove")}>${this.t("settings_zone_remove")}</button>
-          ${zone ? html`<button class="text" ?disabled=${this.busy}
-            @click=${() => void this.save("up")}>${this.t("settings_zone_up")}</button>` : nothing}</span>` : nothing}
-        ${Object.keys(this.typed).length ? html`
-          <button class="text" ?disabled=${this.busy} @click=${this.discard}>${this.t("settings_discard")}</button>
-          <button class="outline" ?disabled=${this.busy}
-            @click=${() => void this.check("preview")}>${this.t("settings_preview")}</button>` : nothing}
-        <button class="primary" aria-busy=${this.busy ? "true" : "false"} ?disabled=${!this.loaded && !this.busy}
-          @click=${() => void this.save()}>${this.t("settings_save")}</button>
-      </div>`;
+      ${this.problems.filter((p) => !p.key).map((p) => alert("error", p.says, nothing, "refused"))}
+      <div class=${typed ? "save pending" : "save"}>
+        ${typed ? html`<span class="quiet">${this.t("settings_pending")}</span>
+          ${button(this.t("settings_discard"), () => this.discard(), {kind: "text", disabled: this.busy})}
+          ${button(this.t("settings_preview"), () => void this.check("preview"), {disabled: this.busy || this.lost})}` : nothing}
+        ${button(this.t("settings_save"), () => void this.save(),
+                 {kind: "main", busy: this.busy, disabled: this.lost || !this.loaded && !this.busy})}
+      </div>
+      ${page.more ? more(this.t("settings_more"), html`<p>${page.more.says}</p>
+        <p><a href=${page.more.manual} target="_blank" rel="noreferrer">${this.t("settings_manual")}</a></p>`, {name: "about-more"}) : nothing}`;
   }
 
-  private toggle(e: Event): void {
-    this.advanced = (e.target as HTMLInputElement).checked;
-    localStorage.setItem(ADVANCED, this.advanced ? "1" : "0");
+  private toggle(on: boolean): void {
+    this.advanced = on;
+    localStorage.setItem(ADVANCED, on ? "1" : "0");
   }
 
   private field(f: Field): TemplateResult {
-    const problems = this.problems.filter((p) => p.key === f.key);
+    const problems = this.problems.filter((p) => p.key === f.key).map((p) => p.says);
     const typed = f.key in this.typed;
-    const open = this.open.has(f.key);
-    return html`<div class="setting${problems.length ? " bad" : ""}${typed ? " typed" : ""}${
-        f.key === this.show ? " shown" : ""}" data-key=${f.key} role="group" aria-label=${f.label}>
-      <div class="name"><span>${f.label}</span>
-        <button class="icon help" aria-expanded=${open ? "true" : "false"} aria-label=${this.t("settings_help", {label: f.label})}
-          @click=${() => this.help(f.key, !open)}>?</button></div>
-      ${control(f, typed ? this.typed[f.key] : f.value, this.around(f))}
-      ${problems.map((p) => html`<p class="error small problem" role="alert">${p.says}</p>`)}
-      ${open ? html`<p class="quiet small">${f.help}</p>${this.limits(f)}` : nothing}
+    const around: Around = {hass: this.hass, language: this.language, busy: this.busy, error: problems.join(" ") || null,
+                            t: (key, vars) => this.t(key, vars), set: (value) => this.type(f, value)};
+    return html`<div class="setting${problems.length ? " bad" : ""}${typed ? " typed" : ""}${f.key === this.show ? " shown" : ""}"
+        data-key=${f.key} role="group" aria-label=${f.label}>
+      ${control(f, typed ? this.typed[f.key] : f.value, around)}
     </div>`;
-  }
-
-  private around(f: Field): Around {
-    return {hass: this.hass, language: this.language, busy: this.busy,
-            t: (key, vars) => this.t(key, vars), set: (value) => this.type(f, value)};
-  }
-
-  private help(key: string, open: boolean): void {
-    const now = new Set(this.open);
-    if (open) now.add(key); else now.delete(key);
-    this.open = now;
-  }
-
-  /** What a number may be, and the default of any setting that has one. */
-  private limits(f: Field): TemplateResult | typeof nothing {
-    const text = (v: unknown) => said(v, f, this.around(f));
-    const parts = [
-      typeof f.low === "number" && `${f.above_low ? ">" : "≥"} ${text(f.low)}`,
-      typeof f.high === "number" && `≤ ${text(f.high)}`,
-      plain(f.default) !== null && this.t("settings_default", {value: text(f.default)})];
-    return parts.some(Boolean) ? html`<p class="quiet small limits">${parts.filter(Boolean).join(" · ")}</p>` : nothing;
   }
 
   private preview(plans: Plans): TemplateResult {
     const litres = (x: number) => number(x, this.language);
-    return html`<section class="card preview" role="status">
-      ${([[this.t("settings_plan_now"), plans.now], [this.t("settings_plan_changed"), plans.changed]] as const).map(([title, p]) => html`
+    return html`<div role="status">${card("", html`<div class="preview">${([[this.t("settings_plan_now"), plans.now], [this.t("settings_plan_changed"), plans.changed]] as const).map(([title, p]) => html`
         <div><h2>${title}</h2>
           <p>${this.t("force_total", {litres: litres(p.litres), minutes: p.minutes})}</p>
           <p class="quiet">${this.t("cost", {cost: p.cost})}</p>
           ${p.start ? html`<p class="quiet">${this.t("force_starts", {when: when(p.start, this.language)})}</p>` : nothing}
           ${p.zones.map((z) => html`<p class="small"><b>${z.name}</b> ${this.t("force_zone",
             {mm: number(z.mm, this.language, 1), litres: litres(z.litres), minutes: z.minutes})}
-            <span class="quiet">${z.says}</span></p>`)}</div>`)}
-    </section>`;
+            <span class="quiet">${z.says}</span></p>`)}</div>`)}</div>`)}</div>`;
   }
 
-  static styles = [shared, css`
+  static styles = [shared, elements, css`
     :host { display: block; }
-    fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
-    .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .unsaved { margin-inline-end: auto; padding: 2px 10px; border-radius: 12px; color: var(--primary-color, #03a9f4);
-               border: 1px solid currentColor; }
-    .switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; padding: 0 4px; }
-    .hidden, .says, .rest, .none { margin: 0 4px 12px; }
-    .setting { padding: 8px 0 14px; border-top: 1px solid var(--divider-color, #e0e0e0); }
+    .says, .rest, .none, .advanced { margin: 0 4px 12px; }
+    .setting { padding: 12px 0; border-top: 1px solid var(--divider-color); }
     .setting:first-of-type { border-top: none; padding-top: 0; }
-    .setting.shown { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 4px; border-radius: 4px; }
-    .setting.bad input, .setting.bad select { border-color: var(--error-color, #db4437); }
-    .problem::first-letter { text-transform: uppercase; }
-    .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .typed .name span { font-weight: 500; }
-    .typed .name span::after { content: " •"; color: var(--primary-color, #03a9f4); }
-    .help { color: var(--secondary-text-color, #727272); }
-    input[type="checkbox"] { width: 24px; min-height: 24px; height: 24px; margin: 0; padding: 0;
-                             accent-color: var(--primary-color, #03a9f4); }
-    select { font: inherit; min-height: 44px; max-width: 100%; padding: 0 10px; box-sizing: border-box;
-             border-radius: 8px; border: 1px solid var(--divider-color, #c0c0c0);
-             background: var(--card-background-color, #fff); color: inherit; }
-    .setting.bad textarea { border-color: var(--error-color, #db4437); }
-    ha-selector { display: block; max-width: 480px; }
-    input.wide, textarea { width: 100%; max-width: 480px; }
-    textarea { font: inherit; font-family: monospace; padding: 10px; box-sizing: border-box; border-radius: 8px;
-               border: 1px solid var(--divider-color, #c0c0c0); background: var(--card-background-color, #fff); color: inherit; }
-    .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px 12px; max-width: 600px; }
-    .months input.number { width: 100%; }
-    .rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; max-width: 400px; align-items: center; }
-    .rows input { width: 100%; }
-    .zone { margin-inline-end: auto; }
-    .zone .error { color: var(--error-color, #db4437); }
+    .setting:last-of-type { padding-bottom: 0; }
+    .setting.shown { outline: 2px solid var(--primary-color); outline-offset: 4px; border-radius: 4px; }
+    .setting.typed { border-inline-start: 3px solid var(--primary-color); padding-inline-start: 12px; }
+    .label { margin: 0; }
+    .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 12px; margin-top: 8px; }
+    .check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+    .tariff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px; gap: 8px; align-items: end; margin-top: 8px; }
     .preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+    .save { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+    .save .quiet { margin-inline-end: auto; }
+    .save.pending { position: sticky; bottom: 0; z-index: 1; padding: 8px 12px; background: var(--card-background-color);
+                    border-top: 1px solid var(--divider-color); }
   `];
 }
 

@@ -368,28 +368,36 @@ EN: dict[str, str] = {
     "settings.ask.site_far": "The site is {km} km from Home Assistant's location, where sunrise comes from.",
     # the panel (F-232): what its buttons say and ask, and short states
     "panel.off": "Off: no night runs. This is what tonight would be.",
+    "panel.dry_run.plan": "Dry run: no valve opens. This is what tonight would be.",
+    "panel.dry_run.night": "Dry run: no valve opens.",
+    "panel.dry_run.says": "Dry run, no valve opens: {says}.",
+    "panel.force.off": "Off: nothing can be forced.",
+    "panel.force.dry_run": "Dry run: forcing waters on paper only. No valve opens and nothing is spent.",
+    "panel.force.live": "Live: forcing opens the valves.",
+    "panel.off.no_plan": "Off: no night runs.",
+    "panel.mode_changed": "{mode}: the mode changed, so the night under way ends.",
+    "panel.last_stopped.dry_run": "The last dry run stopped: {says}.",
+    "panel.last_stopped.live": "The last night stopped: {says}.",
+    "panel.and_last": "{says} {last}",
     "panel.limit.12_months": "the last 12 months' limit holds this month's down",
     "panel.doing.dry_run": "Dry run, no valve opens: {zone} would water {minutes} min, until {end}.",
-    "panel.confirm.cut_dry_run": "End tonight's dry run now? Nothing more is simulated tonight.",
+    "panel.confirm.cut_dry_run": "Nothing more is simulated tonight.",
     "panel.confirm.ends_dry_night": " The dry-run night under way ends.",
     "panel.skip": "Skip tonight",
     "panel.unskip": "Don't skip",
     "panel.pause": "Pause",
     "panel.resume": "Resume",
     "panel.cancel_force": "Take it back",
-    "panel.confirm.cut": "End tonight's watering now? Nothing more is watered tonight.",
-    "panel.confirm.tank_full": ("Set the tank's estimate to full ({litres} L)? Only when you have seen it full."
-        " A level "
-        "sensor that still reads far less is then ignored, until you save the tank's settings."),
-    "panel.confirm.mode.off": "Change to {mode}? No night runs until you change it back.{ends}{forced}",
-    "panel.confirm.mode.dry_run": "Change to {mode}? Nights run on paper only: no valve opens.{ends}{forced}",
-    "panel.confirm.mode.live": ("Change to {mode}? From then on Sprink-O-Matic opens the valves by "
-        "itself.{ends}{forced}"),
+    "panel.confirm.cut": "Nothing more is watered tonight.",
+    "panel.confirm.tank_full": (
+        "Only when you have seen it full: the estimate goes to {litres} L. A level sensor that still reads far "
+        "less is then ignored, until you save the tank's settings."),
+    "panel.confirm.mode.off": "No night runs until you change it back.{ends}{forced}",
+    "panel.confirm.mode.dry_run": "Nights run on paper only: no valve opens.{ends}{forced}",
+    "panel.confirm.mode.live": "From then on Sprink-O-Matic opens the valves by itself.{ends}{forced}",
     "panel.confirm.ends_night": " The watering under way ends.",
     "panel.confirm.drops_force": " The forced watering set for tonight is dropped.",
-    "panel.confirm.care": "Change budget care to {care}?",
-    "panel.confirm.care_yolo": "Change budget care to {care}? Money stops being a limit.",
-    "panel.confirm.cancel_force": "Take back the forced watering set for tonight?",
+    "panel.confirm.cancel_force": "Tonight is then watered as planned.",
     "panel.refused.read_only": "Your user may look, but not change anything.",
     "panel.refused.no_entity": "Its entity is disabled or gone in Home Assistant.",
     "panel.valve.closing": "its valve is being switched off",
@@ -411,7 +419,7 @@ EN: dict[str, str] = {
     "panel.page.mode": "Mode",
     "panel.page.alert": "Alert",
     "panel.page.tonight": "Tonight",
-    "panel.page.window": "Window {start} – {end}",
+    "panel.page.window": "Watering window: {start} – {end}",
     "panel.page.cost": "About {cost}",
     "panel.page.zones": "Zones",
     "panel.page.dryness": "{deficit} of {due} mm",
@@ -419,6 +427,7 @@ EN: dict[str, str] = {
     "panel.page.paused": "paused",
     "panel.page.skipped": "skipped tonight",
     "panel.page.watering_until": "watering until {until}",
+    "panel.page.watering_dry_run": "dry run: would water until {until}",
     "panel.page.last_watering": "Last watered {when}: {minutes} min, {litres} L",
     "panel.page.last_watering_time": "Last watered {when}: {minutes} min",
     "panel.page.estimated": "(estimated)",
@@ -433,7 +442,7 @@ EN: dict[str, str] = {
     "panel.page.amount_hint": "Empty: what each zone is short",
     "panel.page.last_night": "Last night",
     "panel.page.no_night": "No night yet.",
-    "panel.page.money": "This month",
+    "panel.page.money": "Money",
     "panel.page.money_spent": "{spent} of {cap} · {days} days left",
     "panel.page.money_spent_open": "{spent} spent · {days} days left",
     "panel.page.money_left": "{left} left this month",
@@ -443,12 +452,13 @@ EN: dict[str, str] = {
     "panel.page.care": "Budget care",
     "panel.page.tank": "Tank",
     "panel.page.tank_level": "{level} of {capacity} L",
+    "panel.page.tank_unknown": "level not known yet; it holds {capacity} L",
+    "panel.page.tank_unknown_means": "Until it is known, no water from it is counted.",
     "panel.page.tank_available": "{available} L to water with, above the {reserve} L reserve",
     "panel.page.tank_filling": "filling",
     "panel.page.tank_full_at": "Last set full {when}",
     "panel.page.back": "Back",
     "panel.page.cancel": "Cancel",
-    "panel.page.confirm": "Yes",
     "panel.page.close": "Close",
     "panel.page.settings": "Settings",
     "panel.page.settings_rest": "These are in Configure too, with the editor for all of them as YAML: Settings, "
@@ -464,11 +474,11 @@ EN: dict[str, str] = {
     "panel.page.settings_row_remove": "Remove row {row}",
     "panel.page.settings_unsaved": "not saved",
     "panel.page.settings_advanced": "Advanced",
-    "panel.page.settings_hidden": "{count} advanced settings changed",
-    "panel.page.settings_hidden_one": "1 advanced setting changed",
+    "panel.page.settings_advanced_help": "Also shows the settings most gardens never need to change.",
+    "panel.page.settings_hidden": "{count} of them are changed.",
+    "panel.page.settings_hidden_one": "1 of them is changed.",
     "panel.page.settings_entities": "Entities",
     "panel.page.settings_now": "Now: {value}",
-    "panel.page.settings_help": "Help: {label}",
     "panel.page.settings_default": "Default: {value}",
     "panel.page.settings_on": "on",
     "panel.page.settings_off": "off",
@@ -514,13 +524,11 @@ EN: dict[str, str] = {
     "panel.page.debug_more": "More",
     "panel.page.debug_failed": "The debug view couldn't be read: {error}",
     "panel.page.menu": "Menu",
-    "panel.page.ask": "{label}?",
-    "panel.page.more": "Last night, money and tank",
+    "panel.page.home": "Home",
     "panel.page.waited": "Waited {minutes} min: {says}",
     "panel.page.probes": "Soil probes: {probe} mm by the probes, {model} mm by the balance",
     "panel.page.probe": "{name}: {says}",
     "panel.page.stopped": "Stopped early: {says}",
-    "panel.page.dry_run_night": "A dry run: no valve opened.",
     "panel.page.forced_night": "A forced watering.",
     "panel.limit_off.pacing": "pacing spreads the waterings instead",
     "panel.limit_off.no_brakes": "budget care is No brakes",
@@ -531,15 +539,15 @@ EN: dict[str, str] = {
     "panel.room_by.money": "the money left this month",
     "panel.room_by.absolute_max": "the absolute maximum",
     "panel.room_by.none": "nothing",
-    "panel.spread.expected": ("Expected waterings: a nightly limit, the month's money over the waterings the "
-                              "weather will ask for."),
-    "panel.spread.calendar": "Calendar nights: a nightly limit, the month's money over the nights left.",
-    "panel.spread.pacing": "Pacing: no nightly limit; the waterings wait longer when the money is short.",
+    "settings.option.budget_spread.expected": (
+        "A nightly limit: the month's money over the waterings the weather will ask for."),
+    "settings.option.budget_spread.calendar": "A nightly limit: the month's money over the nights left.",
+    "settings.option.budget_spread.pacing": "No nightly limit: the waterings wait longer when the money is short.",
     "panel.money_outside": "{litres} L watered by someone else this month: not in these figures",
     "panel.gone.0": "not sent this month",
     "panel.gone.1": "sent once this month",
     "panel.gone.2": "sent twice this month, the most there is",
-    "panel.gone.off": "off (budget.notify_gone)",
+    "panel.gone.off": "off, by its setting in Budget",
     "panel.page.weight": "weight {weight}",
     "panel.page.short_night": "Last short night, {night}: {litres} L shared by weight",
     "panel.page.short_night_min": "Last short night, {night}: {litres} L (~{minutes} min) shared by weight",
@@ -626,7 +634,7 @@ EN: dict[str, str] = {
     "panel.page.site_settings": "Site settings",
     "panel.page.probes_settings": "Probe settings",
     "panel.page.tank_settings": "Tank settings",
-    "panel.page.window_settings": "Window settings",
+    "panel.page.window_settings": "Watering window settings",
     "panel.page.waits_settings": "Waits settings",
     "panel.page.budget_settings": "Budget settings",
     "panel.page.tariff_settings": "Tariff settings",
@@ -686,6 +694,121 @@ EN: dict[str, str] = {
     "nothing": "",
     "notify.weekly": "Sprink-O-Matic: warnings not dismissed: {count}. They are in the panel: {url}",
     "panel.limit_plan_max": "The plan is held at the absolute maximum per night ({max_l} L): check the settings.",
+    # what each question asks: its title (docs/UX.md, 5)
+    "panel.ask.mode": "Change to {mode}?",
+    "panel.ask.budget_care": "Change budget care to {care}?",
+    "panel.ask.cut": "End tonight's watering now?",
+    "panel.ask.cut_dry_run": "End tonight's dry run now?",
+    "panel.ask.tank_full": "Set the tank to full?",
+    "panel.ask.cancel_force": "Take back the forced watering set for tonight?",
+    # what each mode does, and each care: true for the way the money is spread
+    "panel.mode.off": "No night runs. The dryness, the money and the tank are still kept up to date.",
+    "panel.mode.dry_run": "Nights run on paper, in real time: no valve opens and nothing is spent.",
+    "panel.mode.live": "Nights water: Sprink-O-Matic opens and closes the valves by itself.",
+    "panel.care.strict.expected": (
+        "Expects dry weather, whatever the forecast says: the lowest nightly limit, and the most money kept for "
+        "later."),
+    "panel.care.strict.pacing": (
+        "Expects dry weather, whatever the forecast says: with money short, waterings wait longest."),
+    "panel.care.normal.expected": (
+        "Goes by the forecast: rain on its way leaves more money, and water, for each night."),
+    "panel.care.normal.pacing": "Goes by the forecast: with rain on its way, waterings wait less for the money.",
+    "panel.care.relaxed.expected": (
+        "Counts on the month's usual rain too: the highest nightly limit, and less money kept for later."),
+    "panel.care.relaxed.pacing": "Counts on the month's usual rain too: waterings wait the least for the money.",
+    "panel.care.relaxed.no_rain": (
+        "The same as Normal here: it would count on the month's usual rain, and Normal rain isn't set in Budget."),
+    "panel.care.calendar": (
+        "Strict, Normal and Relaxed do the same here: the money is spread over the nights left, whatever the "
+        "weather."),
+    "panel.care.no_brakes": (
+        "Nothing is held back to make the money last: zones get what they need until the month's or the year's "
+        "money is gone."),
+    "panel.care.yolo": (
+        "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest "
+        "nights, a pause or a skip, and the absolute maximum per night."),
+    # the options of a setting that need a line of their own, by its key
+    "settings.option.supply_type.unlimited": (
+        "Mains, or any supply that never runs out: nothing is counted, and no night waits for water."),
+    "settings.option.supply_type.tank": (
+        "A tank of the size below. A sensor or the fixed fill rate says how much is in it, and the night waits "
+        "when it is low."),
+    "settings.option.supply_meter.mains": "It sees the tank's refills, not each zone's runs.",
+    "settings.option.supply_meter.pump": "It measures each run.",
+    # what each page of the settings is for (core/fields.py, PAGES), and what few people need of it
+    "settings.about.site": (
+        "Where the garden is: how much water it loses each day is worked out from this. Empty, it is Home "
+        "Assistant's own location."),
+    "settings.about.tariff": (
+        "How your water bill is worked out, so that each watering has its price. Copy it from the bill."),
+    "settings.about.zones": (
+        "The parts of the garden, each with its own valve: how big it is, when it is dry enough to water, and "
+        "how much it gets."),
+    "settings.about.budget": (
+        "The most to spend on watering in a month and in a year, and how that money is made to last."),
+    "settings.about.tank": (
+        "Where the water comes from. If it is a tank: its size, how it fills, and what the house takes from it."),
+    "settings.about.waits": (
+        "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil "
+        "to soak."),
+    "settings.about.window": (
+        "The hours when it may water, from a start to an end. Each is a clock time, or minutes before or after "
+        "sunrise or sunset."),
+    "settings.about.probes": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "settings.about.inputs": (
+        "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of "
+        "these is ever switched."),
+    "settings.more.budget": (
+        "Two limits work together: the month's ceiling, summer or winter, and the 12 months' one. The first one "
+        "reached holds the watering. How strictly the money is held back is chosen under Money, in Budget care."),
+    "settings.more.tank": (
+        "What is in the tank is counted by the first of these that works: a level sensor, a fill flow sensor, "
+        "the fixed fill rate. The sensors are chosen in Weather and controller. When the one in use fails you "
+        "are told, and the next one counts."),
+    "settings.more.window": (
+        "A night is named by the date its start falls on, and ends at the first end after that start. The limits "
+        "by the clock keep a start or an end that follows the sun from moving too far over the year."),
+    "settings.more.waits": (
+        "A zone may set its own wind and gust limits and its own rest nights, on its page. A pause never loses "
+        "water: what is still owed is given after it, while the watering window is open."),
+    "settings.more.inputs": (
+        "If a rain gauge stands in a sprinkler's spray, move it or add a raining flag: measured rain alone makes "
+        "the night wait. While something about the controller is unknown, the night waits up to 15 minutes. "
+        "Everything besides the safety message is sent as events, which the messages blueprint turns into "
+        "notifications."),
+    # the pages' lines and actions (docs/UX.md, 3 and 5)
+    "panel.page.change": "Change",
+    "panel.page.dry_run_night": "A dry run: no valve opened.",
+    "panel.page.force_extra": "{extra} past the budget",
+    "panel.page.mode_hint": "What Sprink-O-Matic may do by itself.",
+    "panel.page.care_hint": "How much watering is held back so that the month's money lasts.",
+    "panel.page.zones_hint": (
+        "Each bar is how dry the zone is: full, it is due for water. Skip tonight is for one night; Pause lasts "
+        "until you resume it."),
+    "panel.page.dry": "dryness {dryness}",
+    "panel.page.cut_hint": "Cut ends tonight's watering; what is still owed waits for the next night.",
+    "panel.page.force_hint": (
+        "Waters even on a rest night, with rain or wind, or past the month's budget. You see what it gives and "
+        "what it costs before anything starts."),
+    "panel.page.force_pick": (
+        "Force gives what is short to every zone past its smallest dose. Force full does it for every zone that "
+        "is short at all, or gives an amount you choose. No zone gets more than its largest dose in a night."),
+    "panel.page.force_with": "With this",
+    "panel.page.tank_full_hint": "If you see the tank full and the figure above says otherwise, set it right here.",
+    "panel.page.dismissed_hint": (
+        "Warnings you chose not to see. Restore shows one again on Home while it still holds."),
+    "panel.page.settings_watering": "It is watering now. What you save here applies at once.",
+    "panel.page.settings_forced": "{label} is set for tonight. Saving here cancels it.",
+    "panel.page.settings_empty": "Empty: {value}",
+    "panel.page.settings_row_open": "no limit",
+    "panel.page.settings_more": "More about this page",
+    "panel.page.settings_manual": "Read the manual",
+    "panel.page.settings_zone_this": "This zone in the list",
+    "panel.page.settings_zone_hint": (
+        "The zone with the most dryness times weight waters first; the order of the list only breaks a tie. "
+        "Removing a zone takes its settings and its entities away."),
+    "panel.page.settings_ask": "Save anyway?",
+    "panel.page.settings_pending": "Changes not saved",
 }
 
 

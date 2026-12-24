@@ -89,6 +89,27 @@ uv run codespell                    # spelling
 gitleaks detect --source . --config .gitleaks.toml
 ```
 
+### The panel
+
+The panel is in `frontend/`, and follows [docs/UX.md](docs/UX.md).
+
+```bash
+cd frontend
+npm ci
+npx playwright install chromium
+npm run typecheck
+npm run build                       # the tests run the built file
+npm test                            # with copies of Home Assistant's elements, and without them
+```
+
+The copies in `test/elements.ts` say what the panel relies on. To check that against the real ones, run a **test** Home Assistant with the integration, a zone and a tank set up, and the panel built, and give a long-lived token of one of its administrators:
+
+```bash
+HA_URL=http://localhost:8123 HA_TOKEN=… npm run test:real
+```
+
+It saves nothing, but don't point it at a Home Assistant that waters a garden. CI doesn't run it: run it when `src/ha.ts` or `test/elements.ts` changes, before a release, and when a new Home Assistant comes out, against the oldest version supported and the newest.
+
 ---
 
 ## Pull request guidelines

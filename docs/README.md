@@ -7,6 +7,7 @@
 | [FEATURES.md](FEATURES.md) and [features/](features/watering.md) | Every feature with a stable id (`F-nnn`). FEATURES.md is the entry point: the index with each feature's status and link, the counts and the roadmap. The bodies are in one file per area under `features/`: the want, the rules ("when …, then …"), status, settings, where it shows, and its tests. Its legend says what each status means. | You want to know what it does, or you are about to change something. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components and boundaries, data flow, state and storage, what runs when, entities, errors and restarts, the dry-run/live seam. | You are about to change code. |
 | [DESIGN.md](DESIGN.md) | Decisions (`D-nn`) with the options weighed and rejected, open questions (`Q-nn`), code-vs-doc disagreements (`X-nn`), and a dated changelog. | You wonder why something is the way it is, or want to propose a change. |
+| [UX.md](UX.md) | The panel's UX protocol: the rules its pages follow, which of Home Assistant's elements they use, and what happens when one is missing. | You are about to change the panel. |
 | [DECISIONS.md](DECISIONS.md) | The night as yes/no trees, each box tagged with its trace check and feature id. | You want to follow one night by hand, or read a trace. |
 
 These docs describe `main`. What is on `main` but not in the latest release is marked **not in 2026.12.5 yet**, and [FEATURES.md](FEATURES.md) says which release has each feature. Install and configuration are in the [main README](../README.md).
@@ -25,6 +26,7 @@ When something changes, update the docs in the same change:
 | decide an open question | Move it from DESIGN.md "Open questions" into a D-entry; update the feature's status. |
 | drop a feature | Mark it **Dropped** with the date and the reason. Keep the id. |
 | find a doc that disagrees with the code | Add an `X-nn` row in DESIGN.md, then fix the doc. |
+| change the panel | [UX.md](UX.md): check the change against its rules, and change the rule first if it must differ. |
 | add entities, state or a module | ARCHITECTURE.md. |
 | rename or remove a setting, input, entity, action, action field, event or report part | AI-INSTRUCTIONS.md too, if it names it: `tests/ha/test_ai_instructions.py` fails until it does. |
 | change a safety rule in AI-INSTRUCTIONS.md (its rules, Goal 2, the tank row) | `tests/fixtures/ai_instructions_safety.txt` too, verbatim, after review: the test compares them exactly. |

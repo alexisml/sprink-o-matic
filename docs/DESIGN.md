@@ -609,6 +609,8 @@ Contents:
 - **Features:** F-233, F-231, F-060, F-230, F-232.
 
 ### D-57 The panel's pages: a short home, what asks first, one force page
+- **Corrected by D-70 (2026-12-24):** last night, the money and the tank are tabs, not pages opened from buttons on the first page.
+- **Corrected by D-71 (2026-12-24, the owner's):** "all others do" has a third exception. An explained choice applied by Save needs no second question: budget care doesn't ask, except for YOLO. A change of mode always asks.
 - **Decided 2026-12-19 by the owner:**
   - **What asks "are you sure?":** "skip and pause dont need confirmation, all others do". Skip tonight and Pause (and what undoes them) act at once; every other press asks first, anything added later too. A force choice's own page, with its figures, is its question; the data marks such a press, so it is never drawn elsewhere.
   - **Force irrigate:** one "Force…" button on the first page, then one page with the four choices and their figures side by side, then the chosen one's page with the press (Force full's has "this much instead").
@@ -834,9 +836,62 @@ Contents:
 - **The slider is removed,** `number.sprink_o_matic_probe_trust`, so the value is set in one way and nothing saves without asking. It wrote the same stored setting as the forms, so an install keeps its value; setup takes the old entity out of the registry. An automation or a card that used it stops working: the manual says so. *Status:* shipped 2026.12.5.
 - **Features:** F-221, F-232.
 
+### D-70 Tabs for the panel's main pages; the mode is changed in the settings
+- **Corrected by D-71 (2026-12-24, the owner's):** on a phone the tabs are at the bottom, with icons; the mode is no longer text on every page; the tank's litres are on Home again.
+- **Decided 2026-12-24 by the owner,** after using the panel with its settings: it should have tabs, and the choice of mode belongs with the settings. It corrects D-57, where the first page's buttons opened the other pages.
+- **Chosen:** tabs for the whole panel: Home, Last night, Money, Tank and Settings. The buttons to those pages go.
+- **Rejected:** only Home and Settings as tabs, the rest still opened from Home; tabs only inside the settings, for their pages.
+- **The mode is changed only in the settings.** Who may change it stays as it was: administrators (D-47), who are also the only ones to see the settings. Everyone still reads it, as text, at the top of every page. The `select` entity and the question before each change stay.
+- **Writer's defaults:**
+  - *Which pages are under a tab:* force and its choices, and the dismissed warnings, under Home, where they are opened; debug under Settings, as its list's last line, because it too is for administrators and Home is for every day. *Rejected:* a sixth tab for debug.
+  - *The mode's place:* a card of its own above the list of settings, with nothing to save and not behind Advanced. *Rejected:* a page of its own (one more tap, for three choices); a field on a settings page (it acts at once, and a field waits for Save).
+  - *Home's figures go with its buttons* (the month's money and the tank's litres): each is a tap away on its tab. *Rejected:* keeping them as a line on Home, which D-57 wants short.
+  - *Back from any tab is Home, and from Home out of the panel,* as before the tabs, however many were looked at. *Rejected:* a step for each tab, as in Home Assistant's dashboards: after five tabs, five Backs to leave.
+  - *The tabs are on a row under the title,* which scrolls sideways when they don't fit. *Rejected:* the tabs in the title's place, which leaves no room on a phone for the arrow and the mode; icons alone; a menu for the tabs that don't fit. They are Home Assistant's own element (D-71); a first version drew its own, on the belief that a custom panel can't count on Home Assistant's. Measured, it can.
+- **Status:** Merged, not in 2026.12.5 yet.
+- **Features:** F-232.
+
+### D-71 A UX protocol for the panel, on Home Assistant's own elements; choices that explain themselves
+- **Decided 2026-12-24 by the owner,** after using the panel:
+  - **A protocol:** "elaborate a Ux protocol and base all design on it". It is [UX.md](UX.md).
+  - **Home Assistant's look and parts:** "remember to keep a HA compatible look, reusing HA components and whatnot".
+  - **No "?" beside the fields:** "thats old school, use a more modern approach and make it a UX design choice for the entire thing". The help is under each field, in view.
+  - **Budget care explained, with Save:** it "gives option with no explanation, they need an explanation (and a save button)", as "a change that opens a spoiler". The mode has the same control.
+  - **Every settings page says what it is for:** "a subtitle with one line or at most a few lines; if more is needed, add a full info at the bottom with a spoiler".
+  - **Force has a place, and keeps its context:** the button was "like an alone button", and "when you go into the view you lose details that you see in the main dashboard and should still be there".
+  - **Two names:** `tank.house_on_tank` is "The house also draws from the tank"; in Spanish the window is "ventana horaria".
+- **Then the owner answered what the protocol left open:**
+
+  | Question | Chosen | Rejected |
+  |---|---|---|
+  | The tabs on a phone | "bottom bar with icons, like HA settings" (on a wide screen, in the top bar, as there) | A row at the top that slides |
+  | Budget care | Save is enough; YOLO still asks, and so does any change of mode. It corrects D-57 | Always asking |
+  | Rarely used settings | "I like the advanced switch": one switch, with a line saying what it shows | A closed part at the end of each page |
+  | Home | "home doesn't get mode": no mode to change or read, and the tank beside what limits tonight | The month's money too; neither |
+  | Money in Spanish | "dinero" | "plata" |
+
+- **Rejected:**
+  - *Copies of Home Assistant's look, drawn by the panel,* as until then: it drifts from the real one with each release, and does less (keyboard, screen readers, themes).
+  - *A component library of our own in the panel's file:* safe from Home Assistant's changes, but it looks like something else, and is bigger. Home Assistant's contributor docs advise it.
+  - *Home Assistant's elements with nothing behind them:* one renamed in a release would leave a page nobody can use.
+- **So:** its elements, a plain stand-in for each, every browser test with and without them, and a run against real versions (UX.md, 1).
+- **Writer's defaults:**
+  - *Numbers are typed as text* in its `ha-input` and read by the panel. *Rejected:* its number selector, where "1,5" can become 15.
+  - *Settings with options that need explaining* (the water supply, the supply meter's place, how the money lasts) use the same explained choice; soil and sprinkler types, whose names say it, stay lists.
+  - *Without the mode on Home, the sentences carry it.* Off and a pass of a dry run said so already. A dry run's plan, and its night between passes, did not, and now do. With no plan yet (after a night, or on a new install) the sentence is there too, and adds how the last night stopped, and whether that one was a dry run. Live says nothing of itself. *Rejected:* a small mark by the title, which is the mode on Home again; a sentence only beside a plan, which left the hour after each night without the mode.
+  - *The tabs' own press is stopped* and the panel's is used: Home Assistant's frame replaces the page, so Back from a tab would leave the panel.
+  - *Home Assistant's elements frame the page too* (`hass-tabs-subpage`), with the same stand-in rule: without it, a plain bar at the top with the tabs under it.
+  - *The help's limits and default come from the field's own data,* so they can't differ from what is checked. The sentences lost "Optional", "Required" and "empty: the default".
+  - *On a phone narrower than 360 px the tab names are a point smaller,* so five of them fit in Home Assistant's bar, which is made for four. *Rejected:* a shorter name for Last night, which is also its page's title.
+  - *Our settings are "Ajustes" in Spanish,* the tab, its pages and every sentence (the word for the tab is the owner's). "Configuración" is only Home Assistant's menu, and "Configurar" its flow. *Rejected:* "Configuración", Home Assistant's own word, which its bottom bar cuts off with five tabs.
+  - *Tonight is one card,* the same on Home and the force pages, with each zone's dryness added where the page has no place for it.
+  - *The page's lines aren't in Configure:* its forms keep their own descriptions.
+- **Status:** Merged, not in 2026.12.5 yet.
+- **Features:** F-232, F-064 (its rules corrected, X-15).
+
 ## Open questions
 
-None are open: D-60 settled the last ones. A new question takes the next id, Q-124, and is for the owner unless marked.
+None are open: D-71 settled the last ones. A new question takes the next id, Q-129, and is for the owner unless marked.
 
 ## Code vs docs disagreements
 
@@ -855,6 +910,7 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | X-11 | `README.md` | — | **Resolved** at the move: the README holds no house-specific values or names. |
 | X-12 | `planner._if_watered` vs the night | "if it watered" gives the night's passes | It sizes the passes from the litres and the controller's limit but not from the window's end, so a long night can show more passes than the window lets run. |
 | X-13 | FEATURES.md F-099 | "Bad settings are refused with the reason" | Only what `Settings.from_dict` checks is refused. `budget.reading_day` outside 1–28 passes and then fails at start or in the money sensors; `window.start` after the end passes and never waters; zone keys aren't checked; a tariff whose last block isn't `inf` passes and fails once a month's total exceeds it. F-099 now says so. |
+| X-15 | F-064 | The care levels keep their meaning "under all three options" of `budget.spread` | Strict, Normal and Relaxed give the same limit under `calendar`: it divides the money by the nights left, and estimates no need. Relaxed is also the same as Normal without `budget.rain_normal`. The code is right: **resolved** 2026-12-24 in F-064 and the manual, and the panel says it by each option (D-71). |
 | X-14 | `core/model.py` `TankSettings.capacity_l`, and the manual's setup page | `capacity_l` is required | Settings without it don't load, but `capacity_l: null` loads. The tank's arithmetic then fails (`TypeError`) once the tank has been counted full: after the Tank full button or, with `fill_lpm` set, from install. Found 2026-12-17 by a probe of `core/tank.py`; F-227 fixes it (decided, D-60): a tank's size is required and above 0, and an unlimited supply is the default. |
 
 ## Changelog of design decisions
@@ -967,3 +1023,5 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-23 | Why a value is refused, in Home Assistant's language in Configure too, not released (F-226): one sentence per reason for the forms, the YAML, the panel and the simulator. The forms name the setting and the zone as they show them; the YAML and the simulator, by path. Pasted settings are read once, by the table, so a required setting left out and an empty value (`null` too, taken and stored before) are refused by path, never in Python's words. |
 | 2026-12-23 | A night that fails is never silent, built, not released (F-236): an error as a night starts or goes on, or a stored setting nothing can use, raises the Alert, a repair and a line on the panel that say watering did not run and why, once per cause, and is logged once. Before, an empty budget stopped every night with only the log to tell, about 400 lines of it a night. A weekly reminder that failed stopped the watering too: now it stands alone. The watch on our valves and the count of their water don't: with either failing, our valves close at once. One failed step is let pass, the second in a row ends the night. A setup stopped by a stored setting names it. |
 | 2026-12-24 | Release 2026.12.5: everything merged since 2026.12.4 (#60–#84), which the rows above call not released: the panel's settings, with Configure asking the same (F-232, D-68, D-69), budget versus need and the month's summary (F-228, F-234), outside waterings as watering done (F-213, D-66), the tank's fallback (F-071, F-072, F-227), free water and lost prices (F-061), wind limits per zone (F-035), soil and sprinkler types (F-235), refusals in Home Assistant's language (F-226), a night that fails told (F-236), and Home Assistant 2026.11.0 as the oldest (D-67). |
+| 2026-12-24 | D-70, the owner's, built, not released: the panel's main pages are tabs (Home, Last night, Money, Tank, Settings) instead of buttons on the first page, and the mode is changed in the settings, above their list; every page shows it as text. Debug moves under Settings. Every address stays, and Back from any tab still goes to the first page (F-232). |
+| 2026-12-24 | D-71, the owner's, built, not released: the panel follows a written protocol, [UX.md](UX.md), and is drawn with Home Assistant's own elements, each with a plain stand-in. Help is under each field instead of behind a "?"; every settings page has its line; the mode and budget care explain each option and wait for Save; force irrigate has its own section on Home and keeps tonight's plan in view (F-232). The tabs are at the bottom on a phone, with icons; Home has the tank and no mode, and tonight's sentence names Dry run and Off in every state; budget care needs no question after Save, but for YOLO. F-064's rule on care under `calendar` corrected (X-15). |

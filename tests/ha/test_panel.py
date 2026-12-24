@@ -19,8 +19,8 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_capture_events
 
-from custom_components.sprink_o_matic import panel
-from custom_components.sprink_o_matic.core import view
+from custom_components.sprink_o_matic import panel, words
+from custom_components.sprink_o_matic.core import messages, view
 
 from .harness import World
 
@@ -159,7 +159,8 @@ async def test_the_everyday_view_for_every_user(hass: HomeAssistant, world: Worl
     admin, user = await _users(hass)
     v = await _view(hass, user)
     assert v["version"] == view.PANEL_VERSION and [z["key"] for z in v["zones"]] == ["lawn", "verge"]
-    assert v["mode"] == {"value": "dry_run", "label": "Dry run", "choices": None} and v["admin"] is False
+    assert v["mode"] == {"value": "dry_run", "label": "Dry run", "choices": None,
+                         "says": messages.EN["panel.mode.dry_run"]} and v["admin"] is False
     assert v["entry_id"] == world.entry.entry_id and v["tonight"]["window"]["start"] is not None
     v = await _view(hass, admin)
     assert v["admin"] is True and [c["action"]["label"] for c in v["mode"]["choices"]] == ["Off", "Dry run", "Live"]
@@ -172,6 +173,29 @@ async def test_the_live_view_has_the_recorded_scenes_shape(hass: HomeAssistant, 
     admin, _ = await _users(hass)
     recorded = {k for scene in (FIXTURES / "en").glob("*.json") for k in _keys(json.loads(scene.read_text()))}
     assert _keys(await _view(hass, admin)) <= recorded
+
+
+@pytest.mark.parametrize(("language", "names"), [("en", {"dry_run": "Dry run", "off": "Off"}),
+                                                  ("es", {"dry_run": "Simulacro", "off": "Apagado"})])
+async def test_home_names_the_mode_at_every_minute_of_a_night(hass: HomeAssistant, world: World, options, language,
+                                                             names):
+    """From before the night to its next plan, with a Cut in it and the change to Off: no minute without it (D-71)."""
+    await world.install(options, language=language)
+    user = (await _users(hass))[1].conn.user                       # who has nowhere else to read it
+    table = await words.async_table(hass, language)
+    seen = set()
+    for minute in range(9 * 60):
+        if minute == 60 * 5:
+            await hass.services.async_call("select", "select_option", {
+                "entity_id": "select.sprink_o_matic_mode", "option": "off"}, blocking=True)
+        tonight = panel.everyday(hass, world.rt, table, user)["tonight"]
+        mode = world.rt.state.mode.value
+        assert (tonight["doing"] or "").startswith(names[mode]), (dt_util.now(world.tz), mode, tonight)
+        seen.add((mode, tonight["plan"], tonight["under_way"]))
+        if tonight["under_way"] and minute % 30 == 29 and mode == "dry_run":
+            await hass.services.async_call("button", "press", {"entity_id": "button.sprink_o_matic_cut"}, blocking=True)
+        await world.minutes(1)
+    assert {("dry_run", True, False), ("dry_run", False, True), ("dry_run", False, False), ("off", True, False)} <= seen
 
 
 async def test_every_press_is_one_home_assistant_takes(hass: HomeAssistant, world: World, options):

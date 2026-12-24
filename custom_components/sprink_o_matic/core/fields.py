@@ -6,8 +6,8 @@ override it (the D-50 rule: about that zone's plants or emitters, yes; about som
 Defaults are not repeated here: `default()` reads them from the model, so they live in one place.
 
 The form's label and help text are translations of the row's `key` (the path with `.` as `_`, a zone's
-by its own name), and every help text says whether the setting is required or optional and what
-happens without it (a test checks it).
+by its own name). A help says what the setting does, and what an empty one means where that isn't its
+default; that it is required, and its default, are the form's own to show (docs/UX.md, 3).
 
 Pure: Home Assistant's own location comes in as a `Site`, and nothing here reads the clock.
 """
@@ -24,6 +24,28 @@ from .messages import Join, Message, Name, render
 from .model import Settings, Site
 
 GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probes")
+
+
+@dataclass(frozen=True)
+class Page:
+    """A page of the settings in the panel (docs/UX.md, 3). Its line is the message `settings.about.<page>`."""
+
+    manual: str                      # its part of the manual's setup.md
+    more: bool = False               # it needs a longer text too, closed at its end: `settings.more.<page>`
+
+
+INPUTS = "inputs"                    # the page of the inputs that serve no group in particular
+PAGES: dict[str, Page] = {
+    "site": Page("site-where-the-garden-is"),
+    "tariff": Page("tariff-how-your-water-is-billed"),
+    "zones": Page("zones-the-parts-of-the-garden"),
+    "budget": Page("budget-the-money-and-the-climate", more=True),
+    "tank": Page("tank-the-tank-the-water-comes-from", more=True),
+    "waits": Page("waits-when-the-night-waits", more=True),
+    "window": Page("window-when-the-night-may-water", more=True),
+    "probes": Page("probes-soil-probes"),
+    INPUTS: Page("step-2-inputs", more=True),
+}
 
 # kinds: number, integer, boolean, text, key (a zone key), time, months (a set of 1..12),
 # monthly (12 numbers), rows (pairs of (upper, value), the last upper may be inf),

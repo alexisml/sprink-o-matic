@@ -99,12 +99,13 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Under `expected` or `calendar`, this rule does nothing; the nightly limit (F-200) does the spreading.
   - **Why they never stack:** an offline replay found that the raised due mark and the nightly limit together brake twice: in a hot month they left part of the month's money unspent and the turf drier than either one alone.
   - **Not `calendar`:** pacing decides *how often* a zone waters (it waits longer between proper waterings); `calendar` decides *how much* a night gives (thin waterings every night). They behave differently, so pacing is its own option.
-  - **Care levels** keep their meaning for the assumptions (Strict: +20% evaporation and no forecast; Normal: the forecast; Relaxed: also normal rain), under all three options. No brakes and YOLO stay care levels and override the option (D-58): No brakes has no nightly limit and no pacing, and keeps the month's and the year's money; YOLO also drops the money.
+  - **Care levels** keep their meaning for the assumptions (Strict: +20% evaporation and no forecast; Normal: the forecast; Relaxed: also normal rain) under `expected` and `pacing`, which estimate what the month still needs. Under `calendar` nothing is estimated, so Strict, Normal and Relaxed give the same nightly limit. Without `budget.rain_normal`, Relaxed is the same as Normal. No brakes and YOLO stay care levels and override the option (D-58): No brakes has no nightly limit and no pacing, and keeps the month's and the year's money; YOLO also drops the money.
 - **Settings:** `budget.spread` expected; `budget.floor_mm` 18, `budget.rain_normal` none; care via `select.sprink_o_matic_budget_care` (Normal)
 - **Shows in:** trace `pace`, `spacing`; message `why.spaced_out`
 - **Tests:**
   - `core/test_budget.py` pace tests (8)
   - `core/test_planner.py::test_backing_off_spaces_waterings`
+  - `core/test_view.py::test_each_budget_care_says_what_it_does_with_these_settings`
 
 ### F-065 YOLO
 - **Want:** I want to be able to switch every money limit off.

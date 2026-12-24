@@ -1,7 +1,9 @@
 import {readFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
-import {expect, type Page} from "@playwright/test";
+import {expect, test, type Page} from "@playwright/test";
+
+import {RELIED, define} from "./elements";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BUILT = join(ROOT, "custom_components", "sprink_o_matic", "panel", "panel.js");
@@ -37,11 +39,12 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
  * into the history state as `from` and fires `location-changed`; the panel gets `route`, and is taken off when
  * the address is another panel's. `path` is what follows the panel's address; with `after`, the person was on
  * that page of Home Assistant before; `reload` loads the page the browser is on again. The settings' commands
- * give the recorded answers, or those in `answers` by command, one a call, the last one again (after `wait` ms); `picker` puts a
- * stand-in where Home Assistant's own entity picker is. */
+ * give the recorded answers, or those in `answers` by command, one a call, the last one again (after `wait` ms).
+ * Home Assistant's own elements are there (as copies, ./elements.ts) in the project `elements`, and not in `plain`,
+ * where the panel's stand-ins take their place: every test runs on both. */
 export async function open(page: Page, lang: string, view: any,
                            opts: {narrow?: boolean; figures?: any; path?: string; after?: string; reload?: boolean;
-                                  answers?: Record<string, any[]>; picker?: boolean} = {}) {
+                                  answers?: Record<string, any[]>} = {}) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -53,7 +56,7 @@ export async function open(page: Page, lang: string, view: any,
   const path = `${PANEL}${opts.path ?? ""}`;
   if (opts.reload) await page.reload();
   else await page.goto(`${ORIGIN}${opts.after ?? path}`);
-  if (opts.picker) await page.evaluate(() => customElements.define("ha-selector", class extends HTMLElement {}));
+  if (hasElements()) await page.evaluate(define, RELIED);
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
   const has = (LANGUAGES as readonly string[]).includes(lang) ? lang : "en";       // as the integration answers
   await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers}) => {
@@ -61,6 +64,8 @@ export async function open(page: Page, lang: string, view: any,
     w.calls = [];
     w.ledgerTotal = ledger.total;
     w.asked = [];
+    w.toasts = [];
+    document.addEventListener("hass-notification", (e: any) => { w.toasts.push(e.detail.message); });
     w.push = (v: any) => w.listener?.(v);
     const listeners: Record<string, Array<() => void>> = {};
     w.fire = (event: string) => (listeners[event] ?? []).forEach((f) => f());
@@ -149,7 +154,8 @@ export async function open(page: Page, lang: string, view: any,
       settings: fixture(`settings.${has}`), answers: opts.answers ?? {}});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
-          asked: () => page.evaluate(() => (window as any).asked)};
+          asked: () => page.evaluate(() => (window as any).asked),
+          toasts: () => page.evaluate(() => (window as any).toasts)};
 }
 
 /** The panel's text, as a person reads it. */
@@ -160,3 +166,33 @@ export async function text(page: Page): Promise<string> {
     return all(el.shadowRoot as ShadowRoot);
   });
 }
+
+/** Whether this run has copies of Home Assistant's elements, or the panel's stand-ins. */
+export const hasElements = () => test.info().project.name === "elements";
+
+/** A tab of the panel, by its name: `home`, `last_night`, `money`, `tank` or `settings`. */
+export const tab = (page: Page, name: string, lang = "en") => tabs(page).filter(
+  {hasText: new RegExp(`^\\s*${words(lang)[`page.${name}`]}`)});
+export const tabs = (page: Page) => page.locator("#tabbar a, header nav a");
+
+/** The pages a list leads to, by their titles: a press on one goes there. */
+export const links = (page: Page, inside = "main") => page.locator(`${inside} nav .title`);
+export const link = (page: Page, title: string, inside = "main") => links(page, inside).getByText(title, {exact: true});
+
+/** A message of the page's own: `error`, `warning` or `info`. */
+export const alerts = (page: Page, level = "", inside = "main") =>
+  page.locator(`${inside} [data-level${level ? `="${level}"` : ""}]`);
+
+/** The question open, as a screen reader has it; and what it says, with its buttons. */
+export const dialog = (page: Page) => page.getByRole("dialog");
+export const asks = (page: Page) => page.locator("sprink-o-matic-panel .dialog");
+
+/** A choice that says what its options do (./src/panel.ts): opened, one marked, and Save, whose question then comes. */
+export async function choose(page: Page, name: "mode" | "care", option: string, lang = "en") {
+  const card = page.locator(`.choice.${name}`);
+  await opener(page, name, lang).click();
+  await card.getByRole("radio", {name: new RegExp(`^${option}`)}).click();
+  await card.getByRole("button", {name: words(lang)["page.settings_save"], exact: true}).click();
+}
+export const opener = (page: Page, name: "mode" | "care", lang = "en") => page.locator(`.choice.${name}`)
+  .locator("summary").or(page.locator(`.choice.${name}`).getByRole("button", {name: words(lang)["page.change"]}));
