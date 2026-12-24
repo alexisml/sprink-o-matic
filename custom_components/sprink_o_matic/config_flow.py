@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
-from .core import coverage, input_table
+from .core import coverage, input_table, soil
 from .core import fields as F
 from .core.messages import Message, Name, render
 from .core.model import upgrade
@@ -168,7 +168,9 @@ class _Steps:
             step_id=step, data_schema=form_schema(specs, draft.settings, zone, user_input), errors=errors,
             description_placeholders={"error": error, "zone": self._zone_name(zone), **self._site_text(),
                                       "window_year": self._text(window_says(self.hass, draft.settings))
-                                      if group == "window" else ""})
+                                      if group == "window" else "",
+                                      "soil": self._text(soil.says(draft.settings), "\n\n")
+                                      if group == "waits" else ""})
 
     @staticmethod
     def _refused(problems: list[F.Problem], keys: Container[str]) -> tuple[dict[str, str], str]:

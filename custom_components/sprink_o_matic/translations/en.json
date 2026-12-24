@@ -90,12 +90,14 @@
         "data": {
           "site_latitude": "Latitude",
           "site_longitude": "Longitude",
-          "site_elevation_m": "Elevation"
+          "site_elevation_m": "Elevation",
+          "site_soil": "Soil"
         },
         "data_description": {
           "site_latitude": "Optional; empty: Home Assistant's own location. Degrees, south negative. For the evaporation.",
           "site_longitude": "Optional; empty: Home Assistant's own location. Degrees, west negative. For the evaporation.",
-          "site_elevation_m": "Optional; empty: Home Assistant's elevation. Metres above sea level, for the air pressure when there is no pressure sensor."
+          "site_elevation_m": "Optional; empty: Home Assistant's elevation. Metres above sea level, for the air pressure when there is no pressure sensor.",
+          "site_soil": "Optional; empty: not known. The garden's soil, for suggestions only: with it, Waits says how long a zone can typically water before a pause. A zone may set its own."
         }
       },
       "tariff": {
@@ -202,7 +204,7 @@
       },
       "waits": {
         "title": "Waits",
-        "description": "When the night waits, and how long passes and pauses are. {error}",
+        "description": "When the night waits, and how long passes and pauses are. {error}\n\n{soil}",
         "data": {
           "waits_wind_mean_kmh": "Wind limit",
           "waits_gust_kmh": "Gust limit",
@@ -277,6 +279,8 @@
           "watch_extreme": "Decides extreme",
           "wind_mean_kmh": "Wind limit",
           "gust_kmh": "Gust limit",
+          "sprinkler": "Sprinkler type",
+          "soil": "Soil",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
           "weight": "Weight",
@@ -300,6 +304,8 @@
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "wind_mean_kmh": "Optional; empty: the general wind limit (Waits). Mean wind above which this zone waits, for one more exposed than the rest, or with fine spray. Another zone that may run goes first.",
           "gust_kmh": "Optional; empty: the general gust limit (Waits). A gust above which this zone waits.",
+          "sprinkler": "Optional; empty: not known. Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only.",
+          "soil": "Optional; empty: the general soil (Site). This zone's own, for the suggestions in Waits only.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
           "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
           "weight": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
@@ -464,12 +470,14 @@
         "data": {
           "site_latitude": "Latitude",
           "site_longitude": "Longitude",
-          "site_elevation_m": "Elevation"
+          "site_elevation_m": "Elevation",
+          "site_soil": "Soil"
         },
         "data_description": {
           "site_latitude": "Optional; empty: Home Assistant's own location. Degrees, south negative. For the evaporation.",
           "site_longitude": "Optional; empty: Home Assistant's own location. Degrees, west negative. For the evaporation.",
-          "site_elevation_m": "Optional; empty: Home Assistant's elevation. Metres above sea level, for the air pressure when there is no pressure sensor."
+          "site_elevation_m": "Optional; empty: Home Assistant's elevation. Metres above sea level, for the air pressure when there is no pressure sensor.",
+          "site_soil": "Optional; empty: not known. The garden's soil, for suggestions only: with it, Waits says how long a zone can typically water before a pause. A zone may set its own."
         }
       },
       "tariff": {
@@ -576,7 +584,7 @@
       },
       "waits": {
         "title": "Waits",
-        "description": "When the night waits, and how long passes and pauses are. {error}",
+        "description": "When the night waits, and how long passes and pauses are. {error}\n\n{soil}",
         "data": {
           "waits_wind_mean_kmh": "Wind limit",
           "waits_gust_kmh": "Gust limit",
@@ -651,6 +659,8 @@
           "watch_extreme": "Decides extreme",
           "wind_mean_kmh": "Wind limit",
           "gust_kmh": "Gust limit",
+          "sprinkler": "Sprinkler type",
+          "soil": "Soil",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
           "weight": "Weight",
@@ -674,6 +684,8 @@
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
           "wind_mean_kmh": "Optional; empty: the general wind limit (Waits). Mean wind above which this zone waits, for one more exposed than the rest, or with fine spray. Another zone that may run goes first.",
           "gust_kmh": "Optional; empty: the general gust limit (Waits). A gust above which this zone waits.",
+          "sprinkler": "Optional; empty: not known. Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only.",
+          "soil": "Optional; empty: the general soil (Site). This zone's own, for the suggestions in Waits only.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
           "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
           "weight": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
@@ -1103,6 +1115,33 @@
         "none": "Default (unlimited)",
         "unlimited": "Unlimited",
         "tank": "Tank"
+      }
+    },
+    "site_soil": {
+      "options": {
+        "none": "Not set",
+        "clay": "Clay",
+        "clay_loam": "Clay loam",
+        "loam": "Loam",
+        "sandy_loam": "Sandy loam",
+        "sand": "Sand"
+      }
+    },
+    "soil": {
+      "options": {
+        "none": "The general soil",
+        "clay": "Clay",
+        "clay_loam": "Clay loam",
+        "loam": "Loam",
+        "sandy_loam": "Sandy loam",
+        "sand": "Sand"
+      }
+    },
+    "sprinkler": {
+      "options": {
+        "none": "Not set",
+        "spray": "Spray heads",
+        "rotor": "Rotors"
       }
     },
     "notices_weekly_day": {

@@ -29,7 +29,7 @@ from homeassistant.core import HomeAssistant
 
 from . import words
 from .const import DOMAIN
-from .core import coverage, input_table, view
+from .core import coverage, input_table, soil, view
 from .core import fields as F
 from .core.messages import Message, Name
 from .core.model import Settings
@@ -94,6 +94,8 @@ def _says(draft: Draft, page: str) -> list[Message]:
     if page == "site":
         used = F.resolve(draft.settings, home_site(draft.hass))["site"]
         return [Message("settings.site", {k: f"{used[k]:g}" for k in ("latitude", "longitude", "elevation_m")})]
+    if page == "waits":
+        return soil.says(draft.settings)
     return window_says(draft.hass, draft.settings) if page == "window" else []
 
 

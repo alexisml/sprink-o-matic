@@ -279,11 +279,15 @@ class Draft:
         return Change(group, data, problems, zone, numbered)
 
     def site_far(self, change: Change) -> Message | None:
-        """How far the site just set is from Home Assistant's, when that is worth a warning (F-222)."""
-        if change.group != "site" or change.settings.get("site") == self.settings.get("site"):
+        """How far the site just set is from Home Assistant's, when that is worth a warning (F-222): not when it was
+        as far already."""
+        if change.group != "site":
             return None
-        far = F.site_far(change.settings, home_site(self.hass))
-        return Message("settings.ask.site_far", {"km": f"{far:.0f}"}) if far else None
+        home = home_site(self.hass)
+        far = F.site_far(change.settings, home)
+        if not far or far == F.site_far(self.settings, home):
+            return None
+        return Message("settings.ask.site_far", {"km": f"{far:.0f}"})
 
     def coverage_short(self, change: Change) -> coverage.Coverage | None:
         """The coverage (F-227) a change of the tank or the window leaves short: not as it was already."""

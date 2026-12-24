@@ -46,6 +46,20 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes; Lawn is the drier, so it goe
 - **Gap:** at least your controller's own delay between zones, or its pump or master-valve delay, if it has one. Otherwise the controller may hold back or refuse the next zone.
 - **Soak pause:** it comes after a block, not after every run ([setup](setup.md#waits-when-the-night-waits)).
 
+## Suggested longest runs, by soil
+
+**On the Waits page: not in 2026.12.4 yet.** Water given faster than the soil takes it in runs off. These are typical longest runs before a pause, on flat ground, for spray heads that give about 38 mm of water an hour and rotors that give about 25. Make them shorter on slopes. A university leaflet gives shorter runs on clay (5 minutes for spray heads, 7 for rotors), so a clay garden may want those. Pause 30 to 60 minutes between runs, at least 60 on clay.
+
+| Soil | Spray heads | Rotors |
+|---|---|---|
+| Clay | 6–8 min | about 13 min |
+| Clay loam | about 12 min | about 19 min |
+| Loam | about 15 min | about 27 min |
+| Sandy loam | about 18 min | about 33 min |
+| Sand | about 26 min | about 60 min |
+
+Set the garden's soil (Site), and a zone's own soil and sprinkler type if you like, and the Waits page shows each zone's figures. A zone's own rate is its flow in L/min × 60 ÷ its area in m²: 10 L/min on 40 m² is 15 mm an hour. Well below the rate above, a run can be much longer; above it, make it shorter. They are only suggestions: you set the block maximum and the soak yourself. The sources are in [F-235](../features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only).
+
 <a id="built-as-proposed-still-open"></a>
 
 ## The details

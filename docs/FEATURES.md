@@ -135,7 +135,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): merged, not in 2026.12.4 yet |
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
 | [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Merged (D-60), not in 2026.12.4 yet |
-| [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Decided (D-60), not built |
+| [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Merged (D-60), not in 2026.12.4 yet |
 
 **Counts,** each feature once, by the first word of its status:
 
@@ -144,9 +144,9 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | Shipped | 85 |  |
 | Shipped in part | 1 | F-232 |
 | Shipped (tests) | 1 | F-104 |
-| Merged | 3 | F-213, F-228, F-234 |
+| Merged | 4 | F-213, F-228, F-234, F-235 |
 | Built, not wired | 0 |  |
-| Decided | 1 | F-235 |
+| Decided | 0 |  |
 | Proposed | 0 |  |
 | Parked | 3 | F-208, F-218, F-229 |
 | Dropped | 3 | F-216, F-219, F-231 |
@@ -173,7 +173,7 @@ The order the owner's decisions were taken up in, and what is left. The order of
 | 12 | Soil moisture probes, with one trust setting | F-221 | Shipped 2026.12.1; Q-37 and Q-90 (D-60) 2026.12.4 | Independent of the rest. |
 | 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 and F-234 merged, not in 2026.12.4 yet | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |
 | 14 | Wind limits per zone | F-035 | Merged (D-50), not in 2026.12.4 yet | Small; the rows above don't need it. |
-| 15 | Soil type and sprinkler type, for suggestions | F-235 | Decided (D-60), not built | Help texts only. |
+| 15 | Soil type and sprinkler type, for suggestions | F-235 | Merged (D-60), not in 2026.12.4 yet | Suggestions only. |
 
 Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies), F-229 (rain detected per zone).
 

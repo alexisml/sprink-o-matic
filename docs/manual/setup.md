@@ -89,6 +89,7 @@ The sections below explain every setting. *Required* means it has no default and
 | `latitude` | Your garden's latitude. South is negative. | degrees | Home Assistant's |
 | `longitude` | Your garden's longitude. West is negative. | degrees | Home Assistant's |
 | `elevation_m` | Height above sea level. Used for the air pressure when you have no pressure sensor. | m | Home Assistant's |
+| `soil` | **Not in 2026.12.4 yet.** The garden's soil: `clay`, `clay_loam`, `loam`, `sandy_loam` or `sand`. Only for the [suggested longest runs](blocks.md#suggested-longest-runs-by-soil); it changes nothing the integration does. | | empty |
 
 The site is used to compute how much sunlight reaches the ground each hour ([F-002](../features/watering.md#f-002-soil-water-balance-the-deficit)). **Sunrise for the night window is taken from Home Assistant's own home location** (Settings → System → General), not from these values, so keep the two consistent.
 
@@ -144,6 +145,7 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 | `weight` | How much this zone counts when a night is too short for every zone: a zone with weight 2 ends half as dry as one with weight 1 ([How a short night is split](short-nights.md)). Above 0. | | 1 |
 | `max_night_l` | The most this zone may get in one night. Empty: no limit of its own; the night's absolute maximum still applies. | L | empty |
 | `watch_extreme` | `true` on the one zone whose deficit decides whether it is a long dry spell ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). If no zone has it, the first zone decides. | | false |
+| `sprinkler`, `soil` | **Not in 2026.12.4 yet.** Only for the [suggested longest runs](blocks.md#suggested-longest-runs-by-soil): this zone's sprinklers, `spray` or `rotor`, and its own soil; an empty soil follows `site.soil`. | | empty |
 
 **Choosing the values**
 
