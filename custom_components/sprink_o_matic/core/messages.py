@@ -75,6 +75,7 @@ EN: dict[str, str] = {
     "stop.daily_cap": "the controller's daily limit was reached",
     "stop.valve_did_not_open": "the valve didn't open",
     "stop.valve_did_not_close": "the valve did not report closed",
+    "stop.failed": "an error",
     "stop.another_valve": "another valve opened (someone else is watering)",
     "stop.no_time": "no time left in the window",
     "stop.window_empty": "the window is empty tonight",
@@ -123,6 +124,10 @@ EN: dict[str, str] = {
                                   "their soil probes and water only if those say they are due."),
     "alert.no_rain_input": "no rain sensor or forecast set",
     "alert.night_stopped": "Tonight's watering stopped: {reason}.",
+    "alert.night_failed": "Watering has not run since the night of {night}: {why}.",
+    "alert.night_broke": "The night of {night} started but couldn't go on: {why}.",
+    "failed.settings": "stored settings can't be used ({settings})",
+    "failed.error": "the cause isn't known, Home Assistant's log has the error",
     "alert.run_ended_early": ("{zone}'s run closed before its end: open {ran} of {minutes} min. If the controller "
                               "has its own run limit, raise it or lower the run maximum (waits.block_max_min)."),
     "alert.night_max_reached": "Tonight reached the absolute maximum per night ({max_l} L): check the settings.",
@@ -558,6 +563,8 @@ EN: dict[str, str] = {
         "window can deliver, {than_l} L."),
     "panel.warn.night_max_reached": ("The night of {night} reached the absolute maximum per night, "
         "{max_l} L: a wrong setting or a bug."),
+    "panel.warn.night_failed": "Watering has not run since the night of {night}: {why}.",
+    "panel.warn.night_broke": "The night of {night} started but couldn't go on: {why}.",
     "panel.warn.extreme_suggest": ("{zone} has been at or past the extreme mark ({mm} mm) since "
         "{since}: Force full, or a higher weight for it, may help."),
     "panel.warn.need_window": ("The window is too short for what the zones need: on most of the last nights that "
@@ -616,6 +623,8 @@ EN: dict[str, str] = {
     "panel.flow.estimate": "Flow {lpm} L/min, estimated",
     "panel.page.warnings": "Warnings",
     "panel.page.dismiss": "Dismiss",
+    "panel.page.site_settings": "Site settings",
+    "panel.page.probes_settings": "Probe settings",
     "panel.page.tank_settings": "Tank settings",
     "panel.page.window_settings": "Window settings",
     "panel.page.waits_settings": "Waits settings",
@@ -658,6 +667,8 @@ EN: dict[str, str] = {
     "recap.alert.rain_unknown_probes": "no rain data, going by the soil probes",
     "recap.alert.run_ended_early": "a run closed before its end",
     "recap.alert.night_max_reached": "the absolute maximum per night reached",
+    "recap.alert.night_failed": "nights that didn't start",
+    "recap.alert.night_broke": "nights that couldn't go on",
     "recap.alert.valve_left_open": "a valve left open",
     "recap.alert.controller_limit": "the controller's run limit too short",
     "recap.alert.station_gaps_unnamed": "weather data missing",

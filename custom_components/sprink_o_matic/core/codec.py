@@ -13,7 +13,7 @@ import math
 import types
 import typing
 
-from .messages import Join, Message
+from .messages import Join, Message, Name
 
 
 def load(tp, value, *, strict: bool = True):
@@ -64,6 +64,8 @@ def dump(obj):
         return {"$message": obj.key, "params": {k: dump(v) for k, v in obj.params.items()}}
     if isinstance(obj, Join):
         return {"$join": [dump(x) for x in obj.items], "sep": obj.sep}
+    if isinstance(obj, Name):
+        return {"$name": obj.path}
     if dataclasses.is_dataclass(obj):
         return {f.name: dump(getattr(obj, f.name)) for f in dataclasses.fields(obj)}
     if isinstance(obj, enum.Enum):
@@ -85,4 +87,6 @@ def _load_any(value):
         return Message(value["$message"], {k: _load_any(v) for k, v in value["params"].items()})
     if isinstance(value, dict) and "$join" in value:
         return Join(tuple(_load_any(x) for x in value["$join"]), value["sep"])
+    if isinstance(value, dict) and "$name" in value:
+        return Name(value["$name"])
     return value

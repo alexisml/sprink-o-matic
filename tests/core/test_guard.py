@@ -264,3 +264,12 @@ def test_whose_a_valve_is_goes_by_the_valve_not_the_zone():
     assert G.is_ours(ours, {}, "switch.a", "verge") and not G.is_ours(ours, {}, "switch.b", "lawn")
     old = G.opened({}, "lawn", 1, T0, minutes=10)                               # an old store names no entity
     assert G.is_ours(old, {}, "switch.a", "lawn") and not G.is_ours(old, {}, "switch.a", "verge")
+
+
+def test_without_the_watch_every_valve_of_ours_closes_while_a_run_of_ours_can_last():
+    """Whoever tends it, at every try; not one that reads off, nor past the longest run the controller allows."""
+    ours = G.opened(G.opened({}, "lawn", 1, T0, minutes=10, limit_min=15.0), "verge", 2, T0, minutes=10, limit_min=15.0)
+    assert G.unwatched(ours, closed_valves=frozenset({2}), now=T0) == [Close("lawn", 1)]
+    until = T0 + dt.timedelta(minutes=15) + G.LATE_MARGIN
+    assert len(G.unwatched(ours, closed_valves=frozenset(), now=until - dt.timedelta(seconds=1))) == 2
+    assert G.unwatched(ours, closed_valves=frozenset(), now=until) == []

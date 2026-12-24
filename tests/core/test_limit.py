@@ -112,3 +112,9 @@ def test_hargreaves_and_its_scale_to_the_station():
     assert limit.scale([(e * 0.8, 32, 18, ra)] * 30) == pytest.approx(0.8)
     assert limit.scale([]) is None
     assert limit.scale([(100.0, 32, 18, ra)]) == 2.0            # a bad record is clamped
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf])
+def test_an_et0_forecast_that_is_no_number_is_unknown(bad):
+    assert limit.et0_entity_days(str(bad), {"forecast": [4.0]}) == []
+    assert limit.et0_entity_days("5", {"forecast": [4.0, {"et0": bad}, 3.0]}) == [5.0, 4.0]

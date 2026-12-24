@@ -440,17 +440,18 @@ export class SprinkOMaticPanel extends LitElement {
               @click=${() => void this.keyed("dismiss", w.key)}>${this.t("dismiss")}</button>` : nothing}</div>`)}
         </section>` : nothing}
       ${this.tonightCard()}
-      <section class="card">
-        <h2>${this.t("zones")}</h2>
-        ${(v.zones ?? []).map((z) => this.zone(z))}
-        ${v.short_night ? this.shortNight(v.short_night) : nothing}
-      </section>
+      ${v.zones ? html`<section class="card">
+          <h2>${this.t("zones")}</h2>
+          ${v.zones.map((z) => this.zone(z))}
+          ${v.short_night ? this.shortNight(v.short_night) : nothing}
+        </section>` : nothing}
       ${v.force ? html`<section class="card row">
           ${v.force.set ? html`<p>${this.t("force_set", {label: v.force.set.label})}</p>` : nothing}
           <button class="primary" @click=${() => this.go({name: "force"})}>${this.t("force_open")}</button>
         </section>` : nothing}
       <nav class="card links" aria-label=${this.t("more")}>
-        <button class="link" @click=${() => this.go({name: "last_night"})}>${this.t("last_night")} ${chevron}</button>
+        ${v.last_night !== undefined ? html`<button class="link" @click=${() => this.go({name: "last_night"})}>
+            ${this.t("last_night")} ${chevron}</button>` : nothing}
         ${v.money ? html`<button class="link" @click=${() => this.go({name: "money"})}>
             ${this.t("money")}<span class="quiet">${v.money.cap === null ? v.money.spent
               : `${v.money.spent} / ${v.money.cap}`}</span>${chevron}</button>` : nothing}

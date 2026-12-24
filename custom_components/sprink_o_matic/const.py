@@ -28,3 +28,8 @@ ENTRY_MINOR_VERSION = 2
 RUN_TIME_UNITS = (None, "min")          # a zone's run-time number: minutes, or no unit (taken as minutes)
 PANEL_URL = "sprink-o-matic"                       # the sidebar panel's page: /sprink-o-matic
 FORCE_PAGE_URL = f"/{PANEL_URL}?page=force"      # its Force full page, for a notice's button (F-230)
+
+
+def settings_url(page: str | None) -> str | None:
+    """A settings page's address, for a repair's link: Home Assistant opens it in place."""
+    return page and f"homeassistant://{PANEL_URL}/settings/{page}"

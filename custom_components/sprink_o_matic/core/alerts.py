@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from . import failed as failed_mod
 from . import guard, rain
 from . import state as S
 from .messages import Message
@@ -71,6 +72,8 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
     if left:
         return Message("alert.valve_left_open", {"zones": ", ".join(
             settings.zone(z).name if any(x.key == z for x in settings.zones) else z for z in left)})
+    if state.failed is not None and state.mode is not Mode.OFF:     # F-236: until a night works
+        return failed_mod.message(state.failed)
     if (stopped := state.night.stopped) in CONTROLLER_STOPS:
         if stopped == Stop.DEVICE_UNREACHABLE and state.night.down:
             return Message("alert.night_unreachable", {"inputs": called(state.night.down)})

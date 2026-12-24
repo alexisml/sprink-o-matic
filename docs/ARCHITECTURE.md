@@ -83,6 +83,7 @@ flowchart LR
 | `planner.py` | Tonight's verdict per zone: every check evaluated in order, the first stop decides. Also the night-level trace inputs. |
 | `night.py` | The night as a state machine: one `step` per minute returns a new state and actions (`Open`, `Close`, `Book`, `Log`, `Finished`). Also the per-minute readings' rules: which controller inputs say it can't be reached, the wind mean, a valve run's minutes. |
 | `alerts.py` | The one alert, by priority, from the state, the settings and what is read now. |
+| `failed.py` | A night that failed (F-236): which cause it is, the stored settings it is traced to and their page, and when it is over. |
 | `rain.py` | Where the rain that fell comes from (a gauge, or the forecast kept hour by hour), a gauge's hour, the forecast's hour, and how much of a rain counts (`effective`). |
 | `hourly.py` | The station's hourly rows from the recorder's statistics: irradiance converted, the rain by its source. One builder for the runtime and the simulator. |
 | `blocks.py` | Blocks of continuous watering (F-204): the night's zone order (Q-52, accepted as built, D-60) and `lay`, which cuts the zones' minutes into runs and blocks. The night and the planner both size with it. |

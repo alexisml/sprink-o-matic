@@ -70,6 +70,21 @@ def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
     """Everything the pages for every user show: tonight, each zone, force irrigate, last night, the month's
     money, the tank and the alert."""
     return {
+        **outline(state, now, read),
+        "tonight": _tonight(settings, state, now, read),
+        "zones": [_zone(settings, state, now, read, z) for z in settings.zones],
+        "short_night": _short_night(settings, state),
+        "force": _force(settings, state, read),
+        "last_night": _last_night(settings, state),
+        "money": _money(settings, state, now, read),
+        "tank": _tank(settings, state, now, read),
+    }
+
+
+def outline(state: S.State, now: dt.datetime, read: Read) -> dict:
+    """What needs no setting: the alert, the warnings and the mode. Alone, it is the view of an installation whose
+    nights fail (F-236) on a setting its figures need too: it says so, with the button to the setting's page."""
+    return {
         "version": PANEL_VERSION,
         "loaded": True,
         "at": now.isoformat(timespec="seconds"),
@@ -81,13 +96,6 @@ def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
                      for w in read.warnings],
         "dismissed": _dismissed(state, read),
         "mode": _mode(state, read),
-        "tonight": _tonight(settings, state, now, read),
-        "zones": [_zone(settings, state, now, read, z) for z in settings.zones],
-        "short_night": _short_night(settings, state),
-        "force": _force(settings, state, read),
-        "last_night": _last_night(settings, state),
-        "money": _money(settings, state, now, read),
-        "tank": _tank(settings, state, now, read),
     }
 
 

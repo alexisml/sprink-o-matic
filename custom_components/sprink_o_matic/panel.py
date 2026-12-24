@@ -136,8 +136,14 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
 
 
 def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:
-    now = dt_util.now(rt.tz)
-    return view.render(view.everyday(rt.settings, rt.state, now, _read(hass, rt, user)), table)
+    now, read = dt_util.now(rt.tz), _read(hass, rt, user)
+    try:
+        shown = view.everyday(rt.settings, rt.state, now, read)
+    except Exception:
+        if rt.state.failed is None:
+            raise
+        shown = view.outline(rt.state, now, read)       # what stops the nights stops the figures too (F-236)
+    return view.render(shown, table)
 
 
 LANGUAGE = {vol.Optional("language"): words.LANGUAGE}

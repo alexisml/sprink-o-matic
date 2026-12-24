@@ -3,7 +3,7 @@
 Every dismissable warning is one `Warn`: the absolute maximum's warnings and its error (D-58), the dry-spell
 suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), the zones' split (F-067), a
 tank whose sensor failed (F-227), a zone's flow that changed or meter that went silent (D-63), and a
-lost price of the tariff (F-061).
+lost price of the tariff (F-061), and a night that failed (F-236).
 Home Assistant shows each as a repair while it holds; the panel shows the ones not dismissed on its main page.
 
 - **Dismissed for good, per kind and zone (D-62):** a warning dismissed (Home Assistant's Ignore, or the
@@ -19,6 +19,7 @@ Home Assistant shows each as a repair while it holds; the panel shows the ones n
 - **The tank's sensor's entry** isn't either: it leaves the list once a sensor counts again, and when the failure is
   another one, since another time (`same_silence`).
 - **The tank's sensor ignored** (F-071) can't be dismissed (`Warn.stays`): it goes when the tank's settings are saved.
+- **A night that failed** (F-236) can't either: it goes when a night works again.
 - **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
   notification points to the panel. The week's slot is used up whether or not anything was up (`due`).
 
@@ -28,6 +29,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 from dataclasses import dataclass, field
+from typing import Any
 
 from .model import WEEKDAYS
 
@@ -48,15 +50,18 @@ SETTLED_ON = {"tank_": "tank", "refill_small": "tank?show=tank_house_lph", "need
 @dataclass(frozen=True)
 class Warn:
     kind: str                                   # the repair's translation key
-    params: dict[str, str] = field(default_factory=dict)
+    params: dict[str, Any] = field(default_factory=dict)
     zone: str = ""                              # the zone it is about, by key ("": none)
     night: dt.date | None = None                # REACHED only: the night it is about
     error: bool = False                         # an error, not a warning (REACHED)
     stays: bool = False                         # can't be dismissed: it is how the install stands, not an event
+    page: str | None = None                     # the settings' page that settles it, when its kind doesn't tell
 
     @property
     def settings(self) -> str | None:
         """The address of the settings' page that settles it, for the panel's button: a zone's is its own."""
+        if self.page is not None:
+            return self.page
         if self.kind == COVERAGE and self.params["window_pct"] == "100%":           # the tank alone falls short
             return "tank"
         page = next((p for k, p in SETTLED_ON.items() if self.kind.startswith(k)), None)

@@ -41,7 +41,10 @@ def test_each_warning_names_the_settings_page_that_settles_it():
         "need_tank", "coverage_short"}
     assert {k for k, p in page.items() if p == "zones/lawn"} == {
         "extreme_suggest", "uneven_weight", "meter_off", "estimate_missing"}
-    assert {k for k, p in page.items() if p is None} == {"flow_changed", "meter_silent"}      # nothing to set
+    assert {k for k, p in page.items() if p is None} == {
+        "flow_changed", "meter_silent",                                         # nothing to set
+        "night_failed", "night_broke"}                                          # each says its own (F-236)
+    assert warn.Warn("night_failed", page="budget").settings == "budget"
     assert page["price_lost"] == "tariff" and page["budget_gone"] == "budget"
     assert page["need_window"] == "window" and page["need_wind"] == "waits"          # one begins like the other
     assert {re.split("[/?]", p)[0] for p in page.values() if p} <= set(GROUPS)

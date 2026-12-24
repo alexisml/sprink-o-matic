@@ -10,6 +10,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import failed
 from . import gone as gone_mod
 from .messages import Message
 from .night import Finished, NightState, Phase, Stop
@@ -24,6 +25,10 @@ NORMAL_ENDS = frozenset({None, Stop.NO_TIME, Stop.WINDOW_CLOSED, Stop.WINDOW_EMP
 
 # the alerts a stopped night raises (core/alerts.py): its safety message already said it
 STOP_ALERTS = ("alert.night_stopped", "alert.night_unreachable")
+
+
+# a night that failed (F-236) says why itself: its end needs no message of its own
+FAILED_ALERTS = tuple(f"alert.{kind}" for kind in (failed.START, failed.GO_ON))
 
 
 def safety_day(now: dt.datetime) -> dt.date:
@@ -97,8 +102,10 @@ def gone(old: gone_mod.Gone, new: gone_mod.Gone, names: dict[str, str], url: str
 
 
 def alert(old: Message | None, new: Message | None) -> list[Event]:
-    """The alert sensor changed: off for the one that went, on for the one that came."""
-    if (old.key if old else None) == (new.key if new else None):
+    """The alert sensor changed: off for the one that went, on for the one that came. The same alert with other
+    figures is no change; a night that failed for another cause is (F-236)."""
+    if (old.key if old else None) == (new.key if new else None) and (
+            old == new or new.key not in FAILED_ALERTS):
         return []
     out = [Event("alert_off", {"key": old.key}, Message("event.alert_off", {"alert": old}))] if old else []
     return out + ([Event("alert_on", {"key": new.key}, new)] if new else [])
@@ -110,8 +117,10 @@ def safety(event: Event, sent: set, night_date: dt.date | None) -> Message | Non
     if event.data.get("dry_run"):
         return None                                     # a dry-run night says nothing (L3)
     if event.type == "live_restart":
-        return Message("restart.live")
+        return event.message                            # none while the nights fail (F-236): it would promise one
     if event.type == "night_ended" and not event.data.get("normal", True):
+        if event.data["stopped"] == Stop.FAILED:
+            return None                                      # its alert says it, and why
         sent.update((night_date, k) for k in STOP_ALERTS)    # its alert, on next, says the same: not again
         return Message("alert.night_stopped", {"reason": Message(f"stop.{event.data['stopped']}")})
     if event.type == "alert_on":

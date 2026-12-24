@@ -42,6 +42,7 @@ from .core import alerts, budget, clock, codec, fields, input_table, limit, mess
 from .core import coverage as coverage_mod
 from .core import dryness as dryness_mod
 from .core import events as events_mod
+from .core import failed as failed_mod
 from .core import force as force_mod
 from .core import guard as guard_mod
 from .core import meter as meter_mod
@@ -114,6 +115,9 @@ class Runtime:
         self._unbooked: dict[tuple[str, dt.datetime], Unbooked] = {}    # by zone and when it opened (F-213)
         self._alert: Message | None = None      # the alert last announced (D-51)
         self._tank_fallback = False             # the tank's fallback mode is in the logbook, its end isn't (F-071)
+        self._logged: set[tuple[str, str]] = set()      # what failed, and its cause: logged once (F-236)
+        self._row = ("", 0)                     # what failed last, a start or a step, and how often in a row
+        self._faults: dict[str, list[fields.Problem]] = {}     # by cause: the settings it is traced to
         self._recap_failed = False              # the month's summary failed at its moment, and that is logged
         self._recap_odd: set[str] = set()       # ... and what it has no name for, logged since it last went
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
@@ -163,10 +167,10 @@ class Runtime:
             self._unsub.append(async_track_state_change_event(self.hass, self.probes.all, self._probe_changed))
         self.state = S.without_unused_meters(self.state, self.settings, self.entities)
         self._meters = meter_mod.resumed(self.state.meters)
-        self._read_meters()
+        self._watched(self._read_meters)
         self.state = dataclasses.replace(self.state, meters=self._meters)
         if ids := [e for pair in meter_mod.entities_of(self.entities).values() for e in pair if e]:
-            self._unsub.append(async_track_state_change_event(self.hass, ids, self._read_meters))
+            self._unsub.append(async_track_state_change_event(self.hass, ids, self._meter_reported))
         await self.async_hourly()
         await self.async_refresh_plan()
         await self.async_refresh_force()
@@ -182,7 +186,7 @@ class Runtime:
         valves = [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
         if valves:
             self._valves_unsub = async_track_state_change_event(self.hass, valves, self._valve_changed)
-        self._guard()                                        # a valve of ours left on while it was down
+        self._watched(self._guard)                           # a valve of ours left on while it was down
         self._arm_gap()                                      # a gap under way when it stopped
         self._arm_window(dt_util.utcnow())
         if self.hass.is_running:
@@ -250,7 +254,7 @@ class Runtime:
             self.closed = True
             if self.state is None:                           # never started
                 return
-            self._read_meters()
+            self._watched(self._read_meters)
             self.state = dataclasses.replace(self.state, meters=self._meters)
             await self.store.async_save(codec.dump(self.state))
 
@@ -342,12 +346,18 @@ class Runtime:
             elif isinstance(a, night_mod.Close) and night.stopped == night_mod.Stop.VALVE_DID_NOT_CLOSE \
                     and a.zone in new.ours:                  # the night already asked for 2 minutes (D-54)
                 new = dataclasses.replace(new, ours=guard_mod.given_up(new.ours, a.zone))
-        for a in actions:
-            if isinstance(a, night_mod.Log):
-                self.log(a.message)
-            elif isinstance(a, night_mod.Finished):
-                self.log(report.last_night(self.settings, a.summary))
-        self.update(new, now=True, actions=actions)
+        try:
+            for a in actions:
+                if isinstance(a, night_mod.Log):
+                    self.log(a.message)
+                elif isinstance(a, night_mod.Finished):
+                    self.log(report.last_night(self.settings, a.summary))
+            self.update(new, now=True, actions=actions)
+        except Exception:                                    # a valve closes whatever else fails (F-236)
+            for a in actions:
+                if isinstance(a, night_mod.Close):
+                    self._drive(a)
+            raise
         for a in actions:                                    # kept first: the valve may answer within the call
             if isinstance(a, (night_mod.Open, night_mod.Close)) and not getattr(a, "dry_run", False):
                 self._drive(a)
@@ -367,7 +377,10 @@ class Runtime:
         return max(min(read, BLOCK_MAX_MOST_MIN), self.settings.waits.block_max_min)
 
     @callback
-    def _guard(self, _now: dt.datetime | None = None) -> None:
+    def _guard_due(self, _now: dt.datetime) -> None:
+        self._watched(self._guard)
+
+    def _guard(self) -> None:
         """The valves we opened (core/guard.py): one on with no pass of ours running is switched off, with
         the night's retries, then left with an alert. In any mode: closing a valve of ours is never refused."""
         if self._guard_unsub:
@@ -376,12 +389,7 @@ class Runtime:
         if self._stopped or not (self.state.ours or self.state.late):
             return
         now = dt_util.utcnow()
-        zones = self.entities.get("zones", {})
-        read = {}                                        # each valve of ours, by the entity we opened
-        for zone, o in self.state.ours.items():
-            ent = o.entity or zones.get(zone, {}).get("valve")
-            if ent and (st := self.hass.states.get(ent)) is not None:
-                read[guard_mod.key(o)] = st.state
+        read = self._ours_read()
         read |= {v: st.state for v in self.state.late if (st := self.hass.states.get(v)) is not None}
         n = self.state.night
         tending = n.watering.zone if n.watering and not n.dry_run and n.phase is not night_mod.Phase.DONE else None
@@ -389,6 +397,7 @@ class Runtime:
         off = frozenset(v for v, s in read.items() if s == STATE_OFF)
         before = self.state.ours
         ours, closes = guard_mod.step(before, open_valves=on, closed_valves=off, night_zone=tending, now=now)
+        zones = self.entities.get("zones", {})
         late = guard_mod.outstanding(self.state.late, before, ours, open_valves=on, closed_valves=off, now=now,
                                      gone=frozenset(v for v in self.state.late if self.hass.states.get(v) is None))
         for v, x in late.items():
@@ -413,13 +422,60 @@ class Runtime:
                         c.zone, {}).get("valve"), "why": "left_on" if o.seen_on else why,
                     "until": o.until.isoformat() if o.until else None},
                     msg))
-        for c in closes:
-            self._drive(c)
         if (ours, late) != (self.state.ours, self.state.late):
             self.update(dataclasses.replace(self.state, ours=ours, late=late), now=True)
-        self._announce(said)
         if (at := guard_mod.wake_at(ours, tending)) is not None:
-            self._guard_unsub = async_track_point_in_time(self.hass, self._guard, max(at, now))
+            self._guard_unsub = async_track_point_in_time(self.hass, self._guard_due, max(at, now))
+        self._announce(said)
+        for c in closes:                                 # last: the valve may answer within the call, and come here.
+            self._drive(c)                               # An error before it closes them too (`_watch`)
+
+    def _ours_read(self) -> dict[str | int, str]:
+        """What each valve of ours reads, by the entity we opened."""
+        zones, read = self.entities.get("zones", {}), {}
+        for zone, o in self.state.ours.items():
+            ent = o.entity or zones.get(zone, {}).get("valve")
+            if ent and (st := self.hass.states.get(ent)) is not None:
+                read[guard_mod.key(o)] = st.state
+        return read
+
+    def _watch(self, *steps: Callable[[], None]) -> Exception | None:
+        """The watch on our valves and the count of their water, which no water of ours runs without (F-236): an error
+        in either closes our valves at once. The first error, or None."""
+        first = None
+        for step in steps:
+            try:
+                step()
+            except Exception as err:                    # noqa: BLE001 - returned, for whoever asked to tell it
+                first = first or err
+        if first is not None:
+            self._close_unwatched()
+        return first
+
+    def _watched(self, *steps: Callable[[], None]) -> bool:
+        """`_watch` outside the minute's step, which tries again and tells it: here the log has the error."""
+        if (err := self._watch(*steps)) is not None:
+            self._log_once("the watch on our valves or their meters failed; it is tried again every minute", err)
+        return err is None
+
+    def _close_unwatched(self) -> None:
+        """Our valves close, and a pass of the night's under way is being closed: the night goes on after it. Its timer
+        asks again, as for any close, though every step fails."""
+        if self._stopped:
+            return                                      # they are the next runtime's
+        now = dt_util.utcnow()
+        off = frozenset(v for v, s in self._ours_read().items() if s == STATE_OFF)
+        closes = guard_mod.unwatched(self.state.ours, closed_valves=off, now=now)
+        n = self.state.night
+        try:
+            if n.watering and any(c.zone == n.watering.zone for c in closes):
+                self.update(dataclasses.replace(self.state, night=night_mod.closing(n, now.astimezone(self.tz))),
+                            now=True)
+                self._arm_gap()
+        except Exception as err:                        # noqa: BLE001 - the valve closes whatever else fails
+            self._log_once("a pass being closed couldn't be kept", err)
+        for c in closes:
+            self._drive(c)
 
     @callback
     def _entity_renamed(self, event: Event[er.EventEntityRegistryUpdatedData]) -> None:
@@ -450,14 +506,19 @@ class Runtime:
     @callback
     def _gap_end(self, now: dt.datetime) -> None:
         """A zone gap ends: the next zone of the block opens, unless something makes the night wait (then
-        the minute's step ends the block)."""
+        the minute's step ends the block). Or a pass of ours ends, or its close is asked again (`night.wake`)."""
         self._gap_unsub = None
-        state = self.state
-        snap = self._snapshot(state, now)
-        night, actions = night_mod.wake(state.night, snap, self.settings, state.mode,
-                                        water.flows(self.settings, state.learned))
-        if night is not state.night:
-            self.apply_night(night, actions, state)
+        try:
+            if err := self._watch(self._guard, self._read_meters):
+                raise err                               # no valve opens without them
+            state = self.state
+            snap = self._snapshot(state, now)
+            night, actions = night_mod.wake(state.night, snap, self.settings, state.mode,
+                                            water.flows(self.settings, state.learned))
+            if night is not state.night:
+                self.apply_night(night, actions, state)
+        except Exception as err:                        # noqa: BLE001 - the minute's step tries again
+            self._night_failed(err, now, step=False)
 
     def log(self, msg: Any) -> None:
         """The night's own words: HA's log in English, the logbook in HA's language."""
@@ -473,8 +534,10 @@ class Runtime:
     def _started(self, _event: Event) -> None:
         self._on_started = None
         if self.state.mode is Mode.LIVE:       # a real start in Live (not a reload): notify actions exist now (L4)
-            self.log(Message("restart.live"))
-            self._announce([events_mod.Event("live_restart", {}, Message("restart.live"))])
+            said = None if self.state.failed else Message("restart.live")       # no night promised while they fail
+            if said:
+                self.log(said)
+            self._announce([events_mod.Event("live_restart", {}, said)])
         self.check_repairs()
         # an integration that finishes loading after the start shouldn't look gone until the next hour
         self._unsub.append(async_call_later(self.hass, REPAIRS_RECHECK_S, self._recheck_repairs))
@@ -513,7 +576,9 @@ class Runtime:
         for issue_id, w in own.items():
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
                                   severity=ir.IssueSeverity.ERROR if w.error else ir.IssueSeverity.WARNING,
-                                  translation_key=w.kind, translation_placeholders=w.params)
+                                  translation_key=w.kind,
+                                  translation_placeholders={k: self.text(v) for k, v in w.params.items()},
+                                  learn_more_url=const.settings_url(w.page))
         self._issues = set(now) | set(own)
 
     def holding(self) -> list[warn_mod.Warn]:
@@ -521,7 +586,16 @@ class Runtime:
         the dry-spell suggestion (F-066), the month's money gone (F-230), the settings' coverage (D-61), a
         zone's flow that changed or meter that went silent (D-63), a lost price (F-061), a tank whose
         sensor failed (F-227) or is ignored (F-071), what keeps the need out of reach (F-228) and the zones' split
-        (F-067). Never changes a setting itself."""
+        (F-067); first of all, a night that failed (F-236). Never changes a setting itself."""
+        out = []
+        if (f := self.state.failed) is not None and self.state.mode is not Mode.OFF:
+            out.append(warn_mod.Warn(f.kind, {"night": f.night.isoformat(), "why": f.why}, error=True, stays=True,
+                                     page=f.page))
+        self._part("the warnings", lambda: out.extend(self._others()))
+        return out
+
+    def _others(self) -> list[warn_mod.Warn]:
+        """The warnings worked out from the settings' figures, which a setting nothing can use may stop."""
         out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
         window_min = self.shown_window().minutes or None
@@ -647,8 +721,8 @@ class Runtime:
         self.check_repairs()
         try:
             await self.async_hourly()
-        except Exception:                                    # noqa: BLE001 - retried next hour
-            _LOGGER.exception("hourly balance failed; it catches up next hour")
+        except Exception as err:                             # noqa: BLE001 - retried next hour
+            self._log_once("hourly balance failed; it catches up next hour", err)
         await self.async_refresh_plan()
         await self.async_refresh_force()
 
@@ -721,15 +795,40 @@ class Runtime:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
         if self._stopped:
             return
-        self.inputs.sample_rain(now)                    # all day: the last hour is known when a night opens
-        self._weekly(now)
-        self._recap(now)
+        for what, step in (
+                ("the rain now", lambda: self.inputs.sample_rain(now)),     # all day: the last hour, at a night's start
+                ("the weekly reminder", lambda: self._weekly(now)),
+                ("the month's summary", lambda: self._recap(now)),
+                ("the alert", self._tell_alert),        # one from an input, not from the state (D-51)
+                ("the force figures' dryness", self._follow_dryness)):
+            self._part(what, step)
+        try:
+            self._night_minute(now)
+        except Exception as err:                        # noqa: BLE001 - told, and tried again every minute
+            self._night_failed(err, now)
+
+    def _part(self, what: str, step: Callable[[], object]) -> None:
+        """A part of a step the others don't need: an error in it is logged, and they go on (F-236)."""
+        try:
+            step()
+        except Exception as err:                        # noqa: BLE001 - one part must not stop the watering
+            self._log_once(f"{what} failed; it is tried again", err)
+
+    def _log_once(self, text: str, err: Exception) -> None:
+        """An error that comes back at every try: its first one in the log, the rest only for debugging."""
+        key = text, failed_mod.cause(err)
+        _LOGGER.log(logging.DEBUG if key in self._logged else logging.ERROR, text, exc_info=err)
+        self._logged.add(key)
+
+    def _tell_alert(self) -> None:
         alert = self._alert
-        self._announce_alert()                          # an alert from an input, not from the state (D-51)
+        self._announce_alert()
         self._update_or_tell(self.state, self._alert != alert)
-        self._guard()
-        self._follow_dryness()
-        self._read_meters()
+
+    def _night_minute(self, now: dt.datetime) -> None:
+        """The minute's step of the watch on our valves, their water's count, the tank and the night."""
+        if err := self._watch(self._guard, self._read_meters):
+            raise err                                   # no night goes on without them
         running = bool(self._spans) or any(self.inputs.on("valve", z.key) for z in self.settings.zones)
         before = self.state.tank
         state = S.tank_minute(self.state, self.settings, now, **self.inputs.tank(now), running=running)
@@ -753,6 +852,95 @@ class Runtime:
         snap = self._snapshot(state, now)
         night, actions = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
         self.apply_night(night, actions, state)
+        self._night_works()
+
+    # ---- a night that fails (F-236) -------------------------------------------------------------
+
+    def _night_failed(self, err: Exception, now: dt.datetime, *, step: bool = True) -> None:
+        """An error in the minute's step, or in the night's timer between two: which night it stops. A pass that is over
+        closes now, though the step that closes it failed. Else one step that fails is let pass: a valve of ours open
+        stays open until the next minute's, watched and counted as `_watch` passed (else it has just closed it). At
+        the second in a row the night can't go on: with a pass under way it ends, the valve closed; else its steps are
+        tried until its window ends, so that the next night can begin. With no night under way it is the one due now,
+        if any, that doesn't start. `step`: as in `_fails`."""
+        n = self.state.night
+        if n.watering and (at := night_mod.wake_at(n)) is not None and now >= at:
+            self._close_unwatched()
+        if night_mod.under_way(n):
+            late = n.window_end is None or now >= n.window_end
+            if self._fails(failed_mod.GO_ON, err, step) or late:
+                self._told_failed(failed_mod.GO_ON, n.night, err, lambda s: self._rehearse(s, now))
+                if n.watering or late:
+                    self._end_failed(self.state.night, now)
+            return
+        try:
+            due = S.night_due(self.state, self.settings, now, self.tz, self.sun)
+            night = due and due.night
+        except Exception:                               # noqa: BLE001 - no window can be worked out: no night starts
+            night = now.astimezone(self.tz).date()
+        if night is None:
+            self._log_once("the minute's step failed; it is tried again", err)
+        elif self._fails(failed_mod.START, err, step):
+            self._told_failed(failed_mod.START, night, err, lambda s: self._rehearse(s, now))
+
+    def _fails(self, kind: str, err: Exception, step: bool) -> bool:
+        """A start or a step failed: logged, once for a cause. Whether it is the second in a row, which is told: one
+        that works a minute later stops nothing. Only the minute's own steps count (`step`): the timers of a window's
+        start and of a gap's or a pass's end come between two of them, with the next one seconds away."""
+        self._log_once("the night didn't start; it is tried again every minute of its window"
+                       if kind == failed_mod.START else "a step of the night failed; it is tried again", err)
+        if not step:
+            return False
+        self._row = (kind, self._row[1] + 1 if self._row[0] == kind else 1)
+        return self._row[1] > 1
+
+    def _rehearse(self, settings: Settings, now: dt.datetime) -> None:
+        """The minute's step as `_night_minute` takes it, with other settings; nothing is kept, no valve moves."""
+        state = S.tank_minute(self.state, settings, now, **self.inputs.tank(now), running=False)
+        S.night_due(state, settings, now, self.tz, self.sun)
+        if night_mod.under_way(state.night):
+            night, actions = night_mod.step(state.night, self._snapshot(state, now, settings), settings, state.mode,
+                                            water.flows(settings, state.learned))
+            S.apply_night(state, settings, night, actions, "dry_run")
+
+    def _end_failed(self, n: night_mod.NightState, now: dt.datetime) -> None:
+        try:
+            self.apply_night(*night_mod.cut(n, now.astimezone(self.tz), night_mod.Stop.FAILED))
+        except Exception as err:                        # noqa: BLE001 - the valve closes whatever else fails
+            self._log_once("a night that failed couldn't be summed up", err)
+            try:
+                self.update(dataclasses.replace(self.state, night=dataclasses.replace(
+                    n, phase=night_mod.Phase.DONE, stopped=night_mod.Stop.FAILED, watering=None)), now=True)
+            except Exception as more:                   # noqa: BLE001 - it is kept: only the telling failed
+                self._log_once("the end of a night that failed couldn't be told", more)
+            self._close_unwatched()
+
+    def _told_failed(self, kind: str, night: dt.date, err: Exception, run: Callable[[Settings], object]) -> None:
+        """An error in telling it doesn't keep the valve from closing, nor the night from ending."""
+        self._part("telling that a night failed", lambda: self._tell_failed(kind, night, err, run))
+
+    def _tell_failed(self, kind: str, night: dt.date, err: Exception, run: Callable[[Settings], object]) -> None:
+        """The Alert, the repair and the panel say it, once per cause. In Off no watering is owed: only the log. `run`
+        does again what failed, with the settings it is given, and changes nothing (`failed.at_fault`)."""
+        if self.state.mode is Mode.OFF:
+            return
+        stored = self.hass.config_entries.async_get_entry(self.entry_id).options["settings"]
+        if (cause := failed_mod.cause(err)) not in self._faults:
+            self._faults[cause] = failed_mod.at_fault(
+                stored, fields.check(stored), lambda d: run(Settings.from_dict(fields.resolve(d, self.home()))), err)
+        f = failed_mod.failure(kind, night, err, self._faults[cause], [z.key for z in self.settings.zones])
+        if not failed_mod.same(was := self.state.failed, f):
+            self.update(dataclasses.replace(self.state, failed=f), now=True)
+            self.check_repairs()
+        elif night != (was.last or was.night):
+            self.update(dataclasses.replace(self.state, failed=failed_mod.again(was, night)), now=True)
+
+    def _night_works(self) -> None:
+        """A night took a step: what stopped the nights may be over (`failed.over`)."""
+        self._row = ("", 0)
+        if (f := self.state.failed) is not None and failed_mod.over(f, self.state.night):
+            self.update(dataclasses.replace(self.state, failed=None), now=True)
+            self.check_repairs()
 
     @callback
     def tank_full(self) -> None:
@@ -797,11 +985,12 @@ class Runtime:
             was, is_now = (f"{tank_mod.level_l(t, now, self.settings.tank):.0f}" for t in (before, state.tank))
             self.log(Message("tank.fallback_over", {"now": is_now, "was": was}))
 
-    def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
+    def _snapshot(self, state: S.State, now: dt.datetime, settings: Settings | None = None) -> night_mod.Snapshot:
         """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank
         is read without it, and one that isn't the night's own pass keeps the night waiting (F-213)."""
-        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_water(state, self.settings, now))
-        flows = water.flows(self.settings, state.learned)
+        settings = settings or self.settings
+        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_water(state, settings, now))
+        flows = water.flows(settings, state.learned)
         drawn = sum(water.litres(m, flows.get(z)) or 0.0 for z, m in (
             (z, run.minutes) for (z, _), run in self._unbooked.items()))
         return dataclasses.replace(snap, tank_available_l=max(snap.tank_available_l - drawn, 0.0),
@@ -884,7 +1073,7 @@ class Runtime:
 
     @callback
     def _new_day(self, now: dt.datetime) -> None:
-        self._read_meters()
+        self._watched(self._read_meters)
         self._keep_meters()
         self.update(S.new_day(self.state, self.settings, now.astimezone(self.tz).date()), now=True)
         self._meters = self.state.meters               # the billing month may have turned
@@ -904,16 +1093,20 @@ class Runtime:
     @callback
     def _window_opens(self, now: dt.datetime) -> None:
         self._open_unsub = self._open_at = None
-        if self._beginning is None and (due := S.night_due(self.state, self.settings, now, self.tz, self.sun)):
-            self._start_night(due, now)
+        try:
+            if self._beginning is None and (due := S.night_due(self.state, self.settings, now, self.tz, self.sun)):
+                self._start_night(due, now, step=False)
+        except Exception as err:                        # noqa: BLE001 - the minute's step tries again
+            self._night_failed(err, now, step=False)
 
-    def _start_night(self, due: night_mod.NightWindow, now: dt.datetime) -> None:
+    def _start_night(self, due: night_mod.NightWindow, now: dt.datetime, *, step: bool = True) -> None:
         self._beginning = due.night
-        self.hass.async_create_task(self._begin(due, now.astimezone(self.tz)), eager_start=False)
+        self.hass.async_create_task(self._begin(due, now.astimezone(self.tz), step=step), eager_start=False)
 
-    async def _begin(self, due: night_mod.NightWindow, now: dt.datetime) -> None:
+    async def _begin(self, due: night_mod.NightWindow, now: dt.datetime, *, step: bool = True) -> None:
         """The night begins (F-220: at its window's start, or at the first minute step inside the window
         after a restart): tonight's verdicts, in the logbook. In Off they are shown and nothing is owed."""
+        outlook = S.Outlook()
         try:
             self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(due.start or now, now)
@@ -924,9 +1117,16 @@ class Runtime:
                 if z.key in new.night.reasons:
                     self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
             self.update(new, now=True)
-            self.check_repairs()                       # the absolute maximum reached tonight (D-58)
+        except Exception as err:                       # noqa: BLE001 - told, and tried again every minute
+            last = due.end is not None and now + dt.timedelta(minutes=1) >= due.end     # no other try comes
+            if self._fails(failed_mod.START, err, step) or last:
+                self._told_failed(failed_mod.START, due.night, err, lambda s: S.begin_night(
+                    self.state, s, due.night, due.end, outlook, window=due, tz=self.tz))
+            return
         finally:
             self._beginning = None
+        self._row = ("", 0)
+        self.check_repairs()                           # the absolute maximum reached tonight (D-58)
 
     def home(self) -> Site:
         """Home Assistant's own location: each site value left out of the settings (F-222)."""
@@ -953,8 +1153,8 @@ class Runtime:
             self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(window.start or now, now)
             plan = S.plan(self.state, self.settings, now, window, outlook, tz=self.tz)
-        except Exception:                                    # noqa: BLE001 - a missing plan must not stop the rest
-            _LOGGER.exception("tonight's plan failed; it is tried again next hour")
+        except Exception as err:                             # noqa: BLE001 - a missing plan must not stop the rest
+            self._log_once("tonight's plan failed; it is tried again next hour", err)
             return
         if self._stopped:                       # the entry unloaded while the forecast was read
             return
@@ -976,8 +1176,8 @@ class Runtime:
                 try:
                     self._force_dryness = self._dryness_now()
                     plans = await self.async_force_plans(force_mod.asked(self.state))
-                except Exception:                            # noqa: BLE001 - the figures must not stop the rest
-                    _LOGGER.exception("the force figures failed; they are tried again next hour")
+                except Exception as err:                     # noqa: BLE001 - the figures must not stop the rest
+                    self._log_once("the force figures failed; they are tried again next hour", err)
                 else:
                     if self._stopped:           # the entry unloaded meanwhile: its entities are gone
                         return
@@ -1021,8 +1221,8 @@ class Runtime:
                         _LOGGER.warning("budget versus need took over %d s and was given up; it is tried again after "
                                         "the next night", NEED_DEADLINE_S)
                     return
-                except Exception:                            # noqa: BLE001 - the figures must not stop the rest
-                    _LOGGER.exception("budget versus need failed; it is tried again after the next night")
+                except Exception as err:                     # noqa: BLE001 - the figures must not stop the rest
+                    self._log_once("budget versus need failed; it is tried again after the next night", err)
                     return
                 if self._stopped:
                     return
@@ -1076,12 +1276,7 @@ class Runtime:
         age, its battery goes low or it falls silent, and the balance moves at a watering by hand."""
         if self._force_dryness is None:
             return
-        try:
-            moved = _moved(self._force_dryness, self._dryness_now())
-        except Exception:                                    # noqa: BLE001 - the figures must not stop the minute
-            _LOGGER.exception("reading the dryness for the force figures failed")
-            return
-        if moved:
+        if _moved(self._force_dryness, self._dryness_now()):
             self._spawn(self.async_refresh_force())
 
     async def async_force_plans(self, asked: dict[str, tuple[force_mod.Force, force_mod.When]]
@@ -1193,11 +1388,11 @@ class Runtime:
     def _valve_changed(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data["old_state"], event.data["new_state"]
         before = self.state                             # before the guard lets go of one it sees closed
-        self._guard()                                   # a valve of ours reading on or off
+        self._watched(self._guard)                      # a valve of ours reading on or off
         zone = next(k for k, z in self.entities["zones"].items() if z.get("valve") == event.data["entity_id"])
         if new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON):
-            self._read_meters()
-            self._spans = meter_mod.opened(self._spans, zone, new.last_changed, self._meters)
+            if self._watched(self._read_meters):        # else its opening isn't known, and it is booked unmeasured
+                self._spans = meter_mod.opened(self._spans, zone, new.last_changed, self._meters)
         if old is None or old.state != STATE_ON or new is not None and new.state == STATE_ON:
             return
         opened = old.last_changed
@@ -1218,13 +1413,13 @@ class Runtime:
         @callback
         def book(_now=None) -> None:
             self._unbooked.pop((zone, opened), None)
-            self._read_meters()
+            read = self._watched(self._read_meters)     # a run is booked whether they read or not
             span = self._spans.pop((zone, opened), None)
             minutes = night_mod.run_minutes(self.inputs.number("last_run_minutes", zone), elapsed)
             if minutes <= 0:
                 return
             by = meter_mod.measures(self.settings, self._meters, zone)
-            measured = None if by is None else meter_mod.used(span, self._meters, by)
+            measured = None if by is None or not read else meter_mod.used(span, self._meters, by)
             night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
             self._keep_meters()
             if tonights:
@@ -1243,7 +1438,10 @@ class Runtime:
             self.hass, LAST_RUN_WAIT_S, book))
 
     @callback
-    def _read_meters(self, _event: Event | None = None) -> None:
+    def _meter_reported(self, _event: Event[EventStateChangedData]) -> None:
+        self._watched(self._read_meters)
+
+    def _read_meters(self) -> None:
         """The water meters as they read now (F-214): as each reports, every minute, and as a valve moves."""
         self._meters = meter_mod.read_all(self._meters, dt_util.utcnow(), self.inputs.meters())
 

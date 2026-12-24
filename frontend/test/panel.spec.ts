@@ -451,6 +451,29 @@ test("a warning that stays has no Dismiss (F-071)", async ({page}) => {
   await expect(page.locator(".warnings button")).toHaveCount(0);
 });
 
+test("a view with no figures shows what stops the nights, and the way to the setting (F-236)", async ({page}) => {
+  const w = words("en"), {version, loaded, at, entry_id, admin, dismissed, mode} = scene("en", "short_night");
+  const says = "Watering has not run since the night of 2027-01-21: stored settings can't be used.";
+  const view = {version, loaded, at, entry_id, admin, dismissed, mode, alert: {kind: "night_failed", text: says},
+                warnings: [{key: "night_failed", says, error: true, stays: true, settings: "budget?show=budget_margin"}]};
+  const {errors} = await open(page, "en", view);
+  await expect(page.locator(".alert p")).toHaveText(says);
+  await expect(page.locator(".chip")).toBeVisible();
+  await expect(page.getByRole("heading", {name: w["page.zones"], exact: true})).toHaveCount(0);
+  await expect(page.getByRole("button", {name: w["page.last_night"]})).toHaveCount(0);
+  await page.getByRole("button", {name: w["page.budget_settings"], exact: true}).click();
+  await expect(page.locator("[data-key=budget_margin]")).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test("every settings page has a name for a warning's button", () => {
+  for (const lang of LANGUAGES) {
+    for (const p of ["site", "tariff", "zones", "budget", "tank", "waits", "window", "probes"]) {
+      expect(words(lang)[`page.${p}_settings`], `${lang} ${p}`).toBeTruthy();
+    }
+  }
+});
+
 test("a warning about the tank opens its settings, for an administrator", async ({page}) => {
   const view = scene("en", "short_night"), w = words("en");
   view.warnings = [{key: "tank_ignored", says: "The sensor is ignored.", error: false, stays: true, settings: "tank"},
