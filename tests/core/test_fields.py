@@ -1,13 +1,18 @@
 """The settings table (F-226, D-45): every setting is in it, and its checks and overrides."""
 import copy
+import json
 import math
+import pathlib
+import re
 
 import pytest
 from sprink_o_matic.core import fields as F
-from sprink_o_matic.core import input_table
+from sprink_o_matic.core import input_table, messages
 from sprink_o_matic.core.model import Settings, Site
 
 from tests.conftest import GENERIC
+
+ES = json.loads((pathlib.Path(F.__file__).parents[1] / "messages" / "es.json").read_text())
 
 HOME = Site(-30.0, -60.0, 10.0)
 
@@ -141,7 +146,9 @@ def test_typed_rows_months_and_monthly_numbers():
     (lambda d: d.update(window={"start": {"at": "21:00", "sun": "sunset"}}), "window_edge"),
     (lambda d: d.update(window={"end": {"offset_min": -30, "latest": "07:00"}}), "window_edge"),
     (lambda d: d["zones"][0].update(estimate_lpm=0), "out_of_range"),
-    (lambda d: d["waits"].update(block_max_min=2, run_min=3), "invalid_settings"),
+    (lambda d: d["waits"].update(block_max_min=2, run_min=3), "out_of_range"),
+    (lambda d: d["waits"].update(block_max_min=2), "out_of_range"),                  # the default shortest run
+    (lambda d: d["waits"].update(gusts=2), "unknown"),
 ])
 def test_checks_across_settings(change, code):
     data = copy.deepcopy(GENERIC)
@@ -157,11 +164,12 @@ def test_overrides_by_dotted_path():
 
 
 @pytest.mark.parametrize(("changes", "says"), [
-    ({"waits.gusts": 30}, "waits.gusts: waits.gusts: no such setting"),
-    ({"zones.*.kc": 1}, "zones.*.kc: name the zone by its key"),
-    ({"zones.pool.kc": 1}, "zones.pool.kc: no zone pool"),
+    ({"waits.gusts": 30}, "waits.gusts: no such setting"),
+    ({"zones.*.kc": 1}, "zones.*.kc: names no zone of these settings"),
+    ({"zones.pool.kc": 1}, "zones.pool.kc: names no zone of these settings"),
     ({"budget.reading_day": 31, "waits.gust_kmh": -2},
-     "budget.reading_day: at most 28; waits.gust_kmh: at least 0 km/h"),
+     r"budget.reading_day: out of range \(from 1 to 28\); waits.gust_kmh: out of range \(from 0 to 200 km/h\)"),
+    ({"waits.block_max_min": 2}, r"waits.block_max_min: out of range \(from 3 to 120 min\)"),
     ({"window.start.sun": "sunset"}, "window.start.at: a clock time or a sunrise or sunset: exactly one"),
 ])
 def test_a_refused_override_names_each_path(changes, says):
@@ -170,12 +178,13 @@ def test_a_refused_override_names_each_path(changes, says):
 
 
 def test_a_refusal_carries_its_problems():
-    """`Refused` is a ValueError (its text as before) with each problem, for callers that put it in words."""
+    """`Refused` is a ValueError (its text in English) with each problem, for callers that put it in words."""
     with pytest.raises(F.Refused) as err:
         F.override(GENERIC, {"budget.reading_day": 31, "zones.lawn.key": "grass"})
     assert [(p.path, p.code) for p in err.value.problems] == [("budget.reading_day", "out_of_range"),
                                                               ("zones.lawn.key", "bad_key")]
-    assert isinstance(err.value, ValueError) and str(err.value).startswith("budget.reading_day: at most 28")
+    assert isinstance(err.value, ValueError) and \
+        str(err.value).startswith("budget.reading_day: out of range (from 1 to 28); ")
 
 
 def test_an_override_with_new_only_is_refused_only_for_what_it_adds():
@@ -265,8 +274,8 @@ def test_check_holds_every_value_to_its_row():
     data = copy.deepcopy(GENERIC)
     data["zones"][0]["area_m2"] = 0
     data["budget"]["reading_day"] = 31
-    assert [(p.path, p.detail) for p in F.check(data)] == [
-        ("zones.lawn.area_m2", "above 0 m²"), ("budget.reading_day", "at most 28")]
+    assert messages.render(F.refusal(F.check(data))) == (
+        "zones.lawn.area_m2: out of range (above 0, up to 100000 m²); budget.reading_day: out of range (from 1 to 28)")
 
 
 @pytest.mark.parametrize("rows", ["15 10\ninf inf", "15 inf\ninf 10", "inf 1e300"])
@@ -274,13 +283,13 @@ def test_check_holds_every_value_to_its_row():
 def test_a_price_without_end_is_refused(path, rows):
     f = F.field(path)
     p = F.check_value(f, F.parse(f, rows))
-    assert p.code == "bad_rows" and "each price a number up to" in p.detail
+    assert p.code == "bad_rows" and "each price a number up to" in messages.render(F.reason(p))
 
 
 @pytest.mark.parametrize(("path", "value", "says"), [
-    ("tariff.fixed", 2e12, "at most 1e+12"), ("zones.*.estimate_lpm", 0.005, "at least 0.01 L/min")])
+    ("tariff.fixed", 2e12, "from 0 to 1e+12"), ("zones.*.estimate_lpm", 0.005, "from 0.01 to")])
 def test_a_number_no_bill_or_zone_has_is_refused(path, value, says):
-    assert F.check_value(F.field(path), value).detail == says
+    assert says in messages.render(F.reason(F.check_value(F.field(path), value)))
 
 
 def test_a_zone_of_one_slow_dripper_is_taken():
@@ -293,6 +302,30 @@ def test_a_price_lost_by_the_store_is_shown_to_be_typed_again():
     assert F.format_value(f, [[15, 10], ["inf", None]]) == "15 10\ninf ?"
     with pytest.raises(ValueError, match="a number"):
         F.parse(f, "inf ?")
+
+
+@pytest.mark.parametrize(("change", "says"), [
+    (lambda d: d["waits"].update(gust_kmh="windy"), "waits.gust_kmh: un número"),
+    (lambda d: d["waits"].update(gust_kmh=float("inf")), "waits.gust_kmh: un número"),
+    (lambda d: d["budget"].update(reading_day=1.5), "budget.reading_day: un número entero"),
+    (lambda d: d["budget"].update(summer_months=[13]), "budget.summer_months: meses de 1 a 12"),
+    (lambda d: d.update(window={"start": {"at": 1290}}), "window.start.at: las horas van entre comillas"),
+    (lambda d: d.update(window={"start": {"at": "late"}}), "window.start.at: una hora, como H:MM"),
+    (lambda d: d["tariff"].update(blocks="15"), "tariff.blocks: cada fila dos números: hasta dónde"),
+    (lambda d: d["tariff"].update(blocks=5), "tariff.blocks: cada fila dos números: hasta dónde"),
+    (lambda d: d["tariff"].update(blocks=[[15, 10], [5, 60], ["inf", 9]]), "tariff.blocks: el límite de cada fila"),
+    (lambda d: d["tariff"].update(blocks=[[15, -1], ["inf", 9]]), "tariff.blocks: ningún número negativo"),
+    (lambda d: d["zones"][0].update(name=["Lawn"]), "zones.lawn.name: un texto"),
+    (lambda d: d.update(zones=[*d["zones"], d["zones"][0] | {"name": "Pots"}]),
+     "zones: claves de zona usadas dos veces: lawn"),
+    (lambda d: d.update(zones=5), "zones: una lista de zonas"),
+    (lambda d: d.update(waits=5), "waits: un mapa de sus ajustes"),
+    (lambda d: d["waits"].update(gusts=2), "waits.gusts: no existe esa configuración"),
+])
+def test_a_refused_value_says_what_it_should_be_in_spanish_too(change, says):
+    data = copy.deepcopy(GENERIC)
+    change(data)
+    assert messages.render(F.refusal(F.check(data)), ES).startswith(says)
 
 
 def test_a_price_of_zero_is_fine():
@@ -311,7 +344,7 @@ def test_problems_already_stored_are_not_new():
 
 
 @pytest.mark.parametrize(("changes", "says"), [
-    ({"zones.lawn.key": "grass"}, "zones.lawn.key: a zone's key can't be changed"),
+    ({"zones.lawn.key": "grass"}, "zones.lawn.key: a zone's key: .* it can't be changed"),
     ({"zones.lawn.name": {"a": 1}}, "zones.lawn.name: text"),
     ({"zones.lawn.name": ["Lawn"]}, "zones.lawn.name: text"),
 ])
@@ -345,17 +378,17 @@ def test_a_pasted_zone_without_a_key_is_numbered_and_a_new_key_refused():
 def test_two_zones_with_one_name_are_refused():
     data = copy.deepcopy(GENERIC)
     data["zones"][1]["name"] = " lawn"
-    assert [(p.path, p.code) for p in F.check(data, None)] == [("zones.verge.name", "duplicate_name")]
+    assert [(p.path, p.code) for p in F.check(data)] == [("zones.verge.name", "duplicate_name")]
 
 
 def test_malformed_zones_and_a_missing_name_are_refused_not_a_crash():
     """Review of F-225: pasted YAML can be anything; each is refused with a reason."""
-    assert [p.code for p in F.check(["x"], None)] == ["bad_value"]
+    assert [p.code for p in F.check(["x"])] == ["bad_value"]
     data = copy.deepcopy(GENERIC)
-    assert [p.code for p in F.check({**data, "zones": ["x"]}, None)] == ["bad_value"]
-    assert [p.code for p in F.check({**data, "zones": {"a": 1}}, None)] == ["bad_value"]
+    assert [p.code for p in F.check({**data, "zones": ["x"]})] == ["bad_value"]
+    assert [p.code for p in F.check({**data, "zones": {"a": 1}})] == ["bad_value"]
     data["zones"][1]["name"] = "  "
-    assert [(p.path, p.code) for p in F.check(data, None)] == [("zones.verge.name", "missing_name")]
+    assert [(p.path, p.code) for p in F.check(data)] == [("zones.verge.name", "missing_name")]
     _, _, problems = F.number_zones({"zones": [{"key": ["a"]}, {"key": {"b": 1}}]}, {"lawn"}, 0)
     assert [(p.path, p.code) for p in problems] == [("zones.1.key", "bad_key"), ("zones.2.key", "bad_key")]
     assert F.number_zones(["x"], {"lawn"}, 0) == (["x"], 0, [])
@@ -372,4 +405,136 @@ def test_odd_pasted_values_are_refused_not_a_crash(change):
             data["zones"][int(i)][name] = v
         else:
             data[k] = v
-    assert F.check(data, None)
+    assert F.check(data)
+
+
+# ---- anything pasted as YAML -----------------------------------------------------------------------------
+
+MALFORMED = {"empty": "", "null": None, "an empty list": [], "a list": [[1]], "a mapping": {"a": 1}, "a word": "x y",
+             "yes": True, "no number": math.nan, "past every number": 10 ** 400}
+
+
+def _fits(f: F.Field, value) -> bool:
+    """The malformed values that are some row's own: none where none is a value, a name of any text."""
+    return (value is None and f.nullable) or (value in ("", []) and f.kind == "rows") or \
+        (value == [] and f.kind == "months") or (value is True and f.kind == "boolean") or \
+        (value == "x y" and f.kind == "text")
+
+
+def _pasted(f: F.Field, value, key="lawn") -> tuple[dict, str]:
+    """The example with one value put at a row's place, and its path."""
+    data = copy.deepcopy(GENERIC)
+    data["zones"][0]["key"] = key
+    *above, name = f.path.split(".")
+    node = data["zones"][0] if f.per_zone else data
+    for part in above if not f.per_zone else ():
+        node = node.setdefault(part, {})
+    node[name] = value
+    return data, f"zones.{key}.{name}" if f.per_zone else f.path
+
+
+def _refused(data: dict, *paths: str) -> None:
+    """Refused, naming each path with a sentence in both languages, and nothing of Python's in either."""
+    problems = F.check(data)
+    assert set(paths) <= {p.path for p in problems}, (paths, problems)
+    en, es = messages.render(F.refusal(problems)), messages.render(F.refusal(problems), ES)
+    assert en != es
+    for said in (en, es):
+        assert all(f"{p}: " in said for p in paths), said
+        assert not re.search(r"Error|__|argument|NoneType|problem\.|options\.|[{}]", said), said
+
+
+@pytest.mark.parametrize("said", MALFORMED)
+@pytest.mark.parametrize("f", F.FIELDS, ids=lambda f: f.path)
+def test_a_malformed_value_anywhere_is_refused_by_its_place(f, said):
+    value = MALFORMED[said]
+    data, path = _pasted(f, value)
+    if f.kind == "key":                             # a zone with no usable key is told by its place in the list
+        path = "zones.x y.key" if said == "a word" else "zones.1.key"
+    if _fits(f, value):
+        across = {"last_block_inf", "window_edge"} | ({"required"} if path == "tank.capacity_l" else set())
+        plain, problems = F.read(data)
+        assert path not in {p.path for p in problems if p.code not in across}
+        assert problems or Settings.from_dict(F.resolve(plain, HOME))             # what is taken, the model loads
+    else:
+        _refused(data, path)
+
+
+@pytest.mark.parametrize("f", [f for f in F.FIELDS if f.per_zone and f.kind != "key"], ids=lambda f: f.path)
+def test_a_zones_key_with_a_dot_is_refused_with_the_zones_other_problems(f):
+    data, path = _pasted(f, [[1]], key="front.lawn")
+    _refused(data, path, "zones.front.lawn.key")
+
+
+@pytest.mark.parametrize("f", [f for f in F.FIELDS if f.required and f.kind != "key"], ids=lambda f: f.path)
+def test_a_required_setting_left_out_is_named(f):
+    data, path = _pasted(f, None)
+    del (data["zones"][0] if f.per_zone else data[f.path.split(".")[0]])[f.name]
+    _refused(data, path)
+    assert [p.path for p in F.check(data)] == [path]
+
+
+SECTIONS = sorted({f.path.split(".")[0] for f in F.FIELDS if "." in f.path} - {"zones"})
+
+
+@pytest.mark.parametrize("section", [*SECTIONS, "window.start", "window.end"])
+def test_a_section_that_is_no_mapping_is_refused(section):
+    *above, name = section.split(".")
+    for value in (5, True, None, [], [1]) if above else (5, True, None, [], [1], "", "x"):
+        data = copy.deepcopy(GENERIC)
+        node = data.setdefault(above[0], {}) if above else data
+        node[name] = value
+        _refused(data, section)
+
+
+@pytest.mark.parametrize("section", ["budget", "tariff"])
+def test_a_required_section_left_out_names_each_setting_of_it(section):
+    data = {k: v for k, v in GENERIC.items() if k != section}
+    _refused(data, *(f.path for f in F.FIELDS if f.required and f.path.startswith(f"{section}.")))
+
+
+@pytest.mark.parametrize("name", ["aera_m2", "waits.gust_kmh", 7])
+@pytest.mark.parametrize("section", ["", *SECTIONS, "zones", "window.start"])
+def test_a_misspelt_name_is_refused_where_it_is(section, name):
+    data = copy.deepcopy(GENERIC)
+    node = data["zones"][1] if section == "zones" else data
+    for part in section.split(".") if section not in ("", "zones") else ():
+        node = node.setdefault(part, {})
+    node[name] = 2
+    _refused(data, {"": "", "zones": "zones.verge."}.get(section, f"{section}.") + str(name))
+
+
+@pytest.mark.parametrize("name", ["latest_end", "before_sunrise_min"])
+@pytest.mark.parametrize("value", ["x", None, [], {"a": 1}, 10 ** 400])
+def test_the_old_windows_names_are_refused_like_the_rest(name, value):
+    data = {**GENERIC, "window": {name: value}}
+    _refused(data, f"window.{name}")
+
+
+def test_no_summer_month_is_the_winter_budget_all_year():
+    data = copy.deepcopy(GENERIC)
+    data["budget"]["summer_months"] = []
+    plain, problems = F.read(data)
+    assert not problems and F.minimal(plain)["budget"]["summer_months"] == []
+    assert Settings.from_dict(plain).budget.summer_months == frozenset()
+
+
+def test_two_zones_of_one_key_are_both_read():
+    data = copy.deepcopy(GENERIC)
+    data["zones"][1] |= {"key": "lawn", "dose_min_mm": "x", "soaked_pct": "y", "dry_pct": 5}
+    _refused(data, "zones.lawn.dose_min_mm", "zones.lawn.soaked_pct")
+
+
+def test_what_is_taken_is_kept_as_it_was_read():
+    """Text where a form's field would take it: read once, so the model never meets it."""
+    data = copy.deepcopy(GENERIC)
+    data["zones"][0]["valve"] = "3"
+    data["budget"]["summer_months"] = "10, 11, 12"
+    data["tariff"]["blocks"] = "15 10\ninf 70"
+    data["window"] = {"start": "1:30", "end": {"at": "6:00"}}
+    before = copy.deepcopy(data)
+    plain, problems = F.read(data)
+    s = Settings.from_dict(plain)
+    assert not problems and data == before
+    assert s.zones[0].valve == 3 and s.budget.summer_months == {10, 11, 12} and len(s.tariff.blocks) == 2
+    assert (s.window.start.at.isoformat(), s.window.end.at.isoformat()) == ("01:30:00", "06:00:00")

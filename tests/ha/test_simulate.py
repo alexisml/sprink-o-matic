@@ -174,7 +174,7 @@ async def test_a_refused_override_says_why_in_home_assistants_language(hass: Hom
         await act(hass, world, days=3, settings={"waits.gust_kmh": 999, "zones.lawn.key": "pond"})
     said = err.value.translation_placeholders["error"]
     assert "waits.gust_kmh" in said and "zones.lawn.key" in said and "200 km/h" in said
-    assert "fuera de rango" in said and "at most" not in said and "can't" not in said
+    assert "fuera de rango" in said and "out of range" not in said and "can't" not in said
 
 
 async def test_a_stored_setting_refused_since_doesnt_refuse_every_override(hass: HomeAssistant, world: World,

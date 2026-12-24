@@ -34,7 +34,7 @@ from .core import fields as F
 from .core.messages import Message, Name
 from .core.model import Settings
 from .panel import LANGUAGE, entry_shown, language, not_loaded
-from .settings_edit import Draft, home_site, window_says
+from .settings_edit import Draft, home_site, window_says, zone_of
 
 INPUTS = "inputs"                                     # the page of the inputs that serve no group in particular
 PAGES = (*F.GROUPS, INPUTS)
@@ -127,19 +127,15 @@ class Edit:
 
     def _problem(self, p: F.Problem) -> dict:
         """By the field of this page it is about; None: the page as a whole, or another page (a zone's: named)."""
-        parts, said = p.path.split("."), F.reason(p)
-        zone = next((k for k in parts[1:-1] if parts[0] == "zones" or parts[:2] == ["entities", "zones"]
-                     if k != "zones"), None)
+        parts, said, zone = p.path.split("."), F.reason(p), zone_of(p)
         try:
             key = INPUT + parts[-1] if parts[0] == "entities" else F.field(p.path).key
         except ValueError:
             key = None
         here = {r["key"] for r in page_of(self.draft, self.page, self.zone)["fields"]}
         if zone not in (None, self.zone):
-            name = next((z.get("name") for z in self.draft.zones if z["key"] == zone), None)
-            key, said = None, Message("verdict", {"zone": name or zone, "why": said})
-        return {"key": key if key in here else None, "says": said,
-                "detail": p.detail if p.code == "invalid_settings" else None}      # the model's own reason, in English
+            key, said = None, Message("verdict", {"zone": self.draft.name(zone), "why": said})
+        return {"key": key if key in here else None, "says": said}
 
 
 def edit(draft: Draft, page: str, zone: str | None, values: dict[str, Any]) -> Edit:

@@ -43,7 +43,6 @@ interface Got {
 interface Problem {
   key: string | null;                     // null: about the page as a whole, or another page
   says: string;
-  detail: string | null;
 }
 
 interface Checked {
@@ -320,7 +319,7 @@ export class SprinkOMaticSettings extends LitElement {
       ${this.plans ? this.preview(this.plans) : nothing}
       ${this.noPlan ? html`<p class="banner no-plan" role="status">${this.noPlan}</p>` : nothing}
       ${note}
-      ${this.problems.filter((p) => !p.key).map((p) => html`<p class="error problem" role="alert">${reason(p)}</p>`)}
+      ${this.problems.filter((p) => !p.key).map((p) => html`<p class="error problem" role="alert">${p.says}</p>`)}
       <div class="actions end">
         ${zone >= 0 ? html`<span class="zone">
           <button class="text error" ?disabled=${this.busy}
@@ -351,7 +350,7 @@ export class SprinkOMaticSettings extends LitElement {
         <button class="icon help" aria-expanded=${open ? "true" : "false"} aria-label=${this.t("settings_help", {label: f.label})}
           @click=${() => this.help(f.key, !open)}>?</button></div>
       ${control(f, typed ? this.typed[f.key] : f.value, this.around(f))}
-      ${problems.map((p) => html`<p class="error small problem" role="alert">${reason(p)}</p>`)}
+      ${problems.map((p) => html`<p class="error small problem" role="alert">${p.says}</p>`)}
       ${open ? html`<p class="quiet small">${f.help}</p>${this.limits(f)}` : nothing}
     </div>`;
   }
@@ -427,8 +426,6 @@ export class SprinkOMaticSettings extends LitElement {
     .preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
   `];
 }
-
-const reason = (p: Problem): string => p.detail ? `${p.says} (${p.detail})` : p.says;
 
 if (!customElements.get("sprink-o-matic-settings")) {
   customElements.define("sprink-o-matic-settings", SprinkOMaticSettings);

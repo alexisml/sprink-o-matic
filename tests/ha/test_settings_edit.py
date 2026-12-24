@@ -11,6 +11,7 @@ from custom_components.sprink_o_matic import settings_edit
 from custom_components.sprink_o_matic.core import fields as F
 from custom_components.sprink_o_matic.core import guard
 from custom_components.sprink_o_matic.core import night as night_mod
+from custom_components.sprink_o_matic.core.messages import render
 from custom_components.sprink_o_matic.settings_edit import Draft
 
 from .conftest import ENTITIES
@@ -272,3 +273,36 @@ async def test_the_runtime_heeds_the_tanks_sensor_only_when_the_tank_was_edited(
     draft.take(draft.change("tank", typed(draft, "tank")))                              # saved as it was: on purpose
     draft.tell_runtime(coverage_accepted=False)
     assert heard
+
+
+async def test_what_no_check_names_is_told_by_the_log_not_in_pythons_words(draft: Draft, monkeypatch, caplog):
+    """No such settings are known; if a check is ever missing, nothing is stored."""
+    def refuse(data):
+        raise TypeError("Budget.__init__() missing 1 required positional argument")
+    monkeypatch.setattr(settings_edit.Settings, "from_dict", refuse)
+    for problems in (draft.paste(F.copy(draft.settings)), draft.problems()):
+        assert refused(problems) == [("", "invalid_settings")]
+        assert render(F.refusal(problems)) == "settings: the settings can't be used: Home Assistant's log says why"
+    assert "missing 1 required" in caplog.text
+
+
+@pytest.mark.parametrize("value", ["", None, [], [[1]], {"a": 1}, "x y", 10 ** 400], ids=repr)
+async def test_no_malformed_value_pasted_is_a_crash(hass: HomeAssistant, options, value):
+    """Every row of the settings, as an entry's and as a new one's: taken, or refused by its path."""
+    stored = Draft.of(hass, await _setup(hass, options)).settings
+    for f in F.FIELDS:
+        for entry in (None, hass.config_entries.async_entries()[0]):
+            draft = Draft(hass, {}, {}, entry=entry) if entry is None else Draft.of(hass, entry)
+            data = F.copy(stored)
+            F._places(data, f)[0][0][f.name] = value
+            before = F.copy(draft.settings)
+            if problems := draft.paste(data):
+                assert draft.settings == before
+                assert all(p.path.startswith(f.path.split(".")[0]) for p in problems), problems
+
+
+async def test_pasted_text_a_field_would_take_is_stored_in_its_plain_form(draft: Draft):
+    data = F.copy(draft.settings)
+    data["zones"][0]["valve"], data["window"]["start"] = "3", "1:30"
+    assert not draft.paste(data)
+    assert draft.zones[0]["valve"] == 3 and draft.settings["window"]["start"] == {"at": "01:30:00"}

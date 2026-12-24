@@ -63,13 +63,13 @@ def test_join_and_fallback():
 @pytest.mark.parametrize("name", sorted(p.name for p in (PACKAGE / "messages").glob("*.json")))
 def test_translations_match_the_english_table(name):
     table = json.loads((PACKAGE / "messages" / name).read_text())
-    assert set(table) <= set(EN), f"{name}: keys English doesn't have"
+    assert set(table) == set(EN), f"{name}: a key missing is said in English, one English doesn't have never"
     for key, text in table.items():
         assert placeholders(text) == placeholders(EN[key]), f"{name}: {key}"
 
 
 def test_every_message_key_used_exists():
-    src = "".join(p.read_text() for p in (PACKAGE / "core").glob("*.py"))
+    src = "".join(p.read_text() for p in PACKAGE.rglob("*.py"))
     import re
     used = set(re.findall(r'Message\("([a-z_.0-9]+)"', src))
     assert used <= set(EN), used - set(EN)

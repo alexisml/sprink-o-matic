@@ -694,7 +694,7 @@
       },
       "zones": {
         "title": "Zones",
-        "description": "Pick a zone and what to do with it, or add one. {error}",
+        "description": "Pick a zone and what to do with it, or add one.",
         "data": {
           "zone": "Zone",
           "action": "Action"

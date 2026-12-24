@@ -248,8 +248,3 @@ def test_an_estimate_of_zero_or_less_is_no_flow_and_still_loads(lpm):
     raw["zones"][0]["estimate_lpm"] = lpm
     s = Settings.from_dict(raw)
     assert water.flow(s, s.zones[0], {}) is None
-    assert s.form_errors() == ["zones.lawn.estimate_lpm: must be above 0 L/min"]
-
-
-def test_settings_with_nothing_wrong_have_no_form_errors(settings):
-    assert settings.form_errors() == []

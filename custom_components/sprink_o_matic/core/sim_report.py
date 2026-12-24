@@ -16,7 +16,7 @@ from . import fields as F
 from . import night as night_mod
 from . import state as S
 from .budget import Run
-from .messages import Join, Message
+from .messages import Message
 from .model import Settings
 
 DAYS_MAX = 400               # the ledger's span (C-3)
@@ -173,11 +173,6 @@ def inputs(hours: list[S.Hour], gusts: dict[dt.datetime, float], winds: dict[dt.
     return (sim.Inputs(hours=tuple(hours), minute=sim.minutes_from_hours(hours, gusts, winds), forecast=forecast,
                        sun=lambda d: sun.get(d, night_mod.Sun()), raining_set=bool(entities.get("raining"))),
             "recorded" if gusts else "estimated")
-
-
-def refusal(problems: list[F.Problem]) -> Join:
-    """Refused settings in words, in any language: each path with its reason."""
-    return Join(tuple(Message("problem", {"path": p.path or "settings", "reason": F.reason(p)}) for p in problems))
 
 
 ASSUMED = ("rain", "wind")               # what a night may decide inside an hour (sim.assumed)

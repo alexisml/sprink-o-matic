@@ -128,7 +128,7 @@ async def async_simulate(hass: HomeAssistant, entry_id: str, data: dict) -> sim_
         try:
             settings = Settings.from_dict(F.override(base, req.settings, new_only=True) if req.settings else base)
         except F.Refused as err:              # in words, in Home Assistant's language
-            raise _invalid("sim_settings", error=messages.render(sim_report.refusal(err.problems),
+            raise _invalid("sim_settings", error=messages.render(F.refusal(err.problems),
                                                                  entry.runtime_data.table)) from err
         except (KeyError, TypeError, ValueError) as err:
             raise _invalid("sim_settings", error=err) from err
