@@ -371,7 +371,7 @@
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
       "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
-      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Water supply settings, Supply meter's place). Without it, leave the supply meter out for now.",
+      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Tank and meters, Supply meter's place). Without it, leave the supply meter out for now.",
       "meter_needs_an_estimate": "A zone with a water meter, its own or the supply's, needs its estimated flow too (the zone's settings, L/min): it is what tells a wrong meter. Leave the meter out for now, or give the zone its estimate first.",
       "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     },
@@ -772,7 +772,7 @@
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
       "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
-      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Water supply settings, Supply meter's place). Without it, leave the supply meter out for now.",
+      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Tank and meters, Supply meter's place). Without it, leave the supply meter out for now.",
       "meter_needs_an_estimate": "A zone with a water meter, its own or the supply's, needs its estimated flow too (the zone's settings, L/min): it is what tells a wrong meter. Leave the meter out for now, or give the zone its estimate first.",
       "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     },
@@ -934,7 +934,7 @@
     },
     "no_run_time": {
       "title": "Sprink-O-Matic: {entity} has no run-time number",
-      "description": "In Live, the zone {input} opens {entity} without a run-time number, so only Home Assistant switches it off at the pass's end. If Home Assistant stops or can't reach the controller meanwhile, only the controller's own run limit closes it. Set the zone's run-time number (Configure → its zone), and keep the controller's run limit set."
+      "description": "In Live, the zone {input} opens {entity} without a run-time number, so only Home Assistant switches it off at the pass's end. If Home Assistant stops or can't reach the controller meanwhile, only the controller's own run limit closes it. Set the zone's run-time number (in Configure → Zones), and keep the controller's run limit set."
     },
     "no_statistics": {
       "title": "Sprink-O-Matic: {entity} keeps no statistics",
@@ -970,19 +970,19 @@
     },
     "coverage_short": {
       "title": "Sprink-O-Matic: the settings can't water a hot day in full",
-      "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Window, or check the tank's fill in Configure → Tank. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if the coverage falls 10 points or more below what it was when dismissed, or if it reaches 100% and falls short again."
+      "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Watering window, or check the tank's fill in Configure → Tank and meters. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if the coverage falls 10 points or more below what it was when dismissed, or if it reaches 100% and falls short again."
     },
     "need_window": {
       "title": "Sprink-O-Matic: the window is too short for what the zones need",
-      "description": "With money no limit, most of the last nights that owed water would still have ended short, because the window closed first (its soaks, and the waits for rain, take part of it). No budget reaches full coverage like this: lengthen the window in Configure → Window if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, because the window closed first (its soaks, and the waits for rain, take part of it). No budget reaches full coverage like this: lengthen the window in Configure → Watering window if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "need_wind": {
       "title": "Sprink-O-Matic: the wind limits leave too little calm for what the zones need",
-      "description": "With money no limit, most of the last nights that owed water would still have ended short, waiting for the wind to drop. No budget reaches full coverage like this: raise the wind limits in Configure → Waits, or a zone's own in Configure → Zones, or lengthen the window in Configure → Window, if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, waiting for the wind to drop. No budget reaches full coverage like this: raise the wind limits in Configure → Waits, or a zone's own in Configure → Zones, or lengthen the window in Configure → Watering window, if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "need_tank": {
       "title": "Sprink-O-Matic: the tank fills too slowly for what the zones need",
-      "description": "With money no limit, most of the last nights that owed water would still have ended short, waiting for the tank. No budget reaches full coverage like this: check the tank's fill in Configure → Tank, or lengthen the window in Configure → Window. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, waiting for the tank. No budget reaches full coverage like this: check the tank's fill in Configure → Tank and meters, or lengthen the window in Configure → Watering window. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "need_night_max": {
       "title": "Sprink-O-Matic: the absolute maximum is under what the zones need",
@@ -1010,7 +1010,7 @@
     },
     "tank_assumed": {
       "title": "Sprink-O-Matic: the tank is in fallback mode",
-      "description": "No sensor has counted the tank since {since}: the one set is unavailable, or the tank must have refilled and it didn't show it. So the tank is in fallback mode: its fixed fill rate counts it from the last reading on, as if there were no sensor, and the watering goes on. That count is assumed. If the tank isn't really filling, the pump can run dry. Look at the tank and its sensor; if you can't be sure of the water, select Off until the sensor reads again. To have the watering held instead whenever the sensor is silent, leave the fill rate empty in Configure → Tank. This goes away when a sensor counts the tank again. Ignore this to dismiss it until then, a new failure warns again: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "No sensor has counted the tank since {since}: the one set is unavailable, or the tank must have refilled and it didn't show it. So the tank is in fallback mode: its fixed fill rate counts it from the last reading on, as if there were no sensor, and the watering goes on. That count is assumed. If the tank isn't really filling, the pump can run dry. Look at the tank and its sensor; if you can't be sure of the water, select Off until the sensor reads again. To have the watering held instead whenever the sensor is silent, leave the fill rate empty in Configure → Tank and meters. This goes away when a sensor counts the tank again. Ignore this to dismiss it until then, a new failure warns again: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "tank_held": {
       "title": "Sprink-O-Matic: no sensor counts the tank",

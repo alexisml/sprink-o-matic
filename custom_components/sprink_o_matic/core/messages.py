@@ -219,11 +219,11 @@ EN: dict[str, str] = {
     "need.limit.short_nights": ("What cuts it most is that the nights gave less water than worked out: they waited for "
                                 "the tank, the wind or the rain, or a zone gave less than its flow."),
     "need.limit.window": ("What cuts it most is the window: it closes before the watering is done, whatever the"
-                          " budget. Lengthen it in Configure → Window."),
+                          " budget. Lengthen it in Configure → Watering window."),
     "need.limit.wind": ("What cuts it most is the wind: zones wait for calm until the window closes, whatever the "
                         "budget. The limits are in Configure → Waits, and a zone's own in Configure → Zones."),
     "need.limit.tank": ("What cuts it most is the tank: it fills too slowly, whatever the budget. Check its "
-                        "fill in Configure → Tank."),
+                        "fill in Configure → Tank and meters."),
     "need.limit.night_max": ("What cuts it most is the absolute maximum per night, {max_l} L, whatever the "
                              "budget: your setting, in Configure → Budget."),
     "need.limit.missing_hours": ("How much of the need is covered isn't known: {hours} hours of this month's "
@@ -242,7 +242,7 @@ EN: dict[str, str] = {
     "need.limit_name.tank": "the tank",
     "need.limit_name.night_max": "the absolute maximum per night",
     "need.tank_left_out": ("The tank isn't counted here, so less water may be delivered: set its fixed fill rate in "
-                           "Configure → Tank."),
+                           "Configure → Tank and meters."),
     "need.said": "{statement} {hint}",
     "month.1": "January", "month.2": "February", "month.3": "March", "month.4": "April",
     "month.5": "May", "month.6": "June", "month.7": "July", "month.8": "August",
