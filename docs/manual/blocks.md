@@ -48,7 +48,7 @@ Tonight Lawn needs 25 minutes and Verge 12 minutes; Lawn is the drier, so it goe
 
 ## Suggested longest runs, by soil
 
-**On the Waits page: not in 2026.12.4 yet.** Water given faster than the soil takes it in runs off. These are typical longest runs before a pause, on flat ground, for spray heads that give about 38 mm of water an hour and rotors that give about 25. Make them shorter on slopes. A university leaflet gives shorter runs on clay (5 minutes for spray heads, 7 for rotors), so a clay garden may want those. Pause 30 to 60 minutes between runs, at least 60 on clay.
+The Waits page shows these too. Water given faster than the soil takes it in runs off. These are typical longest runs before a pause, on flat ground, for spray heads that give about 38 mm of water an hour and rotors that give about 25. Make them shorter on slopes. A university leaflet gives shorter runs on clay (5 minutes for spray heads, 7 for rotors), so a clay garden may want those. Pause 30 to 60 minutes between runs, at least 60 on clay.
 
 | Soil | Spray heads | Rotors |
 |---|---|---|

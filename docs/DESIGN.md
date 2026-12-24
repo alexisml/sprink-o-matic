@@ -520,7 +520,7 @@ Contents:
 - **The order in the wind: decided 2026-12-23 by the owner** (proposed here at first). A zone that must wait for calm lets a later due zone that may run go first, one valve at a time as always.
   - **Its cost, accepted:** with a short tank or night, the drier zone can lose water to a less dry one. For example, with 600 L in the tank and no refill, both zones owed 500 L, and Lawn, the drier, held by the wind until 01:00: Verge gets 500 L and Lawn 100 L. Waiting for Lawn would give it 500 L and Verge 100 L.
   - *Rejected: keeping the order and waiting for the windy zone.* The calm zones would lose their time to one exposed zone, and on a night that stays windy no zone would get water.
-- **Built** (not in 2026.12.4 yet): the wind limits per zone (F-035).
+- **Built** (in 2026.12.5): the wind limits per zone (F-035).
 - **Rejected:** a per-zone value for every setting; general values only.
 - **Settles** Q-111 and Q-68.
 - **Features:** F-005, F-035, F-221, F-203, F-232.
@@ -651,8 +651,8 @@ Contents:
   - **Water supply (F-227):** "this should be a setting yes, and in my case the tank is filled from mains, but the thing is that the pump is faster than mains, more flow; existing installs dont matter, but default to unlimited", then "the tank can have: a level sensor; a flow sensor from other place that tells us when its filling (and speed), and we know its full when no flow; or a hardcoded sensor of estimated flow and we calculate".
     - `supply.type`: `tank` or `unlimited`, **default `unlimited`**, with no "must choose" for a new entry (Q-54, replacing the proposal). No migration (D-59).
     - **A tank requires at least one of:** a level sensor (`tank.level_entity`), in litres or in % (% uses `capacity_l`); a fill flow sensor (`tank.fill_entity`): whether it is filling and how fast, and **full when the flow stops**; a fixed estimated fill rate (`fill_lpm`), calculated as today.
-    - **Writer's defaults (accepted):** when several are set, the level sensor wins, then the flow sensor, then the fixed rate, each falling back to the next when the better one is stale *(changed after 2026.12.4: with a sensor set, the fixed rate only once it failed, F-071)*. "Flow stopped = full" counts only after a refill was flowing and then stopped while the sensor stayed available; a mains cut that drops the sensor to unavailable falls back to calculating.
-    - **A stale level sensor (Q-55):** unavailable, or no report for 6 hours. And a freeze test: when a zone ran 10 minutes and the level didn't move, the sensor is not trusted for the rest of that night. *(Changed after 2026.12.4: until it reports something else, and only once its next report is due, F-227.)*
+    - **Writer's defaults (accepted):** when several are set, the level sensor wins, then the flow sensor, then the fixed rate, each falling back to the next when the better one is stale *(changed in 2026.12.5: with a sensor set, the fixed rate only once it failed, F-071)*. "Flow stopped = full" counts only after a refill was flowing and then stopped while the sensor stayed available; a mains cut that drops the sensor to unavailable falls back to calculating.
+    - **A stale level sensor (Q-55):** unavailable, or no report for 6 hours. And a freeze test: when a zone ran 10 minutes and the level didn't move, the sensor is not trusted for the rest of that night. *(Changed in 2026.12.5: until it reports something else, and only once its next report is due, F-227.)*
     - **The fill flow sensor (Q-56):** reuses F-073's refill code, built with the meters (F-214).
   - **Zone keys (F-225):** "B" (a key change is refused in the YAML editor too; renaming a zone is removing it and adding it again), and "lets call the internal key by zone number or something like that, then the key needs a zone name". Keys are internal and automatic, by number (`zone_1`, `zone_2`, …), never shown or edited, and every zone requires a name. No migration: existing installs aren't handled (D-59).
   - **Budget versus need (F-228):**
@@ -662,7 +662,7 @@ Contents:
     - **When (Q-72):** "B plus a recalculation during the day everyday", then "not midnight, i would say midday". After each night ends, after a settings change, and once a day at midday; not at midnight.
     - **What the full budget counts (Q-73):** "A, with a warning say that the window is too short or the tank fill is too slow, or something like that, to do 100% coverage". Only water that can be delivered, plus a warning naming what, other than money, keeps full coverage out of reach: the window, the tank's fill, or the integration's own absolute maximum (D-58). The controller's limits are not counted (Q-11). **Writer's default:** it can be dismissed like the other warnings (a repair that stays dismissed).
     - **Care (Q-74):** "A". Normal care only.
-    - **Where (Q-75):** "A, notification would be nice, a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable". The statement in the panel and the summary sensor, plus one logbook line a month. The notification is a feature of its own, F-234 (built, not in 2026.12.4 yet).
+    - **Where (Q-75):** "A, notification would be nice, a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable". The statement in the panel and the summary sensor, plus one logbook line a month. The notification is a feature of its own, F-234 (built in 2026.12.5).
   - **A summary of what happened (F-234, new):** a notification, configurable: off, at the month's end, or mid-month and at the month's end. It gives the waterings, the money spent against the budget, the coverage and anything unusual (nights stopped, alerts). **Writer's defaults:** on, at the month's end; an event on the bus, sent through the shipped blueprint (F-212, D-51), like F-230.
   - **Daily limits in the dry run (F-219): dropped.** "controller limits are out of our scope, and should really follow our decisions, not the other way round". The integration's own absolute maximum (D-58) applies on paper and in Live alike. This settles Q-11: the controller's limits are neither read nor mirrored.
   - **The simulator (F-217):** "for now A, eventually we will review but that's future work". S-1 to S-8 are accepted as built. Reviewing those assumptions is future work.
@@ -702,7 +702,7 @@ Contents:
   - the tank: full at the window's start, above its reserve, plus `fill_lpm` over the window, less the house's draw; a tank counted by sensors alone (no fixed rate) isn't checked, as its fill rate isn't known to the form;
   - zones without a flow estimate are left out, and named; with none, nothing is checked;
   - a warning, not a refusal: said once, the same settings sent again are kept (as the site far from home); a save that leaves the warning as the stored settings had it says nothing again (a form saved untouched, say; in the YAML route too); for a new entry, and the YAML route, it is said at the inputs step, where the whole settings are known;
-  - the text was English, like the forms' other messages; since the settings view (F-232, D-68, not in 2026.12.4 yet) it is in Home Assistant's language, English or Spanish.
+  - the text was English, like the forms' other messages; since the settings view (F-232, D-68, 2026.12.5) it is in Home Assistant's language, English or Spanish.
 - **Features:** F-227, F-228.
 
 ### D-62 Dismissed warnings: dismissed for good, one list with Restore, a weekly reminder
@@ -717,7 +717,7 @@ Contents:
 - **The coverage check (follow-up 3, "A but already dismissed once you accept"):** it is also a repair while the saved settings fall short. Saving the form past its warning accepts it: the entry goes straight to the dismissed list, never an active repair. As in follow-up 1, it stays dismissed after later setting changes, its entry taking the new figure (since 2026-12-22, until coverage falls 10 points, below). It goes when the settings reach 100%. If it falls short with no form saved (the normals or the sun moving), it is an active repair, unless that kind is dismissed already.
 - **When a dismissed coverage warning comes back (decided 2026-12-22 by the owner; in 2026.12.4):** "B BUT only comes back if we go down by 10", then "if dismissed at 70, then lowers to 60, it comes back... but if lowers to 65, not". Dismissing it remembers the coverage at that moment; 10 percentage points or more below that, the entry leaves the list and the warning is back with the new figure, and dismissing it again remembers that one. At 100% the entry leaves the list too, and a later shortfall is a new warning. Rejected: keeping the entry at 100%, marked "doesn't hold now" (it would stay silent for good if coverage fell again); warning again at any fall; after 100%, staying quiet until 90%. The 10 is a constant (`coverage.BACK_PCT`), not a setting.
   - **Writer's defaults, open to the owner:** a rise while dismissed doesn't move the remembered figure: the 10 points count from what was accepted; exactly 10 points lower is back; an entry dismissed before this rule takes the coverage of the first check as its figure; a form saved past its warning remembers the coverage it saved; coverage that can't be worked out changes nothing.
-  - **Writer's default, open to the owner (2026-12-22; not in 2026.12.4 yet):** coverage is shown rounded down to a whole percent, and the rule uses that same figure: 99.6% shows 99% and is short, and a fall shown as 70% to 60% is back. Rejected: rounding to the nearest, with the rule on the exact figure (99.6% read "100%" while the warning stood, and 69.6% to 60.4% read as 10 points without coming back).
+  - **Writer's default, open to the owner (2026-12-22):** coverage is shown rounded down to a whole percent, and the rule uses that same figure: 99.6% shows 99% and is short, and a fall shown as 70% to 60% is back. Rejected: rounding to the nearest, with the rule on the exact figure (99.6% read "100%" while the warning stood, and 69.6% to 60.4% read as 10 points without coming back).
 - **A new entry short of coverage is warned from day one (decided 2026-12-22 by the owner, "B"; in 2026.12.4):** the repair is up from its first check, though its inputs step said so too. Rejected: starting quiet, creating the entry counting as accepting the warning (the writer's default until then). An entry made before keeps its dismissed list as it is.
 - **The reminder's day is Wednesday (decided 2026-12-22 by the owner; in 2026.12.4):** "why not mid week?". Rejected: Monday (the writer's default until then), since a week's first morning is a bad moment for a reminder. No time was named, so 09:00 stays (writer's default).
 - **Writer's defaults (built 2026-12-21, in 2026.12.4), each open to the owner:**
@@ -767,14 +767,14 @@ Contents:
 - **One function decides it** (`need.limits`), for the statement, the nightly warning and its repair, so they can't disagree.
 - **Rejected:** a bare "By design" (it doesn't say which of the two budgets, or that it is neither); the plain sentence "this month is on course to cover about 45%" (it leaves the reader to guess).
 - **Defaults, open to the owner:** the limits are ranked by the litres that lifting each one alone would give back, not by the litres each takes; and a month switched from Live to Dry run keeps its real nights up to the switch. Both, and what they replace, are in [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost).
-- **Status:** Built, not in 2026.12.4 yet.
+- **Status:** Shipped 2026.12.5.
 - **Features:** F-228, F-060, F-064.
 
 ### D-65 One coverage warning for one cause
 - **Decided 2026-12-22 by the owner ("A"):** when the settings' coverage warning and the nightly one (D-61) are both due for the same cause, the window or the tank, only the settings' one shows. The nightly one stays quiet while it stands.
 - **Rejected:** showing both (two repairs for one thing to fix).
 - **Writer's default, open to the owner:** a settings' warning that was dismissed keeps the nightly one quiet for its cause too, since the owner already said they know, until the settings reach full coverage for that cause; when coverage falls 10 points it is the settings' one that comes back (D-62). A nightly warning for another cause still shows.
-- **Status:** Built, not in 2026.12.4 yet.
+- **Status:** Shipped 2026.12.5.
 - **Features:** F-228, F-227.
 
 ### D-66 What someone else waters: watering done, not ours to pay for
@@ -795,12 +795,12 @@ Contents:
 | Not counted at all, dryness included | The zone would be watered twice. |
 | Out of the tariff too, our litres priced as if theirs hadn't run | The bill would show more than the integration says: past a block's edge ours really costs the dearer price. |
 
-- **Status:** Built, not in 2026.12.4 yet.
+- **Status:** Shipped 2026.12.5.
 - **Features:** F-213, F-024, F-060, F-228.
 
 ### D-67 The oldest Home Assistant supported: 2026.11.0
 
-*Decided 2026-12-23. **Not in 2026.12.4 yet.***
+*Decided 2026-12-23. Shipped 2026.12.5.*
 
 - **The rule:** the promise starts at a version whose own dependencies are patched as far as fixes exist, and that the suite can still run on. Home Assistant 2026.10 pins a Pillow with known security problems; 2026.11.0 is the first with Pillow 13.0.0, which fixes all of them but one. That one, and four of orjson's, have no fixed release yet. The fourth of orjson's is only in Home Assistant 2026.11 or newer, whose orjson is newer; the rest are in 2026.10 too.
 - **The tests** run on Home Assistant 2026.12.3, with its own test plugin, `pytest-homeassistant`. The one used before, `pytest-homeassistant-custom-component`, stopped at 2026.10.4, and held the tests there. CI runs that one version. The suite was run once on 2026.11.0, by hand, when this was decided.
@@ -825,13 +825,13 @@ Contents:
 - **Administrators only**, reading included, as Configure: each command refuses anyone else. Rejected: every user who may control entities.
 - **Writer's defaults:** which rows are advanced; the integration's own one-time writes of a default keep the force; a dry-run night under way isn't asked about; with a night only waiting, the question says the watering isn't over instead of "it is watering now".
 - **Configure, by the same code:** its Save asks the same question and cancels the force, and one opened before a change stored elsewhere is refused as `stale`, since its copy would silently bring the old values back. It ends there and says to open it again (writer's default; why, and what was rejected, in F-232).
-- **Status:** built, all of it, not in 2026.12.4 yet.
+- **Status:** Shipped 2026.12.5, all of it.
 - **Features:** F-232, F-226, F-233.
 
 ### D-69 Probe trust is set in the settings, like the rest
 - **Decided 2026-12-23 by the owner,** who was asked what the dashboard's *Probe trust* slider should do with a force waiting for its night: the setting goes into the settings view. It is a field of the Soil probes page, and of Configure's form from the same table, kept by Save; so a change asks and cancels a waiting force as any other does (D-68).
 - **Rejected:** the slider stays and keeps the force (one setting that escapes the rule); the slider stays and cancels it silently (a slider can't ask).
-- **The slider is removed,** `number.sprink_o_matic_probe_trust`, so the value is set in one way and nothing saves without asking. It wrote the same stored setting as the forms, so an install keeps its value; setup takes the old entity out of the registry. An automation or a card that used it stops working: the manual says so. *Status:* built, not in 2026.12.4.
+- **The slider is removed,** `number.sprink_o_matic_probe_trust`, so the value is set in one way and nothing saves without asking. It wrote the same stored setting as the forms, so an install keeps its value; setup takes the old entity out of the registry. An automation or a card that used it stops working: the manual says so. *Status:* shipped 2026.12.5.
 - **Features:** F-221, F-232.
 
 ## Open questions
@@ -850,7 +850,7 @@ Found at 0.6.0. The code is right; the doc needs fixing. Ids are never reused; a
 | X-6 | `state.plan` vs `night._wait` | the plan is "the same night simulation" | When the controller's per-run limit is unknown, the plan assumes 15 min (`limit_min or 15`), while the real night waits (`no_limit`). The plan can show passes a night wouldn't run. **Resolved** with D-42's run maximum (built, not released): neither the plan nor the night reads the controller's limit. |
 | X-7 | The actuator's planned refusals (minutes ≤ limit, other zone closed, controller online, ceiling not passed) | described as the actuator's checks | Not in `actuator.py` (B4 not built). Today only the mode gate exists. |
 | X-8 | Dry run "waits as Live would" | implies Live-equivalent decisions | The planner's `last_night` check never fires from dry-run nights (Q-9), and the controller's daily limits never trip on paper (F-219). **Kept so by D-60:** the dry run has no memory between nights (Q-9), and F-219 is dropped: the integration's own absolute maximum binds on paper and in Live alike. |
-| X-9 | `core/planner.py` `_advice` | advice is shown to the user | `begin_night` returned the advice, always none since the shares went (F-202), and the runtime dropped it. **Resolved** after 2026.12.4: removed; F-067's advice is a repair made in `core/uneven.py` (F-215). |
+| X-9 | `core/planner.py` `_advice` | advice is shown to the user | `begin_night` returned the advice, always none since the shares went (F-202), and the runtime dropped it. **Resolved** in 2026.12.5: removed; F-067's advice is a repair made in `core/uneven.py` (F-215). |
 | X-10 | `manifest.json` `documentation` | — | **Resolved** at the move: it points at this repository. |
 | X-11 | `README.md` | — | **Resolved** at the move: the README holds no house-specific values or names. |
 | X-12 | `planner._if_watered` vs the night | "if it watered" gives the night's passes | It sizes the passes from the litres and the controller's limit but not from the window's end, so a long night can show more passes than the window lets run. |
@@ -868,7 +868,7 @@ The owner decided, in one day:
 - **Design E's core** (D-27–D-30): one money pool, a weight per zone, a short night split by weighted water-filling, and a nightly limit calculated from the budget.
 - **Blocks** (D-31, D-32, D-42): the longest continuous watering is the integration's own setting, per block, filled up to the maximum, with a short gap between zones; no controller limit is read.
 - **The join rule** (D-33): a nearly-due zone joins from 80% of its due mark.
-- **Budget versus need** (D-34): a budget below the need is a choice, shown as one; the feature that shows it (F-228) is merged, not in 2026.12.4 yet.
+- **Budget versus need** (D-34): a budget below the need is a choice, shown as one; the feature that shows it (F-228) shipped in 2026.12.5.
 - **Raining now** (D-35): the flag counts only with rain measured.
 - **Making the money last** (D-36, D-38, D-39): one selection, `budget.spread` = `expected` (default for new installs), `calendar` or `pacing`; a notice when the month's money is gone and a top-up are proposed with it.
 - **Rest nights** (D-37): a setting, default 1, as today.
@@ -966,3 +966,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-23 | Soil and sprinkler type built, not released (F-235, D-60): the Waits page suggests each zone's longest run; nothing the integration does reads them. |
 | 2026-12-23 | Why a value is refused, in Home Assistant's language in Configure too, not released (F-226): one sentence per reason for the forms, the YAML, the panel and the simulator. The forms name the setting and the zone as they show them; the YAML and the simulator, by path. Pasted settings are read once, by the table, so a required setting left out and an empty value (`null` too, taken and stored before) are refused by path, never in Python's words. |
 | 2026-12-23 | A night that fails is never silent, built, not released (F-236): an error as a night starts or goes on, or a stored setting nothing can use, raises the Alert, a repair and a line on the panel that say watering did not run and why, once per cause, and is logged once. Before, an empty budget stopped every night with only the log to tell, about 400 lines of it a night. A weekly reminder that failed stopped the watering too: now it stands alone. The watch on our valves and the count of their water don't: with either failing, our valves close at once. One failed step is let pass, the second in a row ends the night. A setup stopped by a stored setting names it. |
+| 2026-12-24 | Release 2026.12.5: everything merged since 2026.12.4 (#60–#84), which the rows above call not released: the panel's settings, with Configure asking the same (F-232, D-68, D-69), budget versus need and the month's summary (F-228, F-234), outside waterings as watering done (F-213, D-66), the tank's fallback (F-071, F-072, F-227), free water and lost prices (F-061), wind limits per zone (F-035), soil and sprinkler types (F-235), refusals in Home Assistant's language (F-226), a night that fails told (F-236), and Home Assistant 2026.11.0 as the oldest (D-67). |

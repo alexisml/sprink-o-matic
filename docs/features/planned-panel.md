@@ -6,7 +6,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 
 ### F-232 A panel of its own: simple, advanced and debug views
 - **Want:** the owner's words: "We probably want to implement a custom dashboard, like alarm does or the other irrigation integration does. I think we can move the configuration there as well, and make all usage more comprehensible. With a simple view and an advanced one (at least). Maybe and a debug view."
-- **Status:** Shipped in part: the backend (the websocket commands and the view) 2026.12.1; the page, with the simple and debug views, 2026.12.3; design E on the pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view (stage 4, D-68, D-69), with Configure asking what the panel asks: merged, not in 2026.12.4 yet. Left of the stages: nothing. Not built of the design below: the debug view's export and replay, and its balance and budget tabs.
+- **Status:** Shipped in part: the backend (the websocket commands and the view) 2026.12.1; the page, with the simple and debug views, 2026.12.3; design E on the pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view (stage 4, D-68, D-69), with Configure asking what the panel asks: 2026.12.5. Left of the stages: nothing. Not built of the design below: the debug view's export and replay, and its balance and budget tabs.
 - **Decided in part** 2026-12-17 (D-45): the owner decided to build the panel, read-only first ("yes, build the panel, read-only first"), and accepted the twelve details listed in D-45. From "How the two named integrations do it" on, this page is the design as proposed; where the build differs, the points below win.
 - **Changed 2026-12-19 (D-57), over what the rest of this page says:** the first page is short (alert, tonight, zones, "Force…"), with last night, the money and the tank on their own pages; one force page shows the four choices, each leading to its confirmation; every press but skip and pause asks first; the words come from the integration's message tables; the page is tested in a real browser. The data behind these pages is built (`core/view.py`, the websocket commands in [ARCHITECTURE](../ARCHITECTURE.md)), since 2026.12.1.
 - **The simple view, since 2026.12.3** (`frontend/`, Lit and TypeScript, built by Rollup into `custom_components/sprink_o_matic/panel/panel.js` by CI and the release workflows, never committed). Its pages are D-57's; its words are `panel.page.*` in the message tables; it is tested in Chromium on every recorded scene in both languages at phone and desktop widths, plus each press flow, against a stand-in for Home Assistant (`frontend/test/`). The settings view came later: below.
@@ -121,7 +121,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
 
 - The figures are the button's sensor (F-233). The amount field is Force full's only; with it, the figures are worked out again for that amount. A "tonight" page also offers to cancel a force already set for tonight.
 
-- **Addresses and Back** (merged, not in 2026.12.4 yet):
+- **Addresses and Back** (since 2026.12.5):
   - Each page has its own address under the panel's (`/sprink-o-matic/money`, `/sprink-o-matic/force/force_now`), so it can be linked and survives a reload. An address the panel doesn't have shows the first page.
   - When a page is opened, then it adds one history entry, and the browser's or the app's Back returns from it.
   - When the arrow is pressed (or a force choice's Cancel), then it goes to the page above: a step back when the person came from there, else in this page's place. So Back after the arrow never returns to the page just left. Pressed twice at once, it goes up one page.
@@ -194,7 +194,7 @@ All three are one panel, `Irrigation` in the sidebar, drawn with Home Assistant'
   - the panel draws its fields, sent to it by the integration;
   - Configure's forms (F-226) are kept and generated, not written by hand (D-45).
   Rules that tie fields together (unique zone keys, a meter or an estimate, a tariff ending in `inf`, the window resolving) stay in the model and come back as errors on named fields.
-- **A small websocket API** in the integration, the panel's only door. As proposed; the commands built are `subscribe`, `words`, `force_figures`, `dismiss`, `restore`, `debug` and `ledger` ([ARCHITECTURE](../ARCHITECTURE.md)), and since 2026-12-23, not released, the four `settings/…` below as built (`schema` went into `get`):
+- **A small websocket API** in the integration, the panel's only door. As proposed; the commands built are `subscribe`, `words`, `force_figures`, `dismiss`, `restore`, `debug` and `ledger` ([ARCHITECTURE](../ARCHITECTURE.md)), and since 2026.12.5 the four `settings/…` below as built (`schema` went into `get`):
 
 | Command | Who | Does |
 |---|---|---|

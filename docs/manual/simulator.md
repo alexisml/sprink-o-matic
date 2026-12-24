@@ -41,7 +41,7 @@ The response has:
 | `notes` | What the replay assumed, in words. Read these first. |
 | `period` | First day, last day, number of days. `spin_up_from`: where the balance starts. |
 | `totals` | Litres per zone, cost, days each zone was at or past its due mark, nights watered, nights stopped early by reason, `verdicts`: each zone's nights by verdict (`water`, `resting`, `not_due`, …), and `nights_assumed`: the nights whose rain or wind was decided inside an hour, which the station's history doesn't keep. |
-| `real` | What the integration's own records hold for the same days: `kind` is `watered`, `dry_run` (only dry-run bookings, on paper), `mixed` or `none`. Watered litres, and the cost of ours; dry-run litres apart. `outside_l`: the part of the litres someone else gave, in no cost (**not in 2026.12.4 yet**, which counts it). |
+| `real` | What the integration's own records hold for the same days: `kind` is `watered`, `dry_run` (only dry-run bookings, on paper), `mixed` or `none`. Watered litres, and the cost of ours; dry-run litres apart. `outside_l`: the part of the litres someone else gave, in no cost. |
 | `gaps` | Station hours missing or lacking a value, in all, per month (`months`) and the days that had any, counted as the dryness balance takes them: a solar reading missing by day fills the hour from the month's normal and is counted; at night it is 0 and not a gap. |
 | `settings_changed` | The settings this run changed, by path. |
 | `request` | What was asked, with the gust it used: `recorded` (each hour's maximum from the recorder) or `estimated` (the hour's mean wind). |

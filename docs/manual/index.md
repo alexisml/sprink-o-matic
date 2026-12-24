@@ -2,7 +2,7 @@
 
 This manual is for people who run Home Assistant and want to try Sprink-O-Matic. You don't need to be a programmer: everything is set in forms.
 
-It describes release **2026.12.4**. Every statement comes from the code. Passages marked **Not in 2026.12.4 yet** describe what is built on `main` for the next release; the release that brings them removes the marker. Where a rule is already described in [FEATURES.md](../FEATURES.md), the manual links to it by its id (for example [F-001](../features/watering.md#f-001-night-window)) instead of repeating it.
+It describes release **2026.12.5**. Every statement comes from the code. Passages marked **Not in 2026.12.5 yet** describe what is built on `main` for the next release; the release that brings them removes the marker. Where a rule is already described in [FEATURES.md](../FEATURES.md), the manual links to it by its id (for example [F-001](../features/watering.md#f-001-night-window)) instead of repeating it.
 
 > **Warning: in development.** Sprink-O-Matic is experimental and is being built and tested on a single installation. Its behaviour, settings, entities and stored data may change or break without notice, and an update may need manual steps. **In the mode Live it opens your valves.** A new install starts in Off, and only an administrator can choose Live. Do not rely on it to water a garden unattended. It does not replace your controller's own limits, or someone looking at the garden.
 

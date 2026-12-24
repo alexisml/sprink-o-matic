@@ -24,7 +24,7 @@ Four buttons water when the night's own rules wouldn't: through a rest night, ra
 | The rain forecast, and rain measured during the night | Rain totals unknown (the dryness can't be trusted). Not in a zone whose soil probes alone say it is due |
 | Wind | The tank, and a flow known for the zone |
 | The soil's wet mark | "Pause while on" and "wait while on" entities |
-| The month's budget (what is over it is booked as extra, below) | Someone else watering: it waits, as any night does (not in 2026.12.4 yet: and their litres come off what is owed) |
+| The month's budget (what is over it is booked as extra, below) | Someone else watering: it waits, as any night does (and their litres come off what is owed) |
 | | Every safety limit: faults, valve checks, the run maximum per block, the soak after each block |
 
 A forced watering is a night like any other: the same passes, blocks and soaks, the same events on the bus, the same valve checks in Live, the same Cut button. Only the rules above change.
@@ -35,7 +35,7 @@ A forced watering is a night like any other: the same passes, blocks and soaks, 
 - **Now while a night is under way** is refused with a message: that night already waters what it owes. Press Cut first if you want to force.
 - **Tonight** marks the next night that hasn't begun as forced. Pressed during or after tonight's window, that is tomorrow night. A second press replaces the first (Force full after Force, for example). The mark survives a restart, and it is spent when its night begins. The Tonight sensor's plan starts with "Forced." while it is set.
 - **"Tonight" holds only in the mode it was pressed in.** Changing the mode before its night (Dry run to Live, or Live to Dry run) drops it: the logbook says so and the event `force_cancelled` fires ([Events](events.md)). Press it again in the new mode if you still want it. So a press in Dry run never becomes a real watering.
-- **Changing a setting cancels it,** from the panel or from Configure, after asking and naming it ([The settings](panel.md#the-settings)). A save that changes nothing, or is refused, keeps it. **Not in 2026.12.4 yet.**
+- **Changing a setting cancels it,** from the panel or from Configure, after asking and naming it ([The settings](panel.md#the-settings)). A save that changes nothing, or is refused, keeps it.
 - **To take back "tonight"** before its night begins, call `sprink_o_matic.cancel_force`. A forced night under way is stopped with Cut.
 
 ## In Dry run and Live
