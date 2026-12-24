@@ -64,7 +64,13 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 > **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
-**Updating from 2026.12.4 or earlier:**
+**Updating from 2026.12.5 or earlier:**
+
+- **An administrator changes the mode in the panel's Settings now** (or with its entity, as before). Home has no mode button any more, for anyone: it says when it is Off or a dry run, and in Live just the plan ([The panel](panel.md#the-tabs)).
+- **Reload a panel page that was open during the update.** It says that it is older than the integration.
+- The two window sensors are called *Watering window start* and *Watering window end*; their entity ids stay. Some messages changed their words too, most of them in Spanish: check an automation that looks for the words of a message.
+
+**Updating from 2026.12.4 or earlier,** also:
 
 - Update Home Assistant to 2026.11.0 or newer first.
 - **The *Probe trust* number entity is removed.** Its value is kept, and is set in the panel's **Settings** or in Configure → Soil probes. Take the entity out of any dashboard or automation that uses it.
@@ -76,6 +82,7 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 | Going back to | It refuses, or loses |
 |---|---|
+| 2026.12.5 | Nothing: its settings and its stored data are the same. Reload a panel page that was open. |
 | 2026.12.4 | `budget.good_pct`, `notices.summary`, and a zone's `wind_mean_kmh`, `gust_kmh`, `soil` and `sprinkler`. It ignores the garden's `soil`. If the last night failed ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)), the panel shows nothing until another night has ended, and then comes back by itself; the Last night sensor is missing, with an error in the log, until then and a restart. The watering goes on. |
 | 2026.12.3 | All of the above, and `supply`, `notices`, `meter_factor` and a zone's `balance_negative_dry`; `supply_meter`, when a zone has an `estimate_lpm`; and a tank left out, as 2026.12.3 always needs `tank.capacity_l`. It doesn't read the water meters, a tank's sensors or a water balance picked as a soil probe, and forgets which warnings were dismissed. **A flow learned from a meter can't be read by 2026.12.3 at all:** it fails to load with `could not convert string to float: 'runs'`. Before going back, take every water meter out of the inputs and save: that forgets the flows learned. |
 | 2026.12.2 | All of the above, and `budget.spread`, `budget.notify_gone`, `night` (whose `max_l` is filled in once by itself), and a zone's `weight` and `max_night_l`. |

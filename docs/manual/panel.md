@@ -6,7 +6,7 @@ Everything it says comes from the integration, in your user's language (English 
 
 ## The tabs
 
-**Not in 2026.12.5 yet:** up to 2026.12.5 the first page had a button to each of the other pages, and the mode was changed with the button at the top right.
+Up to 2026.12.5 the first page had a button to each of the other pages, and the mode was changed with the button at the top right.
 
 - **Home:** tonight and the zones, below. Force irrigate and the dismissed warnings open from it.
 - **Last night.**
@@ -22,7 +22,7 @@ On a phone the tabs are at the bottom, as in Home Assistant's settings; on a wid
 - **Warnings:** the warnings not dismissed (a night that failed, the absolute maximum's, a long dry spell, the money gone, the settings' coverage, a zone left drier on short nights, a meter's warnings), the same as Home Assistant's repairs. An administrator can **Dismiss** each: for good, but the settings' coverage can come back, and so does the tank's sensor at its next failure ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)); see [Repairs](messages.md#repairs). One that a setting settles has a button to its page too, such as **Tank settings** or **Zone settings**.
 - **Tonight:** the window, what the night is doing now (watering, waiting and why, done), and what each zone will do, with the cost. **Cut** ends a night under way. Under it, tonight's limit in litres with its minutes beside it (or why there is none), what the night may use and what set that (tonight's limit, the money left, or the absolute maximum), the absolute maximum per night, and the tank's litres. If the night reached the absolute maximum, or the plan is held there, that is said in red: check the settings (not in Off).
 - **The zones:** each zone's dryness against its due mark, as a bar with the figures beside it; its weight; whether it is paused, skipped or watering; when it last watered; its flow, measured or estimated; its soil probes, if it has any. **Skip tonight** and **Pause** are here. Below the zones, the last short night: tap it to see how it was shared by weight, each zone's litres and how dry it was left (see [Short nights](short-nights.md)).
-- **Force irrigate:** what forcing would give and cost now, and tonight; **Force…** opens the four ways. (**Not in 2026.12.5 yet:** up to then, only the button.)
+- **Force irrigate:** what forcing would give and cost now, and tonight; **Force…** opens the four ways. (Up to 2026.12.5, only the button.)
 - **Dismissed warnings,** for an administrator, when any are: a page with each, when it was dismissed, its latest figures, whether it holds now, and **Restore**. The settings' coverage leaves the list by itself at 100%, or when it falls 10 points or more below what it was when dismissed (then it warns again).
 
 ## Last night, Money, Tank
@@ -46,23 +46,23 @@ You can bookmark a page, link to it from a dashboard, or reload it:
 
 ## What asks first
 
-**Skip tonight** and **Pause** (and what undoes them) act at once. Every other press asks first, with what it will do: Cut, Tank full, a change of mode, budget care to YOLO, taking back a forced watering. Any other budget care changes on **Save**, with no question (**not in 2026.12.5 yet**: up to then every one asked) ([D-57](../DESIGN.md#d-57-the-panels-pages-a-short-home-what-asks-first-one-force-page)).
+**Skip tonight** and **Pause** (and what undoes them), and a warning's **Dismiss** and **Restore**, act at once. Every other press asks first, with what it will do: Cut, Tank full, a change of mode, budget care to YOLO, taking back a forced watering. Any other budget care changes on **Save**, with no question (up to 2026.12.5 every one asked) ([D-57](../DESIGN.md#d-57-the-panels-pages-a-short-home-what-asks-first-one-force-page)).
 
 ## Force irrigate
 
-**Force…** shows tonight as it stands (the plan, how dry each zone is, what limits the night, the tank) and, under it, the four ways to force, each with what it would water and cost. **Not in 2026.12.5 yet:** up to then, the page had only the four ways. Tap one for its own page: what each zone would get, the total, the cost and how much of it is past the month's budget, and when it starts. That page is its question: its button waters (or sets tonight's watering). Force full's page also takes an amount of your own, in mm: the figures are worked out again for it once you stop typing. See [Force irrigate](force.md).
+**Force…** shows tonight as it stands (the plan, how dry each zone is, what limits the night, the tank) and, under it, the four ways to force, each with what it would water and cost. Up to 2026.12.5 the page had only the four ways. Tap one for its own page: what each zone would get, the total, the cost and how much of it is past the month's budget, and when it starts. That page is its question: its button waters (or sets tonight's watering). Force full's page also takes an amount of your own, in mm: the figures are worked out again for it once you stop typing. See [Force irrigate](force.md).
 
 A forced watering set for tonight shows on Home, and on the force page with **Take it back**.
 
 ## Who may do what
 
-Every user of your Home Assistant may open the panel. A read-only user sees everything, with each button greyed and the reason beside it. Changing the mode needs an administrator; everything else is for every user who isn't read-only ([D-47](../DESIGN.md#d-47-who-may-act-the-top-up-and-the-mode-for-administrators-the-rest-for-everyone), [D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)).
+Every user of your Home Assistant may open the panel. A read-only user sees everything, with each button greyed and the reason beside it; budget care has only the reason, and no **Change**. Changing the mode needs an administrator; everything else is for every user who isn't read-only ([D-47](../DESIGN.md#d-47-who-may-act-the-top-up-and-the-mode-for-administrators-the-rest-for-everyone), [D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)).
 
 ## The settings
 
 For administrators, the **Settings** tab (up to 2026.12.5, a line on the first page). Its first card is the **mode**: **Change** opens the three, each with what it does, and **Save** asks first ([Modes](modes.md)). Below it is a page for each part, with a line on what it is for: site, tariff, zones, budget, tank and meters, waits, watering window, soil probes, and weather and controller (the entities that belong to no other part, and the safety message). Configure keeps them all too. Both change the same settings, by the same rules ([Setup](setup.md)); editing them all at once as YAML is only in Configure.
 
-- **Each setting** has its help under it: what it does, what a number may be, and what empty means. **More about this page,** at the bottom of some, says more and opens this manual. (**Not in 2026.12.5 yet:** up to then, a **?** opened the help.) A number takes a point or a comma for its decimals. What isn't a number, or could be read as two (1,500 in English: 1.5 or 1500), is refused, never guessed. An entity is chosen in Home Assistant's own picker, among the kinds that fit, with what it says now under it; if a version of Home Assistant has no such picker, in a plain list. If the picker shows but doesn't work, use Configure. An emptied setting goes back to its default.
+- **Each setting** has its help under it: what it does, what a number may be, and what empty means. **More about this page,** at the bottom of some, says more and opens this manual. (Up to 2026.12.5, a **?** opened the help.) A number takes a point or a comma for its decimals. What isn't a number, or could be read as two (1,500 in English: 1.5 or 1500), is refused, never guessed. An entity is chosen in Home Assistant's own picker, among the kinds that fit, with what it says now under it; if a version of Home Assistant has no such picker, in a plain list. If the picker shows but doesn't work, use Configure. An emptied setting goes back to its default.
 - **Zones** lists them, in the order that breaks ties, and **Add a zone**. A zone's page has its settings and its entities, **Move up** and **Remove**, which asks first: its settings and entities go, and what is known of its dryness; its past runs stay in the books. A zone that tonight still waters, or owes water to, can't be removed until the night ends; nor can one whose valve we opened hasn't closed yet, and until then its valve can't be changed either. Two zones can't have the same valve, so to trade valves between two, use Configure, which looks at the whole when you save.
 - **The tariff's rows:** a new row goes before the last one, whose limit is *inf*, no limit: leave it empty.
 - **Advanced:** most pages have settings few people need. They show with the **Advanced** switch on; each browser remembers it. With it off, the page says how many of them were changed from their defaults, and one still shows when something is wrong with it.
@@ -85,7 +85,7 @@ The traces are the integration's working notes, in English in every language. It
 
 ## When it can't show anything
 
-- **It looks plain, without Home Assistant's own cards, tabs or switches:** the panel is drawn with Home Assistant's own parts, and a version that lacks one gets a plain stand-in, which works the same. The browser's log names the part. Please [report it](https://github.com/alexisml/sprink-o-matic/issues), with your Home Assistant version. (Not in 2026.12.5 yet: up to then the panel drew its own.)
+- **It looks plain, without Home Assistant's own cards, tabs or switches:** the panel is drawn with Home Assistant's own parts, and a version that lacks one gets a plain stand-in, which works the same. The browser's log names the part. Please [report it](https://github.com/alexisml/sprink-o-matic/issues), with your Home Assistant version. (Up to 2026.12.5 the panel drew its own.)
 - **"Sprink-O-Matic isn't loaded":** the integration is reloading. The page comes back by itself. (Up to 2026.12.4, a reload took the page away for a moment, and with it what was open on it.)
 - **"This page is older than the integration":** after an update, reload the page (in the companion app, pull down or restart it).
 - **No Irrigation entry in the sidebar:** the integration couldn't start (Settings, Devices & services says why), or it was copied from the repository with git, which has no built page: install a release through HACS. Without the page the sensors and entities work the same.

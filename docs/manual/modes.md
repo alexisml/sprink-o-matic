@@ -2,7 +2,7 @@
 
 ## Modes
 
-The **Mode** select (`select.sprink_o_matic_mode`) is the integration's one master switch. In [the panel](panel.md#the-tabs), an administrator changes it in **Settings** (**not in 2026.12.5 yet**: up to then, with the button at the top right). There **Change** opens the three modes, each with what it does; nothing changes until **Save**, which asks first. It keeps its value across restarts ([F-057](../features/passes-and-safety.md#f-057-mode-across-restarts)).
+The **Mode** select (`select.sprink_o_matic_mode`) is the integration's one master switch. In [the panel](panel.md#the-tabs), an administrator changes it in **Settings** (up to 2026.12.5, with the button at the top right). There **Change** opens the three modes, each with what it does; nothing changes until **Save**, which asks first. It keeps its value across restarts ([F-057](../features/passes-and-safety.md#f-057-mode-across-restarts)).
 
 | Mode | What happens | Feature |
 |---|---|---|
@@ -41,7 +41,7 @@ The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's
 
 Strict, Normal and Relaxed differ only where the month's need is estimated, with `budget.spread` `expected` or `pacing`. With `calendar` the three do the same, and without `budget.rain_normal` Relaxed does the same as Normal.
 
-In the panel's **Money**, **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (**not in 2026.12.5 yet**: up to then, a list that changed it at once, always after a question).
+In the panel's **Money**, **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (up to 2026.12.5, a list that changed it at once, always after a question).
 
 How the money is made to last is `budget.spread` ([setup](setup.md#budget-the-money-and-the-climate)). By default each night is held to the money left over the waterings still expected. With `pacing` there is no nightly limit: when the money left pays for fewer waterings than the month asks for, tonight's due mark is raised instead, never above `budget.floor_mm`.
 

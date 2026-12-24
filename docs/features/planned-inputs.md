@@ -207,7 +207,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 - **Shows in:** the Inputs and Zone steps' help texts (`data_description` in `strings.json` and the translations); `rain_source` in the trace and on the deficit sensors.
 - **Size (estimate):** about 40 lines and three translated help-text tables, plus about 60 lines for the forecast record; 12 tests (each refusal and warning, the help texts present in every language, the forecast hour kept, a missed hour a gap, the source shown, a gauge preferred).
 - **Decided (D-42):** Q-41 and Q-42, both changed by the owner. The forecast's details were proposed (Q-91–Q-94) and accepted as built (D-60).
-- **As built:** every field's help text, in English and Spanish, from one input table (`core/input_table.py`), says what the field is for, whether it is required and what happens without it.
+- **As built:** every field's help text, in English and Spanish, from one input table (`core/input_table.py`), says what the field is for, and for many what happens without it. The form marks the required ones, and since 2026.12.6 the help no longer repeats it (D-71).
 
 <a id="f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale-decided-in-part-d-42"></a>
 
