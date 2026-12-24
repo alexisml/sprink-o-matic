@@ -39,6 +39,9 @@ def weather(first: dt.date = SINCE, now: dt.datetime = NOW, drop=()) -> tuple[S.
                  for i in range(n) if i not in drop)
 
 
+BREEZE = lambda _t: sim.Minute(5.0, 5.0, False, 0.0)                                # noqa: E731
+
+
 def ask(settings: Settings, *, dry: float = 9.0, runs=(), care=Care.NORMAL, mode=Mode.LIVE, **kw) -> need.Ask:
     zones = {z.key: dry for z in settings.zones}
     before = dt.datetime.combine(SINCE, dt.time(), TZ).astimezone(dt.UTC) - H
@@ -349,6 +352,18 @@ def test_the_window_and_the_tank_limit_the_need(over, cause):
     assert [w.key for w in need.warnings(held)] == [f"need_{cause}"]
 
 
+@pytest.mark.parametrize("held", [made(waits={"wind_mean_kmh": 4}), made().with_zone("lawn", wind_mean_kmh=4)])
+def test_nights_held_by_a_wind_limit_blame_the_wind_not_the_window(held):
+    """F-035: the general limit, or one zone's own while the other gets its water. A month on paper: its nights all
+    ran, in the wind; the days to come are read as calm."""
+    free, n = (need.work_out(ask(s, dry=15.0, minute=BREEZE, mode=Mode.DRY_RUN)) for s in (made(), held))
+    assert not set(free.limited_by) & set(need.CAUSES)
+    assert set(n.limited_by) & set(need.CAUSES) == {"wind"} and [w.key for w in need.warnings(n)] == ["need_wind"]
+    assert next(x.litres for x in n.limits if x.key == "wind") > 0           # lifted: the zone's own limits too
+    assert "is the wind" in messages.render(need.hint(made(), dataclasses.replace(
+        n, limits=(need.Limit("wind", 1.0),), problem=None)), None)
+
+
 def _night(day: int, *, given=0.0, short=0.0, stopped=None, waits=None, reached=False, dry=5.0) -> sim.Day:
     on = SINCE + dt.timedelta(days=day)
     return sim.Day(on, {"lawn": dry, "verge": 0.0}, frozenset(), {}, 0.0, night_mod.Summary(
@@ -369,9 +384,12 @@ FULL = {"given": 1000}
     ([SHORT | {"dry": 5.0}] * 5, ()),                                            # the next night catches up
     ([SHORT | {"stopped": "valve_stuck"}] * 5, ()),                              # a fault isn't the settings
     ([SHORT | {"waits": {"tank": 100, "wind": 40, "soak": 300}}] * 3, ("tank",)),
-    ([SHORT | {"waits": {"tank": 30, "wind": 100}}] * 3, ("window",)),
+    ([SHORT | {"waits": {"tank": 30, "wind": 100}}] * 3, ("wind",)),
     ([SHORT | {"waits": {"tank": 50, "wind": 50}}] * 3, ("tank",)),              # half of the waiting is enough
-    ([SHORT | {"waits": {"tank": 50, "wind": 51}}] * 3, ("window",)),
+    ([SHORT | {"waits": {"tank": 50, "wind": 51}}] * 3, ("wind",)),
+    ([SHORT | {"waits": {"rain": 60, "wind": 50}}] * 3, ("window",)),            # the rain's waits are the window's
+    ([SHORT | {"waits": {"wind": 91}, "short": 4575}] * 3, ("window",)),         # the wind by the tank's rule
+    ([SHORT | {"waits": {"wind": 92}, "short": 4575}] * 3, ("wind",)),
     ([SHORT | {"waits": {"tank": 3}, "short": 4575}] * 3, ("window",)),          # 3 minutes of 183 missing
     ([SHORT | {"waits": {"tank": 91}, "short": 4575}] * 3, ("window",)),         # just under half of them
     ([SHORT | {"waits": {"tank": 92}, "short": 4575}] * 3, ("tank",)),
@@ -470,7 +488,7 @@ def test_the_limits_are_ranked_by_what_lifting_each_gives_back(short, money, oth
     (Care.NORMAL, 1000, _money(5000), {}, (), {"care"}),                               # money left: not the budget
     (Care.NO_BRAKES, 1000, _money(5000), {}, (), set()),
     (Care.NORMAL, 1000, _money(400), {1: ()}, ("window",), {"budget", "care", "lost_nights", "window"}),
-    (Care.NORMAL, 0, _money(5000), {}, ("window", "tank", "night_max"), {"window", "tank", "night_max"}),
+    (Care.NORMAL, 0, _money(5000), {}, need.CAUSES, set(need.CAUSES)),
 ])
 def test_only_a_limit_that_can_matter_is_replayed_without(settings, care, short, money, lost, others, keys):
     seen = []

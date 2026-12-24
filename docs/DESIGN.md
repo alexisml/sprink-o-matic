@@ -517,7 +517,10 @@ Contents:
   - general only: the long wait after a block, the block maximum, the zone-change gap, the budget, `budget.spread`, the window;
   - the join threshold (F-203): general only for now, the weakest case for an override; revisited on request.
 - **How (the writer's placement, proposed):** the overrides live under each zone in the panel's Advanced view, empty by default; empty follows the general value.
-- **Proposed, not decided:** with per-zone wind limits, a zone that must wait for calm lets a later due zone that may run go first, one valve at a time as always (F-035).
+- **The order in the wind: decided 2026-12-23 by the owner** (proposed here at first). A zone that must wait for calm lets a later due zone that may run go first, one valve at a time as always.
+  - **Its cost, accepted:** with a short tank or night, the drier zone can lose water to a less dry one. For example, with 600 L in the tank and no refill, both zones owed 500 L, and Lawn, the drier, held by the wind until 01:00: Verge gets 500 L and Lawn 100 L. Waiting for Lawn would give it 500 L and Verge 100 L.
+  - *Rejected: keeping the order and waiting for the windy zone.* The calm zones would lose their time to one exposed zone, and on a night that stays windy no zone would get water.
+- **Built** (not in 2026.12.4 yet): the wind limits per zone (F-035).
 - **Rejected:** a per-zone value for every setting; general values only.
 - **Settles** Q-111 and Q-68.
 - **Features:** F-005, F-035, F-221, F-203, F-232.
@@ -957,3 +960,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-23 | The number entity *Probe trust* removed, its stored value kept (D-69), not released. |
 | 2026-12-23 | The rest of the settings view built, not released (F-232): site, tariff, zones (add, move up, remove), budget, waits, window, and weather and controller. Removing a zone always asks. A number is read by the page itself, with a point or a comma, and is the one typed or refused; what is typed and not saved outlives going to another page of Home Assistant. A warning about the tank's sensors has a button to the tank's settings. What was rejected is in F-232. |
 | 2026-12-23 | Configure's half of D-68 built, not released: Save asks what the panel asks and cancels a waiting force, and a Configure opened before a change stored elsewhere is refused. What it says of the window, the coverage and the site is in Home Assistant's language; why it refuses a value, in detail, is still in English. Every warning that a setting settles has a button to that page of the panel. With it, F-232's stages are done. |
+| 2026-12-23 | Wind limits per zone built, not released (F-035, D-50): advanced, empty by default. A zone the wind holds lets the next one go first (the owner's decision, with its cost in D-50); the night waits only when it holds them all. When waiting for calm is what keeps the need out of reach, a repair (`need_wind`) and the hint now say so instead of naming the window (F-228). |

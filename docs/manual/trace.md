@@ -94,6 +94,7 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 |---|---|---|
 | `pass` | `run` | A pass: zone, minutes, litres, and what set its length (`owed`, `block_max`, `tank` or `window`); its inputs give the run maximum and, if set, the controller's limit. |
 | `soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `unreachable` | `wait` | A wait began. One step per stretch of the same wait, not one per minute. `says` also lists any other wait that would have held it. |
+| `wind` | `info` | **Not in 2026.12.4 yet.** The wind holds a zone by its own limits, and the next one it doesn't hold goes first. |
 | `pause` | `stop` | A "pause while on" entity cut a running pass. |
 | `remainder` | `stop` | What a zone still owes is under a minimum pass: that zone is done. |
 | `outside` | `info` | **Not in 2026.12.4 yet.** Someone else's watering was counted: its litres, and what the zone is still owed; not counted towards tonight's limit or the budget. In a zone's own checks: what someone else gave it since last night, when that made its verdict ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)). |

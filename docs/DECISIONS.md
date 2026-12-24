@@ -113,7 +113,7 @@ flowchart TD
   W4 -- yes --> R4[Wait: in use]
   W4 -- no --> W5{Is rain measured now? With a raining flag set, the flag must be on too<br/>‹rain · F-036›}
   W5 -- yes --> R5[Wait: raining]
-  W5 -- no --> W6{Is the wind or gust over its limit, or unknown?<br/>‹wind · F-035›}
+  W5 -- no --> W6{Is the wind or gust unknown, or over the limit<br/>of every zone that could go next?<br/>‹wind · F-035›}
   W6 -- yes --> R6[Wait: wind]
   W6 -- no --> GO([No reason: go to the next pass])
 ```

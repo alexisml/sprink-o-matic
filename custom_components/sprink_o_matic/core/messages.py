@@ -215,6 +215,8 @@ EN: dict[str, str] = {
                                 "the tank, the wind or the rain, or a zone gave less than its flow."),
     "need.limit.window": ("What cuts it most is the window: it closes before the watering is done, whatever the"
                           " budget. Lengthen it in Configure → Window."),
+    "need.limit.wind": ("What cuts it most is the wind: zones wait for calm until the window closes, whatever the "
+                        "budget. The limits are in Configure → Waits, and a zone's own in Configure → Zones."),
     "need.limit.tank": ("What cuts it most is the tank: it fills too slowly, whatever the budget. Check its "
                         "fill in Configure → Tank."),
     "need.limit.night_max": ("What cuts it most is the absolute maximum per night, {max_l} L, whatever the "
@@ -231,6 +233,7 @@ EN: dict[str, str] = {
     "need.limit_name.lost_nights": "the nights already lost",
     "need.limit_name.short_nights": "nights that gave less water than worked out",
     "need.limit_name.window": "the window",
+    "need.limit_name.wind": "the wind limits",
     "need.limit_name.tank": "the tank",
     "need.limit_name.night_max": "the absolute maximum per night",
     "need.tank_left_out": ("The tank isn't counted here, so less water may be delivered: set its fixed fill rate in "
@@ -522,6 +525,9 @@ EN: dict[str, str] = {
         "{since}: Force full, or a higher weight for it, may help."),
     "panel.warn.need_window": ("The window is too short for what the zones need: on most of the last nights that "
                                "owed water, watering didn't end inside it, whatever the budget."),
+    "panel.warn.need_wind": ("The wind limits leave too little calm for what the zones need: on most of the last "
+                             "nights that owed water, watering waited for calm until the window ended, whatever "
+                             "the budget."),
     "panel.warn.need_tank": ("The tank fills too slowly for what the zones need: on most of the last nights that "
                              "owed water, watering waited for it until the window ended, whatever the budget."),
     "panel.warn.need_night_max": ("The absolute maximum per night is under what the zones need: it cut most of the "
@@ -575,6 +581,7 @@ EN: dict[str, str] = {
     "panel.page.dismiss": "Dismiss",
     "panel.page.tank_settings": "Tank settings",
     "panel.page.window_settings": "Window settings",
+    "panel.page.waits_settings": "Waits settings",
     "panel.page.budget_settings": "Budget settings",
     "panel.page.tariff_settings": "Tariff settings",
     "panel.page.zones_settings": "Zone settings",

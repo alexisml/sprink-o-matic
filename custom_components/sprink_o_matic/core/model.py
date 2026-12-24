@@ -118,6 +118,8 @@ class Zone:
     dry_pct: float | None = None        # its reading when the zone has dried to its due mark
     balance_negative_dry: bool = False  # a water balance as a probe (Q-37): negative is dry, not positive
     # Per-zone overrides of general settings (D-50): None follows the general value (OVERRIDES).
+    wind_mean_kmh: float | None = None
+    gust_kmh: float | None = None
     rest_nights: int | None = None
     trust: float | None = None          # probes.trust for this zone (D-50)
 
@@ -407,7 +409,7 @@ def per_m2(litres: float, area_m2: float) -> float | None:
 
 # The general settings a zone may override, by name, and the group holding the general value (D-50). The
 # zone field has the same name and None as its default; the settings table marks the general row.
-OVERRIDES: dict[str, str] = {"rest_nights": "waits", "trust": "probes"}
+OVERRIDES: dict[str, str] = {"wind_mean_kmh": "waits", "gust_kmh": "waits", "rest_nights": "waits", "trust": "probes"}
 
 
 @dataclass(frozen=True)

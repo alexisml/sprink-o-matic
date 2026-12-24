@@ -218,8 +218,8 @@
           "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind above which the night waits.",
-          "waits_gust_kmh": "Optional; empty: the default. A gust above which the night waits.",
+          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind above which the night waits. A zone may set its own.",
+          "waits_gust_kmh": "Optional; empty: the default. A gust above which the night waits. A zone may set its own.",
           "waits_rest_nights": "Optional; empty: the default. Nights a zone rests after a watering (0: none, it may water every night). A zone may set its own.",
           "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
           "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
@@ -275,6 +275,8 @@
           "dry_pct": "Probe reading when due",
           "balance_negative_dry": "Water balance: negative is dry",
           "watch_extreme": "Decides extreme",
+          "wind_mean_kmh": "Wind limit",
+          "gust_kmh": "Gust limit",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
           "weight": "Weight",
@@ -296,6 +298,8 @@
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
           "balance_negative_dry": "Optional; empty: the default, off. Only for a water-balance sensor (mm) picked as a probe. Off: a positive value is that many mm dry. On: a negative value is, as in a balance that goes below 0 when the soil is short of water. Set wrong, the zone waters when it is wet, or never.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
+          "wind_mean_kmh": "Optional; empty: the general wind limit (Waits). Mean wind above which this zone waits, for one more exposed than the rest, or with fine spray. Another zone that may run goes first.",
+          "gust_kmh": "Optional; empty: the general gust limit (Waits). A gust above which this zone waits.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
           "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
           "weight": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
@@ -588,8 +592,8 @@
           "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
-          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind above which the night waits.",
-          "waits_gust_kmh": "Optional; empty: the default. A gust above which the night waits.",
+          "waits_wind_mean_kmh": "Optional; empty: the default. Mean wind above which the night waits. A zone may set its own.",
+          "waits_gust_kmh": "Optional; empty: the default. A gust above which the night waits. A zone may set its own.",
           "waits_rest_nights": "Optional; empty: the default. Nights a zone rests after a watering (0: none, it may water every night). A zone may set its own.",
           "waits_pause_hold_min": "Optional; empty: the default. How long after the last 'pause while on' entity goes off before watering goes on.",
           "waits_forecast_skip_mm": "Optional; empty: the default. Forecast rain at or above which a zone is held.",
@@ -645,6 +649,8 @@
           "dry_pct": "Probe reading when due",
           "balance_negative_dry": "Water balance: negative is dry",
           "watch_extreme": "Decides extreme",
+          "wind_mean_kmh": "Wind limit",
+          "gust_kmh": "Gust limit",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
           "weight": "Weight",
@@ -666,6 +672,8 @@
           "dry_pct": "Optional; empty: learned from the dry days after a soaking. The probes' reading when this zone has dried to its due mark.",
           "balance_negative_dry": "Optional; empty: the default, off. Only for a water-balance sensor (mm) picked as a probe. Off: a positive value is that many mm dry. On: a negative value is, as in a balance that goes below 0 when the soil is short of water. Set wrong, the zone waters when it is wet, or never.",
           "watch_extreme": "Optional; empty: the default. On: this zone's dryness decides whether it is extreme.",
+          "wind_mean_kmh": "Optional; empty: the general wind limit (Waits). Mean wind above which this zone waits, for one more exposed than the rest, or with fine spray. Another zone that may run goes first.",
+          "gust_kmh": "Optional; empty: the general gust limit (Waits). A gust above which this zone waits.",
           "rest_nights": "Optional; empty: the general rest nights (Waits). This zone's own number of nights to rest after a watering.",
           "trust": "Optional; empty: the general probe trust (Soil probes). This zone's own trust in its probes, in %.",
           "weight": "Optional; empty: the default, 1. How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1 (see the manual, How a short night is split). Above 0.",
@@ -942,7 +950,11 @@
     },
     "need_window": {
       "title": "Sprink-O-Matic: the window is too short for what the zones need",
-      "description": "With money no limit, most of the last nights that owed water would still have ended short, because the window closed first (its soaks, and the waits for wind and rain, take part of it). No budget reaches full coverage like this: lengthen the window in Configure → Window if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, because the window closed first (its soaks, and the waits for rain, take part of it). No budget reaches full coverage like this: lengthen the window in Configure → Window if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "need_wind": {
+      "title": "Sprink-O-Matic: the wind limits leave too little calm for what the zones need",
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, waiting for the wind to drop. No budget reaches full coverage like this: raise the wind limits in Configure → Waits, or a zone's own in Configure → Zones, or lengthen the window in Configure → Window, if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "need_tank": {
       "title": "Sprink-O-Matic: the tank fills too slowly for what the zones need",

@@ -52,7 +52,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-032](features/passes-and-safety.md#f-032-no-tiny-leftovers) | Don't start the pump for a tiny leftover | Shipped ≤ 0.3.0 |
 | [F-033](features/passes-and-safety.md#f-033-soak-after-every-block) | Wait after every block so the water soaks in | Shipped 0.5.0; factor 0.6.0; after a block instead of every pass 2026.12.1 |
 | [F-034](features/passes-and-safety.md#f-034-tank-reserve) | Don't drain the tank below its reserve | Shipped ≤ 0.3.0; only with a tank (F-227) 2026.12.4 |
-| [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0. Not built: limits per zone (D-50) |
+| [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0; limits per zone (D-50): merged, not in 2026.12.4 yet |
 | [F-036](features/passes-and-safety.md#f-036-raining-now) | Don't water while it is raining | Shipped ≤ 0.3.0; the flag checked against measured rain 2026.12.1; measured rain alone waits 2026.12.3 |
 | [F-037](features/passes-and-safety.md#f-037-pause-while-in-use) | Stop and hold while the house needs the water | Shipped ≤ 0.3.0 |
 | [F-038](features/passes-and-safety.md#f-038-wait-while-in-use) | Wait while something else is going on | Shipped ≤ 0.3.0 |
@@ -172,7 +172,7 @@ The order the owner's decisions were taken up in, and what is left. The order of
 | 11 | The panel's settings: the advanced view | F-232 (stage 4) | Merged (D-45, D-68, D-69), not in 2026.12.4 yet | Once the settings stopped moving: after rows 5, 6, 8 and 10. Shares one field list, its checks and its question with the forms of row 2, so rows 14 and 15 need no page of their own. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Shipped 2026.12.1; Q-37 and Q-90 (D-60) 2026.12.4 | Independent of the rest. |
 | 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 and F-234 merged, not in 2026.12.4 yet | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |
-| 14 | Wind limits per zone | F-035 | Decided (D-50), not built | Small; the rows above don't need it. Each zone's page and form show them once they are in the field list. |
+| 14 | Wind limits per zone | F-035 | Merged (D-50), not in 2026.12.4 yet | Small; the rows above don't need it. |
 | 15 | Soil type and sprinkler type, for suggestions | F-235 | Decided (D-60), not built | Help texts only. |
 
 Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies), F-229 (rain detected per zone).

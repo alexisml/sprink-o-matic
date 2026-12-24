@@ -36,12 +36,13 @@ REACHED_KEPT = 5
 COVERAGE = "coverage_short"
 PRICE_LOST = "price_lost"
 TANK_SENSOR = ("tank_assumed", "tank_held", "tank_held_low")
-# The settings' page that settles a warning, by how its kind begins (panel_settings.py). A flow that changed and a meter
-# that went silent have none: there is nothing to set. `show` names an advanced setting, so that the page shows it.
+# The settings' page that settles a warning, by how its kind begins: the first that fits (panel_settings.py). A flow
+# that changed and a meter that went silent have none: there is nothing to set. `show` names an advanced setting, so
+# that the page shows it.
 SETTLED_ON = {"tank_": "tank", "refill_small": "tank?show=tank_house_lph", "need_tank": "tank",
-              "need_window": "window", COVERAGE: "window", "need_night_max": "budget", "night_max_": "budget",
-              "budget_gone": "budget", PRICE_LOST: "tariff", "extreme_suggest": "zones", "uneven_weight": "zones",
-              "meter_off": "zones", "estimate_missing": "zones"}
+              "need_window": "window", "need_wind": "waits", COVERAGE: "window", "need_night_max": "budget",
+              "night_max_": "budget", "budget_gone": "budget", PRICE_LOST: "tariff", "extreme_suggest": "zones",
+              "uneven_weight": "zones", "meter_off": "zones", "estimate_missing": "zones"}
 
 
 @dataclass(frozen=True)

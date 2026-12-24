@@ -283,6 +283,17 @@ def test_nights_whose_wind_was_decided_inside_an_hour_are_counted(settings):
     assert [("wind" in d.assumed) for d in r.days] == [False, False, True]
     unknown = run(settings, FIRST, 3, rows=rows)
     assert [("wind" in d.assumed) for d in unknown.days] == [True, False, True]      # night 2 waters nothing
+    own = settings.with_zone("lawn", wind_mean_kmh=limit - 3)                        # inside every hour's range
+    r = sim.run(own, dataclasses.replace(inputs(rows), minute=sim.minutes_from_hours(rows, winds=ranges)),
+                first=FIRST, days=1, tz=TZ)
+    assert ["wind" in d.assumed for d in r.days] == [True]
+
+
+def test_a_replay_heeds_each_zones_own_wind_limits(settings):
+    """F-035: 10 km/h all along, over the lawn's own limit: it never waters, the verge does."""
+    r = run(settings.with_zone("lawn", wind_mean_kmh=6), FIRST, 6)
+    litres = {z: sum(d.night.delivered_l.get(z, 0) for d in r.days) for z in ("lawn", "verge")}
+    assert litres["lawn"] == 0 and litres["verge"] > 0
 
 
 def test_perfect_forecast_reads_the_rain_ahead():

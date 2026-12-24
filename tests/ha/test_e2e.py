@@ -119,6 +119,18 @@ async def test_a_fault_mid_pass_books_the_pass_as_end_tonight_does(hass: HomeAss
     assert last_night(world)["zones"]["lawn"]["passes"] == 1
 
 
+async def test_a_zones_own_wind_limits_hold_only_that_zone(hass: HomeAssistant, world: World, options):
+    """F-035, D-50: 9 km/h all night, under the general limit and over the lawn's own: the verge waters and
+    the lawn is left short, in the night and in its trace."""
+    options["settings"]["zones"][0]["wind_mean_kmh"] = 6
+    await world.install(options, at=AT)
+    world.sensors["sensor.wind"] = 9.0
+    await world.until(NIGHT_OVER)
+    a = last_night(world)
+    assert a["zones"]["lawn"]["passes"] == 0 and a["zones"]["verge"]["passes"] > 0
+    assert a["stopped"] and any(s["check"] == "wind" and "verge goes first" in s["says"] for s in a["trace"]["run"])
+
+
 async def test_rest_nights_general_and_per_zone(hass: HomeAssistant, world: World, options):
     """F-005 (D-37, D-44): both zones watered two nights before; two rest nights in general, the lawn's
     own 0. Tonight the verge still rests, the lawn waters."""

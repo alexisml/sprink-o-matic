@@ -141,8 +141,8 @@ FIELDS: tuple[Field, ...] = (
     Field("supply_meter", "tank", "choice", nullable=True, choices=("mains", "pump")),
     _n("meter_factor", "tank", 1.1, 3, advanced=True),
     # waits
-    _n("waits.wind_mean_kmh", "waits", 0, 200, "km/h"),
-    _n("waits.gust_kmh", "waits", 0, 200, "km/h"),
+    _n("waits.wind_mean_kmh", "waits", 0, 200, "km/h", zone_override=True),
+    _n("waits.gust_kmh", "waits", 0, 200, "km/h", zone_override=True),
     _i("waits.rest_nights", "waits", 0, 14, "nights", zone_override=True),
     _n("waits.pause_hold_min", "waits", 0, 240, "min", advanced=True),
     _n("waits.forecast_skip_mm", "waits", 0, 100, "mm"),

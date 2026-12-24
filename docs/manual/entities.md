@@ -161,7 +161,7 @@ What forced waterings cost this billing month past the month's money. It is not 
 | Attribute | Meaning |
 |---|---|
 | `month_so_far`, `month_projected`, `normal_year` | Each with `need_l`, `covered_l`, `coverage_pct`, `shortfall_l`, `shortfall_cost` (what the missing water would add to the bill), and `shortfall_mm` for each zone. `normal_year` also has `upper_bound`: `true` without `rain_normal`. |
-| `limited_by`, `hint` | What cuts this month's coverage, the most first: `budget`, `year`, `lost_price`, `care`, `lost_nights`, `short_nights`, `window`, `tank`, `night_max`, or `missing_data` ([what each means](budget-need.md#what-it-says)). Empty: nothing. And the same in words. |
+| `limited_by`, `hint` | What cuts this month's coverage, the most first: `budget`, `year`, `lost_price`, `care`, `lost_nights`, `short_nights`, `window`, `wind`, `tank`, `night_max`, or `missing_data` ([what each means](budget-need.md#what-it-says)). Empty: nothing. And the same in words. |
 | `as_of`, `since` | When it was worked out, and the first day counted (the month's, or the day you installed). |
 | `problem`, `missing_hours` | Why the month is unknown: `missing_hours` (too many hours without weather) or `no_rain_history` (rain from the forecast only); and how many hours lack a value. |
 | `tank_left_out` | `true`: the tank has no fixed fill rate, so the month is worked out as if it never ran short. |

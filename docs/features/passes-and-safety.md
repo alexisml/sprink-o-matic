@@ -93,12 +93,19 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - Before each pass, the 10-minute mean wind and the gust must both be at or under their limits, or it waits: exactly at a limit it waters (D-14).
   - Unknown wind counts as windy.
-- **Status:** Shipped ≤ 0.3.0. Not built: limits per zone (D-50)
-- **Settings:** `waits.wind_mean_kmh` 12, `waits.gust_kmh` 25; entity map `wind`, `gust`
-- **Decided (D-50), not built:** each zone may override both limits (a zone more exposed than the rest, or with fine spray); a zone left empty follows the general limits.
-- **With blocks and one zone at a time (proposed for the per-zone limits, not built):** before each zone starts, its own limits are checked. When the next zone in the block may not run but a later due zone may, that zone goes next and the windy one is tried again at the next zone change or the next block; only one valve is open at a time, as always (F-031). When no due zone may run, the night waits as today (at a zone change, the block ends there, Q-64). The trace says which zone waited for wind and which went ahead.
+- **Status:** Shipped ≤ 0.3.0; limits per zone (D-50): merged, not in 2026.12.4 yet
+- **Settings:** `waits.wind_mean_kmh` 12, `waits.gust_kmh` 25, and per zone `wind_mean_kmh`, `gust_kmh` none (the general ones); entity map `wind`, `gust`
+- **Limits per zone (D-50), merged, not in 2026.12.4 yet:** each zone may have its own limit for the wind, the gust or both (a zone more exposed than the rest, or with fine spray); one left empty follows the general limit. `Settings.zone_setting` resolves them, for the night, the dry run and the simulator alike: all of them run `core/night.py` `step`. The evening plan runs it too, but always in calm air, since tonight's wind isn't known: it shows a windy zone in its usual place, as before.
+  - **The night waits for wind only when every zone that could go next is held by its own limits.** Otherwise the first zone in the order that may run goes, and the windy one is tried again at the next zone change or block. One valve at a time, as always (F-031). Decided by the owner (D-50), with its cost: with a short tank or night, the drier zone can lose water to a less dry one.
+  - **At a zone change** the block goes on with a zone the wind doesn't hold; when it holds all that are left, the block ends there (Q-64), and a zone with more to come gets it after the soak.
+  - **A zone held to the end** is left short, like any other the night couldn't finish. The others keep their parts: its water isn't given to them.
+  - **The trace** says which zone waited, on which readings and limits, and which went first, once for as long as the same zones are held; a wait for wind names each zone's limits when they differ.
+  - **When the wind is why the need isn't met,** on most of the last nights, a repair and the hint name the wind limits, not the window (F-228).
+  - **A forced night** heeds no wind limit, a zone's own included (F-233).
+  - **The simulator** counts a night's wind as decided inside an hour when the hour's readings straddle any zone's limit.
+  - **Rejected:** keeping the order and waiting for the windy zone, which would lose the calm zones' time to one exposed zone (D-50); sharing out again what a windy zone doesn't take, since the wind may drop and the zone still be owed it.
 - **Shows in:** trace `wind`; message `wait.wind`
-- **Tests:** `core/test_night.py::test_delays`, `::test_wind_limits_are_options`, `::test_only_above_a_wind_limit_waits`, `::test_windy_all_night_ends_with_the_reason`; `ha/test_e2e.py::test_wind_and_gust_at_their_limits_water`
+- **Tests:** `core/test_night.py::test_delays`, `::test_wind_limits_are_options`, `::test_only_above_a_wind_limit_waits`, `::test_windy_all_night_ends_with_the_reason`, `::test_a_zone_over_its_own_wind_limits_lets_the_next_go_first`, `::test_the_trace_says_once_that_a_zone_waits_for_calm`, `::test_a_zone_that_waited_for_wind_is_tried_again_at_the_zone_change`; `core/test_sim.py::test_a_replay_heeds_each_zones_own_wind_limits`; `ha/test_e2e.py::test_wind_and_gust_at_their_limits_water`, `::test_a_zones_own_wind_limits_hold_only_that_zone`
 
 ### F-036 Raining now
 - **Want:** I want no pass started while it is raining, and not while my own sprinklers only make the rain sensor think so.

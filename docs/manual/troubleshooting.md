@@ -58,7 +58,7 @@ It clears by itself once 22 of the last 24 hours have a rain figure.
 - The wind or gust entity is **unavailable**: unknown counts as windy.
 - The entity reports in **Beaufort**, which can't be converted: it counts as unknown. Any other speed unit is converted.
 - The sensor **reports only when its value changes**: after 15 minutes of silence it counts as unavailable ([Inputs](setup.md#step-2-inputs)).
-- Or it was really windy: raise the limits if your sprinklers cope.
+- Or it was really windy: raise the limits if your sprinklers cope, or only those of the zones that do (not in 2026.12.4 yet).
 
 ### Alert: "The controller stops a run after … min"
 
