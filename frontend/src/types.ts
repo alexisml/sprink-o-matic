@@ -1,7 +1,7 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 10;
+export const PANEL_VERSION = 11;
 
 export interface Call {
   domain: string;
@@ -14,26 +14,30 @@ export interface Action {
   label: string;
   call: Call;
   asks: "nothing" | "question" | "page";
-  confirm: string | null;
+  ask: string | null;                     // the question, and
+  confirm: string | null;                 // what a yes does
   refused: string | null;
 }
 
-/** What a dialog asks: its name, its sentences and the button that says yes. */
+/** What a dialog asks: the question, what a yes does, and the button that says so, by the action's name. */
 export interface Question {
-  label: string;
+  title: string;
   says: string[];
   yes: string;
+  danger?: boolean;                       // it takes something away
 }
 
+/** One of a few things to choose among, and what it does. */
 export interface Choice {
   value: string;
-  current: boolean;
+  says: string;
   action: Action;
 }
 
 export interface Picker {
   label: string;
   value: string;
+  says?: string;                          // what the one in use does
   choices: Choice[] | null;
 }
 
@@ -140,6 +144,7 @@ export interface ForceChoice {
 }
 
 export interface Force {
+  mode: string;                  // what forcing does in the mode there is
   choices: ForceChoice[];
   set: {label: string; night: string; cancel: Action} | null;
 }
@@ -172,7 +177,7 @@ export interface Money {
   estimated: boolean;
   limit: string | null;
   care: Picker;
-  spread: string;
+  spread: {label: string; says: string};
   /** What the budget covers of the zones' need, by design (F-228); null while it isn't known. */
   need: string | null;
   /** What cuts it most: its key, and in words, whose setting it is and where (D-64); null when nothing does. */
@@ -183,7 +188,7 @@ export interface Money {
 }
 
 export interface Tank {
-  level_l: number;
+  level_l: number | null;        // null: never known
   available_l: number;
   capacity_l: number;
   reserve_l: number;

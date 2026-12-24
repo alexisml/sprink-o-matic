@@ -22,10 +22,12 @@ from sprink_o_matic.core import (
     need,
     rain,
     report,
+    tank,
     view,
     warn,
     water,
 )
+from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.budget import Run
 from sprink_o_matic.core.messages import Join, Message
@@ -51,7 +53,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (10, "293a36d5553b")                   # the shape's version, and a digest of its keys
+SHAPE = (11, "e561497dc6dd")                   # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -72,7 +74,7 @@ def _table(lang):
     """The table words.py makes: the sentences, and the translations' names and errors under their path."""
     said = messages.EN if lang == "en" else json.loads((ROOT / "messages" / f"{lang}.json").read_text())
     named = json.loads((ROOT / "translations" / f"{lang}.json").read_text())
-    return said | _flat({k: named[k] for k in ("entity", "exceptions")})
+    return said | _flat({k: named[k] for k in ("entity", "exceptions", "selector")})
 
 
 IDS = {"mode": "select.sprink_o_matic_mode", "budget_care": "select.sprink_o_matic_budget_care",
@@ -257,7 +259,8 @@ def test_each_zone_in_order_with_what_it_needs(settings, after):
 def test_tonight_is_the_plan_until_the_night_begins_then_the_night(settings, after):
     got = scenes(settings, after)
     plan, night = got["planned"]["tonight"], got["watering"]["tonight"]
-    assert plan["plan"] and not plan["under_way"] and plan["cut"] is None and plan["doing"] is None
+    assert plan["plan"] and not plan["under_way"] and plan["cut"] is None
+    assert messages.render(plan["doing"]) == "Dry run: no valve opens. This is what tonight would be."
     zone = got["planned"]["zones"][0]["tonight"]
     assert zone["why"] == "water" and zone["litres"] > 0 and zone["start"] < zone["end"]
     assert night["under_way"] and not night["plan"] and night["cut"]["confirm"] and night["cost"] is None
@@ -265,7 +268,7 @@ def test_tonight_is_the_plan_until_the_night_begins_then_the_night(settings, aft
     assert messages.render(got["waiting"]["tonight"]["doing"]) == "wind"
     assert messages.render(got["off"]["tonight"]["doing"]).startswith("Off: no night runs.")
     assert got["alert"]["tonight"]["cut"] is None                             # over: nothing to cut
-    assert messages.render(got["alert"]["tonight"]["doing"]) == "the valve didn't open"
+    assert messages.render(got["alert"]["tonight"]["doing"]) == "The last night stopped: the valve didn't open."
     assert got["alert"]["alert"]["kind"] == "valve_left_open" and got["alert"]["zones"][0]["valve"] is not None
 
 
@@ -277,8 +280,8 @@ def test_a_dry_run_never_reads_as_real_watering(settings, after):
         "Dry run, no valve opens: Lawn would water 14 min, until 00:24.")
     assert (dry["tonight"]["dry_run"], live["tonight"]["dry_run"], got["planned"]["tonight"]["dry_run"]) == (
         True, False, True)
-    assert "dry run" in messages.render(dry["tonight"]["cut"]["confirm"])
-    assert "dry run" not in messages.render(live["tonight"]["cut"]["confirm"])
+    assert "dry run" in messages.render(dry["tonight"]["cut"]["ask"])
+    assert "dry run" not in messages.render(live["tonight"]["cut"]["ask"])
     until = {"until": "2026-01-13T00:24-03:00"}
     assert dry["zones"][0]["watering"] == until | {"dry_run": True} and dry["zones"][0]["valve_open"] is False
     assert live["zones"][0]["watering"] == until | {"dry_run": False} and live["zones"][0]["valve_open"] is True
@@ -293,7 +296,9 @@ def test_a_night_the_mode_changed_under_says_that(settings, after, begun, now_in
     state, now = after
     st, at = _begun(dataclasses.replace(state, mode=begun), settings, now)
     v = _everyday(settings, dataclasses.replace(st, mode=now_in), at)
-    assert (messages.render(v["tonight"]["doing"]) == "the mode changed") is ends
+    says = _in(v, "en")["tonight"]["doing"]
+    assert says.startswith({Mode.OFF: "Off", Mode.DRY_RUN: "Dry run", Mode.LIVE: "Live" if ends else "Lawn"}[now_in])
+    assert ("the mode changed, so the night under way ends" in says) is ends
     assert (v["zones"][0]["watering"] is None) is ends and v["tonight"]["dry_run"] is (begun is Mode.DRY_RUN)
 
 
@@ -301,10 +306,12 @@ def test_a_night_with_no_window_says_why(settings, after):
     """P2: in words, where the window is shown and as what the night does."""
     state, now = after
     t = scenes(settings, after)["no_window"]["tonight"]
-    assert messages.render(t["window"]["problem"]) == messages.render(t["doing"]) == "the window is empty tonight"
+    assert messages.render(t["window"]["problem"]) == "the window is empty tonight"
+    assert messages.render(t["doing"]) == "Dry run, no valve opens: the window is empty tonight."
     sunless = dataclasses.replace(_window(now), start=None)
     t = _everyday(settings, state, now, window=sunless)["tonight"]                  # no plan either
-    assert messages.render(t["window"]["problem"]) == messages.render(t["doing"]) == "no sunrise or sunset today"
+    assert messages.render(t["window"]["problem"]) == "no sunrise or sunset today"
+    assert messages.render(t["doing"]) == "Dry run, no valve opens: no sunrise or sunset today."
     assert scenes(settings, after)["planned"]["tonight"]["window"]["problem"] is None
 
 
@@ -340,21 +347,113 @@ def test_the_12_months_limit_is_said_in_words(settings, after):
     assert _everyday(settings, state, now)["money"]["limit"] is None
 
 
-def test_every_press_asks_first_but_skip_and_pause_and_the_force_page(settings, after):
-    """The owner's rule (D-57): confirm by default, the exceptions named."""
+def test_every_press_asks_first_but_skip_pause_a_care_and_the_force_page(settings, after):
+    """The owner's rule (D-57, as D-71 corrects it): confirm by default, the exceptions named."""
     got = scenes(settings, after)
     silent = {(a["call"]["service"], a["call"]["data"].get("entity_id", "").split("_lawn")[0].split("_verge")[0])
               for v in got.values() for a in actions(v) if a["confirm"] is None}
     assert silent == {(s, f"switch.sprink_o_matic_{e}") for s in ("turn_on", "turn_off")
-                      for e in ("zone_paused", "zone_skip_tonight")} | {("force", "")}
+                      for e in ("zone_paused", "zone_skip_tonight")} | {
+                          ("force", ""), ("select_option", "select.sprink_o_matic_budget_care")}
     every = [a for v in got.values() for a in actions(v)]
     assert {a["call"]["service"] for a in every if a["asks"] == "page"} == {"force"}      # only there, on its page
     assert all((a["asks"] == "question") == (a["confirm"] is not None) for a in every)
-    assert {a["call"]["domain"] for a in every if a["asks"] == "nothing"} == {"switch"}
+    assert {a["call"]["domain"] for a in every if a["asks"] == "nothing"} == {"switch", "select"}
+    for v in got.values():
+        asked = {c["value"] for c in v["money"]["care"]["choices"] or () if c["action"]["asks"] != "nothing"}
+        assert asked <= {"yolo"}                                                  # Save is enough for the others
+        assert all(c["action"]["asks"] == "question" for c in v["mode"]["choices"] or ())
+    assert asked == {"yolo"}
     with pytest.raises(ValueError, match="must ask first"):
         view._action("something_new", "x", "button", "press", {})
     with pytest.raises(ValueError, match="must ask first"):
-        view._action("skip", "x", "switch", "turn_on", {}, confirm=Message("panel.confirm.cut"))
+        view._action("skip", "x", "switch", "turn_on", {}, ask=Message("panel.ask.cut"),
+                     confirm=Message("panel.confirm.cut"))
+    with pytest.raises(ValueError, match="must ask first"):
+        view._action("cut", "x", "button", "press", {}, confirm=Message("panel.confirm.cut"))      # no question
+
+
+@pytest.mark.parametrize(("mode", "plan", "force"), [
+    (Mode.OFF, "Off: no night runs.", "Off: nothing can be forced."),
+    (Mode.DRY_RUN, "Dry run: no valve opens.", "Dry run: forcing waters on paper only."),
+    (Mode.LIVE, None, "Live: forcing opens the valves.")])
+def test_tonight_and_forcing_say_the_mode_themselves(settings, after, mode, plan, force):
+    """The first page has no mode on it (D-71): the sentences say what tonight is, in every mode but Live."""
+    state, now = after
+    v = _everyday(settings, _planned(settings, dataclasses.replace(state, mode=mode), now), now)
+    says = v["tonight"]["doing"]
+    assert (says and messages.render(says).startswith(plan)) if plan else says is None
+    assert messages.render(v["force"]["mode"]).startswith(force)
+
+
+def _in(v, lang) -> dict:
+    return view.render(v, _table(lang))
+
+
+def _any_night(settings, state, now):
+    """The state in every phase a night can be in, whatever the mode it began in: name, state, when."""
+    yield "none yet", dataclasses.replace(S.new(settings, now), mode=state.mode), now
+    yield "a plan", _planned(settings, state, now), now
+    for began in (Mode.DRY_RUN, Mode.LIVE):
+        begun, at = _begun(dataclasses.replace(state, mode=began), settings, now)
+        begun = dataclasses.replace(begun, mode=state.mode)
+        yield f"{began}: watering", begun, at
+        for reason in (None, *night_mod.Wait):
+            yield f"{began}: {reason}", dataclasses.replace(begun, night=dataclasses.replace(
+                begun.night, phase=Phase.WAITING, watering=None, reason=reason)), at
+        for stopped in (None, *(k.removeprefix("stop.") for k in messages.EN if k.startswith("stop."))):
+            over = dataclasses.replace(begun, night=dataclasses.replace(
+                begun.night, phase=Phase.DONE, watering=None, reason=stopped, stopped=stopped))
+            yield f"{began}: over, {stopped}", over, at
+            yield f"{began}: stopping, {stopped}", dataclasses.replace(
+                over, night=dataclasses.replace(over.night, phase=Phase.WAITING)), at
+
+
+@pytest.mark.parametrize("problem", [False, True])
+@pytest.mark.parametrize(("lang", "words"), [
+    ("en", {Mode.OFF: "Off", Mode.DRY_RUN: "Dry run"}), ("es", {Mode.OFF: "Apagado", Mode.DRY_RUN: "Simulacro"})])
+def test_tonight_names_off_and_a_dry_run_in_every_state(settings, after, lang, words, problem):
+    """With a plan or without, before, during and after a night, however it stopped (D-71). In Live it never does."""
+    state, now = after
+    for mode in Mode:
+        for name, st, at in _any_night(settings, dataclasses.replace(state, mode=mode), now):
+            window = dataclasses.replace(_window(now), start=None) if problem else _window(now)
+            says = _in(_everyday(settings, st, at, window=window), lang)["tonight"]["doing"]
+            if mode is Mode.LIVE:
+                assert not (says or "").startswith(tuple(words.values())), name
+            else:
+                assert says and says.startswith(words[mode]), (mode, name, says)
+                assert not says.startswith(tuple(w for m, w in words.items() if m is not mode)), (mode, name, says)
+
+
+def test_without_a_plan_tonight_says_how_the_last_night_stopped_and_what_it_was(settings, after):
+    state, now = after
+    said = {(mode, name): _in(_everyday(settings, st, at), "en")["tonight"]["doing"]
+            for mode in Mode for name, st, at in _any_night(settings, dataclasses.replace(state, mode=mode), now)}
+    assert said[Mode.DRY_RUN, "dry_run: over, cut"] == "Dry run: no valve opens. The last dry run stopped: cut by hand."
+    assert said[Mode.DRY_RUN, "live: over, cut"] == "Dry run: no valve opens. The last night stopped: cut by hand."
+    assert said[Mode.OFF, "live: over, cut"] == "Off: no night runs. The last night stopped: cut by hand."
+    assert said[Mode.LIVE, "dry_run: over, cut"] == "The last dry run stopped: cut by hand."
+    assert said[Mode.OFF, "none yet"] == said[Mode.OFF, "live: over, None"] == "Off: no night runs."
+    assert said[Mode.LIVE, "none yet"] is None
+
+
+def test_a_tank_never_known_is_unknown_not_empty(settings, after):
+    """docs/UX.md, 7: none is 0. A level report or Tank full makes it known."""
+    state, now = after
+    of = lambda t: _everyday(settings, dataclasses.replace(state, tank=t), now)["tank"]  # noqa: E731
+    assert of(tank.Tank())["level_l"] is None and of(tank.Tank())["available_l"] == 0
+    empty = tank.Tank(estimate_l=0.0, known_at=now)
+    assert of(empty)["level_l"] == 0 and of(tank.full(tank.Tank(), now, settings.tank))["fraction"] == 1.0
+
+
+@pytest.mark.parametrize(("reason", "says"), [
+    ("wind", "Dry run, no valve opens: wind."), (None, "Dry run: no valve opens.")])
+def test_a_dry_run_night_between_passes_says_it_is_one(settings, after, reason, says):
+    state, now = after
+    st, at = _begun(dataclasses.replace(state, mode=Mode.DRY_RUN), settings, now)
+    st = dataclasses.replace(st, night=dataclasses.replace(st.night, watering=None, reason=reason))
+    assert messages.render(_everyday(settings, st, at)["tonight"]["doing"]) == says
 
 
 def test_skip_and_pause_offer_what_undoes_them(settings, after):
@@ -369,7 +468,10 @@ def test_only_an_administrator_is_offered_the_mode(settings, after):
     got = scenes(settings, after)
     assert got["user"]["mode"]["choices"] is None and got["user"]["admin"] is False
     assert [c["value"] for c in got["planned"]["mode"]["choices"]] == ["off", "dry_run", "live"]
-    assert [c["value"] for c in got["planned"]["mode"]["choices"] if c["current"]] == ["dry_run"]
+    mode = got["planned"]["mode"]
+    assert (mode["value"], mode["says"]) == ("dry_run", Message("panel.mode.dry_run"))
+    assert [c["says"] for c in got["planned"]["mode"]["choices"]] == [
+        Message(f"panel.mode.{m}") for m in ("off", "dry_run", "live")]
     assert len(got["user"]["money"]["care"]["choices"]) == 5                   # the care is for every user
 
 
@@ -601,7 +703,8 @@ def test_the_money_says_the_spread_in_use(settings, after, spread):
     s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=spread))
     for lang in ("en", "es"):
         got = view.render(_everyday(s, state, now), _table(lang))["money"]["spread"]
-        assert got == _table(lang)[f"panel.spread.{spread}"]
+        assert got == {"label": _table(lang)[f"selector.budget_spread.options.{spread}"],
+                       "says": _table(lang)[f"settings.option.budget_spread.{spread}"]}
 
 
 @pytest.mark.parametrize("sent", [0, 1, 2])
@@ -638,6 +741,13 @@ def test_money_without_a_limit_has_no_bar(settings, after):
     got = scenes(settings, after)
     assert got["paused"]["money"]["left"] is None and got["paused"]["money"]["fraction"] is None
     assert 0 < got["planned"]["money"]["fraction"] < 1 and got["planned"]["money"]["extra"] == "$ 0"
+
+
+@pytest.mark.parametrize("file", ["messages/es", "translations/es", "translations/es-419"])
+def test_in_spanish_our_settings_are_ajustes_and_configuracion_is_home_assistants_menu(file):
+    """docs/UX.md, 8: one word for each thing."""
+    text = (ROOT / f"{file}.json").read_text()
+    assert re.findall(r"configuración(?!(?:,| →) Dispositivos y servicios).{0,30}", text, re.IGNORECASE) == []
 
 
 def test_the_pages_words_come_from_the_same_table():
@@ -701,6 +811,19 @@ def _keys(x, path="") -> set[str]:
     if isinstance(x, dict):
         return {path} | {p for k, v in x.items() for p in _keys(v, f"{path}.{k}")}
     return {p for v in x for p in _keys(v, f"{path}[]")} if isinstance(x, list) else {path}
+
+
+@pytest.mark.parametrize("spread, normal_rain, want", [
+    ("expected", True, ["strict.expected", "normal.expected", "relaxed.expected"]),
+    ("expected", False, ["strict.expected", "normal.expected", "relaxed.no_rain"]),
+    ("pacing", True, ["strict.pacing", "normal.pacing", "relaxed.pacing"]),
+    ("calendar", True, ["calendar"] * 3), ("calendar", False, ["calendar"] * 3)])
+def test_each_budget_care_says_what_it_does_with_these_settings(settings, spread, normal_rain, want):
+    """F-064: the calendar's spread looks at no weather, and Relaxed differs only by a normal rain that is set."""
+    budget = dataclasses.replace(settings.budget, spread=spread, rain_normal=(30.0,) * 12 if normal_rain else None)
+    got = [view.care_says(dataclasses.replace(settings, budget=budget), c).key for c in Care]
+    assert got == [f"panel.care.{k}" for k in (*want, "no_brakes", "yolo")]
+    assert all(k in messages.EN for k in got)
 
 
 def test_a_changed_shape_needs_a_new_version(settings, after):

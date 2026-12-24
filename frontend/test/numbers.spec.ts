@@ -6,7 +6,7 @@ import {fixture, open, scene, words} from "./harness";
 
 const S = fixture("settings.en");
 const input = (page: Page, key: string, nth = 0): Locator =>
-  page.locator(`sprink-o-matic-settings .setting[data-key="${key}"] input`).nth(nth);
+  page.locator(`sprink-o-matic-settings .setting[data-key="${key}"]`).getByRole("textbox").nth(nth);
 
 /** A page as recorded, with a field's value put in. */
 const stored = (at: string, key: string, value: unknown) => ({...S[at], page: {...S[at].page,
@@ -96,7 +96,7 @@ test("where the language writes a decimal sign of its own, a point is shown: wha
     const got = await open(page, lang, view, {path: "/settings/tank", answers: {get: [stored("tank", "tank_reserve_l", 1.5)]}});
     await expect(input(page, "tank_reserve_l")).toHaveValue("1.5");
     await keys(page, input(page, "tank_reserve_l"), "<7");
-    await page.locator("sprink-o-matic-settings .actions button.primary").click();
+    await page.getByRole("button", {name: words("en")["page.settings_save"], exact: true}).click();
     const saves = async () => (await got.asked()).filter((m: any) => m.type === "sprink_o_matic/settings/save");
     await expect.poll(async () => (await saves()).map((m: any) => m.values)).toEqual([{tank_reserve_l: 1.7}]);
   }
@@ -150,7 +150,7 @@ test("Force full's amount is typed key by key too, with a point or a comma", asy
     const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
     full.amount.step = 0.1;
     const {asked} = await open(page, lang, view, {figures: full, path: `/force/${full.key}`});
-    const field = page.locator(".field input");
+    const field = page.locator(".amount").getByRole("textbox");
     await keys(page, field, presses);
     await expect(field).toHaveValue(shown);
     await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")

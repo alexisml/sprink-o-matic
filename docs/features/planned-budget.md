@@ -50,7 +50,7 @@ Statuses, design E and the example zones are explained under [Design E and later
 - **In minutes, for reading only (D-58):** those litres ÷ the mean flow of the zones, each flow weighted by its zone's weight. With equal weights this is the plain mean: Lawn 40 and Verge 20 L/min give 30 L/min. The limit itself stays in litres.
 - **Making the month's money last is one selection (decided, D-38, D-39):** `budget.spread`, three options that never stack:
   - **`expected` (B, the default for new installs):** the nightly limit, with the watering nights left counted as below.
-  - **`calendar` (A):** the nightly limit, with the watering nights left = the nights left in the billing month.
+  - **`calendar` (A):** the nightly limit, with the watering nights left = the nights left in the billing month. Care Strict, Normal and Relaxed change nothing here.
   - **`pacing`:** no budget-based nightly limit; pacing (F-064) raises the due marks so the waterings spread out.
   - On update (D-58, Q-87): no special case; an updated install gets the default, `expected`.
 - **Watering nights left** (for `expected` and `calendar`): from tonight to the end of the billing month, at least 1.

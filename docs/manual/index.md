@@ -33,7 +33,7 @@ Everything runs inside Home Assistant. The only outside data it uses is your wea
 | [Install](install.md) | What you need, installing through HACS, updating, removing. |
 | [First setup](setup.md) | The setup forms and every setting, in plain words: meaning, unit, default and how to choose it. |
 | [Modes, a day and a night](modes.md) | Off, Dry run and Live, and what happens hour by hour. |
-| [The panel](panel.md) | The Irrigation page in the sidebar: tonight, the zones, force irrigate, last night, the money and the tank. |
+| [The panel](panel.md) | The Irrigation page in the sidebar: tonight, the zones, force irrigate, last night, the money, the tank and the settings. |
 | [Entities](entities.md) | Every entity and attribute, and how to read it. |
 | [Plans, summaries and messages](messages.md) | The plan, the last-night summary, the logbook, the alerts, and every message with what to do about it. |
 | [Events, the blueprint and the safety message](events.md) | The events on Home Assistant's bus, the blueprint that sends them, and the safety message in Live. |

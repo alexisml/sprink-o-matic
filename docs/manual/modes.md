@@ -2,7 +2,7 @@
 
 ## Modes
 
-The **Mode** select (`select.sprink_o_matic_mode`) is the integration's one master switch. It keeps its value across restarts ([F-057](../features/passes-and-safety.md#f-057-mode-across-restarts)).
+The **Mode** select (`select.sprink_o_matic_mode`) is the integration's one master switch. In [the panel](panel.md#the-tabs), an administrator changes it in **Settings** (**not in 2026.12.5 yet**: up to then, with the button at the top right). There **Change** opens the three modes, each with what it does; nothing changes until **Save**, which asks first. It keeps its value across restarts ([F-057](../features/passes-and-safety.md#f-057-mode-across-restarts)).
 
 | Mode | What happens | Feature |
 |---|---|---|
@@ -37,7 +37,11 @@ The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's
 | **Normal** (default) | Normal evaporation, less the rain forecast for the next 48 hours. |
 | **Relaxed** | Like Normal, and also counts the month's normal rain for the days after the forecast (needs `budget.rain_normal`). |
 | **No brakes** | No nightly limit and no spacing out. The month's and the 12-month money still hold: a zone they can't pay a minimum dose for doesn't water. |
-| **YOLO** | Lifts every money limit. Nothing else changes: the due mark, the waits, the tank and the absolute maximum per night still apply. |
+| **YOLO** | Lifts every money limit. Nothing else changes: the due mark, the waits, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night still apply. |
+
+Strict, Normal and Relaxed differ only where the month's need is estimated, with `budget.spread` `expected` or `pacing`. With `calendar` the three do the same, and without `budget.rain_normal` Relaxed does the same as Normal.
+
+In the panel's **Money**, **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (**not in 2026.12.5 yet**: up to then, a list that changed it at once, always after a question).
 
 How the money is made to last is `budget.spread` ([setup](setup.md#budget-the-money-and-the-climate)). By default each night is held to the money left over the waterings still expected. With `pacing` there is no nightly limit: when the money left pays for fewer waterings than the month asks for, tonight's due mark is raised instead, never above `budget.floor_mm`.
 
