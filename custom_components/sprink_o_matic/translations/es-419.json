@@ -371,7 +371,7 @@
       "unknown_action": "Esa acción no existe en Home Assistant.",
       "notify_data": "Los datos deben ser un mapa (clave: valor).",
       "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
-      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (ajustes de agua, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
+      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (Tanque y medidores, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
       "meter_needs_an_estimate": "Una zona con medidor de agua, propio o de la entrada, necesita también su caudal estimado (ajustes de la zona, L/min): es lo que delata a un medidor equivocado. Dejá el medidor vacío por ahora, o poné primero la estimación de la zona.",
       "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     },
@@ -772,7 +772,7 @@
       "unknown_action": "Esa acción no existe en Home Assistant.",
       "notify_data": "Los datos deben ser un mapa (clave: valor).",
       "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
-      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (ajustes de agua, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
+      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (Tanque y medidores, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
       "meter_needs_an_estimate": "Una zona con medidor de agua, propio o de la entrada, necesita también su caudal estimado (ajustes de la zona, L/min): es lo que delata a un medidor equivocado. Dejá el medidor vacío por ahora, o poné primero la estimación de la zona.",
       "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     },
@@ -934,7 +934,7 @@
     },
     "no_run_time": {
       "title": "Sprink-O-Matic: {entity} no tiene número de tiempo de riego",
-      "description": "En Live, la zona {input} abre {entity} sin número de tiempo de riego, así que solo Home Assistant la apaga al final de la pasada. Si Home Assistant se detiene o no llega al controlador mientras tanto, solo el límite de riego del propio controlador la cierra. Poné el número de tiempo de riego de la zona (Configurar → su zona) y mantené configurado el límite del controlador."
+      "description": "En Live, la zona {input} abre {entity} sin número de tiempo de riego, así que solo Home Assistant la apaga al final de la pasada. Si Home Assistant se detiene o no llega al controlador mientras tanto, solo el límite de riego del propio controlador la cierra. Poné el número de tiempo de riego de la zona (en Configurar → Zonas) y mantené configurado el límite del controlador."
     },
     "no_statistics": {
       "title": "Sprink-O-Matic: {entity} no guarda estadísticas",
@@ -970,7 +970,7 @@
     },
     "coverage_short": {
       "title": "Sprink-O-Matic: los ajustes no alcanzan para regar del todo un día de calor",
-      "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana horaria es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alargá la ventana horaria en Configurar → Ventana horaria, o revisá el llenado del tanque en Configurar → Tanque. Ignorá este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si la cobertura baja 10 puntos o más respecto de la que había al descartarlo, o si llega al 100% y vuelve a quedar corta."
+      "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana horaria es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alargá la ventana horaria en Configurar → Ventana horaria, o revisá el llenado del tanque en Configurar → Tanque y medidores. Ignorá este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si la cobertura baja 10 puntos o más respecto de la que había al descartarlo, o si llega al 100% y vuelve a quedar corta."
     },
     "need_window": {
       "title": "Sprink-O-Matic: la ventana horaria es corta para lo que necesitan las zonas",
@@ -982,7 +982,7 @@
     },
     "need_tank": {
       "title": "Sprink-O-Matic: el tanque se llena muy despacio para lo que necesitan las zonas",
-      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, esperando al tanque. Así ningún presupuesto llega a la cobertura completa: revisá el llenado del tanque en Configurar → Tanque, o alargá la ventana horaria en Configurar → Ventana horaria. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, esperando al tanque. Así ningún presupuesto llega a la cobertura completa: revisá el llenado del tanque en Configurar → Tanque y medidores, o alargá la ventana horaria en Configurar → Ventana horaria. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "need_night_max": {
       "title": "Sprink-O-Matic: el máximo absoluto está por debajo de lo que necesitan las zonas",
@@ -1010,7 +1010,7 @@
     },
     "tank_assumed": {
       "title": "Sprink-O-Matic: el tanque está en modo de respaldo",
-      "description": "Ningún sensor cuenta el tanque desde {since}: el configurado no está disponible, o el tanque tuvo que recargarse y no lo mostró. Por eso el tanque está en modo de respaldo: lo cuenta su caudal de llenado fijo desde la última lectura, como si no hubiera sensor, y el riego sigue. Esa cuenta es supuesta. Si el tanque no se está llenando de verdad, la bomba puede funcionar en seco. Revisá el tanque y su sensor; si no hay seguridad de que tenga agua, elegí Apagado hasta que el sensor vuelva a leer. Para que el riego quede en espera cuando el sensor no informa, dejá vacío el caudal de llenado en Configurar → Tanque. Se va cuando un sensor vuelve a contar el tanque. Ignorá este aviso para descartarlo hasta entonces, una falla nueva avisa otra vez: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+      "description": "Ningún sensor cuenta el tanque desde {since}: el configurado no está disponible, o el tanque tuvo que recargarse y no lo mostró. Por eso el tanque está en modo de respaldo: lo cuenta su caudal de llenado fijo desde la última lectura, como si no hubiera sensor, y el riego sigue. Esa cuenta es supuesta. Si el tanque no se está llenando de verdad, la bomba puede funcionar en seco. Revisá el tanque y su sensor; si no hay seguridad de que tenga agua, elegí Apagado hasta que el sensor vuelva a leer. Para que el riego quede en espera cuando el sensor no informa, dejá vacío el caudal de llenado en Configurar → Tanque y medidores. Se va cuando un sensor vuelve a contar el tanque. Ignorá este aviso para descartarlo hasta entonces, una falla nueva avisa otra vez: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "tank_held": {
       "title": "Sprink-O-Matic: ningún sensor cuenta el tanque",

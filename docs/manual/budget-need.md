@@ -18,7 +18,7 @@ The second line names what cuts the coverage most, by the water you would get ba
 | `lost_price` | A price of the tariff is lost, and no budget pays for water that needs it. The full and good budgets that need it are unknown too. | Type the price again in Configure → Tariff, where it shows as `?`. |
 | `care` | There is money left, and the budget care keeps it back to make it last. | Your choice: the Budget care select. |
 | `lost_nights` | Watering began late in the month, or some nights were off, in Dry run or stopped. | Nothing; look at the stopped nights, if any. |
-| `short_nights` | The nights ran, and gave less water than worked out: they waited for the tank, the wind or the rain, or a zone gave less than its flow. | With a tank, check its fill rate and `float_band_l` in Configure → Tank. |
+| `short_nights` | The nights ran, and gave less water than worked out: they waited for the tank, the wind or the rain, or a zone gave less than its flow. | With a tank, check its fill rate and `float_band_l` in Configure → Tank and meters. |
 | `window`, `wind`, `tank`, `night_max` | The water can't be delivered, whatever the budget. | See [below](#when-money-isnt-the-reason). |
 | `missing_data` | The coverage isn't known: too much weather is missing, or there is no rain gauge. | See `problem` on the sensor. |
 
