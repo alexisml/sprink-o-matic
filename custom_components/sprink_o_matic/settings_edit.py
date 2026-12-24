@@ -23,7 +23,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
 from . import const, sun
-from .core import codec, coverage, input_table, messages, rain
+from .core import codec, coverage, input_table, rain
 from .core import fields as F
 from .core import force as force_mod
 from .core import meter as meter_mod
@@ -123,9 +123,9 @@ def coverage_short(hass: HomeAssistant, data: dict) -> coverage.Coverage | None:
     return c if c is not None and c.causes else None
 
 
-def coverage_warning(hass: HomeAssistant, data: dict) -> str | None:
-    """Coverage that falls short in words, for the forms: the cause named."""
-    return coverage.say(c) if (c := coverage_short(hass, data)) is not None else None
+def coverage_warning(hass: HomeAssistant, data: dict) -> list[Message]:
+    """Coverage that falls short in words; empty when it doesn't."""
+    return coverage.says(c) if (c := coverage_short(hass, data)) is not None else []
 
 
 def window_says(hass: HomeAssistant, data: dict) -> list[Message]:
@@ -138,11 +138,6 @@ def window_says(hass: HomeAssistant, data: dict) -> list[Message]:
     if y.long:                                   # start = end gives a whole day (C4): say so
         out.append(Message("settings.window.long", {"long": y.long}))
     return out
-
-
-def window_text(hass: HomeAssistant, data: dict) -> str:
-    """The window form's description."""
-    return " ".join(messages.render(m) for m in window_says(hass, data))
 
 
 def _same_ids(data: dict) -> list[F.Problem]:
@@ -223,6 +218,7 @@ class Draft:
         self.hidden = hidden                     # settings not to be written (the run maximum's update step)
         self.tank_saved = False                  # the tank's group was taken: a sensor kept on purpose (F-071)
         self._tank_stored = self._tank_part() if entry is not None else None
+        self._opened = self._copy() if entry is not None else None              # what it was opened on
 
     @classmethod
     def of(cls, hass: HomeAssistant, entry: ConfigEntry) -> Draft:
@@ -282,11 +278,12 @@ class Draft:
             problems = [p for p in _same_ids(data) if p.path not in had]
         return Change(group, data, problems, zone, numbered)
 
-    def site_far(self, change: Change) -> float | None:
+    def site_far(self, change: Change) -> Message | None:
         """How far the site just set is from Home Assistant's, when that is worth a warning (F-222)."""
         if change.group != "site" or change.settings.get("site") == self.settings.get("site"):
             return None
-        return F.site_far(change.settings, home_site(self.hass))
+        far = F.site_far(change.settings, home_site(self.hass))
+        return Message("settings.ask.site_far", {"km": f"{far:.0f}"}) if far else None
 
     def coverage_short(self, change: Change) -> coverage.Coverage | None:
         """The coverage (F-227) a change of the tank or the window leaves short: not as it was already."""
@@ -506,6 +503,19 @@ class Draft:
         return {"settings": settings, "entities": self.entities,
                 **({"zones_numbered": self.numbered} if self.numbered else {})}
 
+    def _copy(self) -> dict:
+        """What it holds that others may change, without what is the update step's to write (`hidden`)."""
+        waits = {k: v for k, v in (self.settings.get("waits") or {}).items() if f"waits.{k}" not in self.hidden}
+        return F.copy({"settings": {**self.settings, "waits": waits}, "entities": self.entities,
+                       "numbered": self.numbered})
+
+    @property
+    def stale(self) -> bool:
+        """Whether the entry was changed elsewhere since the draft was opened: storing it would undo that (D-68)."""
+        now = Draft.of(self.hass, self.entry)
+        now.hidden = self.hidden
+        return now._copy() != self._opened
+
     @property
     def changed(self) -> bool:
         """Whether storing it changes anything."""
@@ -529,13 +539,9 @@ class Draft:
             out.append(Message("settings.ask.force", {"force": force_mod.label(f), "night": f.night.isoformat()}))
         return out
 
-    def cancel_force(self) -> None:
-        """Just before a change is stored: the force waiting for its night goes, as `asks` said."""
-        if (rt := self._runtime()) is not None and (f := rt.state.forced):
-            rt.drop_force("settings_changed", Message("force.dropped_settings", {"night": f.night.isoformat()}))
-
     def tell_runtime(self, coverage_accepted: bool) -> None:
-        """Just before the options are stored: what saving them says to the integration running."""
+        """Just before the options are stored: what saving them says to the integration running. A change cancels the
+        force waiting for its night, as `asks` said."""
         if (rt := self._runtime()) is None:
             return
         settings = self._settings()
@@ -544,6 +550,8 @@ class Draft:
         rt.replan_night(settings)
         if self.tank_saved or self._tank_part() != self._tank_stored:
             rt.heed_tank_sensor()
+        if self.changed and (f := rt.state.forced):
+            rt.drop_force("settings_changed", Message("force.dropped_settings", {"night": f.night.isoformat()}))
 
     def _runtime(self):
         """The runtime of the entry edited, once it has a state."""

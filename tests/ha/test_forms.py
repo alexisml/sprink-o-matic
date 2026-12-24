@@ -13,6 +13,7 @@ from custom_components.sprink_o_matic import config_flow
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import codec
 from custom_components.sprink_o_matic.core import fields as F
+from custom_components.sprink_o_matic.core.force import Kind, When
 from custom_components.sprink_o_matic.core.model import Settings, Site
 
 from .conftest import ENTITIES
@@ -140,7 +141,8 @@ async def test_a_zone_form_checks_its_doses(hass: HomeAssistant, options):
 async def test_the_site_left_empty_is_home_assistants(hass: HomeAssistant, options):
     entry = await _setup(hass, options)
     r = await _open(hass, entry, "site")
-    assert "Home Assistant" not in r["description_placeholders"]["site"]    # all three set in the settings
+    assert r["description_placeholders"]["site"] == \
+        "Latitude -30 (set here), Longitude -60 (set here), Elevation 10 (set here)"
     r = await _go(hass, r, {})
     await _save(hass, r)
     entry = hass.config_entries.async_get_entry(entry.entry_id)
@@ -388,7 +390,7 @@ async def test_a_tank_or_window_short_of_the_hottest_day_is_warned_once(hass: Ho
     slow = {**shown(r), "tank_fill_lpm": 0.1}
     r = await _go(hass, r, slow)
     assert r["step_id"] == "tank" and r["errors"] == {"base": "coverage_short"}
-    assert "the tank fills too slowly" in r["description_placeholders"]["error"]
+    assert "The tank fills too slowly" in r["description_placeholders"]["error"]
     r = await _go(hass, r, slow)                                          # sent again: kept
     assert r["type"] is FlowResultType.MENU
     r = await _go(hass, r, {"next_step_id": "window"})
@@ -397,7 +399,7 @@ async def test_a_tank_or_window_short_of_the_hottest_day_is_warned_once(hass: Ho
     short = {k: v for k, v in short.items() if v is not None}
     r = await _go(hass, r, short)
     assert r["errors"] == {"base": "coverage_short"}, r.get("errors")
-    assert "the window is too short" in r["description_placeholders"]["error"]
+    assert "The window is too short" in r["description_placeholders"]["error"]
     await _save(hass, await _go(hass, r, short))
     assert hass.config_entries.async_get_entry(entry.entry_id).options["settings"]["tank"]["fill_lpm"] == 0.1
     await hass.async_block_till_done()
@@ -695,9 +697,132 @@ async def test_a_save_while_it_waters_reaches_that_night(hass: HomeAssistant, wo
     r = await _go(hass, r, shown(r) | {"valve": "switch.valve_9"})
     assert r["step_id"] == "zone" and r["errors"] == {"valve": "valve_running"}
     r = await _open(hass, entry, "budget")
-    await _save(hass, await _go(hass, r, shown(r) | {"night_max_l": 600}))
+    r = await _go(hass, r, shown(r) | {"night_max_l": 600})
+    assert "It is watering now" in _question(r := await _go(hass, r, {"next_step_id": "save"}))
+    r = await _go(hass, r, {"next_step_id": "store"})
+    await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY
     after = entry.runtime_data.state.night
     assert after.watering == night.watering and sum(after.owed_l.values()) == pytest.approx(600)
+
+
+def _question(r) -> str:
+    assert r["type"] is FlowResultType.MENU and r["menu_options"] == ["store", "back"], r
+    return r["description_placeholders"]["asks"]
+
+
+async def test_a_force_waiting_is_named_and_cancelled_by_a_save(hass: HomeAssistant, world: World, options):
+    """D-68, by Configure as by the panel: named, asked again when it is another, and gone only once saved."""
+    entry = await world.install(options)
+    await world.rt.async_force(Kind.FULL, When.TONIGHT, 4)
+    await _save(hass, await _go(hass, r := await _open(hass, entry, "waits"), shown(r)))
+    assert world.rt.state.forced                                                   # nothing changed: kept, not asked
+    r = await _open(hass, entry, "waits")
+    r = await _go(hass, r, shown(r) | {"waits_gust_kmh": 30})
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert _question(r) == "Force full, 4 mm is set for the night of 2026-12-17. Saving cancels it."
+    r = await _go(hass, r, {"next_step_id": "back"})                    # not saved, and nothing typed is lost
+    assert "save" in r["menu_options"] and world.rt.state.forced and world.rt.settings.waits.gust_kmh == 25
+    r = await _go(hass, r, {"next_step_id": "save"})
+    await world.rt.async_force(Kind.FORCE, When.TONIGHT)                           # another, between the two
+    r = await _go(hass, r, {"next_step_id": "store"})
+    assert _question(r).startswith("Force is set") and world.rt.state.forced
+    world.events.clear()
+    r = await _go(hass, r, {"next_step_id": "store"})
+    await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    assert world.rt.state.forced is None and world.rt.settings.waits.gust_kmh == 30
+    (told,) = [e for e in world.events if e["type"] == "force_cancelled"]
+    assert told["reason"] == "settings_changed" and any("the settings changed" in line for line in world.log)
+
+
+async def test_a_refused_save_keeps_the_force(hass: HomeAssistant, world: World, options):
+    options["settings"]["zones"][1]["estimate_lpm"] = 0.005                        # refused since it was stored
+    entry = await world.install(options)
+    await world.rt.async_force(Kind.FULL, When.TONIGHT, 4)
+    r = await _open(hass, entry, "waits")
+    r = await _go(hass, r, shown(r) | {"waits_gust_kmh": 30})
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert r["errors"] == {"base": "invalid_settings"} and world.rt.state.forced
+
+
+@pytest.mark.parametrize("change", [{"entities": {"pause_while_on": ["switch.pump"]}}, {"zones_numbered": 7}])
+async def test_configure_open_since_before_new_inputs_or_a_zone_number_is_stale(
+        hass: HomeAssistant, options, change):
+    """The inputs' own copy; and the highest number given to a zone, or a number would be given twice."""
+    entry = await _setup(hass, options)
+    r = await _open(hass, entry, "waits")
+    r = await _go(hass, r, shown(r) | {"waits_gust_kmh": 30})
+    stored = F.copy(dict(entry.options))
+    stored |= {k: {**stored[k], **v} if isinstance(v, dict) else v for k, v in change.items()}
+    hass.config_entries.async_update_entry(entry, options=stored)
+    r = await _go(hass, r, {"next_step_id": "save"})
+    assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "stale") and entry.options == stored
+
+
+@pytest.mark.parametrize("already", [True, False])
+async def test_the_yaml_route_says_short_coverage_only_when_it_is_new(hass: HomeAssistant, options, already):
+    """F-227 (D-61): the stored settings had the warning, or the pasted ones bring it."""
+    if already:
+        options["settings"]["tank"]["fill_lpm"] = 0.1
+    r, shown_ = await _yaml(hass, await _setup(hass, options))
+    shown_["tank"]["fill_lpm"] = 0.1
+    r = await _go(hass, r, {"settings": shown_})
+    r = await _go(hass, r, {k: v for k, v in ENTITIES.items() if k != "zones"})
+    assert (r["errors"], r["step_id"]) == (({}, "zone") if already else ({"base": "coverage_short"}, "inputs"))
+
+
+@pytest.mark.parametrize("asked", [False, True])
+async def test_configure_open_since_before_a_change_elsewhere_doesnt_undo_it(hass: HomeAssistant, world: World,
+                                                                             options, asked):
+    """D-68: its copy holds the old values of every part. Also when the change comes while its question is open."""
+    entry = await world.install(options)
+    if asked:
+        await world.rt.async_force(Kind.FULL, When.TONIGHT, 4)
+    r = await _open(hass, entry, "waits")
+    r = await _go(hass, r, shown(r) | {"waits_gust_kmh": 30})
+    if asked:
+        _question(r := await _go(hass, r, {"next_step_id": "save"}))
+    stored = F.copy(dict(entry.options))
+    stored["settings"].setdefault("tank", {})["reserve_l"] = 123                   # as the panel stores it
+    hass.config_entries.async_update_entry(entry, options=stored)
+    await hass.config_entries.async_reload(entry.entry_id)
+    r = await _go(hass, r, {"next_step_id": "store" if asked else "save"})
+    await hass.async_block_till_done()
+    assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "stale")
+    assert world.rt.settings.tank.reserve_l == 123 and world.rt.settings.waits.gust_kmh == 25
+    assert bool(world.rt.state.forced) is asked
+
+
+async def test_the_yaml_route_asks_too(hass: HomeAssistant, world: World, options):
+    entry = await world.install(options)
+    await world.rt.async_force(Kind.FULL, When.TONIGHT, 4)
+    r, shown_ = await _yaml(hass, entry)
+    shown_["waits"]["gust_kmh"] = 30
+    r = await _go(hass, r, {"settings": shown_})
+    r = await _go(hass, r, {k: v for k, v in ENTITIES.items() if k != "zones"})
+    for z in ("lawn", "verge"):
+        r = await _go(hass, r, ENTITIES["zones"][z])
+    assert "Saving cancels it" in _question(r) and world.rt.state.forced
+
+
+async def test_what_configure_says_of_the_whole_is_in_home_assistants_language(hass: HomeAssistant, world: World,
+                                                                                options):
+    hass.config.language = "es"
+    entry = await world.install(options)
+    await world.rt.async_force(Kind.FULL, When.TONIGHT, 4)
+    r = await _open(hass, entry, "site")
+    assert r["description_placeholders"]["site"].startswith("Latitud -30 (definido acá), Longitud -60 (definido acá), ")
+    r = await _open(hass, entry, "window")
+    assert "noche" in r["description_placeholders"]["window_year"]
+    r = await _open(hass, entry, "tank")
+    r = await _go(hass, r, slow := {**shown(r), "tank_fill_lpm": 0.1})
+    assert "El tanque se llena muy despacio" in r["description_placeholders"]["error"]
+    r = await _go(hass, await _go(hass, r, slow), {"next_step_id": "site"})
+    r = await _go(hass, r, {"site_latitude": -31.0, "site_longitude": -60.0})
+    assert "ubicación de Home Assistant" in r["description_placeholders"]["error"]
+    r = await _go(hass, await _go(hass, r, {"site_latitude": -31.0, "site_longitude": -60.0}), {"next_step_id": "save"})
+    assert "Al guardar se cancela" in _question(r)
 
 
 async def test_a_removed_zones_number_is_not_given_again(hass: HomeAssistant, options):

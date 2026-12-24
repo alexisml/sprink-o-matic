@@ -701,6 +701,14 @@
         "title": "Guardar",
         "description": "No se guardó: hay ajustes rechazados. Corregirlos en sus formularios (cada parte nombra lo que agrega), o en Avanzado: editar como YAML. Enviar para volver al menú. {error}"
       },
+      "ask": {
+        "title": "¿Guardar igual?",
+        "description": "{asks}",
+        "menu_options": {
+          "store": "Guardar igual",
+          "back": "Volver sin guardar"
+        }
+      },
       "probes": {
         "title": "Sondas de suelo",
         "description": "Cuánto se confía en la sequedad de las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en su configuración. {error}",
@@ -747,6 +755,9 @@
       "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (ajustes de agua, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
       "meter_needs_an_estimate": "Una zona con medidor de agua, propio o de la entrada, necesita también su caudal estimado (ajustes de la zona, L/min): es lo que delata a un medidor equivocado. Dejá el medidor vacío por ahora, o poné primero la estimación de la zona.",
       "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
+    },
+    "abort": {
+      "stale": "No se guardó: la configuración se cambió en otro lado, en el panel o en otro Configurar, después de abrir este, y guardar desharía ese cambio. Abrí Configurar otra vez: muestra la configuración como está ahora."
     }
   },
   "entity": {

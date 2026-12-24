@@ -126,13 +126,13 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it) | Every input says whether it is needed, and what happens without it | Shipped 2026.12.1 |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale) | Clear, safe fallbacks when an input is missing, unavailable or stale | Shipped 2026.12.1 |
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration) | Every setting can be changed after adding the integration | Shipped 2026.12.1; zone keys by number, a required name 2026.12.3 |
-| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1 |
+| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1; Save asks what it does to tonight, and undoes no change made elsewhere (D-68): merged, not in 2026.12.4 yet |
 | [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Shipped 2026.12.4 (D-60, D-61); the coverage shown as a whole percent, rounded down (D-62), not in 2026.12.4 yet |
 | [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Merged (D-34, D-60, D-61), not in 2026.12.4 yet |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) | Notification when the month's budget is gone, at most twice a month | Shipped 2026.12.3; a repair too (D-62) 2026.12.4 |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
-| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back: merged, not in 2026.12.4 yet. The settings view: built, not in 2026.12.4 yet |
+| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): merged, not in 2026.12.4 yet |
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
 | [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Merged (D-60), not in 2026.12.4 yet |
 | [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Decided (D-60), not built |
@@ -169,10 +169,10 @@ The order the owner's decisions were taken up in, and what is left. The order of
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-200–F-203, F-206, F-207, F-064 | Shipped 2026.12.3; F-067's advice 2026.12.4 | Needs rows 3, 5 and 6. |
 | 9 | Budget gone: a notification; Force irrigate | F-230, F-233 | Shipped 2026.12.3 | Reads row 8's one pool; its button opens Force full's page. The top-up (F-231) is dropped for Force full (D-56). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Shipped 2026.12.4 | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
-| 11 | The panel's settings: the advanced view | F-232 (stage 4) | Decided in part (D-45) | Once the settings stop moving: after rows 5, 6, 8 and 10. Shares one field list with the forms of row 2. |
+| 11 | The panel's settings: the advanced view | F-232 (stage 4) | Merged (D-45, D-68, D-69), not in 2026.12.4 yet | Once the settings stopped moving: after rows 5, 6, 8 and 10. Shares one field list, its checks and its question with the forms of row 2, so rows 14 and 15 need no page of their own. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Shipped 2026.12.1; Q-37 and Q-90 (D-60) 2026.12.4 | Independent of the rest. |
 | 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 and F-234 merged, not in 2026.12.4 yet | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |
-| 14 | Wind limits per zone | F-035 | Decided (D-50), not built | Small; the rows above don't need it. |
+| 14 | Wind limits per zone | F-035 | Decided (D-50), not built | Small; the rows above don't need it. Each zone's page and form show them once they are in the field list. |
 | 15 | Soil type and sprinkler type, for suggestions | F-235 | Decided (D-60), not built | Help texts only. |
 
 Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies), F-229 (rain detected per zone).

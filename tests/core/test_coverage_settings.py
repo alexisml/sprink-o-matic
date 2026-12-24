@@ -5,8 +5,13 @@ import datetime as dt
 
 import pytest
 from sprink_o_matic.core import coverage as C
+from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Supply, SupplyType
 from sprink_o_matic.core.warn import Dismissed
+
+
+def _text(c):
+    return " ".join(render(m) for m in C.says(c))
 
 
 def _need(settings):
@@ -33,7 +38,7 @@ def test_a_short_window_is_named(settings):
     c = C.check(free, 30)
     assert c.causes == ("window",) and c.tank_pct is None
     assert c.window_pct == pytest.approx(100 * 30 / 65)
-    assert "the window is too short" in C.say(c) and "January" in C.say(c)
+    assert "The window is too short" in _text(c) and "need 1575 L" in _text(c) and "tank" not in _text(c)
 
 
 def _at(pct, tank=None):
@@ -75,7 +80,7 @@ def test_a_shown_figure_is_rounded_down(pct, shown):
     assert (C.warn(c).params["window_pct"], C.warn(c).params["tank_pct"]) == (shown, shown)
     assert bool(c.causes) is (shown != "100%")
     if c.causes:
-        assert C.say(c).count(shown) == 2
+        assert _text(c).count(shown) == 2
 
 
 def test_an_entry_without_a_figure_takes_the_coverage_found():
@@ -105,7 +110,7 @@ def test_a_tank_that_fills_too_slowly_is_named(settings):
     c = C.check(s, 360)
     assert c.causes == ("tank",)
     assert c.tank_pct == pytest.approx(100 * (1000 + 360 - 120) / _need(s))
-    assert "the tank fills too slowly" in C.say(c) and "window" not in C.say(c)
+    assert "The tank fills too slowly" in _text(c) and "window" not in _text(c)
 
 
 def test_a_tank_counted_by_a_sensor_alone_is_not_checked(settings):
@@ -115,5 +120,5 @@ def test_a_tank_counted_by_a_sensor_alone_is_not_checked(settings):
 def test_a_zone_without_a_flow_estimate_is_left_out_and_named(settings):
     s = settings.with_zone("verge", estimate_lpm=None)
     c = C.check(s, 10)
-    assert c.left_out == ("Verge",) and "Verge" in C.say(c)
+    assert c.left_out == ("Verge",) and "Verge" in _text(c)
     assert C.check(s.with_zone("lawn", estimate_lpm=None), 10) is None

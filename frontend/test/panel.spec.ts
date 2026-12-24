@@ -469,6 +469,28 @@ test("a warning about the tank opens its settings, for an administrator", async 
   await expect(page.locator("h2.page")).toHaveText(fixture("settings.en").tank.page.title);
 });
 
+test("a warning settled by an advanced setting opens its page with that setting shown", async ({page}) => {
+  const view = scene("en", "short_night"), w = words("en");
+  view.warnings = [{key: "refill_small", says: "The tank may not be filling.", error: false, stays: true,
+                    settings: "tank?show=tank_house_lph"}];
+  await open(page, "en", view);
+  await page.getByRole("button", {name: w["page.tank_settings"], exact: true}).click();
+  await expect(page.locator("h2.page")).toHaveText(fixture("settings.en").tank.page.title);
+  await expect(page.locator("[data-key=tank_house_lph]")).toBeInViewport();
+  await expect(page.locator("[data-key=meter_factor]")).toHaveCount(0);              // the others stay hidden
+});
+
+test("another warning opens the page that settles it, a zone's its own", async ({page}) => {
+  const view = scene("en", "short_night"), w = words("en");
+  view.warnings = [{key: "price_lost", says: "A price is lost.", error: false, stays: false, settings: "tariff"},
+                   {key: "meter_off_verge", says: "The meter is off.", error: false, stays: false, settings: "zones/verge"}];
+  for (const [word, path] of [["page.tariff_settings", "tariff"], ["page.zones_settings", "zones/verge"]] as const) {
+    await open(page, "en", view);
+    await page.getByRole("button", {name: w[word], exact: true}).click();
+    await expect.poll(() => page.evaluate(() => location.pathname)).toBe(`${PANEL}/settings/${path}`);
+  }
+});
+
 test("a user sees the warnings without Dismiss, and no dismissed list", async ({page}) => {
   const view = {...scene("en", "short_night"), admin: false, dismissed: null};
   await open(page, "en", view);

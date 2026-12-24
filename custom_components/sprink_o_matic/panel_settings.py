@@ -151,10 +151,9 @@ def edit(draft: Draft, page: str, zone: str | None, values: dict[str, Any]) -> E
         if change.problems:
             return Edit(draft, page, zone or change.zone, change.problems)
         if far := draft.site_far(change):
-            asks.append(Message("settings.ask.site_far", {"km": f"{far:.0f}"}))
+            asks.append(far)
         if short := draft.coverage_short(change):
-            warn = coverage.warn(short)
-            asks.append(Message(f"panel.warn.{warn.kind}", warn.params))
+            asks += coverage.says(short)
         draft.take(change)
         if zone is None and change.zone:              # a new zone: every required input of it is asked
             given = {i.key: None for i in _specs(page) if i.required} | given
@@ -276,9 +275,9 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     else:
         answer = view.render({"status": "saved"} | got.result(), table)
         draft.tell_runtime(coverage_accepted=got.short)
-        if draft.changed:
-            draft.cancel_force()
-            hass.config_entries.async_update_entry(entry, options=draft.options())
+        changed = draft.changed                # if not, stored in the short form all the same, as by Configure
+        hass.config_entries.async_update_entry(entry, options=draft.options())
+        if changed:
             await hass.config_entries.async_reload(entry.entry_id)
         connection.send_result(msg["id"], answer)
 

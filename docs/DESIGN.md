@@ -697,7 +697,7 @@ Contents:
   - the tank: full at the window's start, above its reserve, plus `fill_lpm` over the window, less the house's draw; a tank counted by sensors alone (no fixed rate) isn't checked, as its fill rate isn't known to the form;
   - zones without a flow estimate are left out, and named; with none, nothing is checked;
   - a warning, not a refusal: said once, the same settings sent again are kept (as the site far from home); a save that leaves the warning as the stored settings had it says nothing again (a form saved untouched, say; in the YAML route too); for a new entry, and the YAML route, it is said at the inputs step, where the whole settings are known;
-  - the text is English, like the forms' other messages.
+  - the text was English, like the forms' other messages; since the settings view (F-232, D-68, not in 2026.12.4 yet) it is in Home Assistant's language, English or Spanish.
 - **Features:** F-227, F-228.
 
 ### D-62 Dismissed warnings: dismissed for good, one list with Restore, a weekly reminder
@@ -819,8 +819,8 @@ Contents:
 - **A force waiting for its night** is named, and a save that changes anything cancels it, with a logbook line and `force_cancelled` (reason `settings_changed`). Until then a save kept it. A save refused, or that changes nothing, leaves it.
 - **Administrators only**, reading included, as Configure: each command refuses anyone else. Rejected: every user who may control entities.
 - **Writer's defaults:** which rows are advanced; the integration's own one-time writes of a default keep the force; a dry-run night under way isn't asked about; with a night only waiting, the question says the watering isn't over instead of "it is watering now".
-- **For the Configure half, not built:** Configure opened before the panel saved, and saved after, is refused as `stale`, like the panel's own page: its copy would silently bring the old values back.
-- **Status:** the commands and the view, every page of it, are built, not in 2026.12.4 yet. Configure's Save doesn't ask yet and still keeps the force; what it saves does reach the night under way.
+- **Configure, by the same code:** its Save asks the same question and cancels the force, and one opened before a change stored elsewhere is refused as `stale`, since its copy would silently bring the old values back. It ends there and says to open it again (writer's default; why, and what was rejected, in F-232).
+- **Status:** built, all of it, not in 2026.12.4 yet.
 - **Features:** F-232, F-226, F-233.
 
 ### D-69 Probe trust is set in the settings, like the rest
@@ -956,3 +956,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-23 | The settings view's first two pages, Tank and meters and Soil probes, built, not released (F-232, D-68, D-69), with Home Assistant's own entity picker, tried in Home Assistant 2026.10.0, 2026.11.0 and 2026.12.3. A reload no longer takes the panel out of the sidebar, so an open page outlives a save. What was rejected is in F-232. |
 | 2026-12-23 | The number entity *Probe trust* removed, its stored value kept (D-69), not released. |
 | 2026-12-23 | The rest of the settings view built, not released (F-232): site, tariff, zones (add, move up, remove), budget, waits, window, and weather and controller. Removing a zone always asks. A number is read by the page itself, with a point or a comma, and is the one typed or refused; what is typed and not saved outlives going to another page of Home Assistant. A warning about the tank's sensors has a button to the tank's settings. What was rejected is in F-232. |
+| 2026-12-23 | Configure's half of D-68 built, not released: Save asks what the panel asks and cancels a waiting force, and a Configure opened before a change stored elsewhere is refused. What it says of the window, the coverage and the site is in Home Assistant's language; why it refuses a value, in detail, is still in English. Every warning that a setting settles has a button to that page of the panel. With it, F-232's stages are done. |

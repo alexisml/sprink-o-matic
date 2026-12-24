@@ -1,9 +1,10 @@
 """The dismissed list (D-62) and the zones' split advice (F-067)."""
 import dataclasses
 import datetime as dt
+import re
 
 from sprink_o_matic.core import uneven, warn
-from sprink_o_matic.core.fields import GROUPS
+from sprink_o_matic.core.fields import FIELDS, GROUPS
 from sprink_o_matic.core.messages import EN
 from sprink_o_matic.core.model import Notices
 
@@ -30,11 +31,22 @@ def test_another_zone_or_kind_is_another_warning():
     assert [w.key for w in warn.sort([W(zone="verge")], d, NOW).active] == ["extreme_suggest_verge"]
 
 
-def test_each_warning_about_the_tanks_sensors_names_the_page_it_is_put_right_on():
-    kinds = {k.removeprefix("panel.warn.") for k in EN if k.startswith("panel.warn.")}
-    about = {k for k in kinds if warn.Warn(k).settings == "tank"}
-    assert about == {*warn.TANK_SENSOR, "tank_ignored", "tank_ignored_flow", "tank_ignored_held", "tank_ignored_again"}
-    assert {warn.Warn(k).settings for k in kinds - about} == {None} and "tank" in GROUPS
+def test_each_warning_names_the_settings_page_that_settles_it():
+    full = {"window_pct": "100%", "tank_pct": "40%"}
+    page = {k.removeprefix("panel.warn."): warn.Warn(k.removeprefix("panel.warn."), full, zone="lawn").settings
+            for k in EN if k.startswith("panel.warn.")}
+    assert page["refill_small"] == "tank?show=tank_house_lph"                   # an advanced setting: named, so shown
+    assert {k for k, p in page.items() if p == "tank"} == {
+        *warn.TANK_SENSOR, "tank_ignored", "tank_ignored_flow", "tank_ignored_held", "tank_ignored_again",
+        "need_tank", "coverage_short"}
+    assert {k for k, p in page.items() if p == "zones/lawn"} == {
+        "extreme_suggest", "uneven_weight", "meter_off", "estimate_missing"}
+    assert {k for k, p in page.items() if p is None} == {"flow_changed", "meter_silent"}      # nothing to set
+    assert page["price_lost"] == "tariff" and page["need_window"] == "window" and page["budget_gone"] == "budget"
+    assert {re.split("[/?]", p)[0] for p in page.values() if p} <= set(GROUPS)
+    assert all(f"panel.page.{re.split('[/?]', p)[0]}_settings" in EN for p in page.values() if p)
+    assert all(p.split("=")[1] in {f.key for f in FIELDS} for p in page.values() if p and "=" in p)
+    assert warn.Warn("coverage_short", {"window_pct": "80%", "tank_pct": "40%"}).settings == "window"
 
 
 def test_the_night_that_reached_the_maximum_is_one_per_night_and_the_list_keeps_the_last_five():

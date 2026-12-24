@@ -55,6 +55,7 @@ export async function open(page: Page, lang: string, view: any,
   else await page.goto(`${ORIGIN}${opts.after ?? path}`);
   if (opts.picker) await page.evaluate(() => customElements.define("ha-selector", class extends HTMLElement {}));
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
+  const has = (LANGUAGES as readonly string[]).includes(lang) ? lang : "en";       // as the integration answers
   await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers}) => {
     const w = window as any;
     w.calls = [];
@@ -143,9 +144,9 @@ export async function open(page: Page, lang: string, view: any,
     document.body.appendChild(host);
     show();
     if (path) void host.navigate(path);
-  }, {lang, view, words: words(lang), narrow: !!opts.narrow, figures: opts.figures ?? null,
+  }, {lang, view, words: words(has), narrow: !!opts.narrow, figures: opts.figures ?? null,
       debug: fixture("debug"), ledger: fixture("ledger"), prefix: PANEL, path: opts.after ? path : null,
-      settings: fixture(`settings.${lang}`), answers: opts.answers ?? {}});
+      settings: fixture(`settings.${has}`), answers: opts.answers ?? {}});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
           asked: () => page.evaluate(() => (window as any).asked)};

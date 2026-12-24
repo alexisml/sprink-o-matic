@@ -697,6 +697,20 @@ test("what was typed is still there after leaving the panel, by Back or for anot
   await expect(mark).toHaveCount(0);
 });
 
+test("a question that comes after the panel was left is answered no, and leaves nothing for Back to undo", async ({page}) => {
+  const got = await tank(page, {after: "/lovelace/home", answers: {save: [{...S.ask, wait: 400}]}});
+  await type(page, "tank_reserve_l", "77");
+  await button(page, "settings_save").click();
+  await page.evaluate(() => (window as any).navigate("/history"));
+  await expect(page.locator("sprink-o-matic-panel")).toHaveCount(0);
+  await page.waitForTimeout(700);                                       // the question has come
+  expect(await page.evaluate(() => location.pathname)).toBe("/history");
+  await page.goBack();
+  await expect(setting(page, "tank_reserve_l").locator("input.number")).toHaveValue("77");
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await sent(got, "save")).length).toBe(1);
+});
+
 test("tonight's plan with the changes is shown when asked, beside the one as it is, and goes with the next change",
      async ({page}) => {
   const got = await tank(page, {answers: {preview: [S.preview, S.no_plan]}});

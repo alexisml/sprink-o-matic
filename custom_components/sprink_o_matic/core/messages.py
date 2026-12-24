@@ -294,6 +294,8 @@ EN: dict[str, str] = {
     "settings.inputs": "Weather and controller",
     "settings.site": "In use: {latitude}, {longitude}, {elevation_m} m. What is left empty here is Home Assistant's "
                      "own location, where sunrise always comes from.",
+    "settings.site.settings": "{name} {value} (set here)",
+    "settings.site.home": "{name} {value} (Home Assistant)",
     "settings.window.enough": "Over the coming year it has time to water every night.",
     "settings.window.short": ("Over the coming year it is empty on {empty} nights and shorter than a minimum pass on "
                               "{short} nights."),
@@ -314,6 +316,10 @@ EN: dict[str, str] = {
     "settings.ask.force": "{force} is set for the night of {night}. Saving cancels it.",
     "settings.ask.remove": "Remove {zone}? Its settings and entities go, and what is known of its dryness. Its past "
                            "runs stay in the books.",
+    "settings.coverage.need": "On an average day of the hottest month the zones need {need_l} L.",
+    "settings.coverage.window": "The window is too short: it is {window_pct} of the time that takes.",
+    "settings.coverage.tank": "The tank fills too slowly: it can give {tank_pct} of it.",
+    "settings.coverage.left_out": "Left out, with no flow estimate: {zones}.",
     "settings.ask.site_far": "The site is {km} km from Home Assistant's location, where sunrise comes from.",
     # the panel (F-232): what its buttons say and ask, and short states
     "panel.off": "Off: no night runs. This is what tonight would be.",
@@ -568,6 +574,10 @@ EN: dict[str, str] = {
     "panel.page.warnings": "Warnings",
     "panel.page.dismiss": "Dismiss",
     "panel.page.tank_settings": "Tank settings",
+    "panel.page.window_settings": "Window settings",
+    "panel.page.budget_settings": "Budget settings",
+    "panel.page.tariff_settings": "Tariff settings",
+    "panel.page.zones_settings": "Zone settings",
     "panel.page.restore": "Restore",
     "panel.page.dismissed": "Dismissed warnings",
     "panel.page.dismissed_none": "No dismissed warnings.",

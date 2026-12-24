@@ -203,6 +203,24 @@ async def test_the_waits_form_during_the_wait_leaves_the_run_maximum_to_the_upda
     assert entry.options["settings"]["waits"]["block_max_min"] == 19
 
 
+async def test_the_update_settled_while_configure_is_open_is_no_change_made_elsewhere(hass: HomeAssistant, earlier,
+                                                                                         freezer):
+    """D-68: its own one-time write refuses nothing at Save, and is kept."""
+    entry = await _setup(hass, earlier)
+    flow = hass.config_entries.options
+    r = await flow.async_init(entry.entry_id)
+    r = await flow.async_configure(r["flow_id"], {"next_step_id": "budget"})
+    form = {k.schema: k.description["suggested_value"] for k in r["data_schema"].schema if k.description}
+    r = await flow.async_configure(r["flow_id"], form | {"night_max_l": 4321})
+    await _settle_later(hass, freezer)
+    assert entry.options["settings"]["waits"]["block_max_min"] == 19
+    r = await flow.async_configure(r["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done()
+    assert r["type"] == "create_entry", r
+    assert entry.options["settings"]["waits"]["block_max_min"] == 19
+    assert "4321" in str(entry.options["settings"])
+
+
 async def test_the_alert_from_a_limit_read_late_is_shown_by_the_next_minute(hass: HomeAssistant, world, options):
     """The limit comes after our set-up and changes nothing in the saved state; the Alert sensor follows."""
     await world.install(options)
