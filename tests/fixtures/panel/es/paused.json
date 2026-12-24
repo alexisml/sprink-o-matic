@@ -441,12 +441,6 @@
   },
   "left": null,
   "limit": null,
-  "month": "enero",
-  "month_start": "2026-01-01",
-  "need": null,
-  "need_hint": null,
-  "need_limit": null,
-  "outside": null,
   "spent": "$ 50",
   "spent_12": "$ 50",
   "spread": {
@@ -507,8 +501,39 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 11,
+ "version": 12,
  "warnings": [],
+ "water": {
+  "estimated": true,
+  "last_night": {
+   "dry_run": true,
+   "estimated": true,
+   "litres": 5000,
+   "night": "2026-01-10"
+  },
+  "litres": 5000,
+  "month": "enero",
+  "month_start": "2026-01-01",
+  "need": null,
+  "need_hint": null,
+  "need_limit": null,
+  "on_paper": false,
+  "outside_l": 0,
+  "zones": [
+   {
+    "estimated": true,
+    "key": "lawn",
+    "litres": 3000,
+    "name": "Lawn"
+   },
+   {
+    "estimated": true,
+    "key": "verge",
+    "litres": 2000,
+    "name": "Verge"
+   }
+  ]
+ },
  "zones": [
   {
    "deficit_mm": 25.0,

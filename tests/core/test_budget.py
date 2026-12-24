@@ -222,6 +222,18 @@ def test_month_use_counts_only_real_runs_in_the_month():
     assert budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1)).irrigation_l == {"lawn": 250}
 
 
+def test_month_use_says_each_zones_own_water_its_extra_included_and_which_is_estimated():
+    """What the panel's Costs shows (D-72): the litres the cost is for, by the meter where there is one."""
+    t = dt.datetime(2026, 12, 5, 1)
+    use = budget.month_use([
+        budget.Run(t, "lawn", 40, 800.0, "auto", metered_l=1000.0, extra_l=300.0),
+        budget.Run(t, "lawn", 10, 100.0, "manual", estimated=True),
+        budget.Run(t, "lawn", 10, 100.0, "dry_run", estimated=True),
+        budget.Run(t, "verge", 10, 250.0, "auto", estimated=True)], D(2026, 12, 1), D(2027, 1, 1))
+    assert use.ours_l == {"lawn": 1000.0, "verge": 250.0} and use.by_flow == {"verge"}
+    assert use.irrigation_l == {"lawn": 700.0, "verge": 250.0} and use.estimated
+
+
 def test_what_someone_else_watered_is_the_houses_water_not_irrigations(settings):
     """It costs the month nothing, and ours is priced on top of it, as the bill does (F-213)."""
     t, b = dt.datetime(2026, 12, 5, 9), settings.budget

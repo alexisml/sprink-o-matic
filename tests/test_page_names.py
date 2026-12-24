@@ -13,6 +13,7 @@ from custom_components.sprink_o_matic.core.fields import INPUTS, PAGES
 
 from .test_source_rules import CODE, ROOT, SOURCES
 
+TABS = re.findall(r'"(\w+)"', re.search(r"const TABS = \[(.+?)\]", (ROOT / "frontend/src/panel.ts").read_text())[1])
 LANGUAGES = ("en", "es", "es-419")
 CONFIGURE = r"(?:Configure|Configurar)(?:\*\*)? → "
 PANEL = r"(?:the panel's (?:\*\*)?Settings|En Ajustes) → "
@@ -64,7 +65,7 @@ def test_a_name_in_a_sentence_is_a_page_or_something_else_that_has_it(lang):
     an entity, by its own name too."""
     said = _texts(lang)
     names = {v for k, v in said.items() if re.search(r"\.(title|name|(state|data|options|menu_options)\.\w+)$", k)
-             or re.fullmatch(r"panel\.page\.(home|last_night|money|tank|settings)|settings\.inputs", k)}
+             or re.fullmatch(rf"panel\.page\.({'|'.join(TABS)})|settings\.inputs", k)}
     # "Water supply settings" is no page, though "Water supply" is a field
     assert not _misnamed(said, NAMING, names | OTHERS, r"(?![\w-]| settings)")
 
@@ -82,3 +83,14 @@ def test_the_manual_and_the_log_use_the_titles_too():
              for p in [*(ROOT / "docs/manual").glob("*.md"), ROOT / "README.md", ROOT / "docs/AI-INSTRUCTIONS.md"]}
     code = {p.name: re.sub(r"\"\s*\n\s*f?\"", "", p.read_text(encoding="utf-8")) for p in SOURCES}
     assert not _misnamed(pages | code, CONFIGURE, configure) + _misnamed(pages | code, PANEL, panel)
+
+
+def test_the_manual_calls_the_panels_tabs_by_their_names():
+    """"the panel's **Costs**": a tab, or a button or a list that the panel has. And its own page lists them all."""
+    said = {k: v for k, v in _texts("en").items() if k.startswith("panel.page.")}
+    tabs = [said[f"panel.page.{t}"] for t in TABS]
+    others = {said[f"panel.page.{k}"] for k in ("dismiss", "dismissed", "tank_settings")}
+    pages = {p.name: p.read_text(encoding="utf-8") for p in (ROOT / "docs/manual").glob("*.md")}
+    assert not _misnamed(pages, r"\b[Pp]anel's \*\*", {*tabs, *others}, r"(?=\*\*| →)")
+    listed = pages["panel.md"].split("## The tabs")[1].split("\n## ")[0]
+    assert re.findall(r"^- \*\*([\w ]+)[:.,]", listed, re.M) == tabs

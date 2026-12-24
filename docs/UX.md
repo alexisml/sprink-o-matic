@@ -40,7 +40,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 
 **Ours, and why:**
 
-- **The bars** (dryness, money, tank): Home Assistant has none that a panel can use. `ha-bar` and `ha-gauge` aren't loaded.
+- **The bars** (dryness, cost, tank): Home Assistant has none that a panel can use. `ha-bar` and `ha-gauge` aren't loaded.
 - **How a number is read.** Home Assistant's number selector leaves "1,5" to the browser, which may make it 15. The field is its `ha-input`, as text, and the panel reads the number: a point or a comma, and what could be two numbers is refused.
 - **The tariff's rows and the twelve monthly numbers:** no selector takes them. Their inputs and buttons are Home Assistant's.
 - **The debug tables:** plain tables in its colours.
@@ -58,7 +58,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 
 ## 2. Finding the way
 
-- Main pages are tabs: Home, Last night, Money, Tank, Settings. A tab that has nothing for this user or this garden isn't drawn.
+- Main pages are tabs: Home, Last night, Costs, Tank, Settings. A tab that has nothing for this user or this garden isn't drawn.
 - **On a phone the tabs are a bar at the bottom, each an icon with its name,** as in Home Assistant's settings. On a wide screen they are in the bar at the top, in the title's place. The same element does both.
   - *Rejected by the owner:* a row at the top that slides sideways, as in Home Assistant's developer tools. It hid the last tabs, and is far from the thumb.
   - A name too long for its place is cut with "…", as Home Assistant's own; the icon and the full name for a screen reader stay. So a tab's name is one short word where the language has one.
@@ -118,7 +118,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 | Something is wrong now | Error alert, at the top |
 | Something to look at | Warning alert, with its button |
 | Good to know | Info alert |
-| Estimated | Said in words, with the figure |
+| Estimated | Said in words, with the figure: "(estimated)" after it, and what it is estimated from once on the page |
 | Unknown | "—" or why, in words. Never 0, never an empty space: a tank whose level was never known has no bar |
 | Nothing yet | A sentence: "No night yet." |
 | Loading | A spinner, with its text |
@@ -131,7 +131,7 @@ Colour never says it alone: an icon or a word does too.
 
 - Plain words, short sentences, the active voice [13]. "You" in English; in the panel's Spanish, `vos`. Sentence case.
 - A label is a statement or a question a person can answer. It is written in each language, not translated word for word.
-- One word for each thing, everywhere (in Spanish, money is "dinero", never "plata"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
+- One word for each thing, everywhere (in Spanish, money is "dinero", never "plata", and the page on it and the water is "Costos"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
 - A setting's code (`budget.spread`) is never shown.
 - "Optional" isn't written; what is required has an asterisk, as in Home Assistant.
 - Numbers in the user's own format, with the unit. Litres first, minutes after them.

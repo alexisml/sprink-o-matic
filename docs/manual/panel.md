@@ -10,7 +10,7 @@ Up to 2026.12.5 the first page had a button to each of the other pages, and the 
 
 - **Home:** tonight and the zones, below. Force irrigate and the dismissed warnings open from it.
 - **Last night.**
-- **Money:** this month.
+- **Costs:** this month's money and water (**not in 2026.12.6 yet**: up to then the tab is **Money**, without the water).
 - **Tank:** only with a tank as the water supply ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited)).
 - **Settings,** for administrators: the mode, every setting, and the debug view.
 
@@ -25,9 +25,16 @@ On a phone the tabs are at the bottom, as in Home Assistant's settings; on a wid
 - **Force irrigate:** what forcing would give and cost now, and tonight; **Force…** opens the four ways. (Up to 2026.12.5, only the button.)
 - **Dismissed warnings,** for an administrator, when any are: a page with each, when it was dismissed, its latest figures, whether it holds now, and **Restore**. The settings' coverage leaves the list by itself at 100%, or when it falls 10 points or more below what it was when dismissed (then it warns again).
 
-## Last night, Money, Tank
+## Last night, Costs, Tank
 
-**Money** has **Budget care**: what it is now and what that does, tonight's limit, and **Change**, which opens the five levels, each explained for your settings. Nothing changes until **Save**, and only YOLO asks again ([Modes](modes.md#budget-care)). Money also shows how the money is made to last (`budget.spread`) and whether this month's "money is gone" notice went, once or twice, and when the first did. It also says how much of the zones' need this month's budget covers, and what cuts it most ([Budget and need](budget-need.md)). When someone else watered too, Last night gives the total, ours and theirs, and Money their litres, which are in none of the money's figures.
+**Costs** has the billing month's money against the budget and, under it, its water (**the water isn't in 2026.12.6 yet**, [D-72](../DESIGN.md#d-72-the-tab-costs-the-months-water-beside-its-money)):
+
+- **This month's litres,** in all and for each zone: what Sprink-O-Matic gave, forced waterings included. These are the litres that the cost is for: what the [water meter](setup.md#water-meters) counted or, when none counted the run, the zone's flow times its minutes. **(estimated)** marks the ones worked out from a flow that no meter has taught: a flow learned from a meter, or from the tank's refills, has no mark. A zone removed since is there by its key.
+- **The last night's litres,** the same figure as on **Last night**. With a meter it can differ a little from what the night adds to the month: that page goes by the flow and the minutes.
+- **What isn't in those litres** is said when there is any: what someone else watered, which isn't in the cost either, and a dry run's nights, when no valve opened. The last night's own figure says when it was a dry run.
+- **Free water:** when no step of your tariff has a price, the page has the water alone and says why. The money, Budget care and how the money lasts aren't there: nothing on them would change anything. They stay while the last 12 months have a cost.
+
+Costs also has **Budget care**: what it is now and what that does, tonight's limit, and **Change**, which opens the five levels, each explained for your settings. Nothing changes until **Save**, and only YOLO asks again ([Modes](modes.md#budget-care)). It also shows how the money is made to last (`budget.spread`) and whether this month's "money is gone" notice went, once or twice, and when the first did. With the water it says how much of the zones' need this month's budget covers, and what cuts it most ([Budget and need](budget-need.md)). When someone else watered too, Last night gives the total, ours and theirs, and Costs their litres.
 
 ## Each page has its own address
 
@@ -37,7 +44,7 @@ You can bookmark a page, link to it from a dashboard, or reload it:
 |---|---|
 | Home | `/sprink-o-matic` |
 | Force irrigate, and one choice | `/sprink-o-matic/force`, `/sprink-o-matic/force/force_now` (or `force_tonight`, `force_full_now`, `force_full_tonight`) |
-| Last night, Money, Tank | `/sprink-o-matic/last_night`, `/sprink-o-matic/money`, `/sprink-o-matic/tank` |
+| Last night, Costs, Tank | `/sprink-o-matic/last_night`, `/sprink-o-matic/costs` (**not in 2026.12.6 yet**: `/sprink-o-matic/money`, which still opens it after), `/sprink-o-matic/tank` |
 | Dismissed warnings, Debug (administrators) | `/sprink-o-matic/dismissed`, `/sprink-o-matic/debug` |
 | Settings, and one page of them (administrators) | `/sprink-o-matic/settings`, `/sprink-o-matic/settings/tank`; `?show=` and a setting's key scrolls to it and marks it: `/sprink-o-matic/settings/tank?show=entities.tank_level` |
 | A zone's settings, and a new zone's (administrators) | `/sprink-o-matic/settings/zones/lawn`, by its key; `/sprink-o-matic/settings/zones/new-zone` |

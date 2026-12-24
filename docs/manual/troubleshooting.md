@@ -56,7 +56,7 @@ The alert, a repair and the panel's main page say since which night, and why ([F
 - **"stored settings can't be used (`budget.summer: required`)":** set the setting it names; the repair's link and the panel's button open its page. If a night is due, it starts within a minute of the save. The alert goes with that night's first step, so it can stay for some days if nothing is due.
 - **"the cause isn't known, Home Assistant's log has the error":** open the log, filtered on `sprink_o_matic`. Each error is there once, with its details, not at every try. Please report it.
 
-While its figures can't be worked out either, the panel's Home shows only the alert and the warnings, and Last night, Money and Tank aren't there. An administrator still has **Settings**, with the mode.
+While its figures can't be worked out either, the panel's Home shows only the alert and the warnings, and Last night, Costs (**not in 2026.12.6 yet**: Money) and Tank aren't there. An administrator still has **Settings**, with the mode.
 
 ### The plan shows watering, but no night ran
 

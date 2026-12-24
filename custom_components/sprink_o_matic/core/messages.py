@@ -442,6 +442,19 @@ EN: dict[str, str] = {
     "panel.page.amount_hint": "Empty: what each zone is short",
     "panel.page.last_night": "Last night",
     "panel.page.no_night": "No night yet.",
+    "panel.page.costs": "Costs",
+    "panel.page.water": "Water",
+    "panel.page.water_month": "{litres} L this month",
+    "panel.page.water_none": "Sprink-O-Matic hasn't watered yet this month.",
+    "panel.page.water_zone": "{litres} L",
+    "panel.page.water_last": "Last night ({when}): {litres} L",
+    "panel.page.water_last_dry": "Last night ({when}), a dry run: {litres} L on paper",
+    "panel.page.water_paper": "Nights of a dry run aren't in this month's litres: no valve opened.",
+    "panel.page.water_from": ("Where it says (estimated), some or all of it is worked out from the zone's flow and "
+                              "the minutes it ran."),
+    "panel.page.water_outside": "{litres} L watered by someone else this month: not in these litres, nor in the cost",
+    "panel.page.water_free": ("By your tariff this water costs nothing, so there is no cost to show, and budget care "
+                              "changes nothing."),
     "panel.page.money": "Money",
     "panel.page.money_spent": "{spent} of {cap} · {days} days left",
     "panel.page.money_spent_open": "{spent} spent · {days} days left",
@@ -543,7 +556,6 @@ EN: dict[str, str] = {
         "A nightly limit: the month's money over the waterings the weather will ask for."),
     "settings.option.budget_spread.calendar": "A nightly limit: the month's money over the nights left.",
     "settings.option.budget_spread.pacing": "No nightly limit: the waterings wait longer when the money is short.",
-    "panel.money_outside": "{litres} L watered by someone else this month: not in these figures",
     "panel.gone.0": "not sent this month",
     "panel.gone.1": "sent once this month",
     "panel.gone.2": "sent twice this month, the most there is",
@@ -760,7 +772,7 @@ EN: dict[str, str] = {
         "these is ever switched."),
     "settings.more.budget": (
         "Two limits work together: the month's ceiling, summer or winter, and the 12 months' one. The first one "
-        "reached holds the watering. How strictly the money is held back is chosen under Money, in Budget care."),
+        "reached holds the watering. How strictly the money is held back is chosen in Costs, under Budget care."),
     "settings.more.tank": (
         "What is in the tank is counted by the first of these that works: a level sensor, a fill flow sensor, "
         "the fixed fill rate. The sensors are chosen in Weather and controller. When the one in use fails you "

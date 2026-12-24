@@ -41,7 +41,7 @@ The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's
 
 Strict, Normal and Relaxed differ only where the month's need is estimated, with `budget.spread` `expected` or `pacing`. With `calendar` the three do the same, and without `budget.rain_normal` Relaxed does the same as Normal.
 
-In the panel's **Money**, **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (up to 2026.12.5, a list that changed it at once, always after a question).
+In the panel's **Costs** (**not in 2026.12.6 yet**: Money), **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (up to 2026.12.5, a list that changed it at once, always after a question).
 
 How the money is made to last is `budget.spread` ([setup](setup.md#budget-the-money-and-the-climate)). By default each night is held to the money left over the waterings still expected. With `pacing` there is no nightly limit: when the money left pays for fewer waterings than the month asks for, tonight's due mark is raised instead, never above `budget.floor_mm`.
 

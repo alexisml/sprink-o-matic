@@ -96,6 +96,11 @@ class Tariff:
             object.__setattr__(self, name, tuple((upper, price(v)) for upper, v in getattr(self, name)))
 
     @property
+    def free(self) -> bool:
+        """Water costs nothing, however much: no step has a price. One that is lost isn't known to be free."""
+        return all(v == 0 for _, v in (*self.flat, *self.blocks))
+
+    @property
     def lost(self) -> tuple[str, ...]:
         """The prices that are lost, by setting and limit: the owner has to type them again."""
         rows = [(f"{k} {upper:g}", v) for k in ("flat", "blocks") for upper, v in getattr(self, k)]

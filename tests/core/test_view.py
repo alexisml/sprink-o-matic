@@ -6,6 +6,7 @@ import dataclasses
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -29,9 +30,9 @@ from sprink_o_matic.core import (
 )
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
-from sprink_o_matic.core.budget import Run
+from sprink_o_matic.core.budget import ClosedMonth, Run
 from sprink_o_matic.core.messages import Join, Message
-from sprink_o_matic.core.model import Care, Mode, Spread
+from sprink_o_matic.core.model import Care, Mode, Spread, Tariff
 from sprink_o_matic.core.night import NightWindow, Phase, Sun, Watering
 
 from tests.core.test_sim import FIRST, TZ, run
@@ -53,7 +54,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (11, "e561497dc6dd")                   # the shape's version, and a digest of its keys
+SHAPE = (12, "e88c7518d9dd")                   # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -188,6 +189,7 @@ def scenes(settings, after) -> dict:
         "fresh": E(settings, fresh, now),
         "short_night": E(short_s, _dismissed_one(_planned(short_s, _gone(short, short_s, now, 1), now), now), now,
                          warnings=(DRY_SPELL,)),
+        "free": E(_priced(settings, blocks=((math.inf, 0.0),)), dataclasses.replace(plan, closed=()), now),
         "ended_early": E(early_s, _planned(early_s, early, now), now, alert=alerts.current(early, early_s)),
     }
 
@@ -232,15 +234,109 @@ def actions(obj) -> list[dict]:
     return [a for v in obj for a in actions(v)] if isinstance(obj, list) else []
 
 
-def test_the_money_says_what_the_budget_covers_or_nothing_while_unknown(settings, after):
+def test_the_costs_say_what_the_month_covers_of_the_need_or_nothing_while_unknown(settings, after):
     state, now = after
     n = _need(settings, state, now)
-    money = _everyday(settings, state, now, need=n)["money"]
-    assert (money["need"], money["need_limit"], money["need_hint"]) == (
+    got = _everyday(settings, state, now, need=n)["water"]
+    assert (got["need"], got["need_limit"], got["need_hint"]) == (
         need.statement(settings, n), "budget", need.hint(settings, n))
-    money = _everyday(settings, state, now)["money"]
-    assert money["need"] is money["need_limit"] is money["need_hint"] is None
-    assert _everyday(settings, state, now, need=dataclasses.replace(n, projected=None))["money"]["need"] is None
+    got = _everyday(settings, state, now)["water"]
+    assert got["need"] is got["need_limit"] is got["need_hint"] is None
+    assert _everyday(settings, state, now, need=dataclasses.replace(n, projected=None))["water"]["need"] is None
+
+
+# ---- the water the month used, beside its cost (D-72) ----
+
+def _watered(state, now, *runs):
+    """The month's runs, each (zone, litres, source, and what else)."""
+    return dataclasses.replace(state, runs=tuple(
+        Run(now - dt.timedelta(hours=1), zone, 10, litres, source, **more) for zone, litres, source, more in runs))
+
+
+def test_the_months_water_is_ours_by_zone_and_adds_up(settings, after):
+    """What the meter counted where there is one, else by the flow and marked; a zone with none says 0."""
+    state, now = after
+    got = _everyday(settings, _watered(state, now, ("lawn", 800.4, "auto", {"metered_l": 1000.4, "extra_l": 300.0}),
+                                       ("lawn", 200.4, "auto", {"metered_l": 200.4})), now)["water"]
+    assert got["zones"] == [{"key": "lawn", "name": "Lawn", "litres": 1201, "estimated": False},
+                            {"key": "verge", "name": "Verge", "litres": 0, "estimated": False}]
+    assert (got["litres"], got["estimated"], got["outside_l"], got["on_paper"]) == (1201, False, 0, False)
+    got = _everyday(settings, _watered(state, now, ("lawn", 0.6, "auto", {}), ("verge", 0.6, "program", {}),
+                                       ("verge", 0.6, "auto", {"estimated": True})), now)["water"]
+    assert [z["estimated"] for z in got["zones"]] == [False, True] and got["estimated"]
+    got = _everyday(settings, _watered(state, now, ("lawn", 0.6, "auto", {}), ("verge", 0.6, "auto", {})), now)["water"]
+    assert [z["litres"] for z in got["zones"]] == [1, 1] and got["litres"] == 2         # what is shown adds up
+
+
+def test_the_months_water_leaves_out_someone_elses_and_a_dry_runs_and_says_so(settings, after):
+    state, now = after
+    got = _everyday(settings, _watered(state, now, ("lawn", 500.0, "manual", {"estimated": True}),
+                                       ("verge", 300.0, "dry_run", {})), now)["water"]
+    assert got["litres"] == 0 and not got["estimated"] and got["on_paper"]
+    assert got["outside_l"] == 500
+
+
+def test_the_months_water_is_the_billing_months(settings, after):
+    """The month that the cost is for: from the meter's reading day. So is the line on a dry run's nights."""
+    state, now = after
+    s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, reading_day=now.day))
+    early = Run(now - dt.timedelta(days=1), "lawn", 10, 700.0, "auto")
+    got = _everyday(s, dataclasses.replace(state, runs=(early,)), now)["water"]
+    assert got["litres"] == 0 and got["month"].key == f"month.{now.month}"
+    assert _everyday(settings, dataclasses.replace(state, runs=(early,)), now)["water"]["litres"] == 700
+    paper = dataclasses.replace(state, runs=(dataclasses.replace(early, source="dry_run"),))
+    assert not _everyday(s, paper, now)["water"]["on_paper"] and _everyday(settings, paper, now)["water"]["on_paper"]
+
+
+def test_a_zone_removed_since_keeps_its_water_in_the_month(settings, after):
+    """Its cost stays in the month too. By its key: its name went with it."""
+    state, now = after
+    got = _everyday(settings, _watered(state, now, ("old", 40.0, "auto", {})), now)["water"]
+    assert got["zones"][-1] == {"key": "old", "name": "old", "litres": 40, "estimated": False} and got["litres"] == 40
+
+
+def test_last_nights_water_is_what_the_page_last_night_says(settings, after):
+    state, now = after
+    v = _everyday(settings, state, now)
+    assert v["water"]["last_night"] == {
+        "night": v["last_night"]["night"], "litres": sum(z["litres"] for z in v["last_night"]["zones"]),
+        "dry_run": v["last_night"]["dry_run"], "estimated": v["last_night"]["estimated"]}
+    assert _everyday(settings, S.new(settings, now), now)["water"]["last_night"] is None
+
+
+def _priced(settings, **tariff):
+    return dataclasses.replace(settings, tariff=Tariff(**{"fixed": 100.0, "flat": (), "blocks": ()} | tariff))
+
+
+@pytest.mark.parametrize(("tariff", "free"), [
+    ({"blocks": ((math.inf, 0.0),)}, True), ({}, True),
+    ({"flat": ((5.0, 10.0),), "blocks": ((math.inf, 0.0),)}, False),
+    ({"blocks": ((15.0, 0.0), (math.inf, 50.0))}, False), ({"blocks": ((math.inf, None),)}, False)])
+def test_water_that_costs_nothing_shows_its_litres_and_no_money(settings, after, tariff, free):
+    """No bill, no budget to hold it to. A lost price isn't free: its cost isn't known, and says so."""
+    state, now = after
+    v = _everyday(_priced(settings, **tariff), dataclasses.replace(state, closed=()), now)
+    assert (v["money"] is None) == free
+    assert v["water"]["litres"] == _everyday(settings, state, now)["water"]["litres"]
+
+
+def test_free_water_still_shows_what_the_last_12_months_cost(settings, after):
+    """The tariff changed, and the months before it had a price."""
+    state, now = after
+    paid = dataclasses.replace(state, closed=(ClosedMonth(dt.date(now.year - 1, 11, 1), 20, 10, 400.0),))
+    money = _everyday(_priced(settings), paid, now)["money"]
+    assert money["spent"] == "$ 0" and money["spent_12"] == "$ 400"
+
+
+@pytest.mark.parametrize("care", list(Care))
+def test_with_free_water_no_budget_care_changes_the_plan(settings, after, care):
+    """What the page says of it when it leaves the choice out."""
+    state, now = after
+    s = _priced(settings, blocks=((math.inf, 0.0),))
+    def plan(c):
+        got = S.plan(dataclasses.replace(state, care=c), s, now, _window(now), _outlook(), tz=TZ).summary
+        return got.delivered_l, got.short_l
+    assert plan(care) == plan(Care.NORMAL)
 
 
 def test_each_zone_in_order_with_what_it_needs(settings, after):
@@ -360,7 +456,8 @@ def test_every_press_asks_first_but_skip_pause_a_care_and_the_force_page(setting
     assert all((a["asks"] == "question") == (a["confirm"] is not None) for a in every)
     assert {a["call"]["domain"] for a in every if a["asks"] == "nothing"} == {"switch", "select"}
     for v in got.values():
-        asked = {c["value"] for c in v["money"]["care"]["choices"] or () if c["action"]["asks"] != "nothing"}
+        choices = v["money"] and v["money"]["care"]["choices"] or ()              # none with free water (D-72)
+        asked = {c["value"] for c in choices if c["action"]["asks"] != "nothing"}
         assert asked <= {"yolo"}                                                  # Save is enough for the others
         assert all(c["action"]["asks"] == "question" for c in v["mode"]["choices"] or ())
     assert asked == {"yolo"}
@@ -925,4 +1022,4 @@ def test_every_word_the_page_asks_for_is_in_every_language():
                 [k for k in used if have[f"page.{k}"] == messages.EN[f"panel.page.{k}"] and k not in SAME_IN_ES]
 
 
-SAME_IN_ES = {"force_zone", "probe", "debug_fresh"}              # only figures, units and names
+SAME_IN_ES = {"force_zone", "water_zone", "probe", "debug_fresh"}              # only figures, units and names

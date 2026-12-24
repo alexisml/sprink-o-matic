@@ -441,12 +441,6 @@
   },
   "left": "$ 2 500",
   "limit": null,
-  "month": "January",
-  "month_start": "2026-01-01",
-  "need": "By design, this month's budget covers about 70% of what the zones need. Meeting all of it would take about $ 3 668 a month, and 80% about $ 2 463.",
-  "need_hint": "What cuts it most is this month's budget, $ 3 000: your setting, in Configure → Budget. Less so: the window.",
-  "need_limit": "budget",
-  "outside": null,
   "spent": "$ 50",
   "spent_12": "$ 50",
   "spread": {
@@ -507,8 +501,39 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 11,
+ "version": 12,
  "warnings": [],
+ "water": {
+  "estimated": true,
+  "last_night": {
+   "dry_run": true,
+   "estimated": false,
+   "litres": 0,
+   "night": "2026-01-11"
+  },
+  "litres": 5000,
+  "month": "January",
+  "month_start": "2026-01-01",
+  "need": "By design, this month's budget covers about 70% of what the zones need. Meeting all of it would take about $ 3 668 a month, and 80% about $ 2 463.",
+  "need_hint": "What cuts it most is this month's budget, $ 3 000: your setting, in Configure → Budget. Less so: the window.",
+  "need_limit": "budget",
+  "on_paper": false,
+  "outside_l": 0,
+  "zones": [
+   {
+    "estimated": true,
+    "key": "lawn",
+    "litres": 3000,
+    "name": "Lawn"
+   },
+   {
+    "estimated": true,
+    "key": "verge",
+    "litres": 2000,
+    "name": "Verge"
+   }
+  ]
+ },
  "zones": [
   {
    "deficit_mm": 25.0,

@@ -532,7 +532,7 @@
    ],
    "more": {
     "manual": "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/setup.md#budget-the-money-and-the-climate",
-    "says": "Hay dos topes que van juntos: el del mes, de verano o de invierno, y el de 12 meses. El primero que se alcanza frena el riego. Qué tanto se frena por el dinero se elige en Dinero, en el cuidado del presupuesto."
+    "says": "Hay dos topes que van juntos: el del mes, de verano o de invierno, y el de 12 meses. El primero que se alcanza frena el riego. Qué tanto se frena por el dinero se elige en Costos, en el cuidado del presupuesto."
    },
    "page": "budget",
    "says": [],

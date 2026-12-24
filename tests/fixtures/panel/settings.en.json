@@ -532,7 +532,7 @@
    ],
    "more": {
     "manual": "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/setup.md#budget-the-money-and-the-climate",
-    "says": "Two limits work together: the month's ceiling, summer or winter, and the 12 months' one. The first one reached holds the watering. How strictly the money is held back is chosen under Money, in Budget care."
+    "says": "Two limits work together: the month's ceiling, summer or winter, and the 12 months' one. The first one reached holds the watering. How strictly the money is held back is chosen in Costs, under Budget care."
    },
    "page": "budget",
    "says": [],

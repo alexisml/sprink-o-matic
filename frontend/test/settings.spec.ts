@@ -706,7 +706,7 @@ test("what was typed is kept while the panel is open, marked where it is, until 
   await type(page, "tank_reserve_l", "77");
   await button(page, "back").click();
   await expect(tankLink(page)).toContainText(W["page.settings_unsaved"]);
-  for (const other of ["money", "home", "settings"]) {
+  for (const other of ["costs", "home", "settings"]) {
     await tab(page, other).click();
     await expect(dot(page)).toBeVisible();
   }

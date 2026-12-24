@@ -4,7 +4,7 @@ Your budget may be smaller than what the garden would like. That is a choice, no
 
 ## What it says
 
-On the panel's **Money** page, and in the summary sensor's `need` attribute:
+On the panel's **Costs** page (**not in 2026.12.6 yet**: Money), and in the summary sensor's `need` attribute:
 
 > By design, this month's budget covers about 70% of what the zones need. Meeting all of it would take about $ 3 668 a month, and 80% about $ 2 463.
 > What cuts it most is this month's budget, $ 3 000: your setting, in Configure → Budget.

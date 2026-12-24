@@ -617,10 +617,14 @@ def shown_plan(state: State) -> Plan | None:
     return p if p and (n.night is None or p.summary.night > n.night) else None
 
 
-def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
+def month_use(state: State, settings: Settings, today: dt.date) -> budget.MonthUse:
+    """What the billing month under way has used."""
     start, nxt = budget.billing_month(today, settings.budget.reading_day)
-    use = budget.month_use(list(state.runs), start, nxt, metered_m3(state))
-    return budget.money(settings, today, use, list(state.closed), care=state.care)
+    return budget.month_use(list(state.runs), start, nxt, metered_m3(state))
+
+
+def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
+    return budget.money(settings, today, month_use(state, settings, today), list(state.closed), care=state.care)
 
 
 # ---- soil probes (F-221) -----------------------------------------------------------------------

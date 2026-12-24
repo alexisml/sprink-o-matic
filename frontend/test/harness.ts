@@ -170,7 +170,7 @@ export async function text(page: Page): Promise<string> {
 /** Whether this run has copies of Home Assistant's elements, or the panel's stand-ins. */
 export const hasElements = () => test.info().project.name === "elements";
 
-/** A tab of the panel, by its name: `home`, `last_night`, `money`, `tank` or `settings`. */
+/** A tab of the panel, by its name: `home`, `last_night`, `costs`, `tank` or `settings`. */
 export const tab = (page: Page, name: string, lang = "en") => tabs(page).filter(
   {hasText: new RegExp(`^\\s*${words(lang)[`page.${name}`]}`)});
 export const tabs = (page: Page) => page.locator("#tabbar a, header nav a");

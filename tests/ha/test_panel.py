@@ -493,6 +493,27 @@ async def test_the_panel_and_the_sensor_give_the_same_litres(hass: HomeAssistant
     assert choice["figures"]["litres"] == 2001 == float(sensor.state) and "litres" not in sensor.attributes
 
 
+async def test_the_costs_have_a_real_nights_water_and_what_it_cost(hass: HomeAssistant, world: World, options):
+    """D-72: a Live night and someone else's run, through the books, to the page Costs."""
+    await world.install(options)
+    _, user = await _users(hass)
+    paper = (await _view(hass, user))["water"]
+    assert (paper["litres"], paper["on_paper"], paper["last_night"]) == (0, False, None)
+    await world.go_live()
+    await world.until(dt.time(7))
+    await world.water("switch.valve_1", 10)
+    await world.minutes(2)
+    v, rt = await _view(hass, user), world.rt
+    ours = {z: sum(r.litres for r in rt.state.runs if r.zone == z and r.source == "auto") for z in ("lawn", "verge")}
+    theirs = sum(r.litres for r in rt.state.runs if r.source == "manual")
+    assert sum(ours.values()) > 0 < theirs
+    assert {z["key"]: z["litres"] for z in v["water"]["zones"]} == {z: round(x) for z, x in ours.items()}
+    assert all(z["estimated"] for z in v["water"]["zones"] if z["litres"])                # no meter here
+    assert v["water"]["outside_l"] == round(theirs)
+    assert v["water"]["last_night"]["litres"] == sum(z["litres"] for z in v["last_night"]["zones"])
+    assert v["money"]["spent"] == messages.money(float(hass.states.get("sensor.sprink_o_matic_month_cost").state))
+
+
 async def test_the_panels_files_are_served_once_and_only_when_built(hass: HomeAssistant, monkeypatch, tmp_path):
     """A checkout has no panel/ folder: serving a missing folder would fail the setup."""
     from unittest.mock import AsyncMock, MagicMock

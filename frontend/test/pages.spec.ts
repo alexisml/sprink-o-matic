@@ -11,7 +11,7 @@ const goTo = (page: Page, path: string) => page.evaluate((p) => (window as any).
 const planned = scene("en", "planned");
 const dismissing = {...planned, dismissed: scene("en", "planned").dismissed?.length ? planned.dismissed
   : [{key: "x", says: "A warning", at: "1 Dec", holds: true}]};
-const TABS = ["last_night", "money", "tank", "settings"];
+const TABS = ["last_night", "costs", "tank", "settings"];
 /** The pages under a tab, with the button that opens each. */
 const UNDER = [["force", "home", "force_open"], ["dismissed", "home", "dismissed"], ["debug", "settings", "debug"]] as const;
 const addressOf = (name: string) => name === "home" ? PANEL : `${PANEL}/${name}`;
@@ -28,8 +28,8 @@ async function openTab(page: Page, name: string) {
 
 test("the tabs, for whom and with what", async ({page}) => {
   const names = (keys: string[]) => keys.map((k) => W[`page.${k}`]);
-  for (const [view, shown] of [[planned, ["home", ...TABS]], [{...planned, tank: null}, ["home", "last_night", "money", "settings"]],
-                              [scene("en", "user"), ["home", "last_night", "money", "tank"]]] as [any, string[]][]) {
+  for (const [view, shown] of [[planned, ["home", ...TABS]], [{...planned, tank: null}, ["home", "last_night", "costs", "settings"]],
+                              [scene("en", "user"), ["home", "last_night", "costs", "tank"]]] as [any, string[]][]) {
     await open(page, "en", view);
     await expect(tabs(page)).toHaveText(names(shown));
   }
@@ -83,7 +83,7 @@ test("a tab tapped on a page under another takes the place of both; Back is stil
     if (above !== "home") await openTab(page, above);
     await openPage(page, word);
     await expect.poll(() => at(page)).toBe(`${PANEL}/${name}`);
-    await openTab(page, "money");
+    await openTab(page, "costs");
     await page.goBack();
     await expect.poll(() => at(page)).toBe(PANEL);
   }
@@ -110,6 +110,22 @@ test("its own tab, tapped on a page under it, goes to the tab's first page", asy
   await expect.poll(() => at(page)).toBe(DASHBOARD);
 });
 
+test("the address the costs had up to 2026.12.6 still opens them, their tab marked, and Back goes as from any tab", async ({page}) => {
+  await fromDashboard(page);
+  await goTo(page, `${PANEL}/money`);
+  await expect(page.locator("h2.page")).toContainText(W["page.costs"]);
+  await expect(current(page)).toHaveText(W["page.costs"]);
+  await tab(page, "costs").click();                       // the page shown: nothing to do
+  expect(await at(page)).toBe(`${PANEL}/money`);
+  await openTab(page, "tank");
+  await page.goBack();
+  await expect.poll(() => at(page)).toBe(PANEL);
+  await open(page, "en", planned, {path: "/money"});      // by itself, as from a bookmark
+  await expect(page.locator(".water")).toBeVisible();
+  await tab(page, "home").click();
+  await expect.poll(() => at(page)).toBe(PANEL);
+});
+
 test("two tabs tapped at once: the last one shows, one Back from the first page", async ({page}) => {
   await fromDashboard(page);
   await openTab(page, "settings");
@@ -118,9 +134,9 @@ test("two tabs tapped at once: the last one shows, one Back from the first page"
     (all[1] as HTMLElement).click();
     (all[2] as HTMLElement).click();
   });
-  await expect.poll(() => at(page)).toBe(`${PANEL}/money`);
+  await expect.poll(() => at(page)).toBe(`${PANEL}/costs`);
   await page.waitForTimeout(200);
-  expect(await at(page)).toBe(`${PANEL}/money`);
+  expect(await at(page)).toBe(`${PANEL}/costs`);
   await page.goBack();
   await expect.poll(() => at(page)).toBe(PANEL);
 });
@@ -164,7 +180,7 @@ test("a tab this view hasn't is the first page, marked as it: no tank, or not an
 });
 
 test("the tabs stay while the integration reloads", async ({page}) => {
-  await open(page, "en", planned, {path: "/money"});
+  await open(page, "en", planned, {path: "/costs"});
   const were = await tabs(page).allInnerTexts();
   await page.evaluate((version) => (window as any).push({version, loaded: false}), planned.version);
   await expect(page.locator("main [data-level]")).toContainText(W["page.unloaded"]);
@@ -189,14 +205,14 @@ test("the tabs stay in view, and a page opened from far down starts at its top",
   const top = async () => (await page.locator("main").boundingBox())!.y, first = await top();
   await page.locator("main > :last-child").evaluate((e) => e.scrollIntoView({block: "end"}));
   expect(await top()).toBeLessThan(first - 100);
-  await expect(tab(page, "money")).toBeInViewport({ratio: 1});
-  await openTab(page, "money");
+  await expect(tab(page, "costs")).toBeInViewport({ratio: 1});
+  await openTab(page, "costs");
   await expect.poll(top).toBe(first);
 });
 
 test("a tab pressed with a key held is the browser's, which opens its address elsewhere", async ({page}) => {
   await open(page, "en", planned);
-  for (const name of ["money", "home"]) {
+  for (const name of ["costs", "home"]) {
     const left = await tab(page, name).evaluate((a: HTMLAnchorElement) => {
       let untouched = false;
       window.addEventListener("click", (e) => { untouched = !e.defaultPrevented; e.preventDefault(); }, {once: true});
@@ -217,8 +233,8 @@ test("the tabs work from the keyboard, and keep the focus", async ({page}) => {
   await tab(page, "last_night").focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await expect.poll(() => at(page)).toBe(`${PANEL}/money`);
-  await expect(page.locator("#tabbar a:focus, header nav a:focus")).toHaveText(W["page.money"]);
+  await expect.poll(() => at(page)).toBe(`${PANEL}/costs`);
+  await expect(page.locator("#tabbar a:focus, header nav a:focus")).toHaveText(W["page.costs"]);
 });
 
 test("the arrow pressed twice at once goes one page up, and works again after", async ({page}) => {
@@ -262,7 +278,7 @@ test("a choice opened by its address goes up a page at a time, adding no entry",
 test("a page reached from a dashboard's link: its tab, then another, then Back to the dashboard", async ({page}) => {
   await open(page, "en", planned, {after: DASHBOARD, path: "/settings/tank"});
   await openTab(page, "settings");
-  await openTab(page, "money");
+  await openTab(page, "costs");
   await page.goBack();
   await expect.poll(() => at(page)).toBe(DASHBOARD);
 });
@@ -379,7 +395,7 @@ test("taken elsewhere with a question open, the question is gone on coming back"
   await fromDashboard(page, view);
   await page.getByRole("button", {name: view.tonight.cut.label}).click();
   await expect(dialog(page)).toBeVisible();
-  await goTo(page, `${PANEL}/money`);                     // a notice, or a link
+  await goTo(page, `${PANEL}/costs`);                     // a notice, or a link
   await expect(dialog(page)).toHaveCount(0);
   await page.goBack();
   await expect.poll(() => at(page)).toBe(PANEL);

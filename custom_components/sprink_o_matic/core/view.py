@@ -26,7 +26,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, Watering, mode_ends, under_way
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 11          # the shape below; the page checks it
+PANEL_VERSION = 12          # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -68,14 +68,16 @@ UNLOADED = {"version": PANEL_VERSION, "loaded": False}             # the integra
 
 def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict:
     """Everything the pages for every user show: tonight, each zone, force irrigate, last night, the month's
-    money, the tank and the alert."""
+    water and money, the tank and the alert."""
+    last_night = _last_night(settings, state)
     return {
         **outline(state, now, read),
         "tonight": _tonight(settings, state, now, read),
         "zones": [_zone(settings, state, now, read, z) for z in settings.zones],
         "short_night": _short_night(settings, state),
         "force": _force(settings, state, read),
-        "last_night": _last_night(settings, state),
+        "last_night": last_night,
+        "water": _water(settings, state, now, read, last_night),
         "money": _money(settings, state, now, read),
         "tank": _tank(settings, state, now, read),
     }
@@ -422,16 +424,35 @@ def _last_night(settings: Settings, state: S.State) -> dict | None:
                       for z in settings.zones]}
 
 
-def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict:
-    """The billing month, the last 12 months, what is kept apart as extra (D-49), and the budget's care."""
+def _water(settings: Settings, state: S.State, now: dt.datetime, read: Read, last_night: dict | None) -> dict:
+    """The billing month's water (D-72): ours, by zone, as the cost counts it (`Run.billed_l`). What someone else
+    gave is told apart (D-66), and a dry run's is in no figure. The last night's is as its own page has it."""
+    use = S.month_use(state, settings, now.date())
+    start, end = budget.billing_month(now.date(), settings.budget.reading_day)
+    names = {k: k for k in use.ours_l} | {z.key: z.name for z in settings.zones}
+    zones = [{"key": k, "name": names[k], "litres": round(use.ours_l.get(k, 0.0)), "estimated": k in use.by_flow}
+             for k in dict.fromkeys((*(z.key for z in settings.zones), *use.ours_l))]
+    return {"month": Message(f"month.{start.month}"), "month_start": start.isoformat(),
+            "litres": sum(z["litres"] for z in zones), "estimated": bool(use.by_flow), "zones": zones,
+            "outside_l": round(use.outside_l),
+            "on_paper": any(not r.real and start <= r.when.date() < end for r in state.runs),
+            "last_night": last_night and {"litres": sum(z["litres"] for z in last_night["zones"]),
+                                          **{k: last_night[k] for k in ("night", "dry_run", "estimated")}},
+            "need": need_mod.statement(settings, read.need) if read.need else None,
+            "need_limit": next(iter(read.need.limited_by), None) if read.need else None,
+            "need_hint": need_mod.hint(settings, read.need) if read.need else None}
+
+
+def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict | None:
+    """The billing month, the last 12 months, what is kept apart as extra (D-49), and the budget's care. None when
+    the water is free and nothing was paid in the 12 months: the money then says and decides nothing (D-72)."""
     m, year = S.money(state, settings, now.date()), settings.budget.year
+    if settings.tariff.free and not m.spent_12:
+        return None
     extra = budget.extra_months(state.runs, now.date(), settings)
 
     g = state.gone.this_month(m.start)
-    return {"month": Message(f"month.{m.start.month}"), "month_start": m.start.isoformat(), "days_left": m.days_left,
-            "need": need_mod.statement(settings, read.need) if read.need else None,
-            "need_limit": next(iter(read.need.limited_by), None) if read.need else None,
-            "need_hint": need_mod.hint(settings, read.need) if read.need else None,
+    return {"days_left": m.days_left,
             "spread": {"label": Name(f"selector.budget_spread.options.{settings.budget.spread}"),
                        "says": Message(f"settings.option.budget_spread.{settings.budget.spread}")},
             "gone": {"sent": g.sent, "at": g.at.astimezone(now.tzinfo).isoformat(timespec="minutes")
@@ -444,8 +465,6 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
             "limit": Message("panel.limit.12_months") if m.limited_by == "12_months" else None,
             "spent_12": messages.money(m.spent_12), "year": messages.money(year),
             "fraction_12": _fraction(m.spent_12, year), "estimated": m.estimated,
-            "outside": Message("panel.money_outside", {"litres": f"{m.outside_m3 * 1000:.0f}"})
-            if m.outside_m3 else None,
             "extra": messages.money(extra[0][1]), "extra_12": messages.money(tariff.total(c for _, c, _ in extra)),
             "care": {"value": state.care.value, "label": Name(f"entity.select.budget_care.state.{state.care.value}"),
                      "says": care_says(settings, state.care),

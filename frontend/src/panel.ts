@@ -1,5 +1,5 @@
 // The Sprink-O-Matic sidebar panel (F-232, D-45, D-57, D-70): a tab for each of its main pages. Home is short (the
-// alert, tonight, the zones, "Force…"); last night, the money, the tank and, for administrators, the settings have a
+// alert, tonight, the zones, "Force…"); last night, the costs, the tank and, for administrators, the settings have a
 // tab each; the other pages are under one of them. Every word, figure and press comes ready from the integration
 // (core/view.py); the page only draws them and does what a press says: at once, after a question, or on
 // its own page (D-57). Its look and its rules are docs/UX.md's; every element of Home Assistant's comes through ./ha.
@@ -13,14 +13,16 @@ import {PAGES} from "./icons";
 import {numeric, type Typed} from "./numbers";
 import {SETTINGS_PAGES, type Draft} from "./settings";
 import {shared} from "./styles";
-import {PANEL_VERSION, type Action, type ForceChoice, type Hass, type Host,
-  type NightLimit, type Picker, type Question, type Route, type ShortNight, type Tank, type View, type Zone} from "./types";
+import {PANEL_VERSION, type Action, type ForceChoice, type Hass, type Host, type Money,
+  type NightLimit, type Picker, type Question, type Route, type ShortNight, type Tank, type View, type Water, type Zone} from "./types";
 import "./debug";
 
-const TABS = ["home", "last_night", "money", "tank", "settings"] as const;
+const TABS = ["home", "last_night", "costs", "tank", "settings"] as const;
 type Tab = typeof TABS[number];
 /** The other pages, each with the tab it is under. */
 const UNDER = {force: "home", dismissed: "home", debug: "settings"} as const;
+/** The older address of a page: it still opens it (D-72). */
+const RENAMED: Record<string, Tab> = {money: "costs"};
 /** The pages with pages of their own under them, `/<name>/<key>`. */
 type Under = "force" | "settings";
 type Page = {name: Tab | keyof typeof UNDER} | {name: "under"; above: Under; key: string};
@@ -34,7 +36,7 @@ function pageAt(path: string): Page {
   if (key && (name === "force" || name === "settings" && SETTINGS_PAGES.includes(key))) {
     return {name: "under", above: name, key: name === "settings" && key === "zones" && zone ? `${key}/${zone}` : key};
   }
-  return {name: [...TABS, ...Object.keys(UNDER) as (keyof typeof UNDER)[]].find((p) => p === name) ?? "home"};
+  return {name: [...TABS, ...Object.keys(UNDER) as (keyof typeof UNDER)[]].find((p) => p === name) ?? RENAMED[name] ?? "home"};
 }
 
 const isTab = (page: Page): page is {name: Tab} => (TABS as readonly string[]).includes(page.name);
@@ -174,7 +176,7 @@ export class SprinkOMaticPanel extends LitElement {
           if (run !== this.run) return;
           this.view = view;
           if (view.loaded) {
-            const has = {home: true, last_night: view.last_night !== undefined, money: !!view.money, tank: !!view.tank,
+            const has = {home: true, last_night: view.last_night !== undefined, costs: !!view.water, tank: !!view.tank,
                          settings: !!view.admin};
             this.tabs = TABS.filter((tab) => has[tab]);
           }
@@ -412,7 +414,7 @@ export class SprinkOMaticPanel extends LitElement {
     switch (page.name) {
       case "force": return this.forcePage();
       case "last_night": return this.lastNightPage();
-      case "money": return this.moneyPage();
+      case "costs": return this.costsPage();
       case "tank": return this.tankPage();
       case "dismissed": return this.dismissedPage();
       case "debug": return this.debugPage();
@@ -631,10 +633,17 @@ export class SprinkOMaticPanel extends LitElement {
           ${n.estimated ? html`<p class="quiet small">${this.t("estimated")}</p>` : nothing}`)}`;
   }
 
-  private moneyPage(): TemplateResult {
-    const m = this.view!.money!, limit = this.view!.tonight?.limit;
-    return html`${this.head(`${this.t("money")} · ${m.month}`)}
-      ${card("", html`${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
+  /** What the month's water costs, against the budget, and how much of it there was (D-72). */
+  private costsPage(): TemplateResult {
+    const {water, money} = this.view!;
+    return html`${this.head(`${this.t("costs")} · ${water!.month}`)}
+      ${money ? this.moneyCard(money) : nothing}
+      ${this.waterCard(water!, !money)}
+      ${money ? this.careCards(money) : nothing}`;
+  }
+
+  private moneyCard(m: Money): TemplateResult {
+    return card(this.t("money"), html`${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
           ? html`<p class="lead">${this.t("money_spent_open", {spent: m.spent, days: m.days_left})}</p>`
           : html`<p class="lead">${this.t("money_spent", {spent: m.spent, cap: m.cap, days: m.days_left})}</p>
               ${bar(m.fraction, `${m.spent} / ${m.cap}`)}`}
@@ -642,12 +651,31 @@ export class SprinkOMaticPanel extends LitElement {
         ${m.limit ? html`<p class="quiet">${m.limit}</p>` : nothing}
         <p>${this.t("money_year", {spent: m.spent_12, year: m.year})}</p>
         ${bar(m.fraction_12, `${m.spent_12} / ${m.year}`)}
-        ${m.outside ? html`<p class="quiet outside">${m.outside}</p>` : nothing}
         <p class="quiet">${this.t("money_extra", {extra: m.extra, extra_12: m.extra_12})}</p>
-        ${m.need ? html`<p class="need">${m.need}</p>` : nothing}
-        ${m.need_hint ? html`<p class="need-hint quiet small">${m.need_hint}</p>` : nothing}
-        ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}`)}
-      ${this.choice("care", this.t("care"), this.t("care_hint"), m.care,
+        ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}`, "money");
+  }
+
+  private waterCard(w: Water, free: boolean): TemplateResult {
+    const litres = (x: number) => number(x, this.language), night = w.last_night;
+    const estimated = (is: boolean) => is ? html` <span class="quiet">${this.t("estimated")}</span>` : nothing;
+    return card(this.t("water"), html`${w.zones.some((z) => z.litres) ? html`
+          <p class="lead">${this.t("water_month", {litres: litres(w.litres)})}${estimated(w.estimated)}</p>
+          <ul class="plain">${w.zones.map((z) => html`<li><b>${z.name}</b>: ${
+            this.t("water_zone", {litres: litres(z.litres)})}${estimated(z.estimated)}</li>`)}</ul>`
+          : html`<p class="lead">${this.t("water_none")}</p>`}
+        ${night ? html`<p class="last">${this.t(night.dry_run ? "water_last_dry" : "water_last",
+            {when: day(night.night, this.language), litres: litres(night.litres)})}${estimated(night.estimated)}</p>` : nothing}
+        ${w.on_paper ? html`<p class="quiet">${this.t("water_paper")}</p>` : nothing}
+        ${w.outside_l ? html`<p class="quiet outside">${this.t("water_outside", {litres: litres(w.outside_l)})}</p>` : nothing}
+        ${w.need ? html`<p class="need">${w.need}</p>` : nothing}
+        ${w.need_hint ? html`<p class="need-hint quiet small">${w.need_hint}</p>` : nothing}
+        ${free ? html`<p class="quiet">${this.t("water_free")}</p>` : nothing}
+        ${w.estimated || night?.estimated ? html`<p class="quiet small">${this.t("water_from")}</p>` : nothing}`, "water");
+  }
+
+  private careCards(m: Money): TemplateResult {
+    const limit = this.view!.tonight?.limit;
+    return html`${this.choice("care", this.t("care"), this.t("care_hint"), m.care,
                     limit ? html`<h3>${this.t("tonight")}</h3>${this.limit(limit)}` : nothing)}
       ${card(this.t("spread"), html`<p class="spread"><b>${m.spread.label}.</b> ${m.spread.says}</p>
         <p class="gone quiet">${this.t("gone", {says: m.gone.says})}${!m.gone.at ? ""

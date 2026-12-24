@@ -839,7 +839,7 @@ Contents:
 ### D-70 Tabs for the panel's main pages; the mode is changed in the settings
 - **Corrected by D-71 (2026-12-24, the owner's):** on a phone the tabs are at the bottom, with icons; the mode is no longer text on every page; the tank's litres are on Home again.
 - **Decided 2026-12-24 by the owner,** after using the panel with its settings: it should have tabs, and the choice of mode belongs with the settings. It corrects D-57, where the first page's buttons opened the other pages.
-- **Chosen:** tabs for the whole panel: Home, Last night, Money, Tank and Settings. The buttons to those pages go.
+- **Chosen:** tabs for the whole panel: Home, Last night, Money (Costs since D-72), Tank and Settings. The buttons to those pages go.
 - **Rejected:** only Home and Settings as tabs, the rest still opened from Home; tabs only inside the settings, for their pages.
 - **The mode is changed only in the settings.** Who may change it stays as it was: administrators (D-47), who are also the only ones to see the settings. Everyone still reads it, as text, at the top of every page. The `select` entity and the question before each change stay.
 - **Writer's defaults:**
@@ -888,6 +888,28 @@ Contents:
   - *The page's lines aren't in Configure:* its forms keep their own descriptions.
 - **Status:** Shipped 2026.12.6.
 - **Features:** F-232, F-064 (its rules corrected, X-15).
+
+### D-72 The tab Costs: the month's water beside its money
+- **Decided 2026-12-24 by the owner,** after using the tabs: "instead of dinero, costos? so it can mean water usage as well (and should include)".
+
+  | Question | Chosen | Rejected |
+  |---|---|---|
+  | The tab's name | "Costos" / "Costs" | "Consumo" / "Usage", which says nothing of the money |
+
+- **"Dinero" and "money" stay** where they mean money itself, the title of the money's own card among them.
+- **Writer's defaults:**
+  - *The address is `/costs`,* as every tab's is its name, and `/money` still opens it: an address never stops working (UX.md, 2). *Rejected:* keeping `/money` alone, which names what the page no longer is.
+  - *The icon is a bill* (a water bill has litres and money). *Rejected:* the banknote, which is money alone; a drop, too near the tank's.
+  - *Money first, then water,* a card each, then budget care. The page is Costs, and its first line stays what it was. *Rejected:* one card for both, too long on a phone.
+  - *The month's litres are those the cost is for:* what the meter counted, or the flow times the minutes when none did, a forced night's extra included, from the same reading of the ledger as the cost. *Rejected:* the litres credited to the zone (the Zone water sensors): after a burst pipe they would be far under what the money beside them pays; a count of its own, kept apart, which could differ from both.
+  - *The last night's litres are the ones on Last night,* so one night has one figure in the panel. *Rejected:* adding up the ledger's runs of that night, which with a meter differs a little from that page.
+  - *Someone else's water is told apart* and is in no figure (D-66). *Rejected:* a total with theirs in it, which isn't what the cost is for.
+  - *A dry run's nights aren't in the month,* and the page says so. *Rejected:* adding them up on paper: a dry run never lowers the dryness, so each night asks again for the same water and the sum says far too much (F-234 replays the month for that reason).
+  - *With free water, the litres alone,* and why. A tariff is free when none of its steps has a price; one with a lost price isn't. The money stays while the last 12 months cost something. *Rejected:* "$ 0 of $ 0", and a budget care that changes nothing.
+  - *A budget of 0 is a budget:* the money shows, as "$ 0 of $ 0". With YOLO it shows what was spent and no limit, as before.
+  - *No cost per zone, and none per litre:* the price of a litre depends on the bill's steps, and so on which zone is counted first.
+- **Status:** Merged, not in 2026.12.6 yet.
+- **Features:** F-232, F-060, F-061, F-213, F-228.
 
 ## Open questions
 
@@ -1026,3 +1048,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-24 | D-70, the owner's, built, not released: the panel's main pages are tabs (Home, Last night, Money, Tank, Settings) instead of buttons on the first page, and the mode is changed in the settings, above their list; every page shows it as text. Debug moves under Settings. Every address stays, and Back from any tab still goes to the first page (F-232). |
 | 2026-12-24 | D-71, the owner's, built, not released: the panel follows a written protocol, [UX.md](UX.md), and is drawn with Home Assistant's own elements, each with a plain stand-in. Help is under each field instead of behind a "?"; every settings page has its line; the mode and budget care explain each option and wait for Save; force irrigate has its own section on Home and keeps tonight's plan in view (F-232). The tabs are at the bottom on a phone, with icons; Home has the tank and no mode, and tonight's sentence names Dry run and Off in every state; budget care needs no question after Save, but for YOLO. F-064's rule on care under `calendar` corrected (X-15). |
 | 2026-12-24 | Release 2026.12.6: everything merged since 2026.12.5 (#86, messages that name each settings page by its title, and a test that failed at some seconds of the clock), which the rows above call not released: the panel's tabs and the mode in its settings (D-70), and the UX protocol on Home Assistant's own elements (D-71). |
+| 2026-12-24 | D-72, the owner's, built, not released: the panel's tab Money is Costs, and shows the billing month's water beside its cost: in all, by zone, and the last night's, with what is estimated, what someone else gave and what a dry run leaves out. With free water it shows the water alone. The address `/money` still opens it (F-232). |
