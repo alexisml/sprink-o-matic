@@ -23,7 +23,7 @@ Examples use two neutral zones, *Lawn* and *Verge*, as the tests do.
 | **Parked** | Considered and set aside for now. |
 | **Dropped** | Won't be built, or was removed. |
 
-The statuses were checked against the code at each release's tag, up to 2026.12.4, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
+The statuses were checked against the code at each release's tag, up to 2026.12.5, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
 
 ## Index
 
@@ -52,7 +52,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-032](features/passes-and-safety.md#f-032-no-tiny-leftovers) | Don't start the pump for a tiny leftover | Shipped ≤ 0.3.0 |
 | [F-033](features/passes-and-safety.md#f-033-soak-after-every-block) | Wait after every block so the water soaks in | Shipped 0.5.0; factor 0.6.0; after a block instead of every pass 2026.12.1 |
 | [F-034](features/passes-and-safety.md#f-034-tank-reserve) | Don't drain the tank below its reserve | Shipped ≤ 0.3.0; only with a tank (F-227) 2026.12.4 |
-| [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0; limits per zone (D-50): merged, not in 2026.12.4 yet |
+| [F-035](features/passes-and-safety.md#f-035-wind) | Don't water in wind | Shipped ≤ 0.3.0; limits per zone (D-50) 2026.12.5 |
 | [F-036](features/passes-and-safety.md#f-036-raining-now) | Don't water while it is raining | Shipped ≤ 0.3.0; the flag checked against measured rain 2026.12.1; measured rain alone waits 2026.12.3 |
 | [F-037](features/passes-and-safety.md#f-037-pause-while-in-use) | Stop and hold while the house needs the water | Shipped ≤ 0.3.0 |
 | [F-038](features/passes-and-safety.md#f-038-wait-while-in-use) | Wait while something else is going on | Shipped ≤ 0.3.0 |
@@ -70,7 +70,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-057](features/passes-and-safety.md#f-057-mode-across-restarts) | Keep the mode across restarts, safely | Shipped ≤ 0.3.0; the notice sent (F-212) 2026.12.2 |
 | **Money** | | |
 | [F-060](features/money-and-tank.md#f-060-monthly-and-yearly-budget) | Stay inside a monthly and a yearly water budget | Shipped ≤ 0.3.0; forced waterings' extra kept apart 2026.12.3 |
-| [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0; free water not in 2026.12.4 yet |
+| [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0; free water 2026.12.5 |
 | [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removed in 2026.12.3 by F-202 |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone the money can't pay for | Shipped ≤ 0.3.0; on the one pool (F-202) 2026.12.3 |
 | [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, 2026.12.3 |
@@ -80,8 +80,8 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-068](features/money-and-tank.md#f-068-plan-cost) | Show what tonight's plan would cost | Shipped 0.4.0 |
 | **Tank** | | |
 | [F-070](features/money-and-tank.md#f-070-reckoned-tank) | Keep count of the tank without a level sensor | Shipped ≤ 0.3.0; no count with an unlimited supply, and a tank's sensors (F-227) 2026.12.4 |
-| [F-071](features/money-and-tank.md#f-071-assumed-float-refill) | Assume the float refills the tank | Shipped ≤ 0.3.0; an empty float band as 0, a tank sensor that failed told, and its fallback mode, not in 2026.12.4 yet |
-| [F-072](features/money-and-tank.md#f-072-dry-runs-own-tank) | Let a dry run draw from a tank of its own | Shipped 0.3.0; a tank counted by a sensor not in 2026.12.4 yet |
+| [F-071](features/money-and-tank.md#f-071-assumed-float-refill) | Assume the float refills the tank | Shipped ≤ 0.3.0; an empty float band as 0, a tank sensor that failed told, and its fallback mode, 2026.12.5 |
+| [F-072](features/money-and-tank.md#f-072-dry-runs-own-tank) | Let a dry run draw from a tank of its own | Shipped 0.3.0; a tank counted by a sensor 2026.12.5 |
 | [F-073](features/money-and-tank.md#f-073-refills-and-flows-from-a-supply-meter) | Learn refills and flows from a supply meter | Shipped 2026.12.4 (D-63) |
 | **Modes** | | |
 | [F-080](features/modes-and-reporting.md#f-080-off) | Off: show what it would decide, do nothing | Shipped ≤ 0.3.0 |
@@ -113,7 +113,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-210](features/planned-night.md#f-210-actuator) | Drive the valves (actuator) | Shipped 2026.12.2 |
 | [F-211](features/planned-night.md#f-211-another-valve-opens-during-our-pass) | Stop the night if another valve opens during our pass, or in the gap between zones | Shipped 2026.12.2 |
 | [F-212](features/planned-night.md#f-212-notifications) | Events on the bus, a blueprint, an optional safety message | Shipped 2026.12.2; the weekly reminder (D-62) 2026.12.4 |
-| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night) | Outside waterings: watering done, not in the limit or the budget | Merged, not in 2026.12.4 yet (B4, D-66), with writer's defaults |
+| [F-213](features/planned-night.md#f-213-outside-waterings-during-the-night) | Outside waterings: watering done, not in the limit or the budget | Shipped 2026.12.5 (B4, D-66), with writer's defaults |
 | [F-214](features/planned-night.md#f-214-meters) | Meters (supply or per zone): real litres, outliers set aside, a wrong or silent meter kept in bounds | Shipped 2026.12.4 (D-63), with writer's defaults |
 | [F-215](features/planned-budget.md#f-215-show-the-advice) | Show the advice: a higher weight for an uneven zone | Shipped 2026.12.4, with F-067 |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public) | Rename before going public | Dropped 2026-12-17 |
@@ -126,26 +126,26 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it) | Every input says whether it is needed, and what happens without it | Shipped 2026.12.1 |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale) | Clear, safe fallbacks when an input is missing, unavailable or stale | Shipped 2026.12.1 |
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration) | Every setting can be changed after adding the integration | Shipped 2026.12.1; zone keys by number, a required name 2026.12.3 |
-| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1; Save asks what it does to tonight, and undoes no change made elsewhere (D-68): merged, not in 2026.12.4 yet |
-| [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Shipped 2026.12.4 (D-60, D-61); the coverage shown as a whole percent, rounded down (D-62), not in 2026.12.4 yet |
-| [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Merged (D-34, D-60, D-61), not in 2026.12.4 yet |
+| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1; Save asks what it does to tonight, and undoes no change made elsewhere (D-68): 2026.12.5 |
+| [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Shipped 2026.12.4 (D-60, D-61); the coverage shown as a whole percent, rounded down (D-62), 2026.12.5 |
+| [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Shipped 2026.12.5 (D-34, D-60, D-61) |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) | Notification when the month's budget is gone, at most twice a month | Shipped 2026.12.3; a repair too (D-62) 2026.12.4 |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
-| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): merged, not in 2026.12.4 yet |
+| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5 |
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
-| [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Merged (D-60), not in 2026.12.4 yet |
-| [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Merged (D-60), not in 2026.12.4 yet |
-| [F-236](features/planned-night.md#f-236-a-night-that-fails-is-never-silent) | A night that fails is never silent | Merged, not in 2026.12.4 yet |
+| [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Shipped 2026.12.5 (D-60) |
+| [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Shipped 2026.12.5 (D-60) |
+| [F-236](features/planned-night.md#f-236-a-night-that-fails-is-never-silent) | A night that fails is never silent | Shipped 2026.12.5 |
 
 **Counts,** each feature once, by the first word of its status:
 
 | Status | Count | Ids |
 |---|---|---|
-| Shipped | 85 |  |
+| Shipped | 90 |  |
 | Shipped in part | 1 | F-232 |
 | Shipped (tests) | 1 | F-104 |
-| Merged | 5 | F-213, F-228, F-234, F-235, F-236 |
+| Merged | 0 |  |
 | Built, not wired | 0 |  |
 | Decided | 0 |  |
 | Proposed | 0 |  |
@@ -166,15 +166,15 @@ The order the owner's decisions were taken up in, and what is left. The order of
 | 4 | The panel, first part: a simple view with the everyday actions, and a debug view | F-232 (stages 1–3) | Shipped 2026.12.3 | Reads what the sensors already carry, and lets the nights of the later rows be checked by eye. |
 | 5 | Blocks: chained zones, a short gap, the long wait after a block | F-204, F-205 | Shipped 2026.12.1 | Before Live, so Live drives the final shape, and before the split, which is cut into blocks. |
 | 6 | The irrigation window of my choice | F-220 | Shipped 2026.12.1 | Bounds the blocks; gives the watering nights the nightly limit counts. |
-| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Shipped 2026.12.2; F-213 (outside waterings) merged, not in 2026.12.4 yet | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
+| 7 | Live mode: drive the valves, stop on another valve, notifications, outside waterings | F-082, F-210–F-213 | Shipped 2026.12.2; F-213 (outside waterings) 2026.12.5 | Needs rows 1, 3 and 5: the controller wait, the rain rule, and the gap that waits for the close report. |
 | 8 | Design E: one money pool, weights and water-filling, the join rule, the nightly limit with `budget.spread` | F-200–F-203, F-206, F-207, F-064 | Shipped 2026.12.3; F-067's advice 2026.12.4 | Needs rows 3, 5 and 6. |
 | 9 | Budget gone: a notification; Force irrigate | F-230, F-233 | Shipped 2026.12.3 | Reads row 8's one pool; its button opens Force full's page. The top-up (F-231) is dropped for Force full (D-56). |
 | 10 | Meters and the water supply | F-214 (with F-051, F-052, F-067, F-073), F-227 | Shipped 2026.12.4 | Share the refill code; an unlimited supply, the default, drops the tank rule from blocks. |
-| 11 | The panel's settings: the advanced view | F-232 (stage 4) | Merged (D-45, D-68, D-69), not in 2026.12.4 yet | Once the settings stopped moving: after rows 5, 6, 8 and 10. Shares one field list, its checks and its question with the forms of row 2, so rows 14 and 15 need no page of their own. |
+| 11 | The panel's settings: the advanced view | F-232 (stage 4) | Shipped 2026.12.5 (D-45, D-68, D-69) | Once the settings stopped moving: after rows 5, 6, 8 and 10. Shares one field list, its checks and its question with the forms of row 2, so rows 14 and 15 need no page of their own. |
 | 12 | Soil moisture probes, with one trust setting | F-221 | Shipped 2026.12.1; Q-37 and Q-90 (D-60) 2026.12.4 | Independent of the rest. |
-| 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 and F-234 merged, not in 2026.12.4 yet | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |
-| 14 | Wind limits per zone | F-035 | Merged (D-50), not in 2026.12.4 yet | Small; the rows above don't need it. |
-| 15 | Soil type and sprinkler type, for suggestions | F-235 | Merged (D-60), not in 2026.12.4 yet | Suggestions only. |
+| 13 | The simulator; budget versus need; the summary notification | F-217, F-228, F-234 | F-217 shipped 2026.12.1; F-228 and F-234 2026.12.5 | Budget versus need runs on the simulator's engine (D-60). The summary gives its coverage. |
+| 14 | Wind limits per zone | F-035 | Shipped 2026.12.5 (D-50) | Small; the rows above don't need it. |
+| 15 | Soil type and sprinkler type, for suggestions | F-235 | Shipped 2026.12.5 (D-60) | Suggestions only. |
 
 Parked: F-208 (alternate zones pass by pass), F-218 (other dose policies), F-229 (rain detected per zone).
 

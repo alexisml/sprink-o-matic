@@ -18,7 +18,7 @@ A dry-run night is meant to show what a real night would do. Some differences fo
 
 - **Its waterings don't change the deficit, the money or the "watered last night" memory.** They go into the ledger, marked as dry run, and into a copy of the tank kept for that night ([F-072](../features/money-and-tank.md#f-072-dry-runs-own-tank)). So the next night still sees the zone as dry, and may "water" it again. A real night would have skipped it. To see several nights in a row, use [the simulator](simulator.md) (D-60).
 - **Your controller's daily limits never trip on paper,** because no valve opens. A dry run can show more minutes in a day than the controller would allow. The integration's own absolute maximum per night does hold on paper (`night.max_l`, [setup](setup.md#budget-the-money-and-the-climate)).
-- **Real waterings still count.** A run you start by hand, or one of the controller's own programs, is booked: it changes the deficit and the real tank (up to 2026.12.4 also the money; since then it is not irrigation's to pay), and makes the dry-run night wait while it runs ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)).
+- **Real waterings still count.** A run you start by hand, or one of the controller's own programs, is booked: it changes the deficit and the real tank (not the money: it is not irrigation's to pay), and makes the dry-run night wait while it runs ([F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering)).
 
 ### Changing the mode
 

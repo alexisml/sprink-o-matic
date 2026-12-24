@@ -18,7 +18,7 @@ Statuses, design E and the example zones are explained under [Design E and later
   - At the window's start, tonight's limit is the smallest of:
     - the calculated limit: even + the smaller of (factor − 1) × even and the catch-up minutes (in litres at the weighted mean flow);
     - the absolute maximum per night (D-58): always set; and a zone's own maximum per night, when set.
-  - **The limit is on our water only.** What someone else waters doesn't count towards it, on any zone, so a night's total can end above it (D-66, F-213; not in 2026.12.4 yet).
+  - **The limit is on our water only.** What someone else waters doesn't count towards it, on any zone, so a night's total can end above it (D-66, F-213).
   - The controller's daily limits are neither read nor mirrored (D-60, Q-11; F-219 dropped).
   - The limit is fixed for the night once it begins. The night can still end sooner (wind, tank, window).
   - It is a ceiling, not a target. When the zones need less, each gets its need. What is not used stays in the month's money, so the even nights after it grow by itself; no separate carry-over is kept.
@@ -293,7 +293,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 
 ### F-228 Budget versus need: what the budget covers, and what a full or a good budget would cost
 - **Want:** the owner's words: "The 'water will be insufficient' is by design, and should be visible in the integration as a thing. The it should run the numbers like once a day for how a perfect budget would be, and how a 80% good would be."
-- **Status:** Decided 2026-12-17 in part (D-34): the want is the owner's (a shortfall is a chosen trade-off, not a fault, shown as a fact, with the full and the 80% budgets worked out). The rest decided 2026-12-20, one question at a time (D-60, Q-69–Q-75), with the nightly warning of D-61. Merged, not in 2026.12.4 yet: `core/need.py`, run by `runtime.async_refresh_need`; the writer's defaults are listed below.
+- **Status:** Decided 2026-12-17 in part (D-34): the want is the owner's (a shortfall is a chosen trade-off, not a fault, shown as a fact, with the full and the 80% budgets worked out). The rest decided 2026-12-20, one question at a time (D-60, Q-69–Q-75), with the nightly warning of D-61. Shipped 2026.12.5: `core/need.py`, run by `runtime.async_refresh_need`; the writer's defaults are listed below.
 - **What existed before it:**
   - Money left and spent: `sensor.sprink_o_matic_month_cost`, `_year_cost`, `_budget_left` (F-060).
   - The nightly limit and what set it (F-200); under `pacing`, `why.spaced_out` (F-064); and a zone with no money left says `why.no_budget` (F-063).
@@ -481,7 +481,7 @@ Each is open to the owner.
 
 ### F-234 Summary notification of what happened
 - **Want:** the owner's words: "a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable".
-- **Status:** Merged (D-60, with F-228's Q-75), not in 2026.12.4 yet.
+- **Status:** Shipped 2026.12.5 (D-60, with F-228's Q-75).
 - **Rules:**
   - **Configurable:** off, at the month's end, or mid-month and at the month's end. **Writer's default:** on, at the month's end.
   - **What it says:** the waterings (each zone's nights and litres, forced ones too), what someone else watered (F-213, D-66) apart, the money spent against the month's budget and what forced waterings cost past it, the coverage (F-228), and anything unusual: the nights stopped before a normal end and why, the alerts, the day the month's money ran out (with `budget.notify_gone` off too). "Nothing unusual" when there is none of that.

@@ -23,7 +23,7 @@ The reason is shown above the editor, in Home Assistant's language, after the pa
 
 ### It was set up, but fails to start
 
-Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know, or an empty value, can stop the integration from loading. A repair and the integration's own line in **Devices & services** name it (not in 2026.12.4 yet; before, only the log). Configure still opens, except for a name this release doesn't know. In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
+Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know, or an empty value, can stop the integration from loading. A repair and the integration's own line in **Devices & services** name it. Configure still opens, except for a name this release doesn't know. In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
 
 ## The balance
 
@@ -51,7 +51,7 @@ It clears by itself once 22 of the last 24 hours have a rain figure.
 
 ### No night starts, and an alert says watering has not run
 
-Not in 2026.12.4 yet; before, only the log said so. The alert, a repair and the panel's main page say since which night, and why ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)):
+The alert, a repair and the panel's main page say since which night, and why ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)):
 
 - **"stored settings can't be used (`budget.summer: required`)":** set the setting it names; the repair's link and the panel's button open its page. If a night is due, it starts within a minute of the save. The alert goes with that night's first step, so it can stay for some days if nothing is due.
 - **"the cause isn't known, Home Assistant's log has the error":** open the log, filtered on `sprink_o_matic`. Each error is there once, with its details, not at every try. Please report it.
@@ -69,7 +69,7 @@ While its figures can't be worked out either, the panel shows only the alert, th
 - The wind or gust entity is **unavailable**: unknown counts as windy.
 - The entity reports in **Beaufort**, which can't be converted: it counts as unknown. Any other speed unit is converted.
 - The sensor **reports only when its value changes**: after 15 minutes of silence it counts as unavailable ([Inputs](setup.md#step-2-inputs)).
-- Or it was really windy: raise the limits if your sprinklers cope, or only those of the zones that do (not in 2026.12.4 yet).
+- Or it was really windy: raise the limits if your sprinklers cope, or only those of the zones that do.
 
 ### Alert: "The controller stops a run after … min"
 
@@ -79,12 +79,12 @@ A night kept from an earlier version may still show a wait "controller limit unk
 
 ### The night waits "not enough water in the tank" all night
 
-Up to 2026.12.4 the wait is called "tank refilling", whether or not anything refills it.
+Up to 2026.12.4 the wait was called "tank refilling", whether or not anything refills it.
 
 - The tank was **never marked full**: press **Tank full**, or set `tank.fill_lpm` so the refill is assumed (up to 2026.12.4, `tank.float_band_l` too).
 - With a supply meter before the tank, a zone's estimate or a `house_lph` that is too high can leave the count stuck at the reserve ([When the tank's count is stuck](setup.md#when-the-tanks-count-is-stuck)). Look whether the tank fills. If it is full, correct it and press **Tank full**, both.
 - A tank **sensor is silent**: the count holds until the sensor reads again, or, with a fill rate set, until it failed; with no fill rate, or after a low last reading, it holds on. A repair says so when the sensor is unavailable or the count is at the reserve. Check the sensor, or press **Tank full** if the tank is full.
-- The **level sensor reads wrong**: with the tank full, press **Tank full**. A sensor that still reads far less is then ignored, with a warning that stays until you save **Tank and meters**, in the panel's Settings or in Configure, or remove it (not in 2026.12.4 yet).
+- The **level sensor reads wrong**: with the tank full, press **Tank full**. A sensor that still reads far less is then ignored, with a warning that stays until you save **Tank and meters**, in the panel's Settings or in Configure, or remove it.
 - The tank's **reserve** is close to its capacity, so little is left for watering.
 - `tank.house_lph` is high: the house's assumed use grows every hour since the tank was last full.
 

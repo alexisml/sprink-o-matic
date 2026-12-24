@@ -93,9 +93,9 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - Before each pass, the 10-minute mean wind and the gust must both be at or under their limits, or it waits: exactly at a limit it waters (D-14).
   - Unknown wind counts as windy.
-- **Status:** Shipped ≤ 0.3.0; limits per zone (D-50): merged, not in 2026.12.4 yet
+- **Status:** Shipped ≤ 0.3.0; limits per zone (D-50) 2026.12.5
 - **Settings:** `waits.wind_mean_kmh` 12, `waits.gust_kmh` 25, and per zone `wind_mean_kmh`, `gust_kmh` none (the general ones); entity map `wind`, `gust`
-- **Limits per zone (D-50), merged, not in 2026.12.4 yet:** each zone may have its own limit for the wind, the gust or both (a zone more exposed than the rest, or with fine spray); one left empty follows the general limit. `Settings.zone_setting` resolves them, for the night, the dry run and the simulator alike: all of them run `core/night.py` `step`. The evening plan runs it too, but always in calm air, since tonight's wind isn't known: it shows a windy zone in its usual place, as before.
+- **Limits per zone (D-50), since 2026.12.5:** each zone may have its own limit for the wind, the gust or both (a zone more exposed than the rest, or with fine spray); one left empty follows the general limit. `Settings.zone_setting` resolves them, for the night, the dry run and the simulator alike: all of them run `core/night.py` `step`. The evening plan runs it too, but always in calm air, since tonight's wind isn't known: it shows a windy zone in its usual place, as before.
   - **The night waits for wind only when every zone that could go next is held by its own limits.** Otherwise the first zone in the order that may run goes, and the windy one is tried again at the next zone change or block. One valve at a time, as always (F-031). Decided by the owner (D-50), with its cost: with a short tank or night, the drier zone can lose water to a less dry one.
   - **At a zone change** the block goes on with a zone the wind doesn't hold; when it holds all that are left, the block ends there (Q-64), and a zone with more to come gets it after the soak.
   - **A zone held to the end** is left short, like any other the night couldn't finish. The others keep their parts: its water isn't given to them.
@@ -167,7 +167,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Want:** I want it never to water over another watering.
 - **Rules:**
   - When a zone valve is open that this night didn't open, before a block or between blocks, then it waits. In Live, one that opens during our pass or in the gap between two zones stops the night (F-211).
-  - The other watering is booked like any run (F-024). Not in 2026.12.4 yet: it also comes off what is still owed tonight, for none of the night's limit or the budget, and the wait lasts until it is booked (F-213).
+  - The other watering is booked like any run (F-024). Since 2026.12.5 it also comes off what is still owed tonight, for none of the night's limit or the budget, and the wait lasts until it is booked (F-213).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** entity map `zones.<zone>.valve`
 - **Shows in:** trace `busy`; message `wait.busy`

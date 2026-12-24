@@ -6,7 +6,7 @@
 
 **Home Assistant**
 
-- Home Assistant **2026.11.0** or newer (**not in 2026.12.4 yet**: that release still installs on 2026.10.0).
+- Home Assistant **2026.11.0** or newer. Up to release 2026.12.4, 2026.10.0 was enough.
 - The **recorder** must be running and keeping **long-term statistics** for your weather sensors (see below). It is on in a default install.
 - [HACS](https://hacs.xyz/) 2.0 or newer, to install it as a custom repository. You can also install by hand.
 
@@ -62,7 +62,13 @@ HACS shows an update when a new release is out. Before updating, read the releas
 1. In HACS, open Sprink-O-Matic and select **Update** (or **Redownload**, to pick a version).
 2. Restart Home Assistant.
 
-> **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and 2026.12.4 then takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
+> **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
+
+**Updating from 2026.12.4 or earlier:**
+
+- Update Home Assistant to 2026.11.0 or newer first.
+- **The *Probe trust* number entity is removed.** Its value is kept, and is set in the panel's **Settings** or in Configure → Soil probes. Take the entity out of any dashboard or automation that uses it.
+- What someone else waters no longer costs irrigation anything, so this month's cost can go down and the budget left go up ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)).
 
 Your settings, the mode and everything it has learned are kept. A setting that is new in the update gets its default; the options flow shows it so you can change it ([F-099](../features/modes-and-reporting.md#f-099-setup-and-options-in-the-ui)).
 
@@ -70,7 +76,7 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 | Going back to | It refuses, or loses |
 |---|---|
-| 2026.12.4 | **From a release after it:** `budget.good_pct` and `notices.summary`. |
+| 2026.12.4 | `budget.good_pct`, `notices.summary`, and a zone's `wind_mean_kmh`, `gust_kmh`, `soil` and `sprinkler`. It ignores the garden's `soil`. If the last night failed ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)), the panel shows nothing until another night has ended, and then comes back by itself; the Last night sensor is missing, with an error in the log, until then and a restart. The watering goes on. |
 | 2026.12.3 | All of the above, and `supply`, `notices`, `meter_factor` and a zone's `balance_negative_dry`; `supply_meter`, when a zone has an `estimate_lpm`; and a tank left out, as 2026.12.3 always needs `tank.capacity_l`. It doesn't read the water meters, a tank's sensors or a water balance picked as a soil probe, and forgets which warnings were dismissed. **A flow learned from a meter can't be read by 2026.12.3 at all:** it fails to load with `could not convert string to float: 'runs'`. Before going back, take every water meter out of the inputs and save: that forgets the flows learned. |
 | 2026.12.2 | All of the above, and `budget.spread`, `budget.notify_gone`, `night` (whose `max_l` is filled in once by itself), and a zone's `weight` and `max_night_l`. |
 | 2026.12.1 | All of the above. It has no Live either: an install in Live starts in Off ("mode live is not in this build; back to off"). The safety message's action and the zones' run-time numbers are kept but not used, and dropped when the options are saved. |

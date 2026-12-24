@@ -218,7 +218,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When a zone's valve closes, then the run is booked from the controller's "last run minutes", or from the time it was open if that figure is missing or more than 2 minutes off.
   - When a meter measured the run, then its litres are the meter's (F-214); else the zone's flow × the minutes.
   - A real run lowers the deficit, adds to the zone's water, and draws on the tank, whoever started it.
-  - Ours adds to the month's money. Someone else's doesn't, at any hour, nor to the night's limit: it is watering done, and not ours to pay for (D-66, F-213; not in 2026.12.4 yet, which counts its cost).
+  - Ours adds to the month's money. Someone else's doesn't, at any hour, nor to the night's limit: it is watering done, and not ours to pay for (D-66, F-213; up to 2026.12.4 its cost counted).
   - Known limit: a run that spans a Home Assistant restart is counted only from the restart on, and one that ends while it is down isn't counted (F-213).
   - A dry-run pass is written to the ledger only. It changes no money, no deficit, and only the dry run's own tank (F-072).
 - **Status:** Shipped ≤ 0.3.0

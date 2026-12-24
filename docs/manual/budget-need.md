@@ -1,7 +1,5 @@
 # Budget and need
 
-**Not in 2026.12.4 yet.**
-
 Your budget may be smaller than what the garden would like. That is a choice, not a fault, so Sprink-O-Matic doesn't warn about it: it says plainly how much of the need the budget covers, and what covering more would cost. The rules are in [F-228](../features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost).
 
 ## What it says

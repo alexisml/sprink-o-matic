@@ -127,7 +127,7 @@ entities:
   - entity: binary_sensor.sprink_o_matic_yolo
 ```
 
-**Not in 2026.12.4 yet:** what the budget covers of the need, and the budgets side by side ([Budget and need](budget-need.md)):
+What the budget covers of the need, and the budgets side by side ([Budget and need](budget-need.md)):
 
 ```yaml
 type: vertical-stack

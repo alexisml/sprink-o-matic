@@ -1,6 +1,6 @@
 # How Sprink-O-Matic decides: the decision tree
 
-A plain yes/no walk through one night, as the code on `main` does it. What isn't in the latest release says **not in 2026.12.4 yet**.
+A plain yes/no walk through one night, as the code on `main` does it. What isn't in the latest release says **not in 2026.12.5 yet**.
 
 - Each box is one question. Its tag `‹check · F-nnn›` gives the name the debug trace uses for that step and the feature in [FEATURES.md](FEATURES.md).
 - "Trace" means the `trace` attribute on `sensor.sprink_o_matic_summary` and `sensor.sprink_o_matic_last_night`.

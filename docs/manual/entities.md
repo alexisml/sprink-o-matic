@@ -2,7 +2,7 @@
 
 All entities sit on one device, **Sprink-O-Matic** (Settings → Devices & services → Sprink-O-Matic). Their ids are always in English and never change with your language. Their names follow your Home Assistant language (English or Spanish) ([F-097](../features/modes-and-reporting.md#f-097-entity-ids-and-names)).
 
-In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 33 entities. Up to 2026.12.4 there is one more with soil probes, the *Probe trust* number; it is gone since, with its value kept as the setting ([Soil probes](setup.md#probes-soil-probes)). Without a tank, 31. **Not in 2026.12.4 yet:** three more, the budget coverage and the full and the good budget.
+In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids ("Back yard" → `back_yard`), taken when the zone is added; renaming the zone keeps the ids. A zone added before 2026.12.3 keeps the ids it had, made from its key. With two zones and a tank there are 36 entities; without a tank, 34. Up to 2026.12.4 there was one more with soil probes, the *Probe trust* number; it is gone since, with its value kept as the setting ([Soil probes](setup.md#probes-soil-probes)).
 
 ## Controls
 
@@ -13,7 +13,7 @@ In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids
 | `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. The month's money is one pool, so the others can use it ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
-| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). Only with a tank; with a level sensor, until its next report. A level sensor that still reads far less is ignored from then on, until you save **Tank and meters**, in the panel's Settings or in Configure (not in 2026.12.4 yet). |
+| `button.sprink_o_matic_tank_full` | Tank full | Tells it the tank is full now. A new tank cycle starts ([F-070](../features/money-and-tank.md#f-070-reckoned-tank)). Only with a tank; with a level sensor, until its next report. A level sensor that still reads far less is ignored from then on, until you save **Tank and meters**, in the panel's Settings or in Configure. |
 | `button.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight` | Force now, Force tonight, Force full now, Force full tonight | Water through rest nights, rain and wind, and past the month's budget, now or at the next window. Unavailable in Off. See [Force irrigate](force.md). |
 
 ## What it is doing
@@ -45,8 +45,8 @@ Before a night: the **plan** for the next night, as a sentence. Once the window 
 | `zones` | plan | One row per zone, as in [the zone rows](#the-zone-rows). |
 | `trace` | always | How the plan, or tonight's decision, was reached. See [The debug trace](trace.md). |
 | `budget_gone_at` | always | When this billing month's money was first seen gone, at a window's start ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone)); none otherwise. |
-| `need` | always | **Not in 2026.12.4 yet:** how much of the zones' need this month's budget covers, as a sentence ([Budget and need](budget-need.md)); `null` while unknown. |
-| `need_limit`, `need_hint` | always | **Not in 2026.12.4 yet:** what cuts that coverage most, as a word (`limited_by` on the budget coverage sensor) and in words; `null` when nothing does. |
+| `need` | always | How much of the zones' need this month's budget covers, as a sentence ([Budget and need](budget-need.md)); `null` while unknown. |
+| `need_limit`, `need_hint` | always | What cuts that coverage most, as a word (`limited_by` on the budget coverage sensor) and in words; `null` when nothing does. |
 | `window` | always | The window of the night under way, else of the next night: `night`, `start`, `end` (local times), `set_by` (what set each edge: `event`, `earliest`, `latest`, `next_night` or `limit`) and `problem` (`window_empty`, `no_sun_times` or `null`). |
 
 ### `sensor.sprink_o_matic_window_start` and `sensor.sprink_o_matic_window_end` (Window start, Window end)
@@ -64,8 +64,8 @@ The last night that ran, as a sentence. Empty until the first night has run (Off
 | `estimated` | `true` if some litres come from an estimated flow. |
 | `stopped` | Why it stopped early, or `null` if it ended normally. |
 | `waits_min` | Minutes spent on each kind of wait, for example `{"soak": 90, "wind": 12}`. |
-| `tank_fallback` | `true` if the tank was in fallback mode at some time that night: its sensor failed, and its fill rate counted it. The sentence says so too. Not in 2026.12.4 yet. |
-| `tank_ignored` | `true` when the tank's level sensor was ignored during it ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). Not in 2026.12.4 yet. |
+| `tank_fallback` | `true` if the tank was in fallback mode at some time that night: its sensor failed, and its fill rate counted it. The sentence says so too. |
+| `tank_ignored` | `true` when the tank's level sensor was ignored during it ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). |
 | `zones` | One row per zone. |
 | `trace` | The whole night's trace. |
 
@@ -85,7 +85,7 @@ Both `zones` attributes hold one row per zone, by key:
 | `mm` | Litres ÷ area. |
 | `start`, `end` | Start of the first pass and end of the last. |
 | `short_l` | Litres owed but not given. |
-| `outside_l` | **Not in 2026.12.4 yet.** Litres someone else gave the zone during the night ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)); not in `litres`, nor in the night's limit. |
+| `outside_l` | Litres someone else gave the zone during the night ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night)); not in `litres`, nor in the night's limit. |
 
 ## Water need
 
@@ -120,7 +120,7 @@ All amounts are in your Home Assistant currency, and are irrigation's **extra** 
 
 ### `sensor.sprink_o_matic_month_cost` (Month cost)
 
-What irrigation has added to this billing month so far, never under 0: it is 0 until something is irrigated. After that it is unknown while the bill needs a [lost price](../features/money-and-tank.md#f-061-tariff), and so are the 12-month cost and Budget left. When the house's own use already needs the lost price, nothing irrigated yet, Budget left is still the whole budget, but it buys no water (`litres` is 0) and the money counts as gone. What someone else watered isn't in it, nor in the 12-month cost or the budget left ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night); **not in 2026.12.4 yet**, which counts it).
+What irrigation has added to this billing month so far, never under 0: it is 0 until something is irrigated. After that it is unknown while the bill needs a [lost price](../features/money-and-tank.md#f-061-tariff), and so are the 12-month cost and Budget left. When the house's own use already needs the lost price, nothing irrigated yet, Budget left is still the whole budget, but it buys no water (`litres` is 0) and the money counts as gone. What someone else watered isn't in it, nor in the 12-month cost or the budget left ([F-213](../features/planned-night.md#f-213-outside-waterings-during-the-night); up to 2026.12.4 it counted).
 
 | Attribute | Meaning |
 |---|---|
@@ -130,7 +130,7 @@ What irrigation has added to this billing month so far, never under 0: it is 0 u
 | `limited_by` | `month`, `12_months` or `yolo`: which limit set `cap`. |
 | `irrigation_m3` | Our irrigation's water this month. |
 | `house_m3` | The house's water counted for this month (`expected_house_m3`, or the supply meter's when it is more), with what someone else watered. |
-| `outside_m3` | **Not in 2026.12.4 yet.** What someone else watered this month: in `house_m3`, never in the cost. |
+| `outside_m3` | What someone else watered this month: in `house_m3`, never in the cost. |
 | `estimated` | `true` because the house's water is assumed, or some litres are estimated. |
 
 ### `sensor.sprink_o_matic_year_cost` (12-month cost)
@@ -145,9 +145,9 @@ What is left of `cap` this month. Unknown under YOLO.
 |---|---|
 | `litres` | The water the money left still buys, all zones together. |
 | `spread`, `night_max_l` | `budget.spread`, and the absolute maximum per night in litres. |
-| `night_limit_l`, `night_limit_min`, `night_limit_off`, `night_even_l`, `night_even_min`, `night_nights`, `night_room_l`, `night_room_min`, `night_room_by` | Tonight's limit (from the plan, else the night under way): the limit and its minutes, why there is none (`pacing`, `no_brakes`, `yolo`, `force`; `unlimited`, **not in 2026.12.4 yet**: the money left pays any amount of water), the even night, the watering nights left, what the night may use and what set it. Also on the summary sensor. |
+| `night_limit_l`, `night_limit_min`, `night_limit_off`, `night_even_l`, `night_even_min`, `night_nights`, `night_room_l`, `night_room_min`, `night_room_by` | Tonight's limit (from the plan, else the night under way): the limit and its minutes, why there is none (`pacing`, `no_brakes`, `yolo`, `force`; `unlimited`: the money left pays any amount of water), the even night, the watering nights left, what the night may use and what set it. Also on the summary sensor. |
 | `yolo` | `true` under YOLO. |
-| `unlimited` | `true` when the money sets no limit: under YOLO, or when what is left pays any amount of water ([a price of 0](setup.md#tariff-how-your-water-is-billed)); `litres` is then empty. **Not in 2026.12.4 yet.** |
+| `unlimited` | `true` when the money sets no limit: under YOLO, or when what is left pays any amount of water ([a price of 0](setup.md#tariff-how-your-water-is-billed)); `litres` is then empty. |
 | `estimated` | As above. |
 
 ### `sensor.sprink_o_matic_extra_cost` (Extra cost this month)
@@ -156,7 +156,7 @@ What forced waterings cost this billing month past the month's money. It is not 
 
 ### `sensor.sprink_o_matic_budget_coverage` (Budget coverage)
 
-**Not in 2026.12.4 yet.** How much of the water the zones need this billing month the budget covers, in %, to the month's end. A choice you made, not a fault: see [Budget and need](budget-need.md). Unknown until it is first worked out, and when it can't be (`problem`).
+How much of the water the zones need this billing month the budget covers, in %, to the month's end. A choice you made, not a fault: see [Budget and need](budget-need.md). Unknown until it is first worked out, and when it can't be (`problem`).
 
 | Attribute | Meaning |
 |---|---|
@@ -169,7 +169,7 @@ What forced waterings cost this billing month past the month's money. It is not 
 
 ### `sensor.sprink_o_matic_budget_full` and `sensor.sprink_o_matic_budget_good` (Full budget, Good budget)
 
-**Not in 2026.12.4 yet.** The monthly budget that would meet all of the need in a normal year (full), or `good_pct` of its water (good), for the current season. Attributes: `summer`, `winter` and `year`, to compare with `budget_summer`, `budget_winter` and `budget_year`, your own; `upper_bound`; `as_of`; and `good_pct` on the good one. Unknown when the need costs a lost price of the tariff, or lies past one: no money gets there ([F-061](../features/money-and-tank.md#f-061-tariff)). Nothing changes your budget by itself.
+The monthly budget that would meet all of the need in a normal year (full), or `good_pct` of its water (good), for the current season. Attributes: `summer`, `winter` and `year`, to compare with `budget_summer`, `budget_winter` and `budget_year`, your own; `upper_bound`; `as_of`; and `good_pct` on the good one. Unknown when the need costs a lost price of the tariff, or lies past one: no money gets there ([F-061](../features/money-and-tank.md#f-061-tariff)). Nothing changes your budget by itself.
 
 ## Force irrigate
 
@@ -192,7 +192,7 @@ The reckoned water in the tank, in litres, less the house's assumed use since it
 | `assumed_refill` | `true` if the refill is assumed (`fill_lpm` set). Not while a level or fill flow sensor counts, nor while the count holds for a silent one: until it failed, with no fill rate, or with the tank last seen low. |
 | `source` | What sets the count now: `level` (the tank level sensor), `flow` (the tank fill flow sensor), `rate` (the fixed fill rate) or `none` (only the runs and the button; with a tank sensor set, it is silent or not trusted, and the count holds: until it failed, with no fill rate, or with the tank last seen low). |
 | `calculated` | `true` when a better way is set but stale or not trusted, so the next one carries on from the last good figure, or the count holds there (`source: none`) until the sensor failed. |
-| `sensor_ignored_since` | Since when the level sensor is ignored, because **Tank full** was pressed while it read far less; empty when it isn't. `calculated` is then `true`. Not in 2026.12.4 yet. |
+| `sensor_ignored_since` | Since when the level sensor is ignored, because **Tank full** was pressed while it read far less; empty when it isn't. `calculated` is then `true`. |
 | `fill_lpm`, `fill_from` | The fill rate in use, in L/min, and where it comes from: `flow` (the sensor, while it fills) or `rate` (the fixed one); both `null` otherwise. |
 
 During a dry run the night draws on its own copy of the tank, so this sensor doesn't drop with dry-run passes.
