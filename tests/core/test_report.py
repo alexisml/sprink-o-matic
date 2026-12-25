@@ -3,10 +3,10 @@ import json
 import pathlib
 
 import pytest
-from sprink_o_matic.core import messages, report
+from sprink_o_matic.core import codec, messages, report
 from sprink_o_matic.core.messages import EN, Join, Message, placeholders, render
 from sprink_o_matic.core.model import Mode
-from sprink_o_matic.core.night import Summary
+from sprink_o_matic.core.night import Pass, Summary, by_estimate
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "sprink_o_matic"
 ES = json.loads((PACKAGE / "messages" / "es.json").read_text())
@@ -38,7 +38,47 @@ def test_last_night_dry_run_stopped_and_estimated(settings):
     assert render(report.last_night(settings, s)) == \
         "Dry run. Lawn: didn't water; Verge: paused. Stopped: the controller is offline."
     s = _summary(estimated=True, waits_min={})
-    assert render(report.last_night(settings, s)).startswith("Lawn 1725 L (15 L short) (estimated); ")
+    assert render(report.last_night(settings, s)).startswith("Lawn about 1725 L (about 15 L short); ")
+
+
+def _two(**kw):
+    """The lawn's flow metered, the verge's estimated, and someone else's water by an estimated flow on the lawn."""
+    return _summary(**{
+        "verdicts": {"lawn": "water", "verge": "water"}, "reasons": {}, "waits_min": {}, "estimated": True,
+        "delivered_l": {"lawn": 1700.0, "verge": 600.0}, "short_l": {"lawn": 40.0, "verge": 30.0},
+        "outside_l": {"lawn": 90.0}, "by_flow": frozenset({"verge"}), "outside_by_flow": frozenset({"lawn"}),
+        "passes": (Pass("lawn", dt.datetime(2026, 12, 17, 1), 60, 1700.0),
+                   Pass("verge", dt.datetime(2026, 12, 17, 2), 30, 600.0))} | kw)
+
+
+def test_each_figure_has_its_own_mark(settings):
+    """D-74: a metered zone's litres aren't "about" because another's are; a total is when any part of it is."""
+    s = _two()
+    assert render(report.last_night(settings, s)) == (
+        "Lawn 1700 L (about 40 L short), and about 90 L by someone else; Verge about 600 L (about 30 L short). In all "
+        "about 2390 L: about 2300 L ours and about 90 L by someone else, which doesn't count towards the limit or the "
+        "budget.")
+    metered = _two(outside_by_flow=frozenset())
+    assert render(report.last_night(settings, metered)) == (
+        "Lawn 1700 L (40 L short), and 90 L by someone else; Verge about 600 L (about 30 L short). In all about 2390 "
+        "L: about 2300 L ours and 90 L by someone else, which doesn't count towards the limit or the budget.")
+    theirs = _two(by_flow=frozenset())
+    assert render(report.in_all(theirs)) == (
+        "In all about 2390 L: 2300 L ours and about 90 L by someone else, which doesn't count towards the limit or the "
+        "budget.")
+    assert render(report.last_night(settings, _two(estimated=False, by_flow=frozenset(), outside_by_flow=frozenset()))
+                  ).count("about") == 0
+
+
+def test_a_night_kept_without_whose_figures_are_estimates_marks_them_all():
+    """One from 2026.12.6 has one flag for the night: "about" too often is true, none would not be."""
+    kept = codec.dump(_two())
+    for k in ("by_flow", "outside_by_flow"):
+        del kept[k]
+    s = codec.load(Summary, kept, strict=False)
+    assert all(by_estimate(s, z, ours=o, theirs=t) for z in (None, "lawn", "verge")
+               for o, t in ((True, False), (False, True), (True, True)))
+    assert codec.load(Summary, codec.dump(_two())) == _two()
 
 
 def test_last_night_names_the_tanks_fallback_first(settings):

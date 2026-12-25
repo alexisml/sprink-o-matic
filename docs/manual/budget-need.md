@@ -14,7 +14,7 @@ The second line names what cuts the coverage most, by the water you would get ba
 | `limited_by` | What it means | What to do |
 |---|---|---|
 | `budget` | This month's money runs out first. | Your choice: `summer` or `winter`, in Configure → Budget. |
-| `year` | The yearly ceiling is nearly used up, so this month gets less than its own budget. | Your choice: `year`, in Configure → Budget. |
+| `year` | The limit for 12 months is nearly used up, so this month gets less than its own budget. | Your choice: `year`, in Configure → Budget. |
 | `lost_price` | A price of the tariff is lost, and no budget pays for water that needs it. The full and good budgets that need it are unknown too. | Type the price again in Configure → Tariff, where it shows as `?`. |
 | `care` | There is money left, and the budget care keeps it back to make it last. | Your choice: the Budget care select. |
 | `lost_nights` | Watering began late in the month, or some nights were off, in Dry run or stopped. | Nothing; look at the stopped nights, if any. |
@@ -34,7 +34,7 @@ Three [sensors](entities.md#money) carry the figures:
 
 The water the integration's own rules would give if money were no limit: your due marks, doses, rest nights, window and tank stay as they are. So a different due mark changes the need. The budget and the budget care don't.
 
-A tank counts only with a fixed fill rate (`tank.fill_lpm`). With a level or fill flow sensor alone, its refills can't be worked out ahead, so the month is shown as if water never ran short, and the tank is never named as the reason; the second line says so, and the sensor's `tank_left_out` is `true`. Set the rate too, as an estimate, to have the tank counted. If its float waits for the level to drop, set the float band (`tank.float_band_l`) too: empty, the tank refills as soon as water is drawn.
+A tank counts only with a fixed fill rate (`tank.fill_lpm`). With a level or fill flow sensor alone, its refills can't be worked out ahead, so the month is shown as if water never ran short, and the tank is never named as the reason; the second line says so, and the sensor's `tank_left_out` is `true`. Set the rate too, as an estimate, to have the tank counted. If its float waits for the level to drop, set the *Litres used before the float opens* (`tank.float_band_l`) too: empty, the tank refills as soon as water is drawn.
 
 - **This month** is replayed on the weather your station recorded, and to the month's end on your normals and the forecast. "Covered" is the water the integration really delivered, plus what the money left will water. **What someone else waters** (you by hand, another automation, the controller's own program) lowers the need instead: a zone it leaves fine needs nothing, and nothing is short there. It costs irrigation nothing, so the budget is never named for it.
 - **A normal year** comes from your monthly normals. Without `rain_normal` it counts no rain at all, so the need and both budgets come out too high (`upper_bound`): fill it in before you trust them.

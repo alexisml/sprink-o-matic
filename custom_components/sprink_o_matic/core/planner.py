@@ -16,7 +16,7 @@ from . import allot, blocks, budget, dryness, tariff
 from . import limit as limit_mod
 from .budget import Money, Pace
 from .force import Force, Kind
-from .messages import Message, mm, suffix_estimated
+from .messages import Message, about, mm
 from .model import Care, Settings, Spread, Zone, shortest_pass
 from .trace import Checks, Step, num, step
 from .water import Flow, usable
@@ -88,6 +88,7 @@ class Tonight:
     done_mm: dict[str, float] = field(default_factory=dict)   # forced: what each zone already had that night
     ahead: limit_mod.Ahead = field(default_factory=limit_mod.Ahead)   # the evaporation and rain ahead (F-200)
     outside_l: dict[str, float] = field(default_factory=dict)   # since last night, someone else's (F-213)
+    outside_estimated: frozenset[str] = frozenset()     # the zones some of it is estimated for
     own_watering: frozenset[str] = frozenset()     # ... and the zones that got a minimum dose from ours alone
 
 
@@ -133,7 +134,8 @@ class Verdict:
     litres: float = 0.0                    # owed if WATER; what it would have been otherwise
     left_l: float | None = None            # the zone's money in litres
     pace: Pace | None = None
-    estimated: bool = False                # the flow behind these litres is an estimate
+    estimated: bool = False                # no meter's flow is behind these litres: an estimate, or none known
+    left_estimated: bool = False           # what was spent of the money is worked out, so what is left too
     due_mm: float | None = None
     sized_by: str = ""                     # a watering: 'deficit', 'dose_max' or 'money'
     trace: tuple[Step, ...] = ()           # the checks that reached this verdict, in order
@@ -142,6 +144,7 @@ class Verdict:
     part: allot.Given | None = None        # its part of the night's split (F-201)
     night: NightSplit | None = None        # the night's limit and split, shared by every verdict
     outside_l: float = 0.0                 # someone else's water since last night that made it this (F-213)
+    outside_estimated: bool = False        # ... some of it by an estimated flow
 
     @property
     def cut(self) -> bool:
@@ -168,21 +171,24 @@ class Verdict:
         p: dict = {}
         if self.why is Why.WATER:
             p = {"litres": f"{self.litres:.0f}", "mm": mm(self.dose_mm),
-                 "estimated": suffix_estimated(self.estimated)}
+                 "estimated": about(self.estimated)}
         elif self.why is Why.NOT_DUE:
             p = {"deficit": mm(self.deficit), "due": mm(self.due_mm)}
         elif self.why is Why.NO_BUDGET:
-            p = {"left": f"{self.left_l:.0f}", "litres": f"{self.litres:.0f}"}
+            p = {"left": f"{self.left_l:.0f}", "left_estimated": about(self.left_estimated, self.left_l),
+                 "litres": f"{self.litres:.0f}", "estimated": about(self.estimated, self.litres)}
         elif self.why is Why.SPACED_OUT:
             p = {"deficit": mm(self.deficit), "threshold": mm(self.threshold)}
         elif self.why is Why.NO_FLOW:
-            p = {"litres": f"{self.litres:.0f}"}
+            p = {"litres": f"{self.litres:.0f}", "estimated": about(self.estimated, self.litres)}
         elif self.why is Why.UNDER_MINIMUM:
             p = {"deficit": mm(self.deficit), "minimum": mm(self.threshold)}
         elif self.why is Why.TOO_SMALL:
-            p = {"litres": f"{self.part.offered_l if self.part else 0.0:.0f}"}
+            offered = self.part.offered_l if self.part else 0.0
+            p = {"litres": f"{offered:.0f}", "estimated": about(self.estimated, offered)}
         why = Message(f"why.{self.why}", p)
-        return Message("why.outside", {"why": why, "litres": f"{self.outside_l:.0f}"}) if self.outside_l else why
+        return Message("why.outside", {"why": why, "litres": f"{self.outside_l:.0f}",
+                                       "estimated": about(self.outside_estimated)}) if self.outside_l else why
 
 
 def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
@@ -218,8 +224,8 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
         # every due zone dropped out: nobody joins, and the due zones are split again on their own (F-203)
         split = _split(settings, t, {k: _unjoined(v) if v.joined else v for k, v in verdicts.items()})
     # what set a dose, from before the split: it renames that when the night is short
-    verdicts = {k: _with_theirs(settings.zone(k), v, t.outside_l.get(k, 0.0), k in t.own_watering,
-                                verdicts[k].sized_by) for k, v in split.items()}
+    verdicts = {k: _with_theirs(settings.zone(k), v, t.outside_l.get(k, 0.0), k in t.outside_estimated,
+                                k in t.own_watering, verdicts[k].sized_by) for k, v in split.items()}
     for z in settings.zones:
         mem, v = memory.get(z.key, ZoneMemory()), verdicts[z.key]
         holds = mem.forecast_holds + 1 if v.why is Why.RAIN_FORECAST else 0
@@ -228,7 +234,7 @@ def decide(settings: Settings, t: Tonight, memory: dict[str, ZoneMemory]
     return verdicts, new_memory
 
 
-def _with_theirs(z: Zone, v: Verdict, litres: float, own_watering: bool, sized_by: str) -> Verdict:
+def _with_theirs(z: Zone, v: Verdict, litres: float, estimated: bool, own_watering: bool, sized_by: str) -> Verdict:
     """The verdict names what someone else gave the zone since last night (F-213) where that made it: the zone is no
     longer due, rests though ours alone (`own_watering`) was no watering, or gets only the rest: a dose set by its
     dryness (`sized_by`), not by its maximum, the money or a short night."""
@@ -237,7 +243,7 @@ def _with_theirs(z: Zone, v: Verdict, litres: float, own_watering: bool, sized_b
               Why.NOT_DUE: z.area_m2 > 0 and v.deficit is not None and v.deficit + litres / z.area_m2 >= z.due_mm}
     if not litres or not counts.get(v.why, False):
         return v
-    return dataclasses.replace(v, outside_l=litres, trace=v.trace + (step(
+    return dataclasses.replace(v, outside_l=litres, outside_estimated=estimated, trace=v.trace + (step(
         "outside", "info", "someone else's water is watering done: it lowered the dryness, for none of the "
         "budget (F-213, D-66)", text=f"someone else gave it {num(litres, ' L')} since last night", litres_l=litres),))
 
@@ -474,12 +480,12 @@ def _normal(c: Checks, settings: Settings, z: Zone, d: float, t: Tonight, mem: Z
     flow = usable(t.flows.get(z.key))
     c.gate("flow", flow is None, Why.NO_FLOW, "a flow is known (learned from the meter, else the estimate)",
            "no flow known" if flow is None else
-           f"{num(flow.lpm, ' L/min')} ({'estimate' if flow.estimated else 'measured'})",
+           f"about {num(flow.lpm, ' L/min')}" if flow.estimated else f"{num(flow.lpm, ' L/min')} (measured)",
            flow_lpm=flow and flow.lpm, source=flow and ("estimate" if flow.estimated else "meter"))
     _if_watered(c, settings, t, trimmed, flow)
     why = c.decided or Why.WATER
     base = dict(deficit=d, threshold=p.threshold, left_l=left, pace=p, due_mm=z.due_mm, trace=c.steps(),
-                joined=joins)
+                joined=joins, estimated=flow is None or flow.estimated, left_estimated=t.money.estimated)
     if why in (Why.PAUSED, Why.SKIPPED, Why.RAIN_UNKNOWN):
         return Verdict(z.key, why, d, trace=base["trace"])
     if why in (Why.NOT_DUE, Why.WATERED_LAST_NIGHT, Why.RESTING, Why.SOIL_WET, Why.RAIN_FORECAST):
@@ -488,8 +494,7 @@ def _normal(c: Checks, settings: Settings, z: Zone, d: float, t: Tonight, mem: Z
         return Verdict(z.key, why, dose_mm=dose, litres=litres, **base)
     if why is Why.NO_FLOW:
         return Verdict(z.key, why, dose_mm=dose, litres=trimmed, **base)
-    return Verdict(z.key, why, dose_mm=dose, litres=round(trimmed), estimated=flow.estimated,
-                   sized_by=sized_by, **base)
+    return Verdict(z.key, why, dose_mm=dose, litres=round(trimmed), sized_by=sized_by, **base)
 
 
 def _forced(settings: Settings, z: Zone, d: float | None, t: Tonight, left: float, yolo: bool) -> Verdict:
@@ -538,16 +543,17 @@ def _forced(settings: Settings, z: Zone, d: float | None, t: Tonight, left: floa
     flow = usable(t.flows.get(z.key))
     c.gate("flow", flow is None, Why.NO_FLOW, "a flow is known (learned from the meter, else the estimate)",
            "no flow known" if flow is None else
-           f"{num(flow.lpm, ' L/min')} ({'estimate' if flow.estimated else 'measured'})",
+           f"about {num(flow.lpm, ' L/min')}" if flow.estimated else f"{num(flow.lpm, ' L/min')} (measured)",
            flow_lpm=flow and flow.lpm, source=flow and ("estimate" if flow.estimated else "meter"))
     _if_watered(c, settings, t, litres, flow)
     why = c.decided or Why.WATER
-    base = dict(deficit=d, threshold=z.dose_min_mm, left_l=left, due_mm=z.due_mm, trace=c.steps())
+    base = dict(deficit=d, threshold=z.dose_min_mm, left_l=left, due_mm=z.due_mm, trace=c.steps(),
+                estimated=flow is None or flow.estimated, left_estimated=t.money.estimated)
     if why in (Why.PAUSED, Why.SKIPPED, Why.RAIN_UNKNOWN, Why.NO_DEFICIT):
         return Verdict(z.key, why, d, trace=base["trace"])
     if why is not Why.WATER:
         return Verdict(z.key, why, dose_mm=dose, litres=litres, **base)
-    return Verdict(z.key, why, dose_mm=dose, litres=round(litres), estimated=flow.estimated,
+    return Verdict(z.key, why, dose_mm=dose, litres=round(litres),
                    sized_by="dose_max" if dose < want else "deficit",
                    extra_l=round(litres) - min(round(litres), budget_l), **base)
 
@@ -565,7 +571,7 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
         return tariff.added(m.house_m3, m.irrigation_m3, litres, settings.tariff)
 
     if flow is None:
-        c.info("if_watered", f"{num(litres, ' L')}, ~${num(cost(litres))}; passes unknown without a flow",
+        c.info("if_watered", f"{num(litres, ' L')}, about ${num(cost(litres))}; passes unknown without a flow",
                litres_l=litres, cost=cost(litres))
         return
     w = settings.waits
@@ -574,11 +580,11 @@ def _if_watered(c: Checks, settings: Settings, t: Tonight, litres: float, flow: 
     span = sum(passes) + sum(w.pause_after(p)[0] for p in passes[:-1])
     dropped = litres - got
     c.info("if_watered", f"{num(got, ' L')} in {len(passes)} passes ({' + '.join(f'{p:g}' for p in passes)} min), "
-           f"about {num(span, ' min')} of night with the pauses, ~${num(cost(got))}"
+           f"about {num(span, ' min')} of night with the pauses, about ${num(cost(got))}"
            + (f"; the last {num(dropped, ' L')} is under a {num(w.run_min)}-min pass and is dropped" if dropped > 0.5
               else "") + " (calm and the tank allowing: the night decides those per pass)",
-           "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a "
-           "remainder under a minimum pass dropped); the long wait after each",
+           "passes as the night sizes them, this zone alone (blocks.lay: up to the longest pass, a "
+           "remainder under the shortest pass dropped); the long wait after each",
            litres_l=got, dropped_l=dropped, passes=len(passes), pass_min=passes, night_min=span, cost=cost(got))
 
 
@@ -628,7 +634,7 @@ def _litres(lim: limit_mod.Limit, litres: float | None) -> str:
     if litres is None or math.isinf(litres):
         return "none"
     mins = lim.minutes(litres)
-    return num(litres, " L") + (f" (~{num(mins, ' min')})" if mins is not None else "")
+    return num(litres, " L") + (f" (about {num(mins, ' min')})" if mins is not None else "")
 
 
 def _limit_step(night: NightSplit) -> Step:

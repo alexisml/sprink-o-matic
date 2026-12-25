@@ -73,7 +73,7 @@ While its figures can't be worked out either, the panel's Home shows only the al
 
 ### Alert: "The controller stops a run after … min"
 
-Your controller's own run limit isn't at least a minute above the run maximum, `waits.block_max_min`, so the controller may close a valve before a pass ends. Raise the controller's limit, or lower `waits.block_max_min` in the settings. See [Your controller's limits](controller.md).
+Your controller's own run limit isn't at least a minute above the longest pass, `waits.block_max_min`, so the controller may close a valve before a pass ends. Raise the controller's limit, or lower `waits.block_max_min` in the settings. See [Your controller's limits](controller.md).
 
 A night kept from an earlier version may still show a wait "controller limit unknown"; that wait no longer exists.
 
@@ -112,9 +112,11 @@ Not even a minimum pass fit in what was left of the window, usually after long w
 
 Home Assistant limits a state to 255 characters. The whole plan is in the sensor's attributes; see [Dashboards](dashboards.md#tonight-and-last-night).
 
-### Everything says "(estimated)"
+<a id="everything-says-estimated"></a>
 
-Every flow is an estimate (`estimate_lpm`), so every litre, millimetre and cost derived from it is flagged. A [water meter](setup.md#water-meters) makes them measured. They stay flagged while the meter says less than the estimate allows.
+### Everything says "about"
+
+Every flow is an estimate (`estimate_lpm`), so every litre and cost derived from it says "about". A [water meter](setup.md#water-meters) makes them measured. They keep the mark while the meter says less than the estimate allows.
 
 ### The logbook is in Spanish and the log in English
 

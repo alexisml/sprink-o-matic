@@ -313,7 +313,7 @@ class Waits:
         """The long wait after a block of `minutes` of watering (Q-60), and what set it."""
         prop = self.soak_factor * minutes
         if prop > self.soak_min:
-            return prop, f"{self.soak_factor:g} x the {minutes:g}-min block"
+            return prop, f"{self.soak_factor:g} x the {minutes:g}-min pass"
         return self.soak_min, f"the {self.soak_min:g}-min minimum"
 
 

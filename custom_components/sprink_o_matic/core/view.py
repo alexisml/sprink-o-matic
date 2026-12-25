@@ -23,7 +23,7 @@ from . import warn as warn_mod
 from .dryness import Dryness
 from .messages import Join, Message, Name
 from .model import Care, Mode, Settings
-from .night import NightWindow, Pass, mode_ends, under_way
+from .night import NightWindow, Pass, by_estimate, mode_ends, under_way
 from .trace import NightTrace, Step
 
 PANEL_VERSION = 13          # the shape below; the page checks it
@@ -196,7 +196,7 @@ def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
     out = {"night": night.isoformat() if night else None, "plan": plan is not None,
            "litres": round(sum(shown.delivered_l.values())) if shown else None,         # planned, or given so far
            "minutes": round(sum(p.minutes for p in shown.passes)) if shown else None,
-           "estimated": bool(shown and shown.estimated),
+           "estimated": bool(shown and by_estimate(shown)),
            "passes": _passes(state, shown),
            "dry_run": state.mode is Mode.DRY_RUN if plan else n.dry_run,        # a plan is simulated in every mode
            "window": _window(read, now),
@@ -328,6 +328,7 @@ def _zone_tonight(state: S.State, zone: str) -> dict | None:
     passes = [p for p in s.passes if p.zone == zone]
     return {"why": s.verdicts[zone], "says": s.reasons.get(zone),
             "litres": round(s.delivered_l.get(zone, 0.0)),               # planned, or delivered so far
+            "estimated": by_estimate(s, zone),
             "owed_l": round(n.owed_l[zone]) if not plan and zone in n.owed_l else None,
             "outside": report.outside(s, zone), **_times(passes)}
 
@@ -409,8 +410,8 @@ def figures(settings: Settings, plan: S.Plan) -> dict:
     return {k: rows[k] for k in ("start", "as_of", "minutes", "litres")} | {
         "cost": messages.money(plan.cost),
         "budget_cost": messages.money(plan.budget_cost), "extra_cost": messages.money(plan.extra_cost),
-        "extra": round(plan.extra_cost or 0) > 0,
-        "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key),
+        "extra": round(plan.extra_cost or 0) > 0, "estimated": by_estimate(s),
+        "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key), "estimated": by_estimate(s, z.key),
                    **{k: rows["zones"][z.key][k] for k in ("mm", "litres", "minutes")}} for z in settings.zones]}
 
 
@@ -435,7 +436,7 @@ def _last_night(settings: Settings, state: S.State) -> dict | None:
         return None
     s = state.nights[-1]
     rows = report.zone_rows(settings, s)
-    return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": s.estimated, "forced": bool(s.force),
+    return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": by_estimate(s), "forced": bool(s.force),
             "stopped": s.stopped and Message(f"stop.{s.stopped}"),
             "waits": [{"says": Message(f"wait.{k}"), "minutes": v} for k, v in sorted(s.waits_min.items())],
             "outside": report.in_all(s),
@@ -454,7 +455,7 @@ def _water(settings: Settings, state: S.State, now: dt.datetime, read: Read, las
              for k in dict.fromkeys((*(z.key for z in settings.zones), *use.ours_l))]
     return {"month": Message(f"month.{start.month}"), "month_start": start.isoformat(),
             "litres": sum(z["litres"] for z in zones), "estimated": bool(use.by_flow), "zones": zones,
-            "outside_l": round(use.outside_l),
+            "outside_l": round(use.outside_l), "outside_estimated": use.outside_by_flow,
             "on_paper": any(not r.real and start <= r.when.date() < end for r in state.runs),
             "last_night": last_night and {"litres": sum(z["litres"] for z in last_night["zones"]),
                                           **{k: last_night[k] for k in ("night", "dry_run", "estimated")}},
@@ -513,6 +514,7 @@ def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> d
     level = tank.level_l(t, now, ts) if tank.known(t) else None               # never known: it isn't 0
     return {"level_l": None if level is None else round(level), "available_l": round(tank.available_l(t, now, ts)),
             "capacity_l": round(ts.capacity_l), "reserve_l": round(ts.reserve_l), "filling": t.filling,
+            "estimated": t.calculated or t.source is not tank.Source.LEVEL,       # counted, not read
             "fraction": _fraction(level, ts.capacity_l),
             "full_at": t.full_at.astimezone(now.tzinfo).isoformat(timespec="minutes") if t.full_at else None,
             "full": _on_entity(read, "tank_full", "tank_full", Name("entity.button.tank_full.name"), "button",

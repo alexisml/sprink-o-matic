@@ -9,6 +9,10 @@ export function say(words: Words, key: string, vars: Record<string, string | num
   return text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all));
 }
 
+/** The one mark of an estimate, "about", before its figure. A zero and an unknown have none: neither is an estimate. */
+export const about = (t: (key: string, vars?: Record<string, string | number>) => string, figure: string, estimated = true): string =>
+  estimated && /[1-9]/.test(figure) ? t("about", {figure}) : figure;
+
 export function time(iso: string | null | undefined): string {
   return iso && iso.length >= 16 ? iso.slice(11, 16) : "";
 }

@@ -18,7 +18,7 @@ from . import budget
 from .budget import ClosedMonth, Run
 from .events import STOP_ALERTS, Event, normal_end
 from .gone import Gone
-from .messages import EN, Join, Message, cents, money
+from .messages import EN, Join, Message, about, cents, money
 from .model import Care, Settings
 
 AT = dt.time(9, 0)          # sent at this local time: the month's last night is over, and nobody is asleep
@@ -131,6 +131,7 @@ class ZoneUse:
     zone: str
     nights: int
     litres: float
+    estimated: bool = False     # some of them, by an estimated flow
 
 
 @dataclass(frozen=True)
@@ -145,7 +146,9 @@ class Recap:
     cap: float | None           # None: no limit (YOLO)
     extra: float | None         # forced past the month's money (F-233); None: a price it needs is lost
     replayed: bool = True       # False: a dry run's month that couldn't be, so it has no figures
+    estimated: bool = False     # the money, as `Money.estimated`
     outside_l: float = 0.0      # what someone else watered (F-213, D-66): in no other figure
+    outside_estimated: bool = False
     tank_left_out: bool = False     # its coverage is worked out, and by a replay without the tank (F-228)
 
     @property
@@ -173,7 +176,8 @@ def build(settings: Settings, which: str, t: Tallies, today: dt.date, *, runs: t
     on_paper = tally.paper is not None if tally.pct is not None else bool(ours) and not real
     mine = [r for r in tally.paper or () if which == END or r.when < dt.datetime.combine(today, AT, r.when.tzinfo)] \
         if on_paper else real
-    zones = tuple(ZoneUse(z.key, len({r.watering_night for r in got}), sum(r.litres for r in got))
+    zones = tuple(ZoneUse(z.key, len({r.watering_night for r in got}), sum(r.litres for r in got),
+                          any(r.estimated for r in got))
                   for z in settings.zones if (got := [r for r in mine if r.zone == z.key]))
     use = budget.month_use(list(runs), start, end, metered_m3)
     if on_paper:                                        # the paper water on top of the house's month, not in its meter
@@ -184,7 +188,7 @@ def build(settings: Settings, which: str, t: Tallies, today: dt.date, *, runs: t
     replayed = not on_paper or tally.paper is not None
     return Recap(which, first, last, tally, zones, on_paper, m.spent if replayed else None,
                  None if m.yolo else m.cap, budget.extra([*mine, *theirs], start, end, settings)[0], replayed,
-                 sum(r.litres for r in theirs),
+                 m.estimated, sum(r.litres for r in theirs), any(r.estimated for r in theirs),
                  tally.pct is not None and (on_paper or which == MID)
                  and settings.has_tank and not settings.tank_refills)
 
@@ -213,12 +217,15 @@ def _used(r: Recap, names: dict[str, str], paper: str) -> list[Message]:
     """The waterings and the money."""
     zones = Join(tuple(
         Message("recap.zone_once" if z.nights == 1 else "recap.zone",
-                {"zone": names.get(z.zone, z.zone), "nights": z.nights, "litres": f"{z.litres:.0f}"}) for z in r.zones))
+                {"zone": names.get(z.zone, z.zone), "nights": z.nights, "litres": f"{z.litres:.0f}",
+                 "estimated": about(z.estimated)}) for z in r.zones))
+    estimated = about(r.estimated, r.spent)
     return [Message(f"recap.watered{paper}", {"zones": zones}) if r.zones
             else Message("recap.none_ours" if r.outside_l else "recap.none"),
             Message("recap.cost_unknown") if r.spent is None
-            else Message(f"recap.cost{paper}", {"spent": money(r.spent), "cap": money(r.cap)}) if r.cap is not None
-            else Message(f"recap.cost_yolo{paper}", {"spent": money(r.spent)})]
+            else Message(f"recap.cost{paper}", {"spent": money(r.spent), "cap": money(r.cap), "estimated": estimated})
+            if r.cap is not None
+            else Message(f"recap.cost_yolo{paper}", {"spent": money(r.spent), "estimated": estimated})]
 
 
 def message(r: Recap, names: dict[str, str]) -> Join:
@@ -231,9 +238,10 @@ def message(r: Recap, names: dict[str, str]) -> Join:
     else:
         out += _used(r, names, paper)
     if r.outside_l:
-        out.append(Message("recap.outside", {"litres": f"{r.outside_l:.0f}"}))
+        out.append(Message("recap.outside", {"litres": f"{r.outside_l:.0f}",
+                                             "estimated": about(r.outside_estimated)}))
     if r.extra or r.extra is None and r.spent is not None:      # with neither known, the cost has said why
-        out.append(Message("recap.extra", {"extra": money(r.extra)}))
+        out.append(Message("recap.extra", {"extra": money(r.extra), "estimated": about(r.estimated, r.extra)}))
     if t.pct is not None:
         out.append(Message(f"recap.covered_{r.which}", {"pct": min(t.pct, 100)}))
     if r.tank_left_out:

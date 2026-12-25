@@ -16,13 +16,13 @@ To be notified, use the events: each night's steps fire on the bus, with a bluep
 ## The plan: the Tonight sensor before a night
 
 ```text
-Plan for tonight (as of 21:12): Lawn 70 min in 5 passes, 00:05-02:12, 1750 L (estimated) · Verge: not needed (6.2 of 7 mm), ~$ 103
+Plan for tonight (as of 21:12): Lawn 70 min in 5 passes, 00:05-02:12, about 1750 L · Verge: not needed (6.2 of 7 mm), about $ 103
 ```
 
 - **as of**: when the plan was made. It is redone every hour, at minute 12, and after every change you make.
 - For each zone that would water: total minutes, number of passes, first start and last end, and litres.
 - For each zone that wouldn't: its reason (see [Why a zone does or doesn't water](#why-a-zone-does-or-doesnt-water)).
-- **~$**: what the watering would add to this month's bill. Left out under half a unit.
+- **about $**: what the watering would add to this month's bill. Left out under half a unit.
 - In Off it begins "Off. If it were on: …".
 
 The plan assumes a calm night and the tank as it is now ([F-090](../features/modes-and-reporting.md#f-090-plan-before-the-night)). The numbers per zone are in the sensor's `zones` attribute, and the reasoning in its `trace` ([F-092](../features/modes-and-reporting.md#f-092-debug-trace)).
@@ -32,7 +32,7 @@ The plan assumes a calm night and the tank as it is now ([F-090](../features/mod
 From the window's start until the next hourly refresh after the night, the sensor shows each zone's verdict:
 
 ```text
-Lawn: water 2400 L (8 mm) (estimated) · Verge: not needed (6.2 of 7 mm)
+Lawn: water about 2400 L (8 mm) · Verge: not needed (6.2 of 7 mm)
 ```
 
 The same lines go to the logbook at the window's start, one per zone.
@@ -40,7 +40,7 @@ The same lines go to the logbook at the window's start, one per zone.
 ## Last night: the Last night sensor
 
 ```text
-Dry run. Lawn 2400 L (estimated); Verge: not needed (6.2 of 7 mm). Waits: soaking in after a block 180 min, wind 12 min.
+Dry run. Lawn about 2400 L; Verge: not needed (6.2 of 7 mm). Waits: resting between passes 180 min, wind 12 min.
 ```
 
 - **Dry run.** at the start if it ran on paper.
@@ -63,7 +63,7 @@ The same sentence goes to the logbook when the night ends ([F-091](../features/m
 | closes zone *N*: paused while in use (or: past its time) | A valve is switched off, in Live: a pause entity turned on, or the valve didn't report closed by its pass's end. |
 | zone *N* closed before its end: open *R* of *M* min (booked as run) | The valve closed early, not by Sprink-O-Matic. |
 | *Zone*: no flow known, not watered | The zone was due but has no flow: it is dropped for tonight. |
-| *Zone*: *L* L left, less than a minimum run | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). |
+| *Zone*: *L* L left, less than the shortest pass | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). |
 | night stopped: *reason* | The night stopped early (below). |
 | Soil probe *entity* in *Zone*: soaked (or dry) point learned, *N* %. | A probe learned a reference point (any hour, not only at night). |
 | *the last-night sentence* | The night ended. |
@@ -85,8 +85,8 @@ These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), 
 | resting after a watering | It was watered on an earlier night, within its rest nights (`rest_nights`). | Nothing. |
 | the soil is still wet | Its soil sensor reads at or above `wet_mark` ([F-006](../features/watering.md#f-006-soil-still-wet)). | Nothing; check `wet_mark` if it happens too often. |
 | rain expected | Enough rain is forecast in the next 48 hours ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | Nothing. It waits at most `forecast_max_holds` nights in a row. |
-| the budget doesn't reach (*left* of *needed* L) | The month's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the ceilings, use [Force irrigate](force.md), or choose YOLO for a while. |
-| its part of a short night was too small to count (*L* L) | The night was short and this zone's part was under its minimum dose, so it dropped out and the others got its part ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling)). | Nothing; a higher `weight` gives the zone more of a short night. |
+| the budget doesn't reach (*left* of *needed* L) | The month's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the budget, use [Force irrigate](force.md), or choose YOLO for a while. |
+| its part of a short night was too small to count (*L* L) | The night was short and this zone's part was under its minimum dose, so it dropped out and the others got its part ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling)). | Nothing; a higher *Zone importance* (`weight`) gives the zone more of a short night. |
 | spaced out (*D* of *mark* mm) | Only with `budget.spread: pacing`: money is tight, so the due mark was raised for now ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | Nothing, or a different Budget care. |
 | no flow known: give the zone an estimated flow (would need *L* L) | The zone has no flow figure ([F-021](../features/watering.md#f-021-flow-sources)). | Set the zone's `estimate_lpm`. A [meter](setup.md#water-meters) doesn't replace it. |
 | water *L* L (*mm* mm) | It waters tonight. | Nothing. |
@@ -94,7 +94,7 @@ These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), 
 | nothing short | Force only: the zone isn't short of water. | Nothing. |
 | already had its maximum dose that night | Force only: the zone can't get more than `dose_max_mm` in one night. | Nothing. |
 
-**(estimated)** after a number means it rests on an estimated flow ([F-022](../features/watering.md#f-022-estimated-flag)). A [water meter](setup.md#water-meters) replaces the estimate once it has measured the zone's flow. In the last-night sentence and the plan the mark is for the whole night: every zone shows it while any zone watered by an estimate.
+**about** before a number means it is worked out from an estimated flow, not measured ([F-022](../features/watering.md#f-022-estimated-flag)). A [water meter](setup.md#water-meters) replaces the estimate once it has measured the zone's flow. Each figure has its own mark: a zone with a meter shows none beside one without. A total has it when any part of it is an estimate. A night kept by 2026.12.6 or before has the mark on all its figures or on none.
 
 ## Why a night waited
 
@@ -102,14 +102,14 @@ Shown in the Phase sensor's `reason` while it lasts, and as totals in the last-n
 
 | Wait | Message | Meaning | Feature |
 |---|---|---|---|
-| `soak` | soaking in after a block | The pause after every block. | [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass) |
+| `soak` | resting between passes | The rest after every pass, so the water soaks in. | [F-033](../features/passes-and-safety.md#f-033-soak-after-every-pass) |
 | `busy` | another watering running | A zone valve is on that this night didn't open. | [F-039](../features/passes-and-safety.md#f-039-someone-else-is-watering) |
 | `pause` | paused while in use | A "pause while on" entity is on, or was in the last `pause_hold_min`. | [F-037](../features/passes-and-safety.md#f-037-pause-while-in-use) |
 | `hold` | waiting while in use | A "wait while on" entity is on. | [F-038](../features/passes-and-safety.md#f-038-wait-while-in-use) |
 | `rain` | raining | The "raining now" sensor is on; with a rain gauge set, only while rain is measured at `rain_min_mmh` or more; with no "raining now" sensor set, rain measured at `rain_min_mmh` or more is enough by itself. | [F-036](../features/passes-and-safety.md#f-036-raining-now) |
 | `wind` | wind | Wind or gust over the limit of every zone that could go next, or unknown. | [F-035](../features/passes-and-safety.md#f-035-wind) |
 | `no_limit` | controller limit unknown | This wait is gone; it shows only in a night kept from 2026.12.0. | [F-040](../features/passes-and-safety.md#f-040-controller-limit-unknown) |
-| `tank` | not enough water in the tank | With a tank: what it holds above its reserve isn't enough for the next block. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
+| `tank` | not enough water in the tank | With a tank: what it holds above its reserve isn't enough for the next pass. | [F-034](../features/passes-and-safety.md#f-034-tank-reserve) |
 | `unreachable` | controller unreachable | The controller can't be reached, or one of its fault sensors can't be read. Up to 15 minutes, once a night. | [F-050](../features/passes-and-safety.md#f-050-controller-trouble-stops-the-night) |
 
 ## When someone else waters during the night
@@ -118,9 +118,9 @@ In the logbook ([F-213](../features/planned-night.md#f-213-outside-waterings-dur
 
 | Message | Meaning |
 |---|---|
-| *Zone*: someone else watered 300 L (estimated), which doesn't count towards tonight's limit or the budget; 500 L still owed there tonight | Their water came off what the night still owed the zone, and the other zones keep all of theirs. "(estimated)" when no meter measured it. |
+| *Zone*: someone else watered about 300 L, which doesn't count towards tonight's limit or the budget; about 500 L still owed there tonight | Their water came off what the night still owed the zone, and the other zones keep all of theirs. "about" when no meter measured it. |
 | *Zone*: its valve reported on 25 min after Sprink-O-Matic switched it on, once its watering had been given up. The run counts as ours, in the budget; the valve isn't switched off. | A late report of our own switch-on ([The controller](controller.md#in-live)). |
-| *Zone*: a late run of ours gave it 300 L (estimated), which counts towards tonight's limit and the budget; 500 L still owed there tonight | A run an earlier night had given up on ended while this one was under way. |
+| *Zone*: a late run of ours gave it about 300 L, which counts towards tonight's limit and the budget; about 500 L still owed there tonight | A run an earlier night had given up on ended while this one was under way. |
 | …; nothing more is owed there tonight | The zone has all it needed, or was owed nothing. |
 
 **Someone else's water is watering done, and not yours to pay for through Sprink-O-Matic.** It lowers the zone's deficit, at any hour; it counts towards neither the night's limit nor the month's or the 12 months' money. A zone it makes fine gets nothing more, and the verdict says so, wherever their water made the difference: "not needed (2 of 10 mm): 3000 L by someone else since last night".
@@ -158,7 +158,7 @@ The Alert sensor shows the first that applies:
 | Watering has not run since the night of *date*: *why*. | The night can't start, and is tried again every minute of its window ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)). *Why* says that the cause isn't known and the log has the error; until 2026.12.6 it can name a stored setting instead. Not in Off. | Set the setting, if it names one. Otherwise open the log, filtered on `sprink_o_matic`, and report the error. It goes when a night runs its first step; one with nothing due doesn't. |
 | The night of *date* started but couldn't go on: *why*. | The same, but the night had begun. Told at the second failure in a row; with water running, its valve is then closed and the night ends. If what fails is the watch on the valves or the reading of the meters, the valve closes at the first. With no water running the night's steps are tried again, and if they work it goes on and waters, with this alert still up. | As above. It goes when a night has watered and ended without it. |
 | Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, a valve didn't open (Live only), or a daily limit was reached; or there was no sunrise or sunset to set the window by. Shown until the next night begins. When it couldn't be reached, the alert names what couldn't be read instead: "Tonight's watering stopped: *Controller online, Lawn valve* couldn't be read for 15 minutes, or dropped out twice." | See the stop reasons above and [Your controller's limits](controller.md). |
-| *Zone*'s run closed before its end: open *N* of *M* min. … | A run closed more than a minute before its end, not by Sprink-O-Matic: the controller's own run limit, lower than the run maximum, or by hand. The minutes it was open are booked, and the night goes on with the next zone ([Blocks](blocks.md)). Until the next night begins; not in Off. A close with a pause entity on, or in the first minutes after a restart, doesn't count. | If the controller has its own run limit, raise it, or lower `waits.block_max_min` to at least a minute under it. |
+| *Zone*'s run closed before its end: open *N* of *M* min. … | A run closed more than a minute before its end, not by Sprink-O-Matic: the controller's own run limit, lower than the longest pass, or by hand. The minutes it was open are booked, and the night goes on with the next zone ([Passes and rests](blocks.md)). Until the next night begins; not in Off. A close with a pause entity on, or in the first minutes after a restart, doesn't count. | If the controller has its own run limit, raise it, or lower the *Longest pass without a rest* (`waits.block_max_min`) to at least a minute under it. |
 | Tonight reached the absolute maximum per night (*N* L): check the settings. | The night reached `night.max_l`, a guard against a wrong setting or a bug ([F-200](../features/planned-budget.md#f-200-nightly-limit-calculated-from-the-budget)). Shown until the next night begins. | Check the budget and the zones' doses, and the night's `limit` step in the trace. |
 | The tank is in fallback mode: no sensor has counted it since *time*, so its fill rate counts it. That count is assumed: if the tank isn't really filling, the pump can run dry. | The tank's sensor is unavailable, or it showed no refill though the zones drew enough to open the float, so the tank is counted by `tank.fill_lpm` (one alert shows at a time, and the rain's come first; the repair shows all the same; [F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). | Check the tank and its sensor. Select Off if you can't be sure of the water. |
 | No sensor has counted the tank since *time*: only the water counted until then is used, down to the reserve. | The tank's sensor is unavailable, or silent with the count at the reserve, and there is no fill rate to go on by ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). | Check the tank and its sensor, or press **Tank full** if the tank is full. |
@@ -206,21 +206,21 @@ The others:
 
 | Repair | Meaning | What to do |
 |---|---|---|
-| Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). It never changes a setting. | If the budget holds its watering back: Force full in the panel, or a higher weight for the zone in Configure. Or dismiss it. |
+| Sprink-O-Matic: a long dry spell at *zone* | "Extreme" is on for the watched zone ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). It never changes a setting. | If the budget holds its watering back: Force full in the panel, or more importance for the zone in Configure. Or dismiss it. |
 | Sprink-O-Matic: this month's money is gone | The money left doesn't pay a proper watering ([F-230](../features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone)). It stands whatever `notify_gone` says. | Force full in the panel waters anyway; or wait for the next billing month. |
 | Sprink-O-Matic: a price of the tariff is lost | A price was saved as `inf` (up to 2026.12.4), or is no price at all ([F-061](../features/money-and-tank.md#f-061-tariff)). The money pays for no water that needs it, and the costs that need it are unknown. | Type it again in Configure → Tariff, where it shows as `?`. Dismissed, it warns again when another price is lost, or one is lost again after it was typed. |
 | Sprink-O-Matic: the settings can't water a hot day in full | An average day of the hottest month doesn't fit the window, or the tank's fill (D-61). Changing the settings past the form's warning dismisses it already; a new installation is warned from day one. Dismissed, it comes back if coverage falls 10 points or more below what it was then (dismissed at 70%: at 60%, not at 65%). At 100% it leaves the dismissed list, and a later shortfall is a new warning. | Lengthen the window, or check the tank's fill. |
-| Sprink-O-Matic: the window is too short for what the zones need | With money no limit, more than half of the last 14 nights that owed water would still have ended short, because the window closed first ([F-228](../features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost)). No budget reaches full coverage like that. | Lengthen the window, or shorten the soaks. Or dismiss it: a shortfall may be your choice. |
+| Sprink-O-Matic: the window is too short for what the zones need | With money no limit, more than half of the last 14 nights that owed water would still have ended short, because the window closed first ([F-228](../features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost)). No budget reaches full coverage like that. | Lengthen the window, or shorten the rests between passes. Or dismiss it: a shortfall may be your choice. |
 | Sprink-O-Matic: the wind limits leave too little calm for what the zones need | The same, waiting for the wind to drop. One zone with a strict limit of its own is enough. | Raise the limits in the Waits form, or the zone's own in the Zones form, or lengthen the window. Or dismiss it. |
 | Sprink-O-Matic: the tank fills too slowly for what the zones need | The same, waiting for the tank. | Check the tank's fill, or lengthen the window. Or dismiss it. |
 | Sprink-O-Matic: the absolute maximum is under what the zones need | The same, cut by the absolute maximum per night. | Check the absolute maximum in the Budget form. Or dismiss it. |
-| Sprink-O-Matic: *zone* is left drier on short nights | On 6 or more of the last 10 short nights the zone was left drier, by weight, than the others ([F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split)). It never changes a weight. | Raise its weight in Configure → Zones to the one suggested, or dismiss it. |
+| Sprink-O-Matic: *zone* is left drier on short nights | On 6 or more of the last 10 short nights the zone was left drier, counting its importance, than the others ([F-067](../features/money-and-tank.md#f-067-advice-on-the-zones-split)). It never changes the setting. | Raise its importance in Configure → Zones to the one suggested, or dismiss it. |
 | Sprink-O-Matic: *zone*'s flow changed | 3 of its last 5 measured runs were far from its usual flow ([F-214](../features/planned-night.md#f-214-meters)). The flow is being learned again; the repair goes once it has 20 measured runs. | Check for a broken pipe or a blocked or changed sprinkler. Or dismiss it. |
 | Sprink-O-Matic: *zone*'s meter isn't reporting | In the zone's last 3 runs or more the meter was unavailable, didn't move, or read what no pipe can deliver ([F-214](../features/planned-night.md#f-214-meters)). They counted its flow × the minutes; watering goes on. | Check the meter, and that water reaches the zone. It goes with the next measured run. |
 | Sprink-O-Matic: *zone*'s meter and estimate disagree | The meter says a flow more than `meter_factor` (1.5) times under or over the zone's `estimate_lpm` ([F-214](../features/planned-night.md#f-214-meters)). A reading that is too low is not believed: it would water for too long. | Time a run by hand, then correct the meter (its pulse factor or unit) or the estimate. |
 | Sprink-O-Matic: *zone* needs an estimated flow | The zone has a water meter, its own or the supply's, but no `estimate_lpm`. Nothing tells whether the meter is right, so the zone isn't watered ([F-214](../features/planned-night.md#f-214-meters)). | Time a run by hand and set the zone's `estimate_lpm`. |
 | Sprink-O-Matic: the tank may not be filling | For 3 nights in a row or more, a tank with a supply meter before it wasn't counted full again: the meter saw no refill, or only refills under half of what the zones are reckoned to have drawn ([F-073](../features/money-and-tank.md#f-073-refills-and-flows-from-a-supply-meter)). The watering is held while the count is at the reserve. | **Look at the tank first:** if it isn't filling, the pump can run dry. Select Off until it is repaired. If it is full, correct the zones' `estimate_lpm` or the house's `house_lph`, whichever is too high, and press **Tank full**, both ([When the tank's count is stuck](setup.md#when-the-tanks-count-is-stuck)). The repair goes with a refill that brings enough. |
-| Sprink-O-Matic: the tank is in fallback mode | The tank's sensor failed: for 15 minutes or more it is unavailable, or the tank must have refilled and the sensor didn't show it: the zones drew twice the float band (or 30% of the tank, with the band empty), or the count is at the reserve. The count goes on from the last reading as if there were no sensor, refilled at `fill_lpm`, and so does the watering ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). A sensor that merely has nothing new to report isn't warned about. | **Look at the tank first:** if it isn't filling, the pump can run dry. Check the sensor. To have the watering held whenever the sensor is silent, leave `tank.fill_lpm` empty. It goes when a sensor counts again. Dismissed, it comes back at the next failure. |
+| Sprink-O-Matic: the tank is in fallback mode | The tank's sensor failed: for 15 minutes or more it is unavailable, or the tank must have refilled and the sensor didn't show it: the zones drew twice what is used before the float opens (or 30% of the tank, with that setting empty), or the count is at the reserve. The count goes on from the last reading as if there were no sensor, refilled at `fill_lpm`, and so does the watering ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). A sensor that merely has nothing new to report isn't warned about. | **Look at the tank first:** if it isn't filling, the pump can run dry. Check the sensor. To have the watering held whenever the sensor is silent, leave `tank.fill_lpm` empty. It goes when a sensor counts again. Dismissed, it comes back at the next failure. |
 | Sprink-O-Matic: no sensor counts the tank | The tank's sensor is unavailable, or it is silent and the count is at the reserve, for 15 minutes or more. Nothing refills the count without it (there is no fill rate), so the watering ends at the reserve ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). | Look at the tank, then at the sensor. If the tank is full, press **Tank full**: that gives one tank more. It goes when a sensor counts again. Dismissed, it comes back at the next failure. |
 | Sprink-O-Matic: the tank's sensor went silent on a low reading | As above, but a fill rate is set and the last reading was so low that the tank should have been filling. It isn't assumed to fill ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). | Look at the tank: if it isn't filling, the pump can run dry. If it has water, press **Tank full** to carry on by the fill rate. |
 | Sprink-O-Matic: the tank's level sensor is ignored | **Tank full** was pressed while the level sensor read far less. It can't be dismissed: Home Assistant's Ignore is undone ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). | In the panel, **Tank settings** beside the warning: remove the sensor, or fix it and save. In Configure, remove it in **Inputs**, or fix it and save **Tank and meters**. |

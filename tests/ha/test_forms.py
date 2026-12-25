@@ -335,7 +335,7 @@ async def test_a_supply_meter_with_a_tank_needs_its_place(hass: HomeAssistant, o
     r = await _open(hass, entry, "tank")
     r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "supply_meter"} | {"tank_fill_lpm": 40})
     r = await _go(hass, r, {"next_step_id": "save"})
-    assert r["step_id"] == "save" and "Supply meter's place: With a tank" in r["description_placeholders"]["error"]
+    assert r["step_id"] == "save" and "Where the supply meter is: With a tank" in r["description_placeholders"]["error"]
     hass.config_entries.options.async_abort(r["flow_id"])
     await hass.config_entries.async_remove(entry.entry_id)
     r, _ = await _by_forms(hass, options, {}, {"supply_total": "sensor.total", "supply_flow": "sensor.flow"})
@@ -581,7 +581,8 @@ async def test_a_stored_price_without_end_is_asked_for_again(hass: HomeAssistant
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await _go(hass, r, {"next_step_id": "save"})
     assert r["errors"] == {"base": "invalid_settings"} and all(
-        k in r["description_placeholders"]["error"] for k in ("Flat steps: a number", "Price blocks: a number"))
+        k in r["description_placeholders"]["error"] for k in (
+            "Fixed charge by use: a number", "Price blocks: a number"))
     r = await _go(hass, r, {})
     r = await _go(hass, r, {"next_step_id": "tariff"})
     await _save(hass, await _go(hass, r, form | {"tariff_flat": "5 50\n10 100",
@@ -739,7 +740,7 @@ async def test_a_required_value_stored_as_null_is_named_and_set_from_its_form(ha
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id) and "budget.summer: required" in entry.reason
     r = await _open(hass, entry, "save")
-    assert "Summer" in r["description_placeholders"]["error"] and "required" in r["description_placeholders"]["error"]
+    assert "Most for a summer month: required" in r["description_placeholders"]["error"]
     r = await _open(hass, entry, "budget")
     r = await _go(hass, r, shown(r) | {"budget_summer": 3000})
     await _save(hass, r)
@@ -951,7 +952,8 @@ async def test_why_configure_refuses_a_value_is_in_home_assistants_language(hass
     r = await _open(hass, entry, "zones")
     r = await _go(hass, r, {"zone": "lawn", "action": "edit"})
     r = await _go(hass, r, {**shown(r), "weight": 0})
-    assert r["errors"] == {"weight": "out_of_range"} and said(r).startswith("Peso: fuera de rango (más de 0, hasta ")
+    assert r["errors"] == {"weight": "out_of_range"} and said(r).startswith(
+        "Importancia de la zona: fuera de rango (más de 0, hasta ")
     r = await _open(hass, entry, "save")
     assert said(r).startswith("Verge: Caudal estimado: fuera de rango (de 0.01 a ")
     r, yaml = await _yaml(hass, entry)

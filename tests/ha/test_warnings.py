@@ -14,6 +14,7 @@ from custom_components.sprink_o_matic.core import codec, warn
 from custom_components.sprink_o_matic.core import state as S
 from custom_components.sprink_o_matic.core.budget import ExtremeState
 from custom_components.sprink_o_matic.core.coverage import Coverage
+from custom_components.sprink_o_matic.core.messages import Message, render
 
 from .harness import World
 from .test_panel import _users, _view
@@ -107,11 +108,20 @@ async def test_the_money_gone_stands_as_a_repair_while_it_is(hass: HomeAssistant
     await world.install(options, at=EVENING)
     await world.until(dt.time(7, 30))
     world.rt.check_repairs()
-    (placeholders,) = ours(hass, "budget_gone").values()
-    assert set(placeholders) == {"spent", "cap"}
+    issue, state = f"{world.entry.entry_id}_budget_gone", world.rt.state
+    # D-74: one repair with two texts, "about" in the one whose figure is worked out; Home Assistant puts it in words
+    for estimated, text, other in ((False, "budget_gone_measured", "budget_gone"),
+                                   (True, "budget_gone", "budget_gone_measured")):
+        world.rt.state = dataclasses.replace(state, gone=dataclasses.replace(
+            state.gone, now_estimated=estimated, now_spent=12.0))
+        world.rt.check_repairs()
+        assert ours(hass, text) == {issue: {"spent": "12.00", "cap": f"{state.gone.now_cap:.2f}"}}
+        assert ours(hass, other) == {}
+        (w,) = [w for w in world.rt.active_warnings() if w.kind == "budget_gone"]
+        assert ("about 12.00" in render(Message("panel.warn.budget_gone", w.params))) == estimated
     world.rt.state = dataclasses.replace(world.rt.state, gone=dataclasses.replace(world.rt.state.gone, now=False))
     world.rt.check_repairs()
-    assert ours(hass, "budget_gone") == {}
+    assert ours(hass, "budget_gone") == ours(hass, "budget_gone_measured") == {}
 
 
 def _short(options) -> None:

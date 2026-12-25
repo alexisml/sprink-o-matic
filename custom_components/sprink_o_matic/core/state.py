@@ -317,9 +317,19 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
         extra = drawn - paid
         state = dataclasses.replace(state, night=dataclasses.replace(
             n, budget_l={**n.budget_l, zone: n.budget_l[zone] - paid}))
-    return _booked(state, settings, Run(
-        end - dt.timedelta(minutes=minutes), zone, minutes, used_.litres, source, used_.estimated, night=night,
-        metered_l=used_.metered_l, extra_l=extra), end)
+    run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, used_.litres, source, used_.estimated, night=night,
+              metered_l=used_.metered_l, extra_l=extra)
+    return _booked(_marked(state, run), settings, run, end)
+
+
+def _marked(state: State, run: Run) -> State:
+    """The night a run of ours belongs to says "about" as the books do (D-74): a meter silent since its last run leaves
+    a flow that was measured, and litres that weren't. The night's last run is booked after its summary is kept."""
+    if run.outside or not run.estimated or not run.litres:
+        return state
+    return dataclasses.replace(
+        state, night=night_mod.by_run(state.night, run),
+        nights=tuple(night_mod.by_run(n, run) for n in state.nights))
 
 
 def _booked(state: State, settings: Settings, run: Run, end: dt.datetime) -> State:
@@ -776,13 +786,15 @@ def done_mm(state: State, settings: Settings, night: dt.date) -> dict[str, float
     return {z.key: out[z.key] / z.area_m2 for z in settings.zones if z.key in out and z.area_m2 > 0}
 
 
-def outside_l(state: State, night: dt.date) -> dict[str, float]:
-    """What someone else gave each zone since last night began, before night `night` (F-213)."""
+def outside(state: State, night: dt.date) -> tuple[dict[str, float], frozenset[str]]:
+    """What someone else gave each zone since last night began, before night `night` (F-213), and the zones some
+    of it is estimated for."""
     out: dict[str, float] = {}
-    for r in state.runs:
-        if r.outside and r.litres and night - dt.timedelta(days=1) <= r.watering_night <= night:
-            out[r.zone] = out.get(r.zone, 0.0) + r.litres
-    return out
+    runs = [r for r in state.runs
+            if r.outside and r.litres and night - dt.timedelta(days=1) <= r.watering_night <= night]
+    for r in runs:
+        out[r.zone] = out.get(r.zone, 0.0) + r.litres
+    return out, frozenset(r.zone for r in runs if r.estimated)
 
 
 def own_watering(state: State, settings: Settings, night: dt.date) -> frozenset[str]:
@@ -794,6 +806,7 @@ def own_watering(state: State, settings: Settings, night: dt.date) -> frozenset[
 
 def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
             force: force_mod.Force | None = None) -> planner.Tonight:
+    theirs, estimated = outside(state, night)
     return planner.Tonight(night, used_all(state, settings), money(state, settings, night), care=state.care,
                            rain_known=state.rain_known, forecast_rain_mm=outlook.forecast_rain_mm,
                            soil=outlook.soil, rain_source=outlook.rain_source,
@@ -804,7 +817,7 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
                                        settings.zone_setting(z, "trust")) for z in state.probe_watch | state.probe_now},
                            carried=carried(state, settings),
                            force=force, done_mm=done_mm(state, settings, night) if force else {},
-                           ahead=outlook.ahead, outside_l=outside_l(state, night),
+                           ahead=outlook.ahead, outside_l=theirs, outside_estimated=estimated,
                            own_watering=own_watering(state, settings, night - dt.timedelta(days=1)))
 
 

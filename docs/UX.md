@@ -10,7 +10,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 4. **A choice says what each option does,** and nothing changes until Save. Save is enough, but for the mode and YOLO.
 5. **Every action has a place:** a title, a line on what it does, then its button. Skip and Pause act at once; the others ask.
 6. **A page that asks for a decision shows what it depends on:** tonight's plan, the tank, what is limiting, and what the mode makes of it.
-7. **State is never hidden,** and a colour has one meaning: green fine, amber waiting, red wrong, grey off, always with its words. Every sentence about a night says if it is a dry run or Off; problems, unknown values, estimates, loading and empty lists each have one look.
+7. **State is never hidden,** and a colour has one meaning: green fine, amber waiting, red wrong, grey off, always with its words. Every sentence about a night says if it is a dry run or Off; problems, unknown values, estimates, loading and empty lists each have one look. An estimate's is "about" ("unos") before the figure, everywhere; before a percent, Spanish says "cerca del".
 8. **Plain words, in every language:** a label is a statement or a question; one word for each thing; units always.
 9. **Phone first, and for everyone:** one column, big targets, no hover, keyboard, screen reader, contrast.
 10. **Everyone sees the state; administrators also see what changes it for good.** What you may not do is absent or says why.
@@ -145,7 +145,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 | Something is wrong now | On Home, the banner, in red. On another page, an error alert at the top |
 | Something to look at | Warning alert, with its button |
 | Good to know | Info alert |
-| Estimated | Said in words, with the figure: "(estimated)" after it, and what it is estimated from once on the page |
+| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on the page. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. No other mark: no "~", no "(estimated)" (D-74) |
 | Unknown | "—" or why, in words. Never 0, never an empty space: a tank whose level was never known has no bar |
 | Nothing yet | A sentence: "No night yet." |
 | Loading | A spinner, with its text |
@@ -158,6 +158,7 @@ Colour never says it alone: an icon or a word does too.
 
 - Plain words, short sentences, the active voice [13]. "You" in English; in the panel's Spanish, `vos`. Sentence case.
 - A label is a statement or a question a person can answer. It is written in each language, not translated word for word.
+- **A pass is the watering between two rests** ("pasada", "descanso"), by one zone or several one after another: never "block", "round" or "soak", "bloque", "tanda" or "remojo". What a zone counts for on a short night is its **importance** ("importancia"): never "weight", "peso" (D-74).
 - One word for each thing, everywhere (in Spanish, money is "dinero", never "plata", and the page on it and the water is "Costos"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
 - **What a zone's soil lacks is its deficit** ("Déficit" on screen in Spanish, "déficit hídrico" where it is explained): never "dryness", "sequedad". A zone "waters tonight" or "doesn't water tonight" ("Riega esta noche"), and what holds it is said ("Waits for the wind"): never "due", "le toca".
 - A setting's code (`budget.spread`) is never shown.

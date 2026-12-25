@@ -11,7 +11,7 @@ export const shared = css`
   p { margin: 4px 0; line-height: 1.45; }
   a { color: inherit; }
   .lead { font-size: var(--ha-font-size-l, 16px); }
-  .lead::first-letter { text-transform: uppercase; }
+  .lead::first-letter, .starts::first-letter { text-transform: uppercase; }
   .quiet { color: var(--secondary-text-color); }
   .small { font-size: 13px; }
   ul.plain { list-style: none; padding: 0; margin: 6px 0; }

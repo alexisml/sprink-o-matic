@@ -3,7 +3,7 @@
 
 import {css, html, nothing, type TemplateResult} from "lit";
 
-import {day, number, time} from "./format";
+import {about, day, number, time} from "./format";
 import {card} from "./ha";
 import {MARKS, ROWS, TONES, svg} from "./icons";
 import type {Banner, Card, Day, Pass, Tone, View, Zone} from "./types";
@@ -19,8 +19,8 @@ export const toned = (tone: Tone, says: string) => html`<span class="state ${ton
 
 // ---- the figures -------------------------------------------------------------------------------------------
 
-/** What a figure shows: the figure itself, the line under it, and whether it is worked out from an estimate. */
-function figure(which: Card, v: View, t: T, language: string): [string, string, boolean?] {
+/** What a figure shows: the figure itself, and the line under it. */
+function figure(which: Card, v: View, t: T, language: string): [string, string] {
   const n = v.tonight, litres = (x: number) => t("figure_litres", {litres: number(x, language)});
   const none: [string, string] = ["—", t("figure_no_plan")];
   switch (which) {
@@ -28,29 +28,29 @@ function figure(which: Card, v: View, t: T, language: string): [string, string, 
       const l = n?.limit;
       if (!l) return none;
       return l.room_l === null ? [l.by, l.off ?? ""]
-        : [litres(l.room_l), [l.by, l.room_min === null ? "" : t("figure_minutes", {minutes: l.room_min})].filter(Boolean).join(" · ")];
+        : [litres(l.room_l), [l.by, l.room_min === null ? "" : about(t, t("figure_minutes", {minutes: l.room_min}))].filter(Boolean).join(" · ")];
     }
     case "water":
       return !n || n.litres === null ? none
-        : [litres(n.litres), n.under_way ? t("figure_so_far") : t("figure_minutes", {minutes: n.minutes ?? 0}), n.estimated];
+        : [about(t, litres(n.litres), n.estimated), n.under_way ? t("figure_so_far") : t("figure_minutes", {minutes: n.minutes ?? 0})];
     case "zones":
       return !n || n.litres === null ? none
         : [String(v.zones!.filter((z) => z.tonight?.why === "water").length), t("figure_of", {total: v.zones!.length})];
     case "tank":
       return v.tank!.level_l === null ? ["—", t("figure_no_level")]
-        : [litres(v.tank!.level_l), t("figure_of", {total: litres(v.tank!.capacity_l)})];
+        : [about(t, litres(v.tank!.level_l), v.tank!.estimated), t("figure_of", {total: litres(v.tank!.capacity_l)})];
     case "month_cost":
-      return [v.money!.spent, v.money!.cap === null ? t("figure_spent") : t("figure_of", {total: v.money!.cap}), v.money!.estimated];
+      return [about(t, v.money!.spent, v.money!.estimated), v.money!.cap === null ? t("figure_spent") : t("figure_of", {total: v.money!.cap})];
     case "month_litres":
-      return [litres(v.water!.litres), v.water!.month, v.water!.estimated];
+      return [about(t, litres(v.water!.litres), v.water!.estimated), v.water!.month];
   }
 }
 
 export const figures = (v: View, t: T, language: string): TemplateResult => html`<div class="figures">${
   (v.cards ?? []).map((which) => {
-    const [value, under, estimated] = figure(which, v, t, language);
-    return card("", html`<p class="quiet small">${t(`figure.${which}`)}</p><p class="value">${value}</p>
-      <p class="quiet small">${under}${estimated ? ` ${t("estimated")}` : ""}</p>`, `kpi ${which}`);
+    const [value, under] = figure(which, v, t, language);
+    return card("", html`<p class="quiet small">${t(`figure.${which}`)}</p><p class="value starts">${value}</p>
+      <p class="quiet small">${under}</p>`, `kpi ${which}`);
   })}</div>`;
 
 // ---- the night ---------------------------------------------------------------------------------------------

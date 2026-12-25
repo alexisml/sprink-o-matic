@@ -323,6 +323,7 @@
  "tank": {
   "available_l": 1000,
   "capacity_l": 2000,
+  "estimated": true,
   "filling": false,
   "fraction": 1.0,
   "full": {
@@ -378,6 +379,7 @@
   "need_hint": null,
   "need_limit": null,
   "on_paper": false,
+  "outside_estimated": false,
   "outside_l": 0,
   "zones": [
    {
@@ -453,7 +455,7 @@
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 0.0,
    "key": "lawn",
@@ -557,7 +559,7 @@
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 0.0,
    "key": "verge",

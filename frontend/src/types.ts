@@ -108,7 +108,7 @@ export interface NightLimit {
   reached: string | null;        // the absolute maximum bound the night: the error
 }
 
-/** The last short night, split by weight (F-201, D-58). */
+/** The last short night, split by importance (F-201, D-58). */
 export interface ShortNight {
   night: string;
   litres: number;
@@ -148,6 +148,7 @@ export interface Zone {
   last_watering: {at: string; minutes: number; litres: number | null; estimated: boolean} | null;
   flow: {lpm: number; estimated: boolean; says: string} | null;     // null: no flow known
   tonight: {why: string; says: string; start: string | null; end: string | null; minutes: number; litres: number;
+            estimated: boolean;           // its own litres; `flow` says of the flow
             owed_l: number | null; outside: string | null} | null;
   probes: Probes | null;
   skip: Action;
@@ -161,9 +162,10 @@ export interface Figures {
   budget_cost: string;
   extra_cost: string;
   extra: boolean;
+  estimated: boolean;            // the litres, by an estimated flow; the money always is
   start: string | null;
   as_of: string | null;
-  zones: {key: string; name: string; mm: number; litres: number; minutes: number; says: string}[];
+  zones: {key: string; name: string; mm: number; litres: number; estimated: boolean; minutes: number; says: string}[];
 }
 
 export interface ForceChoice {
@@ -202,6 +204,7 @@ export interface Water {
   estimated: boolean;            // some of it, by a zone's flow and not by a meter
   zones: {key: string; name: string; litres: number; estimated: boolean}[];
   outside_l: number;             // what someone else watered: in none of the litres, nor in the money (F-213)
+  outside_estimated: boolean;
   on_paper: boolean;             // the month has nights of a dry run, which are in none of the litres
   last_night: {night: string; litres: number; dry_run: boolean; estimated: boolean} | null;
   /** What the budget covers of the zones' need, by design (F-228); null while it isn't known. */
@@ -237,6 +240,7 @@ export interface Tank {
   reserve_l: number;
   fraction: number;
   filling: boolean;
+  estimated: boolean;            // counted, not read from a level sensor
   full_at: string | null;
   full: Action;
 }

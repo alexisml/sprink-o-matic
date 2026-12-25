@@ -941,7 +941,7 @@ Contents:
   - *The figures are up to four of six:* what limits tonight, the water planned, the zones that water, the tank, the month's cost and the month's water. They are the integration's settings, the same for everyone in the house. *Rejected:* a choice in each browser, which a second phone doesn't have; hiding them all.
   - *One mark a day:* what was done, else what went wrong, else the wait, else the rain, and the sentence has them all. A watering cut short is never green. Rain counts from 1 mm. *Rejected:* two marks in one day, too small on a phone.
   - *A night that failed and goes on says what it does:* the alert stays, and the banner red with it, but a zone being watered isn't "Doesn't water: an error". *Rejected:* the zones red until morning, against the valve.
-  - *What held a short night is never the soak between passes:* it is a part of watering, as budget versus need has it (`night.held_min`, for both). *Rejected:* the longest wait of all, which with a long soak was always the soak, whatever the wind did.
+  - *What held a short night is never the rest between passes:* it is a part of watering, as budget versus need has it (`night.held_min`, for both). *Rejected:* the longest wait of all, which with a long rest was always the rest, whatever the wind did.
   - *A day is said by a press,* under the strip. *Rejected:* a tooltip: a phone has no hover.
   - *The chart is in percent of each zone's own limit,* so one line at 100% is the limit of them all. *Rejected:* millimetres, with a limit line for each zone; two axes.
   - *The chart is Home Assistant's own* (`ha-chart-base`), which was there before the panel in 2026.11.0 and 2026.12.3, on every way in. It adds nothing to the file. Where it is missing, the same figures are a table, which a screen reader has either way. *Rejected:* a chart library in the panel, hundreds of kilobytes for one chart; its history card, which isn't loaded for a panel; drawing it ourselves in SVG, axes and touch included.
@@ -951,6 +951,37 @@ Contents:
   - *Weight, flow, last watering and probes are folded* under each zone. *Rejected:* leaving them in view, with the strip added.
 - **Status:** Merged, not in 2026.12.6 yet.
 - **Features:** F-232, F-221.
+
+### D-74 The words of the settings: pass, importance, and "about"
+- **Decided 2026-12-24 by the owner,** who went through a list of 37 proposals for the settings' names and the messages. Names changed; no setting's key, no entity and nothing about the watering did.
+
+  | Question | Chosen | Rejected |
+  |---|---|---|
+  | The settings' names | A statement a person understands without the help under it: "Longest pass without a rest", "Largest deficit to save money", "Day the meter is read" | Leaving the short ones that needed it: "Longest block", "Floor", "Reading day" |
+  | The wait after a watering, in Spanish | "Descanso mínimo entre pasadas" and "Descanso por cada minuto regado" | "Pausa para que absorba" and "Pausa, en veces lo regado" ("I don't like 22"); "Tiempo de absorción mínimo" and "por minuto regado"; keeping "Remojo" |
+  | One word for a watering between two rests, where the Spanish had three | "Pasada" | "Bloque", "tanda" |
+  | What a zone counts for on a short night, in Spanish | "Importancia de la zona", with a line that says what the number does | "Prioridad en noches cortas"; keeping "Peso"; "Parte que le toca cuando no alcanza" |
+  | How much the soil probes count, in Spanish | Keeping "Confianza en las sondas" | "Cuánto cuentan las sondas" |
+  | The window, in Spanish | Keeping "Ventana horaria" | "Horario de riego", a second name for one thing |
+  | The mark of an estimate | One, before the figure, everywhere: "unos" / "about". Spanish says "cerca del 70%" of a percent, where "unos" doesn't fit; "unos 70 de cada 100 litros" was tried and rejected by the owner, to keep the percent | "(estimado)" after some, "~" before others, "cerca de" before one |
+
+- **Writer's defaults:**
+  - *In English, "pass", "rest" and "zone importance".* "Shortest rest between passes" and "Rest for each minute watered". *Rejected:* "round", a third word; "block", which is the tariff's too; "soak", which is what the water does, not what the integration does; "break".
+  - *A pass is the watering between two rests, by one zone or several one after another,* and each zone waters once in it. So "Lawn 70 min in 5 passes" and "the longest pass" are the same thing. *Rejected:* a pass for each zone's part, which needs a second word for the whole.
+  - *"Shortest run" is "Shortest pass" ("Pasada más corta")* by the same rule, though it wasn't on the list.
+  - *The line under the importance* says that, when there isn't enough for all, zones with more get more and, at the same deficit, water first; one with 2 ends half as dry as one with 1. *Rejected:* "water first" alone: the order is the deficit times the importance, so a much drier zone goes before a more important one.
+  - *What has the mark:* litres, money, and the minutes and L/min got from them, when they are worked out and not read. *What hasn't:* a limit, a setting, an amount to give; the deficit, which is a count by its definition; a 0 or an unknown. *Rejected:* a mark on the deficit too, on every line of Home.
+  - *The tank's level has the mark* unless its level sensor is what counts now. *Rejected:* none, as before: a level reckoned from a fill rate looked like a reading.
+  - *Each figure has its own mark,* and a total has it when any part of it is an estimate. A zone with a meter says "2300 L" beside one without that says "about 1300 L", on every page and in every sentence; someone else's litres go apart from ours. A night keeps whose litres are estimates, and one function (`night. A zone's are when its flow is an estimate, or when a run of the night is booked as one: a meter that was silent.by_estimate`) answers for a zone and for a total. What a zone is still owed is marked when anything that came off it was an estimate. *Rejected:* one flag for the night, which marked a metered zone's litres for its neighbour's; the zone's flow as it is now, which says nothing of how a past night was counted.
+  - *A night kept from before* has the one flag, so all its figures keep the mark: "about" on a measured figure is less wrong than none on an estimate.
+  - *What isn't watered is marked as what is:* "the budget doesn't reach (about 85 of about 3000 L)", the part too small to count, the litres a zone without a flow would need. What is left of the money goes by what was spent of it. *Rejected:* a mark only on water given, by which the same 3000 L changed its words with the verdict.
+  - *The notices of a spent budget have the mark when the month's cost has it,* as the Costs tab. The repair has two texts for it, since Home Assistant shows a repair in each reader's language and a word put in would be in the server's. *Rejected:* always "about", because the bill's own reading may differ: so may the Costs tab's figure, which drops the mark when the meters counted everything.
+  - *"Inicio: al amanecer o atardecer"* has one "al" less than the name chosen, which was cut in the panel at 320 px.
+  - *"Ceiling" is "limit",* since the settings now say "Most for a summer month". The sensor's attribute stays `ceiling`.
+  - *The code, the setting keys and the design records keep `block`, `soak` and `weight`.* *Rejected:* renaming the keys, which would need a migration and break every YAML and script that has them.
+- **Kept so by tests:** `test_words.py` refuses the old words and any other mark in both languages. `core/test_marks.py` takes a metered zone and an estimated one through a whole night in both, and checks the mark of every figure said; it also fails on a new sentence with litres that has neither the mark nor a reason not to.
+- **Status:** Merged, not in 2026.12.6 yet.
+- **Features:** F-022, F-201, F-204, F-226, F-232.
 
 ## Open questions
 
@@ -1092,3 +1123,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-24 | D-72, the owner's, built, not released: the panel's tab Money is Costs, and shows the billing month's water beside its cost: in all, by zone, and the last night's, with what is estimated, what someone else gave and what a dry run leaves out. With free water it shows the water alone. The address `/money` still opens it (F-232). |
 | 2026-12-24 | D-73, the owner's, built, not released: the panel's Home at a glance. A banner says in one colour how it is and what happens tonight, green only when nothing is wrong, waiting, paused or unknown; up to four figures, chosen in the settings; tonight as lines, with a timeline to open; each zone's bar in the colour of its state, with its last seven days, and a chart of every zone's deficit. "Dryness" is "deficit" in every text a user reads ("Déficit"), and a zone "waters tonight" ("Riega esta noche") instead of being due. Corrects D-71: the tank is on Home only if chosen (F-232). |
 | 2026-12-24 | Configure opens on any stored settings, not released (F-226): what it can't use is named and left out, and can be put right there. One rule says what a setting may be, for the setup, Configure, Save and the panel alike: what it refuses stops the setup, by name, but for three things that work, so no night fails on one, and F-236 no longer looks for the setting behind a failed night. Until now, settings that stopped the setup stopped Configure too, where the setup's repair sends the person. The manual's going-back part says what to do when an older release's Configure doesn't open. |
+| 2026-12-24 | D-74, the owner's, built, not released: plainer names for the settings, in both languages; one word for a watering between two rests ("pass", "pasada"), for the wait after it ("rest", "descanso") and for what a zone counts for on a short night ("importance", "importancia"); and one mark for an estimate, "about" ("unos") before the figure (F-022, F-226, F-232). No key and no entity changes its name. |

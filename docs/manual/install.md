@@ -98,7 +98,7 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 More about 2026.12.0:
 
 - **The window** is saved in its shape wherever that shape can hold it: a clock start with no offset or limit (`start: "23:30:00"`), and an end at sunrise less 0 or more minutes with a `latest`. Any other window is refused: set it back to such a shape first. 2026.12.0 also keeps the window inside one calendar day: a start before midnight loads, but its nights get no time.
-- **Passes** go back to the controller's limit less a minute, with the soak after each one.
+- **Passes** go back to the controller's limit less a minute, with the rest after each one.
 - **The Last night sensor** fails, with an error in the log, after a night that waited for the controller or was stopped because it couldn't be reached, until the next night replaces it.
 - A zone's soil probes (in its inputs) are ignored.
 

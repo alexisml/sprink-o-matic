@@ -88,7 +88,7 @@ async def test_a_controller_limit_that_cuts_our_passes_warns(hass: HomeAssistant
     rt = entry.runtime_data
     rt.state = dataclasses.replace(rt.state, rain_gaps=(), filled_hours=())      # no other alert first
     alert = rt.alert()
-    assert (alert is not None and "block_max_min" in alert) is warns
+    assert (alert is not None and "the longest pass without a rest" in alert) is warns
 
 
 async def _settle_later(hass, freezer, state="20"):
@@ -230,5 +230,5 @@ async def test_the_alert_from_a_limit_read_late_is_shown_by_the_next_minute(hass
     assert hass.states.get("binary_sensor.sprink_o_matic_alert").state == "off"
     hass.states.async_set("number.limit", "10")
     await world.minutes(1)
-    assert "block_max_min" in hass.states.get("binary_sensor.sprink_o_matic_alert").attributes["text"]
+    assert "the longest pass without a rest" in hass.states.get("binary_sensor.sprink_o_matic_alert").attributes["text"]
     assert [e["key"] for e in world.events if e["type"] == "alert_on"] == ["alert.controller_limit"]

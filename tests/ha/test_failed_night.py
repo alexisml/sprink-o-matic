@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.sprink_o_matic import panel, runtime
 from custom_components.sprink_o_matic.const import DOMAIN
-from custom_components.sprink_o_matic.core import codec
+from custom_components.sprink_o_matic.core import codec, failed
 from custom_components.sprink_o_matic.core import state as S
 from custom_components.sprink_o_matic.core.night import Phase, Stop
 
@@ -727,6 +727,19 @@ async def test_a_night_that_goes_on_after_two_failed_steps_waters_and_says_so(ha
     assert v["banner"]["tone"] == "bad" and "night_broke" in repairs(hass) and alert(hass)
     await world.until(dt.time(12, 0))
     assert world.rt.state.night.stopped != Stop.FAILED and world.rt.state.night.phase is Phase.DONE
+
+
+async def test_a_night_that_goes_on_and_fails_again_is_stuck_again(hass: HomeAssistant, world: World, options,
+                                                                   monkeypatch):
+    """The same cause, the same night: told once, and each zone's line is an error only while no step works."""
+    await world.install(options, at=AT, language="en")
+    left, stuck = breaks(monkeypatch, "step", on=runtime.night_mod), []
+    await world.until(dt.time(0, 10))
+    for fails in (True, False, True):
+        left[:] = [True] * fails
+        await world.minutes(3)
+        stuck.append(failed.broke(world.rt.state.failed, dt.date(2027, 1, 21)))
+    assert stuck == [True, False, True] and len(raised(world)) == 1
 
 
 async def test_a_night_whose_steps_all_fail_ends_with_its_window(hass: HomeAssistant, world: World, options,

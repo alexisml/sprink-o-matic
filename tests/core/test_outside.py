@@ -73,8 +73,8 @@ def test_it_comes_off_what_the_zone_is_still_owed(settings):
     assert st.night.owed_l == {"lawn": 3000}
     st, acts = theirs(st, settings, "lawn", 40)
     assert st.night.owed_l == {"lawn": 2000} and st.night.outside_l == {"lawn": 1000}
-    assert said(acts) == ["Lawn: someone else watered 1000 L (estimated), which doesn't count towards tonight's limit "
-                          "or the budget; 2000 L still owed there tonight"]
+    assert said(acts) == ["Lawn: someone else watered about 1000 L, which doesn't count towards tonight's limit "
+                          "or the budget; about 2000 L still owed there tonight"]
     step = st.night.trace.run[-1]
     assert (step.check, step.inputs["litres_l"], step.inputs["owed_l"]) == ("outside", 1000, {"lawn": 2000})
     st = ours(st, settings, START + 31 * MIN)
@@ -147,7 +147,7 @@ def test_theirs_on_a_zone_not_due_leaves_the_others_all_of_theirs(settings):
     s = limited(settings, 3000).with_zone("lawn", due_mm=8)
     st, acts = theirs(begin(s, lawn=2500 / 300), s, "verge", 40)
     assert st.night.owed_l == {"lawn": 2500} and st.night.outside_l == {"verge": 1000}
-    assert said(acts) == ["Verge: someone else watered 1000 L (estimated), which doesn't count towards tonight's limit "
+    assert said(acts) == ["Verge: someone else watered about 1000 L, which doesn't count towards tonight's limit "
                           "or the budget; nothing more is owed there tonight"]
     step = st.night.trace.run[-1]
     assert "not counted towards tonight's limit" in step.text and step.inputs["litres_l"] == 1000
@@ -155,9 +155,9 @@ def test_theirs_on_a_zone_not_due_leaves_the_others_all_of_theirs(settings):
     got = given(st, "lawn", "auto")
     assert got == pytest.approx(2500, abs=75) and given(st, "verge", "manual") == 1000     # under a pass is dropped
     sentence = render(report.last_night(s, st.nights[-1]))
-    assert "; Verge: not needed (0 of 7 mm), and 1000 L by someone else. " in sentence
-    assert sentence.endswith(f"In all {got + 1000:.0f} L: {got:.0f} L ours and 1000 L by someone else, which doesn't "
-                             "count towards the limit or the budget.")
+    assert "; Verge: not needed (0 of 7 mm), and about 1000 L by someone else. " in sentence
+    assert sentence.endswith(f"In all about {got + 1000:.0f} L: about {got:.0f} L ours and about 1000 L by "
+                             "someone else, which doesn't count towards the limit or the budget.")
 
 
 def test_theirs_on_a_due_zone_leaves_the_rest_of_the_night_as_it_was(settings):
@@ -262,7 +262,7 @@ def test_a_due_zone_they_watered_is_fine_and_says_why(settings):
     st, _ = S.book_outside(st, settings, "lawn", evening, 120, night=NIGHT - dt.timedelta(days=1))
     st = S.begin_night(st, settings, NIGHT, END, S.Outlook())
     assert st.night.owed_l == {}
-    assert render(st.night.reasons["lawn"]) == "not needed (2 of 9 mm): 3000 L by someone else since last night"
+    assert render(st.night.reasons["lawn"]) == "not needed (2 of 9 mm): about 3000 L by someone else since last night"
     assert render(st.night.reasons["verge"]) == "not needed (0 of 7 mm)"
     assert S.money(st, settings, NIGHT).spent == 0
 
@@ -286,7 +286,7 @@ def test_a_zone_they_watered_in_part_says_so_where_it_gets_less_for_it(settings,
                            night=NIGHT - dt.timedelta(days=1))
     st = S.begin_night(st, settings, NIGHT, END, S.Outlook())
     assert st.night.owed_l == {"lawn": litres}
-    assert render(st.night.reasons["lawn"]).endswith(": 1200 L by someone else since last night") is named
+    assert render(st.night.reasons["lawn"]).endswith(": about 1200 L by someone else since last night") is named
 
 
 @pytest.mark.parametrize("held_by", ["limit", "money"])
@@ -341,8 +341,8 @@ def test_a_late_run_of_ours_counts_in_the_limit_and_the_money(settings):
     st, acts = late(begin(settings), settings, "lawn", 40)
     assert (st.night.owed_l, st.night.delivered_l, st.night.outside_l) == ({"lawn": 2000}, {"lawn": 1000}, {})
     assert st.runs[-1].source == "auto" and S.money(st, settings, NIGHT).irrigation_m3 == 1
-    assert said(acts) == ["Lawn: a late run of ours gave it 1000 L (estimated), which counts towards tonight's limit "
-                          "and the budget; 2000 L still owed there tonight"]
+    assert said(acts) == ["Lawn: a late run of ours gave it about 1000 L, which counts towards tonight's limit "
+                          "and the budget; about 2000 L still owed there tonight"]
     st = ours(st, settings, START + 31 * MIN)
     assert given(st, "lawn") == 3000 and st.nights[-1].delivered_l == {"lawn": 3000}
 
@@ -354,6 +354,20 @@ def test_it_comes_off_the_last_zone_first(settings):
     run = Run(START, "other", 20, 500, "auto", night=NIGHT)
     n, _ = N.late(n, run, {})
     assert n.owed_l == {"lawn": 1000, "verge": 500, "far": 0}
+
+
+@pytest.mark.parametrize("book", [N.outside, N.late])
+def test_a_run_no_meter_counted_marks_the_nights_total(settings, book):
+    """D-74: the night's own figures have the mark if any part of them is worked out from a flow."""
+    n = begin(settings, verge=20.0).night
+    assert not n.estimated
+    run = Run(START, "verge", 16, 250.0, "manual" if book is N.outside else "auto", night=NIGHT)
+    assert not book(n, run, {})[0].estimated
+    after, (log,) = book(n, dataclasses.replace(run, estimated=True), {"verge": "Verge"})
+    its, not_its = (dict(ours=not x, theirs=x) for x in (book is N.outside, book is N.late))
+    assert N.by_estimate(after, **its) and not N.by_estimate(after, **not_its)
+    assert [N.by_estimate(after, z, **its) for z in ("lawn", "verge")] == [False, True]
+    assert after.estimated and "about 250 L" in render(log.message) and "; about " in render(log.message)
 
 
 def test_past_what_its_zone_is_owed_it_comes_off_the_last_zones(settings):

@@ -107,8 +107,8 @@ WRONG = [(("settings", "later"), {"a": 1}, "later: no such setting", None),
          (("settings", "waits", "later"), 3, "waits.later: no such setting", None),
          (("settings", "waits", "gust_kmh"), "strong", "Gust limit: a number (stored: strong)", None),
          (("settings", "budget"), None, "budget: a mapping of its settings (stored: None)", "budget"),
-         (("settings", "budget", "summer"), [1], "Summer month: a number (stored: [1])", "budget"),
          (("settings", "zones", 0, "area_m2"), "inf", "Lawn: Area: a number (stored: inf)", "zones"),
+         (("settings", "budget", "summer"), [1], "Most for a summer month: a number (stored: [1])", "budget"),
          (("settings", "zones", 0, "area_m2"), "big", "Lawn: Area: a number (stored: big)", "zones")]
 
 

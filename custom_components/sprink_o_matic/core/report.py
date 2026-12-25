@@ -8,9 +8,9 @@ from __future__ import annotations
 import datetime as dt
 
 from .dryness import Dryness
-from .messages import Join, Message, cents, money, suffix_estimated
+from .messages import Join, Message, about, cents, money
 from .model import Mode, Settings, per_m2
-from .night import NightState, NightWindow, Summary, held_min
+from .night import NightState, NightWindow, Summary, by_estimate, held_min
 from .planner import Verdict, Why
 from .state import Plan
 
@@ -30,8 +30,10 @@ def last_night(settings: Settings, s: Summary) -> Message:
         if got > 0:
             short = s.short_l.get(z.key)
             parts.append(Message("last_night.zone", {
-                "zone": z.name, "litres": f"{got:.0f}", "estimated": suffix_estimated(s.estimated),
-                "short": Message("last_night.short", {"litres": f"{short:.0f}"}) if short else "",
+                "zone": z.name, "litres": f"{got:.0f}", "estimated": about(by_estimate(s, z.key), got),
+                "short": Message("last_night.short", {"litres": f"{short:.0f}", "estimated": about(
+                    by_estimate(s, z.key, theirs=True), short)})
+                if short else "",
                 "outside": Message("last_night.outside", {"outside": theirs}) if theirs else ""}))
         else:
             reason = s.reasons.get(z.key)
@@ -55,15 +57,19 @@ def last_night(settings: Settings, s: Summary) -> Message:
 def outside(s: Summary | NightState, zone: str) -> Message | None:
     """What someone else gave the zone during the night (F-213), in words; None for nothing."""
     litres = s.outside_l.get(zone, 0.0)
-    return Message("outside", {"litres": f"{litres:.0f}"}) if litres else None
+    return Message("outside", {"litres": f"{litres:.0f}", "estimated": about(
+        by_estimate(s, zone, ours=False, theirs=True), litres)}) if litres else None
 
 
 def in_all(s: Summary | NightState) -> Message | None:
     """A night someone else watered in too: how much of it is ours, which is all that the limit and the budget
     count (D-66). None for a night that is all ours."""
     ours, theirs = sum(s.delivered_l.values()), sum(s.outside_l.values())
-    return Message("outside.all", {"total": f"{ours + theirs:.0f}", "ours": f"{ours:.0f}",
-                                   "theirs": f"{theirs:.0f}"}) if theirs else None
+    return Message("outside.all", {
+        "total": f"{ours + theirs:.0f}", "estimated": about(by_estimate(s, theirs=True), ours + theirs),
+        "ours": f"{ours:.0f}", "ours_estimated": about(by_estimate(s), ours),
+        "theirs": f"{theirs:.0f}", "theirs_estimated": about(by_estimate(s, ours=False, theirs=True), theirs),
+    }) if theirs else None
 
 
 def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
@@ -122,21 +128,22 @@ def window(w: NightWindow, tz: dt.tzinfo) -> dict:
 
 def plan(settings: Settings, p: Plan, *, off: bool) -> Message:
     """'Plan for tonight (as of 21:12): Lawn 70 min in 5 passes, 00:05-02:12,
-    2800 L, ~$ 103 · Verge: not needed (9.9 of 10 mm)'. In Off it says so."""
+    about 2800 L, about $ 103 · Verge: not needed (9.9 of 10 mm)'. In Off it says so."""
     s, parts = p.summary, []
     for z in settings.zones:
         ps = [x for x in s.passes if x.zone == z.key]
         if ps:
+            litres = sum(x.litres for x in ps)
             parts.append(Message("plan.zone", {
                 "zone": z.name, "minutes": f"{sum(x.minutes for x in ps):.0f}", "passes": len(ps),
                 "start": f"{ps[0].start:%H:%M}", "end": f"{ps[-1].end:%H:%M}",
-                "litres": f"{sum(x.litres for x in ps):.0f}", "estimated": suffix_estimated(s.estimated)}))
+                "litres": f"{litres:.0f}", "estimated": about(by_estimate(s, z.key), litres)}))
         elif z.key in s.reasons:
             parts.append(Message("verdict", {"zone": z.name, "why": s.reasons[z.key]}))
     return Message("plan.text", {"off": Message("plan.off") if off else "", "at": f"{p.at:%H:%M}",
                                  "forced": Message("plan.forced") if s.force else "",
                                  "zones": Join(tuple(parts), "joiner"),
-                                 "cost": Message("plan.cost", {"cost": money(p.cost)})
+                                 "cost": Message("plan.cost", {"cost": money(p.cost), "estimated": about(True, p.cost)})
                                  if p.cost is None or p.cost > 0.5 else ""})
 
 

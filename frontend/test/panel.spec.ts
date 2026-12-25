@@ -313,6 +313,8 @@ test("figures that come back after leaving the page are dropped", async ({page})
 for (const lang of LANGUAGES) {
   test(`the costs say the water beside the money: the month's, each zone's and last night's, in ${lang}`, async ({page}) => {
     const view = scene(lang, "outside"), w = words(lang), {water} = view, n = (x: number) => new Intl.NumberFormat(lang).format(x);
+    const about = (x: number) => w["page.about"].replace("{figure}", n(x));
+    water.outside_estimated = true;
     water.outside_l = 1234;                                                  // one number format on the card
     Object.assign(water.last_night, {litres: 2345, dry_run: false, estimated: true});
     water.zones[0].estimated = false;                                        // one by the meter, one by its flow
@@ -321,11 +323,11 @@ for (const lang of LANGUAGES) {
     await expect(page.locator("h2.page")).toHaveText(`${w["page.costs"]} · ${water.month}`);
     await expect(page.locator(".money")).toContainText(view.money.spent);
     const card = page.locator(".water");
-    await expect(card.locator(".lead")).toHaveText(w["page.water_month"].replace("{litres}", n(water.litres)) + ` ${w["page.estimated"]}`);
+    await expect(card.locator(".lead")).toHaveText(w["page.water_month"].replace("{litres}", about(water.litres)));
     await expect(card.locator("li")).toHaveText(water.zones.map((z: any) =>
-      `${z.name}: ${n(z.litres)} L${z.estimated ? ` ${w["page.estimated"]}` : ""}`));
-    await expect(card.locator(".last")).toContainText(`${n(water.last_night.litres)} L ${w["page.estimated"]}`);
-    await expect(card.locator(".outside")).toHaveText(w["page.water_outside"].replace("{litres}", n(1234)));
+      `${z.name}: ${z.estimated && z.litres ? about(z.litres) : n(z.litres)} L`));
+    await expect(card.locator(".last")).toContainText(`${about(water.last_night.litres)} L`);
+    await expect(card.locator(".outside")).toHaveText(w["page.water_outside"].replace("{litres}", about(1234)));
     await expect(card).toContainText(w["page.water_from"]);
   });
 
@@ -360,6 +362,29 @@ test("before the first night the costs have a sentence, not an empty space", asy
   await expect(page.locator(".water .lead")).toHaveText(words("en")["page.water_none"]);
   await expect(page.locator(".water .last")).toHaveCount(0);
 });
+
+for (const lang of LANGUAGES) {
+  test(`each zone's litres have their own mark, on Home and on a Force page, in ${lang}`, async ({page}) => {
+    const view = scene(lang, "planned"), w = words(lang), n = (x: number) => new Intl.NumberFormat(lang).format(x);
+    const about = (x: number) => w["page.about"].replace("{figure}", n(x));
+    const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
+    view.zones.forEach((z: any, i: number) => {
+      Object.assign(z.flow, {estimated: i === 0});                           // the flow's own mark is not the litres'
+      Object.assign(z.tonight, {why: "water", minutes: 60, litres: 1500 + i, estimated: i === 1});
+    });
+    full.figures.zones.forEach((z: any, i: number) => Object.assign(z, {litres: 1700 + i, estimated: i === 1}));
+    Object.assign(full.figures, {litres: 3401, estimated: true});
+    await open(page, lang, view, {figures: full});
+    const rows = page.locator(".tonight .row", {hasText: / min · /});
+    await expect(rows).toContainText([`${n(1500)} L`, `${about(1501)} L`]);
+    await expect(rows.first()).not.toContainText(about(1500));
+    await page.getByRole("button", {name: w["page.force_open"]}).click();
+    await link(page, full.label).click();
+    await expect(page.locator(".figure")).toContainText([`${n(1700)} L`, `${about(1701)} L`]);
+    await expect(page.locator(".figure").first()).not.toContainText(about(1700));
+    await expect(page.locator(".lead", {hasText: / min/})).toContainText(about(3401));
+  });
+}
 
 test("with no money cap (budget care yolo) the money says what was spent, and no cap", async ({page}) => {
   const view = scene("en", "paused");

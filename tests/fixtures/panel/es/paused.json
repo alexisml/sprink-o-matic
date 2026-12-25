@@ -24,6 +24,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 0",
      "cost": "$ 0",
+     "estimated": false,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 0,
@@ -31,6 +32,7 @@
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
+       "estimated": false,
        "key": "lawn",
        "litres": 0,
        "minutes": 0,
@@ -39,6 +41,7 @@
        "says": "saltada esta noche"
       },
       {
+       "estimated": false,
        "key": "verge",
        "litres": 0,
        "minutes": 0,
@@ -75,6 +78,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 0",
      "cost": "$ 0",
+     "estimated": false,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 0,
@@ -82,6 +86,7 @@
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
+       "estimated": false,
        "key": "lawn",
        "litres": 0,
        "minutes": 0,
@@ -90,6 +95,7 @@
        "says": "saltada esta noche"
       },
       {
+       "estimated": false,
        "key": "verge",
        "litres": 0,
        "minutes": 0,
@@ -131,6 +137,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 0",
      "cost": "$ 0",
+     "estimated": false,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 0,
@@ -138,6 +145,7 @@
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
+       "estimated": false,
        "key": "lawn",
        "litres": 0,
        "minutes": 0,
@@ -146,6 +154,7 @@
        "says": "saltada esta noche"
       },
       {
+       "estimated": false,
        "key": "verge",
        "litres": 0,
        "minutes": 0,
@@ -187,6 +196,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 0",
      "cost": "$ 0",
+     "estimated": false,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 0,
@@ -194,6 +204,7 @@
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
+       "estimated": false,
        "key": "lawn",
        "litres": 0,
        "minutes": 0,
@@ -202,6 +213,7 @@
        "says": "saltada esta noche"
       },
       {
+       "estimated": false,
        "key": "verge",
        "litres": 0,
        "minutes": 0,
@@ -253,7 +265,7 @@
     "mm": 10.0,
     "name": "Lawn",
     "outside": null,
-    "says": "riega 3000 L (10 mm) (estimado)",
+    "says": "riega unos 3000 L (10 mm)",
     "short_l": 0,
     "start": "2026-01-10T00:05-03:00"
    },
@@ -265,7 +277,7 @@
     "mm": 10.0,
     "name": "Verge",
     "outside": null,
-    "says": "riega 2000 L (10 mm) (estimado)",
+    "says": "riega unos 2000 L (10 mm)",
     "short_l": 0,
     "start": "2026-01-10T02:06-03:00"
    }
@@ -465,6 +477,7 @@
  "tank": {
   "available_l": 468,
   "capacity_l": 2000,
+  "estimated": true,
   "filling": false,
   "fraction": 0.73,
   "full": {
@@ -534,6 +547,7 @@
   "need_hint": null,
   "need_limit": null,
   "on_paper": false,
+  "outside_estimated": false,
   "outside_l": 0,
   "zones": [
    {
@@ -592,7 +606,7 @@
      "at": "2026-01-10T00:05:30-03:00",
      "day": "2026-01-10",
      "kind": "watered",
-     "says": "regó, 3000 L",
+     "says": "regó, unos 3000 L",
      "tone": "good"
     },
     {
@@ -609,7 +623,7 @@
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "lawn",
@@ -657,6 +671,7 @@
    },
    "tonight": {
     "end": null,
+    "estimated": false,
     "litres": 0,
     "minutes": 0,
     "outside": null,
@@ -710,7 +725,7 @@
      "at": "2026-01-10T02:06:00-03:00",
      "day": "2026-01-10",
      "kind": "watered",
-     "says": "regó, 2000 L",
+     "says": "regó, unos 2000 L",
      "tone": "good"
     },
     {
@@ -727,7 +742,7 @@
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "verge",
@@ -775,6 +790,7 @@
    },
    "tonight": {
     "end": null,
+    "estimated": false,
     "litres": 0,
     "minutes": 0,
     "outside": null,

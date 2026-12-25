@@ -56,7 +56,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (13, "e1ae290091ea")                   # the shape's version, and a digest of its keys
+SHAPE = (13, "2a484c30fe7c")                   # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -308,7 +308,7 @@ def test_the_months_water_leaves_out_someone_elses_and_a_dry_runs_and_says_so(se
     got = _everyday(settings, _watered(state, now, ("lawn", 500.0, "manual", {"estimated": True}),
                                        ("verge", 300.0, "dry_run", {})), now)["water"]
     assert got["litres"] == 0 and not got["estimated"] and got["on_paper"]
-    assert got["outside_l"] == 500
+    assert got["outside_l"] == 500 and got["outside_estimated"]
 
 
 def test_the_months_water_is_the_billing_months(settings, after):
@@ -579,6 +579,16 @@ def test_a_tank_never_known_is_unknown_not_empty(settings, after):
     assert of(tank.Tank())["level_l"] is None and of(tank.Tank())["available_l"] == 0
     empty = tank.Tank(estimate_l=0.0, known_at=now)
     assert of(empty)["level_l"] == 0 and of(tank.full(tank.Tank(), now, settings.tank))["fraction"] == 1.0
+
+
+def test_a_tanks_level_is_an_estimate_unless_its_sensor_reads_it(settings, after):
+    """D-74: what is counted by the fill flow or the fill rate is marked, and so is a level carried on without its
+    sensor."""
+    state, now = after
+    of = lambda **kw: _everyday(settings, dataclasses.replace(  # noqa: E731
+        state, tank=tank.Tank(estimate_l=500.0, known_at=now, **kw)), now)["tank"]["estimated"]
+    assert [s for s in tank.Source if not of(source=s)] == [tank.Source.LEVEL]
+    assert of(source=tank.Source.LEVEL, calculated=True)
 
 
 @pytest.mark.parametrize(("reason", "says"), [
@@ -996,7 +1006,7 @@ def test_each_zones_flow_says_measured_or_estimated(settings, after):
     state = dataclasses.replace(state, learned={"lawn": water.Learned((water.Rate(30.0),))})
     lawn, verge = view.render(view.everyday(settings, state, now, view.Read()), None)["zones"]
     assert lawn["flow"] == {"lpm": 30.0, "estimated": False, "says": "Flow 30 L/min, measured"}
-    assert verge["flow"] == {"lpm": 25, "estimated": True, "says": "Flow 25 L/min, estimated"}
+    assert verge["flow"] == {"lpm": 25, "estimated": True, "says": "Flow about 25 L/min"}
     none = settings.with_zone("verge", estimate_lpm=None)
     assert view.everyday(none, state, now, view.Read())["zones"][1]["flow"] is None
 

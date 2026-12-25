@@ -30,7 +30,7 @@ async def test_a_dry_run_night_plans_logs_and_opens_nothing(hass: HomeAssistant,
     assert lawn["why"] == "water" and lawn["limited_by"] == "dose_max" and lawn["mm"] == 9.9
     assert (lawn["passes"], lawn["minutes"], lawn["litres"]) == (9, 119, 2975)
     assert lawn["start"].startswith("2026-12-17T00:0") and verge["passes"] > 0     # the first tick after 00:05
-    assert any(m.startswith("Lawn: water 3000 L") for m in log)                       # the verdict
+    assert any(m.startswith("Lawn: water about 3000 L") for m in log)                       # the verdict
     assert sum(m.startswith("would open Lawn") for m in log) == 9                     # each pass
     assert float(hass.states.get("sensor.sprink_o_matic_zone_water_lawn").state) == 0  # ledger only
     assert entry.runtime_data.state.runs[-1].source == "dry_run"
@@ -73,8 +73,8 @@ async def test_an_outside_watering_is_booked_and_holds_the_dry_run(hass: HomeAss
 async def test_the_plan_shows_before_the_night_and_gives_way_to_it(hass: HomeAssistant, house, freezer):
     entry, calls, _ = house
     summary = hass.states.get("sensor.sprink_o_matic_summary")
-    assert summary.state == ("Plan for tonight (as of 23:00): Lawn 119 min in 9 passes, 00:05-02:04, 2975 L "
-                             "(estimated) · Verge 78 min in 6 passes, 02:04-03:22, 1950 L (estimated), ~$ 49")
+    assert summary.state == ("Plan for tonight (as of 23:00): Lawn 119 min in 9 passes, 00:05-02:04, about 2975 L "
+                             "· Verge 78 min in 6 passes, 02:04-03:22, about 1950 L, about $ 49")
     a = summary.attributes
     assert a["plan"] is True and a["night"] == "2026-12-17" and a["cost"] > 0
     assert (a["soak_min"], a["soak_factor"]) == (0, 0.0)
@@ -89,7 +89,7 @@ async def test_the_plan_shows_before_the_night_and_gives_way_to_it(hass: HomeAss
                                                                "option": "dry_run"}, blocking=True)
     await minutes(hass, freezer, 66)                                                   # 00:06: the night began
     now = hass.states.get("sensor.sprink_o_matic_summary")
-    assert now.state.startswith("Lawn: water 3000 L") and now.attributes["plan"] is False
+    assert now.state.startswith("Lawn: water about 3000 L") and now.attributes["plan"] is False
 
 
 async def test_a_failing_plan_leaves_the_rest_running(hass: HomeAssistant, options):

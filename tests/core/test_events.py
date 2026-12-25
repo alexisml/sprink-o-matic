@@ -5,7 +5,7 @@ import datetime as dt
 import pytest
 from sprink_o_matic.core import events as E
 from sprink_o_matic.core import night
-from sprink_o_matic.core.messages import Message
+from sprink_o_matic.core.messages import Message, render
 from sprink_o_matic.core.model import Mode
 from sprink_o_matic.core.night import Finished, Open, Phase, Stop
 
@@ -45,6 +45,9 @@ def test_pass_ended_and_night_ended(settings):
     assert kinds(evs) == ["pass_ended", "night_ended"]
     p, n = evs
     assert p.data["zone"] == "lawn" and p.data["minutes"] == 12 and p.data["litres"] == pytest.approx(300)
+    assert render(p.message).endswith("watered 12 min, 300 L.")
+    guess = dataclasses.replace(before, watering=dataclasses.replace(before.watering, estimated=True))
+    assert render(E.night(guess, after, [])[0].message).endswith("watered 12 min, about 300 L.")      # D-74
     assert n.data["stopped"] is None and n.data["normal"] and n.data["delivered_l"] == {"lawn": 300.0}
 
 

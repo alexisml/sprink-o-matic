@@ -382,7 +382,7 @@ def test_gone_quiet_in_off_on_a_forced_night_in_yolo_or_with_the_setting_off(set
 def test_gone_says_what_it_found(settings):
     from sprink_o_matic.core import gone, messages
     text = messages.render(gone.message(_gone(settings), {"lawn": "Lawn", "verge": "Verge"}))
-    assert text == ("This month's irrigation budget is used up: $ 2 000 of $ 2 550, with 10 days left. "
+    assert text == ("This month's irrigation budget is used up: about $ 2 000 of $ 2 550, with 10 days left. "
                     "Lawn: 5 of 9 mm now, 34.4 mm by the month's end without water · "
                     "Verge: 3 of 7 mm now, 32.4 mm by the month's end without water")
 

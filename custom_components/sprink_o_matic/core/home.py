@@ -12,7 +12,7 @@ import datetime as dt
 from . import failed, fine
 from . import state as S
 from .fine import BAD, GOOD, OFF, WAIT, Reason
-from .messages import Join, Message
+from .messages import Join, Message, about
 from .model import Mode, Settings
 from .night import Stop, Summary, Wait, Watering, held_min
 from .planner import Why
@@ -184,10 +184,12 @@ def _ended(night: Summary) -> tuple[str, Message]:
 def _given(runs: list) -> Message:
     """What the runs gave: the litres, or the minutes of those whose litres aren't known, and what of it isn't ours."""
     known, unknown = [r for r in runs if r.litres is not None], [r for r in runs if r.litres is None]
-    parts = [Message("panel.day.litres", {"litres": f"{sum(r.litres for r in known):.0f}"})] if known else []
+    parts = [Message("panel.day.litres", {"litres": f"{sum(r.litres for r in known):.0f}",
+                                          "estimated": about(any(r.estimated for r in known))})] if known else []
     if unknown:
         parts.append(Message("panel.day.minutes", {"minutes": f"{sum(r.minutes for r in unknown):.0f}"}))
     theirs = sum(r.litres for r in known if r.outside)
     kind = "paper" if not runs[0].real else "theirs" if all(r.outside for r in runs) \
         else "part" if theirs else "watered"
-    return Message(f"panel.day.{kind}", {"what": Join(tuple(parts), "and"), "theirs": f"{theirs:.0f}"})
+    return Message(f"panel.day.{kind}", {"what": Join(tuple(parts), "and"), "theirs": f"{theirs:.0f}",
+                                         "estimated": about(any(r.estimated for r in known if r.outside))})

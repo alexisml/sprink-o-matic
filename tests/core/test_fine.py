@@ -92,5 +92,5 @@ def test_a_repair_is_raised_only_where_the_list_reads_them():
 def test_every_repair_is_a_warning_with_its_words_or_an_inputs():
     kinds = set(json.loads((PACKAGE / "strings.json").read_text())["issues"])
     for kind in kinds - INPUTS - NO_PANEL:
-        assert f"panel.warn.{kind}" in messages.EN, kind
+        assert f"panel.warn.{kind.removesuffix('_measured')}" in messages.EN, kind       # `Warn.repair`: one sentence
     assert INPUTS | NO_PANEL <= kinds

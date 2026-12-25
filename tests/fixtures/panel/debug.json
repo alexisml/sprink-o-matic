@@ -132,7 +132,7 @@
      },
      "outcome": "info",
      "rule": "even night = money left / watering nights left (budget.spread); + the smaller of x factor and + minutes; the night never passes it, the money left or the absolute maximum (F-200, D-58)",
-     "text": "even night 4,464.2 L (~178.6 min) = the money left over 8 watering nights left: the smaller of 11 the weather will ask and 8 the money pays; catch-up up to 500 L (~20 min): tonight's limit 4,964.2 L (~198.6 min); the night may use 4,964.2 L (~198.6 min), set by tonight's limit (absolute maximum 6,000 L (~240 min))"
+     "text": "even night 4,464.2 L (about 178.6 min) = the money left over 8 watering nights left: the smaller of 11 the weather will ask and 8 the money pays; catch-up up to 500 L (about 20 min): tonight's limit 4,964.2 L (about 198.6 min); the night may use 4,964.2 L (about 198.6 min), set by tonight's limit (absolute maximum 6,000 L (about 240 min))"
     },
     {
      "at": null,
@@ -379,7 +379,7 @@
       },
       "outcome": "would_pass",
       "rule": "a flow is known (learned from the meter, else the estimate)",
-      "text": "would pass: 25 L/min (estimate)"
+      "text": "would pass: about 25 L/min"
      },
      {
       "at": null,
@@ -404,8 +404,8 @@
        "passes": 9
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
-      "text": "would be: 3,000 L in 9 passes (14 + 14 + 14 + 14 + 14 + 14 + 14 + 14 + 8 min), about 120 min of night with the pauses, ~$90 (calm and the tank allowing: the night decides those per pass)"
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the longest pass, a remainder under the shortest pass dropped); the long wait after each",
+      "text": "would be: 3,000 L in 9 passes (14 + 14 + 14 + 14 + 14 + 14 + 14 + 14 + 8 min), about 120 min of night with the pauses, about $90 (calm and the tank allowing: the night decides those per pass)"
      }
     ],
     "verge": [
@@ -587,7 +587,7 @@
       },
       "outcome": "would_pass",
       "rule": "a flow is known (learned from the meter, else the estimate)",
-      "text": "would pass: 25 L/min (estimate)"
+      "text": "would pass: about 25 L/min"
      },
      {
       "at": null,
@@ -609,8 +609,8 @@
        "passes": 6
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
-      "text": "would be: 2,000 L in 6 passes (14 + 14 + 14 + 14 + 14 + 10 min), about 80 min of night with the pauses, ~$60 (calm and the tank allowing: the night decides those per pass)"
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the longest pass, a remainder under the shortest pass dropped); the long wait after each",
+      "text": "would be: 2,000 L in 6 passes (14 + 14 + 14 + 14 + 14 + 10 min), about 80 min of night with the pauses, about $60 (calm and the tank allowing: the night decides those per pass)"
      }
     ]
    }
@@ -681,10 +681,12 @@
    "at": null,
    "cap": 0.0,
    "days_left": 0,
+   "estimated": true,
    "extra_l": 0.0,
    "month": "2026-01-01",
    "now": false,
    "now_cap": 0.0,
+   "now_estimated": true,
    "now_spent": 0.0,
    "sent": 0,
    "spent": 0.0,
@@ -714,6 +716,7 @@
    "block_min": 0.0,
    "block_zones": [],
    "budget_l": {},
+   "by_flow": [],
    "delivered_l": {},
    "down": [],
    "dry_run": true,
@@ -748,6 +751,7 @@
    "outage_counted": false,
    "outage_since": null,
    "outages": 0,
+   "outside_by_flow": [],
    "outside_l": {},
    "owed_l": {},
    "passes": [],
@@ -797,6 +801,10 @@
   },
   "nights": [
    {
+    "by_flow": [
+     "lawn",
+     "verge"
+    ],
     "delivered_l": {
      "lawn": 3000.0,
      "verge": 2000.0
@@ -825,6 +833,7 @@
      "verge": "dose_max"
     },
     "night": "2026-01-10",
+    "outside_by_flow": [],
     "outside_l": {},
     "passes": [
      {
@@ -960,6 +969,7 @@
     "waits_min": {}
    },
    {
+    "by_flow": [],
     "delivered_l": {},
     "dry_run": true,
     "estimated": false,
@@ -985,6 +995,7 @@
      "verge": "spacing"
     },
     "night": "2026-01-11",
+    "outside_by_flow": [],
     "outside_l": {},
     "passes": [],
     "reasons": {
@@ -1387,7 +1398,7 @@
      },
      "outcome": "info",
      "rule": "even night = money left / watering nights left (budget.spread); + the smaller of x factor and + minutes; the night never passes it, the money left or the absolute maximum (F-200, D-58)",
-     "text": "even night 4,464.2 L (~178.6 min) = the money left over 8 watering nights left: the smaller of 11 the weather will ask and 8 the money pays; catch-up up to 500 L (~20 min): tonight's limit 4,964.2 L (~198.6 min); the night may use 4,964.2 L (~198.6 min), set by tonight's limit (absolute maximum 6,000 L (~240 min))"
+     "text": "even night 4,464.2 L (about 178.6 min) = the money left over 8 watering nights left: the smaller of 11 the weather will ask and 8 the money pays; catch-up up to 500 L (about 20 min): tonight's limit 4,964.2 L (about 198.6 min); the night may use 4,964.2 L (about 198.6 min), set by tonight's limit (absolute maximum 6,000 L (about 240 min))"
     },
     {
      "at": null,
@@ -1634,7 +1645,7 @@
       },
       "outcome": "would_pass",
       "rule": "a flow is known (learned from the meter, else the estimate)",
-      "text": "would pass: 25 L/min (estimate)"
+      "text": "would pass: about 25 L/min"
      },
      {
       "at": null,
@@ -1659,8 +1670,8 @@
        "passes": 9
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
-      "text": "would be: 3,000 L in 9 passes (14 + 14 + 14 + 14 + 14 + 14 + 14 + 14 + 8 min), about 120 min of night with the pauses, ~$90 (calm and the tank allowing: the night decides those per pass)"
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the longest pass, a remainder under the shortest pass dropped); the long wait after each",
+      "text": "would be: 3,000 L in 9 passes (14 + 14 + 14 + 14 + 14 + 14 + 14 + 14 + 8 min), about 120 min of night with the pauses, about $90 (calm and the tank allowing: the night decides those per pass)"
      }
     ],
     "verge": [
@@ -1842,7 +1853,7 @@
       },
       "outcome": "would_pass",
       "rule": "a flow is known (learned from the meter, else the estimate)",
-      "text": "would pass: 25 L/min (estimate)"
+      "text": "would pass: about 25 L/min"
      },
      {
       "at": null,
@@ -1864,8 +1875,8 @@
        "passes": 6
       },
       "outcome": "would_info",
-      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the block maximum, a remainder under a minimum pass dropped); the long wait after each",
-      "text": "would be: 2,000 L in 6 passes (14 + 14 + 14 + 14 + 14 + 10 min), about 80 min of night with the pauses, ~$60 (calm and the tank allowing: the night decides those per pass)"
+      "rule": "passes as the night sizes them, this zone alone (blocks.lay: up to the longest pass, a remainder under the shortest pass dropped); the long wait after each",
+      "text": "would be: 2,000 L in 6 passes (14 + 14 + 14 + 14 + 14 + 10 min), about 80 min of night with the pauses, about $60 (calm and the tank allowing: the night decides those per pass)"
      }
     ]
    }

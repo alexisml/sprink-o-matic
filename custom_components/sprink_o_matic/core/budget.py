@@ -86,6 +86,7 @@ class MonthUse:
     outside_l: float = 0.0                   # someone else's watering (D-66): the house's water, not irrigation's
     ours_l: dict[str, float] = field(default_factory=dict)  # what we gave each zone, its extra included (D-72)
     by_flow: frozenset[str] = frozenset()    # ... the zones some of it is estimated for: no meter counted it
+    outside_by_flow: bool = False            # some of someone else's is
 
 
 def month_use(runs: list[Run], start: dt.date, end: dt.date, metered_total_m3: float | None = None) -> MonthUse:
@@ -94,18 +95,19 @@ def month_use(runs: list[Run], start: dt.date, end: dt.date, metered_total_m3: f
     used: dict[str, float] = {}
     ours: dict[str, float] = {}
     by_flow: set[str] = set()
-    estimated, extra_l, outside_l = False, 0.0, 0.0
+    estimated, extra_l, outside_l, outside_by_flow = False, 0.0, 0.0, False
     for r in runs:
         if r.real and r.billed_l and start <= r.when.date() < end:
             estimated |= r.estimated
             if r.outside:
                 outside_l += r.billed_l
+                outside_by_flow |= r.estimated
                 continue
             used[r.zone] = used.get(r.zone, 0.0) + r.billed_l - r.extra_l
             ours[r.zone] = ours.get(r.zone, 0.0) + r.billed_l
             by_flow |= {r.zone} if r.estimated else set()
             extra_l += r.extra_l
-    return MonthUse(used, metered_total_m3, estimated, extra_l, outside_l, ours, frozenset(by_flow))
+    return MonthUse(used, metered_total_m3, estimated, extra_l, outside_l, ours, frozenset(by_flow), outside_by_flow)
 
 
 def house_m3(use: MonthUse, b: Budget) -> float:

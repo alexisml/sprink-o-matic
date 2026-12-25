@@ -23,6 +23,7 @@
      "as_of": "2026-01-13T00:13-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -30,20 +31,22 @@
      "start": "2026-01-13T00:13-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -74,6 +77,7 @@
      "as_of": "2026-01-13T00:13-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -81,20 +85,22 @@
      "start": "2026-01-14T00:05-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -130,6 +136,7 @@
      "as_of": "2026-01-13T00:13-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -137,20 +144,22 @@
      "start": "2026-01-13T00:13-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -186,6 +195,7 @@
      "as_of": "2026-01-13T00:13-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -193,20 +203,22 @@
      "start": "2026-01-14T00:05-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -464,6 +476,7 @@
  "tank": {
   "available_l": 383,
   "capacity_l": 2000,
+  "estimated": true,
   "filling": false,
   "fraction": 0.69,
   "full": {
@@ -524,6 +537,7 @@
   "need_hint": null,
   "need_limit": null,
   "on_paper": false,
+  "outside_estimated": false,
   "outside_l": 0,
   "zones": [
    {
@@ -575,7 +589,7 @@
      "at": "2026-01-10T00:05:30-03:00",
      "day": "2026-01-10",
      "kind": "watered",
-     "says": "regó, 3000 L",
+     "says": "regó, unos 3000 L",
      "tone": "good"
     },
     {
@@ -599,7 +613,7 @@
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "lawn",
@@ -647,11 +661,12 @@
    },
    "tonight": {
     "end": null,
+    "estimated": false,
     "litres": 0,
     "minutes": 0,
     "outside": null,
     "owed_l": 2975,
-    "says": "riega 2975 L (10 mm) (estimado)",
+    "says": "riega unos 2975 L (10 mm)",
     "start": null,
     "why": "water"
    },
@@ -693,7 +708,7 @@
      "at": "2026-01-10T02:06:00-03:00",
      "day": "2026-01-10",
      "kind": "watered",
-     "says": "regó, 2000 L",
+     "says": "regó, unos 2000 L",
      "tone": "good"
     },
     {
@@ -717,7 +732,7 @@
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "verge",
@@ -765,11 +780,12 @@
    },
    "tonight": {
     "end": null,
+    "estimated": false,
     "litres": 0,
     "minutes": 0,
     "outside": null,
     "owed_l": 1975,
-    "says": "riega 1975 L (10 mm) (estimado)",
+    "says": "riega unos 1975 L (10 mm)",
     "start": null,
     "why": "water"
    },

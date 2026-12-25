@@ -430,8 +430,8 @@ def _night(day, why=Why.WATER, stopped=None, waits=None, short=None):
                    estimated=False)
 
 
-def _run(day, source="auto", litres=300.0):
-    return Run(dt.datetime.combine(day, dt.time(1), TZ), "lawn", 12, litres, source, night=day)
+def _run(day, source="auto", litres=300.0, estimated=False):
+    return Run(dt.datetime.combine(day, dt.time(1), TZ), "lawn", 12, litres, source, estimated, night=day)
 
 
 def _marked(settings, day=TODAY - dt.timedelta(days=1), **kw):
@@ -490,6 +490,8 @@ WINDY = _night(YESTERDAY, stopped="window_closed", waits={"rain": 5, "wind": 90}
      ("watered", "good", "watered, 300 L and 12 min of unknown litres")),
     ({"runs": (_run(YESTERDAY), _run(YESTERDAY, "manual", 200.0))},
      ("watered", "good", "watered, 500 L, of it 200 L by someone else")),
+    ({"runs": (_run(YESTERDAY, estimated=True), _run(YESTERDAY, "manual", 200.0))},             # each by its own runs
+     ("watered", "good", "watered, about 500 L, of it 200 L by someone else")),
     # nights that never began, on an error: no record of them, and not nothing
     ({"failed": failed.Failure(YESTERDAY - dt.timedelta(days=1), failed.START, "x", "y", last=YESTERDAY)},
      ("problem", "bad", "the night stopped: an error")),

@@ -29,7 +29,7 @@ from . import clock
 from . import rain as rain_mod
 from .budget import Run
 from .force import Force
-from .messages import Message, suffix_estimated
+from .messages import Message, about
 from .model import Mode, Settings, Waits, Window, shortest_pass
 from .planner import Verdict
 from .trace import NightTrace, Step, num
@@ -184,7 +184,7 @@ class Summary:
     waits_min: dict[str, int]
     stopped: str | None
     dry_run: bool
-    estimated: bool                          # some litres came from an estimated flow
+    estimated: bool                          # some litres, ours or not, came from an estimated flow
     passes: tuple[Pass, ...] = ()
     limits: dict[str, str] = field(default_factory=dict)    # zone -> Verdict.limit
     trace: NightTrace = NightTrace()
@@ -193,6 +193,8 @@ class Summary:
     outside_l: dict[str, float] = field(default_factory=dict)    # what someone else gave each zone meanwhile (F-213)
     tank_fallback: bool = False              # the tank's sensor failed during it: its fill rate counted (F-071)
     tank_ignored: bool = False               # its level sensor was ignored, by the Tank full button (F-071)
+    by_flow: frozenset[str] = frozenset()            # the zones some of ours is by an estimated flow for ...
+    outside_by_flow: frozenset[str] = frozenset()    # ... and some of someone else's (`by_estimate`)
 
 
 @dataclass(frozen=True)
@@ -211,6 +213,8 @@ class NightState:
     pause_last_on: dt.datetime | None = None
     stopped: str | None = None
     estimated: bool = False
+    by_flow: frozenset[str] = frozenset()            # as in `Summary`
+    outside_by_flow: frozenset[str] = frozenset()
     passes: tuple[Pass, ...] = ()
     limits: dict[str, str] = field(default_factory=dict)
     trace: NightTrace = NightTrace()
@@ -484,7 +488,7 @@ def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Ve
                         text="zone order tonight, the driest first: " + ", ".join(
                             f"{k} {num(verdicts[k].deficit, ' mm') if verdicts[k].deficit is not None else '?'}"
                             + (f" x {num(weights.get(k, 1.0))}" if weights.get(k, 1.0) != 1 else "")
-                            for k in order) + (f"; {len(laid)} blocks, calm and the tank allowing: "
+                            for k in order) + (f"; {len(laid)} passes, calm and the tank allowing: "
                                                + _blocks_text(laid) if laid else ""),
                         order=order, blocks=len(laid)),)
     trace = NightTrace(steps, {k: v.trace for k, v in verdicts.items()})
@@ -548,6 +552,28 @@ def run_minutes(reported: float | None, elapsed: float) -> float:
     """A valve run's minutes: the controller's 'last run minutes', unless it is absent or more than
     LAST_RUN_TRUST_MIN off our own count of the valve's open time (then it is stale: ours)."""
     return elapsed if reported is None or abs(reported - elapsed) > LAST_RUN_TRUST_MIN else reported
+
+
+def by_estimate(night: NightState | Summary, zone: str | None = None, *, ours: bool = True, theirs: bool = False
+                ) -> bool:
+    """Whether a figure of the night's litres is an estimate, so "about" goes before it (D-74): one zone's, or with no
+    `zone` the night's total; ours, someone else's (`theirs`), or both, as in what is still owed, which both came off.
+    A total is one when any part of it is. The one rule for every sentence and page."""
+    if night.estimated and not (night.by_flow or night.outside_by_flow):
+        return True                                       # kept by 2026.12.6 or before, which didn't say whose
+    zones = (night.by_flow if ours else frozenset()) | (night.outside_by_flow if theirs else frozenset())
+    return bool(zones) if zone is None else zone in zones
+
+
+def _with(zones: frozenset[str], zone: str, estimated: bool) -> frozenset[str]:
+    return zones | {zone} if estimated else zones
+
+
+def by_run[N: (NightState, Summary)](night: N, run: Run) -> N:
+    """The night with its zone marked, when an estimated run of ours is one of its passes."""
+    if night.night != run.watering_night or run.zone in night.by_flow or all(p.zone != run.zone for p in night.passes):
+        return night
+    return dataclasses.replace(night, estimated=True, by_flow=night.by_flow | {run.zone})
 
 
 def under_way(state: NightState) -> bool:
@@ -660,7 +686,9 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
         flow, left = usable(flows.get(zone.key)), state.owed_l.get(zone.key, 0)
         if flow and 0 < left and blocks_mod.run_minutes(left, flow.lpm, math.inf) < shortest:
             state, more = _drop(state, zone.key, Message("night.drop_remainder",
-                                                         {"zone": zone.name, "litres": f"{left:.0f}"}),
+                                                         {"zone": zone.name, "litres": f"{left:.0f}",
+                                                          "estimated": about(flow.estimated or by_estimate(
+                                                              state, zone.key, theirs=True), left)}),
                                 tstep("remainder", "stop", "what is left must fill a minimum pass",
                                       f"{zone.key} done", now, text=f"{zone.name}: {left:.0f} L left is under a "
                                       f"{shortest:g}-min pass; that zone is done",
@@ -677,7 +705,7 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
     state = _rain_measured(state, snap, settings)        # every step, a gap's included: rain read in a gap
     state = _rain_flag_ignored(state, snap, settings)    # holds the night when the gap ends
     if state.gap_until is not None and snap.open_valves and not state.dry_run:
-        state, more = _finish(state, Stop.ANOTHER_VALVE, now, "no valve opens in the block's gap that this "
+        state, more = _finish(state, Stop.ANOTHER_VALVE, now, "no valve opens in the pass's gap that this "
                               "night didn't open (D-53)", open_valves=snap.open_valves)
         return state, acts + more                            # ours is closed: the gap starts on its report
     if state.gap_until is not None and now < state.gap_until:
@@ -760,8 +788,8 @@ def _wait(state: NightState, snap: Snapshot, s: Settings) -> tuple[Wait, Step] |
     hm = lambda t: t.strftime("%H:%M") if t else "-"                    # noqa: E731
     checks = (
         (Wait.SOAK, bool(state.soak_until and now < state.soak_until),
-         "after each block: max(soak_min, soak_factor x the block's watering minutes)",
-         f"soaking in until {hm(state.soak_until)} (set by {state.soak_by})",
+         "after each pass: max(soak_min, soak_factor x the pass's watering minutes)",
+         f"resting until {hm(state.soak_until)} (set by {state.soak_by})",
          {"until": state.soak_until, "soak_min": w.soak_min, "soak_factor": w.soak_factor}),
         (Wait.BUSY, bool(snap.open_valves) or snap.unbooked, "no valve open that this night didn't open",
          f"valve {', '.join(map(str, sorted(snap.open_valves)))} open (someone else watering)" if snap.open_valves
@@ -857,7 +885,7 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
     block = laid[0] if laid else ()
     min_run = shortest_pass(w.run_min)              # whole minutes: never under one
     if going and not block:
-        return _end_block(state, "no zone left that fits what is left of the block "
+        return _end_block(state, "no zone left that fits what is left of the pass "
                           f"({num(w.block_max_min - state.block_min)} min)"), []
     if not block:
         return _finish(state, Stop.NO_TIME, snap.now, f"a pass of at least {min_run} min fits before the window ends",
@@ -876,9 +904,9 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
         # while it refills, wait for the whole block (Q-63); with no refill coming, take what is there
         if snap.tank_filling or snap.tank_available_l < min_run * flow.lpm:
             return _waiting(state, Wait.TANK, tstep(
-                "tank", "wait", "the tank above its reserve holds the whole block (or, with no refill "
-                "coming, a minimum run)", at=snap.now, need_l=need, min_pass_l=min_run * flow.lpm,
-                text=f"waits: the tank has {snap.tank_available_l:.0f} L above its reserve, the block needs "
+                "tank", "wait", "the tank above its reserve holds the whole pass (or, with no refill "
+                "coming, the shortest pass)", at=snap.now, need_l=need, min_pass_l=min_run * flow.lpm,
+                text=f"waits: the tank has {snap.tank_available_l:.0f} L above its reserve, the pass needs "
                      f"{need:.0f} L" + (" and it is refilling" if snap.tank_filling else ""), **tank)), []
         run_l = min(run_l, snap.tank_available_l)
     room = (state.window_end - snap.now).total_seconds() / 60 - WINDOW_MARGIN_MIN
@@ -892,9 +920,9 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
     wtr = Watering(zone.key, zone.valve, snap.now, minutes, flow.lpm, flow.estimated, pause=w)
     text = Message("night.open_dry_run" if state.dry_run else "night.open",
                    {"zone": zone.name, "valve": zone.valve, "minutes": minutes,
-                    "litres": f"{minutes * flow.lpm:.0f}", "estimated": suffix_estimated(flow.estimated)})
-    where = f"in a block, {num(state.block_min)} of {num(w.block_max_min)} min used; " if going else ""
-    run = tstep("pass", "run", "minutes = owed / flow, at most what is left of the block maximum (the gaps don't "
+                    "litres": f"{minutes * flow.lpm:.0f}", "estimated": about(flow.estimated)})
+    where = f"in a pass, {num(state.block_min)} of {num(w.block_max_min)} min used; " if going else ""
+    run = tstep("pass", "run", "minutes = owed / flow, at most what is left of the longest pass (the gaps don't "
                 "count), the tank (above reserve) and the window", f"{zone.key} {minutes} min, "
                 f"{minutes * flow.lpm:.0f} L (set by {bound})", snap.now,
                 text=f"{zone.name}: {minutes} min, {minutes * flow.lpm:.0f} L at {num(flow.lpm)} L/min, set by "
@@ -909,11 +937,12 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
     if over and over != state.wind_held:                      # once, not before every run
         says, read = _wind_says(snap, s, over)
         trace = trace.add(tstep("wind", "info", "a zone the wind holds lets the next one it doesn't hold go first, and "
-                                "is tried again at the next zone change or block (F-035)", at=snap.now,
+                                "is tried again at the next zone change or pass (F-035)", at=snap.now,
                                 text=f"{', '.join(over)} waits for calm, {zone.key} goes first: {says}",
                                 waiting=list(over), **read))
     state = dataclasses.replace(state, watering=wtr, phase=Phase.WATERING, reason=zone.key,
                                 estimated=state.estimated or flow.estimated, trace=trace.add(run),
+                                by_flow=_with(state.by_flow, zone.key, flow.estimated),
                                 gap_until=None, block_min=state.block_min if going else 0.0,
                                 block_zones=(state.block_zones if going else ()) + (zone.key,),
                                 wind_held=over)
@@ -966,8 +995,8 @@ def _end_block(state: NightState, why: str, *, say: bool = True) -> NightState:
     at = state.last_close
     pause, by = state.watering_pause.pause_after(state.block_min) if state.block_min > 0 else (0.0, "")
     soak = (at + dt.timedelta(minutes=pause), by) if pause and at else (state.soak_until, state.soak_by)
-    ends = tstep("block", "info", "a block goes on while a zone fits what is left of it and nothing makes the "
-                 "night wait", at=at, text=f"the block ends after {num(state.block_min)} min ({why})",
+    ends = tstep("block", "info", "a pass goes on while a zone fits what is left of it and nothing makes the "
+                 "night wait", at=at, text=f"the pass ends after {num(state.block_min)} min ({why})",
                  block_min=state.block_min, zones=state.block_zones)
     trace = state.trace.add(ends) if say else state.trace
     return dataclasses.replace(state, gap_until=None, block_min=0.0, block_zones=(), soak_until=soak[0],
@@ -1060,7 +1089,7 @@ def _ended_early(state: NightState, now: dt.datetime) -> tuple[NightState, list[
 def _end_watering(state: NightState, now: dt.datetime, book: bool = False, early: bool = False
                   ) -> tuple[NightState, list[Action]]:
     """Our run ends (closed at `now`; a dry run's at its own end). The block goes on after the gap while
-    a minimum run fits what is left of it and another owed zone hasn't run in it; otherwise it ends. A run
+    the shortest pass fits what is left of it and another owed zone hasn't run in it; otherwise it ends. A run
     closed `early` (Q-96) leaves its zone's rest for a later block: the block goes on with the next zone."""
     w = state.watering
     closed = min(now, w.ends) if state.dry_run else now
@@ -1103,9 +1132,11 @@ def outside(state: NightState, run: Run, names: dict[str, str]) -> tuple[NightSt
         zone=run.zone, ran_min=run.minutes, litres_l=run.litres, estimated=run.estimated, owed_l=owed))
     said = Message("night.outside", {
         "zone": names.get(run.zone, run.zone), "litres": f"{run.litres:.0f}",
-        "estimated": suffix_estimated(run.estimated),
-        "left": _left(left)})
-    return dataclasses.replace(state, owed_l=owed, outside_l=given, trace=trace), [Log(said)]
+        "estimated": about(run.estimated),
+        "left": _left(left, run.estimated or by_estimate(state, run.zone, theirs=True))})
+    return dataclasses.replace(state, owed_l=owed, outside_l=given, estimated=state.estimated or run.estimated,
+                               outside_by_flow=_with(state.outside_by_flow, run.zone, run.estimated),
+                               trace=trace), [Log(said)]
 
 
 def late(state: NightState, run: Run, names: dict[str, str]) -> tuple[NightState, list[Action]]:
@@ -1127,9 +1158,12 @@ def late(state: NightState, run: Run, names: dict[str, str]) -> tuple[NightState
         zone=run.zone, ran_min=run.minutes, litres_l=run.litres, estimated=run.estimated, owed_l=owed))
     said = Message("night.late", {
         "zone": names.get(run.zone, run.zone), "litres": f"{run.litres:.0f}",
-        "estimated": suffix_estimated(run.estimated), "left": _left(left)})
+        "estimated": about(run.estimated),
+        "left": _left(left, run.estimated or by_estimate(state, run.zone, theirs=True))})
     passes = state.passes + (Pass(run.zone, run.when, run.minutes, run.litres),)
-    return dataclasses.replace(state, owed_l=owed, delivered_l=done, passes=passes, trace=trace), [Log(said)]
+    return dataclasses.replace(state, owed_l=owed, delivered_l=done, passes=passes, trace=trace,
+                               estimated=state.estimated or run.estimated,
+                               by_flow=_with(state.by_flow, run.zone, run.estimated)), [Log(said)]
 
 
 def _within(room: float | None, done: dict[str, float], owed: dict[str, float], order: tuple[str, ...],
@@ -1179,8 +1213,9 @@ def replanned(state: NightState, was: dict[str, Verdict], now_is: dict[str, Verd
                                    for k, v in changed.items()} if state.force else state.budget_l)
 
 
-def _left(litres: float) -> Message:
-    return Message("night.outside_left", {"litres": f"{litres:.0f}"}) if litres else Message("night.outside_none")
+def _left(litres: float, estimated: bool) -> Message:
+    return Message("night.outside_left", {"litres": f"{litres:.0f}", "estimated": about(estimated)}) if litres \
+        else Message("night.outside_none")
 
 
 def _drop(state: NightState, zone: str, message: Message, why: Step) -> tuple[NightState, list[Action]]:
@@ -1196,7 +1231,7 @@ def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str
                       {k: v for k, v in state.owed_l.items() if v > 0}, dict(state.waits_min),
                       str(stopped) if stopped else None, state.dry_run, state.estimated, state.passes,
                       dict(state.limits), trace, state.force, dict(state.limit), dict(state.outside_l),
-                      state.tank_fallback, state.tank_ignored)
+                      state.tank_fallback, state.tank_ignored, state.by_flow, state.outside_by_flow)
     done = dataclasses.replace(state, owed_l={}, watering=None, phase=Phase.DONE, trace=trace,
                                reason=str(stopped or ""), stopped=str(stopped) if stopped else None)
     acts: list[Action] = [Finished(summary)]

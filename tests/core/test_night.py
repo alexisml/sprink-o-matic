@@ -91,8 +91,8 @@ def test_dry_run_night_in_waterings(settings):
     assert [a.minutes for a in of(acts, Open)] == [14, 14, 14, 14, 13]
     assert all(a.dry_run for a in of(acts, Open))
     assert [b.minutes for b in of(acts, Book)] == [14, 14, 14, 14, 13]
-    assert render(of(acts, Log)[0].message) == "would open Lawn (zone 1) 14 min, about 350 L"
-    assert render(of(acts, Log)[-1].message) == "Lawn: 15 L left, less than a minimum run"
+    assert render(of(acts, Log)[0].message) == "would open Lawn (zone 1) 14 min, 350 L"
+    assert render(of(acts, Log)[-1].message) == "Lawn: 15 L left, less than the shortest pass"
     s = summary(acts)
     assert s.delivered_l == {"lawn": 1725} and s.short_l == {} and s.dry_run
     assert state.phase is Phase.DONE
@@ -318,8 +318,10 @@ def test_close_is_asked_again_while_the_valve_stays_open(settings):
 
 def test_an_estimated_flow_waters_and_says_so(settings):
     flows = {"lawn": Flow(25.0, Source.ESTIMATE), "verge": None}
-    _, acts = run(settings, begin({"lawn": 350}), flows=flows)
-    assert render(of(acts, Log)[0].message) == "would open Lawn (zone 1) 14 min, about 350 L (estimated)"
+    _, acts = run(settings, begin({"lawn": 365}), flows=flows)
+    said = [render(a.message) for a in of(acts, Log)]
+    assert said[0] == "would open Lawn (zone 1) 14 min, about 350 L"
+    assert said[-1] == "Lawn: about 15 L left, less than the shortest pass"
     assert of(acts, Book)[0].estimated and summary(acts).estimated
 
 
@@ -388,7 +390,7 @@ def test_every_block_is_followed_by_the_soak(settings):
     soak = next(x for x in s.trace.run if x.check == "soak")
     assert soak.outcome == "wait" and soak.inputs == {"until": "2026-12-17T00:49-03:00", "soak_min": 30,
                                                       "soak_factor": 0.0}
-    assert soak.text == "waits: soaking in until 00:49 (set by the 30-min minimum)"
+    assert soak.text == "waits: resting until 00:49 (set by the 30-min minimum)"
 
 
 def test_the_pause_grows_with_the_pass_it_follows(settings):
@@ -397,7 +399,7 @@ def test_the_pause_grows_with_the_pass_it_follows(settings):
     sm = summary(acts)
     assert [(p.start.strftime("%H:%M"), p.minutes) for p in sm.passes] == [("00:05", 14), ("00:54", 6)]
     assert sm.waits_min == {"soak": 35}                                  # 2.5 x 14 beats the 10-min minimum
-    assert next(x for x in sm.trace.run if x.check == "soak").text.endswith("(set by 2.5 x the 14-min block)")
+    assert next(x for x in sm.trace.run if x.check == "soak").text.endswith("(set by 2.5 x the 14-min pass)")
     assert s.waits.pause_after(3) == (10, "the 10-min minimum")
 
 
@@ -838,7 +840,7 @@ def test_the_soak_after_a_block_counts_its_watering_minutes(settings):
     state, _ = run(_blocks(settings, soak_min=0, soak_factor=2), _both(10, 5), minutes=30)
     assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:15:30")]
     assert state.soak_until == START + 45 * MIN + dt.timedelta(seconds=30)
-    assert state.soak_by == "2 x the 15-min block"
+    assert state.soak_by == "2 x the 15-min pass"
 
 
 def test_a_restart_in_the_gap_goes_on_where_it_was(settings):
@@ -1134,3 +1136,10 @@ def test_the_soak_never_holds_a_night_up():
     """One rule for what held a short night: the zones' rows, Home's last days and budget versus need all use it."""
     assert night.held_min({"soak": 78, "wind": 25, "of_an_older_release": 3}) == {"wind": 25, "of_an_older_release": 3}
     assert night.HOLDS == set(night.Wait) - {night.Wait.SOAK}
+
+
+def test_a_zone_left_short_blames_the_wind_not_the_longer_rests(settings):
+    """The rests between passes are part of the watering, however long: a wait held it."""
+    s = night.Summary(dt.date(2027, 1, 1), {}, {}, {"lawn": 900.0}, {"lawn": 600.0}, {"soak": 78, "wind": 25}, None,
+                      dry_run=False, estimated=False)
+    assert report.zone_rows(settings, s)["lawn"]["limited_by"] == "wind"

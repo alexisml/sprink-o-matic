@@ -41,8 +41,8 @@ async def test_theirs_comes_off_what_is_owed(hass: HomeAssistant, world: World, 
     assert theirs.source == "manual" and theirs.minutes == pytest.approx(known, abs=0.1)
     assert world.rt.state.night.outside_l == {"lawn": theirs.litres}
     left = world.rt.state.night.owed_l["lawn"]
-    assert world.log.count(f"Lawn: someone else watered {theirs.litres:.0f} L (estimated), which doesn't count towards "
-                           f"tonight's limit or the budget; {left:.0f} L still owed there tonight") == 1
+    assert world.log.count(f"Lawn: someone else watered about {theirs.litres:.0f} L, which doesn't count towards "
+                           f"tonight's limit or the budget; about {left:.0f} L still owed there tonight") == 1
     await world.restart()                                                                 # kept, and not twice
     await world.until(dt.time(7, 30))
     night = world.rt.state.nights[-1]
@@ -111,7 +111,8 @@ async def test_theirs_is_not_in_the_limit_nor_the_money(hass: HomeAssistant, wor
     ours = sum(z["litres"] for z in world.attrs("sensor.sprink_o_matic_last_night")["zones"].values())
     assert owed["lawn"] - 75 <= world.zone("lawn")["litres"] and ours <= 2000 < ours + theirs
     said = hass.states.get("sensor.sprink_o_matic_last_night").state
-    assert f"In all {ours + theirs:.0f} L: {ours:.0f} L ours and {theirs:.0f} L by someone else" in said
+    assert f"In all about {ours + theirs:.0f} L: about {ours:.0f} L ours " \
+        f"and about {theirs:.0f} L by someone else" in said
     assert world.attrs("sensor.sprink_o_matic_month_cost")["irrigation_m3"] == pytest.approx(
         ours / 1000 if mode == "live" else 0, abs=0.01)
 

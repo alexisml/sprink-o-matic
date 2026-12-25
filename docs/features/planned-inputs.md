@@ -461,7 +461,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 
 - **Corrected 2026-12-23:** rotors on clay loam said 20 and on loam 25 (D-60). No source that could be read gives those, so both now follow the guide: 19 and 27. [A city's watering guide](https://bozeman.net/home/showpublisheddocument/6901/638584474561200000), also listed in D-60, couldn't be read and is no source of any figure.
 - **Settings:** `site.soil` none; per zone `soil` none (the override) and `sprinkler` none. All three under Advanced (writer's default): they change nothing the integration does.
-- **Shows in:** the top of the Waits page, in Configure and in the panel's settings, in English or Spanish; the manual's [blocks page](../manual/blocks.md#suggested-longest-runs-by-soil).
+- **Shows in:** the top of the Waits page, in Configure and in the panel's settings, in English or Spanish; the manual's [blocks page](../manual/blocks.md#suggested-longest-passes-by-soil).
 - **As built (writer's defaults):**
   - **The suggestions stand above the page's fields**, not inside the help of the block maximum and the soak. A help text is a fixed translation, the same for everyone, and it is closed until asked for; the page's own sentences follow the settings, as the window page's do.
   - **Each zone with a soil has its line,** its own soil or the general one: the soil's row, or one figure when its sprinkler type is set. While any zone has no soil, the whole table follows.

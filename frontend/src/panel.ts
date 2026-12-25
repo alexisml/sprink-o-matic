@@ -7,7 +7,7 @@
 import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
 import {property, state} from "lit/decorators.js";
 
-import {day, decimal, number, readable, say, share, time, when, type Words} from "./format";
+import {about, day, decimal, number, readable, say, share, time, when, type Words} from "./format";
 import {alert, button, card, dialog, elements, frame, links, more, options, spinner, type Kind} from "./ha";
 import {banner, figures, glance, row, timeline, toned, week} from "./home";
 import {PAGES} from "./icons";
@@ -353,6 +353,11 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   /** The amount typed, in mm: null when none is; NaN when it is not one the choice takes. */
+  /** A figure with the mark of an estimate, when it is one. */
+  private about(figure: string, estimated = true): string {
+    return about(this.t, figure, estimated);
+  }
+
   private typedMm(choice: ForceChoice): number | null {
     if (this.amount === null) return null;
     const mm = Number(this.amount);
@@ -428,8 +433,8 @@ export class SprinkOMaticPanel extends LitElement {
 
   // ---- the parts pages share (docs/UX.md, 4 to 6) --------------------------------------------------------
 
-  private head(title: string, about?: string): TemplateResult {
-    return html`<h2 class="page">${title}</h2>${about ? html`<p class="about">${about}</p>` : nothing}`;
+  private head(title: string, says?: string): TemplateResult {
+    return html`<h2 class="page">${title}</h2>${says ? html`<p class="about">${says}</p>` : nothing}`;
   }
 
   /** A press as a button; a refused one is disabled with its reason beside it, never hidden. */
@@ -472,7 +477,7 @@ export class SprinkOMaticPanel extends LitElement {
         <ul class="plain">${(v.zones ?? []).map((z) => html`<li><b>${z.name}</b>${
           z.tonight ? `: ${z.tonight.says}` : ""}${z.tonight?.outside ? html` <span class="quiet">· ${z.tonight.outside}</span>` : nothing
           } <span class="quiet">· ${this.dryness(z)}</span></li>`)}</ul>
-        ${n.cost ? html`<p class="quiet">${this.t("cost", {cost: n.cost})}</p>` : nothing}
+        ${n.cost ? html`<p class="quiet">${this.t("cost", {cost: this.about(n.cost)})}</p>` : nothing}
         ${n.limit ? this.limit(n.limit) : nothing}
         ${v.tank ? html`<p class="quiet small tank">${this.t("tank")}: ${this.tankLevel(v.tank)}</p>` : nothing}
         ${this.cut()}`, "now")}`;
@@ -491,14 +496,13 @@ export class SprinkOMaticPanel extends LitElement {
     const w = n.window, gives = (z: Zone) => {
       const at = z.tonight!;
       return html`${at.why === "water" && at.litres
-          ? html`${this.t("row_zone", {minutes: at.minutes, litres: number(at.litres, this.language)})}${
-              z.flow?.estimated ? ` ${this.t("estimated")}` : ""}` : at.says}${at.outside ? ` · ${at.outside}` : nothing}`;
+          ? html`${this.t("row_zone", {minutes: at.minutes, litres: this.about(number(at.litres, this.language), at.estimated)})}` : at.says}${at.outside ? ` · ${at.outside}` : nothing}`;
     };
     const window = w && !w.problem ? w : null;
     return card(this.t("tonight"), html`<ul class="rows">
         ${w ? row("window", this.t("row_window"), w.problem ?? `${time(w.start)}–${time(w.end)}`) : nothing}
         ${(v.zones ?? []).filter((z) => z.tonight).map((z) => row("zone", z.name, gives(z)))}
-        ${n.cost ? row("cost", this.t("row_cost"), n.cost) : nothing}</ul>
+        ${n.cost ? row("cost", this.t("row_cost"), this.about(n.cost)) : nothing}</ul>
       ${n.limit?.reached ? alert("error", n.limit.reached, nothing, "reached") : nothing}
       ${n.litres === null ? nothing : more(this.t("plan_open"),
         timeline(window, n.passes, v.zones ?? [], n.under_way ? v.at! : null, this.t), {name: "plan"})}
@@ -513,7 +517,7 @@ export class SprinkOMaticPanel extends LitElement {
   private tankLevel(k: Tank): string {
     const capacity = number(k.capacity_l, this.language);
     return k.level_l === null ? this.t("tank_unknown", {capacity})
-      : this.t("tank_level", {level: number(k.level_l, this.language), capacity});
+      : this.t("tank_level", {level: this.about(number(k.level_l, this.language), k.estimated), capacity});
   }
 
   /** Tonight's limit with its minutes, what set the night's room, and the absolute maximum (F-200, D-58). */
@@ -537,8 +541,8 @@ export class SprinkOMaticPanel extends LitElement {
   /** What a way to force waters and costs, in a line; why it can't be pressed, when it can't. */
   private gives(c: ForceChoice): TemplateResult {
     const f = c.figures;
-    return html`${f && !(c.press.refused && !f.litres) ? html`${this.t("force_total", {litres: number(f.litres, this.language), minutes: f.minutes})} · ${f.cost}${
-        f.extra ? html` · <span class="extra">${this.t("force_extra", {extra: f.extra_cost})}</span>` : nothing}` : nothing}${
+    return html`${f && !(c.press.refused && !f.litres) ? html`${this.t("force_total", {litres: this.about(number(f.litres, this.language), f.estimated), minutes: f.minutes})} · ${this.about(f.cost)}${
+        f.extra ? html` · <span class="extra">${this.t("force_extra", {extra: this.about(f.extra_cost)})}</span>` : nothing}` : nothing}${
       c.press.refused ? html` <span class="refused-by">${c.press.refused}</span>` : nothing}`;
   }
 
@@ -570,7 +574,7 @@ export class SprinkOMaticPanel extends LitElement {
                                                            go: () => this.go({name: "dismissed"})}]) : nothing}`;
   }
 
-  /** The last short night: what there was, and each zone's part of it by weight (F-201). */
+  /** The last short night: what there was, and each zone's part of it by its importance (F-201). */
   private shortNight(s: ShortNight): TemplateResult {
     const at = day(s.night, this.language);
     const litres = number(s.litres, this.language);
@@ -595,15 +599,14 @@ export class SprinkOMaticPanel extends LitElement {
     </div>`;
   }
 
-  /** What few need of a zone every day: its weight, its last watering, its flow and its probes. */
+  /** What few need of a zone every day: its importance, its last watering, its flow and its probes. */
   private zoneMore(z: Zone): TemplateResult {
     return html`<p class="quiet small weight">${this.t("weight", {weight: decimal(z.weight, this.language)})}</p>
       ${z.last_watering ? html`<p class="quiet small">${z.last_watering.litres === null
           ? this.t("last_watering_time", {when: when(z.last_watering.at, this.language),
                                           minutes: z.last_watering.minutes})
           : this.t("last_watering", {when: when(z.last_watering.at, this.language), minutes: z.last_watering.minutes,
-                                     litres: number(z.last_watering.litres, this.language)})}${z.last_watering.estimated
-          ? ` ${this.t("estimated")}` : ""}</p>` : nothing}
+                                     litres: this.about(number(z.last_watering.litres, this.language), z.last_watering.estimated)})}</p>` : nothing}
       ${z.flow ? html`<p class="quiet small">${z.flow.says}</p>` : nothing}
       ${z.probes ? more(this.t("probes", {
             probe: z.probes.probe_mm === null ? "—" : number(z.probes.probe_mm, this.language, 1),
@@ -642,10 +645,10 @@ export class SprinkOMaticPanel extends LitElement {
       ${fig ? card(this.t("force_with"), html`
           ${fig.zones.map((z) => html`<div class="figure"><b>${z.name}</b>
               <span>${this.t("force_zone", {mm: number(z.mm, this.language, 1),
-                  litres: number(z.litres, this.language), minutes: z.minutes})}</span>
+                  litres: this.about(number(z.litres, this.language), z.estimated), minutes: z.minutes})}</span>
               <span class="quiet small">${z.says}</span></div>`)}
-          <p class="lead">${this.t("force_total", {litres: number(fig.litres, this.language), minutes: fig.minutes})}</p>
-          <p>${this.t("force_cost", {cost: fig.cost, budget: fig.budget_cost, extra: fig.extra_cost})}</p>
+          <p class="lead">${this.t("force_total", {litres: this.about(number(fig.litres, this.language), fig.estimated), minutes: fig.minutes})}</p>
+          <p>${this.t("force_cost", {cost: this.about(fig.cost), budget: this.about(fig.budget_cost), extra: this.about(fig.extra_cost)})}</p>
           ${fig.start ? html`<p class="quiet">${this.t("force_starts", {when: when(fig.start, this.language)})}</p>` : nothing}`,
         "with") : nothing}
       <div class="actions end">${button(this.t("cancel"), () => this.up(), {kind: "text"})}
@@ -665,8 +668,7 @@ export class SprinkOMaticPanel extends LitElement {
               z.outside ? html` <span class="quiet">· ${z.outside}</span>` : nothing}</li>`)}</ul>
           ${n.outside ? html`<p class="outside">${n.outside}</p>` : nothing}
           ${n.waits.length ? html`<ul class="plain quiet">${n.waits.map((w) =>
-              html`<li>${this.t("waited", {minutes: w.minutes, says: w.says})}</li>`)}</ul>` : nothing}
-          ${n.estimated ? html`<p class="quiet small">${this.t("estimated")}</p>` : nothing}`)}`;
+              html`<li>${this.t("waited", {minutes: w.minutes, says: w.says})}</li>`)}</ul>` : nothing}`)}`;
   }
 
   /** What the month's water costs, against the budget, and how much of it there was (D-72). */
@@ -679,34 +681,34 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   private moneyCard(m: Money): TemplateResult {
+    const about = (figure: string) => this.about(figure, m.estimated);
     return card(this.t("money"), html`${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
-          ? html`<p class="lead">${this.t("money_spent_open", {spent: m.spent, days: m.days_left})}</p>`
-          : html`<p class="lead">${this.t("money_spent", {spent: m.spent, cap: m.cap, days: m.days_left})}</p>
-              ${bar(m.fraction, `${m.spent} / ${m.cap}`)}`}
-        ${m.left !== null ? html`<p>${this.t("money_left", {left: m.left})}</p>` : nothing}
+          ? html`<p class="lead">${this.t("money_spent_open", {spent: about(m.spent), days: m.days_left})}</p>`
+          : html`<p class="lead">${this.t("money_spent", {spent: about(m.spent), cap: m.cap, days: m.days_left})}</p>
+              ${bar(m.fraction, `${about(m.spent)} / ${m.cap}`)}`}
+        ${m.left !== null ? html`<p class="starts">${this.t("money_left", {left: about(m.left)})}</p>` : nothing}
         ${m.limit ? html`<p class="quiet">${m.limit}</p>` : nothing}
-        <p>${this.t("money_year", {spent: m.spent_12, year: m.year})}</p>
-        ${bar(m.fraction_12, `${m.spent_12} / ${m.year}`)}
-        <p class="quiet">${this.t("money_extra", {extra: m.extra, extra_12: m.extra_12})}</p>
+        <p>${this.t("money_year", {spent: about(m.spent_12), year: m.year})}</p>
+        ${bar(m.fraction_12, `${about(m.spent_12)} / ${m.year}`)}
+        <p class="quiet">${this.t("money_extra", {extra: about(m.extra), extra_12: about(m.extra_12)})}</p>
         ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}`, "money");
   }
 
   private waterCard(w: Water, free: boolean): TemplateResult {
-    const litres = (x: number) => number(x, this.language), night = w.last_night;
-    const estimated = (is: boolean) => is ? html` <span class="quiet">${this.t("estimated")}</span>` : nothing;
+    const litres = (x: number, estimated: boolean) => this.about(number(x, this.language), estimated), night = w.last_night;
     return card(this.t("water"), html`${w.zones.some((z) => z.litres) ? html`
-          <p class="lead">${this.t("water_month", {litres: litres(w.litres)})}${estimated(w.estimated)}</p>
+          <p class="lead">${this.t("water_month", {litres: litres(w.litres, w.estimated)})}</p>
           <ul class="plain">${w.zones.map((z) => html`<li><b>${z.name}</b>: ${
-            this.t("water_zone", {litres: litres(z.litres)})}${estimated(z.estimated)}</li>`)}</ul>`
+            this.t("water_zone", {litres: litres(z.litres, z.estimated)})}</li>`)}</ul>`
           : html`<p class="lead">${this.t("water_none")}</p>`}
         ${night ? html`<p class="last">${this.t(night.dry_run ? "water_last_dry" : "water_last",
-            {when: day(night.night, this.language), litres: litres(night.litres)})}${estimated(night.estimated)}</p>` : nothing}
+            {when: day(night.night, this.language), litres: litres(night.litres, night.estimated)})}</p>` : nothing}
         ${w.on_paper ? html`<p class="quiet">${this.t("water_paper")}</p>` : nothing}
-        ${w.outside_l ? html`<p class="quiet outside">${this.t("water_outside", {litres: litres(w.outside_l)})}</p>` : nothing}
+        ${w.outside_l ? html`<p class="quiet outside starts">${this.t("water_outside", {litres: litres(w.outside_l, w.outside_estimated)})}</p>` : nothing}
         ${w.need ? html`<p class="need">${w.need}</p>` : nothing}
         ${w.need_hint ? html`<p class="need-hint quiet small">${w.need_hint}</p>` : nothing}
         ${free ? html`<p class="quiet">${this.t("water_free")}</p>` : nothing}
-        ${w.estimated || night?.estimated ? html`<p class="quiet small">${this.t("water_from")}</p>` : nothing}`, "water");
+        ${w.estimated || w.outside_estimated || night?.estimated ? html`<p class="quiet small">${this.t("water_from")}</p>` : nothing}`, "water");
   }
 
   private careCards(m: Money): TemplateResult {
@@ -724,7 +726,7 @@ export class SprinkOMaticPanel extends LitElement {
     return html`${this.head(this.t("tank"))}
       ${card("", html`<p class="lead">${level}${k.filling ? html` <span class="quiet">· ${this.t("tank_filling")}</span>` : nothing}</p>
         ${k.level_l === null ? html`<p>${this.t("tank_unknown_means")}</p>` : html`${bar(k.fraction, level)}
-        <p>${this.t("tank_available", {available: number(k.available_l, this.language),
+        <p class="starts">${this.t("tank_available", {available: this.about(number(k.available_l, this.language), k.estimated),
                                        reserve: number(k.reserve_l, this.language)})}</p>`}
         ${k.full_at ? html`<p class="quiet">${this.t("tank_full_at", {when: when(k.full_at, this.language)})}</p>` : nothing}`)}
       ${card(k.full.label, html`<p class="quiet">${this.t("tank_full_hint")}</p>

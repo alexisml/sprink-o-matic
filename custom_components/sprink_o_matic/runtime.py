@@ -578,8 +578,9 @@ class Runtime:
         for issue_id, w in own.items():
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
                                   severity=ir.IssueSeverity.ERROR if w.error else ir.IssueSeverity.WARNING,
-                                  translation_key=w.kind,
-                                  translation_placeholders={k: self.text(v) for k, v in w.params.items()})
+                                  translation_key=w.repair,
+                                  translation_placeholders={k: self.text(v) for k, v in w.params.items()
+                                                            if k != "estimated"})
         self._issues, self._input_issues = set(now) | set(own), now
 
     def lacks(self) -> tuple[tuple[input_table.Lack, ...], bool]:
@@ -622,7 +623,8 @@ class Runtime:
         g = self.state.gone
         if g.now and g.month == self.state.month_start:
             spent = "?" if g.now_spent is None else f"{g.now_spent:.2f}"
-            out.append(warn_mod.Warn("budget_gone", {"spent": spent, "cap": f"{g.now_cap:.2f}"}))
+            out.append(warn_mod.Warn("budget_gone", {
+                "spent": spent, "estimated": messages.about(g.now_estimated, g.now_spent), "cap": f"{g.now_cap:.2f}"}))
         if lost := self.settings.tariff.lost:
             out.append(warn_mod.Warn(warn_mod.PRICE_LOST, {"prices": ", ".join(lost)}))
         settled = c.causes if (c := sun.coverage(self.hass, self.settings)) is not None else ()
@@ -985,7 +987,8 @@ class Runtime:
         elif self._tank_fallback and state.tank.silence.since is None:
             self._tank_fallback = False
             was, is_now = (f"{tank_mod.level_l(t, now, self.settings.tank):.0f}" for t in (before, state.tank))
-            self.log(Message("tank.fallback_over", {"now": is_now, "was": was}))
+            self.log(Message("tank.fallback_over", {"now": is_now, "was": was,
+                                                    "estimated": messages.about(True, float(was))}))
 
     def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
         """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank
