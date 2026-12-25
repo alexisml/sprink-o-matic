@@ -81,7 +81,7 @@
           "meter_flow": "The same meter's flow now; alone, or beside the total.",
           "run_time": "For Live: the controller's run time for this zone, set before each pass so that its own timer closes the valve. Without it, the valve is switched off at the end.",
           "soil": "Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
-          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust."
+          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust."
         }
       },
       "site": {
@@ -155,7 +155,7 @@
           "budget_reading_day": "The first day of the billing month.",
           "budget_floor_mm": "Backing off for money never leaves a zone drier than this.",
           "budget_expected_house_m3": "The house's own use in a month, when no bill or meter says.",
-          "extreme_mm": "Dryness at which it is extreme.",
+          "extreme_mm": "Water deficit at which it is extreme.",
           "extreme_days_in": "Days at or past it before it is extreme.",
           "extreme_days_out": "Days under it before it no longer is.",
           "budget_spread": "How the month's money is made to last until its end.",
@@ -291,17 +291,17 @@
           "valve": "The controller's zone number.",
           "area_m2": "The watered area: litres from millimetres.",
           "kc": "How thirsty the plants are next to the reference grass (1: as thirsty).",
-          "due_mm": "The zone is due when its dryness reaches this.",
+          "due_mm": "The zone needs water when its water deficit reaches this.",
           "dose_min_mm": "A watering under this isn't worth it.",
           "dose_max_mm": "The most one night gives.",
           "cap_mm": "The balance never goes drier than this.",
           "surplus_mm": "Wetter than full by more than this drains away.",
           "estimate_lpm": "The zone's flow, until a meter measures it. Empty: the zone is never watered by itself.",
           "wet_mark": "Soil moisture at or above which the zone is still wet. Empty: the soil probe doesn't hold the zone.",
-          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
+          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
           "dry_pct": "The probes' reading when this zone has dried to its due mark. Empty: learned from the dry days after a soaking.",
           "balance_negative_dry": "Only for a water-balance sensor (mm) picked as a probe. Set wrong, the zone waters when it is wet, or never.",
-          "watch_extreme": "On: this zone's dryness decides whether it is extreme.",
+          "watch_extreme": "On: this zone's deficit decides whether it is extreme.",
           "wind_mean_kmh": "Mean wind above which this zone waits. Empty: the general limit, in Waits.",
           "gust_kmh": "A gust above which this zone waits. Empty: the general gust limit (Waits).",
           "sprinkler": "Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only. Empty: not known.",
@@ -330,12 +330,28 @@
       },
       "probes": {
         "title": "Soil probes",
-        "description": "How far the soil probes' dryness is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
         "data": {
           "probes_trust": "Probe trust"
         },
         "data_description": {
-          "probes_trust": "How much the soil probes count next to the integration's own dryness. 0: they are only shown; 100: they decide alone. A zone may set its own."
+          "probes_trust": "How much the soil probes count next to the integration's own deficit. 0: they are only shown; 100: they decide alone. A zone may set its own."
+        }
+      },
+      "home": {
+        "title": "Home page",
+        "description": "The figures at the top of the panel's Home. {error}",
+        "data": {
+          "home_card_1": "First figure",
+          "home_card_2": "Second figure",
+          "home_card_3": "Third figure",
+          "home_card_4": "Fourth figure"
+        },
+        "data_description": {
+          "home_card_1": "The figure on the left.",
+          "home_card_2": "The one beside it.",
+          "home_card_3": "One more, under them. Empty: none.",
+          "home_card_4": "The last one. Empty: none."
         }
       }
     },
@@ -343,7 +359,7 @@
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
       "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor), or be a water balance in mm, cm or in.",
-      "probe_rain": "This is a rain total, not a water balance: read as dryness, it would water wet soil. Pick a sensor that says how short of water the soil is.",
+      "probe_rain": "This is a rain total, not a water balance: read as a deficit, it would water wet soil. Pick a sensor that says how short of water the soil is.",
       "run_time_unit": "The run-time number must be in minutes (min), or have no unit.",
       "not_a_notify_action": "Choose a notify action (notify.…) or a script (script.…).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
@@ -461,7 +477,7 @@
           "meter_flow": "The same meter's flow now; alone, or beside the total.",
           "run_time": "For Live: the controller's run time for this zone, set before each pass so that its own timer closes the valve. Without it, the valve is switched off at the end.",
           "soil": "Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
-          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust."
+          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust."
         }
       },
       "site": {
@@ -535,7 +551,7 @@
           "budget_reading_day": "The first day of the billing month.",
           "budget_floor_mm": "Backing off for money never leaves a zone drier than this.",
           "budget_expected_house_m3": "The house's own use in a month, when no bill or meter says.",
-          "extreme_mm": "Dryness at which it is extreme.",
+          "extreme_mm": "Water deficit at which it is extreme.",
           "extreme_days_in": "Days at or past it before it is extreme.",
           "extreme_days_out": "Days under it before it no longer is.",
           "budget_spread": "How the month's money is made to last until its end.",
@@ -671,17 +687,17 @@
           "valve": "The controller's zone number.",
           "area_m2": "The watered area: litres from millimetres.",
           "kc": "How thirsty the plants are next to the reference grass (1: as thirsty).",
-          "due_mm": "The zone is due when its dryness reaches this.",
+          "due_mm": "The zone needs water when its water deficit reaches this.",
           "dose_min_mm": "A watering under this isn't worth it.",
           "dose_max_mm": "The most one night gives.",
           "cap_mm": "The balance never goes drier than this.",
           "surplus_mm": "Wetter than full by more than this drains away.",
           "estimate_lpm": "The zone's flow, until a meter measures it. Empty: the zone is never watered by itself.",
           "wet_mark": "Soil moisture at or above which the zone is still wet. Empty: the soil probe doesn't hold the zone.",
-          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
+          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
           "dry_pct": "The probes' reading when this zone has dried to its due mark. Empty: learned from the dry days after a soaking.",
           "balance_negative_dry": "Only for a water-balance sensor (mm) picked as a probe. Set wrong, the zone waters when it is wet, or never.",
-          "watch_extreme": "On: this zone's dryness decides whether it is extreme.",
+          "watch_extreme": "On: this zone's deficit decides whether it is extreme.",
           "wind_mean_kmh": "Mean wind above which this zone waits. Empty: the general limit, in Waits.",
           "gust_kmh": "A gust above which this zone waits. Empty: the general gust limit (Waits).",
           "sprinkler": "Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only. Empty: not known.",
@@ -712,6 +728,7 @@
           "waits": "Waits",
           "window": "Watering window",
           "probes": "Soil probes",
+          "home": "Home page",
           "inputs": "Inputs",
           "settings": "Advanced: edit as YAML",
           "save": "Save"
@@ -731,12 +748,28 @@
       },
       "probes": {
         "title": "Soil probes",
-        "description": "How far the soil probes' dryness is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
         "data": {
           "probes_trust": "Probe trust"
         },
         "data_description": {
-          "probes_trust": "How much the soil probes count next to the integration's own dryness. 0: they are only shown; 100: they decide alone. A zone may set its own."
+          "probes_trust": "How much the soil probes count next to the integration's own deficit. 0: they are only shown; 100: they decide alone. A zone may set its own."
+        }
+      },
+      "home": {
+        "title": "Home page",
+        "description": "The figures at the top of the panel's Home. {error}",
+        "data": {
+          "home_card_1": "First figure",
+          "home_card_2": "Second figure",
+          "home_card_3": "Third figure",
+          "home_card_4": "Fourth figure"
+        },
+        "data_description": {
+          "home_card_1": "The figure on the left.",
+          "home_card_2": "The one beside it.",
+          "home_card_3": "One more, under them. Empty: none.",
+          "home_card_4": "The last one. Empty: none."
         }
       }
     },
@@ -744,7 +777,7 @@
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
       "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor), or be a water balance in mm, cm or in.",
-      "probe_rain": "This is a rain total, not a water balance: read as dryness, it would water wet soil. Pick a sensor that says how short of water the soil is.",
+      "probe_rain": "This is a rain total, not a water balance: read as a deficit, it would water wet soil. Pick a sensor that says how short of water the soil is.",
       "run_time_unit": "The run-time number must be in minutes (min), or have no unit.",
       "not_a_notify_action": "Choose a notify action (notify.…) or a script (script.…).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
@@ -1175,6 +1208,50 @@
         "month_end": "At the month's end",
         "mid_and_month_end": "Mid-month and at the month's end"
       }
+    },
+    "home_card_1": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
+    },
+    "home_card_2": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
+    },
+    "home_card_3": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
+    },
+    "home_card_4": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
     }
   },
   "exceptions": {
@@ -1251,7 +1328,7 @@
         },
         "accounting": {
           "name": "Count the water",
-          "description": "As if watered: each night's water lowers the dryness and costs money, as it would in Live (no valve moves). Dry run: counted as the integration's dry run counts it."
+          "description": "As if watered: each night's water lowers the deficit and costs money, as it would in Live (no valve moves). Dry run: counted as the integration's dry run counts it."
         },
         "forecast": {
           "name": "Forecast",

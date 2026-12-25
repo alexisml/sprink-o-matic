@@ -10,7 +10,7 @@ import datetime as dt
 from .dryness import Dryness
 from .messages import Join, Message, cents, money, suffix_estimated
 from .model import Mode, Settings, per_m2
-from .night import NightState, NightWindow, Summary
+from .night import NightState, NightWindow, Summary, held_min
 from .planner import Verdict, Why
 from .state import Plan
 
@@ -70,7 +70,8 @@ def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
     """Per zone, the night in numbers: what ran, why, and what held it back.
     A watering left short is held back by the night (its stop, else its
     longest wait); otherwise by what the planner said."""
-    held = s.stopped or (max(s.waits_min, key=s.waits_min.get) if s.waits_min else None)
+    waits = held_min(s.waits_min)
+    held = s.stopped or max(waits, key=waits.get, default=None)
     rows = {}
     for z in settings.zones:
         ps = [p for p in s.passes if p.zone == z.key]

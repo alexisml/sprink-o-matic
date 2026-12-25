@@ -8,14 +8,15 @@ import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult
 import {property, state} from "lit/decorators.js";
 
 import {control, type Around, type Field} from "./controls";
-import {number, say, when, type Words} from "./format";
+import {number, readable, say, when, type Words} from "./format";
 import {alert, button, card, elements, links, more, spinner, toast, toggle, type Link} from "./ha";
 import {plain, same} from "./numbers";
 import {shared} from "./styles";
 import type {Figures, Hass, Question} from "./types";
 
 /** The pages by their address, `/settings/<page>`; a zone's is `/settings/zones/<key>`. */
-export const SETTINGS_PAGES = ["site", "tariff", "zones", "budget", "tank", "waits", "window", "probes", "inputs"];
+export const SETTINGS_PAGES = ["site", "tariff", "zones", "budget", "tank", "waits", "window", "probes", "home",
+  "inputs"];
 const ZONES = "zones";
 const NEW = "new-zone";                   // in a zone's place: one to add (a key has no dash)
 
@@ -203,7 +204,7 @@ export class SprinkOMaticSettings extends LitElement {
       if (ask !== this.checked) return;
       this.problems = got.problems;
       this.says = got.says;
-      this.plans = got.plans ?? null;
+      this.plans = readable(got.plans ?? null, this.language);
       this.noPlan = got.note ?? null;
       if (command === "preview" && got.problems.length) this.refused("settings_unplanned");
     } catch (err) {

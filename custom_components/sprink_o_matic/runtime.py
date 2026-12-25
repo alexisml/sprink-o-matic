@@ -98,6 +98,9 @@ class Runtime:
         self._unsub: list[Callable[[], None]] = []
         self._daily: dict[str, Callable[[], None]] = {}       # the next of each daily step
         self._issues: set[str] = set()          # the repair issues raised now (F-224)
+        self._input_issues: dict[str, input_table.Issue] = {}       # ... those about an input
+        self._told_lacks: object = None         # what `lacks` said when the panel was last told
+        self.plan_failed = False                # the last try to make the plan failed: the panel says so (D-73)
         self._on_started: Callable[[], None] | None = None
         self.sun = sun.table(hass)              # Home Assistant's sunrise and sunset (F-220)
         self._beginning: dt.date | None = None  # a night being begun (its outlook awaited)
@@ -579,7 +582,15 @@ class Runtime:
                                   translation_key=w.kind,
                                   translation_placeholders={k: self.text(v) for k, v in w.params.items()},
                                   learn_more_url=const.settings_url(w.page))
-        self._issues = set(now) | set(own)
+        self._issues, self._input_issues = set(now) | set(own), now
+
+    def lacks(self) -> tuple[tuple[input_table.Lack, ...], bool]:
+        """What the panel's banner says of the inputs (core/fine.py): those that can't be read now and the repairs about
+        one, but the repairs the person chose to ignore; and whether Home Assistant has just started."""
+        reg, now = ir.async_get(self.hass), dt_util.utcnow()
+        ignored = frozenset(i.entity for issue_id, i in self._input_issues.items()
+                            if (got := reg.async_get_issue(const.DOMAIN, issue_id)) and got.dismissed_version)
+        return self.inputs.lacks(now, tuple(self._input_issues.values()), ignored), self.inputs.starting(now)
 
     def holding(self) -> list[warn_mod.Warn]:
         """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
@@ -799,7 +810,7 @@ class Runtime:
                 ("the rain now", lambda: self.inputs.sample_rain(now)),     # all day: the last hour, at a night's start
                 ("the weekly reminder", lambda: self._weekly(now)),
                 ("the month's summary", lambda: self._recap(now)),
-                ("the alert", self._tell_alert),        # one from an input, not from the state (D-51)
+                ("the alert", self._tell_alert),        # what an input says, not the state (D-51, D-73)
                 ("the force figures' dryness", self._follow_dryness)):
             self._part(what, step)
         try:
@@ -821,9 +832,10 @@ class Runtime:
         self._logged.add(key)
 
     def _tell_alert(self) -> None:
-        alert = self._alert
+        alert, lacks = self._alert, self._told_lacks
         self._announce_alert()
-        self._update_or_tell(self.state, self._alert != alert)
+        self._told_lacks = self.lacks()
+        self._update_or_tell(self.state, self._alert != alert or self._told_lacks != lacks)
 
     def _night_minute(self, now: dt.datetime) -> None:
         """The minute's step of the watch on our valves, their water's count, the tank and the night."""
@@ -850,8 +862,11 @@ class Runtime:
             self.update(state)
             return
         snap = self._snapshot(state, now)
-        night, actions = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
-        self.apply_night(night, actions, state)
+        if failed_mod.broke(state.failed, n.night) and n.window_end is not None and now >= n.window_end:
+            step = night_mod.cut(n, now.astimezone(self.tz), night_mod.Stop.FAILED)     # its time ran out on an error
+        else:
+            step = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
+        self.apply_night(*step, state)
         self._night_works()
 
     # ---- a night that fails (F-236) -------------------------------------------------------------
@@ -932,15 +947,19 @@ class Runtime:
         if not failed_mod.same(was := self.state.failed, f):
             self.update(dataclasses.replace(self.state, failed=f), now=True)
             self.check_repairs()
-        elif night != (was.last or was.night):
+        elif night != (was.last or was.night) or not was.stuck:
             self.update(dataclasses.replace(self.state, failed=failed_mod.again(was, night)), now=True)
 
     def _night_works(self) -> None:
-        """A night took a step: what stopped the nights may be over (`failed.over`)."""
+        """A night took a step: what stopped the nights may be over (`failed.over`), or this one goes on again."""
         self._row = ("", 0)
-        if (f := self.state.failed) is not None and failed_mod.over(f, self.state.night):
+        if (f := self.state.failed) is None:
+            return
+        if failed_mod.over(f, self.state.night):
             self.update(dataclasses.replace(self.state, failed=None), now=True)
             self.check_repairs()
+        elif f.stuck and night_mod.under_way(self.state.night):
+            self.update(dataclasses.replace(self.state, failed=failed_mod.went_on(f)), now=True)
 
     @callback
     def tank_full(self) -> None:
@@ -1155,9 +1174,12 @@ class Runtime:
             plan = S.plan(self.state, self.settings, now, window, outlook, tz=self.tz)
         except Exception as err:                             # noqa: BLE001 - a missing plan must not stop the rest
             self._log_once("tonight's plan failed; it is tried again next hour", err)
+            self.plan_failed = True
+            async_dispatcher_send(self.hass, self.signal)
             return
         if self._stopped:                       # the entry unloaded while the forecast was read
             return
+        self.plan_failed = False
         self.update(dataclasses.replace(self.state, plan=plan))
 
     async def async_refresh_force(self) -> None:

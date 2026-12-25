@@ -199,6 +199,25 @@ class Notices:
             raise ValueError(f"notices.summary: {self.summary!r} is not one of {', '.join(SUMMARIES)}")
 
 
+CARDS = ("limit", "water", "zones", "tank", "month_cost", "month_litres")
+
+
+@dataclass(frozen=True)
+class Home:
+    """The figures at the top of the panel's Home, in order (D-73): what limits tonight and the water planned, and
+    up to two more."""
+
+    card_1: str = "limit"
+    card_2: str = "water"
+    card_3: str | None = None
+    card_4: str | None = None
+
+    def __post_init__(self):
+        for name in ("card_1", "card_2", "card_3", "card_4"):
+            if (card := getattr(self, name)) not in (*CARDS, *(() if name in ("card_1", "card_2") else (None,))):
+                raise ValueError(f"home.{name}: {card!r} is not one of {', '.join(CARDS)}")
+
+
 @dataclass(frozen=True)
 class Supply:
     type: SupplyType = SupplyType.UNLIMITED
@@ -428,6 +447,7 @@ class Settings:
     probes: Probes = field(default_factory=Probes)
     night: Night = field(default_factory=Night)
     notices: Notices = field(default_factory=Notices)
+    home: Home = field(default_factory=Home)
     # where the supply's meter (the inputs `supply_total`, `supply_flow`) stands with a tank, F-214:
     # "mains": before it, so it sees the refills; "pump": after its pump, so it sees each run
     supply_meter: str | None = None

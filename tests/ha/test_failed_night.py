@@ -748,6 +748,28 @@ async def test_a_step_that_fails_once_with_no_water_running_is_tried_again(hass:
     assert n.passes and alert(hass) == "" and len(raised(world)) == 1
 
 
+async def test_a_night_that_goes_on_after_two_failed_steps_waters_and_says_so(hass: HomeAssistant, world: World,
+                                                                              options, monkeypatch):
+    """Two steps in a row fail with no water running, and the next ones work: the valve opens again, and Home says
+    that and not that nothing waters. The alert and its repair stay, and the night ends as one that ran."""
+    await watering(world, options)
+    while world.rt.state.night.watering or world.rt.state.night.phase is not Phase.WAITING:
+        await world.minutes(1)
+    left = breaks(monkeypatch, "step", on=runtime.night_mod)
+    await world.minutes(3)
+    said = lambda v: [z["state"]["says"] for z in v["zones"]]                                  # noqa: E731
+    assert "Doesn't water: an error" in said(await shown(hass))
+    left.clear()
+    while not is_open(world):
+        await world.minutes(1)
+    await world.minutes(1)
+    v = await shown(hass)
+    assert any(s.startswith("Watering until") for s in said(v)) and "Doesn't water: an error" not in said(v)
+    assert v["banner"]["tone"] == "bad" and "night_broke" in repairs(hass) and alert(hass)
+    await world.until(dt.time(12, 0))
+    assert world.rt.state.night.stopped != Stop.FAILED and world.rt.state.night.phase is Phase.DONE
+
+
 async def test_a_night_whose_steps_all_fail_ends_with_its_window(hass: HomeAssistant, world: World, options,
                                                                  monkeypatch):
     await world.install(options, at=AT)

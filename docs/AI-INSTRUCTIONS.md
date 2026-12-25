@@ -44,7 +44,7 @@ Install it through HACS first ([Install](manual/install.md)); it starts in Off.
 | **The site:** left empty, it is Home Assistant's own location. | `site.latitude`, `site.longitude`, `site.elevation_m` |
 | **The soil** (optional; since 2026.12.5), and each zone's sprinkler type: only for the longest runs the Waits page suggests. | `site.soil` (a zone may override it: `zones.<zone>.soil`), `zones.<zone>.sprinkler` |
 | **The controller:** whether it reports being online, a stuck valve or a daily limit reached, its own per-run limit as a number entity, and per zone its run-time number entity (in Live the integration writes each pass's minutes to it; nobody sets it by hand). | `entities.device_online`, `entities.valve_stuck`, `entities.daily_cap`, `entities.device_limit`, `entities.zones.<zone>.run_time` |
-| **Soil sensors**, if any: moisture probes blended with the calculated dryness, or one moisture sensor that skips a zone while the soil is still wet. | `entities.zones.<zone>.probes` and how much they count, `probes.trust`; `entities.zones.<zone>.soil` with its mark, `zones.<zone>.wet_mark` |
+| **Soil sensors**, if any: moisture probes blended with the calculated deficit, or one moisture sensor that skips a zone while the soil is still wet. | `entities.zones.<zone>.probes` and how much they count, `probes.trust`; `entities.zones.<zone>.soil` with its mark, `zones.<zone>.wet_mark` |
 | **Things that should stop or delay watering:** a switch that pauses everything, or one to wait for (a pool pump, guests). | `entities.pause_while_on`, `entities.wait_while_on` |
 | **The water bill:** the fixed charge, the flat steps (a whole month up to so many m³ costs one amount), the price per m³ of each block above them, and how the blocks apply. | `tariff.fixed`, `tariff.flat`, `tariff.blocks`, `tariff.whole_block_from` |
 | **The budget:** what irrigation may add to a summer month's bill, a winter month's, and the last 12 months', which months count as summer, the bill's reading day, and the house's own monthly water. All zones share one pool of money. How the month's money is made to last (a nightly limit by default), and the most one night may ever give (filled in by itself; leave it). With more than one zone, a weight per zone only if one zone should end less dry on a short night (default 1 each). | `budget.summer`, `budget.winter`, `budget.year`, `budget.summer_months`, `budget.reading_day`, `budget.expected_house_m3`; `budget.spread`; `night.max_l`; each zone's weight, `zones.<zone>.weight` |
@@ -63,7 +63,7 @@ What every setting means, its unit, range and default, is on the [setup page](ma
 ### Then
 
 - Set the mode to `dry_run` on `select.sprink_o_matic_mode` (with the user's yes).
-- Read the plan for tonight on `sensor.sprink_o_matic_summary` and each zone's dryness on `sensor.sprink_o_matic_zone_deficit_<zone>`, and explain them to the user in plain words.
+- Read the plan for tonight on `sensor.sprink_o_matic_summary` and each zone's deficit on `sensor.sprink_o_matic_zone_deficit_<zone>`, and explain them to the user in plain words.
 - Check `binary_sensor.sprink_o_matic_alert` and Home Assistant's repairs: a missing or silent sensor shows there.
 
 ## Goal 2: be safe
@@ -134,7 +134,8 @@ data:
 **Hardware and site.** These are worth saying even without a run:
 
 - **A rain gauge versus the forecast:** a gauge measures the rain that fell in the garden; the forecast only estimates it, and the simulator can't replay forecast rain. A gauge that reports a daily total (`entities.rain_daily`) is the most useful.
-- **Soil probes:** they correct the calculated dryness with what the soil says; `probes.trust` sets how much. Each probe learns its soaked and dry readings first (`zones.<zone>.soaked_pct`, `zones.<zone>.dry_pct`).
+- **Soil probes:** they correct the calculated deficit with what the soil says; `probes.trust` sets how much. Each probe learns its soaked and dry readings first (`zones.<zone>.soaked_pct`, `zones.<zone>.dry_pct`).
+- **The panel's Home** (merged, not in 2026.12.6 yet) shows up to four figures of the user's choice (`home.card_1` to `home.card_4`): a matter of taste, which changes nothing in the watering.
 - **The controller's own run limit,** and a run-time number per zone (`entities.zones.<zone>.run_time`): the only protection while Home Assistant is down.
 - **The flow figures:** a flow measured once (a meter read before and after a timed run, into `zones.<zone>.estimate_lpm`) beats a rated one; flows decide every litre and every cost.
 - **A tank and its pump** (a tank as `supply.type`): the tank's size, its reserve and how fast it refills (`tank.capacity_l`, `tank.reserve_l`, a level or fill flow sensor, `tank.float_band_l`, `tank.fill_lpm`) limit how much a night can water; while it refills, the night waits. The pump must deliver the zones' flows; if it can't, the real flow is lower than the figure and every zone gets less than it is booked.

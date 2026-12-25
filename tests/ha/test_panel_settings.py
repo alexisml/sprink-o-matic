@@ -310,7 +310,7 @@ async def test_zones_added_moved_and_removed(admin: Client, world: World):
     assert [z.key for z in world.rt.settings.zones] == ["lawn", "zone_1", "verge"]
     asked = await _save(admin, "zones", zone="zone_1", action="remove")
     assert asked["status"] == "ask" and asked["asks"] == [
-        "Remove Pots? Its settings and entities go, and what is known of its dryness. Its past runs stay in the books."]
+        "Remove Pots? Its settings and entities go, and what is known of its deficit. Its past runs stay in the books."]
     assert (await _save(admin, "zones", zone="zone_1", action="remove", confirm=asked["confirm"]))["status"] == "saved"
     assert [z.key for z in world.rt.settings.zones] == ["lawn", "verge"]
     assert "zone_1" not in world.entry.options["entities"]["zones"]

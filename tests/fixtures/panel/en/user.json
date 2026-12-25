@@ -2,6 +2,18 @@
  "admin": false,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No valve opens.",
+   "Tonight would water, from 00:05: Lawn, Verge."
+  ],
+  "title": "Dry run",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": null,
  "entry_id": "entry",
  "force": {
@@ -421,6 +433,7 @@
   "cut": null,
   "doing": "Dry run: no valve opens. This is what tonight would be.",
   "dry_run": true,
+  "estimated": true,
   "forced": false,
   "limit": {
    "by": "tonight's limit",
@@ -432,7 +445,101 @@
    "room_l": 4964,
    "room_min": 199
   },
+  "litres": 4900,
+  "minutes": 196,
   "night": "2026-01-13",
+  "passes": [
+   {
+    "end": "2026-01-13T00:19-03:00",
+    "now": false,
+    "start": "2026-01-13T00:05-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:33-03:00",
+    "now": false,
+    "start": "2026-01-13T00:19-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:47-03:00",
+    "now": false,
+    "start": "2026-01-13T00:33-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:01-03:00",
+    "now": false,
+    "start": "2026-01-13T00:47-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:15-03:00",
+    "now": false,
+    "start": "2026-01-13T01:01-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:29-03:00",
+    "now": false,
+    "start": "2026-01-13T01:15-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:43-03:00",
+    "now": false,
+    "start": "2026-01-13T01:29-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:57-03:00",
+    "now": false,
+    "start": "2026-01-13T01:43-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:04-03:00",
+    "now": false,
+    "start": "2026-01-13T01:57-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:11-03:00",
+    "now": false,
+    "start": "2026-01-13T02:04-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:26-03:00",
+    "now": false,
+    "start": "2026-01-13T02:12-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:40-03:00",
+    "now": false,
+    "start": "2026-01-13T02:26-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:54-03:00",
+    "now": false,
+    "start": "2026-01-13T02:40-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:08-03:00",
+    "now": false,
+    "start": "2026-01-13T02:54-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:22-03:00",
+    "now": false,
+    "start": "2026-01-13T03:08-03:00",
+    "zone": "verge"
+   }
+  ],
   "phase": "Done",
   "plan": true,
   "under_way": false,
@@ -443,7 +550,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 12,
+ "version": 13,
  "warnings": [],
  "water": {
   "estimated": true,
@@ -478,6 +585,58 @@
  },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T00:05:30-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "watered, 3000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "waited: watered last night",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
@@ -525,6 +684,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Waters tonight (dry run)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T02:04-03:00",
     "litres": 2975,
@@ -535,13 +698,63 @@
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 3000,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T02:06:00-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "watered, 2000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "waited: watered last night",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 25.0,
    "due_mm": 7.0,
    "flow": {
@@ -589,6 +802,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Waters tonight (dry run)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T03:22-03:00",
     "litres": 1925,
@@ -599,10 +816,8 @@
     "start": "2026-01-13T02:04-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 2000,
-   "watering": null,
    "weight": 1.0
   }
  ]

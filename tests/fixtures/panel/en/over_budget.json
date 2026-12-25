@@ -2,6 +2,18 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No valve opens.",
+   "No watering tonight. Lawn: the budget doesn't reach (33 of 3000 L) · Verge: the budget doesn't reach (33 of 2000 L)."
+  ],
+  "title": "Dry run",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": [],
  "entry_id": "entry",
  "force": {
@@ -278,7 +290,7 @@
      "label": "Off",
      "refused": null
     },
-    "says": "No night runs. The dryness, the money and the tank are still kept up to date.",
+    "says": "No night runs. The deficit, the money and the tank are still kept up to date.",
     "value": "off"
    },
    {
@@ -479,6 +491,7 @@
   "cut": null,
   "doing": "Dry run: no valve opens. This is what tonight would be.",
   "dry_run": true,
+  "estimated": false,
   "forced": false,
   "limit": {
    "by": "the money left this month",
@@ -490,7 +503,10 @@
    "room_l": 33,
    "room_min": 1
   },
+  "litres": 0,
+  "minutes": 0,
   "night": "2026-01-13",
+  "passes": [],
   "phase": "Done",
   "plan": true,
   "under_way": false,
@@ -501,7 +517,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 12,
+ "version": 13,
  "warnings": [],
  "water": {
   "estimated": true,
@@ -536,6 +552,58 @@
  },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T00:05:30-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "watered, 3000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "waited: watered last night",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
@@ -583,6 +651,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Doesn't water: the budget doesn't reach (33 of 3000 L) (dry run)",
+    "tone": "bad"
+   },
    "tonight": {
     "end": null,
     "litres": 0,
@@ -593,13 +665,63 @@
     "start": null,
     "why": "no_budget"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 3000,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T02:06:00-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "watered, 2000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "waited: watered last night",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 25.0,
    "due_mm": 7.0,
    "flow": {
@@ -647,6 +769,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Doesn't water: the budget doesn't reach (33 of 2000 L) (dry run)",
+    "tone": "bad"
+   },
    "tonight": {
     "end": null,
     "litres": 0,
@@ -657,10 +783,8 @@
     "start": null,
     "why": "no_budget"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 2000,
-   "watering": null,
    "weight": 1.0
   }
  ]

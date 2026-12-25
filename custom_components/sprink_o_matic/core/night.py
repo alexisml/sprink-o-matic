@@ -73,6 +73,14 @@ class Wait(enum.StrEnum):
     UNREACHABLE = "unreachable"   # the controller can't be reached, or its fault sensors can't be read
 
 
+HOLDS = frozenset(Wait) - {Wait.SOAK}       # what holds a night up: not the soak between passes, a part of watering
+
+
+def held_min(waits_min: dict[str, int]) -> dict[str, int]:
+    """Of a night's waits, those that held it up, an older release's too."""
+    return {k: v for k, v in waits_min.items() if k != Wait.SOAK}
+
+
 class Stop(enum.StrEnum):
     DEVICE_UNREACHABLE = "device_unreachable"    # past UNREACHABLE_WAIT_MIN, or a second outage
     VALVE_STUCK = "valve_stuck"

@@ -470,7 +470,7 @@
      "changed": false,
      "choices": null,
      "default": 15.0,
-     "help": "Sequedad desde la cual hay extremo.",
+     "help": "Déficit hídrico desde el cual hay extremo.",
      "high": 300,
      "key": "extreme_mm",
      "kind": "number",
@@ -487,7 +487,7 @@
      "changed": false,
      "choices": null,
      "default": 5,
-     "help": "Días en esa sequedad o más antes de que haya extremo.",
+     "help": "Días en ese déficit o más antes de que haya extremo.",
      "high": 60,
      "key": "extreme_days_in",
      "kind": "integer",
@@ -577,9 +577,301 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
+   },
+   {
+    "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "home": {
+  "page": {
+   "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "limit",
+     "help": "La cifra de la izquierda.",
+     "high": null,
+     "key": "home_card_1",
+     "kind": "choice",
+     "label": "Primera cifra",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "limit"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "water",
+     "help": "La que va al lado.",
+     "high": null,
+     "key": "home_card_2",
+     "kind": "choice",
+     "label": "Segunda cifra",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "water"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "Una más, abajo. Vacía: ninguna.",
+     "high": null,
+     "key": "home_card_3",
+     "kind": "choice",
+     "label": "Tercera cifra",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "La última. Vacía: ninguna.",
+     "high": null,
+     "key": "home_card_4",
+     "kind": "choice",
+     "label": "Cuarta cifra",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    }
+   ],
+   "more": null,
+   "page": "home",
+   "says": [],
+   "seen": "a8cbaca908336014",
+   "title": "Página de inicio",
+   "zone": null
+  },
+  "pages": [
+   {
+    "about": "Dónde está el jardín: con eso se calcula cuánta agua pierde cada día. Vacío, es la ubicación de Home Assistant.",
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "about": "Cómo se calcula tu factura del agua, para que cada riego tenga su precio. Copialo de la factura.",
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "about": "Las partes del jardín, cada una con su válvula: qué tamaño tiene, cuándo está bastante seca para regar y cuánta agua recibe.",
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "about": "Lo máximo para gastar en riego por mes y por año, y cómo se hace durar ese dinero.",
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "about": "De dónde sale el agua. Si es de un tanque: su tamaño, cómo se llena y cuánto usa la casa.",
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "about": "Las horas en que puede regar, de un inicio a un fin. Cada uno es una hora fija, o minutos antes o después del amanecer o del atardecer.",
+    "page": "window",
+    "title": "Ventana horaria"
+   },
+   {
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -868,9 +1160,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -928,9 +1225,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1030,7 +1332,7 @@
  },
  "probes": {
   "page": {
-   "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+   "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
    "fields": [
     {
      "above_low": false,
@@ -1038,7 +1340,7 @@
      "changed": false,
      "choices": null,
      "default": 80.0,
-     "help": "Cuánto cuentan las sondas de suelo al lado de la sequedad propia de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya.",
+     "help": "Cuánto cuentan las sondas de suelo al lado del déficit propio de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya.",
      "high": 100,
      "key": "probes_trust",
      "kind": "number",
@@ -1094,9 +1396,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1131,7 +1438,7 @@
  },
  "remove": {
   "asks": [
-   "¿Quitar Verge? Se van sus ajustes y sus entidades, y lo que se sabe de su sequedad. Sus riegos pasados siguen en las cuentas."
+   "¿Quitar Verge? Se van sus ajustes y sus entidades, y lo que se sabe de su déficit. Sus riegos pasados siguen en las cuentas."
   ],
   "changed": true,
   "confirm": "b9d9f25f985e8fcd",
@@ -1290,9 +1597,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1655,9 +1967,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1827,9 +2144,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -2145,9 +2467,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -2388,9 +2715,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -2487,11 +2819,11 @@
      "changed": true,
      "choices": null,
      "default": 8.0,
-     "help": "La zona necesita riego cuando su sequedad llega a esto.",
+     "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
-     "label": "Toca riego en",
+     "label": "Riega desde",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -2538,11 +2870,11 @@
      "changed": false,
      "choices": null,
      "default": 25.0,
-     "help": "El balance nunca pasa de esta sequedad.",
+     "help": "El balance nunca pasa de este déficit.",
      "high": 300,
      "key": "cap_mm",
      "kind": "number",
-     "label": "Sequedad máxima contada",
+     "label": "Déficit máximo contado",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -2606,7 +2938,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
+     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
@@ -2691,7 +3023,7 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "Encendido: la sequedad de esta zona decide si hay extremo.",
+     "help": "Encendido: el déficit de esta zona decide si hay extremo.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
@@ -2941,7 +3273,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas.",
+     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Sondas de suelo",
@@ -2994,9 +3326,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -3093,11 +3430,11 @@
      "changed": false,
      "choices": null,
      "default": 8.0,
-     "help": "La zona necesita riego cuando su sequedad llega a esto.",
+     "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
-     "label": "Toca riego en",
+     "label": "Riega desde",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -3144,11 +3481,11 @@
      "changed": false,
      "choices": null,
      "default": 25.0,
-     "help": "El balance nunca pasa de esta sequedad.",
+     "help": "El balance nunca pasa de este déficit.",
      "high": 300,
      "key": "cap_mm",
      "kind": "number",
-     "label": "Sequedad máxima contada",
+     "label": "Déficit máximo contado",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -3212,7 +3549,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
+     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
@@ -3297,7 +3634,7 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "Encendido: la sequedad de esta zona decide si hay extremo.",
+     "help": "Encendido: el déficit de esta zona decide si hay extremo.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
@@ -3547,7 +3884,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas.",
+     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Sondas de suelo",
@@ -3600,9 +3937,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",

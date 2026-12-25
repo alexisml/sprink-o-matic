@@ -2,6 +2,18 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No corre ninguna noche.",
+   "Todavía no hay plan para la próxima noche."
+  ],
+  "title": "Apagado",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": [],
  "entry_id": "entry",
  "force": {
@@ -136,7 +148,7 @@
      "label": "Apagado",
      "refused": null
     },
-    "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
+    "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
     "value": "off"
    },
    {
@@ -179,7 +191,7 @@
    }
   ],
   "label": "Apagado",
-  "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
+  "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
   "value": "off"
  },
  "money": {
@@ -337,9 +349,13 @@
   "cut": null,
   "doing": "Apagado: no corre ninguna noche.",
   "dry_run": false,
+  "estimated": false,
   "forced": false,
   "limit": null,
+  "litres": null,
+  "minutes": null,
   "night": null,
+  "passes": [],
   "phase": "Inactivo",
   "plan": false,
   "under_way": false,
@@ -350,7 +366,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 12,
+ "version": 13,
  "warnings": [],
  "water": {
   "estimated": false,
@@ -380,6 +396,58 @@
  },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 0.0,
    "due_mm": 9.0,
    "flow": {
@@ -422,14 +490,68 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Apagado",
+    "tone": "off"
+   },
    "tonight": null,
-   "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 0.0,
    "due_mm": 7.0,
    "flow": {
@@ -472,11 +594,13 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Apagado",
+    "tone": "off"
+   },
    "tonight": null,
-   "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null,
    "weight": 1.0
   }
  ]

@@ -349,7 +349,7 @@ test("asked again at once after a cancel, the question stays, and Back still clo
     const button = (inside: string) => el.shadowRoot.querySelector(`${inside} button, ${inside} ha-button`) as HTMLElement;
     button(".dialog").click();
     await el.updateComplete;
-    button(".now").click();
+    button(".tonight .actions").click();
   });
   await page.waitForTimeout(200);
   await expect(dialog(page)).toBeVisible();
@@ -368,7 +368,7 @@ test("cancelled, asked again and cancelled at once: one step back, not two", asy
     const cancel = () => button(".dialog").click();
     cancel();
     await el.updateComplete;
-    button(".now").click();
+    button(".tonight .actions").click();
     await el.updateComplete;
     cancel();
     await el.updateComplete;

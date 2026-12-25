@@ -470,7 +470,7 @@
      "changed": false,
      "choices": null,
      "default": 15.0,
-     "help": "Dryness at which it is extreme.",
+     "help": "Water deficit at which it is extreme.",
      "high": 300,
      "key": "extreme_mm",
      "kind": "number",
@@ -577,9 +577,301 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
+   },
+   {
+    "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "home": {
+  "page": {
+   "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "limit",
+     "help": "The figure on the left.",
+     "high": null,
+     "key": "home_card_1",
+     "kind": "choice",
+     "label": "First figure",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "limit"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "water",
+     "help": "The one beside it.",
+     "high": null,
+     "key": "home_card_2",
+     "kind": "choice",
+     "label": "Second figure",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "water"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "One more, under them. Empty: none.",
+     "high": null,
+     "key": "home_card_3",
+     "kind": "choice",
+     "label": "Third figure",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "The last one. Empty: none.",
+     "high": null,
+     "key": "home_card_4",
+     "kind": "choice",
+     "label": "Fourth figure",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    }
+   ],
+   "more": null,
+   "page": "home",
+   "says": [],
+   "seen": "a8cbaca908336014",
+   "title": "Home page",
+   "zone": null
+  },
+  "pages": [
+   {
+    "about": "Where the garden is: how much water it loses each day is worked out from this. Empty, it is Home Assistant's own location.",
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "about": "How your water bill is worked out, so that each watering has its price. Copy it from the bill.",
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "about": "The parts of the garden, each with its own valve: how big it is, when it is dry enough to water, and how much it gets.",
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "about": "The most to spend on watering in a month and in a year, and how that money is made to last.",
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "about": "Where the water comes from. If it is a tank: its size, how it fills, and what the house takes from it.",
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "about": "The hours when it may water, from a start to an end. Each is a clock time, or minutes before or after sunrise or sunset.",
+    "page": "window",
+    "title": "Watering window"
+   },
+   {
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -868,9 +1160,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -928,9 +1225,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1030,7 +1332,7 @@
  },
  "probes": {
   "page": {
-   "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+   "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
    "fields": [
     {
      "above_low": false,
@@ -1038,7 +1340,7 @@
      "changed": false,
      "choices": null,
      "default": 80.0,
-     "help": "How much the soil probes count next to the integration's own dryness. 0: they are only shown; 100: they decide alone. A zone may set its own.",
+     "help": "How much the soil probes count next to the integration's own deficit. 0: they are only shown; 100: they decide alone. A zone may set its own.",
      "high": 100,
      "key": "probes_trust",
      "kind": "number",
@@ -1094,9 +1396,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1131,7 +1438,7 @@
  },
  "remove": {
   "asks": [
-   "Remove Verge? Its settings and entities go, and what is known of its dryness. Its past runs stay in the books."
+   "Remove Verge? Its settings and entities go, and what is known of its deficit. Its past runs stay in the books."
   ],
   "changed": true,
   "confirm": "b9d9f25f985e8fcd",
@@ -1290,9 +1597,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1655,9 +1967,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1827,9 +2144,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -2145,9 +2467,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -2388,9 +2715,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -2487,7 +2819,7 @@
      "changed": true,
      "choices": null,
      "default": 8.0,
-     "help": "The zone is due when its dryness reaches this.",
+     "help": "The zone needs water when its water deficit reaches this.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
@@ -2606,7 +2938,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
+     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
@@ -2691,7 +3023,7 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "On: this zone's dryness decides whether it is extreme.",
+     "help": "On: this zone's deficit decides whether it is extreme.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
@@ -2941,7 +3273,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust.",
+     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Soil probes",
@@ -2994,9 +3326,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -3093,7 +3430,7 @@
      "changed": false,
      "choices": null,
      "default": 8.0,
-     "help": "The zone is due when its dryness reaches this.",
+     "help": "The zone needs water when its water deficit reaches this.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
@@ -3212,7 +3549,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
+     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
@@ -3297,7 +3634,7 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "On: this zone's dryness decides whether it is extreme.",
+     "help": "On: this zone's deficit decides whether it is extreme.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
@@ -3547,7 +3884,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust.",
+     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Soil probes",
@@ -3600,9 +3937,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",

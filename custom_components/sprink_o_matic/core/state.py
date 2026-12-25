@@ -39,6 +39,7 @@ from .trace import NightTrace
 from .trace import step as tstep
 
 RAIN_GAP_HOURS = 2          # more unknown-rain hours than this in the last 24: rain unknown
+RAIN_DAYS_KEPT = 9          # the panel shows seven, up to yesterday's or today's (home.py)
 STATION_DAYS_KEPT = 31      # the station's daily record kept for the forecast's scale (limit.SCALE_DAYS)
 STATION_DAY_HOURS = 20      # a day with fewer hours of temperature isn't used for the scale
 LEDGER_DAYS = 400           # runs kept: 13 months
@@ -117,6 +118,8 @@ class State:
     # the station's last days (local dates): (day, ET0 mm, highest °C, lowest °C, hours with a temperature),
     # to scale a forecast's Hargreaves ET0 to the station (F-200, D-58)
     station_days: tuple[tuple[dt.date, float, float, float, int], ...] = ()
+    # the rain the balance was given, by local day (mm), for the panel's last days (D-73)
+    rain_days: tuple[tuple[dt.date, float], ...] = ()
     # the month's money gone (F-230): this billing month's notices
     gone: gone_mod.Gone = field(default_factory=gone_mod.Gone)
     # the dismissed warnings (D-62), by key, and when the weekly reminder last went (None: not started)
@@ -182,7 +185,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     the hour as a gap."""
     deficits, last = dict(state.deficits), state.last_hour
     filled, gaps, lacks = list(state.filled_hours), list(state.rain_gaps), list(state.gaps)
-    days = {d[0]: list(d) for d in state.station_days}
+    days, rained = {d[0]: list(d) for d in state.station_days}, dict(state.rain_days)
     for h in sorted(rows, key=lambda r: r.start):
         if last is not None and h.start <= last:
             continue
@@ -197,6 +200,9 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
             d[1], d[2], d[3], d[4] = d[1] + e, max(d[2], h.t_c), min(d[3], h.t_c), d[4] + 1
         if h.rain_mm is None:
             gaps.append(h.start)
+        elif h.rain_mm > 0:
+            local = h.start.astimezone(tz).date()
+            rained[local] = rained.get(local, 0.0) + h.rain_mm
         lacks += [(h.start, key) for key in missing(settings, h, tz)]
         for z in settings.zones:
             deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e,
@@ -206,7 +212,9 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
         return state
     since = last - dt.timedelta(hours=23)
     kept = tuple(tuple(d) for _, d in sorted(days.items())[-STATION_DAYS_KEPT:])
+    oldest = last.astimezone(tz).date() - dt.timedelta(days=RAIN_DAYS_KEPT - 1)
     return dataclasses.replace(state, deficits=deficits, last_hour=last, station_days=kept,
+                               rain_days=tuple(d for d in sorted(rained.items()) if d[0] >= oldest),
                                forecast_rain=tuple((t, mm) for t, mm in state.forecast_rain if t > last),
                                filled_hours=tuple(x for x in filled if x >= since),
                                rain_gaps=tuple(x for x in gaps if x >= since),
@@ -615,6 +623,15 @@ def shown_plan(state: State) -> Plan | None:
     """The plan, while it is for a night that hasn't begun (shown in its place until then)."""
     p, n = state.plan, state.night
     return p if p and (n.night is None or p.summary.night > n.night) else None
+
+
+PLAN_OLD = dt.timedelta(minutes=90)     # it is made again every hour: an older one wasn't (writer's default)
+
+
+def plan_lost(state: State, now: dt.datetime, failed: bool) -> bool:
+    """The next night's plan couldn't be made (`failed`), or is older than its hourly renewal allows."""
+    p = shown_plan(state)
+    return not night_mod.under_way(state.night) and (failed or p is not None and now - p.at > PLAN_OLD)
 
 
 def month_use(state: State, settings: Settings, today: dt.date) -> budget.MonthUse:

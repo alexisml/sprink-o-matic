@@ -867,7 +867,7 @@ Contents:
   | The tabs on a phone | "bottom bar with icons, like HA settings" (on a wide screen, in the top bar, as there) | A row at the top that slides |
   | Budget care | Save is enough; YOLO still asks, and so does any change of mode. It corrects D-57 | Always asking |
   | Rarely used settings | "I like the advanced switch": one switch, with a line saying what it shows | A closed part at the end of each page |
-  | Home | "home doesn't get mode": no mode to change or read, and the tank beside what limits tonight | The month's money too; neither |
+  | Home | "home doesn't get mode": no mode to change or read, and the tank beside what limits tonight (corrected by D-73) | The month's money too; neither |
   | Money in Spanish | "dinero" | "plata" |
 
 - **Rejected:**
@@ -886,6 +886,7 @@ Contents:
   - *Our settings are "Ajustes" in Spanish,* the tab, its pages and every sentence (the word for the tab is the owner's). "Configuración" is only Home Assistant's menu, and "Configurar" its flow. *Rejected:* "Configuración", Home Assistant's own word, which its bottom bar cuts off with five tabs.
   - *Tonight is one card,* the same on Home and the force pages, with each zone's dryness added where the page has no place for it.
   - *The page's lines aren't in Configure:* its forms keep their own descriptions.
+- **Corrected by D-73 (2026-12-24, the owner's):** the tank isn't on Home unless chosen ("but instead of tank, what limits"). Home has its parts apart, and the Tonight card with the limits and the tank is only on the pages that ask for a decision. The name of the mode in Off and Dry run is in the banner, not in tonight's sentence.
 - **Status:** Shipped 2026.12.6.
 - **Features:** F-232, F-064 (its rules corrected, X-15).
 
@@ -910,6 +911,46 @@ Contents:
   - *No cost per zone, and none per litre:* the price of a litre depends on the bill's steps, and so on which zone is counted first.
 - **Status:** Merged, not in 2026.12.6 yet.
 - **Features:** F-232, F-060, F-061, F-213, F-228.
+
+### D-73 Home at a glance: one meaning for each colour, a banner, each zone's last days
+- **Decided 2026-12-24 by the owner,** one question at a time over mock-ups: the main page was "too like...flat, needs some design, color maybe for when things are good, bad, due... maybe some graph of zone status for the last days".
+
+  | Question | Chosen | Rejected |
+  |---|---|---|
+  | How a zone shows its state | Its bar takes the colour: green fine, amber due or waiting, red a problem, grey paused or off, with the word beside it. One meaning for the whole panel | A coloured chip with a neutral bar; a round icon as Home Assistant's tiles, without a bar |
+  | The word for what the soil lacks, in Spanish | "Déficit" on screen, "déficit hídrico" where it is explained ("what does sequedad mean?") | "Déficit hídrico" everywhere; "Falta de agua" |
+  | The word for a zone to water ("le toca" "sounds awful") | "Riega esta noche" / "No riega esta noche", and what holds it: "Espera por viento" | "Pendiente" / "Al día"; "Necesita riego" / "Sin necesidad", which he chose first |
+  | A zone's last days | A strip of seven marks a zone, "with an optional C chart if you press a view more": all the zones' lines, the limit and the waterings | A line of the deficit under each zone |
+  | The top of Home | A banner, always there, with two figures under it: "instead of tank, what limits", and the water planned; "make the cards configurable in settings" | The tank as one of the two; the figures alone; the banner only when something is wrong |
+  | Tonight | Lines with icons, "with a B that can be expanded to see it (without the things that are repeated, liters and cost)" | The timeline in the lines' place |
+
+- **Writer's defaults:**
+  - *In English, "deficit" too,* in place of "dryness": the sensor was "deficit" already, and one thing has one word (UX.md, 8). *Rejected:* changing the Spanish alone. No entity's name changes: none said "dryness" or "sequedad". The trace's step keeps its name, `dryness`, which is a key.
+  - *A dry run's zone keeps its colour, with "(dry run)" after its words.* Its banner is grey. *Rejected:* every zone grey in a dry run, which is where a new user first sees what each would do.
+  - *A zone fine and not watering is green,* one that waters tonight is amber: due, not a fault.
+  - *A zone still short of water that rests after a watering waits, in amber,* and so does the banner: it is due, and the rest holds it. *Rejected:* green, with its bar full.
+  - *"All in order" is never above anything that isn't:* one list has every reason (`core/fine.py`), for the banner and the zones alike, and a kind it doesn't know counts as one. A test holds the list to its two sources: a new field of the state or of what the view reads, or a new repair, fails it until the list reads it or it is said to be no trouble. *Rejected:* a green banner with warnings under it; a condition for each case where the banner is made, which is how the first version called a night without wind data fine.
+  - *What is missing is said in the evening,* not after a night without water: an input that can't be read, by name. One with a fallback is amber, and not said once its repair is ignored. *Rejected:* only the alert, which comes when the night is already lost; red for every input.
+  - *A plan that is old or couldn't be made isn't tonight's:* after 90 minutes, or when the next one fails, there is no plan. *Rejected:* the old one with a note beside it.
+  - *The last night's end stays in the banner until the next night begins:* red if something stopped it, amber if its time ran out, grey if a person did or it was on paper. *Rejected:* until the next plan, which is minutes later; red for them all.
+  - *A pause or a skip makes the banner grey,* "Paused" or "Not every zone waters tonight". *Rejected:* green, since the person chose it: a pause forgotten for a month would look like all is well.
+  - *While a night runs the title stays "Watering",* in the tone of the worst zone. *Rejected:* the title of what is wrong with another zone, with the water running.
+  - *A warning that Home Assistant has just started:* five minutes in which what can't be read yet is amber. *Rejected:* red at every restart.
+  - *Marks at 3 to 1 on the light card,* by mixing the theme's colour with the text's. *Rejected:* leaving amber at 1.96 to 1 since the words carry it; colours of our own, which a theme can't change.
+  - *Red is also a zone short of water that nothing will help by itself:* no rain data, no flow, no money. *Rejected:* amber, as if it waited for something.
+  - *The figures are up to four of six:* what limits tonight, the water planned, the zones that water, the tank, the month's cost and the month's water. They are the integration's settings, the same for everyone in the house. *Rejected:* a choice in each browser, which a second phone doesn't have; hiding them all.
+  - *One mark a day:* what was done, else what went wrong, else the wait, else the rain, and the sentence has them all. A watering cut short is never green. Rain counts from 1 mm. *Rejected:* two marks in one day, too small on a phone.
+  - *A night that failed and goes on says what it does:* the alert stays, and the banner red with it, but a zone being watered isn't "Doesn't water: an error". *Rejected:* the zones red until morning, against the valve.
+  - *What held a short night is never the soak between passes:* it is a part of watering, as budget versus need has it (`night.held_min`, for both). *Rejected:* the longest wait of all, which with a long soak was always the soak, whatever the wind did.
+  - *A day is said by a press,* under the strip. *Rejected:* a tooltip: a phone has no hover.
+  - *The chart is in percent of each zone's own limit,* so one line at 100% is the limit of them all. *Rejected:* millimetres, with a limit line for each zone; two axes.
+  - *The chart is Home Assistant's own* (`ha-chart-base`), which was there before the panel in 2026.11.0 and 2026.12.3, on every way in. It adds nothing to the file. Where it is missing, the same figures are a table, which a screen reader has either way. *Rejected:* a chart library in the panel, hundreds of kilobytes for one chart; its history card, which isn't loaded for a panel; drawing it ourselves in SVG, axes and touch included.
+  - *Its history is Home Assistant's,* and the strip's the nights already kept. *Rejected:* a history of our own for the chart, a second book to keep right.
+  - *A night under way shows what it did and does, not what comes:* the next passes are decided as it goes. *Rejected:* drawing the evening's plan as if it still held.
+  - *The litres in ready-made sentences* ("watered, 1200 L") are put in the user's number format by the page, in one place, where the view arrives. *Rejected:* by the integration, which doesn't know that format; a number beside each sentence, for each page to put together.
+  - *Weight, flow, last watering and probes are folded* under each zone. *Rejected:* leaving them in view, with the strip added.
+- **Status:** Merged, not in 2026.12.6 yet.
+- **Features:** F-232, F-221.
 
 ## Open questions
 
@@ -1049,3 +1090,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-24 | D-71, the owner's, built, not released: the panel follows a written protocol, [UX.md](UX.md), and is drawn with Home Assistant's own elements, each with a plain stand-in. Help is under each field instead of behind a "?"; every settings page has its line; the mode and budget care explain each option and wait for Save; force irrigate has its own section on Home and keeps tonight's plan in view (F-232). The tabs are at the bottom on a phone, with icons; Home has the tank and no mode, and tonight's sentence names Dry run and Off in every state; budget care needs no question after Save, but for YOLO. F-064's rule on care under `calendar` corrected (X-15). |
 | 2026-12-24 | Release 2026.12.6: everything merged since 2026.12.5 (#86, messages that name each settings page by its title, and a test that failed at some seconds of the clock), which the rows above call not released: the panel's tabs and the mode in its settings (D-70), and the UX protocol on Home Assistant's own elements (D-71). |
 | 2026-12-24 | D-72, the owner's, built, not released: the panel's tab Money is Costs, and shows the billing month's water beside its cost: in all, by zone, and the last night's, with what is estimated, what someone else gave and what a dry run leaves out. With free water it shows the water alone. The address `/money` still opens it (F-232). |
+| 2026-12-24 | D-73, the owner's, built, not released: the panel's Home at a glance. A banner says in one colour how it is and what happens tonight, green only when nothing is wrong, waiting, paused or unknown; up to four figures, chosen in the settings; tonight as lines, with a timeline to open; each zone's bar in the colour of its state, with its last seven days, and a chart of every zone's deficit. "Dryness" is "deficit" in every text a user reads ("Déficit"), and a zone "waters tonight" ("Riega esta noche") instead of being due. Corrects D-71: the tank is on Home only if chosen (F-232). |

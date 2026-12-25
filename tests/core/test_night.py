@@ -1126,3 +1126,9 @@ def test_a_pass_closed_by_the_watch_is_booked_by_the_next_step(settings):
     assert again.closing_since == now and again.close_sent == now + night.CLOSE_RETRY
     for other in (dataclasses.replace(real, dry_run=True), dataclasses.replace(real, watering=None)):
         assert night.closing(other, now) is other
+
+
+def test_the_soak_never_holds_a_night_up():
+    """One rule for what held a short night: the zones' rows, Home's last days and budget versus need all use it."""
+    assert night.held_min({"soak": 78, "wind": 25, "of_an_older_release": 3}) == {"wind": 25, "of_an_older_release": 3}
+    assert night.HOLDS == set(night.Wait) - {night.Wait.SOAK}

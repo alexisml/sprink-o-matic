@@ -14,13 +14,16 @@ from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.const import EVENT_PANELS_UPDATED
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_capture_events
 
 from custom_components.sprink_o_matic import panel, words
+from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import messages, view
+from custom_components.sprink_o_matic.core import state as S
 
 from .harness import World
 
@@ -512,6 +515,96 @@ async def test_the_costs_have_a_real_nights_water_and_what_it_cost(hass: HomeAss
     assert v["water"]["outside_l"] == round(theirs)
     assert v["water"]["last_night"]["litres"] == sum(z["litres"] for z in v["last_night"]["zones"])
     assert v["money"]["spent"] == messages.money(float(hass.states.get("sensor.sprink_o_matic_month_cost").state))
+
+
+async def test_home_says_how_it_is_with_the_figures_chosen(hass: HomeAssistant, world: World, options):
+    """D-73: the banner, each zone's state and last days, through a Live night; the figures are a setting."""
+    await world.install(options)
+    admin, user = await _users(hass)
+    first = await _view(hass, user)
+    assert first["banner"]["tone"] == "off"                                               # an install is a dry run
+    assert {d["kind"] for z in first["zones"] for d in z["days"]} <= {"none", "rained"}   # no night yet
+    await world.go_live()
+    await world.until(dt.time(7))
+    v = await _view(hass, user)
+    assert all(z["fraction"] == 1 for z in v["zones"])                        # one dose isn't all they lack, so they
+    assert {z["state"]["tone"] for z in v["zones"]} == {v["banner"]["tone"]} == {"wait"}      # rest a night, still due
+    ran = {r.zone: r for r in world.rt.state.runs if r.source == "auto"}
+    assert ran
+    for z in v["zones"]:
+        assert (z["days"][-1]["kind"] == "watered") == (z["key"] in ran) and len(z["days"]) == 7
+        assert hass.states.get(z["deficit_id"]).attributes["state_class"] == "measurement"    # so it has statistics
+    assert v["cards"] == ["limit", "water"]
+    seen = (await admin.ask(hass, type="sprink_o_matic/settings/get", page="home"))["result"]["page"]["seen"]
+    saved = await admin.ask(hass, type="sprink_o_matic/settings/save", page="home", seen=seen,
+                            values={"home_card_1": "month_litres", "home_card_3": "zones"})
+    assert saved["result"]["status"] == "saved"
+    assert (await _view(hass, user))["cards"] == ["month_litres", "water", "zones"]
+
+
+def _home(v: dict) -> tuple[str, str]:
+    return v["banner"]["tone"], " ".join((v["banner"]["title"], *v["banner"]["says"]))
+
+
+async def test_homes_banner_is_green_only_while_every_input_can_be_read(hass: HomeAssistant, world: World, options):
+    """D-73: what stops a watering is told in the evening, not after a night without one; and it goes by itself."""
+    await world.install(options, whole=True)
+    await world.go_live()
+    await world.minutes(6)                                          # past the start's grace
+    _, user = await _users(hass)
+    assert _home(await _view(hass, user))[0] == "good"
+    world.sensors["sensor.gust"] = None
+    await user.ask(hass, type="sprink_o_matic/subscribe", language="en")
+    await world.minutes(2)                                          # told by the minute: no state of ours changed
+    tone, says = _home(user.events(user.id)[-1])
+    assert tone == "bad" and "gust" in says and "Tonight's watering" not in says
+    world.sensors["sensor.gust"] = 4.0
+    await world.minutes(2)
+    assert _home(user.events(user.id)[-1])[0] == "good"
+    hass.states.async_remove("switch.valve_2")
+    tone, says = _home(await _view(hass, user))
+    assert tone == "bad" and "switch.valve_2" in says
+    world.set("switch.valve_2", "off")
+    hass.states.async_remove("weather.home")                        # one with a fallback: a repair, and amber
+    world.rt.check_repairs()
+    tone, says = _home(await _view(hass, user))
+    assert tone == "wait" and "weather.home" in says
+    ir.async_ignore_issue(hass, DOMAIN, f"{world.entry.entry_id}_missing_entity_weather.home", True)
+    assert _home(await _view(hass, user))[0] == "good"              # the person has chosen to live with it
+
+
+async def test_home_says_when_the_plan_couldnt_be_made(hass: HomeAssistant, world: World, options, monkeypatch):
+    await world.install(options, whole=True)
+    await world.go_live()
+    _, user = await _users(hass)
+    assert _home(await _view(hass, user))[0] == "good"
+
+    def fails(*_a, **_kw):
+        raise RuntimeError("no plan")
+    with monkeypatch.context() as m:
+        m.setattr(S, "plan", fails)
+        await world.rt.async_refresh_plan()
+    v = await _view(hass, user)
+    tone, says = _home(v)
+    assert tone == "bad" and "couldn't be made" in says and not v["tonight"]["plan"]
+    await world.rt.async_refresh_plan()
+    assert _home(await _view(hass, user))[0] == "good"
+
+
+async def test_a_night_cut_short_and_a_skip_pressed_during_it_say_so(hass: HomeAssistant, world: World, options):
+    await world.install(options, whole=True)
+    await world.go_live()
+    await world.until(dt.time(0, 30))
+    _, user = await _users(hass)
+    world.rt.set(skip=frozenset({"verge"}))
+    verge = {z["key"]: z for z in (await _view(hass, user))["zones"]}["verge"]
+    assert verge["state"] == {"tone": "wait", "says": "Waters tonight. The next night is skipped"}
+    world.disobeys = {"lawn": ("open",), "verge": ("open",)}
+    await world.until(dt.time(7))
+    zones = {z["key"]: z["days"][-1] for z in (await _view(hass, user))["zones"]}
+    assert (zones["lawn"]["kind"], zones["lawn"]["tone"]) == ("watered", "bad")
+    assert zones["lawn"]["says"].startswith("watered, ") and "the valve didn't open" in zones["lawn"]["says"]
+    assert (zones["verge"]["kind"], zones["verge"]["tone"]) == ("problem", "bad")
 
 
 async def test_the_panels_files_are_served_once_and_only_when_built(hass: HomeAssistant, monkeypatch, tmp_path):

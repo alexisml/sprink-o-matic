@@ -433,7 +433,7 @@ def causes(settings: Settings, days: list[sim.Day], flows: dict[str, water.Flow 
             continue
         short += 1
         zones |= left or set(n.limit.get("parts", {}))
-        wait = {k: v for k, v in n.waits_min.items() if k != night_mod.Wait.SOAK}
+        wait = night_mod.held_min(n.waits_min)
         missing = sum(v / f.lpm for k, v in n.short_l.items() if (f := water.usable(flows.get(k))) is not None)
         least = max(missing, sum(wait.values())) / 2
         waited = (w for w in (night_mod.Wait.TANK, night_mod.Wait.WIND) if wait.get(w) and wait[w] >= least)

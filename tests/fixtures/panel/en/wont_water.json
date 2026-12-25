@@ -1,0 +1,786 @@
+{
+ "admin": true,
+ "alert": null,
+ "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No watering tonight. Lawn: no flow known: give the zone an estimated flow (would need 3000 L)."
+  ],
+  "title": "There is a problem",
+  "tone": "bad"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
+ "dismissed": [],
+ "entry_id": "entry",
+ "force": {
+  "choices": [
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 0",
+     "cost": "$ 0",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 0,
+     "minutes": 0,
+     "start": "2026-01-12T20:00-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
+       "name": "Lawn",
+       "says": "no flow known: give the zone an estimated flow (would need 2500 L)"
+      },
+      {
+       "key": "verge",
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
+       "name": "Verge",
+       "says": "under the minimum dose (1 of 5 mm)"
+      }
+     ]
+    },
+    "key": "force_now",
+    "kind": "force",
+    "label": "Force now",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force now",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 0",
+     "cost": "$ 0",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 0,
+     "minutes": 0,
+     "start": "2026-01-13T00:05-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
+       "name": "Lawn",
+       "says": "no flow known: give the zone an estimated flow (would need 3000 L)"
+      },
+      {
+       "key": "verge",
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
+       "name": "Verge",
+       "says": "under the minimum dose (1 of 5 mm)"
+      }
+     ]
+    },
+    "key": "force_tonight",
+    "kind": "force",
+    "label": "Force tonight",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force tonight",
+     "refused": null
+    },
+    "when": "tonight"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 2",
+     "cost": "$ 2",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 200,
+     "minutes": 8,
+     "start": "2026-01-12T20:00-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
+       "name": "Lawn",
+       "says": "no flow known: give the zone an estimated flow (would need 2500 L)"
+      },
+      {
+       "key": "verge",
+       "litres": 200,
+       "minutes": 8,
+       "mm": 1.0,
+       "name": "Verge",
+       "says": "water 200 L (1 mm) (estimated)"
+      }
+     ]
+    },
+    "key": "force_full_now",
+    "kind": "full",
+    "label": "Force full now",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force full now",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 2",
+     "cost": "$ 2",
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 200,
+     "minutes": 8,
+     "start": "2026-01-13T00:05-03:00",
+     "zones": [
+      {
+       "key": "lawn",
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
+       "name": "Lawn",
+       "says": "no flow known: give the zone an estimated flow (would need 3000 L)"
+      },
+      {
+       "key": "verge",
+       "litres": 200,
+       "minutes": 8,
+       "mm": 1.0,
+       "name": "Verge",
+       "says": "water 200 L (1 mm) (estimated)"
+      }
+     ]
+    },
+    "key": "force_full_tonight",
+    "kind": "full",
+    "label": "Force full tonight",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Force full tonight",
+     "refused": null
+    },
+    "when": "tonight"
+   }
+  ],
+  "mode": "Live: forcing opens the valves.",
+  "set": null
+ },
+ "last_night": {
+  "dry_run": false,
+  "estimated": false,
+  "forced": false,
+  "night": "2026-01-12",
+  "outside": null,
+  "stopped": null,
+  "waits": [],
+  "zones": [
+   {
+    "end": null,
+    "key": "lawn",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Lawn",
+    "outside": null,
+    "says": "the soil is still wet",
+    "short_l": 0,
+    "start": null
+   },
+   {
+    "end": null,
+    "key": "verge",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Verge",
+    "outside": null,
+    "says": "not needed (1 of 10 mm)",
+    "short_l": 0,
+    "start": null
+   }
+  ]
+ },
+ "loaded": true,
+ "mode": {
+  "choices": [
+   {
+    "action": {
+     "ask": "Change to Off?",
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "off"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "No night runs until you change it back.",
+     "label": "Off",
+     "refused": null
+    },
+    "says": "No night runs. The deficit, the money and the tank are still kept up to date.",
+    "value": "off"
+   },
+   {
+    "action": {
+     "ask": "Change to Dry run?",
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "dry_run"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "Nights run on paper only: no valve opens.",
+     "label": "Dry run",
+     "refused": null
+    },
+    "says": "Nights run on paper, in real time: no valve opens and nothing is spent.",
+    "value": "dry_run"
+   },
+   {
+    "action": {
+     "ask": "Change to Live?",
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "live"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "From then on Sprink-O-Matic opens the valves by itself.",
+     "label": "Live",
+     "refused": null
+    },
+    "says": "Nights water: Sprink-O-Matic opens and closes the valves by itself.",
+    "value": "live"
+   }
+  ],
+  "label": "Live",
+  "says": "Nights water: Sprink-O-Matic opens and closes the valves by itself.",
+  "value": "live"
+ },
+ "money": {
+  "cap": "$ 2 550",
+  "care": {
+   "choices": [
+    {
+     "action": {
+      "ask": null,
+      "asks": "nothing",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "strict"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": null,
+      "label": "Strict",
+      "refused": null
+     },
+     "says": "Expects dry weather, whatever the forecast says: the lowest nightly limit, and the most money kept for later.",
+     "value": "strict"
+    },
+    {
+     "action": {
+      "ask": null,
+      "asks": "nothing",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "normal"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": null,
+      "label": "Normal",
+      "refused": null
+     },
+     "says": "Goes by the forecast: rain on its way leaves more money, and water, for each night.",
+     "value": "normal"
+    },
+    {
+     "action": {
+      "ask": null,
+      "asks": "nothing",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "relaxed"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": null,
+      "label": "Relaxed",
+      "refused": null
+     },
+     "says": "The same as Normal here: it would count on the month's usual rain, and Normal rain isn't set in Budget.",
+     "value": "relaxed"
+    },
+    {
+     "action": {
+      "ask": null,
+      "asks": "nothing",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "no_brakes"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": null,
+      "label": "No brakes",
+      "refused": null
+     },
+     "says": "Nothing is held back to make the money last: zones get what they need until the month's or the year's money is gone.",
+     "value": "no_brakes"
+    },
+    {
+     "action": {
+      "ask": "Change budget care to YOLO?",
+      "asks": "question",
+      "call": {
+       "data": {
+        "entity_id": "select.sprink_o_matic_budget_care",
+        "option": "yolo"
+       },
+       "domain": "select",
+       "service": "select_option"
+      },
+      "confirm": "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
+      "label": "YOLO",
+      "refused": null
+     },
+     "says": "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
+     "value": "yolo"
+    }
+   ],
+   "label": "Normal",
+   "says": "Goes by the forecast: rain on its way leaves more money, and water, for each night.",
+   "value": "normal"
+  },
+  "days_left": 20,
+  "estimated": true,
+  "extra": "$ 0",
+  "extra_12": "$ 0",
+  "fraction": 0.0,
+  "fraction_12": 0.0,
+  "gone": {
+   "at": null,
+   "says": "not sent this month",
+   "sent": 0
+  },
+  "left": "$ 2 545",
+  "limit": null,
+  "spent": "$ 5",
+  "spent_12": "$ 5",
+  "spread": {
+   "label": "Expected waterings",
+   "says": "A nightly limit: the month's money over the waterings the weather will ask for."
+  },
+  "year": "$ 15 000"
+ },
+ "short_night": null,
+ "tank": {
+  "available_l": 468,
+  "capacity_l": 2000,
+  "filling": false,
+  "fraction": 0.73,
+  "full": {
+   "ask": "Set the tank to full?",
+   "asks": "question",
+   "call": {
+    "data": {
+     "entity_id": "button.sprink_o_matic_tank_full"
+    },
+    "domain": "button",
+    "service": "press"
+   },
+   "confirm": "Only when you have seen it full: the estimate goes to 2000 L. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
+   "label": "Tank full",
+   "refused": null
+  },
+  "full_at": "2026-01-11T17:22-03:00",
+  "level_l": 1468,
+  "reserve_l": 1000
+ },
+ "tonight": {
+  "as_of": "2026-01-12T20:00-03:00",
+  "cost": "$ 0",
+  "cut": null,
+  "doing": null,
+  "dry_run": false,
+  "estimated": false,
+  "forced": false,
+  "limit": {
+   "by": "tonight's limit",
+   "litres": 4949,
+   "max_l": 6000,
+   "minutes": 198,
+   "off": null,
+   "reached": null,
+   "room_l": 4949,
+   "room_min": 198
+  },
+  "litres": 0,
+  "minutes": 0,
+  "night": "2026-01-13",
+  "passes": [],
+  "phase": "Done",
+  "plan": true,
+  "under_way": false,
+  "window": {
+   "end": "2026-01-13T06:30-03:00",
+   "night": "2026-01-13",
+   "problem": null,
+   "start": "2026-01-13T00:05-03:00"
+  }
+ },
+ "version": 13,
+ "warnings": [],
+ "water": {
+  "estimated": false,
+  "last_night": {
+   "dry_run": false,
+   "estimated": false,
+   "litres": 0,
+   "night": "2026-01-12"
+  },
+  "litres": 500,
+  "month": "January",
+  "month_start": "2026-01-01",
+  "need": null,
+  "need_hint": null,
+  "need_limit": null,
+  "on_paper": false,
+  "outside_l": 200,
+  "zones": [
+   {
+    "estimated": false,
+    "key": "lawn",
+    "litres": 500,
+    "name": "Lawn"
+   },
+   {
+    "estimated": false,
+    "key": "verge",
+    "litres": 0,
+    "name": "Verge"
+   }
+  ]
+ },
+ "zones": [
+  {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "problem",
+     "says": "didn't water: no rain data",
+     "tone": "bad"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "waited",
+     "says": "waited: wind",
+     "tone": "wait"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "paused",
+     "says": "paused",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "rained",
+     "says": "rained 6 mm",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "waited: rain expected",
+     "tone": "wait"
+    },
+    {
+     "at": "2026-01-12T01:00:00-03:00",
+     "day": "2026-01-12",
+     "kind": "watered",
+     "says": "watered, 500 L",
+     "tone": "good"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
+   "deficit_mm": 25.0,
+   "due_mm": 9.0,
+   "flow": null,
+   "fraction": 1.0,
+   "key": "lawn",
+   "last_watering": {
+    "at": "2026-01-12T01:00-03:00",
+    "estimated": false,
+    "litres": 500,
+    "minutes": 20
+   },
+   "name": "Lawn",
+   "pause": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pause",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Skip tonight",
+    "refused": null
+   },
+   "skipped": false,
+   "state": {
+    "says": "Doesn't water: no flow known: give the zone an estimated flow (would need 3000 L)",
+    "tone": "bad"
+   },
+   "tonight": {
+    "end": null,
+    "litres": 0,
+    "minutes": 0,
+    "outside": null,
+    "owed_l": null,
+    "says": "no flow known: give the zone an estimated flow (would need 3000 L)",
+    "start": null,
+    "why": "no_flow"
+   },
+   "valve_open": false,
+   "water_l": 3000,
+   "weight": 1.0
+  },
+  {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "nothing",
+     "says": "didn't need water",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "nothing",
+     "says": "didn't need water",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-09T01:00:00-03:00",
+     "day": "2026-01-09",
+     "kind": "watered",
+     "says": "watered by someone else, 200 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "rained",
+     "says": "rained 6 mm",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "nothing",
+     "says": "didn't need water",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-12",
+     "kind": "nothing",
+     "says": "didn't need water",
+     "tone": "off"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
+   "deficit_mm": 1.0,
+   "due_mm": 7.0,
+   "flow": {
+    "estimated": true,
+    "lpm": 25.0,
+    "says": "Flow 25 L/min, estimated"
+   },
+   "fraction": 0.14,
+   "key": "verge",
+   "last_watering": {
+    "at": "2026-01-09T01:00-03:00",
+    "estimated": false,
+    "litres": 200,
+    "minutes": 20
+   },
+   "name": "Verge",
+   "pause": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pause",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Skip tonight",
+    "refused": null
+   },
+   "skipped": false,
+   "state": {
+    "says": "Doesn't water tonight",
+    "tone": "good"
+   },
+   "tonight": {
+    "end": null,
+    "litres": 0,
+    "minutes": 0,
+    "outside": null,
+    "owed_l": null,
+    "says": "not needed (1 of 7 mm)",
+    "start": null,
+    "why": "not_due"
+   },
+   "valve_open": false,
+   "water_l": 2000,
+   "weight": 1.0
+  }
+ ]
+}

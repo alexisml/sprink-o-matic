@@ -11,7 +11,7 @@ Four buttons water when the night's own rules wouldn't: through a rest night, ra
 | `button.sprink_o_matic_force_full_now` (Force full now) | At once. |
 | `button.sprink_o_matic_force_full_tonight` (Force full tonight) | At the next night's window. |
 
-- **Force** waters every zone whose dryness has reached its minimum dose (`dose_min_mm`): it gets what it is short. A zone under its minimum gets nothing, as on any night ("too little to bother").
+- **Force** waters every zone whose deficit has reached its minimum dose (`dose_min_mm`): it gets what it is short. A zone under its minimum gets nothing, as on any night ("too little to bother").
 - **Force full** waters every zone that is short by any amount, the minimum dose aside. It is not a fixed full dose: a zone that is not short gets nothing. One limit stays: a watering shorter than the shortest pass (`run_min`, [setup](setup.md#waits-when-the-night-waits)) is not run, so a zone short by a few tenths of a millimetre shows its verdict as water but gets 0 L, on its sensor too.
 - **Both** give a zone at most its maximum dose (`dose_max_mm`) for the night, counting what it already had that night. Pressing twice can't go past it.
 - **Every user who may control entities can press them**, administrator or not. A read-only user (Home Assistant's "read only" group) can't: not the buttons, and not the actions below. In mode Off they are unavailable. So in Live, any user who isn't read-only can water each zone up to its maximum dose per night, at any hour, and book the cost past the month's money as extra: the owner's choice ([D-56](../DESIGN.md#d-56-force-irrigate-the-figures-the-cap-who-presses-the-top-up-folded-in-the-dry-run-built)). Keep that in mind before giving others access.
@@ -21,7 +21,7 @@ Four buttons water when the night's own rules wouldn't: through a rest night, ra
 | Skipped | Still holds |
 |---|---|
 | Rest nights | The zone paused, and "skip tonight" |
-| The rain forecast, and rain measured during the night | Rain totals unknown (the dryness can't be trusted). Not in a zone whose soil probes alone say it is due |
+| The rain forecast, and rain measured during the night | Rain totals unknown (the deficit can't be trusted). Not in a zone whose soil probes alone say it is due |
 | Wind | The tank, and a flow known for the zone |
 | The soil's wet mark | "Pause while on" and "wait while on" entities |
 | The month's budget (what is over it is booked as extra, below) | Someone else watering: it waits, as any night does (and their litres come off what is owed) |
@@ -45,7 +45,7 @@ A forced watering is a night like any other: the same passes, blocks and soaks, 
 
 ## The figures: one sensor per button
 
-Each button has a sensor of the same key (`sensor.sprink_o_matic_force_now`, and so on) saying what pressing it now would do. "Now" is reckoned from now; "tonight" at the next window, both with the dryness, money and tank as they are now, calm. They are worked out again every hour, at every change of mode or setting, after each press, and when a night ends; and within a minute of the dryness moving between hours: a soil probe's value changed, its battery went low or it stopped reporting, or a watering by hand was counted. `as_of` says when.
+Each button has a sensor of the same key (`sensor.sprink_o_matic_force_now`, and so on) saying what pressing it now would do. "Now" is reckoned from now; "tonight" at the next window, both with the deficit, money and tank as they are now, calm. They are worked out again every hour, at every change of mode or setting, after each press, and when a night ends; and within a minute of the deficit moving between hours: a soil probe's value changed, its battery went low or it stopped reporting, or a watering by hand was counted. `as_of` says when.
 
 The sensors are for the buttons, which take no amount. For an amount of your own, ask [`sprink_o_matic.force_figures`](#what-would-it-do-the-figures-for-any-press) before you press. Once Force full is set for tonight with an amount, its "tonight" sensor shows that amount's figures until the night begins, you take it back or the mode changes.
 
@@ -61,7 +61,7 @@ The sensors are for the buttons, which take no amount. For an amount of your own
 
 ## Water this much instead
 
-Force full takes an optional amount, in mm: each zone gets that much instead of what it is short, still at most its maximum dose for the night. The amount is your own figure, so the dryness and the rain totals don't decide it. It is for where you disagree with the reckoning: new grass, a dry patch, a probe you don't trust. The panel offers it on Force full's page, in steps of 0.5 mm up to the largest maximum dose of your zones; the action takes any amount above 0 up to 100 mm (a larger one is still cut to each zone's maximum dose):
+Force full takes an optional amount, in mm: each zone gets that much instead of what it is short, still at most its maximum dose for the night. The amount is your own figure, so the deficit and the rain totals don't decide it. It is for where you disagree with the reckoning: new grass, a dry patch, a probe you don't trust. The panel offers it on Force full's page, in steps of 0.5 mm up to the largest maximum dose of your zones; the action takes any amount above 0 up to 100 mm (a larger one is still cut to each zone's maximum dose):
 
 ```yaml
 action: sprink_o_matic.force

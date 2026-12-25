@@ -23,7 +23,7 @@ from . import messages, model
 from .messages import Join, Message, Name, render
 from .model import Settings, Site
 
-GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probes")
+GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probes", "home")
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,7 @@ PAGES: dict[str, Page] = {
     "waits": Page("waits-when-the-night-waits", more=True),
     "window": Page("window-when-the-night-may-water", more=True),
     "probes": Page("probes-soil-probes"),
+    "home": Page("home-the-figures-on-the-panels-home"),
     INPUTS: Page("step-2-inputs", more=True),
 }
 
@@ -190,6 +191,8 @@ FIELDS: tuple[Field, ...] = (
     Field("window.end.latest", "window", "time", nullable=True, advanced=True),
     # soil probes (F-221, D-41): one trust; a zone may override it (D-50)
     _n("probes.trust", "probes", 0, 100, "%", zone_override=True),
+    # the figures at the top of the panel's Home (D-73)
+    *(Field(f"home.card_{i}", "home", "choice", nullable=i > 2, choices=model.CARDS) for i in range(1, 5)),
 )
 
 # A window edge is whole (F-220): one given in the settings replaces the default edge, and what it leaves out

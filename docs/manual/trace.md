@@ -72,7 +72,7 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 |---|---|---|
 | `paused` | Is the zone paused? | [F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight) |
 | `skip_tonight` | Is "skip tonight" on? | [F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight) |
-| `dryness` | Only in a zone with soil probes: the balance, the probes and the trust, and the dryness used. Information, not a check. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
+| `dryness` | Only in a zone with soil probes: the balance, the probes and the trust, and the deficit used. Information, not a check. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
 | `deficit` | Is the zone's deficit known? | [F-002](../features/watering.md#f-002-soil-water-balance-the-deficit) |
 | `rain_known` | Are rain totals known? It also passes when the zone's soil probes alone say it is due, and says what they say. | [F-008](../features/watering.md#f-008-rain-totals-unknown) |
 | `pace` | Does the money pay the waterings the month asks for? With `budget.spread: pacing`, if not, the due mark is raised. | [F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) |

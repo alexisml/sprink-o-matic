@@ -5,6 +5,17 @@
   "text": "El riego de Lawn se cerró antes de su fin: abierto 6 de 14 min. Si el controlador tiene su propio límite por riego, subilo o bajá el máximo por riego (waits.block_max_min)."
  },
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "El riego de Lawn se cerró antes de su fin: abierto 6 de 14 min. Si el controlador tiene su propio límite por riego, subilo o bajá el máximo por riego (waits.block_max_min)."
+  ],
+  "title": "Hay un problema",
+  "tone": "bad"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": [],
  "entry_id": "entry",
  "force": {
@@ -281,7 +292,7 @@
      "label": "Apagado",
      "refused": null
     },
-    "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
+    "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
     "value": "off"
    },
    {
@@ -482,6 +493,7 @@
   "cut": null,
   "doing": null,
   "dry_run": false,
+  "estimated": true,
   "forced": false,
   "limit": {
    "by": "el máximo absoluto",
@@ -493,7 +505,107 @@
    "room_l": 6000,
    "room_min": 240
   },
+  "litres": 5000,
+  "minutes": 200,
   "night": "2026-01-13",
+  "passes": [
+   {
+    "end": "2026-01-13T00:19-03:00",
+    "now": false,
+    "start": "2026-01-13T00:05-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:33-03:00",
+    "now": false,
+    "start": "2026-01-13T00:19-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:47-03:00",
+    "now": false,
+    "start": "2026-01-13T00:33-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:01-03:00",
+    "now": false,
+    "start": "2026-01-13T00:47-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:15-03:00",
+    "now": false,
+    "start": "2026-01-13T01:01-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:29-03:00",
+    "now": false,
+    "start": "2026-01-13T01:15-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:43-03:00",
+    "now": false,
+    "start": "2026-01-13T01:29-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:57-03:00",
+    "now": false,
+    "start": "2026-01-13T01:43-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:05-03:00",
+    "now": false,
+    "start": "2026-01-13T01:57-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:11-03:00",
+    "now": false,
+    "start": "2026-01-13T02:05-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:26-03:00",
+    "now": false,
+    "start": "2026-01-13T02:12-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:40-03:00",
+    "now": false,
+    "start": "2026-01-13T02:26-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:54-03:00",
+    "now": false,
+    "start": "2026-01-13T02:40-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:08-03:00",
+    "now": false,
+    "start": "2026-01-13T02:54-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:22-03:00",
+    "now": false,
+    "start": "2026-01-13T03:08-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:26-03:00",
+    "now": false,
+    "start": "2026-01-13T03:22-03:00",
+    "zone": "verge"
+   }
+  ],
   "phase": "Terminado",
   "plan": true,
   "under_way": false,
@@ -504,7 +616,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 12,
+ "version": 13,
  "warnings": [],
  "water": {
   "estimated": true,
@@ -539,6 +651,58 @@
  },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T00:05:30-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, 3000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: regó anoche",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
@@ -586,6 +750,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Riega esta noche",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T02:05-03:00",
     "litres": 3000,
@@ -596,13 +764,63 @@
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 3000,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T02:06:00-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, 2000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: regó anoche",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 25.0,
    "due_mm": 7.0,
    "flow": {
@@ -650,6 +868,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Riega esta noche",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T03:26-03:00",
     "litres": 2000,
@@ -660,10 +882,8 @@
     "start": "2026-01-13T02:05-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 2000,
-   "watering": null,
    "weight": 1.0
   }
  ]

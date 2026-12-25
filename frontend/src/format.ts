@@ -30,6 +30,18 @@ export function number(value: number, language: string, digits = 0): string {
     .format(value);
 }
 
+/** The integration's own sentences say litres bare ("1234 L"): the same ones with them as `number` has them, so a page
+ * has one number format; and money ("$ 1 240") kept on one line. Everything else in `said` stays. */
+export function readable<T>(said: T, language: string): T {
+  if (typeof said === "string") {
+    return said.replace(/\b\d{4,}(?=(?: \S+ \d+)? L\b)/g, (n) => number(Number(n), language))              // and "1500 of 3000 L"
+      .replace(/\$ (?:\?|\d{1,3}(?: \d{3})*)/g, (sum) => sum.replaceAll(" ", "\u00a0")) as T;
+  }
+  if (Array.isArray(said)) return said.map((x) => readable(x, language)) as T;
+  if (!said || typeof said !== "object") return said;
+  return Object.fromEntries(Object.entries(said).map(([k, x]) => [k, readable(x, language)])) as T;
+}
+
 /** A number with as many decimals as it has, up to `most`: a weight of 1, 1.5 or 0.25. */
 export function decimal(value: number, language: string, most = 2): string {
   return new Intl.NumberFormat(language, {maximumFractionDigits: most}).format(value);

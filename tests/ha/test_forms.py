@@ -20,7 +20,7 @@ from .conftest import ENTITIES
 from .harness import World
 
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-GROUP_STEPS = ("site", "tariff", "budget", "tank", "waits", "window", "probes")
+GROUP_STEPS = ("site", "tariff", "budget", "tank", "waits", "window", "probes", "home")
 
 
 async def _setup(hass: HomeAssistant, options) -> MockConfigEntry:

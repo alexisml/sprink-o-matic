@@ -2,6 +2,20 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No se abre ninguna válvula.",
+   "El plan queda en el máximo absoluto por noche (1800 L): revisá los ajustes.",
+   "Esta noche se regaría, desde las 00:05: Verge.",
+   "Lawn: su parte de una noche corta era muy chica para contar (299 L)."
+  ],
+  "title": "Simulacro",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": [
   {
    "at": "2026-01-12",
@@ -285,7 +299,7 @@
      "label": "Apagado",
      "refused": null
     },
-    "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
+    "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
     "value": "off"
    },
    {
@@ -508,6 +522,7 @@
   "cut": null,
   "doing": "Simulacro: no se abre ninguna válvula. Así sería la noche de hoy.",
   "dry_run": true,
+  "estimated": true,
   "forced": false,
   "limit": {
    "by": "el máximo absoluto",
@@ -519,7 +534,41 @@
    "room_l": 1800,
    "room_min": 72
   },
+  "litres": 1750,
+  "minutes": 70,
   "night": "2026-01-13",
+  "passes": [
+   {
+    "end": "2026-01-13T00:19-03:00",
+    "now": false,
+    "start": "2026-01-13T00:05-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T00:33-03:00",
+    "now": false,
+    "start": "2026-01-13T00:19-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T00:47-03:00",
+    "now": false,
+    "start": "2026-01-13T00:33-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T01:01-03:00",
+    "now": false,
+    "start": "2026-01-13T00:47-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T01:15-03:00",
+    "now": false,
+    "start": "2026-01-13T01:01-03:00",
+    "zone": "verge"
+   }
+  ],
   "phase": "Terminado",
   "plan": true,
   "under_way": false,
@@ -530,7 +579,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 12,
+ "version": 13,
  "warnings": [
   {
    "error": false,
@@ -573,6 +622,58 @@
  },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "waited",
+     "says": "esperó: su parte de una noche corta era muy chica para contar (0 L)",
+     "tone": "wait"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: su parte de una noche corta era muy chica para contar (0 L)",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
@@ -615,6 +716,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Espera: su parte de una noche corta era muy chica para contar (299 L) (simulacro)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": null,
     "litres": 0,
@@ -625,13 +730,63 @@
     "start": null,
     "why": "too_small"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T00:05:30-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, 1750 L",
+     "tone": "good"
+    },
+    {
+     "at": "2026-01-11T00:05:30-03:00",
+     "day": "2026-01-11",
+     "kind": "watered",
+     "says": "regó, 1750 L",
+     "tone": "good"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 19.5,
    "due_mm": 7.0,
    "flow": {
@@ -679,6 +834,10 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Riega esta noche (simulacro)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T01:15-03:00",
     "litres": 1750,
@@ -689,10 +848,8 @@
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 3500,
-   "watering": null,
    "weight": 2.0
   }
  ]

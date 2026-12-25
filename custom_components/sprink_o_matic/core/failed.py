@@ -31,6 +31,7 @@ class Failure:
     why: Any                    # ... in words, a Message
     page: str | None = None     # the settings' page of the first setting it names
     last: dt.date | None = None     # the last night it stopped, when not the first
+    stuck: bool = True              # GO_ON: no step has worked since; False: that night goes on again
 
 
 def cause(err: BaseException) -> str:
@@ -117,14 +118,29 @@ def same(a: Failure | None, b: Failure) -> bool:
 
 
 def again(f: Failure, night: dt.date) -> Failure:
-    """The same cause, on another night."""
-    return dataclasses.replace(f, last=night)
+    """The same cause came back: on another night, or in one that had gone on."""
+    return dataclasses.replace(f, last=night, stuck=True)
+
+
+def went_on(f: Failure) -> Failure:
+    """A step of the night worked again: what was told stays told (`over`), but the night isn't stuck on it."""
+    return dataclasses.replace(f, stuck=False)
 
 
 def over(f: Failure, n: NightState) -> bool:
     """Whether the night `n`, which has just taken a step, clears it: any step does for one that didn't start; for one
     that broke, a night that ended with water given and in which it didn't come back."""
     return f.kind == START or n.phase is Phase.DONE and bool(n.passes) and n.night != (f.last or f.night)
+
+
+def broke(f: Failure | None, night: dt.date | None) -> bool:
+    """That night began and can't go on: none of its steps has worked since."""
+    return f is not None and f.kind == GO_ON and f.stuck and night in (f.night, f.last)
+
+
+def covers(f: Failure | None, night: dt.date) -> bool:
+    """That night is one of those it stopped, as far as is known."""
+    return f is not None and f.night <= night <= (f.last or f.night)
 
 
 def message(f: Failure) -> Message:

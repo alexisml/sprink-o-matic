@@ -130,6 +130,20 @@ class Inputs:
             out[f"{zone}.{spec.key}" if zone else spec.key] = rows
         return out
 
+    def lacks(self, now: dt.datetime, issues: tuple[input_table.Issue, ...],
+              ignored: frozenset[str]) -> tuple[input_table.Lack, ...]:
+        """The inputs that can't be read now and the repairs about one, for the panel (`input_table.lacks`)."""
+        ids = {e for _, _, e in input_table.chosen(self.entities)}
+        known = {e: st for e in ids if (st := self.hass.states.get(e)) is not None}
+        seen = {e: (st.state, st.last_reported) for e, st in known.items() if st.state != STATE_UNAVAILABLE}
+        return input_table.lacks(
+            self.entities, seen, {e: st.name for e, st in known.items()}, now, down=self.controller_down(),
+            issues=issues, ignored=ignored)
+
+    def starting(self, now: dt.datetime) -> bool:
+        """Home Assistant has just started: its entities may still be unknown, as the night allows for too."""
+        return now - self.started_at < dt.timedelta(minutes=night_mod.START_GRACE_MIN)
+
     def _state(self, entity_id: str | None) -> State | None:
         st = self.hass.states.get(entity_id) if entity_id else None
         return None if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) else st
@@ -151,7 +165,7 @@ class Inputs:
             rain_total_silent_min=self._rain_silent(now),
             rain_gauge_set=bool(self.entities.get("rain_daily") or self.entities.get("rain_rate")),
             pause_on=self.any_on("pause_while_on"),
-            hold_on=self.any_on("wait_while_on"), controller_down=self._controller_down(),
+            hold_on=self.any_on("wait_while_on"), controller_down=self.controller_down(),
             started_at=self.started_at,
             valve_stuck=night_mod.fault(self.on("valve_stuck")), daily_cap=self.any_on("daily_cap"))
 
@@ -182,7 +196,7 @@ class Inputs:
         self._wind = collections.deque(night_mod.wind_window(self._wind, now))
         return night_mod.wind_mean(self._wind)
 
-    def _controller_down(self) -> tuple[str, ...]:
+    def controller_down(self) -> tuple[str, ...]:
         """What each set controller input reads (None: can't be read); the rule is the core's."""
         read = {}
         for key in ("device_online", "valve_stuck", "daily_cap"):

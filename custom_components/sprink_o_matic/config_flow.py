@@ -217,6 +217,10 @@ class _Steps:
         """Soil probes (F-221): in Configure only; setup leaves them at the default."""
         return await self._group("probes", user_input)
 
+    async def async_step_home(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """The figures on the panel's Home (D-73): in Configure only, as the probes."""
+        return await self._group("home", user_input)
+
     # --- zones ---
 
     async def async_step_zone_add(self, user_input: dict | None = None) -> ConfigFlowResult:
@@ -401,7 +405,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
     async def _next(self) -> ConfigFlowResult:
         self.forms = True
         return self.async_show_menu(step_id="init", menu_options=[
-            *FORM_GROUPS[:2], "zones", *FORM_GROUPS[2:], "probes", "inputs", "settings", "save"],
+            *FORM_GROUPS[:2], "zones", *FORM_GROUPS[2:], "probes", "home", "inputs", "settings", "save"],
             description_placeholders=self._site_text())
 
     async def async_step_save(self, user_input: dict | None = None) -> ConfigFlowResult:

@@ -62,6 +62,18 @@ for (const [where, size] of [["phone", PHONE], ["desktop", {width: 1280, height:
   });
 }
 
+test("Home says how it is, and its parts open: the last days' chart, or that there is no history yet", async ({page}) => {
+  await real(page);
+  await expect(page.locator(".banner h2")).not.toBeEmpty();
+  await expect(page.locator(".zone").first().locator(".day")).toHaveCount(7);
+  await page.locator("ha-expansion-panel.history").evaluate((e: any) => {
+    e.expanded = true;
+    e.dispatchEvent(new CustomEvent("expanded-changed", {detail: {expanded: true}}));
+  });
+  const week = page.locator("sprink-o-matic-week");
+  await expect(week.locator("canvas").or(week.getByText(W["page.days_none"])).first()).toBeVisible();
+});
+
 test("the tabs, Back and the arrow", async ({page}) => {
   await real(page);
   const at = () => page.evaluate(() => location.pathname);

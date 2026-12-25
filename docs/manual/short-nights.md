@@ -17,7 +17,7 @@ Only then does the split below decide who gets what.
 
 ## The idea: fill the driest first
 
-Think of each zone's **dryness** (its deficit, in millimetres) as a hole to fill.
+Think of each zone's **water deficit** (in millimetres) as a hole to fill.
 
 1. The driest zone is watered first, until it is no drier than the next one.
 2. Then both are watered together, so they stay level.
@@ -35,7 +35,7 @@ Two zones, Lawn and Verge:
 - Verge is **8 mm** dry, and needs 2 minutes for each mm.
 - Their doses would take 25 and 16 minutes, 41 in all. Tonight there are **36 minutes**.
 
-Each █ is about 1 mm of dryness:
+Each █ is about 1 mm of deficit:
 
 ```text
 Before the night
@@ -59,7 +59,7 @@ The zones get **the same depth, not the same minutes**. Lawn's sprinklers are sl
 
 A **weight** says how much a zone matters when the water is short. Every zone's weight is **1** unless you change it.
 
-On a short night, the zones end with their remaining dryness in **inverse proportion to their weight**:
+On a short night, the zones end with their remaining deficit in **inverse proportion to their weight**:
 
 - **A weight of 2** means the zone ends about **half as dry** as a zone with weight 1.
 - Weights 3 and 1: the second ends 3 × as dry as the first.

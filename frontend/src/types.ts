@@ -1,7 +1,7 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 12;
+export const PANEL_VERSION = 13;
 
 export interface Call {
   domain: string;
@@ -48,10 +48,43 @@ export interface Window {
   problem: string | null;
 }
 
+/** What a colour means, everywhere (docs/UX.md, 7): fine; due or waiting; wrong; paused, off or on paper. */
+export type Tone = "good" | "wait" | "bad" | "off";
+
+/** How it is, in a sentence: Home's first card (D-73). */
+export interface Banner {
+  tone: Tone;
+  title: string;
+  says: string[];
+}
+
+export type Card = "limit" | "water" | "zones" | "tank" | "month_cost" | "month_litres";
+
+/** One watering of the night, for its timeline. */
+export interface Pass {
+  zone: string;
+  start: string;
+  end: string;
+  now: boolean;                  // it runs
+}
+
+/** One day of a zone, by the night that began on it. */
+export interface Day {
+  day: string;
+  kind: "watered" | "paper" | "rained" | "waited" | "problem" | "nothing" | "paused" | "none";
+  tone: Tone;
+  says: string;
+  at: string | null;             // its first watering
+}
+
 export interface Tonight {
   night: string | null;
   phase: string;
   doing: string | null;
+  litres: number | null;         // planned, or given so far; null: no plan yet
+  minutes: number | null;
+  estimated: boolean;            // some of the litres are worked out from an estimated flow
+  passes: Pass[];                // of the plan, or of the night so far with the one that runs
   plan: boolean;
   under_way: boolean;
   dry_run: boolean;
@@ -108,9 +141,10 @@ export interface Zone {
   water_l: number;
   paused: boolean;
   skipped: boolean;
-  valve: string | null;
   valve_open: boolean;
-  watering: {until: string; dry_run: boolean} | null;
+  state: {tone: Tone; says: string};
+  days: Day[];                   // the last seven, the oldest first
+  deficit_id: string | null;     // its sensor; null when it is disabled
   last_watering: {at: string; minutes: number; litres: number | null; estimated: boolean} | null;
   flow: {lpm: number; estimated: boolean; says: string} | null;     // null: no flow known
   tonight: {why: string; says: string; start: string | null; end: string | null; minutes: number; litres: number;
@@ -234,6 +268,8 @@ export interface View {
   admin?: boolean;
   mode?: Picker;
   alert?: {kind: string; text: string} | null;
+  banner?: Banner;
+  cards?: Card[];
   warnings?: Warning[];
   dismissed?: Dismissed[] | null;
   short_night?: ShortNight | null;
@@ -270,6 +306,7 @@ export interface Hass {
   services?: Record<string, Record<string, unknown>>;         // the actions, by domain and name
   formatEntityState(state: EntityState): string;
   locale?: {language: string};
+  config?: {time_zone: string};
   connection: {
     subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>):
       Promise<() => Promise<void> | void>;

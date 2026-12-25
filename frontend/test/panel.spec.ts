@@ -14,8 +14,8 @@ for (const lang of LANGUAGES) {
         const {errors} = await open(page, lang, view, {narrow: width === "phone"});
         const said = await text(page);
         for (const z of view.zones) await expect(page.locator(".zone b", {hasText: z.name}).first()).toBeVisible();
-        if (view.alert) expect(said).toContain(view.alert.text);
-        if (view.tonight.doing) expect(said).toContain(view.tonight.doing);
+        for (const s of [view.banner.title, ...view.banner.says]) expect(said).toContain(s);
+        if (view.alert) expect(view.banner.says).toContain(view.alert.text);
         expect(said).toContain(words(lang)["page.tonight"]);
         expect(said).not.toMatch(/page\.[a-z_]+|\{[a-z_]+\}|undefined|\bnull\b|NaN|\[object/);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -74,12 +74,11 @@ test("a read-only user sees every press refused, with why, and nothing is called
   expect(await calls()).toEqual([]);
 });
 
-test("the mode is in the settings alone; the first page's sentence says what tonight is (D-71)", async ({page}) => {
+test("the mode is in the settings alone; Off and Dry run are the banner's (D-71, D-73)", async ({page}) => {
   for (const [lang, name] of [["en", "user"], ["en", "read_only"], ["en", "off"], ["en", "dry_run"], ["es", "planned"]] as const) {
     const view = scene(lang, name);
     await open(page, lang, view);
-    await expect(page.locator(".now")).toContainText(view.tonight.doing);
-    await expect(page.locator(".now .tank")).toBeVisible();
+    await expect(page.locator(".banner.off")).toContainText(view.banner.title);
     for (const at of ["home", "last_night", "costs", "tank"]) {
       if (at !== "home") await tab(page, at, lang).click();
       await expect(page.locator(".choice.mode")).toHaveCount(0);
@@ -171,7 +170,8 @@ test("the force pages keep in view what the choice depends on", async ({page}) =
     await open(page, "en", view, {path});
     await expect(page.locator(".in-mode")).toContainText(view.force.mode);
     const now = page.locator(".now");
-    for (const z of view.zones) await expect(now.locator("li", {hasText: z.name})).toContainText(z.tonight?.says ?? "dryness");
+    for (const z of view.zones) await expect(now.locator("li", {hasText: z.name})).toContainText(z.tonight?.says ?? "Deficit");
+    await expect(now).toContainText("Deficit ");
     await expect(now.locator(".limit li")).not.toHaveCount(0);
     await expect(now.locator(".tank")).toBeVisible();
   }
@@ -243,7 +243,7 @@ test("the view pushed later is drawn at once", async ({page}) => {
   const view = scene("en", "planned");
   await open(page, "en", view);
   await page.evaluate((v) => (window as any).push(v), scene("en", "alert"));
-  await expect(page.locator(".fault")).toContainText(scene("en", "alert").alert.text);
+  await expect(page.locator(".banner.bad")).toContainText(scene("en", "alert").alert.text);
 });
 
 test("while the integration is away the page says so, and a newer integration asks for a reload",
@@ -391,7 +391,7 @@ test("a press that asks with no question of its own still asks", async ({page}) 
 test("a question takes the focus, Escape closes it, and the focus goes back", async ({page}) => {
   const view = scene("en", "watering");
   const {calls} = await open(page, "en", view);
-  const cut = page.locator(".now").getByRole("button", {name: view.tonight.cut.label});
+  const cut = page.locator(".tonight").getByRole("button", {name: view.tonight.cut.label});
   await cut.focus();
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeVisible();
@@ -455,7 +455,11 @@ for (const lang of LANGUAGES) {
     const view = scene(lang, "planned"), w = words(lang);
     Object.assign(view.tank, {level_l: null, available_l: 0, fraction: 0});
     const unknown = w["page.tank_unknown"].split("{")[0];
-    for (const path of ["", "/tank", "/force"]) {
+    view.cards = ["tank"];
+    await open(page, lang, view);
+    await expect(page.locator(".kpi.tank")).toContainText(w["page.figure_no_level"]);
+    await expect(page.locator(".kpi.tank .value")).toHaveText("—");
+    for (const path of ["/tank", "/force"]) {
       await open(page, lang, view, {path});
       await expect(page.locator("main")).toContainText(unknown);
       await expect(page.locator("main")).not.toContainText(/(^|[^\d.,])0 (of|de) [\d.,]+ L/);
@@ -467,10 +471,9 @@ for (const lang of LANGUAGES) {
 }
 
 test("a zone's own line says when its watering is a dry run", async ({page}) => {
-  for (const [name, says] of [["dry_run", "would water until"], ["watering", "watering until"]]) {
+  for (const [name, says] of [["dry_run", "Watering until 00:24 (dry run)"], ["watering", "Watering until 00:24"]]) {
     await open(page, "en", scene("en", name));
-    await expect(page.locator(".zone").first()).toContainText(says);
-    await expect(page.locator(".zone", {hasText: "dry run"})).toHaveCount(name === "dry_run" ? 1 : 0);
+    await expect(page.locator(".zone").first().locator(".state")).toHaveText(says);
   }
 });
 
@@ -534,6 +537,7 @@ for (const lang of LANGUAGES) {
     const view = scene(lang, "short_night");
     await open(page, lang, view);
     for (const z of view.zones) {
+      await page.locator(".zone", {hasText: z.name}).locator(".zone-more").locator("summary, [role=button]").first().click();
       await expect(page.locator(".zone", {hasText: z.name}).locator(".weight"))
         .toHaveText(await filled(page, lang, "page.weight", {}, {weight: [z.weight, -2]}));
     }
@@ -560,6 +564,8 @@ for (const lang of LANGUAGES) {
     const view = scene(lang, "short_night");
     const l = view.tonight.limit;
     await open(page, lang, view);
+    await expect(page.locator(".tonight .reached")).toContainText(l.reached);          // the error, on Home too
+    await open(page, lang, view, {path: "/force"});
     const lines = page.locator(".limit li");
     await expect(lines).toHaveText([
       await filled(page, lang, "page.night_limit_min", {minutes: l.minutes}, {litres: [l.litres]}),
@@ -575,7 +581,7 @@ test("tonight without a nightly limit says why, and nothing about the maximum un
   const l = view.tonight.limit;
   expect(l.litres).toBeNull();
   expect(l.reached).toBeNull();
-  await open(page, "en", view);
+  await open(page, "en", view, {path: "/force"});
   await expect(page.locator(".limit li")).toHaveText([
     await filled(page, "en", "page.night_no_limit", {why: l.off}),
     await filled(page, "en", "page.night_room_min", {minutes: l.room_min, by: l.by}, {litres: [l.room_l]}),
@@ -587,7 +593,7 @@ test("tonight without a nightly limit says why, and nothing about the maximum un
 test("a page without a plan or a night under way shows no limit", async ({page}) => {
   const view = scene("en", "fresh");
   expect(view.tonight.limit).toBeNull();
-  await open(page, "en", view);
+  await open(page, "en", view, {path: "/force"});
   await expect(page.locator(".limit")).toHaveCount(0);
 });
 
@@ -610,12 +616,11 @@ for (const [name, sent] of [["short_night", 1], ["ended_early", 2], ["planned", 
   });
 }
 
-test("a run closed early is the alert, beside the others (Q-96)", async ({page}) => {
+test("a run closed early is what the banner says, in red (Q-96)", async ({page}) => {
   const view = scene("es", "ended_early");
   expect(view.alert.kind).toBe("run_ended_early");
   await open(page, "es", view);
-  await expect(page.locator(".fault")).toContainText(view.alert.text);
-  await expect(page.locator(".fault")).toHaveAttribute("data-level", "error");
+  await expect(page.locator(".banner.bad").getByRole("alert")).toContainText(view.alert.text);
 });
 
 test("the warnings not dismissed are on the main page, with Dismiss for an administrator (D-62)", async ({page}) => {
@@ -640,9 +645,10 @@ test("a view with no figures shows what stops the nights, and the way to the set
   const w = words("en"), {version, loaded, at, entry_id, admin, dismissed, mode} = scene("en", "short_night");
   const says = "Watering has not run since the night of 2027-01-21: stored settings can't be used.";
   const view = {version, loaded, at, entry_id, admin, dismissed, mode, alert: {kind: "night_failed", text: says},
+                banner: {tone: "bad", title: "There is a problem", says: [says]},
                 warnings: [{key: "night_failed", says, error: true, stays: true, settings: "budget?show=budget_margin"}]};
   const {errors} = await open(page, "en", view);
-  await expect(page.locator(".fault")).toContainText(says);
+  await expect(page.locator(".banner.bad")).toContainText(says);
   await expect(page.getByRole("heading", {name: w["page.zones"], exact: true})).toHaveCount(0);
   await expect(tabs(page)).toHaveText([w["page.home"], w["page.settings"]]);
   await page.getByRole("button", {name: w["page.budget_settings"], exact: true}).click();

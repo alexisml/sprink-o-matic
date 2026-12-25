@@ -11,7 +11,7 @@ Your pump and tank care how long water flows **in one go**, not which valve it f
 - **The maximum counts watering only.** The gaps don't count toward it: the limit is there for the tank and the pump, and no water flows during a gap.
 - **Choosing the gap:** many pumps keep running for some seconds after a valve closes. A gap shorter than that keeps the pump running through the zone change; a longer one lets it stop and start again.
 - **After a block** comes the **long wait**: the soak pause, or the tank refilling, whichever is longer. The soak counts the block's watering minutes (`soak_factor` × the block).
-- **The order:** the zones' minutes are laid end to end, the driest zone first (its dryness times its weight; ties in the settings' order). A zone's minutes stay together: it finishes before the next zone starts, and may carry over into the next block. The trace's `order` step lists the order and the blocks the night expects, calm and the tank allowing.
+- **The order:** the zones' minutes are laid end to end, the driest zone first (its deficit times its weight; ties in the settings' order). A zone's minutes stay together: it finishes before the next zone starts, and may carry over into the next block. The trace's `order` step lists the order and the blocks the night expects, calm and the tank allowing.
 
 ## A worked example
 
@@ -66,7 +66,7 @@ Set the garden's soil (Site), and a zone's own soil and sprinkler type if you li
 
 The rules behind the above (DESIGN.md Q-52, Q-58, Q-60 to Q-64):
 
-- **The order** is the driest zone first (Q-52), its dryness times its [weight](short-nights.md).
+- **The order** is the driest zone first (Q-52), its deficit times its [weight](short-nights.md).
 - **Too little of the block left** for the next zone's shortest run: the block ends early and that zone opens the next block (Q-62).
 - **The tank:** while it refills, a block starts only when all its runs fit above the reserve; with no refill coming, a shorter block if at least one shortest run fits. At a zone change, a next run the tank can't hold ends the block (Q-63).
 - **Wind (when it holds every zone left for the block), rain, a pause or wait switch, or someone else watering, seen when the gap ends:** the block ends there, and the long wait counts from the last valve's close (Q-64).

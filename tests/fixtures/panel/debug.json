@@ -1026,6 +1026,7 @@
   "probe_now": {},
   "probe_rain": [],
   "probe_watch": {},
+  "rain_days": [],
   "rain_gaps": [],
   "recap": {
    "ended": null,
@@ -1870,5 +1871,5 @@
    }
   }
  },
- "version": 12
+ "version": 13
 }

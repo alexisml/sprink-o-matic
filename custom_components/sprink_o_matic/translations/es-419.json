@@ -81,7 +81,7 @@
           "meter_flow": "El caudal actual del mismo medidor; solo, o junto al total.",
           "run_time": "Para el modo Real: el tiempo de riego del controlador para esta zona. Se fija antes de cada pasada, para que su propio temporizador cierre la válvula. Sin él, la válvula se apaga al final.",
           "soil": "Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
-          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas."
+          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas."
         }
       },
       "site": {
@@ -155,8 +155,8 @@
           "budget_reading_day": "El primer día del mes de facturación.",
           "budget_floor_mm": "Frenar por dinero nunca deja una zona más seca que esto.",
           "budget_expected_house_m3": "El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
-          "extreme_mm": "Sequedad desde la cual hay extremo.",
-          "extreme_days_in": "Días en esa sequedad o más antes de que haya extremo.",
+          "extreme_mm": "Déficit hídrico desde el cual hay extremo.",
+          "extreme_days_in": "Días en ese déficit o más antes de que haya extremo.",
           "extreme_days_out": "Días por debajo antes de que deje de haberlo.",
           "budget_spread": "Cómo se hace durar el dinero hasta que termina el mes.",
           "budget_notify_gone": "Un evento avisa cuando el dinero del mes ya no paga un riego que hace falta, como mucho dos veces al mes. Lo envía el blueprint de mensajes.",
@@ -266,10 +266,10 @@
           "valve": "Número de válvula",
           "area_m2": "Superficie",
           "kc": "Coeficiente de cultivo",
-          "due_mm": "Toca riego en",
+          "due_mm": "Riega desde",
           "dose_min_mm": "Dosis mínima",
           "dose_max_mm": "Dosis máxima",
-          "cap_mm": "Sequedad máxima contada",
+          "cap_mm": "Déficit máximo contado",
           "surplus_mm": "Exceso que queda",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
@@ -291,17 +291,17 @@
           "valve": "El número de zona del controlador.",
           "area_m2": "La superficie regada: litros a partir de milímetros.",
           "kc": "Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
-          "due_mm": "La zona necesita riego cuando su sequedad llega a esto.",
+          "due_mm": "La zona necesita agua cuando su déficit hídrico llega a esto.",
           "dose_min_mm": "Un riego menor que esto no vale la pena.",
           "dose_max_mm": "Lo máximo que da una noche.",
-          "cap_mm": "El balance nunca pasa de esta sequedad.",
+          "cap_mm": "El balance nunca pasa de este déficit.",
           "surplus_mm": "Lo que pase de lleno por más que esto se escurre.",
           "estimate_lpm": "El caudal de la zona, hasta que un medidor lo mida. Vacío: la zona nunca se riega sola.",
           "wet_mark": "Humedad del suelo desde la cual la zona sigue húmeda. Vacío: la sonda de suelo no frena la zona.",
-          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
+          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
           "dry_pct": "La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento. Vacío: se aprende de los días secos tras un empapado.",
           "balance_negative_dry": "Solo para un sensor de balance hídrico (mm) elegido como sonda. Mal puesto, la zona riega cuando está húmeda, o nunca.",
-          "watch_extreme": "Encendido: la sequedad de esta zona decide si hay extremo.",
+          "watch_extreme": "Encendido: el déficit de esta zona decide si hay extremo.",
           "wind_mean_kmh": "Viento medio por encima del cual esta zona espera. Vacío: el límite general, en Esperas.",
           "gust_kmh": "Ráfaga por encima de la cual esta zona espera. Vacío: el límite de ráfaga general (Esperas).",
           "sprinkler": "Los difusores riegan toda su área a la vez; los rotores la barren, más despacio. Solo para las sugerencias de Esperas. Vacío: no se sabe.",
@@ -330,12 +330,28 @@
       },
       "probes": {
         "title": "Sondas de suelo",
-        "description": "Cuánto se confía en la sequedad de las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
+        "description": "Cuánto se confía en el déficit hídrico que dan las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
         "data": {
           "probes_trust": "Confianza en las sondas"
         },
         "data_description": {
-          "probes_trust": "Cuánto cuentan las sondas de suelo al lado de la sequedad propia de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+          "probes_trust": "Cuánto cuentan las sondas de suelo al lado del déficit propio de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+        }
+      },
+      "home": {
+        "title": "Página de inicio",
+        "description": "Las cifras de arriba en el Inicio del panel. {error}",
+        "data": {
+          "home_card_1": "Primera cifra",
+          "home_card_2": "Segunda cifra",
+          "home_card_3": "Tercera cifra",
+          "home_card_4": "Cuarta cifra"
+        },
+        "data_description": {
+          "home_card_1": "La cifra de la izquierda.",
+          "home_card_2": "La que va al lado.",
+          "home_card_3": "Una más, abajo. Vacía: ninguna.",
+          "home_card_4": "La última. Vacía: ninguna."
         }
       }
     },
@@ -343,7 +359,7 @@
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
       "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad), o ser un balance hídrico en mm, cm o in.",
-      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como sequedad, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
+      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como déficit, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
       "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
       "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé.",
@@ -461,7 +477,7 @@
           "meter_flow": "El caudal actual del mismo medidor; solo, o junto al total.",
           "run_time": "Para el modo Real: el tiempo de riego del controlador para esta zona. Se fija antes de cada pasada, para que su propio temporizador cierre la válvula. Sin él, la válvula se apaga al final.",
           "soil": "Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
-          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas."
+          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas."
         }
       },
       "site": {
@@ -535,8 +551,8 @@
           "budget_reading_day": "El primer día del mes de facturación.",
           "budget_floor_mm": "Frenar por dinero nunca deja una zona más seca que esto.",
           "budget_expected_house_m3": "El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
-          "extreme_mm": "Sequedad desde la cual hay extremo.",
-          "extreme_days_in": "Días en esa sequedad o más antes de que haya extremo.",
+          "extreme_mm": "Déficit hídrico desde el cual hay extremo.",
+          "extreme_days_in": "Días en ese déficit o más antes de que haya extremo.",
           "extreme_days_out": "Días por debajo antes de que deje de haberlo.",
           "budget_spread": "Cómo se hace durar el dinero hasta que termina el mes.",
           "budget_notify_gone": "Un evento avisa cuando el dinero del mes ya no paga un riego que hace falta, como mucho dos veces al mes. Lo envía el blueprint de mensajes.",
@@ -646,10 +662,10 @@
           "valve": "Número de válvula",
           "area_m2": "Superficie",
           "kc": "Coeficiente de cultivo",
-          "due_mm": "Toca riego en",
+          "due_mm": "Riega desde",
           "dose_min_mm": "Dosis mínima",
           "dose_max_mm": "Dosis máxima",
-          "cap_mm": "Sequedad máxima contada",
+          "cap_mm": "Déficit máximo contado",
           "surplus_mm": "Exceso que queda",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
@@ -671,17 +687,17 @@
           "valve": "El número de zona del controlador.",
           "area_m2": "La superficie regada: litros a partir de milímetros.",
           "kc": "Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
-          "due_mm": "La zona necesita riego cuando su sequedad llega a esto.",
+          "due_mm": "La zona necesita agua cuando su déficit hídrico llega a esto.",
           "dose_min_mm": "Un riego menor que esto no vale la pena.",
           "dose_max_mm": "Lo máximo que da una noche.",
-          "cap_mm": "El balance nunca pasa de esta sequedad.",
+          "cap_mm": "El balance nunca pasa de este déficit.",
           "surplus_mm": "Lo que pase de lleno por más que esto se escurre.",
           "estimate_lpm": "El caudal de la zona, hasta que un medidor lo mida. Vacío: la zona nunca se riega sola.",
           "wet_mark": "Humedad del suelo desde la cual la zona sigue húmeda. Vacío: la sonda de suelo no frena la zona.",
-          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
+          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
           "dry_pct": "La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento. Vacío: se aprende de los días secos tras un empapado.",
           "balance_negative_dry": "Solo para un sensor de balance hídrico (mm) elegido como sonda. Mal puesto, la zona riega cuando está húmeda, o nunca.",
-          "watch_extreme": "Encendido: la sequedad de esta zona decide si hay extremo.",
+          "watch_extreme": "Encendido: el déficit de esta zona decide si hay extremo.",
           "wind_mean_kmh": "Viento medio por encima del cual esta zona espera. Vacío: el límite general, en Esperas.",
           "gust_kmh": "Ráfaga por encima de la cual esta zona espera. Vacío: el límite de ráfaga general (Esperas).",
           "sprinkler": "Los difusores riegan toda su área a la vez; los rotores la barren, más despacio. Solo para las sugerencias de Esperas. Vacío: no se sabe.",
@@ -712,6 +728,7 @@
           "waits": "Esperas",
           "window": "Ventana horaria",
           "probes": "Sondas de suelo",
+          "home": "Página de inicio",
           "inputs": "Entradas",
           "settings": "Avanzado: editar como YAML",
           "save": "Guardar"
@@ -731,12 +748,28 @@
       },
       "probes": {
         "title": "Sondas de suelo",
-        "description": "Cuánto se confía en la sequedad de las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
+        "description": "Cuánto se confía en el déficit hídrico que dan las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
         "data": {
           "probes_trust": "Confianza en las sondas"
         },
         "data_description": {
-          "probes_trust": "Cuánto cuentan las sondas de suelo al lado de la sequedad propia de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+          "probes_trust": "Cuánto cuentan las sondas de suelo al lado del déficit propio de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+        }
+      },
+      "home": {
+        "title": "Página de inicio",
+        "description": "Las cifras de arriba en el Inicio del panel. {error}",
+        "data": {
+          "home_card_1": "Primera cifra",
+          "home_card_2": "Segunda cifra",
+          "home_card_3": "Tercera cifra",
+          "home_card_4": "Cuarta cifra"
+        },
+        "data_description": {
+          "home_card_1": "La cifra de la izquierda.",
+          "home_card_2": "La que va al lado.",
+          "home_card_3": "Una más, abajo. Vacía: ninguna.",
+          "home_card_4": "La última. Vacía: ninguna."
         }
       }
     },
@@ -744,7 +777,7 @@
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
       "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad), o ser un balance hídrico en mm, cm o in.",
-      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como sequedad, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
+      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como déficit, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
       "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
       "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé.",
@@ -1175,6 +1208,50 @@
         "month_end": "A fin de mes",
         "mid_and_month_end": "A mitad y a fin de mes"
       }
+    },
+    "home_card_1": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
+    },
+    "home_card_2": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
+    },
+    "home_card_3": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
+    },
+    "home_card_4": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
     }
   },
   "exceptions": {
@@ -1251,7 +1328,7 @@
         },
         "accounting": {
           "name": "Contar el agua",
-          "description": "Como si regara: el agua de cada noche baja la sequedad y cuesta dinero, como en Real (ninguna válvula se mueve). Simulación en seco: se cuenta como la simulación en seco de la integración."
+          "description": "Como si regara: el agua de cada noche baja el déficit y cuesta dinero, como en Real (ninguna válvula se mueve). Simulación en seco: se cuenta como la simulación en seco de la integración."
         },
         "forecast": {
           "name": "Pronóstico",
