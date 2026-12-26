@@ -909,7 +909,7 @@ Contents:
   - *With free water, the litres alone,* and why. A tariff is free when none of its steps has a price; one with a lost price isn't. The money stays while the last 12 months cost something. *Rejected:* "$ 0 of $ 0", and a budget care that changes nothing.
   - *A budget of 0 is a budget:* the money shows, as "$ 0 of $ 0". With YOLO it shows what was spent and no limit, as before.
   - *No cost per zone, and none per litre:* the price of a litre depends on the bill's steps, and so on which zone is counted first.
-- **Status:** Merged, not in 2026.12.6 yet.
+- **Status:** Shipped 2026.12.7.
 - **Features:** F-232, F-060, F-061, F-213, F-228.
 
 ### D-73 Home at a glance: one meaning for each colour, a banner, each zone's last days
@@ -949,7 +949,7 @@ Contents:
   - *A night under way shows what it did and does, not what comes:* the next passes are decided as it goes. *Rejected:* drawing the evening's plan as if it still held.
   - *The litres in ready-made sentences* ("watered, 1200 L") are put in the user's number format by the page, in one place, where the view arrives. *Rejected:* by the integration, which doesn't know that format; a number beside each sentence, for each page to put together.
   - *Weight, flow, last watering and probes are folded* under each zone. *Rejected:* leaving them in view, with the strip added.
-- **Status:** Merged, not in 2026.12.6 yet.
+- **Status:** Shipped 2026.12.7.
 - **Features:** F-232, F-221.
 
 ### D-74 The words of the settings: pass, importance, and "about"
@@ -980,7 +980,7 @@ Contents:
   - *"Ceiling" is "limit",* since the settings now say "Most for a summer month". The sensor's attribute stays `ceiling`.
   - *The code, the setting keys and the design records keep `block`, `soak` and `weight`.* *Rejected:* renaming the keys, which would need a migration and break every YAML and script that has them.
 - **Kept so by tests:** `test_words.py` refuses the old words and any other mark in both languages. `core/test_marks.py` takes a metered zone and an estimated one through a whole night in both, and checks the mark of every figure said; it also fails on a new sentence with litres that has neither the mark nor a reason not to.
-- **Status:** Merged, not in 2026.12.6 yet.
+- **Status:** Shipped 2026.12.7.
 - **Features:** F-022, F-201, F-204, F-226, F-232.
 
 ## Open questions
@@ -1124,3 +1124,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-24 | D-73, the owner's, built, not released: the panel's Home at a glance. A banner says in one colour how it is and what happens tonight, green only when nothing is wrong, waiting, paused or unknown; up to four figures, chosen in the settings; tonight as lines, with a timeline to open; each zone's bar in the colour of its state, with its last seven days, and a chart of every zone's deficit. "Dryness" is "deficit" in every text a user reads ("Déficit"), and a zone "waters tonight" ("Riega esta noche") instead of being due. Corrects D-71: the tank is on Home only if chosen (F-232). |
 | 2026-12-24 | Configure opens on any stored settings, not released (F-226): what it can't use is named and left out, and can be put right there. One rule says what a setting may be, for the setup, Configure, Save and the panel alike: what it refuses stops the setup, by name, but for three things that work, so no night fails on one, and F-236 no longer looks for the setting behind a failed night. Until now, settings that stopped the setup stopped Configure too, where the setup's repair sends the person. The manual's going-back part says what to do when an older release's Configure doesn't open. |
 | 2026-12-24 | D-74, the owner's, built, not released: plainer names for the settings, in both languages; one word for a watering between two rests ("pass", "pasada"), for the wait after it ("rest", "descanso") and for what a zone counts for on a short night ("importance", "importancia"); and one mark for an estimate, "about" ("unos") before the figure (F-022, F-226, F-232). No key and no entity changes its name. |
+| 2026-12-26 | Release 2026.12.7: everything merged since 2026.12.6 (#90), which the rows above call not released: the tab Costs (D-72), Home at a glance (D-73), Configure on any stored settings, by one rule (F-226, F-236), and plainer names with one mark for estimates (D-74). |

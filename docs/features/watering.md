@@ -193,7 +193,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-022 Estimated flag
 - **Want:** I want to see when numbers rest on a guessed flow.
 - **Rules:**
-  - When litres come from an estimate, or a meter that should have measured a run didn't (F-214), then the verdict, the night's log, the run, the month's money and the sensors say so: "about" before each figure ("unos" in Spanish; D-74, not in 2026.12.6 yet: "(estimated)" after it until then).
+  - When litres come from an estimate, or a meter that should have measured a run didn't (F-214), then the verdict, the night's log, the run, the month's money and the sensors say so: "about" before each figure ("unos" in Spanish; D-74, since 2026.12.7: "(estimated)" after it until then).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none
 - **Shows in:** the word "about" before a figure; attributes `estimated` on several sensors

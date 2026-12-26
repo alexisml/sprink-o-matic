@@ -57,7 +57,7 @@ The zones get **the same depth, not the same minutes**. Lawn's sprinklers are sl
 
 ## What a zone's importance does
 
-**Zone importance** (`weight` in the YAML) says how much a zone matters when the water is short. It is **1** for every zone unless you change it. Up to 2026.12.6 it was called *Weight*: the new name isn't in 2026.12.6 yet.
+**Zone importance** (`weight` in the YAML) says how much a zone matters when the water is short. It is **1** for every zone unless you change it. Up to 2026.12.6 it was called *Weight*.
 
 On a short night, the zones end with their remaining deficit in **inverse proportion to their importance**:
 

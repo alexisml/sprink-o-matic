@@ -295,7 +295,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 
 ### F-226 Every setting has a form field
 - **Want:** I want to set everything through normal form fields, not by writing YAML.
-- **Status:** Shipped 2026.12.1 (D-42); Configure opens on any stored settings: not in 2026.12.6 yet
+- **Status:** Shipped 2026.12.1 (D-42); Configure opens on any stored settings, and plainer names (D-74): 2026.12.7
 - **Before (2026.12.0):** the settings were one YAML object (`ObjectSelector`); only the inputs were form fields. A typo was caught only as "unknown settings", and a time typed without quotes failed (X-13).
 - **Rules:**
   - When Configure opens, then a menu shows the groups:
@@ -322,7 +322,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
     - *Rejected: each reader deciding for itself* (as built first): one said what a page can show, one what stops the setup, one what Save refuses, and the model had ranges of its own. They disagreed on many settings, and what fell between them broke a plan or stopped the setup with nothing named. *A guard in each figure that a setting could break:* it has to be remembered at the next one.
   - **An empty value is refused** (writer's default) unless empty is a value of its own there, as for `tank.fill_lpm`, or `budget.summer_months: []` (the winter budget all year). The YAML step used to take `null` for any setting and store it. One stored so now stops the setup by name (below), where some made every night fail and some did nothing. Its form shows the default, and sending it is enough. *Rejected: reading it as left out,* as the forms do: in a file, a name with nothing after it is as likely a slip.
   - *Rejected: the model's own English text inside the sentence* (as built first), which was Python's for a setting left out; *paths in the forms too* (as built first), which a form shows nowhere; *an English detail beside the translated reason* (as the panel had), the same thing said twice.
-- **Configure opens on whatever is stored** (not in 2026.12.6 yet). Until 2026.12.6 it loaded the settings first, so settings that stop the setup stopped it too, although the setup's repair sends the person there. They come from a file edited by hand, a damaged backup, or a newer release after going back.
+- **Configure opens on whatever is stored** (since 2026.12.7). Until 2026.12.6 it loaded the settings first, so settings that stop the setup stopped it too, although the setup's repair sends the person there. They come from a file edited by hand, a damaged backup, or a newer release after going back.
   - **The rule: no stored settings or inputs, whatever they are, make the setup, Configure or the panel fail with an error, and each thing that can't be used is named.** It is held by tests made from the field list, not by a list of cases (below).
   - **What no field can show is left out** (`fields.usable`): a value of the wrong kind, a name nobody knows, a section or a zone that isn't one. The menu names each, with why and what was stored, until its part is taken; an unknown name has no part, so it is named until Save. A value left out can leave its part incomplete, which Save then names too: a window's edge without its time.
   - **What a field can show stays,** though refused: out of range, empty, a price lost. Save names it, as before. So does it name what is missing.

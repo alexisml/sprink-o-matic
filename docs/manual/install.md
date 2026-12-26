@@ -64,10 +64,17 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 > **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
-**Updating from 2026.12.5 or earlier:**
+**Updating from 2026.12.6 or earlier:**
+
+- **Stored settings that can't be used stop the integration now,** and nothing is watered until they are put right. Up to 2026.12.6 some of them loaded: an empty value, one out of its range, or two that contradict each other. The forms have refused nearly all of these, so they are most likely in settings that were typed in the YAML editor or edited by hand. A repair names every one: open **Configure**, correct them and **Save** ([Setup](setup.md)).
+- **A zone's key of a shape the forms don't give** (`front-lawn`, `Lawn`; the YAML editor of 2026.12.0 took them) stops it too. **Save** in Configure gives the zone a new key: choose its entities again. Its history starts anew.
+- **"(estimated)" is gone from the texts,** replaced by "about" before the figure, and many settings and some messages have plainer names. Check an automation that looks for the words of a sensor or a message. Entity ids, the settings' keys, the events' names and the attributes `estimated` stay.
+- **Home is new,** and the tab Money is **Costs** ([The panel](panel.md#home)). The tank isn't on Home unless you choose it, in **Settings**, **Home page**. In the zones' last 7 days, the rain of the days before the update isn't marked.
+- **Reload a panel page that was open during the update.** It says that it is older than the integration.
+
+**Updating from 2026.12.5 or earlier,** also:
 
 - **An administrator changes the mode in the panel's Settings now** (or with its entity, as before). Home has no mode button any more, for anyone: it says when it is Off or a dry run, and in Live just the plan ([The panel](panel.md#the-tabs)).
-- **Reload a panel page that was open during the update.** It says that it is older than the integration.
 - The two window sensors are called *Watering window start* and *Watering window end*; their entity ids stay. Some messages changed their words too, most of them in Spanish: check an automation that looks for the words of a message.
 
 **Updating from 2026.12.4 or earlier,** also:
@@ -83,13 +90,13 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 **If you have already gone back** and it doesn't load, it depends on the release you went back to:
 
 - **2026.12.6 or earlier:** its Configure doesn't open either. Install the newer release again, clear there what the older one refuses, and go back once more. A backup from before the update works too.
-- **A later one** (**not in 2026.12.6 yet**): open its Configure. It names what it doesn't know, and **Save** takes it out.
+- **A later one:** open its Configure. It names what it doesn't know, and **Save** takes it out.
 
 | Going back to | It refuses, or loses |
 |---|---|
-| 2026.12.6 | `home`, if you changed the figures on the panel's Home (**not in 2026.12.6 yet**): before going back, choose the first ones again (what limits tonight, water planned, none, none) and save. If you have already gone back and it doesn't load, its Configure can't open either: install the newer release again, change them there, and go back. Reload a panel page that was open. |
-| 2026.12.5 | `home`, as above. Nothing else: its settings and its stored data are the same. Reload a panel page that was open. |
-| 2026.12.4 | `budget.good_pct`, `notices.summary`, and a zone's `wind_mean_kmh`, `gust_kmh`, `soil` and `sprinkler`. It ignores the garden's `soil`. If the last night failed ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)), the panel shows nothing until another night has ended, and then comes back by itself; the Last night sensor is missing, with an error in the log, until then and a restart. The watering goes on. |
+| 2026.12.6 | `home`, if you changed the figures on the panel's Home: before going back, choose the first ones again (what limits tonight, water planned, none, none) and save. If you have already gone back and it doesn't load, its Configure can't open either: install the newer release again, change them there, and go back. Nothing else is refused. It says "(estimated)" after a night's figures again, and forgets the rain that Home marks on the last days: after another update those marks fill in from that day on. Reload a panel page that was open. |
+| 2026.12.5 | `home`, and it forgets, as above. Nothing else. Reload a panel page that was open. |
+| 2026.12.4 | `home`, as above, and `budget.good_pct`, `notices.summary`, and a zone's `wind_mean_kmh`, `gust_kmh`, `soil` and `sprinkler`. It ignores the garden's `soil`. If the last night failed ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)), the panel shows nothing until another night has ended, and then comes back by itself; the Last night sensor is missing, with an error in the log, until then and a restart. The watering goes on. |
 | 2026.12.3 | All of the above, and `supply`, `notices`, `meter_factor` and a zone's `balance_negative_dry`; `supply_meter`, when a zone has an `estimate_lpm`; and a tank left out, as 2026.12.3 always needs `tank.capacity_l`. It doesn't read the water meters, a tank's sensors or a water balance picked as a soil probe, and forgets which warnings were dismissed. **A flow learned from a meter can't be read by 2026.12.3 at all:** it fails to load with `could not convert string to float: 'runs'`. Before going back, take every water meter out of the inputs and save: that forgets the flows learned. |
 | 2026.12.2 | All of the above, and `budget.spread`, `budget.notify_gone`, `night` (whose `max_l` is filled in once by itself), and a zone's `weight` and `max_night_l`. |
 | 2026.12.1 | All of the above. It has no Live either: an install in Live starts in Off ("mode live is not in this build; back to off"). The safety message's action and the zones' run-time numbers are kept but not used, and dropped when the options are saved. |

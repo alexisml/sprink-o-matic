@@ -135,7 +135,7 @@ data:
 
 - **A rain gauge versus the forecast:** a gauge measures the rain that fell in the garden; the forecast only estimates it, and the simulator can't replay forecast rain. A gauge that reports a daily total (`entities.rain_daily`) is the most useful.
 - **Soil probes:** they correct the calculated deficit with what the soil says; `probes.trust` sets how much. Each probe learns its soaked and dry readings first (`zones.<zone>.soaked_pct`, `zones.<zone>.dry_pct`).
-- **The panel's Home** (merged, not in 2026.12.6 yet) shows up to four figures of the user's choice (`home.card_1` to `home.card_4`): a matter of taste, which changes nothing in the watering.
+- **The panel's Home** (in releases after 2026.12.6) shows up to four figures of the user's choice (`home.card_1` to `home.card_4`): a matter of taste, which changes nothing in the watering.
 - **The controller's own run limit,** and a run-time number per zone (`entities.zones.<zone>.run_time`): the only protection while Home Assistant is down.
 - **The flow figures:** a flow measured once (a meter read before and after a timed run, into `zones.<zone>.estimate_lpm`) beats a rated one; flows decide every litre and every cost.
 - **A tank and its pump** (a tank as `supply.type`): the tank's size, its reserve and how fast it refills (`tank.capacity_l`, `tank.reserve_l`, a level or fill flow sensor, `tank.float_band_l`, `tank.fill_lpm`) limit how much a night can water; while it refills, the night waits. The pump must deliver the zones' flows; if it can't, the real flow is lower than the figure and every zone gets less than it is booked.
