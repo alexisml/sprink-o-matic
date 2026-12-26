@@ -120,13 +120,13 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-217](features/planned-budget.md#f-217-simulator) | Simulator | Shipped 2026.12.1; reviewing its assumptions is future work |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan) | The dry run and the plan respect the controller's daily limits | Dropped (D-60): the integration's own absolute maximum binds on paper and in Live |
-| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice) | The irrigation window of my choice | Shipped 2026.12.1 |
+| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice) | The irrigation window of my choice | Shipped 2026.12.1; a start or an end by the sun once its time is emptied in the form: not in 2026.12.6 yet |
 | [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes) | Dryness from soil probes | Shipped 2026.12.1; a water-balance sensor as a probe (Q-37) and probes over missing rain (Q-90) 2026.12.4 |
 | [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location) | The site defaults to Home Assistant's home location | Shipped 2026.12.1 |
 | [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it) | Every input says whether it is needed, and what happens without it | Shipped 2026.12.1 |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale) | Clear, safe fallbacks when an input is missing, unavailable or stale | Shipped 2026.12.1 |
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration) | Every setting can be changed after adding the integration | Shipped 2026.12.1; zone keys by number, a required name 2026.12.3 |
-| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1; Save asks what it does to tonight, and undoes no change made elsewhere (D-68): 2026.12.5 |
+| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1; Save asks what it does to tonight, and undoes no change made elsewhere (D-68): 2026.12.5; Configure opens on any stored settings: not in 2026.12.6 yet |
 | [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Shipped 2026.12.4 (D-60, D-61); the coverage shown as a whole percent, rounded down (D-62), 2026.12.5 |
 | [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Shipped 2026.12.5 (D-34, D-60, D-61) |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |

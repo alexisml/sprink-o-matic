@@ -1,9 +1,12 @@
 """The settings table (F-226, D-45): every setting is in it, and its checks and overrides."""
+import contextlib
 import copy
 import json
 import math
 import pathlib
+import random
 import re
+import signal
 
 import pytest
 from sprink_o_matic.core import fields as F
@@ -84,7 +87,7 @@ def test_the_stored_example_passes_every_row():
     ("budget.reading_day", 2.5, "bad_value"),
     ("waits.gust_kmh", -1, "out_of_range"),
     ("waits.gust_kmh", "fast", "bad_value"),
-    ("waits.gust_kmh", "inf", "out_of_range"),
+    ("waits.gust_kmh", "inf", "bad_value"),
     ("tank.capacity_l", 0, "out_of_range"),
     ("supply.type", "pond", "bad_value"),
     ("zones.lawn.area_m2", 0, "out_of_range"),
@@ -161,6 +164,25 @@ def test_overrides_by_dotted_path():
     s = Settings.from_dict(out)
     assert s.waits.gust_kmh == 30 and s.zone("verge").kc == 0.9 and s.budget.reading_day == 1
     assert GENERIC["waits"].get("gust_kmh") is None                     # the input is left alone
+
+
+@pytest.mark.parametrize("stored", [None, {"at": "22:00"}, {"at": "22:00", "offset_min": 10}], ids=str)
+@pytest.mark.parametrize("changes", [
+    {"window.start.at": None, "window.start.sun": "sunset"}, {"window.start.sun": "sunset", "window.start.at": None}],
+    ids=["emptied first", "emptied last"])
+def test_a_clock_time_emptied_for_a_sun_event_stays_empty(stored, changes):
+    """The default edge's 00:05 came back between the two."""
+    settings = GENERIC | ({"window": {"start": stored}} if stored else {})
+    start = F.override(settings, changes)["window"]["start"]
+    assert start == {"sun": "sunset"} | ({"offset_min": 10} if stored and "offset_min" in stored else {})
+
+
+def test_a_clock_time_emptied_alone_gives_the_default_one_and_mends_no_other_edge():
+    settings = GENERIC | {"window": {"start": {"at": "22:00", "offset_min": 10}}}
+    assert F.override(settings, {"window.start.at": None})["window"]["start"] == {"at": "00:05:00", "offset_min": 10}
+    broken = GENERIC | {"window": {"end": {"offset_min": 10}}}
+    with pytest.raises(F.Refused, match="window.end.at"):
+        F.override(broken, {"window.start.at": None})
 
 
 @pytest.mark.parametrize(("changes", "says"), [
@@ -275,7 +297,7 @@ def test_check_holds_every_value_to_its_row():
     data["zones"][0]["area_m2"] = 0
     data["budget"]["reading_day"] = 31
     assert messages.render(F.refusal(F.check(data))) == (
-        "zones.lawn.area_m2: out of range (above 0, up to 100000 m²); budget.reading_day: out of range (from 1 to 28)")
+        "zones.lawn.area_m2: out of range (from 0.01 to 100000 m²); budget.reading_day: out of range (from 1 to 28)")
 
 
 @pytest.mark.parametrize("rows", ["15 10\ninf inf", "15 inf\ninf 10", "inf 1e300"])
@@ -290,6 +312,15 @@ def test_a_price_without_end_is_refused(path, rows):
     ("tariff.fixed", 2e12, "from 0 to 1e+12"), ("zones.*.estimate_lpm", 0.005, "from 0.01 to")])
 def test_a_number_no_bill_or_zone_has_is_refused(path, value, says):
     assert says in messages.render(F.reason(F.check_value(F.field(path), value)))
+
+
+@pytest.mark.parametrize("raw", [5e-324, -1e-10, "1e-300"])
+def test_a_number_next_to_zero_is_zero(raw):
+    """A real garden has none, and a need divided by one is infinite."""
+    assert F.parse(F.field("tank.fill_lpm"), raw) == 0 == F.parse(F.field("waits.gust_kmh"), raw)
+    assert F.parse(F.field("tariff.flat"), [["inf", raw]]) == [["inf", 0]]
+    weight = F.field("zones.*.weight")
+    assert F.check_value(weight, F.parse(weight, raw)).code == "out_of_range"           # above 0
 
 
 def test_a_zone_of_one_slow_dripper_is_taken():
@@ -511,12 +542,261 @@ def test_the_old_windows_names_are_refused_like_the_rest(name, value):
     _refused(data, f"window.{name}")
 
 
+# ---- stored settings that don't load ---------------------------------------------------------------------
+
+STORED = MALFORMED | {"a decimal": 1.5, "a long text": "x" * 500, "zero": 0, "below zero": -5}
+
+
+def _opens(data) -> list[F.Problem]:
+    """What can't be used is left out, so that nothing is left that no field can show; the rest stays."""
+    before = repr(data)
+    plain, _, out = F.usable(data, 0)
+    assert repr(data) == before                                   # a copy: nothing stored changes
+    assert not [p for p in F.check(plain) if p.code == "unknown"]
+    for f in F.FIELDS:
+        for zone in [z["key"] for z in plain.get("zones") or []] if f.per_zone else [None]:
+            shown = F.format_value(f, F.shown(plain, f, zone))
+            assert f.kind == "months" or not isinstance(shown, (list, dict))
+            assert shown in (None, "") or f.kind != "choice" or shown in f.choices
+            assert shown in (None, "") or f.kind != "time" or F.parse(f, shown)
+    for table in (messages.EN, ES):
+        assert not re.search(r"Error|__|problem\.|options\.|[{}]", messages.render(F.refusal(out), table).split("(")[0])
+    return out
+
+
+@pytest.mark.parametrize("said", STORED)
+@pytest.mark.parametrize("f", F.FIELDS, ids=lambda f: f.path)
+def test_what_is_stored_at_any_setting_is_shown_or_left_out_and_named(f, said):
+    data, path = _pasted(f, STORED[said])
+    refused = {p.path for p in F.check(data) if p.code == "bad_value"
+               and (f.nullable or STORED[said] not in (None, "", []))}
+    left = {p.path: p for p in _opens(data)}
+    if f.kind == "key":
+        assert list(left) == ([] if said == "a long text" else ["zones.zone_1.key"])
+    else:
+        assert refused == set(left)                             # what is only out of range, or missing, stays
+        assert all("(stored: " in messages.render(p.why) and len(messages.render(p.why)) < 200 for p in left.values())
+        assert F.usable(data, 0)[0]["zones"][1] == GENERIC["zones"][1]       # and nothing else goes
+
+
+@pytest.mark.parametrize("value", STORED.values(), ids=STORED)
+@pytest.mark.parametrize("section", ["", *SECTIONS, "zones", "window.start", "window.end"])
+def test_a_section_of_any_shape_is_left_out_whole(section, value):
+    data = copy.deepcopy(GENERIC)
+    *above, name = section.split(".")
+    if section:
+        (data.setdefault(above[0], {}) if above else data)[name] = value
+    _opens(data if section else value)
+
+
+def test_what_a_newer_release_stored_is_left_out_by_its_name():
+    data = copy.deepcopy(GENERIC)
+    data |= {"later": {"a": 1}, 7: 1, "tank.x": 1}
+    data["waits"] |= {"later.on": 3}
+    data["zones"][1] |= {"later": True}
+    assert {p.path for p in _opens(data)} == {"later", "7", "tank.x", "waits.later.on", "zones.verge.later"}
+    assert F.usable(data, 0)[0] == GENERIC
+
+
+def test_a_price_lost_stays_for_its_field_and_rows_of_anything_else_go():
+    data = copy.deepcopy(GENERIC)
+    data["tariff"]["flat"] = [[5, None], [10, 100]]
+    assert F.usable(data, 0) == (data, 0, [])
+    data["tariff"]["fixed"] = None
+    assert not F.unusable(data) and [p.path for p in F.check(data)] == ["tariff.fixed", "tariff.flat"]
+    data["tariff"]["flat"] = [["x", None], [10, 100]]
+    assert [p.path for p in _opens(data)] == ["tariff.flat"]
+
+
+def test_a_name_that_starts_like_another_is_the_one_taken_out():
+    data = copy.deepcopy(GENERIC)
+    data["zones"] = [z | {"key": k} for z, k in zip(data["zones"], ("a", "a_b"), strict=True)]
+    data["zones"][1] |= {"later": 1}
+    plain, _, out = F.usable(data, 0)
+    assert [p.path for p in out] == ["zones.a_b.later"] and "later" not in plain["zones"][1]
+
+
+def test_zones_that_arent_zones_go_and_those_without_a_key_are_numbered():
+    data = copy.deepcopy(GENERIC)
+    lawn, verge = data["zones"]
+    data["zones"] = [lawn, "x", verge | {"key": 3}, verge | {"key": None}, None]
+    plain, used, out = F.usable(data, 4)
+    assert [z["key"] for z in plain["zones"]] == ["lawn", "zone_5", "zone_6"] and used == 6
+    assert [p.path for p in out] == ["zones.zone_5.key", "zones.zone_6.key", "zones"]
+    assert "(stored: ['x', None])" in messages.render(out[-1].why)
+
+
+@contextlib.contextmanager
+def _within(seconds: float):
+    """Fails instead of hanging: what never ends here would stop Home Assistant whole."""
+    def late(*_):
+        raise AssertionError(f"not done in {seconds} s")
+    was = signal.signal(signal.SIGALRM, late)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, was)
+
+
+NAMES = ["zones", "key", "name", "tank", "home", "window", "start", "at", "waits", "gust_kmh", "later", "zones.lawn",
+         "zones.1", "a.b", "", 7, "latest_end"]
+ODD = [[], {}, None, "x", 5, [1], [{"key": "lawn"}], [{"key": "a", "zones": []}], [{}, "x"], {"zones": [{"key": "a"}]},
+       {"zones": {"zones": [{"zones": []}]}}, {"at": {"at": "21:00"}}, {"key": {"key": "a"}}]
+
+
+def _mappings(node):
+    """Every mapping of the settings, at every depth, and one five deeper than any."""
+    if isinstance(node, dict):
+        yield node
+        for v in list(node.values()):
+            yield from _mappings(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _mappings(v)
+
+
+def _deep() -> dict:
+    data = copy.deepcopy(GENERIC)
+    data["later"] = {"a": {"b": {"c": {"d": {}}}}}
+    data["window"] = {"start": {"at": "22:00"}, "end": {"sun": "sunrise"}}
+    data["tank"] = {"reserve_l": 1, "deep": {"er": {}}}
+    return data
+
+
+@pytest.mark.parametrize("name", NAMES, ids=repr)
+def test_a_known_or_unknown_name_anywhere_is_left_out_and_it_ends(name):
+    """Any name, misplaced in any part and at any depth, with any value under it."""
+    for value in ODD:
+        for i in range(len(list(_mappings(_deep())))):
+            data = _deep()
+            list(_mappings(data))[i][name] = copy.deepcopy(value)
+            with _within(5):
+                _opens(data)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_settings_of_any_shape_open_and_it_ends(seed):
+    """Whole trees of known and unknown names, repeated and misplaced at every depth."""
+    rng = random.Random(seed)
+
+    def tree(depth: int):
+        kind = rng.random() if depth else 1
+        if kind < 0.5:
+            return {rng.choice(NAMES + SECTIONS): tree(depth - 1) for _ in range(rng.randrange(5))}
+        if kind < 0.7:
+            return [tree(depth - 1) for _ in range(rng.randrange(4))]
+        return copy.deepcopy(rng.choice(ODD))
+    for _ in range(50):
+        data = {rng.choice(NAMES + SECTIONS): tree(rng.randrange(6)) for _ in range(rng.randrange(1, 8))}
+        with _within(5):
+            _opens(data if rng.random() < 0.5 else _deep() | data)
+
+
+def test_only_what_is_named_goes_when_a_section_has_a_list_of_zones():
+    data = copy.deepcopy(GENERIC)
+    data["waits"]["zones"] = [{"key": "lawn"}]
+    data["zones"][0]["zones"] = []
+    assert {p.path for p in _opens(data)} == {"waits.zones", "zones.lawn.zones"}
+    assert F.usable(data, 0)[0] == GENERIC
+
+
+# ---- a number that is none, or that nothing has (inf, NaN, 1e308) ------------------------------------------
+
+ABSURD = {"inf": math.inf, "-inf": -math.inf, "nan": math.nan, "'inf'": "inf", "'Infinity'": "Infinity", "'nan'": "nan",
+          "'1e999'": "1e999", "1e308": 1e308, "-1e308": -1e308, "'1e308'": "1e308", "10**400": 10 ** 400}
+NUMBERS = [f for f in F.FIELDS if f.kind in ("number", "integer", "monthly", "rows")]
+
+
+def _with_number(f: F.Field, value):
+    """The value where a row has one: itself, one of the twelve, or a step's end or price."""
+    if f.kind == "monthly":
+        return [[*[1.0] * 11, value]]
+    if f.kind == "rows":
+        return [[[value, 1.0], ["inf", 1.0]], [[1.0, value], ["inf", 1.0]]]
+    return [value]
+
+
+@pytest.mark.parametrize("value", ABSURD.values(), ids=ABSURD)
+@pytest.mark.parametrize("f", NUMBERS, ids=lambda f: f.path)
+def test_a_number_nothing_has_is_refused_by_its_name_at_every_field(f, value):
+    for raw in _with_number(f, value):
+        data, path = _pasted(f, raw)
+        problem, = [p for p in F.check(data) if p.path == path]
+        assert messages.render(F.reason(problem))
+        assert F.apply(copy.deepcopy(GENERIC), f, raw, "lawn" if f.per_zone else None).path == path
+        with _within(5):
+            plain = _opens(data)
+        kept = [f.path] if problem.code != "bad_value" else []        # Save names it, and its field shows it
+        assert [p.path for p in plain] == ([] if kept else [path])
+
+
+@pytest.mark.parametrize(("flow", "loads"), [
+    (F.FLOW_MIN_LPM, True), (0.005, True), (F.FLOW_LOADS_LPM, True), (0.00001, False), (0, False), (-5, False),
+    (1001, False)])
+def test_a_flow_stored_under_the_later_minimum_loads_and_no_other_out_of_range(flow, loads):
+    data, path = _pasted(F.field("zones.*.estimate_lpm"), flow)
+    assert (not F.unusable(data)) is loads and [p.path for p in F.check(data)] == [path] * (flow != F.FLOW_MIN_LPM)
+
+
+def test_every_number_has_a_range_with_two_ends():
+    assert [f.path for f in NUMBERS if f.low is None or f.high is None] == []
+
+
+@pytest.mark.parametrize("f", [f for f in F.FIELDS if f.kind == "integer"], ids=lambda f: f.path)
+def test_a_whole_number_too_long_for_a_page_is_no_integer(f):
+    """Home Assistant can't send an integer past 64 bits, and its field shows what is stored."""
+    data, path = _pasted(f, 1e30)
+    assert isinstance(F.get(F.usable(data, 0)[0], f.path, "lawn" if f.per_zone else None), float)
+
+
 def test_no_summer_month_is_the_winter_budget_all_year():
     data = copy.deepcopy(GENERIC)
     data["budget"]["summer_months"] = []
     plain, problems = F.read(data)
     assert not problems and F.minimal(plain)["budget"]["summer_months"] == []
     assert Settings.from_dict(plain).budget.summer_months == frozenset()
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    ("tank", 5), ("tank.capacity_l", None), ("tank.capacity_l", ""), ("tank.capacity_l", "big"),
+    ("tariff.blocks", "dear"),
+    ("window.start.at", "25:99"), ("window.start.at", ""), ("window.end.sun", "dusk"), ("window.end.sun", ""),
+    ("waits.block_max_min", 1e6), ("waits.run_min", "x"),
+    ("zones.*.dose_min_mm", 1e6), ("zones.*.dose_max_mm", 0), ("zones.*.soaked_pct", "wet"), ("zones.*.dry_pct", 1e6),
+    ("zones", 5), ("zones", []), ("budget", 5), ("tariff", "dear")])
+def test_a_value_refused_itself_is_named_once_and_compared_with_nothing(path, value):
+    data = copy.deepcopy(GENERIC) | {"supply": {"type": "tank"}, "tank": {"capacity_l": 1000}}
+    data["zones"][0] |= {"dose_min_mm": 5, "dose_max_mm": 9, "soaked_pct": 40, "dry_pct": 20}
+    data["window"] = {"start": {"at": "22:00"}, "end": {"at": "06:00"}}
+    data["waits"] = data.get("waits", {}) | {"run_min": 5, "block_max_min": 30}
+    assert not F.check(data)
+    if ".sun" in path:
+        data["window"]["end"] = {"offset_min": -30}
+    place = data
+    *above, name = path.split(".")
+    for part in above:
+        place = place["zones"][0] if part == "zones" else place if part == "*" else place[part]
+    place[name] = value
+    assert [p.path for p in F.check(data)] == [path.replace("*", data["zones"][0]["key"] if above else "")]
+
+
+def test_what_is_left_out_is_named_with_what_was_stored():
+    shown, _, out = F.usable(copy.deepcopy(GENERIC) | {"tank": {"capacity_l": "lots"}}, 0)
+    assert "capacity_l" not in shown["tank"]
+    assert [(p.path, messages.render(p.why)) for p in out] == [("tank.capacity_l", "a number (stored: lots)")]
+
+
+def test_a_list_of_no_months_is_as_empty_as_no_value():
+    data, path = _pasted(F.field("budget.et0_normal"), [""])
+    assert [(p.path, p.code) for p in F.check(data)] == [(path, "required")]
+
+
+def test_two_zones_of_one_name_load_as_earlier_forms_stored_them():
+    data = copy.deepcopy(GENERIC)
+    data["zones"][1]["name"] = data["zones"][0]["name"]
+    assert not F.unusable(data) and [p.code for p in F.check(data)] == ["duplicate_name"]
 
 
 def test_two_zones_of_one_key_are_both_read():

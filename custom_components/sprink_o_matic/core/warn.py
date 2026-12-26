@@ -55,13 +55,10 @@ class Warn:
     night: dt.date | None = None                # REACHED only: the night it is about
     error: bool = False                         # an error, not a warning (REACHED)
     stays: bool = False                         # can't be dismissed: it is how the install stands, not an event
-    page: str | None = None                     # the settings' page that settles it, when its kind doesn't tell
 
     @property
     def settings(self) -> str | None:
         """The address of the settings' page that settles it, for the panel's button: a zone's is its own."""
-        if self.page is not None:
-            return self.page
         if self.kind == COVERAGE and self.params["window_pct"] == "100%":           # the tank alone falls short
             return "tank"
         page = next((p for k, p in SETTLED_ON.items() if self.kind.startswith(k)), None)

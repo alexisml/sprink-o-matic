@@ -16,6 +16,7 @@ from sprink_o_matic.core import (
     alerts,
     codec,
     dryness,
+    fields,
     force,
     gone,
     guard,
@@ -32,9 +33,10 @@ from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.budget import ClosedMonth, Run
 from sprink_o_matic.core.messages import Join, Message
-from sprink_o_matic.core.model import CARDS, Care, Mode, Spread, Tariff
+from sprink_o_matic.core.model import CARDS, Care, Mode, Settings, Spread, Tariff
 from sprink_o_matic.core.night import NightWindow, Phase, Sun, Watering
 
+from tests.core.test_fields import ABSURD, NUMBERS, _with_number
 from tests.core.test_sim import FIRST, TZ, run
 from tests.core.test_sim import settings as _sim_settings  # noqa: F401 - the fixture
 
@@ -963,6 +965,29 @@ def test_a_changed_shape_needs_a_new_version(settings, after):
     keys = sorted({k for v in scenes(settings, after).values() for k in _keys(view.render(v, _table("en")))})
     digest = hashlib.sha256("\n".join(keys).encode()).hexdigest()[:12]
     assert (view.PANEL_VERSION, digest) == SHAPE, "the shape changed: raise PANEL_VERSION and set SHAPE"
+
+
+@pytest.mark.parametrize("f", NUMBERS, ids=lambda f: f.path)
+def test_a_stored_number_stops_the_setup_or_the_page_can_be_drawn(settings, after, f):
+    """Whatever the number (F-226): with one that gets past the setup the page would stay on "Loading…"."""
+    state, now = after
+    for value in ABSURD.values():
+        for raw in _with_number(f, value):
+            stored = codec.dump(settings)
+            node = stored["zones"][0] if f.per_zone else stored
+            *above, name = f.path.split(".")[2 if f.per_zone else 0:]
+            for k in above:
+                node = node[k]
+            node[name] = raw
+            if fields.unusable(stored):
+                continue
+            try:
+                s = codec.load(Settings, stored)
+            except (OverflowError, TypeError, ValueError):
+                continue                                        # the setup stops, and says why (F-236)
+            for mode in (Mode.DRY_RUN, Mode.OFF):
+                view.render(_everyday(s, dataclasses.replace(state, mode=mode), now), None)
+    assert not fields.unusable(codec.dump(settings))
 
 
 def test_each_zones_flow_says_measured_or_estimated(settings, after):

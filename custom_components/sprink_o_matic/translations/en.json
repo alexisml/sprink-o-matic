@@ -718,7 +718,7 @@
       },
       "init": {
         "title": "Sprink-O-Matic",
-        "description": "Each part is checked when saved; Save keeps them all. Site in use: {site}. A field you empty goes back to its default.",
+        "description": "{left_out}\n\nEach part is checked when saved; Save keeps them all. Site in use: {site}. A field you empty goes back to its default.",
         "menu_options": {
           "site": "Site",
           "tariff": "Tariff",
@@ -951,7 +951,7 @@
     },
     "setup_failed": {
       "title": "Sprink-O-Matic couldn't start",
-      "description": "Stored settings can't be used, so nothing is watered: {why}. Set them in Configure (Settings → Devices & services → Sprink-O-Matic), then reload the integration. If a newer release stored them, install that release again."
+      "description": "Stored settings can't be used, so nothing is watered: {why}. Open Configure (Settings → Devices & services → Sprink-O-Matic): it says what it can't use and leaves it out. Set what you need there and save. If a newer release stored them, you can install that release again instead."
     },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} is disabled",

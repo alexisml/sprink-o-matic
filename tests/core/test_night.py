@@ -13,12 +13,15 @@ import random
 
 import pytest
 from sprink_o_matic.core import blocks, night, report
+from sprink_o_matic.core import fields as F
 from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Mode
 from sprink_o_matic.core.night import Book, Close, Finished, Log, Open, Phase, Snapshot, Stop
 from sprink_o_matic.core.planner import Verdict, Why
 from sprink_o_matic.core.trace import MAX_RUN
 from sprink_o_matic.core.water import Flow, Source
+
+from tests.conftest import GENERIC
 
 TZ = dt.timezone(dt.timedelta(hours=-3))
 START = dt.datetime(2026, 12, 17, 0, 5, tzinfo=TZ)
@@ -410,8 +413,7 @@ def test_the_soak_is_an_option_from_0_to_120_minutes():
     from sprink_o_matic.core.model import Waits
     assert Waits().soak_min == 30 and Waits(soak_min=0).soak_min == 0     # an entry without it gets 30
     for bad in (-1, 121):
-        with pytest.raises(ValueError, match="soak_min"):
-            Waits(soak_min=bad)
+        assert [p.path for p in F.check({**GENERIC, "waits": {"soak_min": bad}})] == ["waits.soak_min"]
 
 
 # ---- our own run maximum (F-204's block maximum, D-42) ---------------------------------------

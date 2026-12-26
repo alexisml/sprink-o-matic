@@ -57,7 +57,7 @@ flowchart LR
 | Module | Its one job |
 |---|---|
 | `model.py` | The settings tree (`Settings`, `Zone`, `Budget`, `Night`, `Supply`, `TankSettings`, `Waits`, `Window`, …) and the enums `Mode`, `Care`. Plain data with generic defaults; anything house-specific has no default. |
-| `fields.py` | Every setting as data: path, form group, kind, range, unit, required, whether a zone may override it (D-50). The Configure forms, their checks and dotted overrides come from it (F-226, D-45); the site's default from Home Assistant's location (F-222). |
+| `fields.py` | Every setting as data: path, form group, kind, range, unit, required, whether a zone may override it (D-50). The Configure forms, their checks and dotted overrides come from it (F-226, D-45); `read` is the one rule for what a setting may be, whoever asks: `unusable` is what of it stops the setup, `usable` what of it no form can show; the site's default from Home Assistant's location (F-222). |
 | `input_table.py` | Every input as data: entity domains, required or optional, how it is read (hourly statistic or current state), its age limit, its fallback. The form, the hourly statistics and the age checks come from it. |
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
@@ -83,7 +83,7 @@ flowchart LR
 | `planner.py` | Tonight's verdict per zone: every check evaluated in order, the first stop decides. Also the night-level trace inputs. |
 | `night.py` | The night as a state machine: one `step` per minute returns a new state and actions (`Open`, `Close`, `Book`, `Log`, `Finished`). Also the per-minute readings' rules: which controller inputs say it can't be reached, the wind mean, a valve run's minutes. |
 | `alerts.py` | The one alert, by priority, from the state, the settings and what is read now. |
-| `failed.py` | A night that failed (F-236): which cause it is, the stored settings it is traced to and their page, and when it is over. |
+| `failed.py` | A night that failed (F-236): which cause it is, its words, and when it is over. |
 | `rain.py` | Where the rain that fell comes from (a gauge, or the forecast kept hour by hour), a gauge's hour, the forecast's hour, and how much of a rain counts (`effective`). |
 | `hourly.py` | The station's hourly rows from the recorder's statistics: irradiance converted, the rain by its source. One builder for the runtime and the simulator. |
 | `blocks.py` | Blocks of continuous watering (F-204): the night's zone order (Q-52, accepted as built, D-60) and `lay`, which cuts the zones' minutes into runs and blocks. The night and the planner both size with it. |

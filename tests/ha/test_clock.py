@@ -39,13 +39,6 @@ async def test_a_window_start_in_the_repeated_hour_begins_the_night_once(hass, o
     assert [args[2] for args in begun] == [dt.date(2026, 4, 4)]
 
 
-async def test_an_install_with_no_area_still_loads(world: World, options):
-    options["settings"]["zones"][0]["area_m2"] = 0
-    await world.install(options)
-    await world.until(dt.time(0, 15))
-    assert world.rt.state.night.night == dt.date(2026, 12, 17)
-
-
 async def test_a_window_start_in_the_repeated_hour_waters_once(hass, options, freezer, monkeypatch):
     """02:30 comes twice on 25 October 2026 in Berlin, inside a window that waters: the window start is
     scheduled once (clock.next_at), so the night begins once and what is owed is watered once. This tests

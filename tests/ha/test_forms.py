@@ -15,6 +15,7 @@ from custom_components.sprink_o_matic.core import codec
 from custom_components.sprink_o_matic.core import fields as F
 from custom_components.sprink_o_matic.core.force import Kind, When
 from custom_components.sprink_o_matic.core.model import Settings, Site
+from custom_components.sprink_o_matic.settings_edit import Draft
 
 from .conftest import ENTITIES
 from .harness import World
@@ -23,10 +24,10 @@ ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic
 GROUP_STEPS = ("site", "tariff", "budget", "tank", "waits", "window", "probes", "home")
 
 
-async def _setup(hass: HomeAssistant, options) -> MockConfigEntry:
+async def _setup(hass: HomeAssistant, options, loads: bool = True) -> MockConfigEntry:
     entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
     entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert await hass.config_entries.async_setup(entry.entry_id) is loads
     await hass.async_block_till_done()
     return entry
 
@@ -512,17 +513,21 @@ async def test_saving_an_older_version_s_options_keeps_every_setting_in_use(hass
     assert entry.runtime_data.settings == before
 
 
-async def test_an_unknown_stored_setting_is_refused_never_dropped(hass: HomeAssistant, options):
-    """One a newer release stored, or a typo: the entry doesn't load, and what is stored stays as it was."""
+async def test_an_unknown_stored_setting_stays_until_save_takes_it_out(hass: HomeAssistant, options):
+    """One a newer release stored, or a typo: the entry doesn't load, Configure names it, and what is stored stays as
+    it was until the person saves."""
     options["settings"]["waits"]["from_the_future"] = 3
     kept = F.copy(options["settings"])
     entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is config_entries.ConfigEntryState.SETUP_ERROR
-    with pytest.raises(ValueError, match="from_the_future"):
-        await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    assert "waits.from_the_future: no such setting (stored: 3)" in r["description_placeholders"]["left_out"]
     assert entry.options["settings"] == kept
+    await _save(hass, r)
+    assert "from_the_future" not in entry.options["settings"].get("waits", {})
+    assert entry.state is config_entries.ConfigEntryState.LOADED
 
 
 async def test_a_zone_tonight_still_owes_cant_be_removed(hass: HomeAssistant, world, options):
@@ -563,11 +568,10 @@ async def test_a_zone_gone_from_the_settings_mid_pass_doesnt_stop_the_night(hass
     # own timed run closes its valve
 
 
-@pytest.mark.parametrize("stored", [None, float("inf")])
-async def test_a_stored_price_without_end_is_asked_for_again(hass: HomeAssistant, options, stored):
+async def test_a_stored_price_without_end_is_asked_for_again(hass: HomeAssistant, options):
     """The store writes an infinite price as null. The form shows it lost, never as a price nobody typed, and
     Save asks for it."""
-    options["settings"]["tariff"] |= {"flat": [[5, stored], [10, 100]], "blocks": [[15, 10], ["inf", stored]]}
+    options["settings"]["tariff"] |= {"flat": [[5, None], [10, 100]], "blocks": [[15, 10], ["inf", None]]}
     entry = await _setup(hass, options)
     r = await _open(hass, entry, "tariff")
     form = shown(r)
@@ -597,17 +601,28 @@ async def test_a_stored_flow_under_the_minimum_is_named_at_save(hass: HomeAssist
     assert "Verge: Estimated flow: out of range (from 0.01 to" in r["description_placeholders"]["error"]
 
 
+@pytest.mark.parametrize("stored", [{"at": "22:00:00"}, {"sun": "dusk"}], ids=str)
+async def test_a_window_is_set_to_start_at_sunset_with_its_time_emptied(hass: HomeAssistant, options, stored):
+    options["settings"]["window"] = {"start": stored}
+    entry = await _setup(hass, options, loads="at" in stored)
+    r = await _open(hass, entry, "window")
+    typed = {k: v for k, v in shown(r).items() if k != "window_start_at"} | {"window_start_sun": "sunset"}
+    await _save(hass, await _go(hass, r, typed))
+    assert entry.state.name == "LOADED" and entry.options["settings"]["window"]["start"] == {"sun": "sunset"}
+
+
 async def test_a_stored_refused_value_doesnt_lock_the_other_forms(hass: HomeAssistant, options):
-    """Two values refused since they were stored, in two groups: each can be fixed on its own; Save
-    names what is still to fix."""
-    options["settings"]["window"] = {"start": "06:00:00", "latest_end": "05:00:00"}
+    """Two contradictions stored, in two groups, stop the setup: each can be fixed on its own; Save names what is
+    still to fix."""
+    options["settings"]["window"] = {"start": {"at": "22:00:00", "sun": "sunset"}}
     options["settings"]["zones"][0] |= {"dose_min_mm": 12, "dose_max_mm": 10}
-    entry = await _setup(hass, options)
+    entry = await _setup(hass, options, loads=False)
+    assert "window.start.at: " in entry.reason and "zones.lawn.dose_min_mm: " in entry.reason
     r = await _open(hass, entry, "tariff")
     r = await _go(hass, r, shown(r))
     assert r["type"] is FlowResultType.MENU                              # adds nothing: saved
     r = await _go(hass, r, {"next_step_id": "window"})
-    r = await _go(hass, r, {**shown(r), "window_start_at": "00:05:00"})
+    r = await _go(hass, r, {k: v for k, v in shown(r).items() if k != "window_start_sun"})
     assert r["type"] is FlowResultType.MENU
     r = await _go(hass, r, {"next_step_id": "save"})
     assert r["step_id"] == "save" and r["errors"] == {"base": "invalid_settings"}
@@ -628,7 +643,7 @@ async def test_the_settings_step_refuses_no_area_and_no_zones(hass: HomeAssistan
     flat = F.copy(options["settings"])
     flat["zones"][0]["area_m2"] = 0
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": flat})
-    assert r["errors"] == {"settings": "invalid_settings"} and "zones.lawn.area_m2: out of range (above 0" in \
+    assert r["errors"] == {"settings": "invalid_settings"} and "zones.lawn.area_m2: out of range (from 0.01" in \
         r["description_placeholders"]["error"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": options["settings"] | {"zones": []}})
     assert r["errors"] == {"settings": "invalid_settings"} and "at least one zone" in \
@@ -717,9 +732,12 @@ async def test_the_yaml_step_stays_open_and_says_where_it_is_wrong(hass: HomeAss
 
 
 async def test_a_required_value_stored_as_null_is_named_and_set_from_its_form(hass: HomeAssistant, options):
-    """The YAML step took one until now: that install opens Configure, whose Save names it, and typing it is enough."""
+    """The YAML step took one until now: that install says what is missing, Configure's Save names it, and typing it
+    is enough."""
     options["settings"]["budget"]["summer"] = None
-    entry = await _setup(hass, options)
+    entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id) and "budget.summer: required" in entry.reason
     r = await _open(hass, entry, "save")
     assert "Summer" in r["description_placeholders"]["error"] and "required" in r["description_placeholders"]["error"]
     r = await _open(hass, entry, "budget")
@@ -728,15 +746,28 @@ async def test_a_required_value_stored_as_null_is_named_and_set_from_its_form(ha
     assert hass.config_entries.async_get_entry(entry.entry_id).options["settings"]["budget"]["summer"] == 3000
 
 
-async def test_an_empty_value_stored_is_named_by_save_and_cleared_by_its_form(hass: HomeAssistant, options):
-    """Also taken by the YAML step until now. Its form shows the default, and sending it is enough."""
+async def test_a_zone_key_no_form_gives_is_told_and_its_zone_gets_another(hass: HomeAssistant, options):
+    """Its inputs were under the old one, so they are asked for again."""
+    options["settings"]["zones"][0]["key"] = "Lawn"
+    entry = await _setup(hass, options, loads=False)
+    assert "zones.Lawn.key: " in entry.reason
+    assert [z["key"] for z in Draft.of(hass, entry).zones] == ["zone_1", "verge"]
+    r = await _open(hass, entry, "save")
+    assert "Valve: required" in r["description_placeholders"]["error"]
+
+
+async def test_an_empty_value_stored_is_named_and_cleared_by_its_form(hass: HomeAssistant, options):
+    """Also taken by the YAML step until now. The setup says it, and never takes the default without a word; its form
+    shows the default, and sending it is enough."""
     stored = options["settings"]
     stored["budget"] |= {"notify_gone": None, "rain_normal": []}
     stored["tank"]["house_on_tank"] = None
     stored["zones"][0]["watch_extreme"] = None
-    entry = await _setup(hass, options)
+    entry = MockConfigEntry(domain=DOMAIN, title="Sprink-O-Matic", data={}, options=options)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id) and entry.reason.count("empty: give a value") == 4
     r = await _open(hass, entry, "save")
-    assert r["description_placeholders"]["error"].count("empty: give a value") == 4
+    assert r["description_placeholders"]["error"].count("empty: give a value") == 3
     for part in ("budget", "tank"):
         r = await _open(hass, entry, part) if part == "budget" else await _go(hass, r, {"next_step_id": part})
         r = await _go(hass, r, shown(r))
@@ -756,7 +787,7 @@ async def test_the_yaml_step_names_both_problems_of_a_zone_whose_key_has_a_dot(h
     data["zones"][0] |= {"key": "front.lawn", "area_m2": 0}
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"settings": data})
     said = r["description_placeholders"]["error"]
-    assert "zones.front.lawn.key: " in said and "zones.front.lawn.area_m2: out of range (above 0" in said
+    assert "zones.front.lawn.key: " in said and "zones.front.lawn.area_m2: out of range (from 0.01" in said
 
 
 async def test_the_yaml_step_ends_in_the_check_of_the_whole(hass: HomeAssistant, options):

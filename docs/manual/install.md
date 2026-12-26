@@ -80,6 +80,11 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 **Going back to an earlier release** (Redownload, picking an older version) can fail to load the integration: a release refuses a setting it doesn't know, and names it in the log. Before going back, open **Configure** and clear what the older release lacks. A setting left at its default isn't stored, so only what you changed matters.
 
+**If you have already gone back** and it doesn't load, it depends on the release you went back to:
+
+- **2026.12.6 or earlier:** its Configure doesn't open either. Install the newer release again, clear there what the older one refuses, and go back once more. A backup from before the update works too.
+- **A later one** (**not in 2026.12.6 yet**): open its Configure. It names what it doesn't know, and **Save** takes it out.
+
 | Going back to | It refuses, or loses |
 |---|---|
 | 2026.12.6 | `home`, if you changed the figures on the panel's Home (**not in 2026.12.6 yet**): before going back, choose the first ones again (what limits tonight, water planned, none, none) and save. If you have already gone back and it doesn't load, its Configure can't open either: install the newer release again, change them there, and go back. Reload a panel page that was open. |

@@ -406,7 +406,7 @@ class SprinkOMaticOptionsFlow(_Steps, OptionsFlowWithReload):
         self.forms = True
         return self.async_show_menu(step_id="init", menu_options=[
             *FORM_GROUPS[:2], "zones", *FORM_GROUPS[2:], "probes", "home", "inputs", "settings", "save"],
-            description_placeholders=self._site_text())
+            description_placeholders={"left_out": self._text(self.draft.says_left_out()), **self._site_text()})
 
     async def async_step_save(self, user_input: dict | None = None) -> ConfigFlowResult:
         """The whole settings checked, then saved; what is still refused is named (sent again: the menu)."""

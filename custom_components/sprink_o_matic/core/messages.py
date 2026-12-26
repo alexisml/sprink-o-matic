@@ -126,6 +126,7 @@ EN: dict[str, str] = {
     "alert.night_stopped": "Tonight's watering stopped: {reason}.",
     "alert.night_failed": "Watering has not run since the night of {night}: {why}.",
     "alert.night_broke": "The night of {night} started but couldn't go on: {why}.",
+    # told by 2026.12.5 and 2026.12.6, whose stored failure may stand until a night works
     "failed.settings": "stored settings can't be used ({settings})",
     "failed.error": "the cause isn't known, Home Assistant's log has the error",
     "alert.run_ended_early": ("{zone}'s run closed before its end: open {ran} of {minutes} min. If the controller "
@@ -281,7 +282,6 @@ EN: dict[str, str] = {
     "problem.rows_price": "each price a number up to {max}",
     "problem.required": "required",
     "problem.empty": "empty: give a value, or leave it out for its default",
-    "problem.invalid_settings": "the settings can't be used: Home Assistant's log says why",
     "problem.last_block_inf": "the last block's upper limit must be inf",
     "problem.window_edge": "a clock time or a sunrise or sunset: exactly one of the two",
     "problem.window_empty_all_year": "the window is empty every night of the year",
@@ -294,6 +294,12 @@ EN: dict[str, str] = {
     "problem.same_ids": "another zone's name gives the same entity ids",
     "problem.valve_shared": "the same valve as {other}",
     "problem.missing_name": "every zone needs a name",
+    "problem.stored": "{why} (stored: {value})",
+    "problem.entity": "one entity",
+    "problem.entity_list": "a list of entities",
+    "problem.entity_id": "an entity's id: its kind, a dot and its name, in lower case",
+    "problem.entity_kind": "an entity of one of these kinds: {kinds}",
+    "problem.new_key": "its key can't be used, so it gets a new one: choose its entities again",
     "problem.key_given": ("a zone's key is given by number: leave it out for a new zone; to rename one, remove the "
                           "zone and add it again"),
     "sim.note.rain_in_hour": ("Nights with rain in their window: {nights}. There the replay takes each hour's rain "
@@ -346,6 +352,8 @@ EN: dict[str, str] = {
     "soil.of.loam": "loam",
     "soil.of.sandy_loam": "sandy loam",
     "soil.of.sand": "sand",
+    "settings.left_out": ("Some stored settings can't be used, and are left out here: {problems}. Set what you "
+                          "need in its part. Nothing changes until you save, and then what is left out is gone."),
     "settings.ask.watering": "It is watering now. The change applies at once, for the rest of the night too; the pass "
                              "under way ends as planned.",
     "settings.ask.night": "Tonight's watering isn't over. The change applies at once, for the rest of the night too.",

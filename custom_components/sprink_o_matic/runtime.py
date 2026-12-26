@@ -120,7 +120,6 @@ class Runtime:
         self._tank_fallback = False             # the tank's fallback mode is in the logbook, its end isn't (F-071)
         self._logged: set[tuple[str, str]] = set()      # what failed, and its cause: logged once (F-236)
         self._row = ("", 0)                     # what failed last, a start or a step, and how often in a row
-        self._faults: dict[str, list[fields.Problem]] = {}     # by cause: the settings it is traced to
         self._recap_failed = False              # the month's summary failed at its moment, and that is logged
         self._recap_odd: set[str] = set()       # ... and what it has no name for, logged since it last went
         self._sent: set = set()                 # (night, alert key) the safety message was sent for (D-52)
@@ -580,8 +579,7 @@ class Runtime:
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
                                   severity=ir.IssueSeverity.ERROR if w.error else ir.IssueSeverity.WARNING,
                                   translation_key=w.kind,
-                                  translation_placeholders={k: self.text(v) for k, v in w.params.items()},
-                                  learn_more_url=const.settings_url(w.page))
+                                  translation_placeholders={k: self.text(v) for k, v in w.params.items()})
         self._issues, self._input_issues = set(now) | set(own), now
 
     def lacks(self) -> tuple[tuple[input_table.Lack, ...], bool]:
@@ -600,13 +598,12 @@ class Runtime:
         (F-067); first of all, a night that failed (F-236). Never changes a setting itself."""
         out = []
         if (f := self.state.failed) is not None and self.state.mode is not Mode.OFF:
-            out.append(warn_mod.Warn(f.kind, {"night": f.night.isoformat(), "why": f.why}, error=True, stays=True,
-                                     page=f.page))
+            out.append(warn_mod.Warn(f.kind, {"night": f.night.isoformat(), "why": f.why}, error=True, stays=True))
         self._part("the warnings", lambda: out.extend(self._others()))
         return out
 
     def _others(self) -> list[warn_mod.Warn]:
-        """The warnings worked out from the settings' figures, which a setting nothing can use may stop."""
+        """The warnings worked out from the settings' figures."""
         out = []
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
         window_min = self.shown_window().minutes or None
@@ -884,7 +881,7 @@ class Runtime:
         if night_mod.under_way(n):
             late = n.window_end is None or now >= n.window_end
             if self._fails(failed_mod.GO_ON, err, step) or late:
-                self._told_failed(failed_mod.GO_ON, n.night, err, lambda s: self._rehearse(s, now))
+                self._told_failed(failed_mod.GO_ON, n.night, err)
                 if n.watering or late:
                     self._end_failed(self.state.night, now)
             return
@@ -896,7 +893,7 @@ class Runtime:
         if night is None:
             self._log_once("the minute's step failed; it is tried again", err)
         elif self._fails(failed_mod.START, err, step):
-            self._told_failed(failed_mod.START, night, err, lambda s: self._rehearse(s, now))
+            self._told_failed(failed_mod.START, night, err)
 
     def _fails(self, kind: str, err: Exception, step: bool) -> bool:
         """A start or a step failed: logged, once for a cause. Whether it is the second in a row, which is told: one
@@ -908,15 +905,6 @@ class Runtime:
             return False
         self._row = (kind, self._row[1] + 1 if self._row[0] == kind else 1)
         return self._row[1] > 1
-
-    def _rehearse(self, settings: Settings, now: dt.datetime) -> None:
-        """The minute's step as `_night_minute` takes it, with other settings; nothing is kept, no valve moves."""
-        state = S.tank_minute(self.state, settings, now, **self.inputs.tank(now), running=False)
-        S.night_due(state, settings, now, self.tz, self.sun)
-        if night_mod.under_way(state.night):
-            night, actions = night_mod.step(state.night, self._snapshot(state, now, settings), settings, state.mode,
-                                            water.flows(settings, state.learned))
-            S.apply_night(state, settings, night, actions, "dry_run")
 
     def _end_failed(self, n: night_mod.NightState, now: dt.datetime) -> None:
         try:
@@ -930,20 +918,15 @@ class Runtime:
                 self._log_once("the end of a night that failed couldn't be told", more)
             self._close_unwatched()
 
-    def _told_failed(self, kind: str, night: dt.date, err: Exception, run: Callable[[Settings], object]) -> None:
+    def _told_failed(self, kind: str, night: dt.date, err: Exception) -> None:
         """An error in telling it doesn't keep the valve from closing, nor the night from ending."""
-        self._part("telling that a night failed", lambda: self._tell_failed(kind, night, err, run))
+        self._part("telling that a night failed", lambda: self._tell_failed(kind, night, err))
 
-    def _tell_failed(self, kind: str, night: dt.date, err: Exception, run: Callable[[Settings], object]) -> None:
-        """The Alert, the repair and the panel say it, once per cause. In Off no watering is owed: only the log. `run`
-        does again what failed, with the settings it is given, and changes nothing (`failed.at_fault`)."""
+    def _tell_failed(self, kind: str, night: dt.date, err: Exception) -> None:
+        """The Alert, the repair and the panel say it, once per cause. In Off no watering is owed: only the log."""
         if self.state.mode is Mode.OFF:
             return
-        stored = self.hass.config_entries.async_get_entry(self.entry_id).options["settings"]
-        if (cause := failed_mod.cause(err)) not in self._faults:
-            self._faults[cause] = failed_mod.at_fault(
-                stored, fields.check(stored), lambda d: run(Settings.from_dict(fields.resolve(d, self.home()))), err)
-        f = failed_mod.failure(kind, night, err, self._faults[cause], [z.key for z in self.settings.zones])
+        f = failed_mod.failure(kind, night, err)
         if not failed_mod.same(was := self.state.failed, f):
             self.update(dataclasses.replace(self.state, failed=f), now=True)
             self.check_repairs()
@@ -1004,12 +987,11 @@ class Runtime:
             was, is_now = (f"{tank_mod.level_l(t, now, self.settings.tank):.0f}" for t in (before, state.tank))
             self.log(Message("tank.fallback_over", {"now": is_now, "was": was}))
 
-    def _snapshot(self, state: S.State, now: dt.datetime, settings: Settings | None = None) -> night_mod.Snapshot:
+    def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
         """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank
         is read without it, and one that isn't the night's own pass keeps the night waiting (F-213)."""
-        settings = settings or self.settings
-        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_water(state, settings, now))
-        flows = water.flows(settings, state.learned)
+        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_water(state, self.settings, now))
+        flows = water.flows(self.settings, state.learned)
         drawn = sum(water.litres(m, flows.get(z)) or 0.0 for z, m in (
             (z, run.minutes) for (z, _), run in self._unbooked.items()))
         return dataclasses.replace(snap, tank_available_l=max(snap.tank_available_l - drawn, 0.0),
@@ -1139,8 +1121,7 @@ class Runtime:
         except Exception as err:                       # noqa: BLE001 - told, and tried again every minute
             last = due.end is not None and now + dt.timedelta(minutes=1) >= due.end     # no other try comes
             if self._fails(failed_mod.START, err, step) or last:
-                self._told_failed(failed_mod.START, due.night, err, lambda s: S.begin_night(
-                    self.state, s, due.night, due.end, outlook, window=due, tz=self.tz))
+                self._told_failed(failed_mod.START, due.night, err)
             return
         finally:
             self._beginning = None
@@ -1487,10 +1468,7 @@ class Runtime:
 
     def alert_message(self) -> Message | None:
         """The one alert, by priority (core/alerts.py), as a message."""
-        ids = [e for k, v in self.entities.items() if k not in ("zones", "notify")
-               for e in ([v] if isinstance(v, str) else v or ())]
-        ids += [z["valve"] for z in self.entities.get("zones", {}).values() if z.get("valve")]
-        friendly = {e: st.name for e in ids if (st := self.hass.states.get(e))}
+        friendly = {e: st.name for _, _, e in input_table.chosen(self.entities) if (st := self.hass.states.get(e))}
         return alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending,
                               alerts.names(self.entities, friendly), self.tz)
 

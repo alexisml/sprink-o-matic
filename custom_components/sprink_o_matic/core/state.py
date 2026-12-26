@@ -44,6 +44,7 @@ STATION_DAYS_KEPT = 31      # the station's daily record kept for the forecast's
 STATION_DAY_HOURS = 20      # a day with fewer hours of temperature isn't used for the scale
 LEDGER_DAYS = 400           # runs kept: 13 months
 NIGHTS_KEPT = 30
+LONGEST_NIGHT = dt.timedelta(days=2)    # a plan steps no further, minute by minute, whatever its window's end
 FORECAST_RECORD_SHORT_H = 24    # a forecast record younger than this: the trace says it is short
 SPIN_UP_DAYS = 30           # a new install runs the balance over this many days of history
 CATCH_UP_DAYS = 30          # hours missed longer ago than this fill from the monthly normal
@@ -985,6 +986,8 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
     night = window.night if window is not None else start.date()
     text = night_mod.window_text(window, settings.window, tz) if window is not None and tz is not None \
         and not force else None
+    if start and end:
+        end = min(end, start + LONGEST_NIGHT)
     ns = night_mod.begin(night, end or start, verdicts, Mode.DRY_RUN, inputs, flows=flows, waits=settings.waits,
                          window=window, window_text=text, force=force,
                          weights_of={z.key: z.weight for z in settings.zones})

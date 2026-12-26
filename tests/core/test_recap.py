@@ -7,11 +7,12 @@ from pathlib import Path
 
 import pytest
 from sprink_o_matic.core import budget, codec, messages, need
+from sprink_o_matic.core import fields as F
 from sprink_o_matic.core import recap as R
 from sprink_o_matic.core.budget import ClosedMonth, Run
 from sprink_o_matic.core.events import STOP_ALERTS, Event
 from sprink_o_matic.core.gone import Gone
-from sprink_o_matic.core.model import SUMMARIES, Care, Mode, Settings
+from sprink_o_matic.core.model import SUMMARIES, Care, Mode
 from sprink_o_matic.core.night import Stop
 
 from tests.conftest import GENERIC
@@ -126,8 +127,7 @@ def test_what_the_setting_asks_for(choice, since, mid, end):
 
 def test_the_setting_by_default_and_refused(settings):
     assert settings.notices.summary == "month_end" and settings.notices.summary in SUMMARIES
-    with pytest.raises(ValueError, match="notices.summary"):
-        Settings.from_dict({**GENERIC, "notices": {"summary": "weekly"}})
+    assert [p.path for p in F.check({**GENERIC, "notices": {"summary": "weekly"}})] == ["notices.summary"]
 
 
 # ---- what it says --------------------------------------------------------------------------------------------

@@ -146,8 +146,8 @@ async def test_a_page_shows_the_value_the_default_and_what_was_changed(admin: Cl
     ("waits", None, {"waits_gust_kmh": 999}, "waits_gust_kmh", "out of range (from 0 to 200 km/h)"),
     ("zones", "lawn", {"dose_min_mm": 12, "dose_max_mm": 10}, "dose_min_mm", "the smallest dose is above the largest"),
     ("zones", "lawn", {"entities.valve": None}, "entities.valve", "required"),
-    ("zones", "lawn", {"entities.valve": "light.lamp"}, "entities.valve", "not a valid value"),
-    ("zones", "lawn", {"entities.probes": "sensor.p"}, "entities.probes", "not a valid value"),
+    ("zones", "lawn", {"entities.valve": "light.lamp"}, "entities.valve", "an entity of one of these kinds: switch"),
+    ("zones", "lawn", {"entities.probes": "sensor.p"}, "entities.probes", "a list of entities"),
     ("zones", None, {"name": "Pots", "valve": 3, "area_m2": 4}, "entities.valve", "required"),
     ("tank", None, {"tank_fill_lpm": None}, "supply_type", "A tank needs a level sensor"),
     ("tank", None, {"entities.supply_flow": "sensor.f"}, "supply_meter", "With a tank, a supply meter needs its place"),
@@ -172,7 +172,7 @@ async def test_a_refusal_about_a_zone_elsewhere_names_it(admin: Client, world: W
 async def test_what_was_wrong_before_on_another_page_locks_nothing(admin: Client, world: World):
     """A notify action gone and a stored value refused since: the other pages save; their own page names them."""
     world.entry.options["entities"]["notify"] = {"action": "notify.gone"}
-    world.entry.options["settings"].setdefault("budget", {})["reading_day"] = 31
+    world.entry.options["settings"]["zones"][1]["estimate_lpm"] = 0.005
     assert (await _save(admin, "inputs", {"entities.pressure": "sensor.p"}))["status"] == "saved"
     assert world.entry.options["entities"]["pressure"] == "sensor.p"
     again = await _ask(admin, "check", page="inputs", values={"entities.notify_action": "notify.gone"})
@@ -378,6 +378,21 @@ async def test_a_force_waiting_is_named_and_cancelled_by_a_save(admin: Client, w
     (told,) = [e for e in world.events if e["type"] == "force_cancelled"]
     assert told["reason"] == "settings_changed" and told["night"] == "2026-12-17"
     assert any("the settings changed" in line for line in world.log)
+
+
+@pytest.mark.parametrize(("page", "zone", "how"), [("waits", None, {"values": GUST}), ("budget", None, {}),
+                                                   ("zones", "verge", {"action": "up"})])
+async def test_a_save_asks_before_it_loses_what_it_cant_read(admin: Client, world: World, page, zone, how):
+    """A value no page can show is left out (F-226): on that page or on another, never without a word."""
+    options = F.copy(dict(world.entry.options))
+    options["settings"].setdefault("budget", {})["margin"] = "lots"
+    admin.conn.hass.config_entries.async_update_entry(world.entry, options=options)
+    asked = await _save(admin, page, how.get("values"), zone, **{k: v for k, v in how.items() if k != "values"})
+    assert asked["status"] == "ask" and "a number (stored: lots)" in asked["asks"][0] and asked["changed"]
+    assert world.entry.options["settings"]["budget"]["margin"] == "lots"
+    assert (await _accept(admin, page, how.get("values"), zone,
+                          **{k: v for k, v in how.items() if k != "values"}))["status"] == "saved"
+    assert "margin" not in world.entry.options["settings"]["budget"]
 
 
 async def test_the_preview_drops_the_force_the_save_would(admin: Client, world: World):

@@ -179,16 +179,16 @@ async def test_a_refused_override_says_why_in_home_assistants_language(hass: Hom
 
 async def test_a_stored_setting_refused_since_doesnt_refuse_every_override(hass: HomeAssistant, world: World,
                                                                             options):
-    """As the forms do (F.new_problems): an override is refused only for the problems it adds. A stored value
+    """As the forms do (F.new_problems): an override is refused only for the problems it adds. A stored flow
     a newer check refuses still runs, and an override that adds a problem is still refused."""
-    options["settings"]["waits"]["gust_kmh"] = 250                      # loads, but the form refuses it now
+    options["settings"]["zones"][1]["estimate_lpm"] = 0.005    # loads, but the form refuses it now
     await world.install(options, at=AT)
     got = await act(hass, world, days=3, settings={"budget.summer": 50})
     assert got["settings_changed"] == ["budget.summer"]
     with pytest.raises(ServiceValidationError) as err:
         await act(hass, world, days=3, settings={"waits.wind_mean_kmh": -1})
     assert "waits.wind_mean_kmh" in err.value.translation_placeholders["error"]
-    assert "waits.gust_kmh" not in err.value.translation_placeholders["error"]
+    assert "estimate_lpm" not in err.value.translation_placeholders["error"]
 
 
 async def test_without_a_rain_gauge_there_is_nothing_to_replay(hass: HomeAssistant, world: World, options):

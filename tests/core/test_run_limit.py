@@ -5,6 +5,7 @@ import signal
 import pytest
 
 from custom_components.sprink_o_matic.core import blocks
+from custom_components.sprink_o_matic.core import fields as F
 from custom_components.sprink_o_matic.core.model import (
     Settings,
     Waits,
@@ -23,8 +24,7 @@ def test_a_new_install_gets_15_minutes():
 
 @pytest.mark.parametrize("minutes", [2, 121])
 def test_the_maximum_is_between_the_shortest_run_and_two_hours(minutes):
-    with pytest.raises(ValueError, match="block_max_min"):
-        Waits(block_max_min=minutes)
+    assert [p.path for p in F.check({**GENERIC, "waits": {"block_max_min": minutes}})] == ["waits.block_max_min"]
 
 
 @pytest.mark.parametrize(("controller", "ours"), [(20, 19), (15, 14), (4, 3), (200, 120)])
@@ -73,8 +73,8 @@ def ends_quickly():
 def test_the_run_maximum_is_at_least_a_minute(run_min):
     assert block_max_range(run_min)[0] == 1
     assert block_max_default(run_min) == 15
-    with pytest.raises(ValueError, match="block_max_min"):
-        Waits(run_min=run_min, block_max_min=0.5)
+    waits = {"run_min": run_min, "block_max_min": 0.5}
+    assert [p.path for p in F.check({**GENERIC, "waits": waits})] == ["waits.block_max_min"]
 
 
 def test_a_controller_limit_of_one_minute_gives_no_maximum():

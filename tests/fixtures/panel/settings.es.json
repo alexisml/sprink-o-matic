@@ -23,7 +23,7 @@
      "choices": null,
      "default": null,
      "help": "Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_summer",
      "kind": "number",
      "label": "Mes de verano",
@@ -40,7 +40,7 @@
      "choices": null,
      "default": null,
      "help": "Lo máximo que puede costar un mes de invierno.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_winter",
      "kind": "number",
      "label": "Mes de invierno",
@@ -57,7 +57,7 @@
      "choices": null,
      "default": null,
      "help": "Lo máximo que pueden costar 12 meses.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_year",
      "kind": "number",
      "label": "Año",
@@ -1500,7 +1500,7 @@
      "nullable": true,
      "required": false,
      "unit": "m",
-     "value": 10
+     "value": 10.0
     },
     {
      "above_low": false,
@@ -1556,7 +1556,7 @@
    "says": [
     "En uso: -30, -60, 10 m. Lo que queda vacío acá es la ubicación de Home Assistant, de donde sale siempre el amanecer."
    ],
-   "seen": "066ec4013ccaf31e",
+   "seen": "151bee98322f0eff",
    "title": "Lugar",
    "zone": null
   },
@@ -2021,7 +2021,7 @@
      "choices": null,
      "default": null,
      "help": "Hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos. Vacío: sin escalones fijos.",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_flat",
      "kind": "rows",
      "label": "Escalones fijos",
@@ -2047,7 +2047,7 @@
      "choices": null,
      "default": null,
      "help": "En orden: hasta cuántos m³, y el precio de cada m³ en ese bloque. El último no tiene límite (inf).",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_blocks",
      "kind": "rows",
      "label": "Bloques de precio",
@@ -2089,7 +2089,7 @@
      "choices": null,
      "default": null,
      "help": "Pasados estos m³ en el mes, cada m³ por encima cuesta el precio del bloque al que llegó el mes. Vacío: cada m³ al precio de su bloque.",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_whole_block_from",
      "kind": "number",
      "label": "Bloque entero desde",
@@ -2780,7 +2780,7 @@
      "value": 2
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": true,
      "choices": null,
@@ -2790,7 +2790,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Superficie",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",
@@ -3391,7 +3391,7 @@
      "value": null
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": false,
      "choices": null,
@@ -3401,7 +3401,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Superficie",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",

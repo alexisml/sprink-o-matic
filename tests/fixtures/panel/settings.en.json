@@ -23,7 +23,7 @@
      "choices": null,
      "default": null,
      "help": "The most a summer month may cost, in the bill's currency.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_summer",
      "kind": "number",
      "label": "Summer month",
@@ -40,7 +40,7 @@
      "choices": null,
      "default": null,
      "help": "The most a winter month may cost.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_winter",
      "kind": "number",
      "label": "Winter month",
@@ -57,7 +57,7 @@
      "choices": null,
      "default": null,
      "help": "The most 12 months may cost.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_year",
      "kind": "number",
      "label": "Year",
@@ -1500,7 +1500,7 @@
      "nullable": true,
      "required": false,
      "unit": "m",
-     "value": 10
+     "value": 10.0
     },
     {
      "above_low": false,
@@ -1556,7 +1556,7 @@
    "says": [
     "In use: -30, -60, 10 m. What is left empty here is Home Assistant's own location, where sunrise always comes from."
    ],
-   "seen": "066ec4013ccaf31e",
+   "seen": "151bee98322f0eff",
    "title": "Site",
    "zone": null
   },
@@ -2021,7 +2021,7 @@
      "choices": null,
      "default": null,
      "help": "Up to how many m³, and the charge for the whole month when its use is at or under that. Empty: no flat steps.",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_flat",
      "kind": "rows",
      "label": "Flat steps",
@@ -2047,7 +2047,7 @@
      "choices": null,
      "default": null,
      "help": "Rising: up to how many m³, and the price of each m³ in that block. The last has no limit (inf).",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_blocks",
      "kind": "rows",
      "label": "Price blocks",
@@ -2089,7 +2089,7 @@
      "choices": null,
      "default": null,
      "help": "Past this many m³ in a month, every m³ above it costs the price of the block the month reached. Empty: each m³ at its own block's price.",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_whole_block_from",
      "kind": "number",
      "label": "Whole block from",
@@ -2780,7 +2780,7 @@
      "value": 2
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": true,
      "choices": null,
@@ -2790,7 +2790,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Area",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",
@@ -3391,7 +3391,7 @@
      "value": null
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": false,
      "choices": null,
@@ -3401,7 +3401,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Area",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",

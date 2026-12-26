@@ -718,7 +718,7 @@
       },
       "init": {
         "title": "Sprink-O-Matic",
-        "description": "Cada parte se revisa al guardarla; Guardar las conserva todas. Lugar en uso: {site}. Un campo que se vacía vuelve a su valor por defecto.",
+        "description": "{left_out}\n\nCada parte se revisa al guardarla; Guardar las conserva todas. Lugar en uso: {site}. Un campo que se vacía vuelve a su valor por defecto.",
         "menu_options": {
           "site": "Lugar",
           "tariff": "Tarifa",
@@ -951,7 +951,7 @@
     },
     "setup_failed": {
       "title": "Sprink-O-Matic no pudo iniciar",
-      "description": "Hay ajustes guardados que no se pueden usar, así que no se riega nada: {why}. Corrígelos en Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic) y recarga la integración. Si los guardó una versión más nueva, vuelve a instalar esa versión."
+      "description": "Hay ajustes guardados que no se pueden usar, así que no se riega nada: {why}. Abre Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic): dice qué no puede usar y lo deja afuera. Pon ahí lo que haga falta y guarda. Si los guardó una versión más nueva, también puedes volver a instalar esa versión."
     },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} está deshabilitada",
