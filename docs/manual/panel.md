@@ -10,7 +10,7 @@ Up to 2026.12.5 the first page had a button to each of the other pages, and the 
 
 - **Home:** tonight and the zones, below. Force irrigate and the dismissed warnings open from it.
 - **Last night.**
-- **Costs:** this month's money and water (**not in 2026.12.6 yet**: up to then the tab is **Money**, without the water).
+- **Costs:** this month's money and water (up to 2026.12.6 the tab is **Money**, without the water).
 - **Tank:** only with a tank as the water supply ([F-227](../features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited)).
 - **Settings,** for administrators: the mode, every setting, and the debug view.
 
@@ -18,7 +18,7 @@ On a phone the tabs are at the bottom, as in Home Assistant's settings; on a wid
 
 ## Home
 
-**The banner, the figures, the colours, the timeline and the last days aren't in 2026.12.6 yet** ([D-73](../DESIGN.md#d-73-home-at-a-glance-one-meaning-for-each-colour-a-banner-each-zones-last-days)). Up to 2026.12.6 Home starts with the alert, tonight's card has its limits and the tank's litres in it, and each zone's importance, flow and last watering are in view.
+The banner, the figures, the colours, the timeline and the last days came with 2026.12.7 ([D-73](../DESIGN.md#d-73-home-at-a-glance-one-meaning-for-each-colour-a-banner-each-zones-last-days)). Up to 2026.12.6 Home starts with the alert, tonight's card has its limits and the tank's litres in it, and each zone's importance, flow and last watering are in view.
 
 - **How it is,** always the first card, in one colour with its words:
   - **green, "All in order":** and what happens tonight: which zones water and from when, or that none needs it;
@@ -39,14 +39,14 @@ On a phone the tabs are at the bottom, as in Home Assistant's settings; on a wid
   | Red | Won't water though it may need it (no rain data, no wind data, no flow known, no money, the controller can't be reached), or its valve is still on |
   | Grey | Paused, skipped, or the mode is Off. Pressed while a night runs, a pause or a skip counts from the next one, and the zone says so |
 
-  Under the bar, **the last 7 days**, a mark for each: watered (a drop; an empty drop in a dry run), rained (1 mm or more), waited, a problem, paused, nothing needed (a line), or no record (an empty circle: before the install, or a day no night ran). A watering that was cut short has its drop in amber, red or grey, by what cut it. Tap a day to read it: how many litres (or minutes, when the litres aren't known), who gave them, what it waited for, what stopped it. A day is the one its night began on. **More about** the zone has its importance, when it last watered, its flow, measured or estimated, and its soil probes, if it has any. **Skip tonight** and **Pause** are here.
+  Under the bar, **the last 7 days**, a mark for each: watered (a drop; an empty drop in a dry run), rained (1 mm or more), waited, a problem, paused, nothing needed (a line), or no record (an empty circle: before the install, or a day no night ran). A watering that was cut short has its drop in amber, red or grey, by what cut it. Tap a day to read it: how many litres (or minutes, when the litres aren't known), who gave them, what it waited for, what stopped it. A day is the one its night began on. **More about** the zone has its importance, when it last watered, its flow, measured or estimated, and its soil probes, if it has any. **Skip tonight** and **Pause** are in view under the days.
 - **See more: the last 7 days** opens one chart of every zone's deficit, as a share of the deficit at which it waters: at 100% it needs water. The dots are the waterings. It comes from Home Assistant's own history of the deficit sensors, so on a new install it fills in hour by hour, and a sensor you disabled isn't in it. Below it, the last short night: tap it to see how it was shared by zone importance, each zone's litres and how dry it was left (see [Short nights](short-nights.md)).
 - **Force irrigate:** what forcing would give and cost now, and tonight; **Force…** opens the four ways. (Up to 2026.12.5, only the button.)
 - **Dismissed warnings,** for an administrator, when any are: a page with each, when it was dismissed, its latest figures, whether it holds now, and **Restore**. The settings' coverage leaves the list by itself at 100%, or when it falls 10 points or more below what it was when dismissed (then it warns again).
 
 ## Last night, Costs, Tank
 
-**Costs** has the billing month's money against the budget and, under it, its water (**the water isn't in 2026.12.6 yet**, [D-72](../DESIGN.md#d-72-the-tab-costs-the-months-water-beside-its-money)):
+**Costs** has the billing month's money against the budget and, under it, its water (the water since 2026.12.7, [D-72](../DESIGN.md#d-72-the-tab-costs-the-months-water-beside-its-money)):
 
 - **This month's litres,** in all and for each zone: what Sprink-O-Matic gave, forced waterings included. These are the litres that the cost is for: what the [water meter](setup.md#water-meters) counted or, when none counted the run, the zone's flow times its minutes. **About** marks the ones worked out from a flow that no meter has taught: a flow learned from a meter, or from the tank's refills, has no mark. A zone removed since is there by its key.
 - **The last night's litres,** the same figure as on **Last night**. With a meter it can differ a little from what the night adds to the month: that page goes by the flow and the minutes.
@@ -63,7 +63,7 @@ You can bookmark a page, link to it from a dashboard, or reload it:
 |---|---|
 | Home | `/sprink-o-matic` |
 | Force irrigate, and one choice | `/sprink-o-matic/force`, `/sprink-o-matic/force/force_now` (or `force_tonight`, `force_full_now`, `force_full_tonight`) |
-| Last night, Costs, Tank | `/sprink-o-matic/last_night`, `/sprink-o-matic/costs` (**not in 2026.12.6 yet**: `/sprink-o-matic/money`, which still opens it after), `/sprink-o-matic/tank` |
+| Last night, Costs, Tank | `/sprink-o-matic/last_night`, `/sprink-o-matic/costs` (up to 2026.12.6 `/sprink-o-matic/money`, which still opens it), `/sprink-o-matic/tank` |
 | Dismissed warnings, Debug (administrators) | `/sprink-o-matic/dismissed`, `/sprink-o-matic/debug` |
 | Settings, and one page of them (administrators) | `/sprink-o-matic/settings`, `/sprink-o-matic/settings/tank`; `?show=` and a setting's key scrolls to it and marks it: `/sprink-o-matic/settings/tank?show=entities.tank_level` |
 | A zone's settings, and a new zone's (administrators) | `/sprink-o-matic/settings/zones/lawn`, by its key; `/sprink-o-matic/settings/zones/new-zone` |
@@ -86,7 +86,7 @@ Every user of your Home Assistant may open the panel. A read-only user sees ever
 
 ## The settings
 
-For administrators, the **Settings** tab (up to 2026.12.5, a line on the first page). Its first card is the **mode**: **Change** opens the three, each with what it does, and **Save** asks first ([Modes](modes.md)). Below it is a page for each part, with a line on what it is for: site, tariff, zones, budget, tank and meters, waits, watering window, soil probes, home page (**not in 2026.12.6 yet**), and weather and controller (the entities that belong to no other part, and the safety message). Configure keeps them all too. Both change the same settings, by the same rules ([Setup](setup.md)); editing them all at once as YAML is only in Configure.
+For administrators, the **Settings** tab (up to 2026.12.5, a line on the first page). Its first card is the **mode**: **Change** opens the three, each with what it does, and **Save** asks first ([Modes](modes.md)). Below it is a page for each part, with a line on what it is for: site, tariff, zones, budget, tank and meters, waits, watering window, soil probes, home page (since 2026.12.7), and weather and controller (the entities that belong to no other part, and the safety message). Configure keeps them all too. Both change the same settings, by the same rules ([Setup](setup.md)); editing them all at once as YAML is only in Configure.
 
 - **Each setting** has its help under it: what it does, what a number may be, and what empty means. **More about this page,** at the bottom of some, says more and opens this manual. (Up to 2026.12.5, a **?** opened the help.) A number takes a point or a comma for its decimals. What isn't a number, or could be read as two (1,500 in English: 1.5 or 1500), is refused, never guessed. An entity is chosen in Home Assistant's own picker, among the kinds that fit, with what it says now under it; if a version of Home Assistant has no such picker, in a plain list. If the picker shows but doesn't work, use Configure. An emptied setting goes back to its default.
 - **Zones** lists them, in the order that breaks ties, and **Add a zone**. A zone's page has its settings and its entities, **Move up** and **Remove**, which asks first: its settings and entities go, and what is known of its deficit; its past runs stay in the books. A zone that tonight still waters, or owes water to, can't be removed until the night ends; nor can one whose valve we opened hasn't closed yet, and until then its valve can't be changed either. Two zones can't have the same valve, so to trade valves between two, use Configure, which looks at the whole when you save.

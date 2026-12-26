@@ -34,15 +34,15 @@ Each night it decides whether each zone needs water, and how much:
   the rain, plus what the valves gave.
 - **A money budget.** The water bill is reckoned from your tariff, and
   watering stays under monthly and 12-month limits. Each night is held to
-  its part of the money left, and a short night is shared by need and by a
-  importance per zone.
+  its part of the money left, and a short night is shared by need and by
+  each zone's importance.
 - **Watering in passes with a rest after each**, up to a maximum you
   set, so the water soaks in and a tank can refill.
 - **Waits** for wind, rain, a rain forecast, the tank, and any entity you
   list (a light, say) that should pause or delay watering.
 - **A plan before the night**, refreshed every hour, and a decision trace
   that says why each zone waters or not.
-- **A page of its own in the sidebar**: tonight, the zones, the money, and
+- **A page of its own in the sidebar**: tonight, the zones, the costs, and
   buttons to force a watering now or tonight.
 - **Soil probes**, optional, blended with the balance by a trust you set.
 - **A simulator** that replays the rules over your recorder's history.

@@ -23,7 +23,7 @@ The reason is shown above the editor, in Home Assistant's language, after the pa
 
 ### It was set up, but fails to start
 
-Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know, an empty value or one out of its range stops the integration from loading (**not in 2026.12.6 yet**: until 2026.12.6 some of them load, and can stop a night). A repair and the integration's own line in **Devices & services** name every one. Configure opens, names what it can't use and lets you correct it (**not in 2026.12.6 yet**: until 2026.12.6 it doesn't open for a name this release doesn't know, nor for some wrong values; see [setup](setup.md)). In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
+Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know, an empty value or one out of its range stops the integration from loading (up to 2026.12.6 some of them load, and can stop a night). A repair and the integration's own line in **Devices & services** name every one. Configure opens, names what it can't use and lets you correct it (up to 2026.12.6 it doesn't open for a name this release doesn't know, nor for some wrong values; see [setup](setup.md)). In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
 
 ## The balance
 
@@ -56,7 +56,7 @@ The alert, a repair and the panel's main page say since which night, and why ([F
 - **"stored settings can't be used (`budget.summer: required`)"** (until 2026.12.6; later releases say it when they load, [above](#it-was-set-up-but-fails-to-start)): set the setting it names. If a night is due, it starts within a minute of the save. The alert goes with that night's first step, so it can stay for some days if nothing is due.
 - **"the cause isn't known, Home Assistant's log has the error":** open the log, filtered on `sprink_o_matic`. Each error is there once, with its details, not at every try. Please report it.
 
-While its figures can't be worked out either, the panel's Home shows only the alert and the warnings, and Last night, Costs (**not in 2026.12.6 yet**: Money) and Tank aren't there. An administrator still has **Settings**, with the mode.
+While its figures can't be worked out either, the panel's Home shows only the alert and the warnings, and Last night, Costs (up to 2026.12.6, **Money**) and Tank aren't there. An administrator still has **Settings**, with the mode.
 
 ### The plan shows watering, but no night ran
 

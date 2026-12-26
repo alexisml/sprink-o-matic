@@ -2,7 +2,7 @@
 
 This page explains how a night's watering is laid out in passes, with a rest after each ([F-204](../features/planned-night.md#f-204-blocks-of-continuous-watering-up-to-a-maximum), [F-205](../features/planned-night.md#f-205-full-blocks-first)). It came with release 2026.12.1; 2026.12.0 followed every run, of any zone, with the soak pause, and never chained zones.
 
-**Not in 2026.12.6 yet: these words.** Up to 2026.12.6 the settings and the messages said "block" for a pass, "soak" for the rest after it, and "run" for some of both. The settings' keys keep those names (`waits.block_max_min`, `waits.soak_min`), and nothing about the watering changed.
+**These words are new in 2026.12.7.** Up to 2026.12.6 the settings and the messages said "block" for a pass, "soak" for the rest after it, and "run" for some of both. The settings' keys keep those names (`waits.block_max_min`, `waits.soak_min`), and nothing about the watering changed.
 
 ## The idea
 
