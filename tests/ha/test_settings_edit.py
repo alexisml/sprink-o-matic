@@ -5,17 +5,17 @@ import datetime as dt
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.util import dt as dt_util
 
-from custom_components.sprink_o_matic import settings_edit
+from custom_components.sprink_o_matic import panel_settings, settings_edit
 from custom_components.sprink_o_matic.core import fields as F
 from custom_components.sprink_o_matic.core import guard
 from custom_components.sprink_o_matic.core import night as night_mod
-from custom_components.sprink_o_matic.core.messages import render
 from custom_components.sprink_o_matic.settings_edit import Draft
 
 from .conftest import ENTITIES
-from .test_forms import _setup
+from .test_forms import _setup, shown
 
 GLOBAL = {k: v for k, v in ENTITIES.items() if k != "zones"}
 TANK = {"supply_type": "tank", "tank_capacity_l": 800}
@@ -128,7 +128,7 @@ async def test_a_zones_input_in_a_unit_it_cant_read_is_refused(hass: HomeAssista
 @pytest.mark.parametrize(("change", "code"), [
     ({"temperature": None}, "required"), ({"temperature": "light.lamp"}, "bad_value"),
     ({"temperature": ["sensor.t"]}, "bad_value"), ({"temperature": "warm"}, "bad_value"),
-    ({"pause_while_on": "switch.gate"}, "bad_value"), ({"temp": "sensor.t"}, "bad_value"),
+    ({"pause_while_on": "switch.gate"}, "bad_value"), ({"temp": "sensor.t"}, "unknown"),
     ({"temperature": "sensor."}, "bad_value"), ({"temperature": "sensor.Outside temp"}, "bad_value"),
 ])
 async def test_an_input_the_table_doesnt_take_is_refused_without_a_form(draft: Draft, change, code):
@@ -138,7 +138,7 @@ async def test_an_input_the_table_doesnt_take_is_refused_without_a_form(draft: D
 @pytest.mark.parametrize(("zone", "inputs", "where"), [
     ("lawn", {}, ("entities.zones.lawn.valve", "required")),
     ("lawn", {"valve": "light.lamp"}, ("entities.zones.lawn.valve", "bad_value")),
-    ("lawn", {"valve": "switch.valve_1", "tap": "switch.x"}, ("entities.zones.lawn.tap", "bad_value")),
+    ("lawn", {"valve": "switch.valve_1", "tap": "switch.x"}, ("entities.zones.lawn.tap", "unknown")),
     ("gone", {"valve": "switch.valve_1"}, ("zones.gone", "unknown_zone")),
 ])
 async def test_a_zones_input_the_table_doesnt_take_is_refused_without_a_form(draft: Draft, zone, inputs, where):
@@ -173,6 +173,34 @@ async def test_the_coverage_accepted_is_of_what_is_stored(hass: HomeAssistant, o
     monkeypatch.setattr(entry.runtime_data, "accept_coverage", accepted.append)
     draft.tell_runtime(coverage_accepted=True)
     assert [s.waits.block_max_min for s in accepted] == [5] == [draft.options()["settings"]["waits"]["block_max_min"]]
+
+
+START, END = {"at": "00:05:00"}, {"sun": "sunrise"}                       # what an edge starts from by default
+
+
+@pytest.mark.parametrize("offset", [0, 30])
+@pytest.mark.parametrize(("edge", "stored", "typed_", "gets"), [
+    ("start", {"at": "22:00:00"}, {"at": None}, START), ("start", {"sun": "sunset"}, {"sun": None}, START),
+    ("end", {"at": "06:00:00"}, {"at": None}, END), ("end", {"sun": "sunset"}, {"sun": None}, END),
+    ("start", {"at": "22:00:00"}, {"at": None, "sun": "sunset"}, {"sun": "sunset"}),
+    ("start", {"sun": "sunset"}, {"at": "22:00:00", "sun": None}, {"at": "22:00:00"}),
+    ("end", {"at": "06:00:00"}, {"at": None, "sun": "sunrise"}, {"sun": "sunrise"}),
+    ("end", {"sun": "sunrise"}, {"at": "06:00:00", "sun": None}, {"at": "06:00:00"})], ids=str)
+async def test_a_window_edge_left_without_a_time_or_a_sun_event_gets_its_default_one(
+        hass: HomeAssistant, options, edge, stored, typed_, gets, offset):
+    """In Configure and on the panel's page, which send the offset they show, 0 too; and an edge given one has it."""
+    options["settings"]["window"] = {edge: stored | {"offset_min": offset}}
+    entry = await _setup(hass, options)
+    typed_ = {f"window_{edge}_{k}": v for k, v in typed_.items()}
+    draft = Draft.of(hass, entry)
+    change = draft.change("window", typed(draft, "window", **typed_))
+    panel = Draft.of(hass, entry)
+    assert not change.problems and not panel_settings.edit(panel, "window", None, typed_).problems
+    assert change.settings["window"][edge] == gets | {"offset_min": offset} == panel.settings["window"][edge]
+    flow = hass.config_entries.options
+    r = await flow.async_configure((await flow.async_init(entry.entry_id))["flow_id"], {"next_step_id": "window"})
+    form = {k: v for k, v in (shown(r) | typed_).items() if v is not None}
+    assert (await flow.async_configure(r["flow_id"], form))["type"] is FlowResultType.MENU
 
 
 async def test_a_window_no_night_of_the_year_can_use_is_refused_in_its_group_and_in_the_yaml(draft: Draft):
@@ -273,17 +301,6 @@ async def test_the_runtime_heeds_the_tanks_sensor_only_when_the_tank_was_edited(
     draft.take(draft.change("tank", typed(draft, "tank")))                              # saved as it was: on purpose
     draft.tell_runtime(coverage_accepted=False)
     assert heard
-
-
-async def test_what_no_check_names_is_told_by_the_log_not_in_pythons_words(draft: Draft, monkeypatch, caplog):
-    """No such settings are known; if a check is ever missing, nothing is stored."""
-    def refuse(data):
-        raise TypeError("Budget.__init__() missing 1 required positional argument")
-    monkeypatch.setattr(settings_edit.Settings, "from_dict", refuse)
-    for problems in (draft.paste(F.copy(draft.settings)), draft.problems()):
-        assert refused(problems) == [("", "invalid_settings")]
-        assert render(F.refusal(problems)) == "settings: the settings can't be used: Home Assistant's log says why"
-    assert "missing 1 required" in caplog.text
 
 
 @pytest.mark.parametrize("value", ["", None, [], [[1]], {"a": 1}, "x y", 10 ** 400], ids=repr)

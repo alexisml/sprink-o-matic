@@ -706,7 +706,7 @@ test("what was typed is kept while the panel is open, marked where it is, until 
   await type(page, "tank_reserve_l", "77");
   await button(page, "back").click();
   await expect(tankLink(page)).toContainText(W["page.settings_unsaved"]);
-  for (const other of ["money", "home", "settings"]) {
+  for (const other of ["costs", "home", "settings"]) {
     await tab(page, other).click();
     await expect(dot(page)).toBeVisible();
   }
@@ -758,14 +758,19 @@ test("a question that comes after the panel was left is answered no, and leaves 
 
 test("tonight's plan with the changes is shown when asked, beside the one as it is, and goes with the next change",
      async ({page}) => {
-  const got = await tank(page, {answers: {preview: [S.preview, S.no_plan]}});
+  const shown = structuredClone(S.preview);
+  for (const p of [shown.plans.now, shown.plans.changed]) {
+    p.zones.forEach((z: any, i: number) => Object.assign(z, {litres: 150 + i, estimated: i === 1}));
+  }
+  const got = await tank(page, {answers: {preview: [shown, S.no_plan]}});
   await expect(button(page, "settings_preview")).toHaveCount(0);
   await type(page, "tank_reserve_l", "77");
   await button(page, "settings_preview").click();
-  const {now, changed} = S.preview.plans;
+  const {now, changed} = shown.plans;
   await expect(page.locator(".preview h2")).toHaveText([W["page.settings_plan_now"], W["page.settings_plan_changed"]]);
   for (const [i, plan] of [now, changed].entries()) {
     for (const z of plan.zones) await expect(page.locator(".preview > div").nth(i)).toContainText(`${z.minutes} min`);
+    await expect(page.locator(".preview > div").nth(i).locator("p.small")).toContainText([/[^t] 150 L/, /about 151 L/]);
   }
   expect((await sent(got, "preview")).map((m) => [m.page, m.values])).toEqual([["tank", {tank_reserve_l: 77}]]);
   await setting(page, "entities.tank_level").getByRole("combobox").selectOption("sensor.tank");

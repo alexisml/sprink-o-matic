@@ -43,7 +43,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | **How much** | | |
 | [F-020](features/watering.md#f-020-dose) | Give a dose that follows the dryness, within limits | Shipped ≤ 0.3.0 |
 | [F-021](features/watering.md#f-021-flow-sources) | Know each zone's flow, or don't water it | Shipped ≤ 0.3.0 (estimate); meters (F-214) 2026.12.4 |
-| [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0 |
+| [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0; one mark, "about" before the figure (D-74): not in 2026.12.6 yet |
 | [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0; removed in 2026.12.3 (D-60) |
 | [F-024](features/watering.md#f-024-every-real-run-counts) | Count every real valve run, whoever opened it | Shipped ≤ 0.3.0 |
 | **Passes and waits** | | |
@@ -120,19 +120,19 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-217](features/planned-budget.md#f-217-simulator) | Simulator | Shipped 2026.12.1; reviewing its assumptions is future work |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan) | The dry run and the plan respect the controller's daily limits | Dropped (D-60): the integration's own absolute maximum binds on paper and in Live |
-| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice) | The irrigation window of my choice | Shipped 2026.12.1 |
+| [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice) | The irrigation window of my choice | Shipped 2026.12.1; a start or an end by the sun once its time is emptied in the form: not in 2026.12.6 yet |
 | [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes) | Dryness from soil probes | Shipped 2026.12.1; a water-balance sensor as a probe (Q-37) and probes over missing rain (Q-90) 2026.12.4 |
 | [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location) | The site defaults to Home Assistant's home location | Shipped 2026.12.1 |
 | [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it) | Every input says whether it is needed, and what happens without it | Shipped 2026.12.1 |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale) | Clear, safe fallbacks when an input is missing, unavailable or stale | Shipped 2026.12.1 |
 | [F-225](features/planned-inputs.md#f-225-every-setting-can-be-changed-after-adding-the-integration) | Every setting can be changed after adding the integration | Shipped 2026.12.1; zone keys by number, a required name 2026.12.3 |
-| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1; Save asks what it does to tonight, and undoes no change made elsewhere (D-68): 2026.12.5 |
+| [F-226](features/planned-inputs.md#f-226-every-setting-has-a-form-field) | Every setting has a form field | Shipped 2026.12.1; Save asks what it does to tonight, and undoes no change made elsewhere (D-68): 2026.12.5; Configure opens on any stored settings, and plainer names (D-74): not in 2026.12.6 yet |
 | [F-227](features/planned-inputs.md#f-227-water-supply-a-tank-or-unlimited) | Water supply: unlimited by default, or a tank with a level sensor, a fill flow sensor or a fixed fill rate | Shipped 2026.12.4 (D-60, D-61); the coverage shown as a whole percent, rounded down (D-62), 2026.12.5 |
 | [F-228](features/planned-budget.md#f-228-budget-versus-need-what-the-budget-covers-and-what-a-full-or-a-good-budget-would-cost) | Budget versus need: what the budget covers, and what a full or a good budget would cost | Shipped 2026.12.5 (D-34, D-60, D-61) |
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) | Notification when the month's budget is gone, at most twice a month | Shipped 2026.12.3; a repair too (D-62) 2026.12.4 |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
-| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): 2026.12.6 |
+| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): 2026.12.6. The tab Costs, with the month's water (D-72), Home at a glance (D-73), and plainer words (D-74): merged, not in 2026.12.6 yet |
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
 | [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Shipped 2026.12.5 (D-60) |
 | [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Shipped 2026.12.5 (D-60) |

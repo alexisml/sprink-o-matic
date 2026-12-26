@@ -41,7 +41,7 @@ The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's
 
 Strict, Normal and Relaxed differ only where the month's need is estimated, with `budget.spread` `expected` or `pacing`. With `calendar` the three do the same, and without `budget.rain_normal` Relaxed does the same as Normal.
 
-In the panel's **Money**, **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (up to 2026.12.5, a list that changed it at once, always after a question).
+In the panel's **Costs** (**not in 2026.12.6 yet**: Money), **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (up to 2026.12.5, a list that changed it at once, always after a question).
 
 How the money is made to last is `budget.spread` ([setup](setup.md#budget-the-money-and-the-climate)). By default each night is held to the money left over the waterings still expected. With `pacing` there is no nightly limit: when the money left pays for fewer waterings than the month asks for, tonight's due mark is raised instead, never above `budget.floor_mm`.
 
@@ -55,7 +55,7 @@ Times below use the default window (start 00:05).
 | **Every minute** | The assumed tank refill moves on a minute ([F-071](../features/money-and-tank.md#f-071-assumed-float-refill)). While a night runs, it takes one step: wait, start a pass, end a pass, or stop (the short gap between two zones is timed to the second). |
 | **Just after midnight** | The dry-spell counter is updated ([F-066](../features/money-and-tank.md#f-066-extreme-dry-spell)). If a new billing month starts that day, the last one is closed and kept for the 12-month count. |
 | **At the window's start** (00:05) | Each zone is decided: water tonight or not, and why ([DECISIONS.md](../DECISIONS.md)). The verdicts go to the logbook. "Skip tonight" switches are spent (turned off). In Dry run and Live, the night begins. |
-| **During the night** | Zones water one at a time, the driest first (times its weight), in blocks: zones follow one another after a short gap, and the soak pause comes after each block ([Blocks of watering](blocks.md)). Each pass is as long as the zone still needs, but at most the run maximum, what a tank has above its reserve, and what is left of the window. Wind, rain, a pause entity or someone else's watering make it wait. |
+| **During the night** | Zones water one at a time, the driest first (times its importance), in passes: zones follow one another after a short gap, and the rest comes after each pass ([Passes and rests](blocks.md)). Each zone waters as long as it still needs, but at most the longest pass, what a tank has above its reserve, and what is left of the window. Wind, rain, a pause entity or someone else's watering make it wait. |
 | **When the night ends** | Nothing more is owed, the window closed, or something stopped it. The summary goes to the logbook and to the **Last night** sensor ([F-091](../features/modes-and-reporting.md#f-091-last-night)). |
 | **Whenever a valve closes** | The run is booked 5 seconds later, whoever opened it ([F-024](../features/watering.md#f-024-every-real-run-counts)). |
 

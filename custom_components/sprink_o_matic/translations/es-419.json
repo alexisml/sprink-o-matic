@@ -23,7 +23,7 @@
           "raining": "Lloviendo ahora",
           "forecast": "Pronóstico",
           "device_online": "Controlador en línea",
-          "valve_stuck": "Válvula sin cerrar",
+          "valve_stuck": "Una válvula no cerró",
           "daily_cap": "Límites diarios alcanzados",
           "device_limit": "Límite por riego del controlador (minutos)",
           "pause_while_on": "Pausar mientras alguna esté prendida",
@@ -50,7 +50,7 @@
           "device_online": "Encendido mientras se puede llegar al controlador. Apagado: la noche espera hasta 15 minutos, una vez, y después se detiene con una alerta.",
           "valve_stuck": "Encendido cuando una válvula no cerró: la noche se detiene, con una alerta.",
           "daily_cap": "Encendido cuando se alcanza un límite diario del controlador: la noche se detiene, con una alerta.",
-          "device_limit": "El límite propio del controlador para un riego. Una alerta avisa si no supera en 1 minuto o más al bloque más largo de Esperas.",
+          "device_limit": "El límite propio del controlador para un riego. Una alerta avisa si no supera en 1 minuto o más a la pasada más larga de Esperas.",
           "pause_while_on": "Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
           "wait_while_on": "Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
           "notify_action": "Recibe un mensaje cuando algo sale mal en modo Real: una noche que se detuvo, una alerta, un reinicio. Vacío: no se envía nada.",
@@ -81,7 +81,7 @@
           "meter_flow": "El caudal actual del mismo medidor; solo, o junto al total.",
           "run_time": "Para el modo Real: el tiempo de riego del controlador para esta zona. Se fija antes de cada pasada, para que su propio temporizador cierre la válvula. Sin él, la válvula se apaga al final.",
           "soil": "Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
-          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas."
+          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas."
         }
       },
       "site": {
@@ -105,13 +105,13 @@
         "description": "La tarifa de la factura del agua. {error}",
         "data": {
           "tariff_fixed": "Cargo fijo",
-          "tariff_flat": "Escalones fijos",
+          "tariff_flat": "Cargo fijo según el consumo",
           "tariff_blocks": "Bloques de precio",
-          "tariff_whole_block_from": "Bloque entero desde"
+          "tariff_whole_block_from": "Cobrar bloques enteros desde"
         },
         "data_description": {
           "tariff_fixed": "El cargo fijo de la factura cada mes, en la moneda de la factura.",
-          "tariff_flat": "Hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos. Vacío: sin escalones fijos.",
+          "tariff_flat": "Hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos. Vacío: ninguno.",
           "tariff_blocks": "En orden: hasta cuántos m³, y el precio de cada m³ en ese bloque. El último no tiene límite (inf).",
           "tariff_whole_block_from": "Pasados estos m³ en el mes, cada m³ por encima cuesta el precio del bloque al que llegó el mes. Vacío: cada m³ al precio de su bloque."
         }
@@ -120,26 +120,26 @@
         "title": "Presupuesto",
         "description": "El dinero por mes y por año, los valores normales, y cuándo hay extremo. {error}",
         "data": {
-          "budget_summer": "Mes de verano",
-          "budget_winter": "Mes de invierno",
-          "budget_year": "Año",
+          "budget_summer": "Máximo por mes de verano",
+          "budget_winter": "Máximo por mes de invierno",
+          "budget_year": "Máximo en 12 meses",
           "budget_et0_normal": "Evaporación normal",
           "budget_rain_normal": "Lluvia normal",
-          "budget_margin": "Margen",
+          "budget_margin": "Parte del presupuesto que no se gasta",
           "budget_summer_months": "Meses de verano",
-          "budget_reading_day": "Día de lectura",
-          "budget_floor_mm": "Piso",
-          "budget_expected_house_m3": "Mes de la casa",
-          "extreme_mm": "Extremo desde",
-          "extreme_days_in": "Días para empezar",
-          "extreme_days_out": "Días para terminar",
+          "budget_reading_day": "Día en que se lee el medidor",
+          "budget_floor_mm": "Déficit máximo para ahorrar",
+          "budget_expected_house_m3": "Consumo de la casa por mes",
+          "extreme_mm": "Déficit extremo",
+          "extreme_days_in": "Días hasta contarlo como extremo",
+          "extreme_days_out": "Días hasta dejar de contarlo",
           "budget_spread": "Hacer durar el dinero",
           "budget_notify_gone": "Avisar cuando se acaba el dinero",
-          "budget_good_pct": "El presupuesto bueno, % de lo necesario",
+          "budget_good_pct": "Cuánto de lo necesario cubre un buen presupuesto",
           "night_max_l": "Máximo absoluto por noche",
-          "night_catch_up_factor": "Factor de recuperación",
-          "night_catch_up_max_min": "Minutos de recuperación",
-          "night_join_pct": "Se suma desde",
+          "night_catch_up_factor": "Cuánto puede pasarse una noche de su parte",
+          "night_catch_up_max_min": "Minutos que puede pasarse",
+          "night_join_pct": "Déficit para sumarse a una noche",
           "notices_weekly_day": "Recordatorio semanal: día",
           "notices_weekly_at": "Recordatorio semanal: hora",
           "notices_summary": "Resumen de lo que pasó"
@@ -150,21 +150,21 @@
           "budget_year": "Lo máximo que pueden costar 12 meses.",
           "budget_et0_normal": "12 números, de enero a diciembre: la evaporación diaria habitual de cada mes. Completa las horas que faltan.",
           "budget_rain_normal": "12 números, de enero a diciembre: la lluvia habitual de cada mes. Vacío: el cuidado Suave no cuenta lluvia por venir.",
-          "budget_margin": "Cada tope se planifica a (1 − margen) de su valor.",
-          "budget_summer_months": "Los meses que usan el tope de verano.",
+          "budget_margin": "Los máximos por mes y en 12 meses se planifican con esta parte de menos.",
+          "budget_summer_months": "Los meses que usan el máximo por mes de verano.",
           "budget_reading_day": "El primer día del mes de facturación.",
-          "budget_floor_mm": "Frenar por dinero nunca deja una zona más seca que esto.",
+          "budget_floor_mm": "Frenar por dinero nunca deja una zona con más déficit que esto.",
           "budget_expected_house_m3": "El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
-          "extreme_mm": "Sequedad desde la cual hay extremo.",
-          "extreme_days_in": "Días en esa sequedad o más antes de que haya extremo.",
-          "extreme_days_out": "Días por debajo antes de que deje de haberlo.",
+          "extreme_mm": "El déficit hídrico desde el cual es extremo.",
+          "extreme_days_in": "Días seguidos con ese déficit o uno mayor.",
+          "extreme_days_out": "Días seguidos por debajo.",
           "budget_spread": "Cómo se hace durar el dinero hasta que termina el mes.",
           "budget_notify_gone": "Un evento avisa cuando el dinero del mes ya no paga un riego que hace falta, como mucho dos veces al mes. Lo envía el blueprint de mensajes.",
           "budget_good_pct": "El sensor del presupuesto bueno dice cuánto costaría por mes dar a las zonas esta parte del agua que necesitan.",
           "night_max_l": "Lo más que puede dar una noche: una protección contra un ajuste mal puesto. Cuenta solo el agua de esta integración. Vacío: se calcula una vez a partir de las zonas, y queda.",
-          "night_catch_up_factor": "Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
-          "night_catch_up_max_min": "Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
-          "night_join_pct": "Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
+          "night_catch_up_factor": "Su parte: el dinero o el agua que queda, en noches iguales. Puede pasarla a lo sumo en esta cantidad de veces, y a lo sumo en los minutos de abajo, lo que sea menor.",
+          "night_catch_up_max_min": "En minutos al caudal medio de las zonas, donde pesa más la zona de más importancia.",
+          "night_join_pct": "En % del déficit al que se riega la zona: desde ahí se suma a una noche que abrió otra zona. 100 lo apaga.",
           "notices_weekly_day": "Una vez por semana, si hay un aviso sin descartar, una notificación lleva al panel.",
           "notices_weekly_at": "Hora local.",
           "notices_summary": "Los riegos, el dinero y lo que haya fuera de lo común, en un mensaje a las 09:00. Lo envía el blueprint de mensajes."
@@ -176,27 +176,27 @@
         "data": {
           "supply_type": "Suministro de agua",
           "tank_capacity_l": "Capacidad",
-          "tank_reserve_l": "Reserva",
+          "tank_reserve_l": "Reserva que no se usa para regar",
           "tank_house_on_tank": "La casa también usa agua del tanque",
           "tank_house_lph": "Consumo de la casa",
           "tank_refill_lpm": "Llenado desde",
-          "tank_refill_min_minutes": "Llenado dura",
-          "tank_pump_max_lpm": "Máximo de una zona",
-          "tank_float_band_l": "Banda del flotador",
+          "tank_refill_min_minutes": "Duración mínima de un llenado",
+          "tank_pump_max_lpm": "Caudal máximo de una zona",
+          "tank_float_band_l": "Litros que se usan antes de que abra el flotador",
           "tank_fill_lpm": "Caudal de llenado",
-          "supply_meter": "Lugar del medidor de entrada",
+          "supply_meter": "Dónde está el medidor de entrada",
           "meter_factor": "Cuánto puede alejarse un medidor de la estimación"
         },
         "data_description": {
           "supply_type": "De dónde sale el agua de las zonas.",
           "tank_capacity_l": "Cuánta agua entra en el tanque. Hace falta solo si el agua sale de uno.",
-          "tank_reserve_l": "Nunca se usa para regar.",
+          "tank_reserve_l": "Al llegar a este nivel, el riego se detiene.",
           "tank_house_on_tank": "Lo que usa la casa se descuenta entonces de la cuenta del tanque.",
-          "tank_house_lph": "El consumo de la casa que se supone, no medido, desde el tanque.",
+          "tank_house_lph": "Del tanque, por hora; se supone, porque nada lo mide.",
           "tank_refill_lpm": "Una entrada de agua desde este caudal es un llenado.",
           "tank_refill_min_minutes": "Una entrada más corta no es un llenado.",
           "tank_pump_max_lpm": "Un medidor que dice más que esto se toma como error.",
-          "tank_float_band_l": "Los litros que se usan antes de que abra el flotador y el tanque se llene. Vacío o 0: se llena apenas se saca agua.",
+          "tank_float_band_l": "Después el tanque se llena. Vacío o 0: se llena apenas se saca agua.",
           "tank_fill_lpm": "El caudal estimado con que se llena el tanque, para cuando no hay sensor o falla. Vacío: el riego espera entonces en la reserva.",
           "supply_meter": "Hace falta solo con un tanque y un medidor de entrada.",
           "meter_factor": "A un medidor que dice menos que la estimación de la zona dividida por esto no se le cree, y un aviso lo dice."
@@ -204,19 +204,19 @@
       },
       "waits": {
         "title": "Esperas",
-        "description": "Cuándo espera la noche, y cuánto duran las pasadas y las pausas. {error}\n\n{soil}",
+        "description": "Cuándo espera la noche, y cuánto duran las pasadas y los descansos entre ellas. {error}\n\n{soil}",
         "data": {
           "waits_wind_mean_kmh": "Límite de viento",
           "waits_gust_kmh": "Límite de ráfaga",
           "waits_rest_nights": "Noches de descanso",
-          "waits_pause_hold_min": "Espera tras pausa",
-          "waits_forecast_skip_mm": "Lluvia por venir",
-          "waits_forecast_max_holds": "Esperas seguidas",
-          "waits_rain_min_mmh": "Lluvia que cuenta",
-          "waits_run_min": "Riego más corto",
-          "waits_soak_min": "Remojo",
-          "waits_soak_factor": "Factor de remojo",
-          "waits_block_max_min": "Bloque más largo",
+          "waits_pause_hold_min": "Espera después de una pausa",
+          "waits_forecast_skip_mm": "Lluvia pronosticada que frena una zona",
+          "waits_forecast_max_holds": "Máximo de noches seguidas en espera por lluvia",
+          "waits_rain_min_mmh": "Lluvia mínima que cuenta",
+          "waits_run_min": "Pasada más corta",
+          "waits_soak_min": "Descanso mínimo entre pasadas",
+          "waits_soak_factor": "Descanso por cada minuto regado",
+          "waits_block_max_min": "Pasada más larga sin descanso",
           "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
@@ -227,10 +227,10 @@
           "waits_forecast_skip_mm": "Lluvia pronosticada desde la cual una zona espera.",
           "waits_forecast_max_holds": "Lo máximo de noches seguidas que una zona espera por lluvia pronosticada.",
           "waits_rain_min_mmh": "Lluvia medida, por hora, que cuenta como lluvia. Con menos, el indicador encendido se toma como agua del riego.",
-          "waits_run_min": "Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
-          "waits_soak_min": "La pausa después de cada bloque de riego (0: ninguna).",
-          "waits_soak_factor": "La pausa es al menos esto por los minutos de riego del bloque (0: apagado).",
-          "waits_block_max_min": "Lo máximo de minutos de riego antes de la pausa larga, entre las zonas que riegan una tras otra. Que sea menos que el límite del controlador. Vacío: 15 min, o el riego más corto si es mayor.",
+          "waits_run_min": "Una más corta solo arranca la bomba (0: sin mínimo).",
+          "waits_soak_min": "Para que el agua se absorba, después de cada pasada (0: ninguno).",
+          "waits_soak_factor": "El descanso es al menos esto por los minutos que regó la pasada (0: apagado).",
+          "waits_block_max_min": "Lo máximo de minutos de riego antes del descanso, entre las zonas que riegan una tras otra. Que sea menos que el límite del controlador. Vacío: 15 min, o la pasada más corta si es mayor.",
           "waits_zone_gap_s": "La espera entre que cierra una válvula y abre la siguiente. Corta, la bomba sigue andando en el cambio; larga, para y arranca de nuevo."
         }
       },
@@ -239,12 +239,12 @@
         "description": "Cuándo puede regar la noche: cada borde es una hora o un amanecer o atardecer, más un desfase, con un límite de hora. Una noche lleva la fecha de su inicio, y termina en el primer fin después de su inicio. {window_year} {error}",
         "data": {
           "window_start_at": "Inicio: hora",
-          "window_start_sun": "Inicio: o el sol",
-          "window_start_offset_min": "Inicio: desfase",
+          "window_start_sun": "Inicio: al amanecer o atardecer",
+          "window_start_offset_min": "Inicio: minutos antes o después",
           "window_start_earliest": "Inicio: no antes de",
           "window_end_at": "Fin: hora",
-          "window_end_sun": "Fin: o el sol",
-          "window_end_offset_min": "Fin: desfase",
+          "window_end_sun": "Fin: al amanecer o atardecer",
+          "window_end_offset_min": "Fin: minutos antes o después",
           "window_end_latest": "Fin: no después de"
         },
         "data_description": {
@@ -266,24 +266,24 @@
           "valve": "Número de válvula",
           "area_m2": "Superficie",
           "kc": "Coeficiente de cultivo",
-          "due_mm": "Toca riego en",
+          "due_mm": "Déficit al que se riega",
           "dose_min_mm": "Dosis mínima",
           "dose_max_mm": "Dosis máxima",
-          "cap_mm": "Sequedad máxima contada",
-          "surplus_mm": "Exceso que queda",
+          "cap_mm": "Déficit máximo que se cuenta",
+          "surplus_mm": "Agua de más que retiene el suelo",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
-          "soaked_pct": "Lectura de la sonda empapada",
-          "dry_pct": "Lectura de la sonda al vencer",
-          "balance_negative_dry": "Balance hídrico: negativo es seco",
-          "watch_extreme": "Decide el extremo",
+          "soaked_pct": "Lectura de la sonda con el suelo empapado",
+          "dry_pct": "Lectura de la sonda cuando necesita riego",
+          "balance_negative_dry": "Un balance negativo significa seco",
+          "watch_extreme": "Esta zona decide cuándo es extremo",
           "wind_mean_kmh": "Límite de viento",
           "gust_kmh": "Límite de ráfaga",
           "sprinkler": "Tipo de aspersor",
           "soil": "Suelo",
           "rest_nights": "Noches de descanso",
           "trust": "Confianza en las sondas",
-          "weight": "Peso",
+          "weight": "Importancia de la zona",
           "max_night_l": "Máximo por noche"
         },
         "data_description": {
@@ -291,24 +291,24 @@
           "valve": "El número de zona del controlador.",
           "area_m2": "La superficie regada: litros a partir de milímetros.",
           "kc": "Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
-          "due_mm": "La zona necesita riego cuando su sequedad llega a esto.",
+          "due_mm": "La zona necesita agua cuando su déficit hídrico llega a esto.",
           "dose_min_mm": "Un riego menor que esto no vale la pena.",
           "dose_max_mm": "Lo máximo que da una noche.",
-          "cap_mm": "El balance nunca pasa de esta sequedad.",
+          "cap_mm": "El balance nunca pasa de este déficit.",
           "surplus_mm": "Lo que pase de lleno por más que esto se escurre.",
           "estimate_lpm": "El caudal de la zona, hasta que un medidor lo mida. Vacío: la zona nunca se riega sola.",
           "wet_mark": "Humedad del suelo desde la cual la zona sigue húmeda. Vacío: la sonda de suelo no frena la zona.",
-          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
-          "dry_pct": "La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento. Vacío: se aprende de los días secos tras un empapado.",
+          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la de cuando necesita riego. Vacío: se aprende del primer empapado.",
+          "dry_pct": "La lectura de las sondas cuando esta zona llegó al déficit al que se riega. Vacío: se aprende de los días secos tras un empapado.",
           "balance_negative_dry": "Solo para un sensor de balance hídrico (mm) elegido como sonda. Mal puesto, la zona riega cuando está húmeda, o nunca.",
-          "watch_extreme": "Encendido: la sequedad de esta zona decide si hay extremo.",
+          "watch_extreme": "Encendido: el déficit de esta zona decide si hay extremo.",
           "wind_mean_kmh": "Viento medio por encima del cual esta zona espera. Vacío: el límite general, en Esperas.",
           "gust_kmh": "Ráfaga por encima de la cual esta zona espera. Vacío: el límite de ráfaga general (Esperas).",
           "sprinkler": "Los difusores riegan toda su área a la vez; los rotores la barren, más despacio. Solo para las sugerencias de Esperas. Vacío: no se sabe.",
           "soil": "El propio de esta zona, solo para las sugerencias de Esperas. Vacío: el suelo general (Lugar).",
           "rest_nights": "La cantidad propia de esta zona de noches de descanso tras un riego. Vacío: las noches de descanso generales (Esperas).",
           "trust": "La confianza propia de esta zona en sus sondas, en %. Vacío: la confianza general en las sondas (Sondas de suelo).",
-          "weight": "Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1.",
+          "weight": "Cuando no alcanza para todas, las zonas con más importancia reciben más y, a igual déficit, riegan primero. Una con 2 termina con la mitad del déficit que una con 1.",
           "max_night_l": "Lo más que recibe esta zona en una noche de riego, en litros. El máximo absoluto de la noche (Presupuesto) se aplica siempre. Vacío: sin máximo propio."
         }
       },
@@ -330,12 +330,28 @@
       },
       "probes": {
         "title": "Sondas de suelo",
-        "description": "Cuánto se confía en la sequedad de las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
+        "description": "Cuánto se confía en el déficit hídrico que dan las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
         "data": {
           "probes_trust": "Confianza en las sondas"
         },
         "data_description": {
-          "probes_trust": "Cuánto cuentan las sondas de suelo al lado de la sequedad propia de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+          "probes_trust": "Cuánto cuentan las sondas de suelo al lado del déficit propio de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+        }
+      },
+      "home": {
+        "title": "Página de inicio",
+        "description": "Las cifras de arriba en el Inicio del panel. {error}",
+        "data": {
+          "home_card_1": "Primera cifra",
+          "home_card_2": "Segunda cifra",
+          "home_card_3": "Tercera cifra",
+          "home_card_4": "Cuarta cifra"
+        },
+        "data_description": {
+          "home_card_1": "La cifra de la izquierda.",
+          "home_card_2": "La que va al lado.",
+          "home_card_3": "Una más, abajo. Vacía: ninguna.",
+          "home_card_4": "La última. Vacía: ninguna."
         }
       }
     },
@@ -343,7 +359,7 @@
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
       "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad), o ser un balance hídrico en mm, cm o in.",
-      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como sequedad, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
+      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como déficit, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
       "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
       "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé.",
@@ -371,7 +387,7 @@
       "unknown_action": "Esa acción no existe en Home Assistant.",
       "notify_data": "Los datos deben ser un mapa (clave: valor).",
       "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
-      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (Tanque y medidores, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
+      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (Tanque y medidores, Dónde está el medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
       "meter_needs_an_estimate": "Una zona con medidor de agua, propio o de la entrada, necesita también su caudal estimado (ajustes de la zona, L/min): es lo que delata a un medidor equivocado. Dejá el medidor vacío por ahora, o poné primero la estimación de la zona.",
       "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     },
@@ -403,7 +419,7 @@
           "raining": "Lloviendo ahora",
           "forecast": "Pronóstico",
           "device_online": "Controlador en línea",
-          "valve_stuck": "Válvula sin cerrar",
+          "valve_stuck": "Una válvula no cerró",
           "daily_cap": "Límites diarios alcanzados",
           "device_limit": "Límite por riego del controlador (minutos)",
           "pause_while_on": "Pausar mientras alguna esté prendida",
@@ -430,7 +446,7 @@
           "device_online": "Encendido mientras se puede llegar al controlador. Apagado: la noche espera hasta 15 minutos, una vez, y después se detiene con una alerta.",
           "valve_stuck": "Encendido cuando una válvula no cerró: la noche se detiene, con una alerta.",
           "daily_cap": "Encendido cuando se alcanza un límite diario del controlador: la noche se detiene, con una alerta.",
-          "device_limit": "El límite propio del controlador para un riego. Una alerta avisa si no supera en 1 minuto o más al bloque más largo de Esperas.",
+          "device_limit": "El límite propio del controlador para un riego. Una alerta avisa si no supera en 1 minuto o más a la pasada más larga de Esperas.",
           "pause_while_on": "Mientras alguna esté prendida, el riego en curso se corta y la noche espera. Sin ellas, nada lo pausa.",
           "wait_while_on": "Mientras alguna esté prendida, la noche espera antes del próximo riego; el que está en curso termina. Sin ellas, nada lo retiene.",
           "notify_action": "Recibe un mensaje cuando algo sale mal en modo Real: una noche que se detuvo, una alerta, un reinicio. Vacío: no se envía nada.",
@@ -461,7 +477,7 @@
           "meter_flow": "El caudal actual del mismo medidor; solo, o junto al total.",
           "run_time": "Para el modo Real: el tiempo de riego del controlador para esta zona. Se fija antes de cada pasada, para que su propio temporizador cierre la válvula. Sin él, la válvula se apaga al final.",
           "soil": "Humedad del suelo: una zona que sigue en su marca de húmedo o por encima se saltea. Sin ella, o si no está disponible o no informa durante 3 horas, el control del suelo pasa.",
-          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas."
+          "probes": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas."
         }
       },
       "site": {
@@ -485,13 +501,13 @@
         "description": "La tarifa de la factura del agua. {error}",
         "data": {
           "tariff_fixed": "Cargo fijo",
-          "tariff_flat": "Escalones fijos",
+          "tariff_flat": "Cargo fijo según el consumo",
           "tariff_blocks": "Bloques de precio",
-          "tariff_whole_block_from": "Bloque entero desde"
+          "tariff_whole_block_from": "Cobrar bloques enteros desde"
         },
         "data_description": {
           "tariff_fixed": "El cargo fijo de la factura cada mes, en la moneda de la factura.",
-          "tariff_flat": "Hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos. Vacío: sin escalones fijos.",
+          "tariff_flat": "Hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos. Vacío: ninguno.",
           "tariff_blocks": "En orden: hasta cuántos m³, y el precio de cada m³ en ese bloque. El último no tiene límite (inf).",
           "tariff_whole_block_from": "Pasados estos m³ en el mes, cada m³ por encima cuesta el precio del bloque al que llegó el mes. Vacío: cada m³ al precio de su bloque."
         }
@@ -500,26 +516,26 @@
         "title": "Presupuesto",
         "description": "El dinero por mes y por año, los valores normales, y cuándo hay extremo. {error}",
         "data": {
-          "budget_summer": "Mes de verano",
-          "budget_winter": "Mes de invierno",
-          "budget_year": "Año",
+          "budget_summer": "Máximo por mes de verano",
+          "budget_winter": "Máximo por mes de invierno",
+          "budget_year": "Máximo en 12 meses",
           "budget_et0_normal": "Evaporación normal",
           "budget_rain_normal": "Lluvia normal",
-          "budget_margin": "Margen",
+          "budget_margin": "Parte del presupuesto que no se gasta",
           "budget_summer_months": "Meses de verano",
-          "budget_reading_day": "Día de lectura",
-          "budget_floor_mm": "Piso",
-          "budget_expected_house_m3": "Mes de la casa",
-          "extreme_mm": "Extremo desde",
-          "extreme_days_in": "Días para empezar",
-          "extreme_days_out": "Días para terminar",
+          "budget_reading_day": "Día en que se lee el medidor",
+          "budget_floor_mm": "Déficit máximo para ahorrar",
+          "budget_expected_house_m3": "Consumo de la casa por mes",
+          "extreme_mm": "Déficit extremo",
+          "extreme_days_in": "Días hasta contarlo como extremo",
+          "extreme_days_out": "Días hasta dejar de contarlo",
           "budget_spread": "Hacer durar el dinero",
           "budget_notify_gone": "Avisar cuando se acaba el dinero",
-          "budget_good_pct": "El presupuesto bueno, % de lo necesario",
+          "budget_good_pct": "Cuánto de lo necesario cubre un buen presupuesto",
           "night_max_l": "Máximo absoluto por noche",
-          "night_catch_up_factor": "Factor de recuperación",
-          "night_catch_up_max_min": "Minutos de recuperación",
-          "night_join_pct": "Se suma desde",
+          "night_catch_up_factor": "Cuánto puede pasarse una noche de su parte",
+          "night_catch_up_max_min": "Minutos que puede pasarse",
+          "night_join_pct": "Déficit para sumarse a una noche",
           "notices_weekly_day": "Recordatorio semanal: día",
           "notices_weekly_at": "Recordatorio semanal: hora",
           "notices_summary": "Resumen de lo que pasó"
@@ -530,21 +546,21 @@
           "budget_year": "Lo máximo que pueden costar 12 meses.",
           "budget_et0_normal": "12 números, de enero a diciembre: la evaporación diaria habitual de cada mes. Completa las horas que faltan.",
           "budget_rain_normal": "12 números, de enero a diciembre: la lluvia habitual de cada mes. Vacío: el cuidado Suave no cuenta lluvia por venir.",
-          "budget_margin": "Cada tope se planifica a (1 − margen) de su valor.",
-          "budget_summer_months": "Los meses que usan el tope de verano.",
+          "budget_margin": "Los máximos por mes y en 12 meses se planifican con esta parte de menos.",
+          "budget_summer_months": "Los meses que usan el máximo por mes de verano.",
           "budget_reading_day": "El primer día del mes de facturación.",
-          "budget_floor_mm": "Frenar por dinero nunca deja una zona más seca que esto.",
+          "budget_floor_mm": "Frenar por dinero nunca deja una zona con más déficit que esto.",
           "budget_expected_house_m3": "El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
-          "extreme_mm": "Sequedad desde la cual hay extremo.",
-          "extreme_days_in": "Días en esa sequedad o más antes de que haya extremo.",
-          "extreme_days_out": "Días por debajo antes de que deje de haberlo.",
+          "extreme_mm": "El déficit hídrico desde el cual es extremo.",
+          "extreme_days_in": "Días seguidos con ese déficit o uno mayor.",
+          "extreme_days_out": "Días seguidos por debajo.",
           "budget_spread": "Cómo se hace durar el dinero hasta que termina el mes.",
           "budget_notify_gone": "Un evento avisa cuando el dinero del mes ya no paga un riego que hace falta, como mucho dos veces al mes. Lo envía el blueprint de mensajes.",
           "budget_good_pct": "El sensor del presupuesto bueno dice cuánto costaría por mes dar a las zonas esta parte del agua que necesitan.",
           "night_max_l": "Lo más que puede dar una noche: una protección contra un ajuste mal puesto. Cuenta solo el agua de esta integración. Vacío: se calcula una vez a partir de las zonas, y queda.",
-          "night_catch_up_factor": "Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
-          "night_catch_up_max_min": "Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
-          "night_join_pct": "Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
+          "night_catch_up_factor": "Su parte: el dinero o el agua que queda, en noches iguales. Puede pasarla a lo sumo en esta cantidad de veces, y a lo sumo en los minutos de abajo, lo que sea menor.",
+          "night_catch_up_max_min": "En minutos al caudal medio de las zonas, donde pesa más la zona de más importancia.",
+          "night_join_pct": "En % del déficit al que se riega la zona: desde ahí se suma a una noche que abrió otra zona. 100 lo apaga.",
           "notices_weekly_day": "Una vez por semana, si hay un aviso sin descartar, una notificación lleva al panel.",
           "notices_weekly_at": "Hora local.",
           "notices_summary": "Los riegos, el dinero y lo que haya fuera de lo común, en un mensaje a las 09:00. Lo envía el blueprint de mensajes."
@@ -556,27 +572,27 @@
         "data": {
           "supply_type": "Suministro de agua",
           "tank_capacity_l": "Capacidad",
-          "tank_reserve_l": "Reserva",
+          "tank_reserve_l": "Reserva que no se usa para regar",
           "tank_house_on_tank": "La casa también usa agua del tanque",
           "tank_house_lph": "Consumo de la casa",
           "tank_refill_lpm": "Llenado desde",
-          "tank_refill_min_minutes": "Llenado dura",
-          "tank_pump_max_lpm": "Máximo de una zona",
-          "tank_float_band_l": "Banda del flotador",
+          "tank_refill_min_minutes": "Duración mínima de un llenado",
+          "tank_pump_max_lpm": "Caudal máximo de una zona",
+          "tank_float_band_l": "Litros que se usan antes de que abra el flotador",
           "tank_fill_lpm": "Caudal de llenado",
-          "supply_meter": "Lugar del medidor de entrada",
+          "supply_meter": "Dónde está el medidor de entrada",
           "meter_factor": "Cuánto puede alejarse un medidor de la estimación"
         },
         "data_description": {
           "supply_type": "De dónde sale el agua de las zonas.",
           "tank_capacity_l": "Cuánta agua entra en el tanque. Hace falta solo si el agua sale de uno.",
-          "tank_reserve_l": "Nunca se usa para regar.",
+          "tank_reserve_l": "Al llegar a este nivel, el riego se detiene.",
           "tank_house_on_tank": "Lo que usa la casa se descuenta entonces de la cuenta del tanque.",
-          "tank_house_lph": "El consumo de la casa que se supone, no medido, desde el tanque.",
+          "tank_house_lph": "Del tanque, por hora; se supone, porque nada lo mide.",
           "tank_refill_lpm": "Una entrada de agua desde este caudal es un llenado.",
           "tank_refill_min_minutes": "Una entrada más corta no es un llenado.",
           "tank_pump_max_lpm": "Un medidor que dice más que esto se toma como error.",
-          "tank_float_band_l": "Los litros que se usan antes de que abra el flotador y el tanque se llene. Vacío o 0: se llena apenas se saca agua.",
+          "tank_float_band_l": "Después el tanque se llena. Vacío o 0: se llena apenas se saca agua.",
           "tank_fill_lpm": "El caudal estimado con que se llena el tanque, para cuando no hay sensor o falla. Vacío: el riego espera entonces en la reserva.",
           "supply_meter": "Hace falta solo con un tanque y un medidor de entrada.",
           "meter_factor": "A un medidor que dice menos que la estimación de la zona dividida por esto no se le cree, y un aviso lo dice."
@@ -584,19 +600,19 @@
       },
       "waits": {
         "title": "Esperas",
-        "description": "Cuándo espera la noche, y cuánto duran las pasadas y las pausas. {error}\n\n{soil}",
+        "description": "Cuándo espera la noche, y cuánto duran las pasadas y los descansos entre ellas. {error}\n\n{soil}",
         "data": {
           "waits_wind_mean_kmh": "Límite de viento",
           "waits_gust_kmh": "Límite de ráfaga",
           "waits_rest_nights": "Noches de descanso",
-          "waits_pause_hold_min": "Espera tras pausa",
-          "waits_forecast_skip_mm": "Lluvia por venir",
-          "waits_forecast_max_holds": "Esperas seguidas",
-          "waits_rain_min_mmh": "Lluvia que cuenta",
-          "waits_run_min": "Riego más corto",
-          "waits_soak_min": "Remojo",
-          "waits_soak_factor": "Factor de remojo",
-          "waits_block_max_min": "Bloque más largo",
+          "waits_pause_hold_min": "Espera después de una pausa",
+          "waits_forecast_skip_mm": "Lluvia pronosticada que frena una zona",
+          "waits_forecast_max_holds": "Máximo de noches seguidas en espera por lluvia",
+          "waits_rain_min_mmh": "Lluvia mínima que cuenta",
+          "waits_run_min": "Pasada más corta",
+          "waits_soak_min": "Descanso mínimo entre pasadas",
+          "waits_soak_factor": "Descanso por cada minuto regado",
+          "waits_block_max_min": "Pasada más larga sin descanso",
           "waits_zone_gap_s": "Pausa entre zonas"
         },
         "data_description": {
@@ -607,10 +623,10 @@
           "waits_forecast_skip_mm": "Lluvia pronosticada desde la cual una zona espera.",
           "waits_forecast_max_holds": "Lo máximo de noches seguidas que una zona espera por lluvia pronosticada.",
           "waits_rain_min_mmh": "Lluvia medida, por hora, que cuenta como lluvia. Con menos, el indicador encendido se toma como agua del riego.",
-          "waits_run_min": "Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
-          "waits_soak_min": "La pausa después de cada bloque de riego (0: ninguna).",
-          "waits_soak_factor": "La pausa es al menos esto por los minutos de riego del bloque (0: apagado).",
-          "waits_block_max_min": "Lo máximo de minutos de riego antes de la pausa larga, entre las zonas que riegan una tras otra. Que sea menos que el límite del controlador. Vacío: 15 min, o el riego más corto si es mayor.",
+          "waits_run_min": "Una más corta solo arranca la bomba (0: sin mínimo).",
+          "waits_soak_min": "Para que el agua se absorba, después de cada pasada (0: ninguno).",
+          "waits_soak_factor": "El descanso es al menos esto por los minutos que regó la pasada (0: apagado).",
+          "waits_block_max_min": "Lo máximo de minutos de riego antes del descanso, entre las zonas que riegan una tras otra. Que sea menos que el límite del controlador. Vacío: 15 min, o la pasada más corta si es mayor.",
           "waits_zone_gap_s": "La espera entre que cierra una válvula y abre la siguiente. Corta, la bomba sigue andando en el cambio; larga, para y arranca de nuevo."
         }
       },
@@ -619,12 +635,12 @@
         "description": "Cuándo puede regar la noche: cada borde es una hora o un amanecer o atardecer, más un desfase, con un límite de hora. Una noche lleva la fecha de su inicio, y termina en el primer fin después de su inicio. {window_year} {error}",
         "data": {
           "window_start_at": "Inicio: hora",
-          "window_start_sun": "Inicio: o el sol",
-          "window_start_offset_min": "Inicio: desfase",
+          "window_start_sun": "Inicio: al amanecer o atardecer",
+          "window_start_offset_min": "Inicio: minutos antes o después",
           "window_start_earliest": "Inicio: no antes de",
           "window_end_at": "Fin: hora",
-          "window_end_sun": "Fin: o el sol",
-          "window_end_offset_min": "Fin: desfase",
+          "window_end_sun": "Fin: al amanecer o atardecer",
+          "window_end_offset_min": "Fin: minutos antes o después",
           "window_end_latest": "Fin: no después de"
         },
         "data_description": {
@@ -646,24 +662,24 @@
           "valve": "Número de válvula",
           "area_m2": "Superficie",
           "kc": "Coeficiente de cultivo",
-          "due_mm": "Toca riego en",
+          "due_mm": "Déficit al que se riega",
           "dose_min_mm": "Dosis mínima",
           "dose_max_mm": "Dosis máxima",
-          "cap_mm": "Sequedad máxima contada",
-          "surplus_mm": "Exceso que queda",
+          "cap_mm": "Déficit máximo que se cuenta",
+          "surplus_mm": "Agua de más que retiene el suelo",
           "estimate_lpm": "Caudal estimado",
           "wet_mark": "Marca de húmedo",
-          "soaked_pct": "Lectura de la sonda empapada",
-          "dry_pct": "Lectura de la sonda al vencer",
-          "balance_negative_dry": "Balance hídrico: negativo es seco",
-          "watch_extreme": "Decide el extremo",
+          "soaked_pct": "Lectura de la sonda con el suelo empapado",
+          "dry_pct": "Lectura de la sonda cuando necesita riego",
+          "balance_negative_dry": "Un balance negativo significa seco",
+          "watch_extreme": "Esta zona decide cuándo es extremo",
           "wind_mean_kmh": "Límite de viento",
           "gust_kmh": "Límite de ráfaga",
           "sprinkler": "Tipo de aspersor",
           "soil": "Suelo",
           "rest_nights": "Noches de descanso",
           "trust": "Confianza en las sondas",
-          "weight": "Peso",
+          "weight": "Importancia de la zona",
           "max_night_l": "Máximo por noche"
         },
         "data_description": {
@@ -671,24 +687,24 @@
           "valve": "El número de zona del controlador.",
           "area_m2": "La superficie regada: litros a partir de milímetros.",
           "kc": "Cuánta sed tienen las plantas al lado del césped de referencia (1: la misma).",
-          "due_mm": "La zona necesita riego cuando su sequedad llega a esto.",
+          "due_mm": "La zona necesita agua cuando su déficit hídrico llega a esto.",
           "dose_min_mm": "Un riego menor que esto no vale la pena.",
           "dose_max_mm": "Lo máximo que da una noche.",
-          "cap_mm": "El balance nunca pasa de esta sequedad.",
+          "cap_mm": "El balance nunca pasa de este déficit.",
           "surplus_mm": "Lo que pase de lleno por más que esto se escurre.",
           "estimate_lpm": "El caudal de la zona, hasta que un medidor lo mida. Vacío: la zona nunca se riega sola.",
           "wet_mark": "Humedad del suelo desde la cual la zona sigue húmeda. Vacío: la sonda de suelo no frena la zona.",
-          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
-          "dry_pct": "La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento. Vacío: se aprende de los días secos tras un empapado.",
+          "soaked_pct": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la de cuando necesita riego. Vacío: se aprende del primer empapado.",
+          "dry_pct": "La lectura de las sondas cuando esta zona llegó al déficit al que se riega. Vacío: se aprende de los días secos tras un empapado.",
           "balance_negative_dry": "Solo para un sensor de balance hídrico (mm) elegido como sonda. Mal puesto, la zona riega cuando está húmeda, o nunca.",
-          "watch_extreme": "Encendido: la sequedad de esta zona decide si hay extremo.",
+          "watch_extreme": "Encendido: el déficit de esta zona decide si hay extremo.",
           "wind_mean_kmh": "Viento medio por encima del cual esta zona espera. Vacío: el límite general, en Esperas.",
           "gust_kmh": "Ráfaga por encima de la cual esta zona espera. Vacío: el límite de ráfaga general (Esperas).",
           "sprinkler": "Los difusores riegan toda su área a la vez; los rotores la barren, más despacio. Solo para las sugerencias de Esperas. Vacío: no se sabe.",
           "soil": "El propio de esta zona, solo para las sugerencias de Esperas. Vacío: el suelo general (Lugar).",
           "rest_nights": "La cantidad propia de esta zona de noches de descanso tras un riego. Vacío: las noches de descanso generales (Esperas).",
           "trust": "La confianza propia de esta zona en sus sondas, en %. Vacío: la confianza general en las sondas (Sondas de suelo).",
-          "weight": "Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1.",
+          "weight": "Cuando no alcanza para todas, las zonas con más importancia reciben más y, a igual déficit, riegan primero. Una con 2 termina con la mitad del déficit que una con 1.",
           "max_night_l": "Lo más que recibe esta zona en una noche de riego, en litros. El máximo absoluto de la noche (Presupuesto) se aplica siempre. Vacío: sin máximo propio."
         }
       },
@@ -702,7 +718,7 @@
       },
       "init": {
         "title": "Sprink-O-Matic",
-        "description": "Cada parte se revisa al guardarla; Guardar las conserva todas. Lugar en uso: {site}. Un campo que se vacía vuelve a su valor por defecto.",
+        "description": "{left_out}\n\nCada parte se revisa al guardarla; Guardar las conserva todas. Lugar en uso: {site}. Un campo que se vacía vuelve a su valor por defecto.",
         "menu_options": {
           "site": "Lugar",
           "tariff": "Tarifa",
@@ -712,6 +728,7 @@
           "waits": "Esperas",
           "window": "Ventana horaria",
           "probes": "Sondas de suelo",
+          "home": "Página de inicio",
           "inputs": "Entradas",
           "settings": "Avanzado: editar como YAML",
           "save": "Guardar"
@@ -731,12 +748,28 @@
       },
       "probes": {
         "title": "Sondas de suelo",
-        "description": "Cuánto se confía en la sequedad de las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
+        "description": "Cuánto se confía en el déficit hídrico que dan las sondas de suelo frente al balance propio. Las sondas de una zona se eligen en sus entradas; sus dos puntos de referencia, y la confianza propia de la zona, en sus ajustes. {error}",
         "data": {
           "probes_trust": "Confianza en las sondas"
         },
         "data_description": {
-          "probes_trust": "Cuánto cuentan las sondas de suelo al lado de la sequedad propia de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+          "probes_trust": "Cuánto cuentan las sondas de suelo al lado del déficit propio de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya."
+        }
+      },
+      "home": {
+        "title": "Página de inicio",
+        "description": "Las cifras de arriba en el Inicio del panel. {error}",
+        "data": {
+          "home_card_1": "Primera cifra",
+          "home_card_2": "Segunda cifra",
+          "home_card_3": "Tercera cifra",
+          "home_card_4": "Cuarta cifra"
+        },
+        "data_description": {
+          "home_card_1": "La cifra de la izquierda.",
+          "home_card_2": "La que va al lado.",
+          "home_card_3": "Una más, abajo. Vacía: ninguna.",
+          "home_card_4": "La última. Vacía: ninguna."
         }
       }
     },
@@ -744,7 +777,7 @@
       "invalid_settings": "Los ajustes no son válidos: ver el mensaje arriba.",
       "no_rain_source": "Configurá un sensor de lluvia, o un servicio del tiempo para la lluvia.",
       "probe_unit": "Una sonda de suelo debe informar la humedad en % (o ser un sensor de humedad), o ser un balance hídrico en mm, cm o in.",
-      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como sequedad, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
+      "probe_rain": "Esto es un total de lluvia, no un balance hídrico: leído como déficit, regaría suelo mojado. Hace falta un sensor que diga cuánta agua le falta al suelo.",
       "run_time_unit": "El número del tiempo de riego debe estar en minutos (min), o no tener unidad.",
       "not_a_notify_action": "Elegí una acción de notificación (notify.…) o un script (script.…).",
       "no_hourly_forecast": "Este servicio del tiempo no da pronóstico por hora, que es de donde se lee la lluvia. Elegí uno que lo dé.",
@@ -772,7 +805,7 @@
       "unknown_action": "Esa acción no existe en Home Assistant.",
       "notify_data": "Los datos deben ser un mapa (clave: valor).",
       "tank_needs_a_count": "Un tanque necesita un sensor de nivel o un sensor de caudal de llenado (entradas), o un caudal de llenado fijo (ajustes del tanque).",
-      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (Tanque y medidores, Lugar del medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
+      "meter_needs_a_place": "Con un tanque, un medidor de entrada necesita su lugar: antes del tanque o después de su bomba (Tanque y medidores, Dónde está el medidor de entrada). Sin eso, dejá el medidor de entrada vacío por ahora.",
       "meter_needs_an_estimate": "Una zona con medidor de agua, propio o de la entrada, necesita también su caudal estimado (ajustes de la zona, L/min): es lo que delata a un medidor equivocado. Dejá el medidor vacío por ahora, o poné primero la estimación de la zona.",
       "coverage_short": "Cobertura corta: ver el mensaje arriba. Enviá el formulario otra vez para guardar estos ajustes."
     },
@@ -918,7 +951,7 @@
     },
     "setup_failed": {
       "title": "Sprink-O-Matic no pudo iniciar",
-      "description": "Hay ajustes guardados que no se pueden usar, así que no se riega nada: {why}. Corregilos en Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic) y recargá la integración. Si los guardó una versión más nueva, volvé a instalar esa versión."
+      "description": "Hay ajustes guardados que no se pueden usar, así que no se riega nada: {why}. Abrí Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic): dice qué no puede usar y lo deja afuera. Poné ahí lo que haga falta y guardá. Si los guardó una versión más nueva, también podés volver a instalar esa versión."
     },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} está deshabilitada",
@@ -958,9 +991,13 @@
     },
     "extreme_suggest": {
       "title": "Sprink-O-Matic: una sequía larga en {zone}",
-      "description": "{zone} está en la marca extrema ({mm} mm) o más desde el {since}. Si el presupuesto frena su riego, considerá Forzar completo en el panel de Sprink-O-Matic, o un peso mayor para {zone} en Configurar. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+      "description": "{zone} está en el déficit extremo ({mm} mm) o más desde el {since}. Si el presupuesto frena su riego, considerá Forzar completo en el panel de Sprink-O-Matic, o más importancia para {zone} en Configurar. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "budget_gone": {
+      "title": "Sprink-O-Matic: se acabó el dinero de este mes",
+      "description": "Este mes de facturación gastó unos {spent} de {cap}: lo que queda no paga un riego como corresponde de ninguna zona. El presupuesto frena el riego hasta el próximo mes de facturación; Forzar completo en el panel puede regar igual. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+    },
+    "budget_gone_measured": {
       "title": "Sprink-O-Matic: se acabó el dinero de este mes",
       "description": "Este mes de facturación gastó {spent} de {cap}: lo que queda no paga un riego como corresponde de ninguna zona. El presupuesto frena el riego hasta el próximo mes de facturación; Forzar completo en el panel puede regar igual. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
@@ -970,11 +1007,11 @@
     },
     "coverage_short": {
       "title": "Sprink-O-Matic: los ajustes no alcanzan para regar del todo un día de calor",
-      "description": "En un día promedio del mes más caluroso las zonas necesitan {need_l} L. La ventana horaria es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alargá la ventana horaria en Configurar → Ventana horaria, o revisá el llenado del tanque en Configurar → Tanque y medidores. Ignorá este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si la cobertura baja 10 puntos o más respecto de la que había al descartarlo, o si llega al 100% y vuelve a quedar corta."
+      "description": "En un día promedio del mes más caluroso las zonas necesitan unos {need_l} L. La ventana horaria es el {window_pct} del tiempo que eso lleva; el tanque puede dar el {tank_pct} (— : no se revisó). Por debajo de 100% no alcanza: alargá la ventana horaria en Configurar → Ventana horaria, o revisá el llenado del tanque en Configurar → Tanque y medidores. Ignorá este aviso para descartarlo: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta. Vuelve a avisar si la cobertura baja 10 puntos o más respecto de la que había al descartarlo, o si llega al 100% y vuelve a quedar corta."
     },
     "need_window": {
       "title": "Sprink-O-Matic: la ventana horaria es corta para lo que necesitan las zonas",
-      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, porque la ventana horaria se cerró antes (las pausas, y las esperas por lluvia, ocupan parte de ella). Así ningún presupuesto llega a la cobertura completa: alargá la ventana horaria en Configurar → Ventana horaria si la querés. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+      "description": "Aun sin límite de dinero, la mayoría de las últimas noches con riego pendiente habría quedado corta, porque la ventana horaria se cerró antes (los descansos entre pasadas, y las esperas por lluvia, ocupan parte de ella). Así ningún presupuesto llega a la cobertura completa: alargá la ventana horaria en Configurar → Ventana horaria si la querés. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "need_wind": {
       "title": "Sprink-O-Matic: los límites de viento dejan poca calma para lo que necesitan las zonas",
@@ -990,7 +1027,7 @@
     },
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} queda más seca en las noches cortas",
-      "description": "En {nights} de las últimas {of} noches cortas, {zone} quedó más de un 25% más seca, según su peso, que las otras zonas. Un peso de {suggested} (ahora {weight}) las habría igualado: cambialo en Configurar → Zonas si estás de acuerdo. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
+      "description": "En {nights} de las últimas {of} noches cortas, {zone} quedó más de un 25% más seca, contando su importancia, que las otras zonas. Una importancia de {suggested} (ahora {weight}) las habría igualado: cambiala en Configurar → Zonas si estás de acuerdo. Nada cambia solo. Ignorá este aviso para descartarlo para siempre: pasa a la lista de avisos descartados del panel, donde Restaurar lo trae de vuelta."
     },
     "flow_changed": {
       "title": "Sprink-O-Matic: cambió el caudal de {zone}",
@@ -1175,6 +1212,50 @@
         "month_end": "A fin de mes",
         "mid_and_month_end": "A mitad y a fin de mes"
       }
+    },
+    "home_card_1": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
+    },
+    "home_card_2": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
+    },
+    "home_card_3": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
+    },
+    "home_card_4": {
+      "options": {
+        "none": "Ninguna",
+        "limit": "Qué limita esta noche",
+        "water": "Agua para esta noche",
+        "zones": "Zonas que riegan esta noche",
+        "tank": "El nivel del tanque",
+        "month_cost": "El costo del mes",
+        "month_litres": "El agua del mes"
+      }
     }
   },
   "exceptions": {
@@ -1251,7 +1332,7 @@
         },
         "accounting": {
           "name": "Contar el agua",
-          "description": "Como si regara: el agua de cada noche baja la sequedad y cuesta dinero, como en Real (ninguna válvula se mueve). Simulación en seco: se cuenta como la simulación en seco de la integración."
+          "description": "Como si regara: el agua de cada noche baja el déficit y cuesta dinero, como en Real (ninguna válvula se mueve). Simulación en seco: se cuenta como la simulación en seco de la integración."
         },
         "forecast": {
           "name": "Pronóstico",

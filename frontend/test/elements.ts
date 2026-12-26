@@ -22,6 +22,7 @@ export const RELIED: Record<string, string[]> = {
   "ha-selector": ["hass", "label", "helper", "required", "disabled", "selector", "value"],
   "ha-adaptive-dialog": ["open", "headerTitle", "width"],
   "ha-dialog-footer": [],
+  "ha-chart-base": ["data", "options", "height"],
 };
 
 /** Runs in the page: defines the copies. */
@@ -68,6 +69,7 @@ export function define(relied: Record<string, string[]>): void {
   const $ = (root: ShadowRoot, q: string): any => root.querySelector(q);
 
   make("ha-card", (_, r) => { built(r, "<slot></slot>"); });
+  make("ha-chart-base", (_, r) => { built(r, "<canvas></canvas>"); });
   make("ha-spinner", (_, r) => { built(r, "<i></i>"); });
   make("ha-settings-row", (_, r) => { built(r, '<slot name="heading"></slot><slot name="description"></slot><slot></slot>'); });
   make("ha-list-base", (_, r) => { built(r, "<slot></slot>"); });

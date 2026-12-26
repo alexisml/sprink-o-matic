@@ -23,7 +23,7 @@ The reason is shown above the editor, in Home Assistant's language, after the pa
 
 ### It was set up, but fails to start
 
-Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know, or an empty value, can stop the integration from loading. A repair and the integration's own line in **Devices & services** name it. Configure still opens, except for a name this release doesn't know. In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
+Every value is checked when you save. Settings stored by another release, or put in from a backup, can still fail: a setting name this release doesn't know, an empty value or one out of its range stops the integration from loading (**not in 2026.12.6 yet**: until 2026.12.6 some of them load, and can stop a night). A repair and the integration's own line in **Devices & services** name every one. Configure opens, names what it can't use and lets you correct it (**not in 2026.12.6 yet**: until 2026.12.6 it doesn't open for a name this release doesn't know, nor for some wrong values; see [setup](setup.md)). In the YAML editor, write times in quotes (`"00:05"`): an unquoted time such as `21:30` can be read as a number.
 
 ## The balance
 
@@ -53,10 +53,10 @@ It clears by itself once 22 of the last 24 hours have a rain figure.
 
 The alert, a repair and the panel's main page say since which night, and why ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)):
 
-- **"stored settings can't be used (`budget.summer: required`)":** set the setting it names; the repair's link and the panel's button open its page. If a night is due, it starts within a minute of the save. The alert goes with that night's first step, so it can stay for some days if nothing is due.
+- **"stored settings can't be used (`budget.summer: required`)"** (until 2026.12.6; later releases say it when they load, [above](#it-was-set-up-but-fails-to-start)): set the setting it names. If a night is due, it starts within a minute of the save. The alert goes with that night's first step, so it can stay for some days if nothing is due.
 - **"the cause isn't known, Home Assistant's log has the error":** open the log, filtered on `sprink_o_matic`. Each error is there once, with its details, not at every try. Please report it.
 
-While its figures can't be worked out either, the panel's Home shows only the alert and the warnings, and Last night, Money and Tank aren't there. An administrator still has **Settings**, with the mode.
+While its figures can't be worked out either, the panel's Home shows only the alert and the warnings, and Last night, Costs (**not in 2026.12.6 yet**: Money) and Tank aren't there. An administrator still has **Settings**, with the mode.
 
 ### The plan shows watering, but no night ran
 
@@ -73,7 +73,7 @@ While its figures can't be worked out either, the panel's Home shows only the al
 
 ### Alert: "The controller stops a run after … min"
 
-Your controller's own run limit isn't at least a minute above the run maximum, `waits.block_max_min`, so the controller may close a valve before a pass ends. Raise the controller's limit, or lower `waits.block_max_min` in the settings. See [Your controller's limits](controller.md).
+Your controller's own run limit isn't at least a minute above the longest pass, `waits.block_max_min`, so the controller may close a valve before a pass ends. Raise the controller's limit, or lower `waits.block_max_min` in the settings. See [Your controller's limits](controller.md).
 
 A night kept from an earlier version may still show a wait "controller limit unknown"; that wait no longer exists.
 
@@ -112,9 +112,11 @@ Not even a minimum pass fit in what was left of the window, usually after long w
 
 Home Assistant limits a state to 255 characters. The whole plan is in the sensor's attributes; see [Dashboards](dashboards.md#tonight-and-last-night).
 
-### Everything says "(estimated)"
+<a id="everything-says-estimated"></a>
 
-Every flow is an estimate (`estimate_lpm`), so every litre, millimetre and cost derived from it is flagged. A [water meter](setup.md#water-meters) makes them measured. They stay flagged while the meter says less than the estimate allows.
+### Everything says "about"
+
+Every flow is an estimate (`estimate_lpm`), so every litre and cost derived from it says "about". A [water meter](setup.md#water-meters) makes them measured. They keep the mark while the meter says less than the estimate allows.
 
 ### The logbook is in Spanish and the log in English
 

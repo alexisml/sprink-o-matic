@@ -64,6 +64,7 @@ class Site:
     soil: str | None = None   # one of SOILS
 
 
+VOLUME_MAX = 1e9            # m³: more is no garden's, nor a month's of anything
 PRICE_MAX = 1e12            # any currency's; more is no price, and infinity can't be saved or added up
 
 
@@ -80,20 +81,17 @@ class Tariff:
             tariffs use). Below N it goes block by block.
     """
 
-    fixed: float | None                 # any price may be None: lost
+    # A price may be None: lost, and unknown, never a number standing in for it, which the bill's arithmetic would
+    # subtract. The form took infinite ones once, and the store wrote them as null.
+    fixed: float | None
     flat: tuple[tuple[float, float | None], ...]
     blocks: tuple[tuple[float, float | None], ...]
     whole_block_from: float | None = None
 
-    def __post_init__(self):
-        """A stored price that is no price is lost, and stays unknown (None): never a number standing in for it,
-        which the bill's arithmetic would subtract. The form took infinite ones; the store writes them as null."""
-        def price(v: float | None) -> float | None:
-            return v if v is not None and 0 <= v <= PRICE_MAX else None
-
-        object.__setattr__(self, "fixed", price(self.fixed))
-        for name in ("flat", "blocks"):
-            object.__setattr__(self, name, tuple((upper, price(v)) for upper, v in getattr(self, name)))
+    @property
+    def free(self) -> bool:
+        """Water costs nothing, however much: no step has a price. One that is lost isn't known to be free."""
+        return all(v == 0 for _, v in (*self.flat, *self.blocks))
 
     @property
     def lost(self) -> tuple[str, ...]:
@@ -187,11 +185,24 @@ class Notices:
     weekly_at: dt.time = dt.time(9, 0)
     summary: str = "month_end"      # when the summary of what happened goes (F-234): SUMMARIES
 
+
+CARDS = ("limit", "water", "zones", "tank", "month_cost", "month_litres")
+
+
+@dataclass(frozen=True)
+class Home:
+    """The figures at the top of the panel's Home, in order (D-73): what limits tonight and the water planned, and
+    up to two more."""
+
+    card_1: str = "limit"
+    card_2: str = "water"
+    card_3: str | None = None
+    card_4: str | None = None
+
     def __post_init__(self):
-        if self.weekly_day not in WEEKDAYS:
-            raise ValueError(f"notices.weekly_day: {self.weekly_day!r} is not one of {', '.join(WEEKDAYS)}")
-        if self.summary not in SUMMARIES:
-            raise ValueError(f"notices.summary: {self.summary!r} is not one of {', '.join(SUMMARIES)}")
+        for name in ("card_1", "card_2", "card_3", "card_4"):
+            if (card := getattr(self, name)) not in (*CARDS, *(() if name in ("card_1", "card_2") else (None,))):
+                raise ValueError(f"home.{name}: {card!r} is not one of {', '.join(CARDS)}")
 
 
 @dataclass(frozen=True)
@@ -293,16 +304,6 @@ class Waits:
     def __post_init__(self):
         if self.block_max_min is None:
             object.__setattr__(self, "block_max_min", block_max_default(self.run_min))
-        low, high = block_max_range(self.run_min)
-        if not low <= self.block_max_min <= high:
-            raise ValueError(f"waits.block_max_min: {self.block_max_min} is not between {low:g} (waits.run_min, "
-                             f"at least 1) and {high:g} minutes")
-        if not 0 <= self.zone_gap_s <= ZONE_GAP_MOST_S:
-            raise ValueError(f"waits.zone_gap_s: {self.zone_gap_s} is not between 0 and {ZONE_GAP_MOST_S:g} seconds")
-        if not 0 <= self.soak_min <= 120:
-            raise ValueError(f"waits.soak_min: {self.soak_min} is not between 0 and 120 minutes")
-        if not 0 <= self.soak_factor <= 10:
-            raise ValueError(f"waits.soak_factor: {self.soak_factor} is not between 0 and 10")
 
     def cut_short_by(self, controller_limit_min: float | None) -> bool:
         """The controller stops a run before one of our passes would end (a minute's margin)."""
@@ -312,7 +313,7 @@ class Waits:
         """The long wait after a block of `minutes` of watering (Q-60), and what set it."""
         prop = self.soak_factor * minutes
         if prop > self.soak_min:
-            return prop, f"{self.soak_factor:g} x the {minutes:g}-min block"
+            return prop, f"{self.soak_factor:g} x the {minutes:g}-min pass"
         return self.soak_min, f"the {self.soak_min:g}-min minimum"
 
 
@@ -423,20 +424,13 @@ class Settings:
     probes: Probes = field(default_factory=Probes)
     night: Night = field(default_factory=Night)
     notices: Notices = field(default_factory=Notices)
+    home: Home = field(default_factory=Home)
     # where the supply's meter (the inputs `supply_total`, `supply_flow`) stands with a tank, F-214:
     # "mains": before it, so it sees the refills; "pump": after its pump, so it sees each run
     supply_meter: str | None = None
     # how far a meter may be from a zone's estimate before it isn't believed (water.bounds), so also the most a
     # wrong meter can stretch a watering
     meter_factor: float = 1.5
-
-    def __post_init__(self):
-        if self.supply_meter not in (None, "mains", "pump"):
-            raise ValueError(f"supply_meter: {self.supply_meter!r} is not mains, pump or null")
-        if not 1.1 <= self.meter_factor <= 3:
-            raise ValueError(f"meter_factor: {self.meter_factor} is not between 1.1 and 3")
-        if self.has_tank and not (self.tank.capacity_l is not None and self.tank.capacity_l > 0):
-            raise ValueError("tank.capacity_l: a tank needs its size, above 0 L")
 
     @property
     def has_tank(self) -> bool:

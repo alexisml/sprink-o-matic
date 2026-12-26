@@ -53,7 +53,7 @@ def test_rain_unknown_then_station_gaps(quiet, settings):
                                                         (None, False, False), (0, True, False)])
 def test_the_controller_limit_alert_waits_for_the_update_step(quiet, settings, limit, pending, says):
     t = text(quiet, settings, controller_limit_min=limit, block_max_pending=pending)
-    assert (t is not None and "block_max_min" in t) is says
+    assert (t is not None and "the longest pass without a rest" in t) is says
 
 
 NAMES = {"solar": "Station solar", "temperature": "Station temperature", "rain": "Garden gauge",
@@ -104,7 +104,8 @@ def test_a_run_closed_early_shows_until_the_next_night_begins(quiet, settings):
     early = dataclasses.replace(quiet, mode=Mode.DRY_RUN, night=dataclasses.replace(
         quiet.night, ended_early=(("lawn", 5.0, 14), ("verge", 6.0, 9))))
     assert text(early, settings) == ("Verge's run closed before its end: open 6 of 9 min. If the controller has its "
-                                     "own run limit, raise it or lower the run maximum (waits.block_max_min).")
+                                     "own run limit, raise it, or lower the longest pass without a "
+                                     "rest (Configure → Waits).")
     gaps = dataclasses.replace(early, rain_gaps=tuple(NOW - i * HOUR for i in range(5)))
     assert text(gaps, settings).startswith("Verge's run closed")                  # before rain unknown
     assert text(stopped(gaps, "valve_stuck"), settings).startswith("Tonight's watering stopped: ")

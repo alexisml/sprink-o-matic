@@ -2,6 +2,18 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No se abre ninguna válvula.",
+   "Esta noche se regaría, desde las 00:05: Lawn, Verge."
+  ],
+  "title": "Simulacro",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": [],
  "entry_id": "entry",
  "force": {
@@ -12,6 +24,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -19,20 +32,22 @@
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -63,6 +78,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -70,20 +86,22 @@
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -119,6 +137,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -126,20 +145,22 @@
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -175,6 +196,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 150",
      "cost": "$ 150",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 5000,
@@ -182,20 +204,22 @@
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 3000,
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega 3000 L (10 mm) (estimado)"
+       "says": "riega unos 3000 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 2000,
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega 2000 L (10 mm) (estimado)"
+       "says": "riega unos 2000 L (10 mm)"
       }
      ]
     },
@@ -278,7 +302,7 @@
      "label": "Apagado",
      "refused": null
     },
-    "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
+    "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
     "value": "off"
    },
    {
@@ -441,12 +465,6 @@
   },
   "left": "$ 2 500",
   "limit": null,
-  "month": "enero",
-  "month_start": "2026-01-01",
-  "need": "Por decisión, el presupuesto de este mes cubre cerca del 70% de lo que necesitan las zonas. Cubrirlo todo costaría unos $ 3 668 por mes, y el 80%, unos $ 2 463.",
-  "need_hint": "Lo que más lo recorta es el presupuesto de este mes, $ 3 000: es un ajuste tuyo, en Configurar → Presupuesto. En menor medida: la ventana horaria.",
-  "need_limit": "budget",
-  "outside": null,
   "spent": "$ 50",
   "spent_12": "$ 50",
   "spread": {
@@ -459,6 +477,7 @@
  "tank": {
   "available_l": 468,
   "capacity_l": 2000,
+  "estimated": true,
   "filling": false,
   "fraction": 0.73,
   "full": {
@@ -485,6 +504,7 @@
   "cut": null,
   "doing": "Simulacro: no se abre ninguna válvula. Así sería la noche de hoy.",
   "dry_run": true,
+  "estimated": true,
   "forced": false,
   "limit": {
    "by": "el límite de esta noche",
@@ -496,7 +516,101 @@
    "room_l": 4964,
    "room_min": 199
   },
+  "litres": 4900,
+  "minutes": 196,
   "night": "2026-01-13",
+  "passes": [
+   {
+    "end": "2026-01-13T00:19-03:00",
+    "now": false,
+    "start": "2026-01-13T00:05-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:33-03:00",
+    "now": false,
+    "start": "2026-01-13T00:19-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:47-03:00",
+    "now": false,
+    "start": "2026-01-13T00:33-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:01-03:00",
+    "now": false,
+    "start": "2026-01-13T00:47-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:15-03:00",
+    "now": false,
+    "start": "2026-01-13T01:01-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:29-03:00",
+    "now": false,
+    "start": "2026-01-13T01:15-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:43-03:00",
+    "now": false,
+    "start": "2026-01-13T01:29-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:57-03:00",
+    "now": false,
+    "start": "2026-01-13T01:43-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:04-03:00",
+    "now": false,
+    "start": "2026-01-13T01:57-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:11-03:00",
+    "now": false,
+    "start": "2026-01-13T02:04-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:26-03:00",
+    "now": false,
+    "start": "2026-01-13T02:12-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:40-03:00",
+    "now": false,
+    "start": "2026-01-13T02:26-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:54-03:00",
+    "now": false,
+    "start": "2026-01-13T02:40-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:08-03:00",
+    "now": false,
+    "start": "2026-01-13T02:54-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:22-03:00",
+    "now": false,
+    "start": "2026-01-13T03:08-03:00",
+    "zone": "verge"
+   }
+  ],
   "phase": "Terminado",
   "plan": true,
   "under_way": false,
@@ -507,16 +621,100 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 11,
+ "version": 13,
  "warnings": [],
+ "water": {
+  "estimated": true,
+  "last_night": {
+   "dry_run": true,
+   "estimated": false,
+   "litres": 0,
+   "night": "2026-01-11"
+  },
+  "litres": 5000,
+  "month": "enero",
+  "month_start": "2026-01-01",
+  "need": "Por decisión, el presupuesto de este mes cubre cerca del 70% de lo que necesitan las zonas. Cubrirlo todo costaría unos $ 3 668 por mes, y el 80%, unos $ 2 463.",
+  "need_hint": "Lo que más lo recorta es el presupuesto de este mes, $ 3 000: es un ajuste tuyo, en Configurar → Presupuesto. En menor medida: la ventana horaria.",
+  "need_limit": "budget",
+  "on_paper": false,
+  "outside_estimated": false,
+  "outside_l": 0,
+  "zones": [
+   {
+    "estimated": true,
+    "key": "lawn",
+    "litres": 3000,
+    "name": "Lawn"
+   },
+   {
+    "estimated": true,
+    "key": "verge",
+    "litres": 2000,
+    "name": "Verge"
+   }
+  ]
+ },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T00:05:30-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, unos 3000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: regó anoche",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "lawn",
@@ -558,29 +756,84 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Riega esta noche (simulacro)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T02:04-03:00",
+    "estimated": true,
     "litres": 2975,
     "minutes": 119,
     "outside": null,
     "owed_l": null,
-    "says": "riega 2975 L (10 mm) (estimado)",
+    "says": "riega unos 2975 L (10 mm)",
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 3000,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T02:06:00-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, unos 2000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: regó anoche",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 25.0,
    "due_mm": 7.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "verge",
@@ -622,20 +875,23 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Riega esta noche (simulacro)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T03:22-03:00",
+    "estimated": true,
     "litres": 1925,
     "minutes": 77,
     "outside": null,
     "owed_l": null,
-    "says": "riega 1975 L (10 mm) (estimado)",
+    "says": "riega unos 1975 L (10 mm)",
     "start": "2026-01-13T02:04-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 2000,
-   "watering": null,
    "weight": 1.0
   }
  ]

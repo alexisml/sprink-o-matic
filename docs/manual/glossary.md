@@ -6,11 +6,11 @@
 
 **Budget care.** How careful the estimate of the month's needs is, and so how early money holds watering back: Strict, Normal, Relaxed, No brakes or YOLO. See [Modes](modes.md#budget-care).
 
-**Cap (money).** What irrigation may cost in all this month: the month's ceiling less the margin, or less if the 12-month limit is closer.
+**Cap (money).** What irrigation may cost in all this month: the month's limit less the margin, or less if the 12-month limit is closer.
 
 **Cap (`cap_mm`).** The driest a zone's deficit can count.
 
-**Ceiling.** The most irrigation may add to one month's bill: `budget.summer` or `budget.winter`.
+**Limit of the month.** The most irrigation may add to one month's bill: `budget.summer` or `budget.winter`.
 
 **Controller.** Your irrigation controller: the device that opens the valves.
 
@@ -28,27 +28,25 @@
 
 **ET0.** Reference evapotranspiration: the water a reference grass would lose to sun, wind, warmth and dry air, in mm. Computed every hour from your station.
 
-**Estimated.** A figure based on a flow you estimated (`estimate_lpm`) rather than measured.
+**Estimated.** A figure worked out from a flow you estimated (`estimate_lpm`) rather than measured. It has "about" before it.
 
 **Extreme.** A long dry spell: the watched zone's deficit at or over `extreme.mm` for `extreme.days_in` days.
-
-**Float band.** How far the tank's level drops before its float valve opens and refilling starts (`tank.float_band_l`). Empty: the tank refills as soon as water is drawn.
 
 **Kc.** The crop coefficient: how thirsty a planting is compared with the reference grass.
 
 **Ledger.** Every valve run, kept for about 13 months, with its zone, minutes, litres and who started it.
 
+**Litres used before the float opens.** How far the tank's level drops before its float valve opens and refilling starts (`tank.float_band_l`). Empty: the tank refills as soon as water is drawn.
+
 **Live.** The mode that opens valves. Only an administrator selects it ([In Live](controller.md#in-live)).
 
-**Margin.** How far under every ceiling the planning stays (`budget.margin`).
+**Margin.** How far under every limit the planning stays (`budget.margin`).
 
 **Night.** One run of the watering window. A night is named by the date its window starts.
 
 **Off.** The mode that keeps the books and shows verdicts, but never runs a night.
 
-**Block.** Watering by one zone or several, one after another with a short gap (`waits.zone_gap_s`) between them, up to the block maximum (`waits.block_max_min`) in watering minutes; the soak pause comes after it ([Blocks of watering](blocks.md)).
-
-**Pass.** One run of one zone, at most the run maximum (`waits.block_max_min`).
+**Pass.** The watering between two rests, by one zone or several one after another with a short gap (`waits.zone_gap_s`) between them, up to the longest pass (`waits.block_max_min`) in watering minutes. Each zone waters once in a pass ([Passes and rests](blocks.md)).
 
 **Phase.** What the night is doing now: idle, waiting, watering, refilling or done.
 
@@ -58,17 +56,17 @@
 
 **Reserve.** Water in the tank kept for the house (`tank.reserve_l`).
 
-**Run limit.** The longest single run your controller allows, in minutes.
+**Rest.** The wait after every pass, so the water soaks in (`waits.soak_min`, `waits.soak_factor`). Not a *rest night*, when a zone doesn't water after a watering.
 
-**Soak.** The pause after every block, so the water soaks in.
+**Run limit.** The longest single run your controller allows, in minutes.
 
 **Trace.** The list of checks behind a decision, with what each looked at and found.
 
 **Verdict.** A zone's decision for the night: water, or the reason not to.
 
-**Wait.** A reason the night holds off for now: soak, busy, pause, hold, rain, wind, tank, or the controller unreachable.
+**Wait.** A reason the night holds off for now: the rest after a pass, busy, pause, hold, rain, wind, tank, or the controller unreachable.
 
-**Weight.** How much a zone counts when a night is too short for every zone (`weight`, 1 by default). See [How a short night is split](short-nights.md).
+**Zone importance.** How much a zone counts when a night is too short for every zone (`weight`, 1 by default). See [How a short night is split](short-nights.md).
 
 **Window.** The hours the night may water: from `window.start` to `window.end`, each a clock time or a sunrise or sunset with an offset and a clock limit. The night is named by its start's date.
 

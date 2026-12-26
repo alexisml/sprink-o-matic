@@ -14,8 +14,8 @@ for (const lang of LANGUAGES) {
         const {errors} = await open(page, lang, view, {narrow: width === "phone"});
         const said = await text(page);
         for (const z of view.zones) await expect(page.locator(".zone b", {hasText: z.name}).first()).toBeVisible();
-        if (view.alert) expect(said).toContain(view.alert.text);
-        if (view.tonight.doing) expect(said).toContain(view.tonight.doing);
+        for (const s of [view.banner.title, ...view.banner.says]) expect(said).toContain(s);
+        if (view.alert) expect(view.banner.says).toContain(view.alert.text);
         expect(said).toContain(words(lang)["page.tonight"]);
         expect(said).not.toMatch(/page\.[a-z_]+|\{[a-z_]+\}|undefined|\bnull\b|NaN|\[object/);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -74,13 +74,12 @@ test("a read-only user sees every press refused, with why, and nothing is called
   expect(await calls()).toEqual([]);
 });
 
-test("the mode is in the settings alone; the first page's sentence says what tonight is (D-71)", async ({page}) => {
+test("the mode is in the settings alone; Off and Dry run are the banner's (D-71, D-73)", async ({page}) => {
   for (const [lang, name] of [["en", "user"], ["en", "read_only"], ["en", "off"], ["en", "dry_run"], ["es", "planned"]] as const) {
     const view = scene(lang, name);
     await open(page, lang, view);
-    await expect(page.locator(".now")).toContainText(view.tonight.doing);
-    await expect(page.locator(".now .tank")).toBeVisible();
-    for (const at of ["home", "last_night", "money", "tank"]) {
+    await expect(page.locator(".banner.off")).toContainText(view.banner.title);
+    for (const at of ["home", "last_night", "costs", "tank"]) {
       if (at !== "home") await tab(page, at, lang).click();
       await expect(page.locator(".choice.mode")).toHaveCount(0);
       expect(await text(page)).not.toContain(view.mode.says);
@@ -120,7 +119,7 @@ for (const lang of LANGUAGES) {
   test(`budget care says what each does, beside tonight's limit, and changes only on Save, in ${lang}`, async ({page}) => {
     const view = scene(lang, "short_night"), w = words(lang), {care} = view.money;
     const other = care.choices.find((c: any) => c.value === "strict");
-    const {calls} = await open(page, lang, view, {path: "/money"});
+    const {calls} = await open(page, lang, view, {path: "/costs"});
     const card = page.locator(".choice.care");
     await expect(card).toContainText(care.label);
     await expect(card).toContainText(care.says);
@@ -149,7 +148,7 @@ for (const lang of LANGUAGES) {
 
 test("a user who may not change the budget care reads it, with why", async ({page}) => {
   const view = scene("en", "read_only");
-  await open(page, "en", view, {path: "/money"});
+  await open(page, "en", view, {path: "/costs"});
   await expect(page.locator(".choice.care .refused")).toHaveText(view.money.care.choices[0].action.refused);
   await expect(opener(page, "care")).toHaveCount(0);
 });
@@ -171,7 +170,8 @@ test("the force pages keep in view what the choice depends on", async ({page}) =
     await open(page, "en", view, {path});
     await expect(page.locator(".in-mode")).toContainText(view.force.mode);
     const now = page.locator(".now");
-    for (const z of view.zones) await expect(now.locator("li", {hasText: z.name})).toContainText(z.tonight?.says ?? "dryness");
+    for (const z of view.zones) await expect(now.locator("li", {hasText: z.name})).toContainText(z.tonight?.says ?? "Deficit");
+    await expect(now).toContainText("Deficit ");
     await expect(now.locator(".limit li")).not.toHaveCount(0);
     await expect(now.locator(".tank")).toBeVisible();
   }
@@ -221,17 +221,17 @@ test("the mode can be changed while the settings can't be read", async ({page}) 
   await expect(page.locator(".choice.mode").getByRole("radio").first()).toBeEnabled();
 });
 
-test("last night, the money and the tank are a tab each", async ({page}) => {
+test("last night, the costs and the tank are a tab each", async ({page}) => {
   const view = scene("es", "planned");
   const w = words("es");
   expect(view.last_night).not.toBeNull();
   const {calls} = await open(page, "es", view);
   await tab(page, "last_night", "es").click();
   expect(await text(page)).toContain(view.last_night.zones[0].says);
-  await tab(page, "money", "es").click();
-  expect(await text(page)).toContain(view.money.month);
-  await expect(page.locator(".need")).toHaveText(view.money.need!);        // what the budget covers, by design
-  await expect(page.locator(".need-hint")).toHaveText(view.money.need_hint!);        // and what cuts it (D-64)
+  await tab(page, "costs", "es").click();
+  expect(await text(page)).toContain(view.water.month);
+  await expect(page.locator(".need")).toHaveText(view.water.need!);        // what the budget covers, by design
+  await expect(page.locator(".need-hint")).toHaveText(view.water.need_hint!);        // and what cuts it (D-64)
   await tab(page, "tank", "es").click();
   await page.getByRole("button", {name: view.tank.full.label}).click();
   await expect(asks(page)).toContainText(view.tank.full.confirm);
@@ -243,7 +243,7 @@ test("the view pushed later is drawn at once", async ({page}) => {
   const view = scene("en", "planned");
   await open(page, "en", view);
   await page.evaluate((v) => (window as any).push(v), scene("en", "alert"));
-  await expect(page.locator(".fault")).toContainText(scene("en", "alert").alert.text);
+  await expect(page.locator(".banner.bad")).toContainText(scene("en", "alert").alert.text);
 });
 
 test("while the integration is away the page says so, and a newer integration asks for a reload",
@@ -310,11 +310,87 @@ test("figures that come back after leaving the page are dropped", async ({page})
   expect(await calls()).toEqual([other.press.call]);
 });
 
+for (const lang of LANGUAGES) {
+  test(`the costs say the water beside the money: the month's, each zone's and last night's, in ${lang}`, async ({page}) => {
+    const view = scene(lang, "outside"), w = words(lang), {water} = view, n = (x: number) => new Intl.NumberFormat(lang).format(x);
+    const about = (x: number) => w["page.about"].replace("{figure}", n(x));
+    water.outside_estimated = true;
+    water.outside_l = 1234;                                                  // one number format on the card
+    Object.assign(water.last_night, {litres: 2345, dry_run: false, estimated: true});
+    water.zones[0].estimated = false;                                        // one by the meter, one by its flow
+    water.zones[1].estimated = water.estimated = true;                       // so the total is one in part
+    await open(page, lang, view, {path: "/costs"});
+    await expect(page.locator("h2.page")).toHaveText(`${w["page.costs"]} · ${water.month}`);
+    await expect(page.locator(".money")).toContainText(view.money.spent);
+    const card = page.locator(".water");
+    await expect(card.locator(".lead")).toHaveText(w["page.water_month"].replace("{litres}", about(water.litres)));
+    await expect(card.locator("li")).toHaveText(water.zones.map((z: any) =>
+      `${z.name}: ${z.estimated && z.litres ? about(z.litres) : n(z.litres)} L`));
+    await expect(card.locator(".last")).toContainText(`${about(water.last_night.litres)} L`);
+    await expect(card.locator(".outside")).toHaveText(w["page.water_outside"].replace("{litres}", about(1234)));
+    await expect(card).toContainText(w["page.water_from"]);
+  });
+
+  test(`free water: its litres, why there is no cost, and no money on the page, in ${lang}`, async ({page}) => {
+    const view = scene(lang, "free"), w = words(lang);
+    expect(view.money).toBeNull();
+    await open(page, lang, view);
+    await tab(page, "costs", lang).click();
+    await expect(page.locator(".water .lead")).not.toHaveText(/^0 /);
+    await expect(page.locator(".water")).toContainText(w["page.water_free"]);
+    await expect(page.locator(".money, .choice.care, .spread")).toHaveCount(0);
+    expect(await text(page)).not.toContain("$");
+  });
+}
+
+test("a dry run's litres are never taken for the month's", async ({page}) => {
+  const view = scene("en", "planned"), w = words("en");
+  view.water = {...view.water, litres: 0, estimated: false, on_paper: true, outside_l: 0,
+                zones: view.water.zones.map((z: any) => ({...z, litres: 0, estimated: false})),
+                last_night: {night: "2026-01-11", litres: 1234, dry_run: true, estimated: false}};
+  await open(page, "en", view, {path: "/costs"});
+  const card = page.locator(".water");
+  await expect(card.locator(".lead")).toHaveText(w["page.water_none"]);
+  await expect(card.locator("li")).toHaveCount(0);
+  await expect(card.locator(".last")).toHaveText(/^Last night \(.+\), a dry run: 1,234 L on paper$/);
+  await expect(card).toContainText(w["page.water_paper"]);
+  await expect(card).not.toContainText(w["page.water_from"]);                 // nothing on it is estimated
+});
+
+test("before the first night the costs have a sentence, not an empty space", async ({page}) => {
+  await open(page, "en", scene("en", "fresh"), {path: "/costs"});
+  await expect(page.locator(".water .lead")).toHaveText(words("en")["page.water_none"]);
+  await expect(page.locator(".water .last")).toHaveCount(0);
+});
+
+for (const lang of LANGUAGES) {
+  test(`each zone's litres have their own mark, on Home and on a Force page, in ${lang}`, async ({page}) => {
+    const view = scene(lang, "planned"), w = words(lang), n = (x: number) => new Intl.NumberFormat(lang).format(x);
+    const about = (x: number) => w["page.about"].replace("{figure}", n(x));
+    const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
+    view.zones.forEach((z: any, i: number) => {
+      Object.assign(z.flow, {estimated: i === 0});                           // the flow's own mark is not the litres'
+      Object.assign(z.tonight, {why: "water", minutes: 60, litres: 1500 + i, estimated: i === 1});
+    });
+    full.figures.zones.forEach((z: any, i: number) => Object.assign(z, {litres: 1700 + i, estimated: i === 1}));
+    Object.assign(full.figures, {litres: 3401, estimated: true});
+    await open(page, lang, view, {figures: full});
+    const rows = page.locator(".tonight .row", {hasText: / min · /});
+    await expect(rows).toContainText([`${n(1500)} L`, `${about(1501)} L`]);
+    await expect(rows.first()).not.toContainText(about(1500));
+    await page.getByRole("button", {name: w["page.force_open"]}).click();
+    await link(page, full.label).click();
+    await expect(page.locator(".figure")).toContainText([`${n(1700)} L`, `${about(1701)} L`]);
+    await expect(page.locator(".figure").first()).not.toContainText(about(1700));
+    await expect(page.locator(".lead", {hasText: / min/})).toContainText(about(3401));
+  });
+}
+
 test("with no money cap (budget care yolo) the money says what was spent, and no cap", async ({page}) => {
   const view = scene("en", "paused");
   expect(view.money.cap).toBeNull();
   await open(page, "en", view);
-  await tab(page, "money").click();
+  await tab(page, "costs").click();
   const said = await text(page);
   expect(said).toContain(view.money.spent);
   expect(said).not.toMatch(/\bnull\b|undefined/);
@@ -340,7 +416,7 @@ test("a press that asks with no question of its own still asks", async ({page}) 
 test("a question takes the focus, Escape closes it, and the focus goes back", async ({page}) => {
   const view = scene("en", "watering");
   const {calls} = await open(page, "en", view);
-  const cut = page.locator(".now").getByRole("button", {name: view.tonight.cut.label});
+  const cut = page.locator(".tonight").getByRole("button", {name: view.tonight.cut.label});
   await cut.focus();
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeVisible();
@@ -385,7 +461,7 @@ test("while the connection is lost, nothing that Home Assistant must take can be
   await button(w["page.debug_refresh"]).click();
   await page.getByRole("tab", {name: w["page.debug_runs"], exact: true}).click();
   await only([button(w["page.debug_refresh"]), button(w["page.debug_more"])]);
-  await open(page, lang, view, {path: "/money"});
+  await open(page, lang, view, {path: "/costs"});
   await opener(page, "care").click();
   await page.locator(".choice.care").getByRole("radio", {name: /^Strict/}).click();
   await only([button(w["page.settings_save"])]);
@@ -404,7 +480,11 @@ for (const lang of LANGUAGES) {
     const view = scene(lang, "planned"), w = words(lang);
     Object.assign(view.tank, {level_l: null, available_l: 0, fraction: 0});
     const unknown = w["page.tank_unknown"].split("{")[0];
-    for (const path of ["", "/tank", "/force"]) {
+    view.cards = ["tank"];
+    await open(page, lang, view);
+    await expect(page.locator(".kpi.tank")).toContainText(w["page.figure_no_level"]);
+    await expect(page.locator(".kpi.tank .value")).toHaveText("—");
+    for (const path of ["/tank", "/force"]) {
       await open(page, lang, view, {path});
       await expect(page.locator("main")).toContainText(unknown);
       await expect(page.locator("main")).not.toContainText(/(^|[^\d.,])0 (of|de) [\d.,]+ L/);
@@ -416,10 +496,9 @@ for (const lang of LANGUAGES) {
 }
 
 test("a zone's own line says when its watering is a dry run", async ({page}) => {
-  for (const [name, says] of [["dry_run", "would water until"], ["watering", "watering until"]]) {
+  for (const [name, says] of [["dry_run", "Watering until 00:24 (dry run)"], ["watering", "Watering until 00:24"]]) {
     await open(page, "en", scene("en", name));
-    await expect(page.locator(".zone").first()).toContainText(says);
-    await expect(page.locator(".zone", {hasText: "dry run"})).toHaveCount(name === "dry_run" ? 1 : 0);
+    await expect(page.locator(".zone").first().locator(".state")).toHaveText(says);
   }
 });
 
@@ -483,6 +562,7 @@ for (const lang of LANGUAGES) {
     const view = scene(lang, "short_night");
     await open(page, lang, view);
     for (const z of view.zones) {
+      await page.locator(".zone", {hasText: z.name}).locator(".zone-more").locator("summary, [role=button]").first().click();
       await expect(page.locator(".zone", {hasText: z.name}).locator(".weight"))
         .toHaveText(await filled(page, lang, "page.weight", {}, {weight: [z.weight, -2]}));
     }
@@ -509,6 +589,8 @@ for (const lang of LANGUAGES) {
     const view = scene(lang, "short_night");
     const l = view.tonight.limit;
     await open(page, lang, view);
+    await expect(page.locator(".tonight .reached")).toContainText(l.reached);          // the error, on Home too
+    await open(page, lang, view, {path: "/force"});
     const lines = page.locator(".limit li");
     await expect(lines).toHaveText([
       await filled(page, lang, "page.night_limit_min", {minutes: l.minutes}, {litres: [l.litres]}),
@@ -524,7 +606,7 @@ test("tonight without a nightly limit says why, and nothing about the maximum un
   const l = view.tonight.limit;
   expect(l.litres).toBeNull();
   expect(l.reached).toBeNull();
-  await open(page, "en", view);
+  await open(page, "en", view, {path: "/force"});
   await expect(page.locator(".limit li")).toHaveText([
     await filled(page, "en", "page.night_no_limit", {why: l.off}),
     await filled(page, "en", "page.night_room_min", {minutes: l.room_min, by: l.by}, {litres: [l.room_l]}),
@@ -536,15 +618,15 @@ test("tonight without a nightly limit says why, and nothing about the maximum un
 test("a page without a plan or a night under way shows no limit", async ({page}) => {
   const view = scene("en", "fresh");
   expect(view.tonight.limit).toBeNull();
-  await open(page, "en", view);
+  await open(page, "en", view, {path: "/force"});
   await expect(page.locator(".limit")).toHaveCount(0);
 });
 
 for (const [name, sent] of [["short_night", 1], ["ended_early", 2], ["planned", 0]] as const) {
-  test(`the money page shows the spread in use and the money-gone notice sent ${sent} times`, async ({page}) => {
+  test(`the costs page shows the spread in use and the money-gone notice sent ${sent} times`, async ({page}) => {
     const view = scene("es", name);
     await open(page, "es", view);
-    await tab(page, "money", "es").click();
+    await tab(page, "costs", "es").click();
     await expect(page.locator(".spread")).toHaveText(`${view.money.spread.label}. ${view.money.spread.says}`);
     expect(view.money.gone.sent).toBe(sent);
     const said = await filled(page, "es", "page.gone", {says: view.money.gone.says});
@@ -559,12 +641,11 @@ for (const [name, sent] of [["short_night", 1], ["ended_early", 2], ["planned", 
   });
 }
 
-test("a run closed early is the alert, beside the others (Q-96)", async ({page}) => {
+test("a run closed early is what the banner says, in red (Q-96)", async ({page}) => {
   const view = scene("es", "ended_early");
   expect(view.alert.kind).toBe("run_ended_early");
   await open(page, "es", view);
-  await expect(page.locator(".fault")).toContainText(view.alert.text);
-  await expect(page.locator(".fault")).toHaveAttribute("data-level", "error");
+  await expect(page.locator(".banner.bad").getByRole("alert")).toContainText(view.alert.text);
 });
 
 test("the warnings not dismissed are on the main page, with Dismiss for an administrator (D-62)", async ({page}) => {
@@ -589,9 +670,10 @@ test("a view with no figures shows what stops the nights, and the way to the set
   const w = words("en"), {version, loaded, at, entry_id, admin, dismissed, mode} = scene("en", "short_night");
   const says = "Watering has not run since the night of 2027-01-21: stored settings can't be used.";
   const view = {version, loaded, at, entry_id, admin, dismissed, mode, alert: {kind: "night_failed", text: says},
+                banner: {tone: "bad", title: "There is a problem", says: [says]},
                 warnings: [{key: "night_failed", says, error: true, stays: true, settings: "budget?show=budget_margin"}]};
   const {errors} = await open(page, "en", view);
-  await expect(page.locator(".fault")).toContainText(says);
+  await expect(page.locator(".banner.bad")).toContainText(says);
   await expect(page.getByRole("heading", {name: w["page.zones"], exact: true})).toHaveCount(0);
   await expect(tabs(page)).toHaveText([w["page.home"], w["page.settings"]]);
   await page.getByRole("button", {name: w["page.budget_settings"], exact: true}).click();
@@ -676,6 +758,6 @@ test("what someone else watered shows beside the zone, tonight and last night (F
   await expect(page.locator("li", {hasText: "200 L by someone else"})).toHaveCount(1);
   await expect(page.locator(".outside")).toHaveText(view.last_night.outside);
   expect(view.last_night.outside).toMatch(/^In all \d+ L: \d+ L ours and 200 L by someone else, which doesn't count/);
-  await tab(page, "money").click();
-  await expect(page.locator(".outside")).toHaveText("500 L watered by someone else this month: not in these figures");
+  await tab(page, "costs").click();
+  await expect(page.locator(".outside")).toHaveText("500 L watered by someone else this month: not in these litres, nor in the cost");
 });

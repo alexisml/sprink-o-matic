@@ -2,7 +2,7 @@
  "ask": {
   "asks": [
    "Force full, 4 mm is set for the night of 2026-12-17. Saving cancels it.",
-   "On an average day of the hottest month the zones need 1575 L.",
+   "On an average day of the hottest month the zones need about 1575 L.",
    "The tank fills too slowly: it can give 44% of it."
   ],
   "changed": true,
@@ -23,10 +23,10 @@
      "choices": null,
      "default": null,
      "help": "The most a summer month may cost, in the bill's currency.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_summer",
      "kind": "number",
-     "label": "Summer month",
+     "label": "Most for a summer month",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -40,10 +40,10 @@
      "choices": null,
      "default": null,
      "help": "The most a winter month may cost.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_winter",
      "kind": "number",
-     "label": "Winter month",
+     "label": "Most for a winter month",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -57,10 +57,10 @@
      "choices": null,
      "default": null,
      "help": "The most 12 months may cost.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_year",
      "kind": "number",
-     "label": "Year",
+     "label": "Most for 12 months",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -120,11 +120,11 @@
      "changed": false,
      "choices": null,
      "default": 0.15,
-     "help": "Each ceiling is planned to (1 − margin) of its value.",
+     "help": "The limits for a month and for 12 months are planned to this much less.",
      "high": 0.9,
      "key": "budget_margin",
      "kind": "number",
-     "label": "Margin",
+     "label": "Part of the budget kept unspent",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -143,7 +143,7 @@
       11,
       12
      ],
-     "help": "The months that use the summer ceiling.",
+     "help": "The months that use the limit for a summer month.",
      "high": null,
      "key": "budget_summer_months",
      "kind": "months",
@@ -170,7 +170,7 @@
      "high": 28,
      "key": "budget_reading_day",
      "kind": "integer",
-     "label": "Reading day",
+     "label": "Day the meter is read",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -183,11 +183,11 @@
      "changed": false,
      "choices": null,
      "default": 18.0,
-     "help": "Backing off for money never leaves a zone drier than this.",
+     "help": "Holding back for money never leaves a zone with a larger deficit than this.",
      "high": 300,
      "key": "budget_floor_mm",
      "kind": "number",
-     "label": "Floor",
+     "label": "Largest deficit to save money",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -204,7 +204,7 @@
      "high": 1000,
      "key": "budget_expected_house_m3",
      "kind": "number",
-     "label": "House's month",
+     "label": "What the house uses in a month",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -276,7 +276,7 @@
      "high": 100,
      "key": "budget_good_pct",
      "kind": "number",
-     "label": "The good budget, % of the need",
+     "label": "Part of the need a good budget covers",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -419,11 +419,11 @@
      "changed": false,
      "choices": null,
      "default": 1.2,
-     "help": "A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
+     "help": "Its share: the money or the water left, in equal nights. It may pass it by at most this many times it, and at most by the minutes below, whichever is smaller.",
      "high": 3,
      "key": "night_catch_up_factor",
      "kind": "number",
-     "label": "Catch-up factor",
+     "label": "How far a night may pass its share",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -436,11 +436,11 @@
      "changed": false,
      "choices": null,
      "default": 20.0,
-     "help": "The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
+     "help": "In minutes at the zones' mean flow, where a more important zone counts more.",
      "high": 600,
      "key": "night_catch_up_max_min",
      "kind": "number",
-     "label": "Catch-up minutes",
+     "label": "Most minutes past its share",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -453,11 +453,11 @@
      "changed": false,
      "choices": null,
      "default": 80.0,
-     "help": "A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
+     "help": "As a % of the deficit at which the zone is watered: from there it joins a night another zone opened. 100 turns joining off.",
      "high": 100,
      "key": "night_join_pct",
      "kind": "number",
-     "label": "Join from",
+     "label": "Deficit to join a night",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -470,11 +470,11 @@
      "changed": false,
      "choices": null,
      "default": 15.0,
-     "help": "Dryness at which it is extreme.",
+     "help": "The water deficit from which it is extreme.",
      "high": 300,
      "key": "extreme_mm",
      "kind": "number",
-     "label": "Extreme at",
+     "label": "Extreme deficit",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -487,11 +487,11 @@
      "changed": false,
      "choices": null,
      "default": 5,
-     "help": "Days at or past it before it is extreme.",
+     "help": "Days in a row with that deficit or a larger one.",
      "high": 60,
      "key": "extreme_days_in",
      "kind": "integer",
-     "label": "Days to begin",
+     "label": "Days before it counts as extreme",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -504,11 +504,11 @@
      "changed": false,
      "choices": null,
      "default": 3,
-     "help": "Days under it before it no longer is.",
+     "help": "Days in a row under it.",
      "high": 60,
      "key": "extreme_days_out",
      "kind": "integer",
-     "label": "Days to end",
+     "label": "Days before it no longer does",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -532,7 +532,7 @@
    ],
    "more": {
     "manual": "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/setup.md#budget-the-money-and-the-climate",
-    "says": "Two limits work together: the month's ceiling, summer or winter, and the 12 months' one. The first one reached holds the watering. How strictly the money is held back is chosen under Money, in Budget care."
+    "says": "Two limits work together: the month's, summer or winter, and the 12 months' one. The first one reached holds the watering. How strictly the money is held back is chosen in Costs, under Budget care."
    },
    "page": "budget",
    "says": [],
@@ -567,7 +567,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -577,9 +577,301 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
+   },
+   {
+    "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
+    "page": "inputs",
+    "title": "Weather and controller"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "home": {
+  "page": {
+   "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "limit",
+     "help": "The figure on the left.",
+     "high": null,
+     "key": "home_card_1",
+     "kind": "choice",
+     "label": "First figure",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "limit"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "water",
+     "help": "The one beside it.",
+     "high": null,
+     "key": "home_card_2",
+     "kind": "choice",
+     "label": "Second figure",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "water"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "One more, under them. Empty: none.",
+     "high": null,
+     "key": "home_card_3",
+     "kind": "choice",
+     "label": "Third figure",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "None",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "What limits tonight",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Water planned for tonight",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zones that water tonight",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "The tank's level",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "The month's cost",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "The month's water",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "The last one. Empty: none.",
+     "high": null,
+     "key": "home_card_4",
+     "kind": "choice",
+     "label": "Fourth figure",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    }
+   ],
+   "more": null,
+   "page": "home",
+   "says": [],
+   "seen": "a8cbaca908336014",
+   "title": "Home page",
+   "zone": null
+  },
+  "pages": [
+   {
+    "about": "Where the garden is: how much water it loses each day is worked out from this. Empty, it is Home Assistant's own location.",
+    "page": "site",
+    "title": "Site"
+   },
+   {
+    "about": "How your water bill is worked out, so that each watering has its price. Copy it from the bill.",
+    "page": "tariff",
+    "title": "Tariff"
+   },
+   {
+    "about": "The parts of the garden, each with its own valve: how big it is, when it is dry enough to water, and how much it gets.",
+    "page": "zones",
+    "title": "Zones"
+   },
+   {
+    "about": "The most to spend on watering in a month and in a year, and how that money is made to last.",
+    "page": "budget",
+    "title": "Budget"
+   },
+   {
+    "about": "Where the water comes from. If it is a tank: its size, how it fills, and what the house takes from it.",
+    "page": "tank",
+    "title": "Tank and meters"
+   },
+   {
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
+    "page": "waits",
+    "title": "Waits"
+   },
+   {
+    "about": "The hours when it may water, from a start to an end. Each is a clock time, or minutes before or after sunrise or sunset.",
+    "page": "window",
+    "title": "Watering window"
+   },
+   {
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
+    "page": "probes",
+    "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -792,7 +1084,7 @@
      "domains": [
       "number"
      ],
-     "help": "The controller's own limit for one run. An alert warns you when it isn't at least 1 minute over the longest block in Waits.",
+     "help": "The controller's own limit for one run. An alert warns you when it isn't at least 1 minute over the longest pass in Waits.",
      "key": "entities.device_limit",
      "kind": "entity",
      "label": "Controller's run limit (minutes)",
@@ -858,7 +1150,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -868,9 +1160,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -918,7 +1215,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -928,9 +1225,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -969,6 +1271,7 @@
     "as_of": "2026-12-16T23:00-08:00",
     "budget_cost": "$ 49",
     "cost": "$ 49",
+    "estimated": true,
     "extra": false,
     "extra_cost": "$ 0",
     "litres": 4925,
@@ -977,20 +1280,22 @@
     "start": "2026-12-17T00:05-08:00",
     "zones": [
      {
+      "estimated": true,
       "key": "lawn",
       "litres": 2950,
       "minutes": 118,
       "mm": 9.8,
       "name": "Lawn",
-      "says": "water 3000 L (10 mm) (estimated)"
+      "says": "water about 3000 L (10 mm)"
      },
      {
+      "estimated": true,
       "key": "verge",
       "litres": 1975,
       "minutes": 79,
       "mm": 9.9,
       "name": "Verge",
-      "says": "water 2000 L (10 mm) (estimated)"
+      "says": "water about 2000 L (10 mm)"
      }
     ]
    },
@@ -998,6 +1303,7 @@
     "as_of": "2026-12-16T23:00-08:00",
     "budget_cost": "$ 49",
     "cost": "$ 49",
+    "estimated": true,
     "extra": false,
     "extra_cost": "$ 0",
     "litres": 4925,
@@ -1006,20 +1312,22 @@
     "start": "2026-12-17T00:05-08:00",
     "zones": [
      {
+      "estimated": true,
       "key": "lawn",
       "litres": 2975,
       "minutes": 119,
       "mm": 9.9,
       "name": "Lawn",
-      "says": "water 3000 L (10 mm) (estimated)"
+      "says": "water about 3000 L (10 mm)"
      },
      {
+      "estimated": true,
       "key": "verge",
       "litres": 1950,
       "minutes": 78,
       "mm": 9.8,
       "name": "Verge",
-      "says": "water 2000 L (10 mm) (estimated)"
+      "says": "water about 2000 L (10 mm)"
      }
     ]
    }
@@ -1030,7 +1338,7 @@
  },
  "probes": {
   "page": {
-   "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+   "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
    "fields": [
     {
      "above_low": false,
@@ -1038,7 +1346,7 @@
      "changed": false,
      "choices": null,
      "default": 80.0,
-     "help": "How much the soil probes count next to the integration's own dryness. 0: they are only shown; 100: they decide alone. A zone may set its own.",
+     "help": "How much the soil probes count next to the integration's own deficit. 0: they are only shown; 100: they decide alone. A zone may set its own.",
      "high": 100,
      "key": "probes_trust",
      "kind": "number",
@@ -1084,7 +1392,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -1094,9 +1402,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1131,7 +1444,7 @@
  },
  "remove": {
   "asks": [
-   "Remove Verge? Its settings and entities go, and what is known of its dryness. Its past runs stay in the books."
+   "Remove Verge? Its settings and entities go, and what is known of its deficit. Its past runs stay in the books."
   ],
   "changed": true,
   "confirm": "b9d9f25f985e8fcd",
@@ -1193,7 +1506,7 @@
      "nullable": true,
      "required": false,
      "unit": "m",
-     "value": 10
+     "value": 10.0
     },
     {
      "above_low": false,
@@ -1249,7 +1562,7 @@
    "says": [
     "In use: -30, -60, 10 m. What is left empty here is Home Assistant's own location, where sunrise always comes from."
    ],
-   "seen": "066ec4013ccaf31e",
+   "seen": "151bee98322f0eff",
    "title": "Site",
    "zone": null
   },
@@ -1280,7 +1593,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -1290,9 +1603,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1371,11 +1689,11 @@
      "changed": true,
      "choices": null,
      "default": 0.0,
-     "help": "Never used for watering.",
+     "help": "At this level the watering stops.",
      "high": 1000000,
      "key": "tank_reserve_l",
      "kind": "number",
-     "label": "Reserve",
+     "label": "Reserve, never used for watering",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1405,11 +1723,11 @@
      "changed": true,
      "choices": null,
      "default": 0.0,
-     "help": "The house's assumed unseen draw from the tank.",
+     "help": "From the tank, each hour; assumed, as nothing measures it.",
      "high": 1000,
      "key": "tank_house_lph",
      "kind": "number",
-     "label": "House draw",
+     "label": "What the house uses",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1443,7 +1761,7 @@
      "high": 120,
      "key": "tank_refill_min_minutes",
      "kind": "integer",
-     "label": "Refill lasts",
+     "label": "Shortest refill",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -1460,7 +1778,7 @@
      "high": 1000,
      "key": "tank_pump_max_lpm",
      "kind": "number",
-     "label": "A zone's most",
+     "label": "Most a zone can draw",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -1473,11 +1791,11 @@
      "changed": true,
      "choices": null,
      "default": null,
-     "help": "The litres used before the float opens and the tank refills. Empty or 0: it refills as soon as water is drawn.",
+     "help": "Then the tank refills. Empty or 0: it refills as soon as water is drawn.",
      "high": 1000000,
      "key": "tank_float_band_l",
      "kind": "number",
-     "label": "Float band",
+     "label": "Litres used before the float opens",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -1527,7 +1845,7 @@
      "high": null,
      "key": "supply_meter",
      "kind": "choice",
-     "label": "Supply meter's place",
+     "label": "Where the supply meter is",
      "low": null,
      "nullable": true,
      "required": false,
@@ -1645,7 +1963,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -1655,9 +1973,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1703,11 +2026,11 @@
      "changed": true,
      "choices": null,
      "default": null,
-     "help": "Up to how many m³, and the charge for the whole month when its use is at or under that. Empty: no flat steps.",
-     "high": null,
+     "help": "Up to how many m³, and the charge for the whole month when its use is at or under that. Empty: none.",
+     "high": 1000000000.0,
      "key": "tariff_flat",
      "kind": "rows",
-     "label": "Flat steps",
+     "label": "Fixed charge by use",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -1730,7 +2053,7 @@
      "choices": null,
      "default": null,
      "help": "Rising: up to how many m³, and the price of each m³ in that block. The last has no limit (inf).",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_blocks",
      "kind": "rows",
      "label": "Price blocks",
@@ -1772,10 +2095,10 @@
      "choices": null,
      "default": null,
      "help": "Past this many m³ in a month, every m³ above it costs the price of the block the month reached. Empty: each m³ at its own block's price.",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_whole_block_from",
      "kind": "number",
-     "label": "Whole block from",
+     "label": "Charge whole blocks from",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -1817,7 +2140,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -1827,9 +2150,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -1850,7 +2178,7 @@
  },
  "waits": {
   "page": {
-   "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+   "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
    "fields": [
     {
      "above_low": false,
@@ -1913,7 +2241,7 @@
      "high": 240,
      "key": "waits_pause_hold_min",
      "kind": "number",
-     "label": "Pause hold",
+     "label": "Wait after a pause",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1930,7 +2258,7 @@
      "high": 100,
      "key": "waits_forecast_skip_mm",
      "kind": "number",
-     "label": "Rain ahead",
+     "label": "Forecast rain that holds a zone",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1947,7 +2275,7 @@
      "high": 10,
      "key": "waits_forecast_max_holds",
      "kind": "integer",
-     "label": "Holds in a row",
+     "label": "Most nights in a row held for rain",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1964,7 +2292,7 @@
      "high": 50,
      "key": "waits_rain_min_mmh",
      "kind": "number",
-     "label": "Rain that counts",
+     "label": "Least rain that counts as rain",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1977,11 +2305,11 @@
      "changed": false,
      "choices": null,
      "default": 3.0,
-     "help": "Shorter runs only start the pump (0: no minimum).",
+     "help": "A shorter one only starts the pump (0: no minimum).",
      "high": 60,
      "key": "waits_run_min",
      "kind": "number",
-     "label": "Shortest run",
+     "label": "Shortest pass",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1994,11 +2322,11 @@
      "changed": true,
      "choices": null,
      "default": 30.0,
-     "help": "The pause after every block of watering (0: none).",
+     "help": "So that the water soaks in, after every pass (0: none).",
      "high": 120,
      "key": "waits_soak_min",
      "kind": "number",
-     "label": "Soak",
+     "label": "Shortest rest between passes",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2011,11 +2339,11 @@
      "changed": false,
      "choices": null,
      "default": 0.0,
-     "help": "The pause is at least this times the block's watering minutes (0: off).",
+     "help": "The rest is at least this times the minutes the pass watered (0: off).",
      "high": 10,
      "key": "waits_soak_factor",
      "kind": "number",
-     "label": "Soak factor",
+     "label": "Rest for each minute watered",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2028,11 +2356,11 @@
      "changed": true,
      "choices": null,
      "default": 15.0,
-     "help": "The most watering minutes before the long pause, over the zones that run one after another. Keep it under the controller's own limit. Empty: 15 min, or the shortest run if longer.",
+     "help": "The most minutes watered before the rest, over the zones that water one after another. Keep it under the controller's own limit. Empty: 15 min, or the shortest pass if longer.",
      "high": 120.0,
      "key": "waits_block_max_min",
      "kind": "number",
-     "label": "Longest block",
+     "label": "Longest pass without a rest",
      "low": 1,
      "nullable": true,
      "required": false,
@@ -2097,7 +2425,7 @@
    },
    "page": "waits",
    "says": [
-    "Typical longest runs before the water needs a pause to soak in, on flat ground, for spray heads that give about 38 mm an hour and rotors that give 25; longer where less falls, shorter on slopes. The pause between: 30 to 60 minutes, at least 60 on clay. Only a suggestion: nothing here is set by it.",
+    "Typical longest passes before the water needs a rest to soak in, on flat ground, for spray heads that give about 38 mm an hour and rotors that give 25; longer where less falls, shorter on slopes. The rest between: 30 to 60 minutes, at least 60 on clay. Only a suggestion: nothing here is set by it.",
     "Clay: about 6–8 min with spray heads, 13 min with rotors.",
     "Clay loam: about 12 min with spray heads, 19 min with rotors.",
     "Loam: about 15 min with spray heads, 27 min with rotors.",
@@ -2135,7 +2463,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -2145,9 +2473,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -2213,7 +2546,7 @@
      "high": null,
      "key": "window_start_sun",
      "kind": "choice",
-     "label": "Start: or the sun",
+     "label": "Start: at sunrise or sunset",
      "low": null,
      "nullable": true,
      "required": false,
@@ -2230,7 +2563,7 @@
      "high": 720,
      "key": "window_start_offset_min",
      "kind": "number",
-     "label": "Start: offset",
+     "label": "Start: minutes before or after",
      "low": -720,
      "nullable": false,
      "required": false,
@@ -2297,7 +2630,7 @@
      "high": null,
      "key": "window_end_sun",
      "kind": "choice",
-     "label": "End: or the sun",
+     "label": "End: at sunrise or sunset",
      "low": null,
      "nullable": true,
      "required": false,
@@ -2314,7 +2647,7 @@
      "high": 720,
      "key": "window_end_offset_min",
      "kind": "number",
-     "label": "End: offset",
+     "label": "End: minutes before or after",
      "low": -720,
      "nullable": false,
      "required": false,
@@ -2378,7 +2711,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -2388,9 +2721,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -2448,7 +2786,7 @@
      "value": 2
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": true,
      "choices": null,
@@ -2458,7 +2796,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Area",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",
@@ -2487,11 +2825,11 @@
      "changed": true,
      "choices": null,
      "default": 8.0,
-     "help": "The zone is due when its dryness reaches this.",
+     "help": "The zone needs water when its water deficit reaches this.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
-     "label": "Due at",
+     "label": "Deficit at which it is watered",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -2538,11 +2876,11 @@
      "changed": false,
      "choices": null,
      "default": 25.0,
-     "help": "The balance never goes drier than this.",
+     "help": "The balance never goes past this deficit.",
      "high": 300,
      "key": "cap_mm",
      "kind": "number",
-     "label": "Driest counted",
+     "label": "Largest deficit that is counted",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -2559,7 +2897,7 @@
      "high": 50,
      "key": "surplus_mm",
      "kind": "number",
-     "label": "Surplus kept",
+     "label": "Extra water the soil holds",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2606,7 +2944,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
+     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
@@ -2623,7 +2961,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "The probes' reading when this zone has dried to its due mark. Empty: learned from the dry days after a soaking.",
+     "help": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: learned from the dry days after a soaking.",
      "high": 100,
      "key": "dry_pct",
      "kind": "number",
@@ -2644,7 +2982,7 @@
      "high": null,
      "key": "balance_negative_dry",
      "kind": "boolean",
-     "label": "Water balance: negative is dry",
+     "label": "A negative balance means dry",
      "low": null,
      "nullable": false,
      "required": false,
@@ -2657,11 +2995,11 @@
      "changed": false,
      "choices": null,
      "default": 1.0,
-     "help": "How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1.",
+     "help": "When there isn't enough for all, the zones with more importance get more and, at the same deficit, water first. One with 2 ends half as dry as one with 1.",
      "high": 100,
      "key": "weight",
      "kind": "number",
-     "label": "Weight",
+     "label": "Zone importance",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2691,11 +3029,11 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "On: this zone's dryness decides whether it is extreme.",
+     "help": "On: this zone's deficit decides whether it is extreme.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
-     "label": "Decides extreme",
+     "label": "This zone decides when it is extreme",
      "low": null,
      "nullable": false,
      "required": false,
@@ -2941,7 +3279,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust.",
+     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Soil probes",
@@ -2984,7 +3322,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -2994,9 +3332,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",
@@ -3054,7 +3397,7 @@
      "value": null
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": false,
      "choices": null,
@@ -3064,7 +3407,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Area",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",
@@ -3093,11 +3436,11 @@
      "changed": false,
      "choices": null,
      "default": 8.0,
-     "help": "The zone is due when its dryness reaches this.",
+     "help": "The zone needs water when its water deficit reaches this.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
-     "label": "Due at",
+     "label": "Deficit at which it is watered",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -3144,11 +3487,11 @@
      "changed": false,
      "choices": null,
      "default": 25.0,
-     "help": "The balance never goes drier than this.",
+     "help": "The balance never goes past this deficit.",
      "high": 300,
      "key": "cap_mm",
      "kind": "number",
-     "label": "Driest counted",
+     "label": "Largest deficit that is counted",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -3165,7 +3508,7 @@
      "high": 50,
      "key": "surplus_mm",
      "kind": "number",
-     "label": "Surplus kept",
+     "label": "Extra water the soil holds",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -3212,7 +3555,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
+     "help": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
@@ -3229,7 +3572,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "The probes' reading when this zone has dried to its due mark. Empty: learned from the dry days after a soaking.",
+     "help": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: learned from the dry days after a soaking.",
      "high": 100,
      "key": "dry_pct",
      "kind": "number",
@@ -3250,7 +3593,7 @@
      "high": null,
      "key": "balance_negative_dry",
      "kind": "boolean",
-     "label": "Water balance: negative is dry",
+     "label": "A negative balance means dry",
      "low": null,
      "nullable": false,
      "required": false,
@@ -3263,11 +3606,11 @@
      "changed": false,
      "choices": null,
      "default": 1.0,
-     "help": "How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1.",
+     "help": "When there isn't enough for all, the zones with more importance get more and, at the same deficit, water first. One with 2 ends half as dry as one with 1.",
      "high": 100,
      "key": "weight",
      "kind": "number",
-     "label": "Weight",
+     "label": "Zone importance",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -3297,11 +3640,11 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "On: this zone's dryness decides whether it is extreme.",
+     "help": "On: this zone's deficit decides whether it is extreme.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
-     "label": "Decides extreme",
+     "label": "This zone decides when it is extreme",
      "low": null,
      "nullable": false,
      "required": false,
@@ -3547,7 +3890,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust.",
+     "help": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Soil probes",
@@ -3590,7 +3933,7 @@
     "title": "Tank and meters"
    },
    {
-    "about": "What makes the night wait, such as wind and rain, and how long it waters before it pauses for the soil to soak.",
+    "about": "What makes the night wait, such as wind and rain, and how long it waters before it rests, for the soil to take the water in.",
     "page": "waits",
     "title": "Waits"
    },
@@ -3600,9 +3943,14 @@
     "title": "Watering window"
    },
    {
-    "about": "How far to trust your soil probes, next to the dryness worked out from the weather.",
+    "about": "How far to trust your soil probes, next to the water deficit worked out from the weather.",
     "page": "probes",
     "title": "Soil probes"
+   },
+   {
+    "about": "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the watering.",
+    "page": "home",
+    "title": "Home page"
    },
    {
     "about": "The sensors it reads, how it knows the controller is well, and where a safety message goes. None of these is ever switched.",

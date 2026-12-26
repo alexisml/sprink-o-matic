@@ -11,12 +11,9 @@ export const shared = css`
   p { margin: 4px 0; line-height: 1.45; }
   a { color: inherit; }
   .lead { font-size: var(--ha-font-size-l, 16px); }
-  .lead::first-letter { text-transform: uppercase; }
+  .lead::first-letter, .starts::first-letter { text-transform: uppercase; }
   .quiet { color: var(--secondary-text-color); }
   .small { font-size: 13px; }
-  .due { font-weight: 500; }
-  .due::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 4px;
-                 background: var(--warning-color); }
   ul.plain { list-style: none; padding: 0; margin: 6px 0; }
   ul.plain li { margin: 4px 0; line-height: 1.4; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }

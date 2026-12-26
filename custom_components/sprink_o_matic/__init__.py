@@ -16,6 +16,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+    from homeassistant.exceptions import ConfigEntryError
+
+    from .core.fields import Problem
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = ["select", "switch", "button", "sensor", "binary_sensor"]
@@ -48,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from . import simulate
     from .const import DOMAIN
     from .runtime import Runtime
+    from .settings_edit import unusable
 
     entities = er.async_get(hass)
     if old := entities.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_probe_trust"):
@@ -58,58 +62,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     runtime = None
     try:
+        if odd := unusable(entry.options):
+            raise await _setup_failed(hass, entry, odd)
         runtime = Runtime(hass, entry.entry_id, dict(entry.options), version=str(integration.version))
         await runtime.async_start()
         entry.runtime_data = runtime
         await panel.async_register(hass, str(integration.version))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)     # last: a retry can't load it twice
-    except BaseException as err:             # the entry isn't loaded, so nothing would ever stop its runtime
+    except BaseException:                    # the entry isn't loaded, so nothing would ever stop its runtime
         panel.async_unregister(hass)
         if runtime is not None:
             await runtime.async_stop()
-        if isinstance(err, Exception):
-            await _setup_failed(hass, entry, err)
         raise
     ir.async_delete_issue(hass, DOMAIN, f"{entry.entry_id}_setup_failed")
     return True
 
 
-async def _setup_failed(hass: HomeAssistant, entry: ConfigEntry, err: Exception) -> None:
-    """A stored setting nothing can use stops the setup (F-236): a repair, and Home Assistant's own line on the
-    integration, say which. An error traced to none of them is told as it is."""
+async def _setup_failed(hass: HomeAssistant, entry: ConfigEntry, problems: list[Problem]) -> ConfigEntryError:
+    """Stored settings or inputs nothing can use stop the setup (F-236): a repair says which, all of them at once, and
+    so does Home Assistant's own line on the integration (the error returned)."""
     from homeassistant.exceptions import ConfigEntryError
     from homeassistant.helpers import issue_registry as ir
-    from homeassistant.util import dt as dt_util
 
     from . import words
     from .const import DOMAIN
-    from .core import failed, fields, messages, model, state
-    from .settings_edit import home_site
+    from .core import fields, messages
 
-    now, stored = dt_util.now(), entry.options.get("settings") or {}
-
-    def load(data: dict) -> model.Settings:
-        return model.Settings.from_dict(fields.resolve(data, home_site(hass)))
-
-    def run(data: dict) -> None:                           # what a setup works out with the settings
-        s = load(data)
-        fresh = state.new_day(state.new(s, now, fill_sensor=False), s, now.date())
-        state.hours(fresh, s, [state.Hour(now)], now.tzinfo)
-    problems = fields.check(stored)
-    if not (named := failed.at_fault(stored, problems, run, err)):
-        try:
-            load(stored)
-            return
-        except Exception:                                  # noqa: BLE001 - they can't even be loaded: theirs, all
-            if not (named := problems):
-                return
-    _LOGGER.error("the setup failed, and stored settings can't be used", exc_info=err)
-    says = {"why": messages.render(fields.refusal(named), await words.async_messages(hass, hass.config.language))}
+    _LOGGER.error("the setup stopped: these stored settings can't be used: %s", ", ".join(p.path for p in problems))
+    says = {"why": messages.render(fields.refusal(problems), await words.async_messages(hass, hass.config.language))}
     ir.async_create_issue(hass, DOMAIN, f"{entry.entry_id}_setup_failed", is_fixable=False,
                           severity=ir.IssueSeverity.ERROR, translation_key="setup_failed",
                           translation_placeholders=says)
-    raise ConfigEntryError(translation_domain=DOMAIN, translation_key="setup_failed",
-                           translation_placeholders=says) from err
+    return ConfigEntryError(translation_domain=DOMAIN, translation_key="setup_failed", translation_placeholders=says)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -80,9 +80,15 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 **Going back to an earlier release** (Redownload, picking an older version) can fail to load the integration: a release refuses a setting it doesn't know, and names it in the log. Before going back, open **Configure** and clear what the older release lacks. A setting left at its default isn't stored, so only what you changed matters.
 
+**If you have already gone back** and it doesn't load, it depends on the release you went back to:
+
+- **2026.12.6 or earlier:** its Configure doesn't open either. Install the newer release again, clear there what the older one refuses, and go back once more. A backup from before the update works too.
+- **A later one** (**not in 2026.12.6 yet**): open its Configure. It names what it doesn't know, and **Save** takes it out.
+
 | Going back to | It refuses, or loses |
 |---|---|
-| 2026.12.5 | Nothing: its settings and its stored data are the same. Reload a panel page that was open. |
+| 2026.12.6 | `home`, if you changed the figures on the panel's Home (**not in 2026.12.6 yet**): before going back, choose the first ones again (what limits tonight, water planned, none, none) and save. If you have already gone back and it doesn't load, its Configure can't open either: install the newer release again, change them there, and go back. Reload a panel page that was open. |
+| 2026.12.5 | `home`, as above. Nothing else: its settings and its stored data are the same. Reload a panel page that was open. |
 | 2026.12.4 | `budget.good_pct`, `notices.summary`, and a zone's `wind_mean_kmh`, `gust_kmh`, `soil` and `sprinkler`. It ignores the garden's `soil`. If the last night failed ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)), the panel shows nothing until another night has ended, and then comes back by itself; the Last night sensor is missing, with an error in the log, until then and a restart. The watering goes on. |
 | 2026.12.3 | All of the above, and `supply`, `notices`, `meter_factor` and a zone's `balance_negative_dry`; `supply_meter`, when a zone has an `estimate_lpm`; and a tank left out, as 2026.12.3 always needs `tank.capacity_l`. It doesn't read the water meters, a tank's sensors or a water balance picked as a soil probe, and forgets which warnings were dismissed. **A flow learned from a meter can't be read by 2026.12.3 at all:** it fails to load with `could not convert string to float: 'runs'`. Before going back, take every water meter out of the inputs and save: that forgets the flows learned. |
 | 2026.12.2 | All of the above, and `budget.spread`, `budget.notify_gone`, `night` (whose `max_l` is filled in once by itself), and a zone's `weight` and `max_night_l`. |
@@ -92,7 +98,7 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 More about 2026.12.0:
 
 - **The window** is saved in its shape wherever that shape can hold it: a clock start with no offset or limit (`start: "23:30:00"`), and an end at sunrise less 0 or more minutes with a `latest`. Any other window is refused: set it back to such a shape first. 2026.12.0 also keeps the window inside one calendar day: a start before midnight loads, but its nights get no time.
-- **Passes** go back to the controller's limit less a minute, with the soak after each one.
+- **Passes** go back to the controller's limit less a minute, with the rest after each one.
 - **The Last night sensor** fails, with an error in the log, after a night that waited for the controller or was stopped because it couldn't be reached, until the next night replaces it.
 - A zone's soil probes (in its inputs) are ignored.
 

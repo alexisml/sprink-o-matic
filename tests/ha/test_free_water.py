@@ -13,6 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 from custom_components.sprink_o_matic import simulate
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import codec, state
+from custom_components.sprink_o_matic.core.fields import FLOW_LOADS_LPM
 from tests.core.test_fields import _random_settings
 
 from .harness import World
@@ -35,8 +36,7 @@ UNLIMITED = {                                 # and the spread it is tried under
 }
 ODD = {                                       # and the litres the night gives
     "the first block free, with no budget": (blocks((30, 0), ("inf", 50)) | NO_MONEY, 5000),
-    "a tariff without a price": (blocks(), 5000),
-    "a price without end": (blocks(("inf", float("inf"))), 0),
+    "the only price lost": (blocks(("inf", None)), 0),
     "only a later price lost": (blocks((15, 10), ("inf", None)), 5000),
 }
 
@@ -147,7 +147,7 @@ async def test_a_flow_far_too_small_beside_a_normal_one(hass: HomeAssistant, wor
     """The night is split between the two, before it, after each run and in the force figures: none may freeze
     Home Assistant. The free water's night still stops at its maximum."""
     given(options, blocks(("inf", 0)))["settings"]["night"] = {"max_l": max_l}
-    options["settings"]["zones"][1]["estimate_lpm"] = 1e-9
+    options["settings"]["zones"][1]["estimate_lpm"] = FLOW_LOADS_LPM
     began = time.process_time()
     assert 2500 < await a_night(hass, world, options, caplog) <= max_l
     assert time.process_time() - began < 30

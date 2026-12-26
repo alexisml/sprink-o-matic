@@ -124,7 +124,9 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
     ids = {e.unique_id: e.entity_id for e in entries if e.disabled_by is None}
     denied = frozenset(e.entity_id for e in entries if not user.permissions.check_entity(e.entity_id, POLICY_CONTROL))
     keys = {"mode": "mode", "budget_care": "budget_care", "cut": "cut", "tank_full": "tank_full"} | {
-        f"{k}.{z.key}": f"{k}_{z.key}" for k in ("zone_paused", "zone_skip_tonight") for z in rt.settings.zones}
+        f"{k}.{z.key}": f"{k}_{z.key}" for k in ("zone_paused", "zone_skip_tonight", "zone_deficit")
+        for z in rt.settings.zones}
+    lacks, starting = rt.lacks()
     probes = {p.entity for d in rt.dryness.values() for p in d.probes}
     return view.Read(
         entry_id=rt.entry_id, admin=user.is_admin, acts=len(denied) < len(entries), denied=denied,
@@ -132,7 +134,7 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
         ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
         names={e: st.name for e in probes if (st := hass.states.get(e))}, force=rt.force_plans,
         refused={w: why for w in force_mod.When if (why := rt.force_refused(w))},
-        need=rt.need, warnings=rt.active_warnings())
+        need=rt.need, warnings=rt.active_warnings(), lacks=lacks, starting=starting, plan_failed=rt.plan_failed)
 
 
 def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:

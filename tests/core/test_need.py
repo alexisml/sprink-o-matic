@@ -415,7 +415,7 @@ ON_COURSE = "This month is on course to cover about 70% of what the zones need."
 @pytest.mark.parametrize(("pct", "over", "keys", "said", "why"), [
     (70, {}, ("budget",), BY_DESIGN, "is this month's budget, $ 3 000: your setting, in Configure → Budget."),
     (70, {"summer": 5000}, ("budget",), ON_COURSE, "is this month's budget, $ 5 000: your setting"),
-    (70, {}, ("year",), ON_COURSE, "is the yearly ceiling, $ 15 000: "),
+    (70, {}, ("year",), ON_COURSE, "is the limit for 12 months, $ 15 000: "),
     (70, {}, ("care",), ON_COURSE, "is the budget care, Strict: "),
     (70, {}, ("lost_nights", "budget"), ON_COURSE, "or stopped. Less so: this month's budget."),
     (70, {}, ("budget", "window", "tank"), BY_DESIGN, "Configure → Budget. Less so: the window, the tank."),

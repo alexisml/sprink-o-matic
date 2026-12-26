@@ -1,0 +1,774 @@
+{
+ "admin": true,
+ "alert": null,
+ "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No se abre ninguna válvula.",
+   "Esta noche se regaría, desde las 00:05: Lawn, Verge."
+  ],
+  "title": "Simulacro",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
+ "dismissed": [],
+ "entry_id": "entry",
+ "force": {
+  "choices": [
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 0",
+     "cost": "$ 0",
+     "estimated": true,
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-12T20:00-03:00",
+     "zones": [
+      {
+       "estimated": true,
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega unos 3000 L (10 mm)"
+      },
+      {
+       "estimated": true,
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega unos 2000 L (10 mm)"
+      }
+     ]
+    },
+    "key": "force_now",
+    "kind": "force",
+    "label": "Forzar ahora",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar ahora",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": null,
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 0",
+     "cost": "$ 0",
+     "estimated": true,
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-13T00:05-03:00",
+     "zones": [
+      {
+       "estimated": true,
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega unos 3000 L (10 mm)"
+      },
+      {
+       "estimated": true,
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega unos 2000 L (10 mm)"
+      }
+     ]
+    },
+    "key": "force_tonight",
+    "kind": "force",
+    "label": "Forzar esta noche",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": false,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar esta noche",
+     "refused": null
+    },
+    "when": "tonight"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 0",
+     "cost": "$ 0",
+     "estimated": true,
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-12T20:00-03:00",
+     "zones": [
+      {
+       "estimated": true,
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega unos 3000 L (10 mm)"
+      },
+      {
+       "estimated": true,
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega unos 2000 L (10 mm)"
+      }
+     ]
+    },
+    "key": "force_full_now",
+    "kind": "full",
+    "label": "Forzar completo ahora",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "now"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar completo ahora",
+     "refused": null
+    },
+    "when": "now"
+   },
+   {
+    "amount": {
+     "max": 10.0,
+     "min": 0.5,
+     "mm": null,
+     "step": 0.5
+    },
+    "figures": {
+     "as_of": "2026-01-12T20:00-03:00",
+     "budget_cost": "$ 0",
+     "cost": "$ 0",
+     "estimated": true,
+     "extra": false,
+     "extra_cost": "$ 0",
+     "litres": 5000,
+     "minutes": 200,
+     "start": "2026-01-13T00:05-03:00",
+     "zones": [
+      {
+       "estimated": true,
+       "key": "lawn",
+       "litres": 3000,
+       "minutes": 120,
+       "mm": 10.0,
+       "name": "Lawn",
+       "says": "riega unos 3000 L (10 mm)"
+      },
+      {
+       "estimated": true,
+       "key": "verge",
+       "litres": 2000,
+       "minutes": 80,
+       "mm": 10.0,
+       "name": "Verge",
+       "says": "riega unos 2000 L (10 mm)"
+      }
+     ]
+    },
+    "key": "force_full_tonight",
+    "kind": "full",
+    "label": "Forzar completo esta noche",
+    "press": {
+     "ask": null,
+     "asks": "page",
+     "call": {
+      "data": {
+       "config_entry_id": "entry",
+       "full": true,
+       "when": "tonight"
+      },
+      "domain": "sprink_o_matic",
+      "service": "force"
+     },
+     "confirm": null,
+     "label": "Forzar completo esta noche",
+     "refused": null
+    },
+    "when": "tonight"
+   }
+  ],
+  "mode": "Simulacro: forzar riega solo en papel. No se abre ninguna válvula ni se gasta nada.",
+  "set": null
+ },
+ "last_night": {
+  "dry_run": true,
+  "estimated": false,
+  "forced": false,
+  "night": "2026-01-11",
+  "outside": null,
+  "stopped": null,
+  "waits": [],
+  "zones": [
+   {
+    "end": null,
+    "key": "lawn",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Lawn",
+    "outside": null,
+    "says": "regó anoche",
+    "short_l": 0,
+    "start": null
+   },
+   {
+    "end": null,
+    "key": "verge",
+    "litres": 0,
+    "minutes": 0,
+    "mm": 0.0,
+    "name": "Verge",
+    "outside": null,
+    "says": "regó anoche",
+    "short_l": 0,
+    "start": null
+   }
+  ]
+ },
+ "loaded": true,
+ "mode": {
+  "choices": [
+   {
+    "action": {
+     "ask": "¿Cambiar a Apagado?",
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "off"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "No corre ninguna noche hasta que lo vuelvas a cambiar.",
+     "label": "Apagado",
+     "refused": null
+    },
+    "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
+    "value": "off"
+   },
+   {
+    "action": {
+     "ask": "¿Cambiar a Simulacro?",
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "dry_run"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "Las noches corren solo en papel: no se abre ninguna válvula.",
+     "label": "Simulacro",
+     "refused": null
+    },
+    "says": "Las noches corren en papel, en tiempo real: no se abre ninguna válvula y no se gasta nada.",
+    "value": "dry_run"
+   },
+   {
+    "action": {
+     "ask": "¿Cambiar a Real?",
+     "asks": "question",
+     "call": {
+      "data": {
+       "entity_id": "select.sprink_o_matic_mode",
+       "option": "live"
+      },
+      "domain": "select",
+      "service": "select_option"
+     },
+     "confirm": "Desde ese momento Sprink-O-Matic abre las válvulas por su cuenta.",
+     "label": "Real",
+     "refused": null
+    },
+    "says": "Las noches riegan: Sprink-O-Matic abre y cierra las válvulas por su cuenta.",
+    "value": "live"
+   }
+  ],
+  "label": "Simulacro",
+  "says": "Las noches corren en papel, en tiempo real: no se abre ninguna válvula y no se gasta nada.",
+  "value": "dry_run"
+ },
+ "money": null,
+ "short_night": null,
+ "tank": {
+  "available_l": 468,
+  "capacity_l": 2000,
+  "estimated": true,
+  "filling": false,
+  "fraction": 0.73,
+  "full": {
+   "ask": "¿Marcar el tanque como lleno?",
+   "asks": "question",
+   "call": {
+    "data": {
+     "entity_id": "button.sprink_o_matic_tank_full"
+    },
+    "domain": "button",
+    "service": "press"
+   },
+   "confirm": "Solo si lo viste lleno: la estimación pasa a 2000 L. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes los ajustes del tanque.",
+   "label": "Tanque lleno",
+   "refused": null
+  },
+  "full_at": "2026-01-11T17:22-03:00",
+  "level_l": 1468,
+  "reserve_l": 1000
+ },
+ "tonight": {
+  "as_of": "2026-01-12T20:00-03:00",
+  "cost": "$ 147",
+  "cut": null,
+  "doing": "Simulacro: no se abre ninguna válvula. Así sería la noche de hoy.",
+  "dry_run": true,
+  "estimated": true,
+  "forced": false,
+  "limit": {
+   "by": "el límite de esta noche",
+   "litres": 4964,
+   "max_l": 6000,
+   "minutes": 199,
+   "off": null,
+   "reached": null,
+   "room_l": 4964,
+   "room_min": 199
+  },
+  "litres": 4900,
+  "minutes": 196,
+  "night": "2026-01-13",
+  "passes": [
+   {
+    "end": "2026-01-13T00:19-03:00",
+    "now": false,
+    "start": "2026-01-13T00:05-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:33-03:00",
+    "now": false,
+    "start": "2026-01-13T00:19-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T00:47-03:00",
+    "now": false,
+    "start": "2026-01-13T00:33-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:01-03:00",
+    "now": false,
+    "start": "2026-01-13T00:47-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:15-03:00",
+    "now": false,
+    "start": "2026-01-13T01:01-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:29-03:00",
+    "now": false,
+    "start": "2026-01-13T01:15-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:43-03:00",
+    "now": false,
+    "start": "2026-01-13T01:29-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T01:57-03:00",
+    "now": false,
+    "start": "2026-01-13T01:43-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:04-03:00",
+    "now": false,
+    "start": "2026-01-13T01:57-03:00",
+    "zone": "lawn"
+   },
+   {
+    "end": "2026-01-13T02:11-03:00",
+    "now": false,
+    "start": "2026-01-13T02:04-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:26-03:00",
+    "now": false,
+    "start": "2026-01-13T02:12-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:40-03:00",
+    "now": false,
+    "start": "2026-01-13T02:26-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T02:54-03:00",
+    "now": false,
+    "start": "2026-01-13T02:40-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:08-03:00",
+    "now": false,
+    "start": "2026-01-13T02:54-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T03:22-03:00",
+    "now": false,
+    "start": "2026-01-13T03:08-03:00",
+    "zone": "verge"
+   }
+  ],
+  "phase": "Terminado",
+  "plan": true,
+  "under_way": false,
+  "window": {
+   "end": "2026-01-13T06:30-03:00",
+   "night": "2026-01-13",
+   "problem": null,
+   "start": "2026-01-13T00:05-03:00"
+  }
+ },
+ "version": 13,
+ "warnings": [],
+ "water": {
+  "estimated": true,
+  "last_night": {
+   "dry_run": true,
+   "estimated": false,
+   "litres": 0,
+   "night": "2026-01-11"
+  },
+  "litres": 5000,
+  "month": "enero",
+  "month_start": "2026-01-01",
+  "need": null,
+  "need_hint": null,
+  "need_limit": null,
+  "on_paper": false,
+  "outside_estimated": false,
+  "outside_l": 0,
+  "zones": [
+   {
+    "estimated": true,
+    "key": "lawn",
+    "litres": 3000,
+    "name": "Lawn"
+   },
+   {
+    "estimated": true,
+    "key": "verge",
+    "litres": 2000,
+    "name": "Verge"
+   }
+  ]
+ },
+ "zones": [
+  {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T00:05:30-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, unos 3000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: regó anoche",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
+   "deficit_mm": 25.0,
+   "due_mm": 9.0,
+   "flow": {
+    "estimated": true,
+    "lpm": 25.0,
+    "says": "Caudal: unos 25 L/min"
+   },
+   "fraction": 1.0,
+   "key": "lawn",
+   "last_watering": {
+    "at": "2026-01-10T01:57-03:00",
+    "estimated": true,
+    "litres": 200,
+    "minutes": 8
+   },
+   "name": "Lawn",
+   "pause": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pausar",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_lawn"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Saltar esta noche",
+    "refused": null
+   },
+   "skipped": false,
+   "state": {
+    "says": "Riega esta noche (simulacro)",
+    "tone": "wait"
+   },
+   "tonight": {
+    "end": "2026-01-13T02:04-03:00",
+    "estimated": true,
+    "litres": 2975,
+    "minutes": 119,
+    "outside": null,
+    "owed_l": null,
+    "says": "riega unos 2975 L (10 mm)",
+    "start": "2026-01-13T00:05-03:00",
+    "why": "water"
+   },
+   "valve_open": false,
+   "water_l": 3000,
+   "weight": 1.0
+  },
+  {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T02:06:00-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, unos 2000 L",
+     "tone": "good"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: regó anoche",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
+   "deficit_mm": 25.0,
+   "due_mm": 7.0,
+   "flow": {
+    "estimated": true,
+    "lpm": 25.0,
+    "says": "Caudal: unos 25 L/min"
+   },
+   "fraction": 1.0,
+   "key": "verge",
+   "last_watering": {
+    "at": "2026-01-10T03:22-03:00",
+    "estimated": true,
+    "litres": 100,
+    "minutes": 4
+   },
+   "name": "Verge",
+   "pause": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_paused_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Pausar",
+    "refused": null
+   },
+   "paused": false,
+   "probes": null,
+   "skip": {
+    "ask": null,
+    "asks": "nothing",
+    "call": {
+     "data": {
+      "entity_id": "switch.sprink_o_matic_zone_skip_tonight_verge"
+     },
+     "domain": "switch",
+     "service": "turn_on"
+    },
+    "confirm": null,
+    "label": "Saltar esta noche",
+    "refused": null
+   },
+   "skipped": false,
+   "state": {
+    "says": "Riega esta noche (simulacro)",
+    "tone": "wait"
+   },
+   "tonight": {
+    "end": "2026-01-13T03:22-03:00",
+    "estimated": true,
+    "litres": 1925,
+    "minutes": 77,
+    "outside": null,
+    "owed_l": null,
+    "says": "riega unos 1975 L (10 mm)",
+    "start": "2026-01-13T02:04-03:00",
+    "why": "water"
+   },
+   "valve_open": false,
+   "water_l": 2000,
+   "weight": 1.0
+  }
+ ]
+}

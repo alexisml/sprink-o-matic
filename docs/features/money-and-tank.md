@@ -48,7 +48,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Taking a neighbouring price: a made-up bill, shown as if it were real.
   - A negative month left as it is in the 12 months: the year would then allow more than its budget for irrigation.
 - **Weighed and rejected (a flow far too small):**
-  - Only a minimum in the form: a flow already stored would still freeze Home Assistant. The form has one too: **0.01 L/min** (writer's default), 0.6 L an hour. A zone of a single slow dripper, 1 L an hour, has 0.017, so no real zone is refused. A stored flow under it still loads and waters, but like any stored value the form refuses, **Save** names it and saves nothing until it is raised or emptied.
+  - Only a minimum in the form: a flow already stored would still freeze Home Assistant. The form has one too: **0.01 L/min** (writer's default), 0.6 L an hour. A zone of a single slow dripper, 1 L an hour, has 0.017, so no real zone is refused. A stored flow under it still loads and waters, down to 0.00005 L/min, as earlier forms took one; but **Save** names it and saves nothing until it is raised or emptied.
   - A minimum of 0.1 L/min: it catches a flow typed in m³/min (25 L/min is 0.025), but refuses a zone of one 4 L/h dripper (0.067), and such a slip can't be told from a dripper.
   - Leaving a zone with such a flow out of the night: its flow is only an estimate, and a zone silently left dry is worse to find.
 - **Known limit, a follow-up:** an estimate well under the real flow, tiny or not, holds the valve open longer than it should, since the litres are counted from it. The window and the run maximum bound it. A water meter corrects it (F-214).

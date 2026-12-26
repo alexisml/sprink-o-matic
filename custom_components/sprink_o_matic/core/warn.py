@@ -49,23 +49,27 @@ SETTLED_ON = {"tank_": "tank", "refill_small": "tank?show=tank_house_lph", "need
 
 @dataclass(frozen=True)
 class Warn:
-    kind: str                                   # the repair's translation key
+    kind: str
     params: dict[str, Any] = field(default_factory=dict)
     zone: str = ""                              # the zone it is about, by key ("": none)
     night: dt.date | None = None                # REACHED only: the night it is about
     error: bool = False                         # an error, not a warning (REACHED)
     stays: bool = False                         # can't be dismissed: it is how the install stands, not an event
-    page: str | None = None                     # the settings' page that settles it, when its kind doesn't tell
 
     @property
     def settings(self) -> str | None:
         """The address of the settings' page that settles it, for the panel's button: a zone's is its own."""
-        if self.page is not None:
-            return self.page
         if self.kind == COVERAGE and self.params["window_pct"] == "100%":           # the tank alone falls short
             return "tank"
         page = next((p for k, p in SETTLED_ON.items() if self.kind.startswith(k)), None)
         return f"{page}/{self.zone}" if page == "zones" else page
+
+    @property
+    def repair(self) -> str:
+        """The repair's text. Home Assistant shows it in each reader's language, so a word of ours can't go in it: one
+        whose figure is measured, not worked out, has its own (D-74)."""
+        return f"{self.kind}_measured" if self.kind == "budget_gone" and not self.params.get("estimated", True) \
+            else self.kind
 
     @property
     def key(self) -> str:

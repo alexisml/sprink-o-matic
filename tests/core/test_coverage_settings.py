@@ -38,7 +38,7 @@ def test_a_short_window_is_named(settings):
     c = C.check(free, 30)
     assert c.causes == ("window",) and c.tank_pct is None
     assert c.window_pct == pytest.approx(100 * 30 / 65)
-    assert "The window is too short" in _text(c) and "need 1575 L" in _text(c) and "tank" not in _text(c)
+    assert "The window is too short" in _text(c) and "need about 1575 L" in _text(c) and "tank" not in _text(c)
 
 
 def _at(pct, tank=None):

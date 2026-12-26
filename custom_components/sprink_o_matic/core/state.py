@@ -39,10 +39,12 @@ from .trace import NightTrace
 from .trace import step as tstep
 
 RAIN_GAP_HOURS = 2          # more unknown-rain hours than this in the last 24: rain unknown
+RAIN_DAYS_KEPT = 9          # the panel shows seven, up to yesterday's or today's (home.py)
 STATION_DAYS_KEPT = 31      # the station's daily record kept for the forecast's scale (limit.SCALE_DAYS)
 STATION_DAY_HOURS = 20      # a day with fewer hours of temperature isn't used for the scale
 LEDGER_DAYS = 400           # runs kept: 13 months
 NIGHTS_KEPT = 30
+LONGEST_NIGHT = dt.timedelta(days=2)    # a plan steps no further, minute by minute, whatever its window's end
 FORECAST_RECORD_SHORT_H = 24    # a forecast record younger than this: the trace says it is short
 SPIN_UP_DAYS = 30           # a new install runs the balance over this many days of history
 CATCH_UP_DAYS = 30          # hours missed longer ago than this fill from the monthly normal
@@ -117,6 +119,8 @@ class State:
     # the station's last days (local dates): (day, ET0 mm, highest °C, lowest °C, hours with a temperature),
     # to scale a forecast's Hargreaves ET0 to the station (F-200, D-58)
     station_days: tuple[tuple[dt.date, float, float, float, int], ...] = ()
+    # the rain the balance was given, by local day (mm), for the panel's last days (D-73)
+    rain_days: tuple[tuple[dt.date, float], ...] = ()
     # the month's money gone (F-230): this billing month's notices
     gone: gone_mod.Gone = field(default_factory=gone_mod.Gone)
     # the dismissed warnings (D-62), by key, and when the weekly reminder last went (None: not started)
@@ -182,7 +186,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     the hour as a gap."""
     deficits, last = dict(state.deficits), state.last_hour
     filled, gaps, lacks = list(state.filled_hours), list(state.rain_gaps), list(state.gaps)
-    days = {d[0]: list(d) for d in state.station_days}
+    days, rained = {d[0]: list(d) for d in state.station_days}, dict(state.rain_days)
     for h in sorted(rows, key=lambda r: r.start):
         if last is not None and h.start <= last:
             continue
@@ -197,6 +201,9 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
             d[1], d[2], d[3], d[4] = d[1] + e, max(d[2], h.t_c), min(d[3], h.t_c), d[4] + 1
         if h.rain_mm is None:
             gaps.append(h.start)
+        elif h.rain_mm > 0:
+            local = h.start.astimezone(tz).date()
+            rained[local] = rained.get(local, 0.0) + h.rain_mm
         lacks += [(h.start, key) for key in missing(settings, h, tz)]
         for z in settings.zones:
             deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e,
@@ -206,7 +213,9 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
         return state
     since = last - dt.timedelta(hours=23)
     kept = tuple(tuple(d) for _, d in sorted(days.items())[-STATION_DAYS_KEPT:])
+    oldest = last.astimezone(tz).date() - dt.timedelta(days=RAIN_DAYS_KEPT - 1)
     return dataclasses.replace(state, deficits=deficits, last_hour=last, station_days=kept,
+                               rain_days=tuple(d for d in sorted(rained.items()) if d[0] >= oldest),
                                forecast_rain=tuple((t, mm) for t, mm in state.forecast_rain if t > last),
                                filled_hours=tuple(x for x in filled if x >= since),
                                rain_gaps=tuple(x for x in gaps if x >= since),
@@ -308,9 +317,19 @@ def book(state: State, settings: Settings, zone: str, end: dt.datetime, minutes:
         extra = drawn - paid
         state = dataclasses.replace(state, night=dataclasses.replace(
             n, budget_l={**n.budget_l, zone: n.budget_l[zone] - paid}))
-    return _booked(state, settings, Run(
-        end - dt.timedelta(minutes=minutes), zone, minutes, used_.litres, source, used_.estimated, night=night,
-        metered_l=used_.metered_l, extra_l=extra), end)
+    run = Run(end - dt.timedelta(minutes=minutes), zone, minutes, used_.litres, source, used_.estimated, night=night,
+              metered_l=used_.metered_l, extra_l=extra)
+    return _booked(_marked(state, run), settings, run, end)
+
+
+def _marked(state: State, run: Run) -> State:
+    """The night a run of ours belongs to says "about" as the books do (D-74): a meter silent since its last run leaves
+    a flow that was measured, and litres that weren't. The night's last run is booked after its summary is kept."""
+    if run.outside or not run.estimated or not run.litres:
+        return state
+    return dataclasses.replace(
+        state, night=night_mod.by_run(state.night, run),
+        nights=tuple(night_mod.by_run(n, run) for n in state.nights))
 
 
 def _booked(state: State, settings: Settings, run: Run, end: dt.datetime) -> State:
@@ -617,10 +636,23 @@ def shown_plan(state: State) -> Plan | None:
     return p if p and (n.night is None or p.summary.night > n.night) else None
 
 
-def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
+PLAN_OLD = dt.timedelta(minutes=90)     # it is made again every hour: an older one wasn't (writer's default)
+
+
+def plan_lost(state: State, now: dt.datetime, failed: bool) -> bool:
+    """The next night's plan couldn't be made (`failed`), or is older than its hourly renewal allows."""
+    p = shown_plan(state)
+    return not night_mod.under_way(state.night) and (failed or p is not None and now - p.at > PLAN_OLD)
+
+
+def month_use(state: State, settings: Settings, today: dt.date) -> budget.MonthUse:
+    """What the billing month under way has used."""
     start, nxt = budget.billing_month(today, settings.budget.reading_day)
-    use = budget.month_use(list(state.runs), start, nxt, metered_m3(state))
-    return budget.money(settings, today, use, list(state.closed), care=state.care)
+    return budget.month_use(list(state.runs), start, nxt, metered_m3(state))
+
+
+def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
+    return budget.money(settings, today, month_use(state, settings, today), list(state.closed), care=state.care)
 
 
 # ---- soil probes (F-221) -----------------------------------------------------------------------
@@ -754,13 +786,15 @@ def done_mm(state: State, settings: Settings, night: dt.date) -> dict[str, float
     return {z.key: out[z.key] / z.area_m2 for z in settings.zones if z.key in out and z.area_m2 > 0}
 
 
-def outside_l(state: State, night: dt.date) -> dict[str, float]:
-    """What someone else gave each zone since last night began, before night `night` (F-213)."""
+def outside(state: State, night: dt.date) -> tuple[dict[str, float], frozenset[str]]:
+    """What someone else gave each zone since last night began, before night `night` (F-213), and the zones some
+    of it is estimated for."""
     out: dict[str, float] = {}
-    for r in state.runs:
-        if r.outside and r.litres and night - dt.timedelta(days=1) <= r.watering_night <= night:
-            out[r.zone] = out.get(r.zone, 0.0) + r.litres
-    return out
+    runs = [r for r in state.runs
+            if r.outside and r.litres and night - dt.timedelta(days=1) <= r.watering_night <= night]
+    for r in runs:
+        out[r.zone] = out.get(r.zone, 0.0) + r.litres
+    return out, frozenset(r.zone for r in runs if r.estimated)
 
 
 def own_watering(state: State, settings: Settings, night: dt.date) -> frozenset[str]:
@@ -772,6 +806,7 @@ def own_watering(state: State, settings: Settings, night: dt.date) -> frozenset[
 
 def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
             force: force_mod.Force | None = None) -> planner.Tonight:
+    theirs, estimated = outside(state, night)
     return planner.Tonight(night, used_all(state, settings), money(state, settings, night), care=state.care,
                            rain_known=state.rain_known, forecast_rain_mm=outlook.forecast_rain_mm,
                            soil=outlook.soil, rain_source=outlook.rain_source,
@@ -782,7 +817,7 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
                                        settings.zone_setting(z, "trust")) for z in state.probe_watch | state.probe_now},
                            carried=carried(state, settings),
                            force=force, done_mm=done_mm(state, settings, night) if force else {},
-                           ahead=outlook.ahead, outside_l=outside_l(state, night),
+                           ahead=outlook.ahead, outside_l=theirs, outside_estimated=estimated,
                            own_watering=own_watering(state, settings, night - dt.timedelta(days=1)))
 
 
@@ -964,6 +999,8 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
     night = window.night if window is not None else start.date()
     text = night_mod.window_text(window, settings.window, tz) if window is not None and tz is not None \
         and not force else None
+    if start and end:
+        end = min(end, start + LONGEST_NIGHT)
     ns = night_mod.begin(night, end or start, verdicts, Mode.DRY_RUN, inputs, flows=flows, waits=settings.waits,
                          window=window, window_text=text, force=force,
                          weights_of={z.key: z.weight for z in settings.zones})

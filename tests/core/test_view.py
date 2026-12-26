@@ -6,6 +6,7 @@ import dataclasses
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -15,6 +16,7 @@ from sprink_o_matic.core import (
     alerts,
     codec,
     dryness,
+    fields,
     force,
     gone,
     guard,
@@ -29,11 +31,12 @@ from sprink_o_matic.core import (
 )
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
-from sprink_o_matic.core.budget import Run
+from sprink_o_matic.core.budget import ClosedMonth, Run
 from sprink_o_matic.core.messages import Join, Message
-from sprink_o_matic.core.model import Care, Mode, Spread
+from sprink_o_matic.core.model import CARDS, Care, Mode, Settings, Spread, Tariff
 from sprink_o_matic.core.night import NightWindow, Phase, Sun, Watering
 
+from tests.core.test_fields import ABSURD, NUMBERS, _with_number
 from tests.core.test_sim import FIRST, TZ, run
 from tests.core.test_sim import settings as _sim_settings  # noqa: F401 - the fixture
 
@@ -53,7 +56,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (11, "e561497dc6dd")                   # the shape's version, and a digest of its keys
+SHAPE = (13, "2a484c30fe7c")                   # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -82,7 +85,9 @@ IDS = {"mode": "select.sprink_o_matic_mode", "budget_care": "select.sprink_o_mat
        "zone_skip_tonight.lawn": "switch.sprink_o_matic_zone_skip_tonight_lawn",
        "zone_skip_tonight.verge": "switch.sprink_o_matic_zone_skip_tonight_verge",
        "zone_paused.lawn": "switch.sprink_o_matic_zone_paused_lawn",
-       "zone_paused.verge": "switch.sprink_o_matic_zone_paused_verge"}
+       "zone_paused.verge": "switch.sprink_o_matic_zone_paused_verge",
+       "zone_deficit.lawn": "sensor.sprink_o_matic_zone_deficit_lawn",
+       "zone_deficit.verge": "sensor.sprink_o_matic_zone_deficit_verge"}
 
 
 def _outlook():
@@ -168,7 +173,15 @@ def scenes(settings, after) -> dict:
         nights=(*state.nights[:-1], dataclasses.replace(state.nights[-1], outside_l={"lawn": 200.0})),
         runs=(*state.runs, Run(now, "lawn", 20, 500.0, "manual")))
     E = _everyday
+    dry_verge = dataclasses.replace(live, deficits=live.deficits | {"verge": 1.0})
+    week = _week(_planned(settings, dry_verge, now), now.date())
+    rainy = dataclasses.replace(_outlook(), forecast_rain_mm=40.0)
+    held_back = dataclasses.replace(week, plan=S.plan(week, settings, now, _window(now), rainy, tz=TZ))
+    blind = settings.with_zone("lawn", estimate_lpm=None)
     return {
+        "week": E(settings, week, now),
+        "held": E(settings, held_back, now),
+        "wont_water": E(blind, _planned(blind, dataclasses.replace(week, learned={}), now), now),
         "planned": E(settings, plan, now, need=_need(settings, plan, now)),
         "user": E(settings, plan, now, admin=False),
         "read_only": E(settings, _planned(settings, forced, now), now, admin=False, acts=False,
@@ -188,8 +201,32 @@ def scenes(settings, after) -> dict:
         "fresh": E(settings, fresh, now),
         "short_night": E(short_s, _dismissed_one(_planned(short_s, _gone(short, short_s, now, 1), now), now), now,
                          warnings=(DRY_SPELL,)),
+        "free": E(_priced(settings, blocks=((math.inf, 0.0),)), dataclasses.replace(plan, closed=()), now),
         "ended_early": E(early_s, _planned(early_s, early, now), now, alert=alerts.current(early, early_s)),
     }
+
+
+def _week(state, today):
+    """Seven days for *Lawn* with every mark there is but "nothing", and for *Verge* with little (D-73)."""
+    last = state.nights[-1]
+    day = [today - dt.timedelta(days=i) for i in range(7)]
+
+    def night(i, why, says, **kw):
+        return dataclasses.replace(last, night=day[i], passes=(), delivered_l={}, stopped=None, waits_min={},
+                                   dry_run=False, verdicts={"lawn": why, "verge": "not_due"}, **kw, reasons={
+                                       "lawn": Message(says),
+                                       "verge": Message("why.not_due", {"deficit": 1, "due": 10})})
+
+    nights = (night(5, "no_flow", "why.rain_unknown"),
+              dataclasses.replace(night(4, "water", "why.soil_wet"), waits_min={"wind": 95}, short_l={"lawn": 500.0},
+                                  stopped="window_closed"),
+              night(3, "paused", "why.paused"), night(2, "not_due", "why.nothing_short"),
+              night(1, "rain_forecast", "why.rain_forecast"), night(0, "water", "why.soil_wet"))
+
+    def booked(i, zone, source, litres):
+        return Run(dt.datetime.combine(day[i], dt.time(1), TZ), zone, 20, litres, source, night=day[i])
+    return dataclasses.replace(state, nights=nights, rain_days=((day[2], 6.0),), runs=(
+        booked(0, "lawn", "auto", 500.0), booked(3, "verge", "manual", 200.0)))
 
 
 def _need(settings, state, now):
@@ -232,15 +269,109 @@ def actions(obj) -> list[dict]:
     return [a for v in obj for a in actions(v)] if isinstance(obj, list) else []
 
 
-def test_the_money_says_what_the_budget_covers_or_nothing_while_unknown(settings, after):
+def test_the_costs_say_what_the_month_covers_of_the_need_or_nothing_while_unknown(settings, after):
     state, now = after
     n = _need(settings, state, now)
-    money = _everyday(settings, state, now, need=n)["money"]
-    assert (money["need"], money["need_limit"], money["need_hint"]) == (
+    got = _everyday(settings, state, now, need=n)["water"]
+    assert (got["need"], got["need_limit"], got["need_hint"]) == (
         need.statement(settings, n), "budget", need.hint(settings, n))
-    money = _everyday(settings, state, now)["money"]
-    assert money["need"] is money["need_limit"] is money["need_hint"] is None
-    assert _everyday(settings, state, now, need=dataclasses.replace(n, projected=None))["money"]["need"] is None
+    got = _everyday(settings, state, now)["water"]
+    assert got["need"] is got["need_limit"] is got["need_hint"] is None
+    assert _everyday(settings, state, now, need=dataclasses.replace(n, projected=None))["water"]["need"] is None
+
+
+# ---- the water the month used, beside its cost (D-72) ----
+
+def _watered(state, now, *runs):
+    """The month's runs, each (zone, litres, source, and what else)."""
+    return dataclasses.replace(state, runs=tuple(
+        Run(now - dt.timedelta(hours=1), zone, 10, litres, source, **more) for zone, litres, source, more in runs))
+
+
+def test_the_months_water_is_ours_by_zone_and_adds_up(settings, after):
+    """What the meter counted where there is one, else by the flow and marked; a zone with none says 0."""
+    state, now = after
+    got = _everyday(settings, _watered(state, now, ("lawn", 800.4, "auto", {"metered_l": 1000.4, "extra_l": 300.0}),
+                                       ("lawn", 200.4, "auto", {"metered_l": 200.4})), now)["water"]
+    assert got["zones"] == [{"key": "lawn", "name": "Lawn", "litres": 1201, "estimated": False},
+                            {"key": "verge", "name": "Verge", "litres": 0, "estimated": False}]
+    assert (got["litres"], got["estimated"], got["outside_l"], got["on_paper"]) == (1201, False, 0, False)
+    got = _everyday(settings, _watered(state, now, ("lawn", 0.6, "auto", {}), ("verge", 0.6, "program", {}),
+                                       ("verge", 0.6, "auto", {"estimated": True})), now)["water"]
+    assert [z["estimated"] for z in got["zones"]] == [False, True] and got["estimated"]
+    got = _everyday(settings, _watered(state, now, ("lawn", 0.6, "auto", {}), ("verge", 0.6, "auto", {})), now)["water"]
+    assert [z["litres"] for z in got["zones"]] == [1, 1] and got["litres"] == 2         # what is shown adds up
+
+
+def test_the_months_water_leaves_out_someone_elses_and_a_dry_runs_and_says_so(settings, after):
+    state, now = after
+    got = _everyday(settings, _watered(state, now, ("lawn", 500.0, "manual", {"estimated": True}),
+                                       ("verge", 300.0, "dry_run", {})), now)["water"]
+    assert got["litres"] == 0 and not got["estimated"] and got["on_paper"]
+    assert got["outside_l"] == 500 and got["outside_estimated"]
+
+
+def test_the_months_water_is_the_billing_months(settings, after):
+    """The month that the cost is for: from the meter's reading day. So is the line on a dry run's nights."""
+    state, now = after
+    s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, reading_day=now.day))
+    early = Run(now - dt.timedelta(days=1), "lawn", 10, 700.0, "auto")
+    got = _everyday(s, dataclasses.replace(state, runs=(early,)), now)["water"]
+    assert got["litres"] == 0 and got["month"].key == f"month.{now.month}"
+    assert _everyday(settings, dataclasses.replace(state, runs=(early,)), now)["water"]["litres"] == 700
+    paper = dataclasses.replace(state, runs=(dataclasses.replace(early, source="dry_run"),))
+    assert not _everyday(s, paper, now)["water"]["on_paper"] and _everyday(settings, paper, now)["water"]["on_paper"]
+
+
+def test_a_zone_removed_since_keeps_its_water_in_the_month(settings, after):
+    """Its cost stays in the month too. By its key: its name went with it."""
+    state, now = after
+    got = _everyday(settings, _watered(state, now, ("old", 40.0, "auto", {})), now)["water"]
+    assert got["zones"][-1] == {"key": "old", "name": "old", "litres": 40, "estimated": False} and got["litres"] == 40
+
+
+def test_last_nights_water_is_what_the_page_last_night_says(settings, after):
+    state, now = after
+    v = _everyday(settings, state, now)
+    assert v["water"]["last_night"] == {
+        "night": v["last_night"]["night"], "litres": sum(z["litres"] for z in v["last_night"]["zones"]),
+        "dry_run": v["last_night"]["dry_run"], "estimated": v["last_night"]["estimated"]}
+    assert _everyday(settings, S.new(settings, now), now)["water"]["last_night"] is None
+
+
+def _priced(settings, **tariff):
+    return dataclasses.replace(settings, tariff=Tariff(**{"fixed": 100.0, "flat": (), "blocks": ()} | tariff))
+
+
+@pytest.mark.parametrize(("tariff", "free"), [
+    ({"blocks": ((math.inf, 0.0),)}, True), ({}, True),
+    ({"flat": ((5.0, 10.0),), "blocks": ((math.inf, 0.0),)}, False),
+    ({"blocks": ((15.0, 0.0), (math.inf, 50.0))}, False), ({"blocks": ((math.inf, None),)}, False)])
+def test_water_that_costs_nothing_shows_its_litres_and_no_money(settings, after, tariff, free):
+    """No bill, no budget to hold it to. A lost price isn't free: its cost isn't known, and says so."""
+    state, now = after
+    v = _everyday(_priced(settings, **tariff), dataclasses.replace(state, closed=()), now)
+    assert (v["money"] is None) == free
+    assert v["water"]["litres"] == _everyday(settings, state, now)["water"]["litres"]
+
+
+def test_free_water_still_shows_what_the_last_12_months_cost(settings, after):
+    """The tariff changed, and the months before it had a price."""
+    state, now = after
+    paid = dataclasses.replace(state, closed=(ClosedMonth(dt.date(now.year - 1, 11, 1), 20, 10, 400.0),))
+    money = _everyday(_priced(settings), paid, now)["money"]
+    assert money["spent"] == "$ 0" and money["spent_12"] == "$ 400"
+
+
+@pytest.mark.parametrize("care", list(Care))
+def test_with_free_water_no_budget_care_changes_the_plan(settings, after, care):
+    """What the page says of it when it leaves the choice out."""
+    state, now = after
+    s = _priced(settings, blocks=((math.inf, 0.0),))
+    def plan(c):
+        got = S.plan(dataclasses.replace(state, care=c), s, now, _window(now), _outlook(), tz=TZ).summary
+        return got.delivered_l, got.short_l
+    assert plan(care) == plan(Care.NORMAL)
 
 
 def test_each_zone_in_order_with_what_it_needs(settings, after):
@@ -269,7 +400,7 @@ def test_tonight_is_the_plan_until_the_night_begins_then_the_night(settings, aft
     assert messages.render(got["off"]["tonight"]["doing"]).startswith("Off: no night runs.")
     assert got["alert"]["tonight"]["cut"] is None                             # over: nothing to cut
     assert messages.render(got["alert"]["tonight"]["doing"]) == "The last night stopped: the valve didn't open."
-    assert got["alert"]["alert"]["kind"] == "valve_left_open" and got["alert"]["zones"][0]["valve"] is not None
+    assert got["alert"]["alert"]["kind"] == "valve_left_open" and got["alert"]["zones"][0]["state"]["tone"] == "bad"
 
 
 def test_a_dry_run_never_reads_as_real_watering(settings, after):
@@ -282,10 +413,10 @@ def test_a_dry_run_never_reads_as_real_watering(settings, after):
         True, False, True)
     assert "dry run" in messages.render(dry["tonight"]["cut"]["ask"])
     assert "dry run" not in messages.render(live["tonight"]["cut"]["ask"])
-    until = {"until": "2026-01-13T00:24-03:00"}
-    assert dry["zones"][0]["watering"] == until | {"dry_run": True} and dry["zones"][0]["valve_open"] is False
-    assert live["zones"][0]["watering"] == until | {"dry_run": False} and live["zones"][0]["valve_open"] is True
-    assert live["zones"][1]["watering"] is None and live["zones"][1]["valve_open"] is False
+    says = {k: [messages.render(z["state"]["says"]) for z in v["zones"]] for k, v in (("dry", dry), ("live", live))}
+    assert says["dry"][0] == "Watering until 00:24 (dry run)" and dry["zones"][0]["valve_open"] is False
+    assert says["live"][0] == "Watering until 00:24" and live["zones"][0]["valve_open"] is True
+    assert says["live"][1] == "Waters tonight" and live["zones"][1]["valve_open"] is False
 
 
 @pytest.mark.parametrize(("begun", "now_in", "ends"), [
@@ -299,7 +430,8 @@ def test_a_night_the_mode_changed_under_says_that(settings, after, begun, now_in
     says = _in(v, "en")["tonight"]["doing"]
     assert says.startswith({Mode.OFF: "Off", Mode.DRY_RUN: "Dry run", Mode.LIVE: "Live" if ends else "Lawn"}[now_in])
     assert ("the mode changed, so the night under way ends" in says) is ends
-    assert (v["zones"][0]["watering"] is None) is ends and v["tonight"]["dry_run"] is (begun is Mode.DRY_RUN)
+    waters = messages.render(v["zones"][0]["state"]["says"]).startswith("Watering until")
+    assert waters is not ends and v["tonight"]["dry_run"] is (begun is Mode.DRY_RUN)
 
 
 def test_a_night_with_no_window_says_why(settings, after):
@@ -317,8 +449,9 @@ def test_a_night_with_no_window_says_why(settings, after):
 
 def test_a_valve_still_being_closed_is_said(settings, after):
     got = scenes(settings, after)["closing"]["zones"]
-    assert messages.render(got[0]["valve"]) == "its valve is being switched off" and got[0]["valve_open"] is True
-    assert got[1]["valve"] is None
+    assert got[0]["state"]["tone"] == "bad" and got[0]["valve_open"] is True
+    assert messages.render(got[0]["state"]["says"]) == "its valve is being switched off"
+    assert got[1]["state"]["tone"] != "bad"
 
 
 def test_past_the_budget_the_force_figures_say_what_is_extra(settings, after):
@@ -360,7 +493,8 @@ def test_every_press_asks_first_but_skip_pause_a_care_and_the_force_page(setting
     assert all((a["asks"] == "question") == (a["confirm"] is not None) for a in every)
     assert {a["call"]["domain"] for a in every if a["asks"] == "nothing"} == {"switch", "select"}
     for v in got.values():
-        asked = {c["value"] for c in v["money"]["care"]["choices"] or () if c["action"]["asks"] != "nothing"}
+        choices = v["money"] and v["money"]["care"]["choices"] or ()              # none with free water (D-72)
+        asked = {c["value"] for c in choices if c["action"]["asks"] != "nothing"}
         assert asked <= {"yolo"}                                                  # Save is enough for the others
         assert all(c["action"]["asks"] == "question" for c in v["mode"]["choices"] or ())
     assert asked == {"yolo"}
@@ -445,6 +579,16 @@ def test_a_tank_never_known_is_unknown_not_empty(settings, after):
     assert of(tank.Tank())["level_l"] is None and of(tank.Tank())["available_l"] == 0
     empty = tank.Tank(estimate_l=0.0, known_at=now)
     assert of(empty)["level_l"] == 0 and of(tank.full(tank.Tank(), now, settings.tank))["fraction"] == 1.0
+
+
+def test_a_tanks_level_is_an_estimate_unless_its_sensor_reads_it(settings, after):
+    """D-74: what is counted by the fill flow or the fill rate is marked, and so is a level carried on without its
+    sensor."""
+    state, now = after
+    of = lambda **kw: _everyday(settings, dataclasses.replace(  # noqa: E731
+        state, tank=tank.Tank(estimate_l=500.0, known_at=now, **kw)), now)["tank"]["estimated"]
+    assert [s for s in tank.Source if not of(source=s)] == [tank.Source.LEVEL]
+    assert of(source=tank.Source.LEVEL, calculated=True)
 
 
 @pytest.mark.parametrize(("reason", "says"), [
@@ -833,13 +977,36 @@ def test_a_changed_shape_needs_a_new_version(settings, after):
     assert (view.PANEL_VERSION, digest) == SHAPE, "the shape changed: raise PANEL_VERSION and set SHAPE"
 
 
+@pytest.mark.parametrize("f", NUMBERS, ids=lambda f: f.path)
+def test_a_stored_number_stops_the_setup_or_the_page_can_be_drawn(settings, after, f):
+    """Whatever the number (F-226): with one that gets past the setup the page would stay on "Loading…"."""
+    state, now = after
+    for value in ABSURD.values():
+        for raw in _with_number(f, value):
+            stored = codec.dump(settings)
+            node = stored["zones"][0] if f.per_zone else stored
+            *above, name = f.path.split(".")[2 if f.per_zone else 0:]
+            for k in above:
+                node = node[k]
+            node[name] = raw
+            if fields.unusable(stored):
+                continue
+            try:
+                s = codec.load(Settings, stored)
+            except (OverflowError, TypeError, ValueError):
+                continue                                        # the setup stops, and says why (F-236)
+            for mode in (Mode.DRY_RUN, Mode.OFF):
+                view.render(_everyday(s, dataclasses.replace(state, mode=mode), now), None)
+    assert not fields.unusable(codec.dump(settings))
+
+
 def test_each_zones_flow_says_measured_or_estimated(settings, after):
     """F-214: the flow in use, and where it is from."""
     state, now = after
     state = dataclasses.replace(state, learned={"lawn": water.Learned((water.Rate(30.0),))})
     lawn, verge = view.render(view.everyday(settings, state, now, view.Read()), None)["zones"]
     assert lawn["flow"] == {"lpm": 30.0, "estimated": False, "says": "Flow 30 L/min, measured"}
-    assert verge["flow"] == {"lpm": 25, "estimated": True, "says": "Flow 25 L/min, estimated"}
+    assert verge["flow"] == {"lpm": 25, "estimated": True, "says": "Flow about 25 L/min"}
     none = settings.with_zone("verge", estimate_lpm=None)
     assert view.everyday(none, state, now, view.Read())["zones"][1]["flow"] is None
 
@@ -865,7 +1032,7 @@ def test_the_ledger_is_paged_newest_first(settings, after):
 
 
 def test_the_everyday_view_is_small(settings, after):
-    assert max(len(json.dumps(view.render(v, _table("es")))) for v in scenes(settings, after).values()) < 16_000
+    assert max(len(json.dumps(view.render(v, _table("es")))) for v in scenes(settings, after).values()) < 17_500
 
 
 def test_a_push_waits_for_a_change_worth_showing(settings, after):
@@ -915,7 +1082,8 @@ def test_the_recorded_words_are_what_the_backend_gives(lang):
 def test_every_word_the_page_asks_for_is_in_every_language():
     """The frontend says `page.<key>`: each key it uses is in English and in Spanish."""
     source = "".join(p.read_text() for p in (pathlib.Path(__file__).parents[2] / "frontend" / "src").glob("*.ts"))
-    used = {*re.findall(r'this\.t\("([a-z_0-9]+)"', source), *re.findall(r'words\["page\.([a-z_0-9]+)"\]', source)}
+    used = {*(f"figure.{c}" for c in CARDS), *re.findall(r'\bt\("([a-z_0-9]+)"', source),
+            *re.findall(r'words\["page\.([a-z_0-9]+)"\]', source)}
     assert {"title", "loading", "menu", "lost"} <= used
     for lang in ("en", "es"):
         have = view.words(_table(lang))
@@ -925,4 +1093,5 @@ def test_every_word_the_page_asks_for_is_in_every_language():
                 [k for k in used if have[f"page.{k}"] == messages.EN[f"panel.page.{k}"] and k not in SAME_IN_ES]
 
 
-SAME_IN_ES = {"force_zone", "probe", "debug_fresh"}              # only figures, units and names
+SAME_IN_ES = {"force_zone", "water_zone", "probe", "debug_fresh", "figure_litres", "figure_minutes", "row_zone",
+              "day"}                                                           # only figures, units and names

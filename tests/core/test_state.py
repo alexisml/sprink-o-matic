@@ -5,12 +5,12 @@ import random
 import time
 
 import pytest
-from sprink_o_matic.core import budget, codec, meter, report, tariff
+from sprink_o_matic.core import budget, codec, meter, planner, report, tariff, water
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.force import Force, Kind
 from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Care, Mode, Spread, SupplyType, Tariff
-from sprink_o_matic.core.night import Sun
+from sprink_o_matic.core.night import Stop, Sun
 from sprink_o_matic.core.water import Learned, Measured, Rate
 
 TZ = dt.timezone(dt.timedelta(hours=-3))
@@ -177,13 +177,29 @@ def test_a_plan_on_extreme_settings_comes_back_soon_and_is_plain_json(settings, 
         s, night=dataclasses.replace(s.night, max_l=pick([1e-3, 3000, 3010, 1e7])),
         supply=dataclasses.replace(s.supply, type=pick(list(SupplyType))),
         waits=dataclasses.replace(s.waits, run_min=pick([0, 3, 60]), block_max_min=pick([60, 120]), soak_min=0),
-        tariff=Tariff(0, (), pick([((inf, 0),), ((inf, inf),), ((15, 10), (inf, 1e-9)), ()])),
+        tariff=Tariff(0, (), pick([((inf, 0),), ((inf, 1e12),), ((15, 10), (inf, 1e-9)), ()])),
         budget=dataclasses.replace(s.budget, summer=pick([0, 3000, 1e15]), year=1e15, spread=pick(list(Spread))))
     st = dataclasses.replace(S.tank_full(S.new(s, NOW), s, NOW), deficits={"lawn": 25.0, "verge": 12.0})
     began = time.process_time()
     p = S.plan(st, s, NOW, (NOW, NOW + 24 * H), S.Outlook(), force=force and Force(Kind(force)))
     assert time.process_time() - began < 10
     json.dumps([report.force_rows(s, p), p.summary.limit, p.cost], allow_nan=False, default=str)
+
+
+def test_a_plan_steps_through_two_days_at_most_whatever_its_windows_end(settings):
+    """Minute by minute, and this one never gets to water: a window of a year would take a minute to go through."""
+    owed = {"lawn": planner.Verdict("lawn", planner.Why.WATER, 9.0, 9.0, litres=500)}
+    summary, ended = S.simulate(settings, owed, start=NOW, end=NOW + 365 * 24 * H, tank=S.new(settings, NOW).tank,
+                                flows=water.flows(settings, {}), wind=lambda _: 100.0)
+    assert ended == NOW + 48 * H and summary.stopped == Stop.WINDOW_CLOSED
+
+
+def test_a_plan_has_all_the_water_of_a_night_that_waits_almost_two_days(settings):
+    owed = {"lawn": planner.Verdict("lawn", planner.Why.WATER, 9.0, 9.0, litres=100)}
+    summary, ended = S.simulate(settings, owed, start=NOW, end=NOW + 48 * H,
+                                tank=S.tank_full(S.new(settings, NOW), settings, NOW).tank,
+                                flows=water.flows(settings, {}), wind=lambda t: 100.0 * (t < NOW + 40 * H))
+    assert ended > NOW + 40 * H and summary.delivered_l["lawn"] == pytest.approx(100) and not summary.stopped
 
 
 def test_only_the_newest_night_keeps_its_trace(settings):

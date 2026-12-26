@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -45,9 +45,9 @@ def home_site(hass: HomeAssistant) -> Site:
     return Site(float(hass.config.latitude), float(hass.config.longitude), float(hass.config.elevation or 0))
 
 
-def _input_problem(code: str, key: str = "", zone: str | None = None) -> F.Problem:
+def _input_problem(code: str, key: str = "", zone: str | None = None, why: Message | None = None) -> F.Problem:
     """An input refused, or (no key) the inputs together: the code says it all."""
-    return F.Problem(".".join(("entities", *(("zones", zone) if zone else ()), key)) if key else "", code)
+    return F.Problem(".".join(("entities", *(("zones", zone) if zone else ()), key)) if key else "", code, why)
 
 
 def _zone_unit_problems(hass: HomeAssistant, key: str, typed: dict) -> list[F.Problem]:
@@ -64,18 +64,69 @@ def _zone_unit_problems(hass: HomeAssistant, key: str, typed: dict) -> list[F.Pr
 
 def _entity_problems(typed: dict[str, Any], zone: str | None = None) -> list[F.Problem]:
     """What the inputs' table refuses, of every input that isn't a zone's or of all of a zone's: a required one
-    missing, an entity of a kind it doesn't take, one where it takes several (or the other way), an unknown key."""
+    missing, an entity of a kind it doesn't take, one where it takes several (or the other way), an unknown name."""
     table = {i.key: i for i in (input_table.GLOBAL if zone is None else input_table.ZONE)}
-    out = [_input_problem("bad_value", key, zone) for key in typed if key not in table and key not in NOTIFY]
+    out = [_input_problem("unknown", key, zone) for key in typed if key not in table and key not in NOTIFY]
     for key, spec in table.items():
         value = typed.get(key)
         if value in (None, "", []):
             out += [_input_problem("required", key, zone)] if spec.required else []
-        elif not isinstance(value, list if spec.multiple else str) or not all(
-                isinstance(e, str) and valid_entity_id(e) and e.partition(".")[0] in spec.domains
-                for e in (value if spec.multiple else [value])):
-            out.append(_input_problem("bad_value", key, zone))
+        elif why := _misshapen(spec, value) or _misread(spec, value if spec.multiple else [value]):
+            out.append(_input_problem("bad_value", key, zone, why))
     return out
+
+
+def _misread(spec: input_table.Input, ids: list[str]) -> Message | None:
+    """Why an input can't be read from one of these; None when it can from each."""
+    if not all(valid_entity_id(e) for e in ids):
+        return Message("problem.entity_id")
+    if not all(e.partition(".")[0] in spec.domains for e in ids):
+        return Message("problem.entity_kind", {"kinds": ", ".join(spec.domains)})
+    return None
+
+
+def _misshapen(spec: input_table.Input, value: Any) -> Message | None:
+    """Why an input isn't in the shape its field shows and the readers take; None when it is, or empty."""
+    if value in (None, "", []) or (isinstance(value, list) and all(isinstance(e, str) for e in value) if spec.multiple
+                                   else isinstance(value, str)):
+        return None
+    return Message("problem.entity_list" if spec.multiple else "problem.entity")
+
+
+def _usable_inputs(stored: Any) -> tuple[dict[str, Any], list[F.Problem]]:
+    """A copy of the stored inputs without what isn't in the shape its field shows and the readers take, and that,
+    named. An entity that is gone or of another kind stays: its field shows it."""
+    def split(given: Any, path: str, wrong: Callable[[str, Any], Message | None]) -> tuple[dict, list[F.Problem]]:
+        if not isinstance(given, dict):
+            return {}, [F.Problem(path, "bad_value", Message("problem.mapping"))]
+        bad = {k: why for k, v in given.items() if (why := wrong(k, v))}
+        return {k: v for k, v in given.items() if k not in bad}, [
+            F.Problem(f"{path}.{k}", "bad_value", why) for k, why in bad.items()]
+
+    def mapping(_key: str, value: Any) -> Message | None:
+        return None if isinstance(value, dict) else Message("problem.mapping")
+
+    def entity(table: tuple[input_table.Input, ...]) -> Callable[[str, Any], Message | None]:
+        known = {i.key: i for i in table}
+        return lambda key, value: _misshapen(known[key], value) if key in known else None      # else nobody reads it
+
+    def part(key: str, value: Any) -> Message | None:
+        return (mapping if key in ("zones", "notify") else entity(input_table.GLOBAL))(key, value)
+
+    kept, out = split(json.loads(json.dumps(stored)), "entities", part)
+    if "zones" in kept:
+        kept["zones"], bad = split(kept["zones"], "entities.zones", mapping)
+        out += bad
+        for zone, inputs in kept["zones"].items():
+            kept["zones"][zone], bad = split(inputs, f"entities.zones.{zone}", entity(input_table.ZONE))
+            out += bad
+    return kept, out
+
+
+def unusable(options: Mapping[str, Any]) -> list[F.Problem]:
+    """What stops the setup, by name: of the settings, what their one rule refuses (`fields.read`); of the inputs, what
+    isn't in the shape the readers take. Configure asks the same, so there is always something to put right there."""
+    return F.unusable(options.get("settings")) + _usable_inputs(options.get("entities"))[1]
 
 
 def _given(typed: dict[str, Any]) -> dict[str, Any]:
@@ -88,15 +139,17 @@ def _is_action(hass, action: str) -> bool:
     return bool(service) and hass.services.has_service(domain, service)
 
 
+def _figured[T](hass: HomeAssistant, data: dict, work: Callable[[Settings], T]) -> T | None:
+    """What a page tells of the settings as a whole; None while one of them can't be used, which its field's own check
+    names: what is only told never keeps a page from opening."""
+    return None if F.unusable(data) else work(Settings.from_dict(F.resolve(data, home_site(hass))))
+
+
 def window_year(hass: HomeAssistant, data: dict) -> night_mod.Year | None:
-    """The window over the coming year at Home Assistant's location (F-220); None if the settings don't load."""
-    try:
-        settings = Settings.from_dict(F.resolve(data, home_site(hass)))
-    except (KeyError, TypeError, ValueError):
-        return None
+    """The window over the coming year at Home Assistant's location (F-220); None if it can't be told."""
     tz = dt_util.get_time_zone(hass.config.time_zone)
-    return night_mod.year(settings.window, tz, sun.table(hass), dt_util.now(tz).date(),
-                          settings.waits.run_min)
+    return _figured(hass, data, lambda s: night_mod.year(s.window, tz, sun.table(hass), dt_util.now(tz).date(),
+                                                         s.waits.run_min))
 
 
 def window_problems(hass: HomeAssistant, data: dict) -> list[F.Problem]:
@@ -117,11 +170,7 @@ def coverage_short(hass: HomeAssistant, data: dict) -> coverage.Coverage | None:
     """F-227 (D-61): the coverage when the window or the tank can't deliver what the zones need on an average day
     of the hottest month; None when they can, or it can't be told (the settings can't be used, no zone has a flow
     estimate, no window that night)."""
-    try:
-        c = sun.coverage(hass, Settings.from_dict(F.resolve(data, home_site(hass))))
-    except (KeyError, TypeError, ValueError):
-        return None
-    return c if c is not None and c.causes else None
+    return _figured(hass, data, lambda s: c if (c := sun.coverage(hass, s)) is not None and c.causes else None)
 
 
 def coverage_warning(hass: HomeAssistant, data: dict) -> list[Message]:
@@ -141,15 +190,9 @@ def window_says(hass: HomeAssistant, data: dict) -> list[Message]:
     return out
 
 
-def _unloadable(hass: HomeAssistant, data: dict) -> list[F.Problem]:
-    """The last guard before anything is stored: settings the model can't load though no check refuses them. That is a
-    check missing in `F.read`, which the log tells."""
-    try:
-        Settings.from_dict(F.resolve(data, home_site(hass)))
-    except (KeyError, TypeError, ValueError):
-        _LOGGER.exception("These settings don't load, and no check says why")
-        return [F.Problem("", "invalid_settings")]
-    return []
+def _whole(hass: HomeAssistant, stored: Any) -> dict | None:
+    """The stored settings with every default; None if they don't load."""
+    return _figured(hass, stored, codec.dump)
 
 
 def _same_ids(data: dict) -> list[F.Problem]:
@@ -198,23 +241,32 @@ def zone_of(p: F.Problem) -> str | None:
     return parts[1] if parts[0] == "zones" and len(parts) > 1 else None
 
 
+def _is_input(p: F.Problem) -> bool:
+    return p.path.partition(".")[0] == "entities"
+
+
 def _label(p: F.Problem) -> Name | None:
-    """The setting or the input a problem is about, by its name in the forms; None when it is about more."""
-    *above, key = p.path.split(".")
-    if above[:1] == ["entities"]:
+    """The setting or the input a problem is about, by its name in the forms; None when it is about more, or nothing
+    the forms have."""
+    key = p.path.split(".")[-1]
+    if _is_input(p):
+        if key not in {i.key for i in (input_table.ZONE if zone_of(p) else input_table.GLOBAL)} | set(NOTIFY):
+            return None
         return Name(f"options.step.{'zone' if zone_of(p) else 'inputs'}.data.{key}")
     try:
         f = F.field(p.path)
     except ValueError:
         return None
+    if f.kind == "key":                                   # its reason names it, and no form has it
+        return None
     return Name(f"options.step.{'zone_settings' if f.group == 'zones' else f.group}.data.{f.key}")
 
 
+_GROUP_OF = {f.path.split(".")[0]: f.group for f in F.FIELDS}          # a section is all on one page
+
+
 def _in_group(p: F.Problem, group: str) -> bool:
-    try:
-        return F.field(p.path).group == group
-    except ValueError:
-        return p.path.split(".")[0] == group
+    return _GROUP_OF.get(p.path.split(".")[0]) == group
 
 
 @dataclass(frozen=True)
@@ -232,11 +284,14 @@ class Draft:
     """An entry's settings and inputs while they are edited; `entry` None: a new one's. Nothing is stored."""
 
     def __init__(self, hass: HomeAssistant, settings: dict, entities: dict, *, numbered: int = 0,
-                 entry: ConfigEntry | None = None, hidden: frozenset[str] = frozenset()) -> None:
+                 entry: ConfigEntry | None = None, hidden: frozenset[str] = frozenset(),
+                 left_out: Iterable[F.Problem] = ()) -> None:
         self.hass, self.entry = hass, entry
         self.settings, self.entities = settings, entities
         self.numbered = numbered                 # F-225: the highest zone number given (never given again)
         self.hidden = hidden                     # settings not to be written (the run maximum's update step)
+        self.left_out = list(left_out)           # what is stored and can't be used, until its part is taken
+        self.mended = bool(self.left_out)
         self.tank_saved = False                  # the tank's group was taken: a sensor kept on purpose (F-071)
         self._tank_stored = self._tank_part() if entry is not None else None
         self._opened = self._copy() if entry is not None else None              # what it was opened on
@@ -244,19 +299,23 @@ class Draft:
     @classmethod
     def of(cls, hass: HomeAssistant, entry: ConfigEntry) -> Draft:
         """Every setting, those the entry predates included (with their defaults), so each can be seen and set;
-        the site only as set: an empty value is Home Assistant's own (F-222)."""
-        stored = entry.options.get("settings", {})
-        settings = codec.dump(Settings.from_dict(F.resolve(stored, home_site(hass))))
+        the site only as set: an empty value is Home Assistant's own (F-222). It opens on anything stored: what
+        can't be used is left out and named (`left_out`), or the owner couldn't put it right."""
+        stored, numbered, left_out = F.usable(entry.options.get("settings", {}),
+                                              F.highest_given(entry.options.get("zones_numbered")))
+        if (settings := _whole(hass, stored)) is None:             # one that must be given is missing, or two disagree
+            settings = F.copy(stored)                              # Save names it
         site = {k: v for k, v in (stored.get("site") or {}).items() if v is not None}
-        settings.pop("site")
+        settings.pop("site", None)
         if site:
             settings["site"] = site
         # an install made before the run maximum whose update step hasn't settled it (runtime.py)
         pending = block_max_pending(entry.minor_version, const.ENTRY_MINOR_VERSION, stored.get("waits") or {})
         if pending:
-            del settings["waits"]["block_max_min"]      # not the editor's to write: the update step's
-        return cls(hass, settings, json.loads(json.dumps(entry.options.get("entities", {}))), entry=entry,
-                   numbered=F.highest_zone(settings.get("zones") or [], entry.options.get("zones_numbered", 0)),
+            settings.get("waits", {}).pop("block_max_min", None)      # not the editor's to write: the update step's
+        entities, bad = _usable_inputs(entry.options.get("entities", {}))
+        return cls(hass, settings, entities, entry=entry, left_out=left_out + bad,
+                   numbered=F.highest_zone(settings.get("zones") or [], numbered),
                    hidden=frozenset({"waits.block_max_min"} if pending else ()))
 
     @property
@@ -283,10 +342,13 @@ class Draft:
         if group == "zones" and zone is None:
             zone, numbered = F.next_zone_key(data.get("zones") or [], numbered)
             data.setdefault("zones", []).append({"key": zone})
-        for edge in F.EDGES:                         # a window edge is saved whole, as it is shown
-            if any(F.edge_of(f.path) == edge for f in specs):
-                F.replace_edge(data, edge)
-        problems = [p for f in specs if (p := F.apply(data, f, typed.get(f.key), zone))]
+        edges = [e for e in F.EDGES if any(F.edge_of(f.path) == e for f in specs)]
+        for edge in edges:                           # a window edge is saved whole, as it is shown
+            F.replace_edge(data, edge)
+        problems = [p for f, raw in F.emptied_last({f: typed.get(f.key) for f in specs})
+                    if (p := F.apply(data, f, raw, zone))]
+        for edge in edges if not problems else ():
+            F.fill_edge(data, edge)
         if not problems and self.new:
             problems = [p for p in F.check(data) if _in_group(p, group)]
         elif not problems:
@@ -321,6 +383,12 @@ class Draft:
     def take(self, change: Change) -> None:
         self.settings, self.numbered = change.settings, change.numbered
         self.tank_saved = self.tank_saved or change.group == "tank"
+        self._put_right(lambda p: p.path == "settings" or
+                        _in_group(p, change.group) and zone_of(p) in (None, change.zone))
+
+    def _put_right(self, these: Callable[[F.Problem], bool]) -> None:
+        """What was left out isn't told any more once its part is taken."""
+        self.left_out = [p for p in self.left_out if not these(p)]
 
     def paste(self, pasted: Any) -> list[F.Problem]:
         """The whole settings, as YAML gives them: taken unless refused."""
@@ -334,10 +402,10 @@ class Draft:
         if gone := self._gone_tonight(keys):
             return gone
         plain, problems = F.read(pasted)
-        if problems := problems or _same_ids(plain) or _unloadable(self.hass, plain) or \
-                window_problems(self.hass, plain):
+        if problems := problems or _same_ids(plain) or window_problems(self.hass, plain):
             return problems
         self.settings, self.numbered = plain, numbered
+        self._put_right(lambda p: not _is_input(p))
         return []
 
     # --- the zones ---
@@ -366,10 +434,11 @@ class Draft:
         if self._held(key):
             return [F.Problem(f"zones.{key}", "valve_running")]
         data = {**self.settings, "zones": [z for z in self.zones if z["key"] != key]}
-        if problems := F.check(data):
+        if problems := F.new_problems(self.settings, data):
             return problems
         self.settings = data
         self.entities.get("zones", {}).pop(key, None)
+        self._put_right(lambda p: zone_of(p) == key)
         return []
 
     # --- the inputs ---
@@ -382,7 +451,11 @@ class Draft:
         if action := typed.get("notify_action") or None:
             data = typed.get("notify_data")
             self.entities["notify"] = {"action": action} | ({"data": data} if data else {})
-        return _entity_problems(typed) or list(self._input_problems(typed))[:1] or self._together()
+        problems = _entity_problems(typed) or list(self._input_problems(typed))[:1] or self._together()
+        if not problems:
+            zones = {z["key"] for z in self.zones}
+            self._put_right(lambda p: _is_input(p) and zone_of(p) not in zones)
+        return problems
 
     def _input_problems(self, typed: dict[str, Any]) -> Iterator[F.Problem]:
         action, data = typed.get("notify_action") or None, typed.get("notify_data") or None
@@ -433,6 +506,7 @@ class Draft:
                 or self._running_valve(zone, typed) or self.new and self._shared_valve(zone, typed):
             return problems
         self.entities.setdefault("zones", {})[zone] = _given(typed)
+        self._put_right(lambda p: _is_input(p) and zone_of(p) == zone)
         return []
 
     def _held(self, zone: str) -> bool:
@@ -460,7 +534,7 @@ class Draft:
         """One valve on two zones: its water would be counted twice, and each would stop the other's night. Refused
         only when it is new, not two that have shared it since before this rule."""
         valve = inputs.get("valve")
-        stored = self.entry.options.get("entities", {}).get("zones", {}) if self.entry else {}
+        stored = _usable_inputs(self.entry.options.get("entities", {}))[0].get("zones", {}) if self.entry else {}
 
         def had(z: str) -> bool:
             return stored.get(z, {}).get("valve") == valve
@@ -479,12 +553,20 @@ class Draft:
     def says(self, problems: list[F.Problem], zone: str | None = None) -> Join:
         """The problems in words, in any language: each with the names its setting and its zone have in the forms;
         `zone`: the one being edited, not named."""
-        def one(p: F.Problem) -> Message | Name:
-            said, label, about = F.reason(p), _label(p), zone_of(p)
-            if label is not None:
-                said = Message("problem", {"path": label, "reason": said})
-            return said if about in (None, zone) else Message("verdict", {"zone": self.name(about), "why": said})
-        return Join(tuple(map(one, problems)))
+        return Join(tuple(self._one(p, _label(p), zone) for p in problems))
+
+    def _one(self, p: F.Problem, label: Name | str | None, zone: str | None = None) -> Message | Name:
+        said, about = F.reason(p), zone_of(p)
+        if label is not None:
+            said = Message("problem", {"path": label, "reason": said})
+        return said if about in (None, zone) else Message("verdict", {"zone": self.name(about), "why": said})
+
+    def says_left_out(self) -> list[Message]:
+        """What is stored and can't be used, by its name in the forms or, with no field of its own, as it is written."""
+        if not self.left_out:
+            return []
+        return [Message("settings.left_out", {"problems": Join(tuple(
+            self._one(p, None if p.code == "bad_key" else _label(p) or p.path) for p in self.left_out))})]
 
     def drop_stray_inputs(self) -> None:
         """The inputs of zones no longer in the settings go."""
@@ -505,8 +587,11 @@ class Draft:
 
     def problems(self) -> list[F.Problem]:
         """The whole, before it is stored: tonight's night may have begun since a part was taken."""
-        if problems := F.check(self.settings) or _unloadable(self.hass, self.settings) or self._together():
+        if problems := F.check(self.settings) or self._together():
             return problems
+        if self.mended and (problems := [p for z in (None, *(z["key"] for z in self.zones))
+                                         for p in _entity_problems(self.inputs(z), z) if p.code != "unknown"]):
+            return problems              # an input left out may be one it can't do without; an unknown one isn't read
         if gone := self._gone_tonight({z["key"] for z in self.zones}):
             return gone
         return [p for z in self.zones for p in self._valve_problems(z["key"], self.inputs(z["key"]))]
@@ -517,7 +602,7 @@ class Draft:
         waits = self.settings.get("waits") or {}
         if not self.hidden or "block_max_min" in waits:
             return self.settings
-        stored = (self.entry.options.get("settings", {}).get("waits") or {}).get("block_max_min")
+        stored = F.usable(self.entry.options.get("settings", {}), 0)[0].get("waits", {}).get("block_max_min")
         return self.settings if stored is None else {**self.settings, "waits": {**waits, "block_max_min": stored}}
 
     def _settings(self) -> Settings:
@@ -550,7 +635,7 @@ class Draft:
     @property
     def changed(self) -> bool:
         """Whether storing it changes anything."""
-        return self.options() != Draft.of(self.hass, self.entry).options()
+        return self.mended or self.options() != Draft.of(self.hass, self.entry).options()
 
     def asks(self) -> list[Message]:
         """What storing a change does to tonight, to be asked first (F-232): the watering under way goes on with
@@ -591,5 +676,5 @@ class Draft:
 
     def _tank_part(self) -> dict:
         """What Tank full's word against the level sensor stands on (F-071)."""
-        return F.copy({"tank": Settings.from_dict(F.resolve(self.settings, home_site(self.hass))).tank,
-                       "level": self.entities.get("tank_level")})
+        settings = _whole(self.hass, self.settings) or {}
+        return F.copy({"tank": settings.get("tank"), "level": self.entities.get("tank_level")})

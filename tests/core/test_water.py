@@ -2,6 +2,7 @@ import copy
 import dataclasses
 
 import pytest
+from sprink_o_matic.core import fields as F
 from sprink_o_matic.core import water
 from sprink_o_matic.core.model import Settings
 from sprink_o_matic.core.water import Flow, Learned, Measured, Source
@@ -206,8 +207,7 @@ def test_a_meter_and_an_estimate_that_disagree_are_said(settings):
 
 @pytest.mark.parametrize("factor", [1, 4])
 def test_the_bound_is_kept_sensible(factor):
-    with pytest.raises(ValueError, match="meter_factor"):
-        Settings.from_dict(copy.deepcopy(GENERIC) | {"meter_factor": factor})
+    assert [p.path for p in F.check(GENERIC | {"meter_factor": factor})] == ["meter_factor"]
 
 
 # ---- the warnings -----------------------------------------------------------------------------------
@@ -225,9 +225,7 @@ def test_the_run_warnings(settings):
 # ---- the settings -----------------------------------------------------------------------------------
 
 def test_unknown_supply_meter_place_is_refused():
-    d = copy.deepcopy(GENERIC) | {"supply_meter": "garden"}
-    with pytest.raises(ValueError, match="not mains, pump or null"):
-        Settings.from_dict(d)
+    assert [p.path for p in F.check(GENERIC | {"supply_meter": "garden"})] == ["supply_meter"]
 
 
 def test_the_flags_from_before_the_meters_were_read_are_dropped():

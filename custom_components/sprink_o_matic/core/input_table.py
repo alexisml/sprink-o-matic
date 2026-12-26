@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 import enum
+import math
 from dataclasses import dataclass
 
 
@@ -154,6 +155,52 @@ def unknown(entities: dict) -> list[str]:
     or a newer release's. Nothing reads them, so the entity chosen there would be missed without a word."""
     return [k for k in entities if k not in _BY_KEY[False] and k not in NOT_INPUTS] + [
         f"{z}.{k}" for z, given in entities.get("zones", {}).items() for k in given if k not in _BY_KEY[True]]
+
+
+UNREAD, UNREACHABLE = "unread", "unreachable"
+
+
+@dataclass(frozen=True)
+class Lack:
+    """An input that isn't as it should be, for the panel's banner (core/fine.py)."""
+
+    kind: str           # UNREAD: it can't be read; UNREACHABLE: so the controller can't be reached; or an Issue's kind
+    key: str            # as an Issue's
+    name: str           # its entity's
+
+
+def lacks(entities: dict, seen: dict[str, tuple[str, dt.datetime]], names: dict[str, str], now: dt.datetime, *,
+          down: tuple[str, ...] = (), issues: tuple[Issue, ...] = (), ignored: frozenset[str] = frozenset()
+          ) -> tuple[Lack, ...]:
+    """Every chosen input that can't be read now, and every repair about one, in table order. `seen`: each entity's
+    state and when it reported; none for one that doesn't exist or is unavailable. `down`: what says that the controller
+    can't be reached (`night.controller_down`). `ignored`: the entities whose repair the person chose to ignore.
+    An input that isn't required has a fallback, and may have nothing to say for long ("unknown", or the same value): it
+    counts only once it is gone or unavailable."""
+    def reads(spec_: Input, e: str) -> bool:
+        if (got := seen.get(e)) is None or not spec_.required:
+            return got is not None
+        state, reported = got
+        return state != "unknown" and fresh(spec_, reported, now) and (
+            spec_.kind is Kind.STATE or _number(state))
+
+    out = []
+    for key, spec_, e in chosen(entities):
+        zone, _, _ = key.rpartition(".")
+        if (f"{spec_.key}.{zone}" if zone else key) in down:
+            out.append(Lack(UNREACHABLE, key, names.get(e, e)))
+        elif not reads(spec_, e) and (spec_.required or e not in ignored):
+            out.append(Lack(UNREAD, key, names.get(e, e)))
+    unread = {x.name for x in out}
+    return (*out, *(Lack(i.kind, i.key, name) for i in issues
+                    if i.entity not in ignored and (name := names.get(i.entity, i.entity)) not in unread))
+
+
+def _number(state: str) -> bool:
+    try:
+        return math.isfinite(float(state))
+    except ValueError:
+        return False
 
 
 def issues(entities: dict, present: set[str], with_statistics: set[str],

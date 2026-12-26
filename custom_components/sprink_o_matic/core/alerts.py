@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 
 from . import failed as failed_mod
-from . import guard, rain
+from . import guard, input_table, rain
 from . import state as S
 from .messages import Message
 from .model import Mode, Settings
@@ -25,7 +25,7 @@ def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:
     def name(ids) -> str:
         return ", ".join(friendly.get(e, e) for e in ([ids] if isinstance(ids, str) else ids))
 
-    out = {k: name(v) for k, v in entities.items() if k not in ("zones", "notify") and v}
+    out = {i.key: name(v) for i in input_table.GLOBAL if (v := entities.get(i.key))}
     out |= {f"valve.{z}": name(e["valve"]) for z, e in entities.get("zones", {}).items() if e.get("valve")}
     src = rain.source(entities)
     if src is rain.Source.GAUGE:

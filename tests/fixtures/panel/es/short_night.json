@@ -2,12 +2,26 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No se abre ninguna válvula.",
+   "El plan queda en el máximo absoluto por noche (1800 L): revisá los ajustes.",
+   "Esta noche se regaría, desde las 00:05: Verge.",
+   "Lawn: su parte de una noche corta era muy chica para contar (unos 299 L)."
+  ],
+  "title": "Simulacro",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": [
   {
    "at": "2026-01-12",
    "holds": false,
    "key": "uneven_weight_verge",
-   "says": "Verge quedó más seca que las otras zonas en 6 de las últimas 10 noches cortas: un peso de 3 (ahora 2) las habría igualado."
+   "says": "Verge quedó más seca que las otras zonas en 6 de las últimas 10 noches cortas: una importancia de 3 (ahora 2) las habría igualado."
   }
  ],
  "entry_id": "entry",
@@ -19,6 +33,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 22",
      "cost": "$ 22",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 1750,
@@ -26,20 +41,22 @@
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 250,
        "minutes": 10,
        "mm": 0.8,
        "name": "Lawn",
-       "says": "riega 300 L (10 mm) (estimado)"
+       "says": "riega unos 300 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 1500,
        "minutes": 60,
        "mm": 7.5,
        "name": "Verge",
-       "says": "riega 1500 L (10 mm) (estimado)"
+       "says": "riega unos 1500 L (10 mm)"
       }
      ]
     },
@@ -70,6 +87,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 22",
      "cost": "$ 22",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 1750,
@@ -77,20 +95,22 @@
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 250,
        "minutes": 10,
        "mm": 0.8,
        "name": "Lawn",
-       "says": "riega 300 L (10 mm) (estimado)"
+       "says": "riega unos 300 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 1500,
        "minutes": 60,
        "mm": 7.5,
        "name": "Verge",
-       "says": "riega 1500 L (10 mm) (estimado)"
+       "says": "riega unos 1500 L (10 mm)"
       }
      ]
     },
@@ -126,6 +146,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 22",
      "cost": "$ 22",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 1750,
@@ -133,20 +154,22 @@
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 250,
        "minutes": 10,
        "mm": 0.8,
        "name": "Lawn",
-       "says": "riega 300 L (10 mm) (estimado)"
+       "says": "riega unos 300 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 1500,
        "minutes": 60,
        "mm": 7.5,
        "name": "Verge",
-       "says": "riega 1500 L (10 mm) (estimado)"
+       "says": "riega unos 1500 L (10 mm)"
       }
      ]
     },
@@ -182,6 +205,7 @@
      "as_of": "2026-01-12T20:00-03:00",
      "budget_cost": "$ 22",
      "cost": "$ 22",
+     "estimated": true,
      "extra": false,
      "extra_cost": "$ 0",
      "litres": 1750,
@@ -189,20 +213,22 @@
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
+       "estimated": true,
        "key": "lawn",
        "litres": 250,
        "minutes": 10,
        "mm": 0.8,
        "name": "Lawn",
-       "says": "riega 300 L (10 mm) (estimado)"
+       "says": "riega unos 300 L (10 mm)"
       },
       {
+       "estimated": true,
        "key": "verge",
        "litres": 1500,
        "minutes": 60,
        "mm": 7.5,
        "name": "Verge",
-       "says": "riega 1500 L (10 mm) (estimado)"
+       "says": "riega unos 1500 L (10 mm)"
       }
      ]
     },
@@ -260,7 +286,7 @@
     "mm": 8.8,
     "name": "Verge",
     "outside": null,
-    "says": "riega 1800 L (10 mm) (estimado)",
+    "says": "riega unos 1800 L (10 mm)",
     "short_l": 0,
     "start": "2026-01-11T00:05-03:00"
    }
@@ -285,7 +311,7 @@
      "label": "Apagado",
      "refused": null
     },
-    "says": "No corre ninguna noche. La sequedad, el dinero y el tanque se siguen llevando al día.",
+    "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
     "value": "off"
    },
    {
@@ -448,12 +474,6 @@
   },
   "left": "$ 2 515",
   "limit": null,
-  "month": "enero",
-  "month_start": "2026-01-01",
-  "need": null,
-  "need_hint": null,
-  "need_limit": null,
-  "outside": null,
   "spent": "$ 35",
   "spent_12": "$ 35",
   "spread": {
@@ -488,6 +508,7 @@
  "tank": {
   "available_l": 400,
   "capacity_l": 2000,
+  "estimated": true,
   "filling": false,
   "fraction": 0.7,
   "full": {
@@ -514,6 +535,7 @@
   "cut": null,
   "doing": "Simulacro: no se abre ninguna válvula. Así sería la noche de hoy.",
   "dry_run": true,
+  "estimated": true,
   "forced": false,
   "limit": {
    "by": "el máximo absoluto",
@@ -525,7 +547,41 @@
    "room_l": 1800,
    "room_min": 72
   },
+  "litres": 1750,
+  "minutes": 70,
   "night": "2026-01-13",
+  "passes": [
+   {
+    "end": "2026-01-13T00:19-03:00",
+    "now": false,
+    "start": "2026-01-13T00:05-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T00:33-03:00",
+    "now": false,
+    "start": "2026-01-13T00:19-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T00:47-03:00",
+    "now": false,
+    "start": "2026-01-13T00:33-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T01:01-03:00",
+    "now": false,
+    "start": "2026-01-13T00:47-03:00",
+    "zone": "verge"
+   },
+   {
+    "end": "2026-01-13T01:15-03:00",
+    "now": false,
+    "start": "2026-01-13T01:01-03:00",
+    "zone": "verge"
+   }
+  ],
   "phase": "Terminado",
   "plan": true,
   "under_way": false,
@@ -536,24 +592,108 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 11,
+ "version": 13,
  "warnings": [
   {
    "error": false,
    "key": "extreme_suggest_lawn",
-   "says": "Lawn está en la marca extrema (15 mm) o más desde el 2026-01-10: Forzar completo, o un peso mayor para ella, puede ayudar.",
+   "says": "Lawn está en el déficit extremo (15 mm) o más desde el 2026-01-10: Forzar completo, o darle más importancia, puede ayudar.",
    "settings": "zones/lawn",
    "stays": false
   }
  ],
+ "water": {
+  "estimated": true,
+  "last_night": {
+   "dry_run": true,
+   "estimated": true,
+   "litres": 1750,
+   "night": "2026-01-11"
+  },
+  "litres": 3500,
+  "month": "enero",
+  "month_start": "2026-01-01",
+  "need": null,
+  "need_hint": null,
+  "need_limit": null,
+  "on_paper": false,
+  "outside_estimated": false,
+  "outside_l": 0,
+  "zones": [
+   {
+    "estimated": false,
+    "key": "lawn",
+    "litres": 0,
+    "name": "Lawn"
+   },
+   {
+    "estimated": true,
+    "key": "verge",
+    "litres": 3500,
+    "name": "Verge"
+   }
+  ]
+ },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "waited",
+     "says": "esperó: su parte de una noche corta era muy chica para contar (0 L)",
+     "tone": "wait"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "waited",
+     "says": "esperó: su parte de una noche corta era muy chica para contar (0 L)",
+     "tone": "wait"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "lawn",
@@ -590,29 +730,84 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Espera: su parte de una noche corta era muy chica para contar (unos 299 L) (simulacro)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": null,
+    "estimated": false,
     "litres": 0,
     "minutes": 0,
     "outside": null,
     "owed_l": null,
-    "says": "su parte de una noche corta era muy chica para contar (299 L)",
+    "says": "su parte de una noche corta era muy chica para contar (unos 299 L)",
     "start": null,
     "why": "too_small"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "sin registro",
+     "tone": "off"
+    },
+    {
+     "at": "2026-01-10T00:05:30-03:00",
+     "day": "2026-01-10",
+     "kind": "watered",
+     "says": "regó, unos 1750 L",
+     "tone": "good"
+    },
+    {
+     "at": "2026-01-11T00:05:30-03:00",
+     "day": "2026-01-11",
+     "kind": "watered",
+     "says": "regó, unos 1750 L",
+     "tone": "good"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 19.5,
    "due_mm": 7.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal 25 L/min, estimado"
+    "says": "Caudal: unos 25 L/min"
    },
    "fraction": 1.0,
    "key": "verge",
@@ -654,20 +849,23 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Riega esta noche (simulacro)",
+    "tone": "wait"
+   },
    "tonight": {
     "end": "2026-01-13T01:15-03:00",
+    "estimated": true,
     "litres": 1750,
     "minutes": 70,
     "outside": null,
     "owed_l": null,
-    "says": "riega 1800 L (10 mm) (estimado)",
+    "says": "riega unos 1800 L (10 mm)",
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
-   "valve": null,
    "valve_open": false,
    "water_l": 3500,
-   "watering": null,
    "weight": 2.0
   }
  ]

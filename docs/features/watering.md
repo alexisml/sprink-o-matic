@@ -193,14 +193,16 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-022 Estimated flag
 - **Want:** I want to see when numbers rest on a guessed flow.
 - **Rules:**
-  - When litres come from an estimate, or a meter that should have measured a run didn't (F-214), then the verdict, the night's log, the run, the month's money and the sensors say "(estimated)".
+  - When litres come from an estimate, or a meter that should have measured a run didn't (F-214), then the verdict, the night's log, the run, the month's money and the sensors say so: "about" before each figure ("unos" in Spanish; D-74, not in 2026.12.6 yet: "(estimated)" after it until then).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none
-- **Shows in:** message suffix `estimated`; attributes `estimated` on several sensors
+- **Shows in:** the word "about" before a figure; attributes `estimated` on several sensors
 - **Tests:**
   - `core/test_planner.py::test_an_estimated_flow_waters_flagged`
   - `core/test_night.py::test_an_estimated_flow_waters_and_says_so`
   - `core/test_budget.py::test_estimated_litres_flag_the_month`
+  - `core/test_marks.py::test_a_metered_zone_and_an_estimated_one_keep_their_own_marks_all_night` (fails if one zone's mark is taken from the night)
+  - `core/test_report.py::test_each_figure_has_its_own_mark`
   - `ha/test_integration.py::test_a_valve_run_is_booked_estimated`
 
 ### F-023 Overspray credit

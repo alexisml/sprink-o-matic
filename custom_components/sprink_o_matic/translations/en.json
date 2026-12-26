@@ -50,7 +50,7 @@
           "device_online": "On while the controller can be reached. Off: the night waits up to 15 minutes, once, and then stops with an alert.",
           "valve_stuck": "On when a valve didn't close: the night stops, with an alert.",
           "daily_cap": "On when one of the controller's daily limits is reached: the night stops, with an alert.",
-          "device_limit": "The controller's own limit for one run. An alert warns you when it isn't at least 1 minute over the longest block in Waits.",
+          "device_limit": "The controller's own limit for one run. An alert warns you when it isn't at least 1 minute over the longest pass in Waits.",
           "pause_while_on": "While any is on, a running watering is cut and the night waits. Without them, nothing pauses it.",
           "wait_while_on": "While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it.",
           "notify_action": "Gets a plain message when something goes wrong in Live: a night that stopped, an alert, a restart. Empty: nothing is sent.",
@@ -81,7 +81,7 @@
           "meter_flow": "The same meter's flow now; alone, or beside the total.",
           "run_time": "For Live: the controller's run time for this zone, set before each pass so that its own timer closes the valve. Without it, the valve is switched off at the end.",
           "soil": "Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
-          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust."
+          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust."
         }
       },
       "site": {
@@ -105,13 +105,13 @@
         "description": "The water bill's tariff. {error}",
         "data": {
           "tariff_fixed": "Fixed charge",
-          "tariff_flat": "Flat steps",
+          "tariff_flat": "Fixed charge by use",
           "tariff_blocks": "Price blocks",
-          "tariff_whole_block_from": "Whole block from"
+          "tariff_whole_block_from": "Charge whole blocks from"
         },
         "data_description": {
           "tariff_fixed": "The bill's fixed charge each month, in the bill's currency.",
-          "tariff_flat": "Up to how many m³, and the charge for the whole month when its use is at or under that. Empty: no flat steps.",
+          "tariff_flat": "Up to how many m³, and the charge for the whole month when its use is at or under that. Empty: none.",
           "tariff_blocks": "Rising: up to how many m³, and the price of each m³ in that block. The last has no limit (inf).",
           "tariff_whole_block_from": "Past this many m³ in a month, every m³ above it costs the price of the block the month reached. Empty: each m³ at its own block's price."
         }
@@ -120,26 +120,26 @@
         "title": "Budget",
         "description": "The money a month and a year, the normals, and when it is extreme. {error}",
         "data": {
-          "budget_summer": "Summer month",
-          "budget_winter": "Winter month",
-          "budget_year": "Year",
+          "budget_summer": "Most for a summer month",
+          "budget_winter": "Most for a winter month",
+          "budget_year": "Most for 12 months",
           "budget_et0_normal": "Normal evaporation",
           "budget_rain_normal": "Normal rain",
-          "budget_margin": "Margin",
+          "budget_margin": "Part of the budget kept unspent",
           "budget_summer_months": "Summer months",
-          "budget_reading_day": "Reading day",
-          "budget_floor_mm": "Floor",
-          "budget_expected_house_m3": "House's month",
-          "extreme_mm": "Extreme at",
-          "extreme_days_in": "Days to begin",
-          "extreme_days_out": "Days to end",
+          "budget_reading_day": "Day the meter is read",
+          "budget_floor_mm": "Largest deficit to save money",
+          "budget_expected_house_m3": "What the house uses in a month",
+          "extreme_mm": "Extreme deficit",
+          "extreme_days_in": "Days before it counts as extreme",
+          "extreme_days_out": "Days before it no longer does",
           "budget_spread": "Making the money last",
           "budget_notify_gone": "Say when the money is gone",
-          "budget_good_pct": "The good budget, % of the need",
+          "budget_good_pct": "Part of the need a good budget covers",
           "night_max_l": "Absolute maximum per night",
-          "night_catch_up_factor": "Catch-up factor",
-          "night_catch_up_max_min": "Catch-up minutes",
-          "night_join_pct": "Join from",
+          "night_catch_up_factor": "How far a night may pass its share",
+          "night_catch_up_max_min": "Most minutes past its share",
+          "night_join_pct": "Deficit to join a night",
           "notices_weekly_day": "Weekly reminder: day",
           "notices_weekly_at": "Weekly reminder: time",
           "notices_summary": "Summary of what happened"
@@ -150,21 +150,21 @@
           "budget_year": "The most 12 months may cost.",
           "budget_et0_normal": "12 numbers, January to December: each month's usual daily evaporation. It fills missing hours.",
           "budget_rain_normal": "12 numbers, January to December: each month's usual rain. Empty: the relaxed care counts no rain to come.",
-          "budget_margin": "Each ceiling is planned to (1 − margin) of its value.",
-          "budget_summer_months": "The months that use the summer ceiling.",
+          "budget_margin": "The limits for a month and for 12 months are planned to this much less.",
+          "budget_summer_months": "The months that use the limit for a summer month.",
           "budget_reading_day": "The first day of the billing month.",
-          "budget_floor_mm": "Backing off for money never leaves a zone drier than this.",
+          "budget_floor_mm": "Holding back for money never leaves a zone with a larger deficit than this.",
           "budget_expected_house_m3": "The house's own use in a month, when no bill or meter says.",
-          "extreme_mm": "Dryness at which it is extreme.",
-          "extreme_days_in": "Days at or past it before it is extreme.",
-          "extreme_days_out": "Days under it before it no longer is.",
+          "extreme_mm": "The water deficit from which it is extreme.",
+          "extreme_days_in": "Days in a row with that deficit or a larger one.",
+          "extreme_days_out": "Days in a row under it.",
           "budget_spread": "How the month's money is made to last until its end.",
           "budget_notify_gone": "An event says when the month's money no longer pays for a watering that is due, at most twice a month. The messages blueprint sends it.",
           "budget_good_pct": "The good budget sensor says what a month would cost that gives the zones this part of the water they need.",
           "night_max_l": "The most one night may ever give: a guard against a wrong setting. It counts only the water of this integration. Empty: worked out once from the zones, and kept.",
-          "night_catch_up_factor": "A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
-          "night_catch_up_max_min": "The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
-          "night_join_pct": "A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
+          "night_catch_up_factor": "Its share: the money or the water left, in equal nights. It may pass it by at most this many times it, and at most by the minutes below, whichever is smaller.",
+          "night_catch_up_max_min": "In minutes at the zones' mean flow, where a more important zone counts more.",
+          "night_join_pct": "As a % of the deficit at which the zone is watered: from there it joins a night another zone opened. 100 turns joining off.",
           "notices_weekly_day": "Once a week, while a warning isn't dismissed, a notification points to the panel.",
           "notices_weekly_at": "Local time.",
           "notices_summary": "The waterings, the money and anything unusual, in one message at 09:00. The messages blueprint sends it."
@@ -176,27 +176,27 @@
         "data": {
           "supply_type": "Water supply",
           "tank_capacity_l": "Capacity",
-          "tank_reserve_l": "Reserve",
+          "tank_reserve_l": "Reserve, never used for watering",
           "tank_house_on_tank": "The house also draws from the tank",
-          "tank_house_lph": "House draw",
+          "tank_house_lph": "What the house uses",
           "tank_refill_lpm": "Refill at",
-          "tank_refill_min_minutes": "Refill lasts",
-          "tank_pump_max_lpm": "A zone's most",
-          "tank_float_band_l": "Float band",
+          "tank_refill_min_minutes": "Shortest refill",
+          "tank_pump_max_lpm": "Most a zone can draw",
+          "tank_float_band_l": "Litres used before the float opens",
           "tank_fill_lpm": "Fill rate",
-          "supply_meter": "Supply meter's place",
+          "supply_meter": "Where the supply meter is",
           "meter_factor": "How far a meter may be from the estimate"
         },
         "data_description": {
           "supply_type": "What the zones draw their water from.",
           "tank_capacity_l": "How much the tank holds. Needed only when the water comes from one.",
-          "tank_reserve_l": "Never used for watering.",
+          "tank_reserve_l": "At this level the watering stops.",
           "tank_house_on_tank": "What the house uses is then taken off the tank's count.",
-          "tank_house_lph": "The house's assumed unseen draw from the tank.",
+          "tank_house_lph": "From the tank, each hour; assumed, as nothing measures it.",
           "tank_refill_lpm": "Inflow at or above this is a refill.",
           "tank_refill_min_minutes": "A shorter inflow isn't a refill.",
           "tank_pump_max_lpm": "A meter that says more than this is taken as wrong.",
-          "tank_float_band_l": "The litres used before the float opens and the tank refills. Empty or 0: it refills as soon as water is drawn.",
+          "tank_float_band_l": "Then the tank refills. Empty or 0: it refills as soon as water is drawn.",
           "tank_fill_lpm": "The estimated flow the tank refills at, used without a sensor or once it fails. Empty: watering then holds at the reserve.",
           "supply_meter": "Needed only with a tank and a supply meter.",
           "meter_factor": "A meter that says less than the zone's estimate divided by this isn't believed, and a repair says so."
@@ -204,19 +204,19 @@
       },
       "waits": {
         "title": "Waits",
-        "description": "When the night waits, and how long passes and pauses are. {error}\n\n{soil}",
+        "description": "When the night waits, and how long the passes and the rests between them are. {error}\n\n{soil}",
         "data": {
           "waits_wind_mean_kmh": "Wind limit",
           "waits_gust_kmh": "Gust limit",
           "waits_rest_nights": "Rest nights",
-          "waits_pause_hold_min": "Pause hold",
-          "waits_forecast_skip_mm": "Rain ahead",
-          "waits_forecast_max_holds": "Holds in a row",
-          "waits_rain_min_mmh": "Rain that counts",
-          "waits_run_min": "Shortest run",
-          "waits_soak_min": "Soak",
-          "waits_soak_factor": "Soak factor",
-          "waits_block_max_min": "Longest block",
+          "waits_pause_hold_min": "Wait after a pause",
+          "waits_forecast_skip_mm": "Forecast rain that holds a zone",
+          "waits_forecast_max_holds": "Most nights in a row held for rain",
+          "waits_rain_min_mmh": "Least rain that counts as rain",
+          "waits_run_min": "Shortest pass",
+          "waits_soak_min": "Shortest rest between passes",
+          "waits_soak_factor": "Rest for each minute watered",
+          "waits_block_max_min": "Longest pass without a rest",
           "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
@@ -227,10 +227,10 @@
           "waits_forecast_skip_mm": "Forecast rain at or above which a zone is held.",
           "waits_forecast_max_holds": "The most nights in a row a zone is held for forecast rain.",
           "waits_rain_min_mmh": "Measured rain, per hour, that counts as rain. With less, a raining flag that is on is taken as spray.",
-          "waits_run_min": "Shorter runs only start the pump (0: no minimum).",
-          "waits_soak_min": "The pause after every block of watering (0: none).",
-          "waits_soak_factor": "The pause is at least this times the block's watering minutes (0: off).",
-          "waits_block_max_min": "The most watering minutes before the long pause, over the zones that run one after another. Keep it under the controller's own limit. Empty: 15 min, or the shortest run if longer.",
+          "waits_run_min": "A shorter one only starts the pump (0: no minimum).",
+          "waits_soak_min": "So that the water soaks in, after every pass (0: none).",
+          "waits_soak_factor": "The rest is at least this times the minutes the pass watered (0: off).",
+          "waits_block_max_min": "The most minutes watered before the rest, over the zones that water one after another. Keep it under the controller's own limit. Empty: 15 min, or the shortest pass if longer.",
           "waits_zone_gap_s": "The wait between one valve closing and the next opening. Short, the pump keeps running through the change; long, it stops and starts again."
         }
       },
@@ -239,12 +239,12 @@
         "description": "When the night may water: each edge is a clock time or a sunrise or sunset, plus an offset, with a clock limit. A night is named by the date its start falls on, and ends at the first end after its start. {window_year} {error}",
         "data": {
           "window_start_at": "Start: clock time",
-          "window_start_sun": "Start: or the sun",
-          "window_start_offset_min": "Start: offset",
+          "window_start_sun": "Start: at sunrise or sunset",
+          "window_start_offset_min": "Start: minutes before or after",
           "window_start_earliest": "Start: not before",
           "window_end_at": "End: clock time",
-          "window_end_sun": "End: or the sun",
-          "window_end_offset_min": "End: offset",
+          "window_end_sun": "End: at sunrise or sunset",
+          "window_end_offset_min": "End: minutes before or after",
           "window_end_latest": "End: not after"
         },
         "data_description": {
@@ -266,24 +266,24 @@
           "valve": "Valve number",
           "area_m2": "Area",
           "kc": "Crop coefficient",
-          "due_mm": "Due at",
+          "due_mm": "Deficit at which it is watered",
           "dose_min_mm": "Smallest dose",
           "dose_max_mm": "Largest dose",
-          "cap_mm": "Driest counted",
-          "surplus_mm": "Surplus kept",
+          "cap_mm": "Largest deficit that is counted",
+          "surplus_mm": "Extra water the soil holds",
           "estimate_lpm": "Estimated flow",
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
           "dry_pct": "Probe reading when due",
-          "balance_negative_dry": "Water balance: negative is dry",
-          "watch_extreme": "Decides extreme",
+          "balance_negative_dry": "A negative balance means dry",
+          "watch_extreme": "This zone decides when it is extreme",
           "wind_mean_kmh": "Wind limit",
           "gust_kmh": "Gust limit",
           "sprinkler": "Sprinkler type",
           "soil": "Soil",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
-          "weight": "Weight",
+          "weight": "Zone importance",
           "max_night_l": "Most per night"
         },
         "data_description": {
@@ -291,24 +291,24 @@
           "valve": "The controller's zone number.",
           "area_m2": "The watered area: litres from millimetres.",
           "kc": "How thirsty the plants are next to the reference grass (1: as thirsty).",
-          "due_mm": "The zone is due when its dryness reaches this.",
+          "due_mm": "The zone needs water when its water deficit reaches this.",
           "dose_min_mm": "A watering under this isn't worth it.",
           "dose_max_mm": "The most one night gives.",
-          "cap_mm": "The balance never goes drier than this.",
+          "cap_mm": "The balance never goes past this deficit.",
           "surplus_mm": "Wetter than full by more than this drains away.",
           "estimate_lpm": "The zone's flow, until a meter measures it. Empty: the zone is never watered by itself.",
           "wet_mark": "Soil moisture at or above which the zone is still wet. Empty: the soil probe doesn't hold the zone.",
-          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
-          "dry_pct": "The probes' reading when this zone has dried to its due mark. Empty: learned from the dry days after a soaking.",
+          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
+          "dry_pct": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: learned from the dry days after a soaking.",
           "balance_negative_dry": "Only for a water-balance sensor (mm) picked as a probe. Set wrong, the zone waters when it is wet, or never.",
-          "watch_extreme": "On: this zone's dryness decides whether it is extreme.",
+          "watch_extreme": "On: this zone's deficit decides whether it is extreme.",
           "wind_mean_kmh": "Mean wind above which this zone waits. Empty: the general limit, in Waits.",
           "gust_kmh": "A gust above which this zone waits. Empty: the general gust limit (Waits).",
           "sprinkler": "Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only. Empty: not known.",
           "soil": "This zone's own, for the suggestions in Waits only. Empty: the general soil (Site).",
           "rest_nights": "This zone's own number of nights to rest after a watering. Empty: the general rest nights (Waits).",
           "trust": "This zone's own trust in its probes, in %. Empty: the general probe trust (Soil probes).",
-          "weight": "How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1.",
+          "weight": "When there isn't enough for all, the zones with more importance get more and, at the same deficit, water first. One with 2 ends half as dry as one with 1.",
           "max_night_l": "The most this zone gets in one watering night, in litres. The night's absolute maximum (Budget) always applies. Empty: no own maximum."
         }
       },
@@ -330,12 +330,28 @@
       },
       "probes": {
         "title": "Soil probes",
-        "description": "How far the soil probes' dryness is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
         "data": {
           "probes_trust": "Probe trust"
         },
         "data_description": {
-          "probes_trust": "How much the soil probes count next to the integration's own dryness. 0: they are only shown; 100: they decide alone. A zone may set its own."
+          "probes_trust": "How much the soil probes count next to the integration's own deficit. 0: they are only shown; 100: they decide alone. A zone may set its own."
+        }
+      },
+      "home": {
+        "title": "Home page",
+        "description": "The figures at the top of the panel's Home. {error}",
+        "data": {
+          "home_card_1": "First figure",
+          "home_card_2": "Second figure",
+          "home_card_3": "Third figure",
+          "home_card_4": "Fourth figure"
+        },
+        "data_description": {
+          "home_card_1": "The figure on the left.",
+          "home_card_2": "The one beside it.",
+          "home_card_3": "One more, under them. Empty: none.",
+          "home_card_4": "The last one. Empty: none."
         }
       }
     },
@@ -343,7 +359,7 @@
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
       "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor), or be a water balance in mm, cm or in.",
-      "probe_rain": "This is a rain total, not a water balance: read as dryness, it would water wet soil. Pick a sensor that says how short of water the soil is.",
+      "probe_rain": "This is a rain total, not a water balance: read as a deficit, it would water wet soil. Pick a sensor that says how short of water the soil is.",
       "run_time_unit": "The run-time number must be in minutes (min), or have no unit.",
       "not_a_notify_action": "Choose a notify action (notify.…) or a script (script.…).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
@@ -371,7 +387,7 @@
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
       "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
-      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Tank and meters, Supply meter's place). Without it, leave the supply meter out for now.",
+      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Tank and meters, Where the supply meter is). Without it, leave the supply meter out for now.",
       "meter_needs_an_estimate": "A zone with a water meter, its own or the supply's, needs its estimated flow too (the zone's settings, L/min): it is what tells a wrong meter. Leave the meter out for now, or give the zone its estimate first.",
       "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     },
@@ -430,7 +446,7 @@
           "device_online": "On while the controller can be reached. Off: the night waits up to 15 minutes, once, and then stops with an alert.",
           "valve_stuck": "On when a valve didn't close: the night stops, with an alert.",
           "daily_cap": "On when one of the controller's daily limits is reached: the night stops, with an alert.",
-          "device_limit": "The controller's own limit for one run. An alert warns you when it isn't at least 1 minute over the longest block in Waits.",
+          "device_limit": "The controller's own limit for one run. An alert warns you when it isn't at least 1 minute over the longest pass in Waits.",
           "pause_while_on": "While any is on, a running watering is cut and the night waits. Without them, nothing pauses it.",
           "wait_while_on": "While any is on, the night waits before the next run; a running one finishes. Without them, nothing holds it.",
           "notify_action": "Gets a plain message when something goes wrong in Live: a night that stopped, an alert, a restart. Empty: nothing is sent.",
@@ -461,7 +477,7 @@
           "meter_flow": "The same meter's flow now; alone, or beside the total.",
           "run_time": "For Live: the controller's run time for this zone, set before each pass so that its own timer closes the valve. Without it, the valve is switched off at the end.",
           "soil": "Soil moisture: a zone still at or above its wet mark is skipped. Without it, or when unavailable or silent for 3 hours, the soil check passes.",
-          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their dryness is blended with the integration's own, by the probe trust."
+          "probes": "Soil moisture probes (%), or another integration's water balance (mm). Their water deficit is blended with the integration's own, by the probe trust."
         }
       },
       "site": {
@@ -485,13 +501,13 @@
         "description": "The water bill's tariff. {error}",
         "data": {
           "tariff_fixed": "Fixed charge",
-          "tariff_flat": "Flat steps",
+          "tariff_flat": "Fixed charge by use",
           "tariff_blocks": "Price blocks",
-          "tariff_whole_block_from": "Whole block from"
+          "tariff_whole_block_from": "Charge whole blocks from"
         },
         "data_description": {
           "tariff_fixed": "The bill's fixed charge each month, in the bill's currency.",
-          "tariff_flat": "Up to how many m³, and the charge for the whole month when its use is at or under that. Empty: no flat steps.",
+          "tariff_flat": "Up to how many m³, and the charge for the whole month when its use is at or under that. Empty: none.",
           "tariff_blocks": "Rising: up to how many m³, and the price of each m³ in that block. The last has no limit (inf).",
           "tariff_whole_block_from": "Past this many m³ in a month, every m³ above it costs the price of the block the month reached. Empty: each m³ at its own block's price."
         }
@@ -500,26 +516,26 @@
         "title": "Budget",
         "description": "The money a month and a year, the normals, and when it is extreme. {error}",
         "data": {
-          "budget_summer": "Summer month",
-          "budget_winter": "Winter month",
-          "budget_year": "Year",
+          "budget_summer": "Most for a summer month",
+          "budget_winter": "Most for a winter month",
+          "budget_year": "Most for 12 months",
           "budget_et0_normal": "Normal evaporation",
           "budget_rain_normal": "Normal rain",
-          "budget_margin": "Margin",
+          "budget_margin": "Part of the budget kept unspent",
           "budget_summer_months": "Summer months",
-          "budget_reading_day": "Reading day",
-          "budget_floor_mm": "Floor",
-          "budget_expected_house_m3": "House's month",
-          "extreme_mm": "Extreme at",
-          "extreme_days_in": "Days to begin",
-          "extreme_days_out": "Days to end",
+          "budget_reading_day": "Day the meter is read",
+          "budget_floor_mm": "Largest deficit to save money",
+          "budget_expected_house_m3": "What the house uses in a month",
+          "extreme_mm": "Extreme deficit",
+          "extreme_days_in": "Days before it counts as extreme",
+          "extreme_days_out": "Days before it no longer does",
           "budget_spread": "Making the money last",
           "budget_notify_gone": "Say when the money is gone",
-          "budget_good_pct": "The good budget, % of the need",
+          "budget_good_pct": "Part of the need a good budget covers",
           "night_max_l": "Absolute maximum per night",
-          "night_catch_up_factor": "Catch-up factor",
-          "night_catch_up_max_min": "Catch-up minutes",
-          "night_join_pct": "Join from",
+          "night_catch_up_factor": "How far a night may pass its share",
+          "night_catch_up_max_min": "Most minutes past its share",
+          "night_join_pct": "Deficit to join a night",
           "notices_weekly_day": "Weekly reminder: day",
           "notices_weekly_at": "Weekly reminder: time",
           "notices_summary": "Summary of what happened"
@@ -530,21 +546,21 @@
           "budget_year": "The most 12 months may cost.",
           "budget_et0_normal": "12 numbers, January to December: each month's usual daily evaporation. It fills missing hours.",
           "budget_rain_normal": "12 numbers, January to December: each month's usual rain. Empty: the relaxed care counts no rain to come.",
-          "budget_margin": "Each ceiling is planned to (1 − margin) of its value.",
-          "budget_summer_months": "The months that use the summer ceiling.",
+          "budget_margin": "The limits for a month and for 12 months are planned to this much less.",
+          "budget_summer_months": "The months that use the limit for a summer month.",
           "budget_reading_day": "The first day of the billing month.",
-          "budget_floor_mm": "Backing off for money never leaves a zone drier than this.",
+          "budget_floor_mm": "Holding back for money never leaves a zone with a larger deficit than this.",
           "budget_expected_house_m3": "The house's own use in a month, when no bill or meter says.",
-          "extreme_mm": "Dryness at which it is extreme.",
-          "extreme_days_in": "Days at or past it before it is extreme.",
-          "extreme_days_out": "Days under it before it no longer is.",
+          "extreme_mm": "The water deficit from which it is extreme.",
+          "extreme_days_in": "Days in a row with that deficit or a larger one.",
+          "extreme_days_out": "Days in a row under it.",
           "budget_spread": "How the month's money is made to last until its end.",
           "budget_notify_gone": "An event says when the month's money no longer pays for a watering that is due, at most twice a month. The messages blueprint sends it.",
           "budget_good_pct": "The good budget sensor says what a month would cost that gives the zones this part of the water they need.",
           "night_max_l": "The most one night may ever give: a guard against a wrong setting. It counts only the water of this integration. Empty: worked out once from the zones, and kept.",
-          "night_catch_up_factor": "A night may go over the even night by at most this many times it, and at most the catch-up minutes, whichever is smaller.",
-          "night_catch_up_max_min": "The most a night may go over the even night, in minutes at the zones' mean flow (weighted by weight).",
-          "night_join_pct": "A zone this dry, as a % of its due mark, joins a night another zone opened. 100 turns joining off.",
+          "night_catch_up_factor": "Its share: the money or the water left, in equal nights. It may pass it by at most this many times it, and at most by the minutes below, whichever is smaller.",
+          "night_catch_up_max_min": "In minutes at the zones' mean flow, where a more important zone counts more.",
+          "night_join_pct": "As a % of the deficit at which the zone is watered: from there it joins a night another zone opened. 100 turns joining off.",
           "notices_weekly_day": "Once a week, while a warning isn't dismissed, a notification points to the panel.",
           "notices_weekly_at": "Local time.",
           "notices_summary": "The waterings, the money and anything unusual, in one message at 09:00. The messages blueprint sends it."
@@ -556,27 +572,27 @@
         "data": {
           "supply_type": "Water supply",
           "tank_capacity_l": "Capacity",
-          "tank_reserve_l": "Reserve",
+          "tank_reserve_l": "Reserve, never used for watering",
           "tank_house_on_tank": "The house also draws from the tank",
-          "tank_house_lph": "House draw",
+          "tank_house_lph": "What the house uses",
           "tank_refill_lpm": "Refill at",
-          "tank_refill_min_minutes": "Refill lasts",
-          "tank_pump_max_lpm": "A zone's most",
-          "tank_float_band_l": "Float band",
+          "tank_refill_min_minutes": "Shortest refill",
+          "tank_pump_max_lpm": "Most a zone can draw",
+          "tank_float_band_l": "Litres used before the float opens",
           "tank_fill_lpm": "Fill rate",
-          "supply_meter": "Supply meter's place",
+          "supply_meter": "Where the supply meter is",
           "meter_factor": "How far a meter may be from the estimate"
         },
         "data_description": {
           "supply_type": "What the zones draw their water from.",
           "tank_capacity_l": "How much the tank holds. Needed only when the water comes from one.",
-          "tank_reserve_l": "Never used for watering.",
+          "tank_reserve_l": "At this level the watering stops.",
           "tank_house_on_tank": "What the house uses is then taken off the tank's count.",
-          "tank_house_lph": "The house's assumed unseen draw from the tank.",
+          "tank_house_lph": "From the tank, each hour; assumed, as nothing measures it.",
           "tank_refill_lpm": "Inflow at or above this is a refill.",
           "tank_refill_min_minutes": "A shorter inflow isn't a refill.",
           "tank_pump_max_lpm": "A meter that says more than this is taken as wrong.",
-          "tank_float_band_l": "The litres used before the float opens and the tank refills. Empty or 0: it refills as soon as water is drawn.",
+          "tank_float_band_l": "Then the tank refills. Empty or 0: it refills as soon as water is drawn.",
           "tank_fill_lpm": "The estimated flow the tank refills at, used without a sensor or once it fails. Empty: watering then holds at the reserve.",
           "supply_meter": "Needed only with a tank and a supply meter.",
           "meter_factor": "A meter that says less than the zone's estimate divided by this isn't believed, and a repair says so."
@@ -584,19 +600,19 @@
       },
       "waits": {
         "title": "Waits",
-        "description": "When the night waits, and how long passes and pauses are. {error}\n\n{soil}",
+        "description": "When the night waits, and how long the passes and the rests between them are. {error}\n\n{soil}",
         "data": {
           "waits_wind_mean_kmh": "Wind limit",
           "waits_gust_kmh": "Gust limit",
           "waits_rest_nights": "Rest nights",
-          "waits_pause_hold_min": "Pause hold",
-          "waits_forecast_skip_mm": "Rain ahead",
-          "waits_forecast_max_holds": "Holds in a row",
-          "waits_rain_min_mmh": "Rain that counts",
-          "waits_run_min": "Shortest run",
-          "waits_soak_min": "Soak",
-          "waits_soak_factor": "Soak factor",
-          "waits_block_max_min": "Longest block",
+          "waits_pause_hold_min": "Wait after a pause",
+          "waits_forecast_skip_mm": "Forecast rain that holds a zone",
+          "waits_forecast_max_holds": "Most nights in a row held for rain",
+          "waits_rain_min_mmh": "Least rain that counts as rain",
+          "waits_run_min": "Shortest pass",
+          "waits_soak_min": "Shortest rest between passes",
+          "waits_soak_factor": "Rest for each minute watered",
+          "waits_block_max_min": "Longest pass without a rest",
           "waits_zone_gap_s": "Gap between zones"
         },
         "data_description": {
@@ -607,10 +623,10 @@
           "waits_forecast_skip_mm": "Forecast rain at or above which a zone is held.",
           "waits_forecast_max_holds": "The most nights in a row a zone is held for forecast rain.",
           "waits_rain_min_mmh": "Measured rain, per hour, that counts as rain. With less, a raining flag that is on is taken as spray.",
-          "waits_run_min": "Shorter runs only start the pump (0: no minimum).",
-          "waits_soak_min": "The pause after every block of watering (0: none).",
-          "waits_soak_factor": "The pause is at least this times the block's watering minutes (0: off).",
-          "waits_block_max_min": "The most watering minutes before the long pause, over the zones that run one after another. Keep it under the controller's own limit. Empty: 15 min, or the shortest run if longer.",
+          "waits_run_min": "A shorter one only starts the pump (0: no minimum).",
+          "waits_soak_min": "So that the water soaks in, after every pass (0: none).",
+          "waits_soak_factor": "The rest is at least this times the minutes the pass watered (0: off).",
+          "waits_block_max_min": "The most minutes watered before the rest, over the zones that water one after another. Keep it under the controller's own limit. Empty: 15 min, or the shortest pass if longer.",
           "waits_zone_gap_s": "The wait between one valve closing and the next opening. Short, the pump keeps running through the change; long, it stops and starts again."
         }
       },
@@ -619,12 +635,12 @@
         "description": "When the night may water: each edge is a clock time or a sunrise or sunset, plus an offset, with a clock limit. A night is named by the date its start falls on, and ends at the first end after its start. {window_year} {error}",
         "data": {
           "window_start_at": "Start: clock time",
-          "window_start_sun": "Start: or the sun",
-          "window_start_offset_min": "Start: offset",
+          "window_start_sun": "Start: at sunrise or sunset",
+          "window_start_offset_min": "Start: minutes before or after",
           "window_start_earliest": "Start: not before",
           "window_end_at": "End: clock time",
-          "window_end_sun": "End: or the sun",
-          "window_end_offset_min": "End: offset",
+          "window_end_sun": "End: at sunrise or sunset",
+          "window_end_offset_min": "End: minutes before or after",
           "window_end_latest": "End: not after"
         },
         "data_description": {
@@ -646,24 +662,24 @@
           "valve": "Valve number",
           "area_m2": "Area",
           "kc": "Crop coefficient",
-          "due_mm": "Due at",
+          "due_mm": "Deficit at which it is watered",
           "dose_min_mm": "Smallest dose",
           "dose_max_mm": "Largest dose",
-          "cap_mm": "Driest counted",
-          "surplus_mm": "Surplus kept",
+          "cap_mm": "Largest deficit that is counted",
+          "surplus_mm": "Extra water the soil holds",
           "estimate_lpm": "Estimated flow",
           "wet_mark": "Wet mark",
           "soaked_pct": "Probe reading when soaked",
           "dry_pct": "Probe reading when due",
-          "balance_negative_dry": "Water balance: negative is dry",
-          "watch_extreme": "Decides extreme",
+          "balance_negative_dry": "A negative balance means dry",
+          "watch_extreme": "This zone decides when it is extreme",
           "wind_mean_kmh": "Wind limit",
           "gust_kmh": "Gust limit",
           "sprinkler": "Sprinkler type",
           "soil": "Soil",
           "rest_nights": "Rest nights",
           "trust": "Probe trust",
-          "weight": "Weight",
+          "weight": "Zone importance",
           "max_night_l": "Most per night"
         },
         "data_description": {
@@ -671,24 +687,24 @@
           "valve": "The controller's zone number.",
           "area_m2": "The watered area: litres from millimetres.",
           "kc": "How thirsty the plants are next to the reference grass (1: as thirsty).",
-          "due_mm": "The zone is due when its dryness reaches this.",
+          "due_mm": "The zone needs water when its water deficit reaches this.",
           "dose_min_mm": "A watering under this isn't worth it.",
           "dose_max_mm": "The most one night gives.",
-          "cap_mm": "The balance never goes drier than this.",
+          "cap_mm": "The balance never goes past this deficit.",
           "surplus_mm": "Wetter than full by more than this drains away.",
           "estimate_lpm": "The zone's flow, until a meter measures it. Empty: the zone is never watered by itself.",
           "wet_mark": "Soil moisture at or above which the zone is still wet. Empty: the soil probe doesn't hold the zone.",
-          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of dryness. Above the reading when due. Empty: learned from the first soaking.",
-          "dry_pct": "The probes' reading when this zone has dried to its due mark. Empty: learned from the dry days after a soaking.",
+          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
+          "dry_pct": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: learned from the dry days after a soaking.",
           "balance_negative_dry": "Only for a water-balance sensor (mm) picked as a probe. Set wrong, the zone waters when it is wet, or never.",
-          "watch_extreme": "On: this zone's dryness decides whether it is extreme.",
+          "watch_extreme": "On: this zone's deficit decides whether it is extreme.",
           "wind_mean_kmh": "Mean wind above which this zone waits. Empty: the general limit, in Waits.",
           "gust_kmh": "A gust above which this zone waits. Empty: the general gust limit (Waits).",
           "sprinkler": "Spray heads water all their area at once; rotors sweep it, more slowly. For the suggestions in Waits only. Empty: not known.",
           "soil": "This zone's own, for the suggestions in Waits only. Empty: the general soil (Site).",
           "rest_nights": "This zone's own number of nights to rest after a watering. Empty: the general rest nights (Waits).",
           "trust": "This zone's own trust in its probes, in %. Empty: the general probe trust (Soil probes).",
-          "weight": "How a short night is shared: a zone of weight 2 ends half as dry as one of weight 1.",
+          "weight": "When there isn't enough for all, the zones with more importance get more and, at the same deficit, water first. One with 2 ends half as dry as one with 1.",
           "max_night_l": "The most this zone gets in one watering night, in litres. The night's absolute maximum (Budget) always applies. Empty: no own maximum."
         }
       },
@@ -702,7 +718,7 @@
       },
       "init": {
         "title": "Sprink-O-Matic",
-        "description": "Each part is checked when saved; Save keeps them all. Site in use: {site}. A field you empty goes back to its default.",
+        "description": "{left_out}\n\nEach part is checked when saved; Save keeps them all. Site in use: {site}. A field you empty goes back to its default.",
         "menu_options": {
           "site": "Site",
           "tariff": "Tariff",
@@ -712,6 +728,7 @@
           "waits": "Waits",
           "window": "Watering window",
           "probes": "Soil probes",
+          "home": "Home page",
           "inputs": "Inputs",
           "settings": "Advanced: edit as YAML",
           "save": "Save"
@@ -731,12 +748,28 @@
       },
       "probes": {
         "title": "Soil probes",
-        "description": "How far the soil probes' dryness is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
         "data": {
           "probes_trust": "Probe trust"
         },
         "data_description": {
-          "probes_trust": "How much the soil probes count next to the integration's own dryness. 0: they are only shown; 100: they decide alone. A zone may set its own."
+          "probes_trust": "How much the soil probes count next to the integration's own deficit. 0: they are only shown; 100: they decide alone. A zone may set its own."
+        }
+      },
+      "home": {
+        "title": "Home page",
+        "description": "The figures at the top of the panel's Home. {error}",
+        "data": {
+          "home_card_1": "First figure",
+          "home_card_2": "Second figure",
+          "home_card_3": "Third figure",
+          "home_card_4": "Fourth figure"
+        },
+        "data_description": {
+          "home_card_1": "The figure on the left.",
+          "home_card_2": "The one beside it.",
+          "home_card_3": "One more, under them. Empty: none.",
+          "home_card_4": "The last one. Empty: none."
         }
       }
     },
@@ -744,7 +777,7 @@
       "invalid_settings": "The settings are not valid: see the message above.",
       "no_rain_source": "Set a rain sensor, or a weather service for rain.",
       "probe_unit": "A soil probe must report moisture in % (or be a moisture sensor), or be a water balance in mm, cm or in.",
-      "probe_rain": "This is a rain total, not a water balance: read as dryness, it would water wet soil. Pick a sensor that says how short of water the soil is.",
+      "probe_rain": "This is a rain total, not a water balance: read as a deficit, it would water wet soil. Pick a sensor that says how short of water the soil is.",
       "run_time_unit": "The run-time number must be in minutes (min), or have no unit.",
       "not_a_notify_action": "Choose a notify action (notify.…) or a script (script.…).",
       "no_hourly_forecast": "This weather service gives no hourly forecast, which rain is read from. Pick one that does.",
@@ -772,7 +805,7 @@
       "unknown_action": "No such action in Home Assistant.",
       "notify_data": "The data must be a mapping (key: value).",
       "tank_needs_a_count": "A tank needs a level sensor or a fill flow sensor (inputs), or a fixed fill rate (tank settings).",
-      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Tank and meters, Supply meter's place). Without it, leave the supply meter out for now.",
+      "meter_needs_a_place": "With a tank, a supply meter needs its place: before the tank or after its pump (Tank and meters, Where the supply meter is). Without it, leave the supply meter out for now.",
       "meter_needs_an_estimate": "A zone with a water meter, its own or the supply's, needs its estimated flow too (the zone's settings, L/min): it is what tells a wrong meter. Leave the meter out for now, or give the zone its estimate first.",
       "coverage_short": "Coverage short: see the message above. Send the form again to keep these settings."
     },
@@ -918,7 +951,7 @@
     },
     "setup_failed": {
       "title": "Sprink-O-Matic couldn't start",
-      "description": "Stored settings can't be used, so nothing is watered: {why}. Set them in Configure (Settings → Devices & services → Sprink-O-Matic), then reload the integration. If a newer release stored them, install that release again."
+      "description": "Stored settings can't be used, so nothing is watered: {why}. Open Configure (Settings → Devices & services → Sprink-O-Matic): it says what it can't use and leaves it out. Set what you need there and save. If a newer release stored them, you can install that release again instead."
     },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} is disabled",
@@ -958,9 +991,13 @@
     },
     "extreme_suggest": {
       "title": "Sprink-O-Matic: a long dry spell at {zone}",
-      "description": "{zone} has been at or past the extreme mark ({mm} mm) since {since}. If the budget holds its watering back, consider Force full in the Sprink-O-Matic panel, or a higher weight for {zone} in Configure. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "{zone} has been at or past the extreme deficit ({mm} mm) since {since}. If the budget holds its watering back, consider Force full in the Sprink-O-Matic panel, or more importance for {zone} in Configure. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "budget_gone": {
+      "title": "Sprink-O-Matic: this month's money is gone",
+      "description": "This billing month has spent about {spent} of {cap}: what is left doesn't pay a proper watering of any zone. The budget holds watering back until the next billing month; Force full in the panel can water anyway. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+    },
+    "budget_gone_measured": {
       "title": "Sprink-O-Matic: this month's money is gone",
       "description": "This billing month has spent {spent} of {cap}: what is left doesn't pay a proper watering of any zone. The budget holds watering back until the next billing month; Force full in the panel can water anyway. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
@@ -970,11 +1007,11 @@
     },
     "coverage_short": {
       "title": "Sprink-O-Matic: the settings can't water a hot day in full",
-      "description": "On an average day of the hottest month the zones need {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Watering window, or check the tank's fill in Configure → Tank and meters. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if the coverage falls 10 points or more below what it was when dismissed, or if it reaches 100% and falls short again."
+      "description": "On an average day of the hottest month the zones need about {need_l} L. The window is {window_pct} of the time that takes; the tank can give {tank_pct} of it (— : not checked). Below 100% it falls short: lengthen the window in Configure → Watering window, or check the tank's fill in Configure → Tank and meters. Ignore this to dismiss it: it moves to the panel's list of dismissed warnings, where Restore brings it back. It warns again if the coverage falls 10 points or more below what it was when dismissed, or if it reaches 100% and falls short again."
     },
     "need_window": {
       "title": "Sprink-O-Matic: the window is too short for what the zones need",
-      "description": "With money no limit, most of the last nights that owed water would still have ended short, because the window closed first (its soaks, and the waits for rain, take part of it). No budget reaches full coverage like this: lengthen the window in Configure → Watering window if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "With money no limit, most of the last nights that owed water would still have ended short, because the window closed first (the rests between passes, and the waits for rain, take part of it). No budget reaches full coverage like this: lengthen the window in Configure → Watering window if you want it. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "need_wind": {
       "title": "Sprink-O-Matic: the wind limits leave too little calm for what the zones need",
@@ -990,7 +1027,7 @@
     },
     "uneven_weight": {
       "title": "Sprink-O-Matic: {zone} is left drier on short nights",
-      "description": "On {nights} of the last {of} short nights, {zone} was left more than 25% drier, by weight, than the other zones. A weight of {suggested} (now {weight}) would have evened them: change it in Configure → Zones if you agree. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "On {nights} of the last {of} short nights, {zone} was left more than 25% drier, counting its importance, than the other zones. An importance of {suggested} (now {weight}) would have evened them: change it in Configure → Zones if you agree. Nothing is changed by itself. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     },
     "flow_changed": {
       "title": "Sprink-O-Matic: {zone}'s flow changed",
@@ -1038,7 +1075,7 @@
     },
     "refill_small": {
       "title": "Sprink-O-Matic: the tank may not be filling",
-      "description": "Look at the tank first: it may not be filling, and the pump can then run dry. For {nights} nights in a row it wasn't counted as full again: the supply's meter saw no refill, or only refills under half of what the zones are reckoned to have drawn. The watering is held while the count is at the reserve, and it doesn't go on by itself without a refill. If the tank is empty or not filling, select Off until it is repaired. If it is full, the count drops faster than the tank does: a zone's estimated flow is too high, or so is the house's assumed use (House draw, in the tank's settings). Correct it (time a run by hand; lower the house's use, or say that the house isn't on the tank), and press Tank full. Do both: either one alone can leave the watering held. If both are right, the meter reads low, or the tank's float opens only below the reserve: lower the reserve. From the fourth night on, any refill counts the tank as full, whatever it holds. This goes away with a refill that brings enough. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
+      "description": "Look at the tank first: it may not be filling, and the pump can then run dry. For {nights} nights in a row it wasn't counted as full again: the supply's meter saw no refill, or only refills under half of what the zones are reckoned to have drawn. The watering is held while the count is at the reserve, and it doesn't go on by itself without a refill. If the tank is empty or not filling, select Off until it is repaired. If it is full, the count drops faster than the tank does: a zone's estimated flow is too high, or so is the house's assumed use (What the house uses, in the tank's settings). Correct it (time a run by hand; lower the house's use, or say that the house isn't on the tank), and press Tank full. Do both: either one alone can leave the watering held. If both are right, the meter reads low, or the tank's float opens only below the reserve: lower the reserve. From the fourth night on, any refill counts the tank as full, whatever it holds. This goes away with a refill that brings enough. Ignore this to dismiss it for good: it moves to the panel's list of dismissed warnings, where Restore brings it back."
     }
   },
   "selector": {
@@ -1175,6 +1212,50 @@
         "month_end": "At the month's end",
         "mid_and_month_end": "Mid-month and at the month's end"
       }
+    },
+    "home_card_1": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
+    },
+    "home_card_2": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
+    },
+    "home_card_3": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
+    },
+    "home_card_4": {
+      "options": {
+        "none": "None",
+        "limit": "What limits tonight",
+        "water": "Water planned for tonight",
+        "zones": "Zones that water tonight",
+        "tank": "The tank's level",
+        "month_cost": "The month's cost",
+        "month_litres": "The month's water"
+      }
     }
   },
   "exceptions": {
@@ -1251,7 +1332,7 @@
         },
         "accounting": {
           "name": "Count the water",
-          "description": "As if watered: each night's water lowers the dryness and costs money, as it would in Live (no valve moves). Dry run: counted as the integration's dry run counts it."
+          "description": "As if watered: each night's water lowers the deficit and costs money, as it would in Live (no valve moves). Dry run: counted as the integration's dry run counts it."
         },
         "forecast": {
           "name": "Forecast",

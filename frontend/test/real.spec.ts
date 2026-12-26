@@ -43,7 +43,7 @@ for (const [where, size] of [["phone", PHONE], ["desktop", {width: 1280, height:
   test(`every page draws on a ${where}, with none of the stand-ins`, async ({page}) => {
     await page.setViewportSize(size);
     const said = await real(page);
-    for (const name of ["last_night", "money", "tank", "settings", "home"]) {
+    for (const name of ["last_night", "costs", "tank", "settings", "home"]) {
       if (!await tab(page, name).count()) continue;                          // no tank
       await tab(page, name).click();
       await expect(tab(page, name)).toHaveAttribute("aria-current", "page");
@@ -62,11 +62,23 @@ for (const [where, size] of [["phone", PHONE], ["desktop", {width: 1280, height:
   });
 }
 
+test("Home says how it is, and its parts open: the last days' chart, or that there is no history yet", async ({page}) => {
+  await real(page);
+  await expect(page.locator(".banner h2")).not.toBeEmpty();
+  await expect(page.locator(".zone").first().locator(".day")).toHaveCount(7);
+  await page.locator("ha-expansion-panel.history").evaluate((e: any) => {
+    e.expanded = true;
+    e.dispatchEvent(new CustomEvent("expanded-changed", {detail: {expanded: true}}));
+  });
+  const week = page.locator("sprink-o-matic-week");
+  await expect(week.locator("canvas").or(week.getByText(W["page.days_none"])).first()).toBeVisible();
+});
+
 test("the tabs, Back and the arrow", async ({page}) => {
   await real(page);
   const at = () => page.evaluate(() => location.pathname);
-  await tab(page, "money").click();
-  await expect.poll(at).toBe(`${PANEL}/money`);
+  await tab(page, "costs").click();
+  await expect.poll(at).toBe(`${PANEL}/costs`);
   await page.goBack();
   await expect(tab(page, "home")).toHaveAttribute("aria-current", "page");
   await page.getByRole("button", {name: W["page.force_open"]}).click();

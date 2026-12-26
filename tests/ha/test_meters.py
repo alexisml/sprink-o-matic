@@ -16,6 +16,7 @@ from custom_components.sprink_o_matic.core import sim
 from custom_components.sprink_o_matic.core import water as W
 
 from .harness import World
+from .test_panel import _users
 from .test_warnings import ours
 
 DAY = dt.datetime(2026, 12, 16, 10, 0)
@@ -450,6 +451,26 @@ async def test_a_silent_meter_once_and_three_times(hass: HomeAssistant, world: W
     getattr(w, how).clear()
     await world.minutes(1)
     assert booked(await water(world)) == (300, 300, False) and ours(hass, "meter_silent") == {}
+
+
+@pytest.mark.parametrize("silent_from", [dt.time(0, 0), dt.time(0, 50)], ids=["all_night", "from_its_middle"])
+async def test_a_night_its_meter_was_silent_in_says_about_everywhere(hass: HomeAssistant, world: World, options,
+                                                                     silent_from):
+    """D-74: its flow was measured before, its litres weren't: the page's day and the sensor say the same."""
+    w = await start(world, with_meters(options, meter_total="sensor.lawn_total"))
+    await water(world)
+    await world.go_live()
+    await world.until(silent_from)
+    w.silent.add("sensor.lawn_total")
+    await world.until(dt.time(9, 0))
+    assert [r.estimated for r in world.rt.state.runs if r.zone == "lawn"][-1]
+    assert "Lawn about " in hass.states.get("sensor.sprink_o_matic_last_night").state
+    admin, _ = await _users(hass)
+    assert (await admin.ask(hass, type="sprink_o_matic/subscribe"))["success"]
+    page = admin.events(admin.id)[-1]
+    lawn = next(z for z in page["zones"] if z["name"] == "Lawn")
+    assert "about " in next(d["says"] for d in reversed(lawn["days"]) if " L" in d["says"])
+    assert page["last_night"]["estimated"]
 
 
 async def test_a_restart_mid_run_is_no_fault_of_the_meters(hass: HomeAssistant, world: World, options):

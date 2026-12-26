@@ -15,7 +15,7 @@ import datetime as dt
 from dataclasses import dataclass
 
 from .budget import Money, normal_dose_mm
-from .messages import Join, Message, cents, mm, money
+from .messages import Join, Message, about, cents, mm, money
 from .model import Care, Mode, Settings
 
 MAX_A_MONTH = 2             # Q-83: "allow twice a month"
@@ -47,11 +47,13 @@ class Gone:
     extra_l: float = 0.0                # the month's litres past the budget (F-233) when the last went: litres,
                                         # since their cost rises with any later watering (the tariff's steps)
     spent: float | None = 0.0           # None: not known, a price of the tariff is lost (F-061)
+    estimated: bool = True              # it is worked out, in part at least (`Money.estimated`)
     days_left: int = 0
     zones: tuple[ZoneEnd, ...] = ()
     # D-62: the money seen gone at the last window's start, whatever the notices: the repair stands while it is
     now: bool = False
     now_spent: float | None = 0.0
+    now_estimated: bool = True
     now_cap: float = 0.0
 
     def this_month(self, start: dt.date) -> Gone:
@@ -104,7 +106,7 @@ def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | N
     if not any(z.month_end_mm >= z.due_mm for z in zs):
         return g                                        # nothing is due, nor will be this month: quiet
     return dataclasses.replace(g, sent=g.sent + 1, at=g.at or at, cap=m.cap, extra_l=extra_l, spent=m.spent,
-                               days_left=m.days_left, zones=zs)
+                               estimated=m.estimated, days_left=m.days_left, zones=zs)
 
 
 def _seen(settings: Settings, g: Gone, *, mode: Mode, care: Care, m: Money, paused: frozenset[str],
@@ -113,13 +115,14 @@ def _seen(settings: Settings, g: Gone, *, mode: Mode, care: Care, m: Money, paus
         return g                                # a forced night says nothing new of the month's money: kept
     zones = [z.key for z in settings.zones if z.key not in paused and z.area_m2]
     now = mode is not Mode.OFF and care is not Care.YOLO and money_gone(settings, m, zones)
-    return dataclasses.replace(g, now=now, now_spent=m.spent if now else 0.0, now_cap=m.cap if now else 0.0)
+    return dataclasses.replace(g, now=now, now_spent=m.spent if now else 0.0, now_cap=m.cap if now else 0.0,
+                               now_estimated=m.estimated)
 
 
 def message(g: Gone, names: dict[str, str]) -> Message:
     """What the notice says (proposed wording, a writer's default)."""
     return Message("notify.budget_gone", {
-        "spent": money(g.spent), "cap": money(g.cap), "days": g.days_left,
+        "spent": money(g.spent), "estimated": about(g.estimated, g.spent), "cap": money(g.cap), "days": g.days_left,
         "zones": Join(tuple(Message("notify.budget_gone.zone", {
             "zone": names.get(z.zone, z.zone), "dryness": mm(z.dryness_mm), "due": mm(z.due_mm),
             "month_end": mm(z.month_end_mm)}) for z in g.zones), "joiner")})

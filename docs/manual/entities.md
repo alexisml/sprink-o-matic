@@ -23,12 +23,12 @@ In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids
 | State | Meaning |
 |---|---|
 | `idle` | No night is running: before the first window, between nights in Off, or a night begun in Off. |
-| `waiting` | A night is running and waiting: for the soak pause, the wind, rain, a pause entity, someone else's watering, or the controller. |
+| `waiting` | A night is running and waiting: for the rest after a pass, the wind, rain, a pause entity, someone else's watering, or the controller. |
 | `watering` | A pass is running (on paper, in Dry run). |
 | `refilling` | A night is waiting for the tank, whether or not it is refilling. |
 | `done` | Tonight's night has ended. |
 
-Attribute `reason`: while waiting, the wait's name (`soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `unreachable`), or `zone_gap`, the short gap between zones inside a block. While watering, the zone's key. Once done, the stop's name if it stopped early (see [the stop reasons](messages.md#why-a-night-stopped)).
+Attribute `reason`: while waiting, the wait's name (`soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `unreachable`), or `zone_gap`, the short gap between zones inside a pass. While watering, the zone's key. Once done, the stop's name if it stopped early (see [the stop reasons](messages.md#why-a-night-stopped)).
 
 ### `sensor.sprink_o_matic_summary` (Tonight)
 
@@ -37,7 +37,7 @@ Before a night: the **plan** for the next night, as a sentence. Once the window 
 | Attribute | When | Meaning |
 |---|---|---|
 | `plan` | always | `true` while it shows a plan, `false` while it shows tonight. |
-| `soak_min`, `soak_factor` | always | The pause after each block, from the settings. |
+| `soak_min`, `soak_factor` | always | The rest after each pass, from the settings. |
 | `as_of` | plan | When the plan was made. |
 | `night` | always | The date of the night shown (the date its window starts). |
 | `cost` | plan | What the planned watering would add to this month's bill. |
@@ -101,7 +101,7 @@ How many millimetres of water the zone's soil is short of full ([F-002](../featu
 | `extreme` | `true` during a long dry spell. |
 | `last_hour` | The start of the last station hour applied. |
 
-In a zone with soil probes, the state is the dryness used: the balance blended with the probes by the probe trust ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes)). The balance alone stays in `model_mm`, and these attributes are added:
+In a zone with soil probes, the state is the deficit used: the balance blended with the probes by the probe trust ([F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes)). The balance alone stays in `model_mm`, and these attributes are added:
 
 | Attribute | Meaning |
 |---|---|
@@ -125,8 +125,8 @@ What irrigation has added to this billing month so far, never under 0: it is 0 u
 | Attribute | Meaning |
 |---|---|
 | `month_start` | The first day of this billing month. |
-| `ceiling` | This month's ceiling (summer or winter). |
-| `cap` | What irrigation may cost in all this month: the ceiling less the margin, or less if the 12-month cap is closer. Empty under YOLO. |
+| `ceiling` | This month's limit (summer or winter). |
+| `cap` | What irrigation may cost in all this month: the limit less the margin, or less if the 12-month limit is closer. Empty under YOLO. |
 | `limited_by` | `month`, `12_months` or `yolo`: which limit set `cap`. |
 | `irrigation_m3` | Our irrigation's water this month. |
 | `house_m3` | The house's water counted for this month (`expected_house_m3`, or the supply meter's when it is more), with what someone else watered. |

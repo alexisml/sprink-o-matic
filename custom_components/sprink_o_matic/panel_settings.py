@@ -149,7 +149,7 @@ def edit(draft: Draft, page: str, zone: str | None, values: dict[str, Any]) -> E
     """The page's changed `values`, by field key, on the draft."""
     given = {k.removeprefix(INPUT): v for k, v in values.items() if k.startswith(INPUT)}
     typed = {k: v for k, v in values.items() if not k.startswith(INPUT)}
-    had, asks, short = draft.together(), [], None
+    had, asks, short = draft.together(), draft.says_left_out(), None        # what is stored and Save would lose
     if page != INPUTS:
         shown = {f["key"]: f["value"] for f in page_of(draft, page, zone)["fields"] if not f["key"].startswith(INPUT)}
         change = draft.change(page, shown | typed, zone)
@@ -272,8 +272,9 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         got = edit(draft, page, zone, msg["values"])
     else:
         gone = [Message("settings.ask.remove", {"zone": draft.name(zone)})] if action == "remove" else []
+        left_out = draft.says_left_out()
         problems = draft.remove_zone(zone) if gone else draft.move_up(zone) or []
-        got = Edit(draft, page, zone, problems, [] if problems else gone + draft.asks())
+        got = Edit(draft, page, zone, problems, [] if problems else gone + left_out + draft.asks())
     if got.problems:
         send("refused", got)
     elif got.confirm != msg.get("confirm") and got.asks:

@@ -81,6 +81,7 @@ class World:
         self.entry: MockConfigEntry | None = None
         self.statistics_calls = 0
         self.units: dict[str, str] = {}             # a sensor's unit, when it reports one
+        self.whole = False                          # every input chosen is there, with nothing that raises a repair
         self.driven: list[tuple[str, str, dt.datetime]] = []   # Live: (Open/Close, zone, when) asked of a valve
         self.disobeys: dict[str, tuple[str, ...]] = {}         # Live: zone -> what its valve ignores
         self._timers: dict[str, dt.datetime] = {}               # Live: valve -> when the controller closes it
@@ -123,22 +124,31 @@ class World:
         now = dt_util.now(self.tz)
         for e, v in self.sensors.items():
             x = _at(v, now)
-            self.hass.states.async_set(e, "unavailable" if x is None else str(x),
-                                       {"unit_of_measurement": u} if (u := self.units.get(e)) else {})
+            self.hass.states.async_set(e, "unavailable" if x is None else str(x), (
+                {"unit_of_measurement": u} if (u := self.units.get(e)) else {}) | (
+                {"state_class": "measurement"} if self.whole else {}))
 
     # ---- setting up --------------------------------------------------------------------------------
 
     async def install(self, options: dict, *, at: dt.datetime = START, mode: str = "dry_run",
-                      limit: str | None = "15", tank_full: bool = True, language: str | None = None
-                      ) -> MockConfigEntry:
+                      limit: str | None = "15", tank_full: bool = True, language: str | None = None,
+                      whole: bool = False) -> MockConfigEntry:
         """Installed at `at` (local) after 30 days of the hourly weather, the tank marked full (unless
         `tank_full` is False), the controller's limit `limit` (None: never reported), Home Assistant in
-        `language` (its default if None)."""
+        `language` (its default if None). `whole`: with nothing missing that raises a repair."""
         self.freezer.move_to(at.replace(tzinfo=self.tz))
         if language:
             self.hass.config.language = language
         options["entities"] |= CONTROLLER_INPUTS
         options["settings"]["tank"] = {"float_band_l": 500, "fill_lpm": 40} | options["settings"]["tank"]
+        if whole:
+            self.whole = True
+            self.hass.states.async_set("weather.home", "sunny", {"supported_features": 3})
+            for i, z in enumerate(options["entities"]["zones"].values(), 1):
+                z["run_time"] = f"number.run_{i}"
+                self.set(z["run_time"], "15")
+                if z.get("last_run_minutes"):
+                    self.set(z["last_run_minutes"], "0")
         self.report()
         for e, v in (CONTROLLER | {"number.limit": limit}).items():
             if v is not None:

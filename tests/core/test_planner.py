@@ -2,7 +2,7 @@ import dataclasses
 import datetime as dt
 
 import pytest
-from sprink_o_matic.core import budget, planner, report
+from sprink_o_matic.core import allot, budget, planner, report
 from sprink_o_matic.core.budget import MonthUse
 from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Care, Spread
@@ -39,7 +39,7 @@ def test_unknown_flow_never_waters_and_says_why(settings):
     v, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows={"lawn": None, "verge": None})
     assert v["lawn"].why is Why.NO_FLOW and not v["lawn"].owes
     assert render(report.verdict(settings, v["lawn"])) == (
-        "Lawn: no flow known: give the zone an estimated flow (would need 2700 L)")
+        "Lawn: no flow known: give the zone an estimated flow (would need about 2700 L)")
     assert v["verge"].why is Why.NOT_DUE       # not due says more than 'no flow'
 
 
@@ -102,6 +102,22 @@ def test_no_money(settings):
     assert render(report.verdict(settings, v["verge"])).startswith("Verge: the budget doesn't reach (")
 
 
+@pytest.mark.parametrize("flow, spent_estimated, says", [
+    (Source.METER, False, "({} of {} L)"), (Source.ESTIMATE, False, "({} of about {} L)"),
+    (Source.METER, True, "(about {} of {} L)"), (Source.ESTIMATE, True, "(about {} of about {} L)")])
+def test_what_the_budget_and_the_dose_are_short_of_has_each_its_mark(settings, flow, spent_estimated, says):
+    """D-74: the same litres are "about" whether the zone waters or not; what is left goes by what was spent."""
+    a = allowance(settings)
+    t = tonight(settings, {"lawn": 0.0, "verge": 12.0}, used={"lawn": 0.6 * a, "verge": 0.4 * a - 800},
+                flows={"lawn": Flow(25, flow), "verge": Flow(25, flow)})
+    t = dataclasses.replace(t, money=dataclasses.replace(t.money, estimated=spent_estimated))
+    v = planner.decide(settings, t, {})[0]["verge"]
+    assert v.why is Why.NO_BUDGET
+    assert render(v.text).endswith(says.format(f"{v.left_l:.0f}", f"{v.litres:.0f}"))
+    small = dataclasses.replace(v, why=Why.TOO_SMALL, part=allot.Given("verge", 0.0, 0, 0.0, 12.0, "dropped", 299.0))
+    assert ("about 299 L" in render(small.text)) == (flow is Source.ESTIMATE)
+
+
 def pacing(settings):
     return dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=Spread.PACING))
 
@@ -138,7 +154,7 @@ def test_an_estimated_flow_waters_flagged(settings):
     flows = {"lawn": Flow(25, Source.ESTIMATE), "verge": None}
     v, _ = decide(settings, {"lawn": 9.0, "verge": 3.0}, flows=flows)
     assert v["lawn"].why is Why.WATER and v["lawn"].estimated
-    assert render(report.verdict(settings, v["lawn"])) == "Lawn: water 2700 L (9 mm) (estimated)"
+    assert render(report.verdict(settings, v["lawn"])) == "Lawn: water about 2700 L (9 mm)"
 
 
 def test_each_verdict_says_what_held_the_zone_back(settings):
@@ -203,15 +219,15 @@ def test_an_unknown_deficit_still_says_why_for_each_check(settings):
 def test_the_night_opens_with_objectives_the_limit_and_the_split(settings):
     t = tonight(settings, {"lawn": 12.0, "verge": 5.0}, forecast_rain_mm=1.0)
     v, _ = planner.decide(settings, t, {})
-    objectives, limit, allot, weather = planner.inputs(settings, t, v)
+    objectives, limit, split, weather = planner.inputs(settings, t, v)
     assert objectives.inputs["cap"] == pytest.approx(t.money.cap, abs=0.1)
     assert objectives.inputs["zones"]["verge"] == {"due_mm": 7, "dose_min_mm": 5.0, "dose_max_mm": 10.0,
                                                    "area_m2": 200, "kc": 0.7, "weight": 1.0}
     assert limit.check == "limit" and limit.inputs["spread"] == "expected" and limit.inputs["limit_l"] > 0
     assert limit.inputs["limit_min"] == pytest.approx(limit.inputs["limit_l"] / 25, abs=1)    # minutes beside
     assert limit.text.startswith("even night ")
-    assert allot.inputs["enough"] and allot.inputs["zones"]["lawn"]["litres_l"] == 3000
-    assert "verge" not in allot.inputs["zones"]
+    assert split.inputs["enough"] and split.inputs["zones"]["lawn"]["litres_l"] == 3000
+    assert "verge" not in split.inputs["zones"]
     assert weather.inputs["forecast_mm"] == 1.0
 
 

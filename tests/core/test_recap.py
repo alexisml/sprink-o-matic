@@ -7,11 +7,12 @@ from pathlib import Path
 
 import pytest
 from sprink_o_matic.core import budget, codec, messages, need
+from sprink_o_matic.core import fields as F
 from sprink_o_matic.core import recap as R
 from sprink_o_matic.core.budget import ClosedMonth, Run
 from sprink_o_matic.core.events import STOP_ALERTS, Event
 from sprink_o_matic.core.gone import Gone
-from sprink_o_matic.core.model import SUMMARIES, Care, Mode, Settings
+from sprink_o_matic.core.model import SUMMARIES, Care, Mode
 from sprink_o_matic.core.night import Stop
 
 from tests.conftest import GENERIC
@@ -126,8 +127,7 @@ def test_what_the_setting_asks_for(choice, since, mid, end):
 
 def test_the_setting_by_default_and_refused(settings):
     assert settings.notices.summary == "month_end" and settings.notices.summary in SUMMARIES
-    with pytest.raises(ValueError, match="notices.summary"):
-        Settings.from_dict({**GENERIC, "notices": {"summary": "weekly"}})
+    assert [p.path for p in F.check({**GENERIC, "notices": {"summary": "weekly"}})] == ["notices.summary"]
 
 
 # ---- what it says --------------------------------------------------------------------------------------------
@@ -169,6 +169,15 @@ def test_someone_elses_water_is_neither_ours_nor_paid(settings, on_paper):
     assert "Someone else watered 700 L, which isn't in these figures." in text and "Verge" not in text
     assert "Someone else" not in said(ours) and R.event(both, NAMES).data["outside_l"] == 700
     assert "Otro regó 700 L, que no están en estas cifras." in said(both, ES)
+
+
+def test_what_is_estimated_is_marked_and_the_rest_is_not(settings):
+    """D-74: each zone's litres, someone else's and the money, each by its own."""
+    r = built(settings, run(3, estimated=True), run(9, "verge", 200), run(20, "verge", 700, "manual", estimated=True))
+    assert "Lawn on 1 night, about 500 L" in said(r) and "Verge on 1 night, 200 L" in said(r)
+    assert "Someone else watered about 700 L" in said(r) and "Cost: about $ " in said(r)
+    assert "Costo: unos $ " in said(r, ES) and "unos 500 L" in said(r, ES)
+    assert "about" not in said(built(settings, run(3), run(20, "verge", 700, "manual"), metered=9.0, which="mid"))
 
 
 def test_a_month_only_someone_else_watered(settings):
@@ -306,7 +315,7 @@ def test_a_lost_price_leaves_only_the_cost_unknown(settings, care, paper, table)
 
 def test_an_unknown_extra_is_marked_beside_a_known_cost(settings):
     r = dataclasses.replace(built(settings, run(3)), extra=None)
-    assert "Cost: $ " in said(r) and "Forced waterings past the budget: $ ? more." in said(r)
+    assert "Cost: about $ " in said(r) and "Forced waterings past the budget: $ ? more." in said(r)
 
 
 def test_the_event_is_plain_data(settings):

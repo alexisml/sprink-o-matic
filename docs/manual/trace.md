@@ -62,7 +62,7 @@ Each step has these keys (empty ones are left out):
 | `weather` | Whether rain totals are known, the forecast rain, and whether it is a long dry spell. |
 | `fallback` | Only when an input can't be read: each one and the fallback it uses tonight, for example "solar: 3 h of the last 24 from the month's normal; forecast: unavailable: no rain hold" ([F-224](../features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale)). |
 | `window` | From when until when the night may water, what set each edge, and in which mode. |
-| `order` | The order of the zones, and the blocks the night expects ([Blocks](blocks.md)). Only when a zone waters. |
+| `order` | The order of the zones, and the passes the night expects ([Passes and rests](blocks.md)). Only when a zone waters. |
 
 ### `zones`: each zone's checks, in order
 
@@ -72,7 +72,7 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 |---|---|---|
 | `paused` | Is the zone paused? | [F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight) |
 | `skip_tonight` | Is "skip tonight" on? | [F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight) |
-| `dryness` | Only in a zone with soil probes: the balance, the probes and the trust, and the dryness used. Information, not a check. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
+| `dryness` | Only in a zone with soil probes: the balance, the probes and the trust, and the deficit used. Information, not a check. | [F-221](../features/planned-inputs.md#f-221-dryness-from-soil-probes) |
 | `deficit` | Is the zone's deficit known? | [F-002](../features/watering.md#f-002-soil-water-balance-the-deficit) |
 | `rain_known` | Are rain totals known? It also passes when the zone's soil probes alone say it is due, and says what they say. | [F-008](../features/watering.md#f-008-rain-totals-unknown) |
 | `pace` | Does the money pay the waterings the month asks for? With `budget.spread: pacing`, if not, the due mark is raised. | [F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) |
@@ -92,7 +92,7 @@ The first check with `out: decided` is the verdict ([DECISIONS.md](../DECISIONS.
 
 | Check | `out` | Says |
 |---|---|---|
-| `pass` | `run` | A pass: zone, minutes, litres, and what set its length (`owed`, `block_max`, `tank` or `window`); its inputs give the run maximum and, if set, the controller's limit. |
+| `pass` | `run` | A pass: zone, minutes, litres, and what set its length (`owed`, `block_max`, `tank` or `window`); its inputs give the longest pass and, if set, the controller's limit. |
 | `soak`, `busy`, `pause`, `hold`, `rain`, `wind`, `tank`, `unreachable` | `wait` | A wait began. One step per stretch of the same wait, not one per minute. `says` also lists any other wait that would have held it. |
 | `wind` | `info` | The wind holds a zone by its own limits, and the next one it doesn't hold goes first. |
 | `pause` | `stop` | A "pause while on" entity cut a running pass. |

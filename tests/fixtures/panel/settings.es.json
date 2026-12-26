@@ -2,7 +2,7 @@
  "ask": {
   "asks": [
    "Forzar completo, 4 mm está marcado para la noche del 2026-12-17. Al guardar se cancela.",
-   "En un día promedio del mes más caluroso las zonas necesitan 1575 L.",
+   "En un día promedio del mes más caluroso las zonas necesitan unos 1575 L.",
    "El tanque se llena muy despacio: puede dar el 44%."
   ],
   "changed": true,
@@ -23,10 +23,10 @@
      "choices": null,
      "default": null,
      "help": "Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_summer",
      "kind": "number",
-     "label": "Mes de verano",
+     "label": "Máximo por mes de verano",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -40,10 +40,10 @@
      "choices": null,
      "default": null,
      "help": "Lo máximo que puede costar un mes de invierno.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_winter",
      "kind": "number",
-     "label": "Mes de invierno",
+     "label": "Máximo por mes de invierno",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -57,10 +57,10 @@
      "choices": null,
      "default": null,
      "help": "Lo máximo que pueden costar 12 meses.",
-     "high": null,
+     "high": 1000000000000.0,
      "key": "budget_year",
      "kind": "number",
-     "label": "Año",
+     "label": "Máximo en 12 meses",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -120,11 +120,11 @@
      "changed": false,
      "choices": null,
      "default": 0.15,
-     "help": "Cada tope se planifica a (1 − margen) de su valor.",
+     "help": "Los máximos por mes y en 12 meses se planifican con esta parte de menos.",
      "high": 0.9,
      "key": "budget_margin",
      "kind": "number",
-     "label": "Margen",
+     "label": "Parte del presupuesto que no se gasta",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -143,7 +143,7 @@
       11,
       12
      ],
-     "help": "Los meses que usan el tope de verano.",
+     "help": "Los meses que usan el máximo por mes de verano.",
      "high": null,
      "key": "budget_summer_months",
      "kind": "months",
@@ -170,7 +170,7 @@
      "high": 28,
      "key": "budget_reading_day",
      "kind": "integer",
-     "label": "Día de lectura",
+     "label": "Día en que se lee el medidor",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -183,11 +183,11 @@
      "changed": false,
      "choices": null,
      "default": 18.0,
-     "help": "Frenar por dinero nunca deja una zona más seca que esto.",
+     "help": "Frenar por dinero nunca deja una zona con más déficit que esto.",
      "high": 300,
      "key": "budget_floor_mm",
      "kind": "number",
-     "label": "Piso",
+     "label": "Déficit máximo para ahorrar",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -204,7 +204,7 @@
      "high": 1000,
      "key": "budget_expected_house_m3",
      "kind": "number",
-     "label": "Mes de la casa",
+     "label": "Consumo de la casa por mes",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -276,7 +276,7 @@
      "high": 100,
      "key": "budget_good_pct",
      "kind": "number",
-     "label": "El presupuesto bueno, % de lo necesario",
+     "label": "Cuánto de lo necesario cubre un buen presupuesto",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -419,11 +419,11 @@
      "changed": false,
      "choices": null,
      "default": 1.2,
-     "help": "Una noche puede pasar la noche pareja a lo sumo esta cantidad de veces, y a lo sumo los minutos de recuperación, lo que sea menor.",
+     "help": "Su parte: el dinero o el agua que queda, en noches iguales. Puede pasarla a lo sumo en esta cantidad de veces, y a lo sumo en los minutos de abajo, lo que sea menor.",
      "high": 3,
      "key": "night_catch_up_factor",
      "kind": "number",
-     "label": "Factor de recuperación",
+     "label": "Cuánto puede pasarse una noche de su parte",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -436,11 +436,11 @@
      "changed": false,
      "choices": null,
      "default": 20.0,
-     "help": "Lo más que una noche puede pasar la noche pareja, en minutos al caudal medio de las zonas (ponderado por peso).",
+     "help": "En minutos al caudal medio de las zonas, donde pesa más la zona de más importancia.",
      "high": 600,
      "key": "night_catch_up_max_min",
      "kind": "number",
-     "label": "Minutos de recuperación",
+     "label": "Minutos que puede pasarse",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -453,11 +453,11 @@
      "changed": false,
      "choices": null,
      "default": 80.0,
-     "help": "Una zona así de seca, en % de su marca de riego, se suma a una noche que abrió otra zona. 100 lo apaga.",
+     "help": "En % del déficit al que se riega la zona: desde ahí se suma a una noche que abrió otra zona. 100 lo apaga.",
      "high": 100,
      "key": "night_join_pct",
      "kind": "number",
-     "label": "Se suma desde",
+     "label": "Déficit para sumarse a una noche",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -470,11 +470,11 @@
      "changed": false,
      "choices": null,
      "default": 15.0,
-     "help": "Sequedad desde la cual hay extremo.",
+     "help": "El déficit hídrico desde el cual es extremo.",
      "high": 300,
      "key": "extreme_mm",
      "kind": "number",
-     "label": "Extremo desde",
+     "label": "Déficit extremo",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -487,11 +487,11 @@
      "changed": false,
      "choices": null,
      "default": 5,
-     "help": "Días en esa sequedad o más antes de que haya extremo.",
+     "help": "Días seguidos con ese déficit o uno mayor.",
      "high": 60,
      "key": "extreme_days_in",
      "kind": "integer",
-     "label": "Días para empezar",
+     "label": "Días hasta contarlo como extremo",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -504,11 +504,11 @@
      "changed": false,
      "choices": null,
      "default": 3,
-     "help": "Días por debajo antes de que deje de haberlo.",
+     "help": "Días seguidos por debajo.",
      "high": 60,
      "key": "extreme_days_out",
      "kind": "integer",
-     "label": "Días para terminar",
+     "label": "Días hasta dejar de contarlo",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -532,7 +532,7 @@
    ],
    "more": {
     "manual": "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/setup.md#budget-the-money-and-the-climate",
-    "says": "Hay dos topes que van juntos: el del mes, de verano o de invierno, y el de 12 meses. El primero que se alcanza frena el riego. Qué tanto se frena por el dinero se elige en Dinero, en el cuidado del presupuesto."
+    "says": "Hay dos máximos que van juntos: el del mes, de verano o de invierno, y el de 12 meses. El primero que se alcanza frena el riego. Qué tanto se frena por el dinero se elige en Costos, en el cuidado del presupuesto."
    },
    "page": "budget",
    "says": [],
@@ -567,7 +567,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -577,9 +577,301 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
+   },
+   {
+    "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
+    "page": "inputs",
+    "title": "Clima y controlador"
+   }
+  ],
+  "zones": [
+   {
+    "key": "lawn",
+    "name": "Lawn"
+   },
+   {
+    "key": "verge",
+    "name": "Verge"
+   }
+  ]
+ },
+ "home": {
+  "page": {
+   "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+   "fields": [
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "limit",
+     "help": "La cifra de la izquierda.",
+     "high": null,
+     "key": "home_card_1",
+     "kind": "choice",
+     "label": "Primera cifra",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "limit"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": "water",
+     "help": "La que va al lado.",
+     "high": null,
+     "key": "home_card_2",
+     "kind": "choice",
+     "label": "Segunda cifra",
+     "low": null,
+     "nullable": false,
+     "required": false,
+     "unit": "",
+     "value": "water"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "Una más, abajo. Vacía: ninguna.",
+     "high": null,
+     "key": "home_card_3",
+     "kind": "choice",
+     "label": "Tercera cifra",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": [
+      {
+       "label": "Ninguna",
+       "says": null,
+       "value": null
+      },
+      {
+       "label": "Qué limita esta noche",
+       "says": null,
+       "value": "limit"
+      },
+      {
+       "label": "Agua para esta noche",
+       "says": null,
+       "value": "water"
+      },
+      {
+       "label": "Zonas que riegan esta noche",
+       "says": null,
+       "value": "zones"
+      },
+      {
+       "label": "El nivel del tanque",
+       "says": null,
+       "value": "tank"
+      },
+      {
+       "label": "El costo del mes",
+       "says": null,
+       "value": "month_cost"
+      },
+      {
+       "label": "El agua del mes",
+       "says": null,
+       "value": "month_litres"
+      }
+     ],
+     "default": null,
+     "help": "La última. Vacía: ninguna.",
+     "high": null,
+     "key": "home_card_4",
+     "kind": "choice",
+     "label": "Cuarta cifra",
+     "low": null,
+     "nullable": true,
+     "required": false,
+     "unit": "",
+     "value": null
+    }
+   ],
+   "more": null,
+   "page": "home",
+   "says": [],
+   "seen": "a8cbaca908336014",
+   "title": "Página de inicio",
+   "zone": null
+  },
+  "pages": [
+   {
+    "about": "Dónde está el jardín: con eso se calcula cuánta agua pierde cada día. Vacío, es la ubicación de Home Assistant.",
+    "page": "site",
+    "title": "Lugar"
+   },
+   {
+    "about": "Cómo se calcula tu factura del agua, para que cada riego tenga su precio. Copialo de la factura.",
+    "page": "tariff",
+    "title": "Tarifa"
+   },
+   {
+    "about": "Las partes del jardín, cada una con su válvula: qué tamaño tiene, cuándo está bastante seca para regar y cuánta agua recibe.",
+    "page": "zones",
+    "title": "Zonas"
+   },
+   {
+    "about": "Lo máximo para gastar en riego por mes y por año, y cómo se hace durar ese dinero.",
+    "page": "budget",
+    "title": "Presupuesto"
+   },
+   {
+    "about": "De dónde sale el agua. Si es de un tanque: su tamaño, cómo se llena y cuánto usa la casa.",
+    "page": "tank",
+    "title": "Tanque y medidores"
+   },
+   {
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
+    "page": "waits",
+    "title": "Esperas"
+   },
+   {
+    "about": "Las horas en que puede regar, de un inicio a un fin. Cada uno es una hora fija, o minutos antes o después del amanecer o del atardecer.",
+    "page": "window",
+    "title": "Ventana horaria"
+   },
+   {
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
+    "page": "probes",
+    "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -765,7 +1057,7 @@
      "help": "Encendido cuando una válvula no cerró: la noche se detiene, con una alerta.",
      "key": "entities.valve_stuck",
      "kind": "entity",
-     "label": "Válvula sin cerrar",
+     "label": "Una válvula no cerró",
      "multiple": false,
      "required": false,
      "value": "binary_sensor.stuck"
@@ -792,7 +1084,7 @@
      "domains": [
       "number"
      ],
-     "help": "El límite propio del controlador para un riego. Una alerta avisa si no supera en 1 minuto o más al bloque más largo de Esperas.",
+     "help": "El límite propio del controlador para un riego. Una alerta avisa si no supera en 1 minuto o más a la pasada más larga de Esperas.",
      "key": "entities.device_limit",
      "kind": "entity",
      "label": "Límite por riego del controlador (minutos)",
@@ -858,7 +1150,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -868,9 +1160,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -918,7 +1215,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -928,9 +1225,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -969,6 +1271,7 @@
     "as_of": "2026-12-16T23:00-08:00",
     "budget_cost": "$ 49",
     "cost": "$ 49",
+    "estimated": true,
     "extra": false,
     "extra_cost": "$ 0",
     "litres": 4925,
@@ -977,20 +1280,22 @@
     "start": "2026-12-17T00:05-08:00",
     "zones": [
      {
+      "estimated": true,
       "key": "lawn",
       "litres": 2950,
       "minutes": 118,
       "mm": 9.8,
       "name": "Lawn",
-      "says": "riega 3000 L (10 mm) (estimado)"
+      "says": "riega unos 3000 L (10 mm)"
      },
      {
+      "estimated": true,
       "key": "verge",
       "litres": 1975,
       "minutes": 79,
       "mm": 9.9,
       "name": "Verge",
-      "says": "riega 2000 L (10 mm) (estimado)"
+      "says": "riega unos 2000 L (10 mm)"
      }
     ]
    },
@@ -998,6 +1303,7 @@
     "as_of": "2026-12-16T23:00-08:00",
     "budget_cost": "$ 49",
     "cost": "$ 49",
+    "estimated": true,
     "extra": false,
     "extra_cost": "$ 0",
     "litres": 4925,
@@ -1006,20 +1312,22 @@
     "start": "2026-12-17T00:05-08:00",
     "zones": [
      {
+      "estimated": true,
       "key": "lawn",
       "litres": 2975,
       "minutes": 119,
       "mm": 9.9,
       "name": "Lawn",
-      "says": "riega 3000 L (10 mm) (estimado)"
+      "says": "riega unos 3000 L (10 mm)"
      },
      {
+      "estimated": true,
       "key": "verge",
       "litres": 1950,
       "minutes": 78,
       "mm": 9.8,
       "name": "Verge",
-      "says": "riega 2000 L (10 mm) (estimado)"
+      "says": "riega unos 2000 L (10 mm)"
      }
     ]
    }
@@ -1030,7 +1338,7 @@
  },
  "probes": {
   "page": {
-   "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+   "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
    "fields": [
     {
      "above_low": false,
@@ -1038,7 +1346,7 @@
      "changed": false,
      "choices": null,
      "default": 80.0,
-     "help": "Cuánto cuentan las sondas de suelo al lado de la sequedad propia de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya.",
+     "help": "Cuánto cuentan las sondas de suelo al lado del déficit propio de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya.",
      "high": 100,
      "key": "probes_trust",
      "kind": "number",
@@ -1084,7 +1392,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -1094,9 +1402,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1131,7 +1444,7 @@
  },
  "remove": {
   "asks": [
-   "¿Quitar Verge? Se van sus ajustes y sus entidades, y lo que se sabe de su sequedad. Sus riegos pasados siguen en las cuentas."
+   "¿Quitar Verge? Se van sus ajustes y sus entidades, y lo que se sabe de su déficit. Sus riegos pasados siguen en las cuentas."
   ],
   "changed": true,
   "confirm": "b9d9f25f985e8fcd",
@@ -1193,7 +1506,7 @@
      "nullable": true,
      "required": false,
      "unit": "m",
-     "value": 10
+     "value": 10.0
     },
     {
      "above_low": false,
@@ -1249,7 +1562,7 @@
    "says": [
     "En uso: -30, -60, 10 m. Lo que queda vacío acá es la ubicación de Home Assistant, de donde sale siempre el amanecer."
    ],
-   "seen": "066ec4013ccaf31e",
+   "seen": "151bee98322f0eff",
    "title": "Lugar",
    "zone": null
   },
@@ -1280,7 +1593,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -1290,9 +1603,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1371,11 +1689,11 @@
      "changed": true,
      "choices": null,
      "default": 0.0,
-     "help": "Nunca se usa para regar.",
+     "help": "Al llegar a este nivel, el riego se detiene.",
      "high": 1000000,
      "key": "tank_reserve_l",
      "kind": "number",
-     "label": "Reserva",
+     "label": "Reserva que no se usa para regar",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1405,7 +1723,7 @@
      "changed": true,
      "choices": null,
      "default": 0.0,
-     "help": "El consumo de la casa que se supone, no medido, desde el tanque.",
+     "help": "Del tanque, por hora; se supone, porque nada lo mide.",
      "high": 1000,
      "key": "tank_house_lph",
      "kind": "number",
@@ -1443,7 +1761,7 @@
      "high": 120,
      "key": "tank_refill_min_minutes",
      "kind": "integer",
-     "label": "Llenado dura",
+     "label": "Duración mínima de un llenado",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -1460,7 +1778,7 @@
      "high": 1000,
      "key": "tank_pump_max_lpm",
      "kind": "number",
-     "label": "Máximo de una zona",
+     "label": "Caudal máximo de una zona",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -1473,11 +1791,11 @@
      "changed": true,
      "choices": null,
      "default": null,
-     "help": "Los litros que se usan antes de que abra el flotador y el tanque se llene. Vacío o 0: se llena apenas se saca agua.",
+     "help": "Después el tanque se llena. Vacío o 0: se llena apenas se saca agua.",
      "high": 1000000,
      "key": "tank_float_band_l",
      "kind": "number",
-     "label": "Banda del flotador",
+     "label": "Litros que se usan antes de que abra el flotador",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -1527,7 +1845,7 @@
      "high": null,
      "key": "supply_meter",
      "kind": "choice",
-     "label": "Lugar del medidor de entrada",
+     "label": "Dónde está el medidor de entrada",
      "low": null,
      "nullable": true,
      "required": false,
@@ -1645,7 +1963,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -1655,9 +1973,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1703,11 +2026,11 @@
      "changed": true,
      "choices": null,
      "default": null,
-     "help": "Hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos. Vacío: sin escalones fijos.",
-     "high": null,
+     "help": "Hasta cuántos m³, y el cargo del mes entero cuando su consumo llega a eso o menos. Vacío: ninguno.",
+     "high": 1000000000.0,
      "key": "tariff_flat",
      "kind": "rows",
-     "label": "Escalones fijos",
+     "label": "Cargo fijo según el consumo",
      "low": 0,
      "nullable": false,
      "required": true,
@@ -1730,7 +2053,7 @@
      "choices": null,
      "default": null,
      "help": "En orden: hasta cuántos m³, y el precio de cada m³ en ese bloque. El último no tiene límite (inf).",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_blocks",
      "kind": "rows",
      "label": "Bloques de precio",
@@ -1772,10 +2095,10 @@
      "choices": null,
      "default": null,
      "help": "Pasados estos m³ en el mes, cada m³ por encima cuesta el precio del bloque al que llegó el mes. Vacío: cada m³ al precio de su bloque.",
-     "high": null,
+     "high": 1000000000.0,
      "key": "tariff_whole_block_from",
      "kind": "number",
-     "label": "Bloque entero desde",
+     "label": "Cobrar bloques enteros desde",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -1817,7 +2140,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -1827,9 +2150,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -1850,7 +2178,7 @@
  },
  "waits": {
   "page": {
-   "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+   "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
    "fields": [
     {
      "above_low": false,
@@ -1913,7 +2241,7 @@
      "high": 240,
      "key": "waits_pause_hold_min",
      "kind": "number",
-     "label": "Espera tras pausa",
+     "label": "Espera después de una pausa",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1930,7 +2258,7 @@
      "high": 100,
      "key": "waits_forecast_skip_mm",
      "kind": "number",
-     "label": "Lluvia por venir",
+     "label": "Lluvia pronosticada que frena una zona",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1947,7 +2275,7 @@
      "high": 10,
      "key": "waits_forecast_max_holds",
      "kind": "integer",
-     "label": "Esperas seguidas",
+     "label": "Máximo de noches seguidas en espera por lluvia",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1964,7 +2292,7 @@
      "high": 50,
      "key": "waits_rain_min_mmh",
      "kind": "number",
-     "label": "Lluvia que cuenta",
+     "label": "Lluvia mínima que cuenta",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1977,11 +2305,11 @@
      "changed": false,
      "choices": null,
      "default": 3.0,
-     "help": "Riegos más cortos solo arrancan la bomba (0: sin mínimo).",
+     "help": "Una más corta solo arranca la bomba (0: sin mínimo).",
      "high": 60,
      "key": "waits_run_min",
      "kind": "number",
-     "label": "Riego más corto",
+     "label": "Pasada más corta",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -1994,11 +2322,11 @@
      "changed": true,
      "choices": null,
      "default": 30.0,
-     "help": "La pausa después de cada bloque de riego (0: ninguna).",
+     "help": "Para que el agua se absorba, después de cada pasada (0: ninguno).",
      "high": 120,
      "key": "waits_soak_min",
      "kind": "number",
-     "label": "Remojo",
+     "label": "Descanso mínimo entre pasadas",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2011,11 +2339,11 @@
      "changed": false,
      "choices": null,
      "default": 0.0,
-     "help": "La pausa es al menos esto por los minutos de riego del bloque (0: apagado).",
+     "help": "El descanso es al menos esto por los minutos que regó la pasada (0: apagado).",
      "high": 10,
      "key": "waits_soak_factor",
      "kind": "number",
-     "label": "Factor de remojo",
+     "label": "Descanso por cada minuto regado",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2028,11 +2356,11 @@
      "changed": true,
      "choices": null,
      "default": 15.0,
-     "help": "Lo máximo de minutos de riego antes de la pausa larga, entre las zonas que riegan una tras otra. Que sea menos que el límite del controlador. Vacío: 15 min, o el riego más corto si es mayor.",
+     "help": "Lo máximo de minutos de riego antes del descanso, entre las zonas que riegan una tras otra. Que sea menos que el límite del controlador. Vacío: 15 min, o la pasada más corta si es mayor.",
      "high": 120.0,
      "key": "waits_block_max_min",
      "kind": "number",
-     "label": "Bloque más largo",
+     "label": "Pasada más larga sin descanso",
      "low": 1,
      "nullable": true,
      "required": false,
@@ -2097,7 +2425,7 @@
    },
    "page": "waits",
    "says": [
-    "Riegos más largos típicos antes de que el agua necesite una pausa para infiltrarse, en terreno llano, con difusores que dan unos 38 mm por hora y rotores que dan 25; más largos donde cae menos agua, más cortos en pendiente. La pausa entre ellos: de 30 a 60 minutos, al menos 60 en arcilla. Es solo una sugerencia: no cambia ningún valor.",
+    "Pasadas más largas típicas antes de que el agua necesite un descanso para infiltrarse, en terreno llano, con difusores que dan unos 38 mm por hora y rotores que dan 25; más largas donde cae menos agua, más cortas en pendiente. El descanso entre ellas: de 30 a 60 minutos, al menos 60 en arcilla. Es solo una sugerencia: no cambia ningún valor.",
     "Arcilla: unos 6–8 min con difusores, 13 min con rotores.",
     "Franco arcilloso: unos 12 min con difusores, 19 min con rotores.",
     "Franco: unos 15 min con difusores, 27 min con rotores.",
@@ -2135,7 +2463,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -2145,9 +2473,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -2213,7 +2546,7 @@
      "high": null,
      "key": "window_start_sun",
      "kind": "choice",
-     "label": "Inicio: o el sol",
+     "label": "Inicio: al amanecer o atardecer",
      "low": null,
      "nullable": true,
      "required": false,
@@ -2230,7 +2563,7 @@
      "high": 720,
      "key": "window_start_offset_min",
      "kind": "number",
-     "label": "Inicio: desfase",
+     "label": "Inicio: minutos antes o después",
      "low": -720,
      "nullable": false,
      "required": false,
@@ -2297,7 +2630,7 @@
      "high": null,
      "key": "window_end_sun",
      "kind": "choice",
-     "label": "Fin: o el sol",
+     "label": "Fin: al amanecer o atardecer",
      "low": null,
      "nullable": true,
      "required": false,
@@ -2314,7 +2647,7 @@
      "high": 720,
      "key": "window_end_offset_min",
      "kind": "number",
-     "label": "Fin: desfase",
+     "label": "Fin: minutos antes o después",
      "low": -720,
      "nullable": false,
      "required": false,
@@ -2378,7 +2711,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -2388,9 +2721,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -2448,7 +2786,7 @@
      "value": 2
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": true,
      "choices": null,
@@ -2458,7 +2796,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Superficie",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",
@@ -2487,11 +2825,11 @@
      "changed": true,
      "choices": null,
      "default": 8.0,
-     "help": "La zona necesita riego cuando su sequedad llega a esto.",
+     "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
-     "label": "Toca riego en",
+     "label": "Déficit al que se riega",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -2538,11 +2876,11 @@
      "changed": false,
      "choices": null,
      "default": 25.0,
-     "help": "El balance nunca pasa de esta sequedad.",
+     "help": "El balance nunca pasa de este déficit.",
      "high": 300,
      "key": "cap_mm",
      "kind": "number",
-     "label": "Sequedad máxima contada",
+     "label": "Déficit máximo que se cuenta",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -2559,7 +2897,7 @@
      "high": 50,
      "key": "surplus_mm",
      "kind": "number",
-     "label": "Exceso que queda",
+     "label": "Agua de más que retiene el suelo",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2606,11 +2944,11 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
+     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la de cuando necesita riego. Vacío: se aprende del primer empapado.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
-     "label": "Lectura de la sonda empapada",
+     "label": "Lectura de la sonda con el suelo empapado",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -2623,11 +2961,11 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento. Vacío: se aprende de los días secos tras un empapado.",
+     "help": "La lectura de las sondas cuando esta zona llegó al déficit al que se riega. Vacío: se aprende de los días secos tras un empapado.",
      "high": 100,
      "key": "dry_pct",
      "kind": "number",
-     "label": "Lectura de la sonda al vencer",
+     "label": "Lectura de la sonda cuando necesita riego",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -2644,7 +2982,7 @@
      "high": null,
      "key": "balance_negative_dry",
      "kind": "boolean",
-     "label": "Balance hídrico: negativo es seco",
+     "label": "Un balance negativo significa seco",
      "low": null,
      "nullable": false,
      "required": false,
@@ -2657,11 +2995,11 @@
      "changed": false,
      "choices": null,
      "default": 1.0,
-     "help": "Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1.",
+     "help": "Cuando no alcanza para todas, las zonas con más importancia reciben más y, a igual déficit, riegan primero. Una con 2 termina con la mitad del déficit que una con 1.",
      "high": 100,
      "key": "weight",
      "kind": "number",
-     "label": "Peso",
+     "label": "Importancia de la zona",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -2691,11 +3029,11 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "Encendido: la sequedad de esta zona decide si hay extremo.",
+     "help": "Encendido: el déficit de esta zona decide si hay extremo.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
-     "label": "Decide el extremo",
+     "label": "Esta zona decide cuándo es extremo",
      "low": null,
      "nullable": false,
      "required": false,
@@ -2941,7 +3279,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas.",
+     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Sondas de suelo",
@@ -2984,7 +3322,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -2994,9 +3332,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",
@@ -3054,7 +3397,7 @@
      "value": null
     },
     {
-     "above_low": true,
+     "above_low": false,
      "advanced": false,
      "changed": false,
      "choices": null,
@@ -3064,7 +3407,7 @@
      "key": "area_m2",
      "kind": "number",
      "label": "Superficie",
-     "low": 0,
+     "low": 0.01,
      "nullable": false,
      "required": true,
      "unit": "m²",
@@ -3093,11 +3436,11 @@
      "changed": false,
      "choices": null,
      "default": 8.0,
-     "help": "La zona necesita riego cuando su sequedad llega a esto.",
+     "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
      "high": 100,
      "key": "due_mm",
      "kind": "number",
-     "label": "Toca riego en",
+     "label": "Déficit al que se riega",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -3144,11 +3487,11 @@
      "changed": false,
      "choices": null,
      "default": 25.0,
-     "help": "El balance nunca pasa de esta sequedad.",
+     "help": "El balance nunca pasa de este déficit.",
      "high": 300,
      "key": "cap_mm",
      "kind": "number",
-     "label": "Sequedad máxima contada",
+     "label": "Déficit máximo que se cuenta",
      "low": 1,
      "nullable": false,
      "required": false,
@@ -3165,7 +3508,7 @@
      "high": 50,
      "key": "surplus_mm",
      "kind": "number",
-     "label": "Exceso que queda",
+     "label": "Agua de más que retiene el suelo",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -3212,11 +3555,11 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de sequedad. Mayor que la lectura al vencer. Vacío: se aprende del primer empapado.",
+     "help": "La lectura de las sondas cuando el suelo de esta zona está lleno, un día después de empaparse: 0 mm de déficit. Mayor que la de cuando necesita riego. Vacío: se aprende del primer empapado.",
      "high": 100,
      "key": "soaked_pct",
      "kind": "number",
-     "label": "Lectura de la sonda empapada",
+     "label": "Lectura de la sonda con el suelo empapado",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -3229,11 +3572,11 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "La lectura de las sondas cuando esta zona se secó hasta su marca de vencimiento. Vacío: se aprende de los días secos tras un empapado.",
+     "help": "La lectura de las sondas cuando esta zona llegó al déficit al que se riega. Vacío: se aprende de los días secos tras un empapado.",
      "high": 100,
      "key": "dry_pct",
      "kind": "number",
-     "label": "Lectura de la sonda al vencer",
+     "label": "Lectura de la sonda cuando necesita riego",
      "low": 0,
      "nullable": true,
      "required": false,
@@ -3250,7 +3593,7 @@
      "high": null,
      "key": "balance_negative_dry",
      "kind": "boolean",
-     "label": "Balance hídrico: negativo es seco",
+     "label": "Un balance negativo significa seco",
      "low": null,
      "nullable": false,
      "required": false,
@@ -3263,11 +3606,11 @@
      "changed": false,
      "choices": null,
      "default": 1.0,
-     "help": "Cómo se reparte una noche corta: una zona de peso 2 termina la mitad de seca que una de peso 1.",
+     "help": "Cuando no alcanza para todas, las zonas con más importancia reciben más y, a igual déficit, riegan primero. Una con 2 termina con la mitad del déficit que una con 1.",
      "high": 100,
      "key": "weight",
      "kind": "number",
-     "label": "Peso",
+     "label": "Importancia de la zona",
      "low": 0,
      "nullable": false,
      "required": false,
@@ -3297,11 +3640,11 @@
      "changed": false,
      "choices": null,
      "default": false,
-     "help": "Encendido: la sequedad de esta zona decide si hay extremo.",
+     "help": "Encendido: el déficit de esta zona decide si hay extremo.",
      "high": null,
      "key": "watch_extreme",
      "kind": "boolean",
-     "label": "Decide el extremo",
+     "label": "Esta zona decide cuándo es extremo",
      "low": null,
      "nullable": false,
      "required": false,
@@ -3547,7 +3890,7 @@
      "domains": [
       "sensor"
      ],
-     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su sequedad se mezcla con la propia, según la confianza en las sondas.",
+     "help": "Sondas de humedad del suelo (%), o el balance hídrico de otra integración (mm). Su déficit hídrico se mezcla con el propio, según la confianza en las sondas.",
      "key": "entities.probes",
      "kind": "entity",
      "label": "Sondas de suelo",
@@ -3590,7 +3933,7 @@
     "title": "Tanque y medidores"
    },
    {
-    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de una pausa para que el suelo absorba.",
+    "about": "Qué hace esperar a la noche, como el viento y la lluvia, y cuánto riega antes de un descanso para que el suelo absorba.",
     "page": "waits",
     "title": "Esperas"
    },
@@ -3600,9 +3943,14 @@
     "title": "Ventana horaria"
    },
    {
-    "about": "Cuánto confiar en tus sondas de suelo, al lado de la sequedad que se calcula con el clima.",
+    "about": "Cuánto confiar en tus sondas de suelo, al lado del déficit hídrico que se calcula con el clima.",
     "page": "probes",
     "title": "Sondas de suelo"
+   },
+   {
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "page": "home",
+    "title": "Página de inicio"
    },
    {
     "about": "Los sensores que lee, cómo sabe que el controlador anda bien y adónde va el mensaje de seguridad. Nunca enciende ni apaga ninguno de estos.",

@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.sprink_o_matic import panel, runtime
 from custom_components.sprink_o_matic.const import DOMAIN
-from custom_components.sprink_o_matic.core import codec
+from custom_components.sprink_o_matic.core import codec, failed
 from custom_components.sprink_o_matic.core import state as S
 from custom_components.sprink_o_matic.core.night import Phase, Stop
 
@@ -30,13 +30,25 @@ VALVES = ("switch.valve_1", "switch.valve_2")
 ALERT = "binary_sensor.sprink_o_matic_alert"
 
 
-def store(options: dict, path: str, value=None) -> None:
-    """`value` in the stored settings, as an earlier release could leave it."""
+def store(options: dict, path: str, value=-5) -> None:
+    """`value` in the stored settings, whatever wrote it: one out of its range, by default."""
     *above, name = path.replace("zones.lawn", "zones.0").split(".")
     node = options["settings"]
     for k in above:
         node = node[int(k)] if isinstance(node, list) else node.setdefault(k, {})
     node[name] = value
+
+
+def breaks(monkeypatch, name: str, err: type[Exception] = RuntimeError, on=S):
+    """`name` raises until the returned list is emptied."""
+    left, was = [True], getattr(on, name)
+
+    def broken(*a, **kw):
+        if left:
+            raise err("an edge case nobody saw")
+        return was(*a, **kw)
+    monkeypatch.setattr(on, name, broken)
+    return left
 
 
 def repairs(hass: HomeAssistant) -> dict[str, ir.IssueEntry]:
@@ -63,65 +75,32 @@ async def shown(hass: HomeAssistant) -> dict:
     return admin.events(admin.id)[-1]
 
 
-# ---- a stored value --------------------------------------------------------------------------------------------
+# ---- any error -------------------------------------------------------------------------------------------------
 
-STORED = [("budget.summer", "required", "budget?show=budget_summer"),
-          ("budget.year", "required", "budget?show=budget_year"),
-          ("budget.margin", "empty", "budget?show=budget_margin"),
-          ("zones.lawn.due_mm", "empty", "zones/lawn?show=due_mm"),
-          ("waits.forecast_skip_mm", "empty", "waits?show=waits_forecast_skip_mm")]
-
-
-@pytest.mark.parametrize("live", [False, True], ids=["dry_run", "live"])
-@pytest.mark.parametrize(("path", "why", "page"), STORED, ids=[p for p, *_ in STORED])
-async def test_a_stored_value_that_stops_the_night_is_named(hass: HomeAssistant, world: World, options, caplog,
-                                                            path, why, page, live):
-    store(options, path)
-    await world.install(options, at=AT, language="en")
-    if live:
-        await world.go_live()
-    await world.until(dt.time(0, 4))
-    assert not repairs(hass) and not raised(world)
-    await world.until(dt.time(3, 0))
-    issue = repairs(hass)["night_failed"]
-    for said in (alert(hass), issue.translation_placeholders["why"]):
-        assert f"{path}: {why}" in said, said
-    assert NIGHT in alert(hass) and issue.severity is ir.IssueSeverity.ERROR
-    assert issue.learn_more_url == f"homeassistant://sprink-o-matic/settings/{page}"
-    line, = [w for w in (await shown(hass))["warnings"] if w["key"] == "night_failed"]
-    assert f"{path}: {why}" in line["says"] and line["error"] and line["stays"] and line["settings"] == page
-    assert len(raised(world)) == 1                                          # once, not once a minute
-    assert len(errors(caplog, "night didn't start")) == 1
-    assert len([r for r in caplog.records if r.levelno >= logging.ERROR]) <= 6     # it was hundreds
-    await world.until(dt.time(3, 0))                                        # nor again the next night
-    assert len(raised(world)) == 1 and len(errors(caplog, "night didn't start")) == 1
-
-
-async def test_typing_the_value_starts_the_night_and_clears_it(hass: HomeAssistant, world: World, options):
-    store(options, "budget.summer")
+async def test_it_stays_told_over_a_reload_and_a_night_that_starts_clears_it(hass: HomeAssistant, world: World,
+                                                                             options, monkeypatch):
     await world.install(options, at=AT)
+    left = breaks(monkeypatch, "begin_night")
     await world.until(dt.time(1, 0))
     assert set(repairs(hass)) == {"night_failed"}
-    settings = {**world.entry.options["settings"]}
-    settings["budget"] = {**settings["budget"], "summer": 1000}
-    hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "settings": settings})
     assert await hass.config_entries.async_reload(world.entry.entry_id)
     await hass.async_block_till_done()
-    assert set(repairs(hass)) == {"night_failed"} and "budget.summer" in alert(hass)      # kept over a reload
+    assert set(repairs(hass)) == {"night_failed"} and NIGHT in alert(hass)
+    left.clear()
     await world.minutes(3)
     assert not repairs(hass) and alert(hass) == "" and world.rt.state.failed is None
     assert world.rt.state.night.night == dt.date(2027, 1, 21)               # begun late, inside its window
 
 
 async def test_a_night_that_cant_go_on_is_told_ended_and_the_next_one_tried(hass: HomeAssistant, world: World,
-                                                                            options, caplog):
-    """An empty wind limit lets the night begin and stops its every step: it stood under way for good."""
-    store(options, "waits.gust_kmh")
+                                                                            options, caplog, monkeypatch):
+    """It lets the night begin and stops its every step: it stood under way for good."""
     await world.install(options, at=AT, language="en")
+    breaks(monkeypatch, "step", on=runtime.night_mod)
     await world.until(dt.time(3, 0))
     issue = repairs(hass)["night_broke"]
-    assert "waits.gust_kmh: empty" in alert(hass) and "waits.gust_kmh: empty" in issue.translation_placeholders["why"]
-    assert issue.learn_more_url.endswith("/settings/waits?show=waits_gust_kmh")
+    for said in (alert(hass), issue.translation_placeholders["why"]):
+        assert "Home Assistant's log" in said
     await world.until(dt.time(12, 0))
     assert world.rt.state.night.phase is Phase.DONE and set(repairs(hass)) == {"night_broke"}
     await world.until(dt.time(3, 0))
@@ -130,27 +109,14 @@ async def test_a_night_that_cant_go_on_is_told_ended_and_the_next_one_tried(hass
     assert len(errors(caplog, STEP)) == 1
 
 
-async def test_a_reminder_that_fails_doesnt_stop_the_night(hass: HomeAssistant, world: World, options, caplog):
-    """An empty `notices.weekly_at` stopped the whole minute, and with it every night."""
-    store(options, "notices.weekly_at")
+async def test_a_reminder_that_fails_doesnt_stop_the_night(hass: HomeAssistant, world: World, options, caplog,
+                                                         monkeypatch):
+    """It stopped the whole minute, and with it every night."""
+    breaks(monkeypatch, "due", on=runtime.warn_mod)
     await world.install(options, at=AT)
     await world.until(dt.time(3, 0))
     assert world.rt.state.night.night == dt.date(2027, 1, 21) and world.rt.state.night.passes
     assert not repairs(hass) and len(errors(caplog, "weekly reminder")) == 1
-
-
-# ---- any other error -------------------------------------------------------------------------------------------
-
-def breaks(monkeypatch, name: str, err: type[Exception] = RuntimeError, on=S):
-    """`name` raises until the returned list is emptied."""
-    left, was = [True], getattr(on, name)
-
-    def broken(*a, **kw):
-        if left:
-            raise err("an edge case nobody saw")
-        return was(*a, **kw)
-    monkeypatch.setattr(on, name, broken)
-    return left
 
 
 @pytest.mark.parametrize("live", [False, True], ids=["dry_run", "live"])
@@ -163,7 +129,10 @@ async def test_any_error_at_the_start_is_told_and_the_night_starts_once_it_is_ov
     await world.until(dt.time(0, 30))
     assert "Home Assistant's log" in alert(hass) and "edge case" not in alert(hass)      # no text of an exception
     issue = repairs(hass)["night_failed"]
-    assert "edge case" not in str(issue.translation_placeholders) and issue.learn_more_url is None
+    assert "edge case" not in str(issue.translation_placeholders) and issue.severity is ir.IssueSeverity.ERROR
+    line, = [w for w in (await shown(hass))["warnings"] if w["key"] == "night_failed"]
+    assert line["error"] and line["stays"] and not line["settings"]
+    assert len([r for r in caplog.records if r.levelno >= logging.ERROR]) <= 6     # it was hundreds
     assert len(raised(world)) == 1 and len(errors(caplog, "night didn't start")) == 1
     left.clear()
     await world.minutes(2)
@@ -524,9 +493,9 @@ async def test_the_valve_closes_though_the_alert_keeps_failing(hass: HomeAssista
 # ---- when it goes --------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("quiet", ["paused", "rain"])
-async def test_nights_with_nothing_to_do_dont_clear_it(hass: HomeAssistant, world: World, options, quiet):
-    """A night with nothing due takes no step, and one that only waits never reaches the limit that is empty."""
-    store(options, "waits.gust_kmh")
+async def test_nights_with_nothing_to_do_dont_clear_it(hass: HomeAssistant, world: World, options, monkeypatch, quiet):
+    """A night with nothing due takes no step, and one that only waits never opens a valve."""
+    breaks(monkeypatch, "_windy", on=runtime.night_mod)
     options["entities"]["notify"] = {"action": "notify.phone"}
     sent = []
     hass.services.async_register("notify", "phone", lambda call: sent.append(call.data["message"]))
@@ -618,25 +587,16 @@ async def test_the_second_step_that_cant_start_the_night_tells_it(hass: HomeAssi
     assert dt.time(0, 6, 30) <= now.time() < dt.time(0, 6, 40)
 
 
-# ---- whose fault it is ---------------------------------------------------------------------------------------------
+# ---- stored settings that stop the setup ---------------------------------------------------------------------------
 
-async def test_an_empty_setting_that_isnt_the_cause_isnt_blamed(hass: HomeAssistant, world: World, options,
-                                                                monkeypatch):
-    store(options, "notices.weekly_at")
-    store(options, "waits.gust_kmh")
-    await world.install(options, at=AT, language="en")
-    breaks(monkeypatch, "begin_night")
-    await world.until(dt.time(1, 0))
-    assert "Home Assistant's log" in alert(hass) and "weekly_at" not in alert(hass) and "gust" not in alert(hass)
-    assert repairs(hass)["night_failed"].learn_more_url is None
-
-
-async def test_of_two_empty_settings_the_one_at_fault_is_named(hass: HomeAssistant, world: World, options):
-    store(options, "notices.weekly_at")
-    store(options, "budget.summer")
-    await world.install(options, at=AT, language="en")
-    await world.until(dt.time(1, 0))
-    assert "budget.summer" in alert(hass) and "weekly_at" not in alert(hass)
+async def test_every_stored_value_out_of_range_is_named_at_once(hass: HomeAssistant, world: World, options):
+    """An earlier release loaded some of them: the setup stops now, so that no night meets one."""
+    paths = ("budget.summer", "zones.lawn.due_mm", "waits.forecast_skip_mm")
+    for path in paths:
+        store(options, path)
+    await _no_setup(world, options, lambda s: None)
+    why = repairs(hass)["setup_failed"].translation_placeholders["why"]
+    assert all(f"{path}: out of range" in why for path in paths)
 
 
 async def test_settings_that_cant_be_loaded_are_named_whatever_the_error(hass: HomeAssistant, world: World, options):
@@ -653,21 +613,20 @@ async def _no_setup(world: World, options, change) -> None:
 
 async def test_a_setup_that_fails_for_another_reason_blames_no_setting(hass: HomeAssistant, world: World, options,
                                                                        monkeypatch):
-    store(options, "notices.weekly_at")
     breaks(monkeypatch, "async_start", OSError, on=runtime.Runtime)
     with pytest.raises(AssertionError):
         await world.install(options, at=AT)
     assert world.entry.state is ConfigEntryState.SETUP_ERROR and not repairs(hass)
-    assert "weekly_at" not in str(world.entry.reason)
 
 
 # ---- what is said meanwhile ----------------------------------------------------------------------------------------
 
-async def test_a_restart_in_live_promises_nothing_while_it_stands(hass: HomeAssistant, world: World, options):
+async def test_a_restart_in_live_promises_nothing_while_it_stands(hass: HomeAssistant, world: World, options,
+                                                                monkeypatch):
     options["entities"]["notify"] = {"action": "notify.phone"}
     sent = []
     hass.services.async_register("notify", "phone", lambda call: sent.append(call.data["message"]))
-    store(options, "budget.summer")
+    breaks(monkeypatch, "begin_night")
     await world.install(options, at=AT, language="en")
     await world.go_live()
     await world.until(dt.time(3, 0))
@@ -748,6 +707,41 @@ async def test_a_step_that_fails_once_with_no_water_running_is_tried_again(hass:
     assert n.passes and alert(hass) == "" and len(raised(world)) == 1
 
 
+async def test_a_night_that_goes_on_after_two_failed_steps_waters_and_says_so(hass: HomeAssistant, world: World,
+                                                                              options, monkeypatch):
+    """Two steps in a row fail with no water running, and the next ones work: the valve opens again, and Home says
+    that and not that nothing waters. The alert and its repair stay, and the night ends as one that ran."""
+    await watering(world, options)
+    while world.rt.state.night.watering or world.rt.state.night.phase is not Phase.WAITING:
+        await world.minutes(1)
+    left = breaks(monkeypatch, "step", on=runtime.night_mod)
+    await world.minutes(3)
+    said = lambda v: [z["state"]["says"] for z in v["zones"]]                                  # noqa: E731
+    assert "Doesn't water: an error" in said(await shown(hass))
+    left.clear()
+    while not is_open(world):
+        await world.minutes(1)
+    await world.minutes(1)
+    v = await shown(hass)
+    assert any(s.startswith("Watering until") for s in said(v)) and "Doesn't water: an error" not in said(v)
+    assert v["banner"]["tone"] == "bad" and "night_broke" in repairs(hass) and alert(hass)
+    await world.until(dt.time(12, 0))
+    assert world.rt.state.night.stopped != Stop.FAILED and world.rt.state.night.phase is Phase.DONE
+
+
+async def test_a_night_that_goes_on_and_fails_again_is_stuck_again(hass: HomeAssistant, world: World, options,
+                                                                   monkeypatch):
+    """The same cause, the same night: told once, and each zone's line is an error only while no step works."""
+    await world.install(options, at=AT, language="en")
+    left, stuck = breaks(monkeypatch, "step", on=runtime.night_mod), []
+    await world.until(dt.time(0, 10))
+    for fails in (True, False, True):
+        left[:] = [True] * fails
+        await world.minutes(3)
+        stuck.append(failed.broke(world.rt.state.failed, dt.date(2027, 1, 21)))
+    assert stuck == [True, False, True] and len(raised(world)) == 1
+
+
 async def test_a_night_whose_steps_all_fail_ends_with_its_window(hass: HomeAssistant, world: World, options,
                                                                  monkeypatch):
     await world.install(options, at=AT)
@@ -761,15 +755,15 @@ async def test_a_night_whose_steps_all_fail_ends_with_its_window(hass: HomeAssis
 
 # ---- the state, the setup ------------------------------------------------------------------------------------------
 
-async def test_what_failed_is_kept_in_the_store(hass: HomeAssistant, world: World, options):
-    store(options, "budget.summer")
+async def test_what_failed_is_kept_in_the_store(hass: HomeAssistant, world: World, options, monkeypatch):
+    breaks(monkeypatch, "begin_night")
     await world.install(options, at=AT)
     await world.until(dt.time(1, 0))
     st = world.rt.state
     assert codec.load(S.State, codec.dump(st), strict=False).failed == st.failed is not None
 
 
-SETUP = [("zones.lawn.kc", "empty", "zones/lawn?show=kc"), ("probes.trust", "empty", "probes?show=probes_trust")]
+SETUP = [("zones.lawn.kc", "a number", "zones/lawn?show=kc"), ("probes.trust", "a number", "probes?show=probes_trust")]
 
 
 @pytest.mark.parametrize("language", ["en", "es-419"])
@@ -777,12 +771,12 @@ SETUP = [("zones.lawn.kc", "empty", "zones/lawn?show=kc"), ("probes.trust", "emp
 async def test_a_stored_value_that_stops_the_setup_is_named(hass: HomeAssistant, world: World, options, path, why,
                                                             page, language, caplog):
     with pytest.raises(AssertionError):
-        store(options, path)
+        store(options, path, "lots")
         await world.install(options, at=AT, language=language)
     assert world.entry.state is ConfigEntryState.SETUP_ERROR
     issue = repairs(hass)["setup_failed"]
     assert path in issue.translation_placeholders["why"] and path in world.entry.reason
-    assert len(errors(caplog, "the setup failed")) == 1                      # with its details, once
+    assert len(errors(caplog, "the setup stopped")) == 1                     # once
     assert (why in issue.translation_placeholders["why"]) is (language == "en")
     group = page.split("?")[0].split("/")[0]                                 # Configure opens, and its form settles it
     r = await _open(hass, world.entry, group)

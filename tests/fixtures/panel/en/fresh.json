@@ -2,6 +2,18 @@
  "admin": true,
  "alert": null,
  "at": "2026-01-12T20:00:00-03:00",
+ "banner": {
+  "says": [
+   "No night runs.",
+   "There is no plan for the next night yet."
+  ],
+  "title": "Off",
+  "tone": "off"
+ },
+ "cards": [
+  "limit",
+  "water"
+ ],
  "dismissed": [],
  "entry_id": "entry",
  "force": {
@@ -136,7 +148,7 @@
      "label": "Off",
      "refused": null
     },
-    "says": "No night runs. The dryness, the money and the tank are still kept up to date.",
+    "says": "No night runs. The deficit, the money and the tank are still kept up to date.",
     "value": "off"
    },
    {
@@ -179,7 +191,7 @@
    }
   ],
   "label": "Off",
-  "says": "No night runs. The dryness, the money and the tank are still kept up to date.",
+  "says": "No night runs. The deficit, the money and the tank are still kept up to date.",
   "value": "off"
  },
  "money": {
@@ -299,12 +311,6 @@
   },
   "left": "$ 2 550",
   "limit": null,
-  "month": "January",
-  "month_start": "2026-01-01",
-  "need": null,
-  "need_hint": null,
-  "need_limit": null,
-  "outside": null,
   "spent": "$ 0",
   "spent_12": "$ 0",
   "spread": {
@@ -317,6 +323,7 @@
  "tank": {
   "available_l": 1000,
   "capacity_l": 2000,
+  "estimated": true,
   "filling": false,
   "fraction": 1.0,
   "full": {
@@ -343,9 +350,13 @@
   "cut": null,
   "doing": "Off: no night runs.",
   "dry_run": false,
+  "estimated": false,
   "forced": false,
   "limit": null,
+  "litres": null,
+  "minutes": null,
   "night": null,
+  "passes": [],
   "phase": "Idle",
   "plan": false,
   "under_way": false,
@@ -356,16 +367,95 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 11,
+ "version": 13,
  "warnings": [],
+ "water": {
+  "estimated": false,
+  "last_night": null,
+  "litres": 0,
+  "month": "January",
+  "month_start": "2026-01-01",
+  "need": null,
+  "need_hint": null,
+  "need_limit": null,
+  "on_paper": false,
+  "outside_estimated": false,
+  "outside_l": 0,
+  "zones": [
+   {
+    "estimated": false,
+    "key": "lawn",
+    "litres": 0,
+    "name": "Lawn"
+   },
+   {
+    "estimated": false,
+    "key": "verge",
+    "litres": 0,
+    "name": "Verge"
+   }
+  ]
+ },
  "zones": [
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
    "deficit_mm": 0.0,
    "due_mm": 9.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Flow 25 L/min, estimated"
+    "says": "Flow about 25 L/min"
    },
    "fraction": 0.0,
    "key": "lawn",
@@ -402,20 +492,74 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Off",
+    "tone": "off"
+   },
    "tonight": null,
-   "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null,
    "weight": 1.0
   },
   {
+   "days": [
+    {
+     "at": null,
+     "day": "2026-01-05",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-06",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-07",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-08",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-09",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-10",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    },
+    {
+     "at": null,
+     "day": "2026-01-11",
+     "kind": "none",
+     "says": "no record",
+     "tone": "off"
+    }
+   ],
+   "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
    "deficit_mm": 0.0,
    "due_mm": 7.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Flow 25 L/min, estimated"
+    "says": "Flow about 25 L/min"
    },
    "fraction": 0.0,
    "key": "verge",
@@ -452,11 +596,13 @@
     "refused": null
    },
    "skipped": false,
+   "state": {
+    "says": "Off",
+    "tone": "off"
+   },
    "tonight": null,
-   "valve": null,
    "valve_open": false,
    "water_l": 0,
-   "watering": null,
    "weight": 1.0
   }
  ]

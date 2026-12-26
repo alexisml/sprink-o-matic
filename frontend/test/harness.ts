@@ -3,6 +3,7 @@ import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {expect, test, type Page} from "@playwright/test";
 
+import {readable} from "../src/format";
 import {RELIED, define} from "./elements";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -11,15 +12,16 @@ export const FIXTURES = join(ROOT, "tests", "fixtures", "panel");
 export const ORIGIN = "http://panel.test";
 export const PANEL = "/sprink-o-matic";
 
-export const SCENES = ["alert", "closing", "dry_run", "ended_early", "forced", "fresh", "no_window", "off",
+export const SCENES = ["alert", "closing", "dry_run", "ended_early", "forced", "fresh", "held", "no_window", "off",
                        "outside", "over_budget", "paused", "planned", "probes", "read_only", "short_night", "user", "waiting",
-                       "watering"];
+                       "watering", "week", "wont_water"];
 export const LANGUAGES = ["en", "es"] as const;
 export const PHONE = {width: 375, height: 812};
 export const DESKTOP = {width: 1280, height: 900};
 
+/** A recorded view, its sentences as the page shows them: their litres in the language's own format. */
 export function scene(lang: string, name: string): any {
-  return JSON.parse(readFileSync(join(FIXTURES, lang, `${name}.json`), "utf-8"));
+  return readable(JSON.parse(readFileSync(join(FIXTURES, lang, `${name}.json`), "utf-8")), lang);
 }
 
 export function fixture(name: string): any {
@@ -44,7 +46,7 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
  * where the panel's stand-ins take their place: every test runs on both. */
 export async function open(page: Page, lang: string, view: any,
                            opts: {narrow?: boolean; figures?: any; path?: string; after?: string; reload?: boolean;
-                                  answers?: Record<string, any[]>} = {}) {
+                                  answers?: Record<string, any[]>; statistics?: any} = {}) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -59,7 +61,7 @@ export async function open(page: Page, lang: string, view: any,
   if (hasElements()) await page.evaluate(define, RELIED);
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
   const has = (LANGUAGES as readonly string[]).includes(lang) ? lang : "en";       // as the integration answers
-  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers}) => {
+  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers, statistics}) => {
     const w = window as any;
     w.calls = [];
     w.ledgerTotal = ledger.total;
@@ -83,6 +85,7 @@ export async function open(page: Page, lang: string, view: any,
       formatEntityState: (s: any) => `${s.state} ${s.attributes.unit_of_measurement}`.trim(),
       services: {notify: {notify: {}}, script: {tell: {}}, light: {turn_on: {}}},
       locale: {language: lang},
+      config: {time_zone: "America/Sao_Paulo"},
       connection: {
         addEventListener: (event: string, f: () => void) => { (listeners[event] ??= []).push(f); },
         removeEventListener: (event: string, f: () => void) => {
@@ -99,6 +102,10 @@ export async function open(page: Page, lang: string, view: any,
         w.asked.push(msg);
         if (msg.type === "sprink_o_matic/words") return words;
         if (msg.type === "sprink_o_matic/debug") return debug;
+        if (msg.type === "recorder/statistics_during_period") {
+          if (statistics.message) throw statistics;
+          return statistics;
+        }
         if (msg.type === "sprink_o_matic/ledger") {            // the recorded page, offset as asked
           // the recorded runs stand for the whole ledger: run i is recorded run i % n, numbered so pages differ
           const count = Math.max(0, Math.min(msg.limit, w.ledgerTotal - msg.offset));
@@ -151,7 +158,7 @@ export async function open(page: Page, lang: string, view: any,
     if (path) void host.navigate(path);
   }, {lang, view, words: words(has), narrow: !!opts.narrow, figures: opts.figures ?? null,
       debug: fixture("debug"), ledger: fixture("ledger"), prefix: PANEL, path: opts.after ? path : null,
-      settings: fixture(`settings.${has}`), answers: opts.answers ?? {}});
+      settings: fixture(`settings.${has}`), answers: opts.answers ?? {}, statistics: opts.statistics ?? {}});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
           asked: () => page.evaluate(() => (window as any).asked),
@@ -170,7 +177,7 @@ export async function text(page: Page): Promise<string> {
 /** Whether this run has copies of Home Assistant's elements, or the panel's stand-ins. */
 export const hasElements = () => test.info().project.name === "elements";
 
-/** A tab of the panel, by its name: `home`, `last_night`, `money`, `tank` or `settings`. */
+/** A tab of the panel, by its name: `home`, `last_night`, `costs`, `tank` or `settings`. */
 export const tab = (page: Page, name: string, lang = "en") => tabs(page).filter(
   {hasText: new RegExp(`^\\s*${words(lang)[`page.${name}`]}`)});
 export const tabs = (page: Page) => page.locator("#tabbar a, header nav a");

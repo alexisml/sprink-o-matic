@@ -12,7 +12,7 @@ Sprink-O-Matic is a Home Assistant integration. It decides, every night, whether
 
 - **Your weather station.** Every hour it works out how much water the soil lost to the sun, wind and warmth. Rain puts water back. The running result per zone is the **deficit**: how many millimetres short of "full" the soil is. See [F-002](../features/watering.md#f-002-soil-water-balance-the-deficit).
 - **Your water bill.** You describe your tariff and how much you are willing to spend each month and each year. Watering stays inside that budget. Each night is held to its part of the month's money, so it lasts. See [F-060](../features/money-and-tank.md#f-060-monthly-and-yearly-budget).
-- **Your irrigation controller and tank.** Watering happens in blocks up to a maximum you set, with a pause after each one, so the water soaks in and a tank can refill. See [Blocks of watering](blocks.md).
+- **Your irrigation controller and tank.** Watering happens in passes up to a maximum you set, with a rest after each one, so the water soaks in and a tank can refill. See [Passes and rests](blocks.md).
 - **Things that should make it wait:** wind, rain, a rain forecast, a tank that is refilling, and any entity you choose (a light, a pump, a "guests are here" switch).
 
 Before each night it shows a **plan** of what it will do. After each night it shows **what it did**, and a **trace** that explains every decision.
@@ -46,8 +46,8 @@ Everything runs inside Home Assistant. The only outside data it uses is your wea
 | [Troubleshooting](troubleshooting.md) | Symptoms, causes and fixes. |
 | [FAQ](faq.md) | Short answers to common questions. |
 | [Glossary](glossary.md) | The words this manual uses. |
-| [Blocks of watering](blocks.md) | How a night's watering is laid out in blocks, with a short gap between zones and the long wait after each block. |
-| [How a short night is split](short-nights.md) | How a night with too little water is shared between zones, and what a zone's weight does. |
+| [Passes and rests](blocks.md) | How a night's watering is laid out in passes, with a short gap between zones and the long wait after each pass. |
+| [How a short night is split](short-nights.md) | How a night with too little water is shared between zones, and what a zone's importance does. |
 | [Not yet](not-yet.md) | What is merged but not released, and what is planned. |
 
 ## Where else to look

@@ -351,4 +351,4 @@ def test_the_trace_shows_the_level_and_what_bound_each_zone(settings):
     allot_step = planner.inputs(s, t, v)[2]
     assert allot_step.check == "allot" and allot_step.inputs["level"] > 0
     assert {r["bound"] for r in allot_step.inputs["zones"].values()} == {"level"}
-    assert allot_step.text.startswith("short night: 4,000 L (~160 min) shared at level ")
+    assert allot_step.text.startswith("short night: 4,000 L (about 160 min) shared at level ")

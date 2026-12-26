@@ -3,7 +3,7 @@
 // release. So each one a person must read, press or type in has a plain stand-in here, used when it isn't there, and
 // `frontend/test/elements.ts` says what is relied on: checked on both sides, in a real Home Assistant before a release.
 
-import {css, html, nothing, type TemplateResult} from "lit";
+import {css, html, noChange, nothing, type TemplateResult} from "lit";
 import {live} from "lit/directives/live.js";
 import {ref} from "lit/directives/ref.js";
 
@@ -159,7 +159,7 @@ export function alert(level: Level, says: Content, action: TemplateResult | type
 export interface Opening {
   secondary?: string;                     // under its title
   end?: Content;                          // what it says at the end of its line
-  open?: boolean;
+  open?: boolean;                         // left out: it opens and closes by itself, and a redraw leaves it as it is
   opened?: (open: boolean) => void;
   name?: string;
 }
@@ -168,15 +168,24 @@ export interface Opening {
 export function more(title: string, content: Content, {secondary = "", end = nothing, open, opened, name = ""}: Opening = {},
                      ): TemplateResult {
   if (has("ha-expansion-panel")) {
-    return html`<ha-expansion-panel class=${name} outlined .header=${title} .secondary=${secondary} .expanded=${live(!!open)}
+    return html`<ha-expansion-panel class=${name} outlined .header=${title} .secondary=${secondary} .expanded=${open === undefined ? noChange : live(open)}
         @expanded-changed=${(e: CustomEvent<{expanded: boolean}>) => { e.stopPropagation(); opened?.(e.detail.expanded); }}>
       <span slot="icons" class="end">${end}</span>
       <div class="inside">${content}</div></ha-expansion-panel>`;
   }
-  return html`<details class="more ${name}" .open=${live(!!open)}
+  return html`<details class="more ${name}" .open=${open === undefined ? noChange : live(open)}
       @toggle=${(e: Event) => { const now = (e.target as HTMLDetailsElement).open; if (now !== !!open) opened?.(now); }}>
     <summary><span><span class="title">${title}</span><span class="quiet small">${secondary}</span></span><span class="end">${end}</span></summary>
     <div class="inside">${content}</div></details>`;
+}
+
+/** Home Assistant's chart (ECharts series and options), with `legend` over it; without it, or for a screen reader, `table`. */
+export function chart(data: () => unknown[], options: () => unknown, legend: () => TemplateResult,
+                      table: TemplateResult): TemplateResult {
+  return has("ha-chart-base")
+    ? html`${legend()}<ha-chart-base aria-hidden="true" .data=${data()} .options=${options()} .height=${"260px"}></ha-chart-base>
+      <div class="named">${table}</div>`
+    : html`<div class="scrolls">${table}</div>`;
 }
 
 export const spinner = (label: string) => has("ha-spinner")
@@ -282,6 +291,7 @@ export const elements = css`
   ha-list-base { padding: 4px 0; }
   ha-list-item-button [slot="supporting-text"] { display: block; white-space: normal; }          /* it says what is there */
   .named { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* for a screen reader */
+  .scrolls { overflow-x: auto; }
   .loading { display: flex; align-items: center; gap: 12px; color: var(--secondary-text-color); }
   .title { display: block; }
   .problem { color: var(--primary-text-color); border-inline-start: 3px solid var(--error-color); padding-inline-start: 8px;

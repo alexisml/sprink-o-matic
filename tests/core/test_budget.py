@@ -222,6 +222,18 @@ def test_month_use_counts_only_real_runs_in_the_month():
     assert budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1)).irrigation_l == {"lawn": 250}
 
 
+def test_month_use_says_each_zones_own_water_its_extra_included_and_which_is_estimated():
+    """What the panel's Costs shows (D-72): the litres the cost is for, by the meter where there is one."""
+    t = dt.datetime(2026, 12, 5, 1)
+    use = budget.month_use([
+        budget.Run(t, "lawn", 40, 800.0, "auto", metered_l=1000.0, extra_l=300.0),
+        budget.Run(t, "lawn", 10, 100.0, "manual", estimated=True),
+        budget.Run(t, "lawn", 10, 100.0, "dry_run", estimated=True),
+        budget.Run(t, "verge", 10, 250.0, "auto", estimated=True)], D(2026, 12, 1), D(2027, 1, 1))
+    assert use.ours_l == {"lawn": 1000.0, "verge": 250.0} and use.by_flow == {"verge"}
+    assert use.irrigation_l == {"lawn": 700.0, "verge": 250.0} and use.estimated
+
+
 def test_what_someone_else_watered_is_the_houses_water_not_irrigations(settings):
     """It costs the month nothing, and ours is priced on top of it, as the bill does (F-213)."""
     t, b = dt.datetime(2026, 12, 5, 9), settings.budget
@@ -370,7 +382,7 @@ def test_gone_quiet_in_off_on_a_forced_night_in_yolo_or_with_the_setting_off(set
 def test_gone_says_what_it_found(settings):
     from sprink_o_matic.core import gone, messages
     text = messages.render(gone.message(_gone(settings), {"lawn": "Lawn", "verge": "Verge"}))
-    assert text == ("This month's irrigation budget is used up: $ 2 000 of $ 2 550, with 10 days left. "
+    assert text == ("This month's irrigation budget is used up: about $ 2 000 of $ 2 550, with 10 days left. "
                     "Lawn: 5 of 9 mm now, 34.4 mm by the month's end without water · "
                     "Verge: 3 of 7 mm now, 32.4 mm by the month's end without water")
 

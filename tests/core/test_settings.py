@@ -18,6 +18,4 @@ def test_the_supply_is_unlimited_by_default():
 def test_a_tank_without_a_size_is_refused(tank):
     """F-227: with a tank, its size is required and above 0: the settings don't load, and the form says why."""
     data = {**PLAIN, "supply": {"type": "tank"}, "tank": tank}
-    with pytest.raises(ValueError, match="tank.capacity_l"):
-        Settings.from_dict(data)
-    assert [p.path for p in F.check(data)] == ["tank.capacity_l"]
+    assert [p.path for p in F.unusable(data)] == ["tank.capacity_l"]

@@ -10,7 +10,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 4. **A choice says what each option does,** and nothing changes until Save. Save is enough, but for the mode and YOLO.
 5. **Every action has a place:** a title, a line on what it does, then its button. Skip and Pause act at once; the others ask.
 6. **A page that asks for a decision shows what it depends on:** tonight's plan, the tank, what is limiting, and what the mode makes of it.
-7. **State is never hidden:** every sentence about a night says if it is a dry run or Off; problems, unknown values, estimates, loading and empty lists each have one look.
+7. **State is never hidden,** and a colour has one meaning: green fine, amber waiting, red wrong, grey off, always with its words. Every sentence about a night says if it is a dry run or Off; problems, unknown values, estimates, loading and empty lists each have one look. An estimate's is "about" ("unos") before the figure, everywhere; before a percent, Spanish says "cerca del".
 8. **Plain words, in every language:** a label is a statement or a question; one word for each thing; units always.
 9. **Phone first, and for everyone:** one column, big targets, no hover, keyboard, screen reader, contrast.
 10. **Everyone sees the state; administrators also see what changes it for good.** What you may not do is absent or says why.
@@ -35,14 +35,16 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 | Buttons, icons | `ha-button`, `ha-icon-button` |
 | Alerts, warnings, notes | `ha-alert` |
 | Questions | `ha-adaptive-dialog` with `ha-dialog-footer` (a sheet from the bottom on a phone) |
+| A chart | `ha-chart-base`, lines only: it has no scatter or area of its own |
 | Loading | `ha-spinner` |
 | "Saved." | Home Assistant's toast (the `hass-notification` event) |
 
 **Ours, and why:**
 
-- **The bars** (dryness, money, tank): Home Assistant has none that a panel can use. `ha-bar` and `ha-gauge` aren't loaded.
+- **The bars** (deficit, cost, tank): Home Assistant has none that a panel can use. `ha-bar` and `ha-gauge` aren't loaded.
 - **How a number is read.** Home Assistant's number selector leaves "1,5" to the browser, which may make it 15. The field is its `ha-input`, as text, and the panel reads the number: a point or a comma, and what could be two numbers is refused.
 - **The tariff's rows and the twelve monthly numbers:** no selector takes them. Their inputs and buttons are Home Assistant's.
+- **The night's timeline and a zone's week** (D-73): a few boxes and icons in its colours. A chart would be heavier and say less.
 - **The debug tables:** plain tables in its colours.
 
 ### What this relies on, and when it goes missing
@@ -58,7 +60,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 
 ## 2. Finding the way
 
-- Main pages are tabs: Home, Last night, Money, Tank, Settings. A tab that has nothing for this user or this garden isn't drawn.
+- Main pages are tabs: Home, Last night, Costs, Tank, Settings. A tab that has nothing for this user or this garden isn't drawn.
 - **On a phone the tabs are a bar at the bottom, each an icon with its name,** as in Home Assistant's settings. On a wide screen they are in the bar at the top, in the title's place. The same element does both.
   - *Rejected by the owner:* a row at the top that slides sideways, as in Home Assistant's developer tools. It hid the last tabs, and is far from the thumb.
   - A name too long for its place is cut with "…", as Home Assistant's own; the icon and the full name for a screen reader stay. So a tab's name is one short word where the language has one.
@@ -104,21 +106,46 @@ Home Assistant's contributor docs advise against this: it has no public library 
 ## 6. Decisions keep their context
 
 - When a page asks for a decision, then what the decision depends on is on that page, up to date, above the choice.
-- **The Tonight card** is one component, the same on Home and wherever it is needed: what the night is doing, the plan for each zone, what limits it and the tank's litres. Where the zones have no part of their own on the page, it has each zone's dryness too.
-  - *Rejected by the owner:* the month's money on Home as well, or neither money nor tank.
-- **Home has no mode on it,** neither to change nor to read: that is in Settings. What a person needs from it is in the card's own sentence: "Dry run: no valve opens. This is what tonight would be.", "Off: no night runs." In those two modes it is always there and starts with the mode, with a plan or without one, before, during and after a night. In Live it says nothing of the mode, because the plan is then what will happen.
+- **The Tonight card** on a page that asks for a decision is one component: what the night is doing, the plan for each zone with its deficit, what limits it and the tank's litres.
+- **Home has its parts apart** (D-73), in this order, and none repeats another:
+  1. **The banner,** always there: how it is, and what happens tonight.
+  2. **The figures,** up to four, chosen in the settings: what limits tonight and the water planned, unless changed.
+  3. **The warnings,** each with its button.
+  4. **Tonight,** a line for the window, each zone and the cost. Its timeline is a press away, and has only the times.
+  5. **The zones,** each with its state, its deficit and its last days. The chart of them all is a press away.
+  - *Corrected 2026-12-24 (the owner's):* until 2026.12.6 the Tonight card was the same here, with the limits and the tank in it. The tank is now a figure to choose.
+- **Home has no mode to change:** that is in Settings. In Off and Dry run the banner is the mode, by its name and in grey, always, before, during and after a night, with what the night would be. In Live it says nothing of the mode, because the plan is then what will happen.
 - **Force** says first what forcing does in the mode there is ("Dry run: forcing waters on paper only."). Then it has the card above the four ways to force, each with what it gives, what it costs and what goes past the budget. Each way's own page keeps it above "With this".
 - **Budget care** has tonight's limit beside it.
 
 ## 7. State
 
+**A colour has one meaning in the whole panel** (D-73), from the theme:
+
+| Tone | Means | Variable |
+|---|---|---|
+| Green | Fine: nothing to do | `--success-color` |
+| Amber | Due or waiting: it will be seen to, or look when you can | `--warning-color` |
+| Red | Wrong, or it won't happen and should | `--error-color` |
+| Grey | Paused, off, or on paper only; for a past day, also that nothing was needed or nothing is known | `--state-inactive-color` |
+
+- **What takes it:** the thing's own mark (a zone's bar, a banner's edge and icon, a day's icon). Never the text, which keeps the text's colour.
+- **The words are always beside it,** and say the same without the colour.
+- **Green is never above something that isn't fine,** and one list decides it: `core/fine.py` has every reason why tonight, or a zone, isn't fine (an alert, a warning, a plan that failed or is old, an input that can't be read, a limit exceeded, a pause, a night that was stopped, a value not known). The banner is green only when the list is empty, and a zone's colour comes from the same list. A new thing that can go wrong goes in it; an alert, a stop or a verdict it doesn't know counts as not fine.
+- **Three to one:** a mark has at least that contrast with the card in the default light theme [4]. The theme's green, amber and grey are paler than that (amber 1.96 to 1, grey 2.68), so each is mixed with the text's colour until it is enough (`frontend/src/home.ts`). A theme's own colours still show through.
+- **A bar that says no state** (the cost, the tank) keeps the theme's main colour, and so do buttons.
+- **A series in a chart isn't a state:** it takes the theme's chart colours (`--color-1`, …), and its own dashes and dots.
+- **A past day is one mark,** an icon and a colour, one shape for each thing that can happen: watered, on paper, rained, waited, problem, nothing needed, paused, no record. Pressed, it is said in a sentence under the row; a screen reader has it all along. When several things happened, the mark is what was done, else what went wrong, else what the zone waited for, else the rain, and the sentence has them all. A watering cut short keeps its drop, in the colour of what cut it.
+- **No record isn't "nothing happened":** it has a mark of its own.
+
 | State | Looks like |
 |---|---|
-| Mode | In Settings only, to read and to change. Elsewhere, sentences say what it makes of a night: tonight's on Home, what forcing does on its pages, "A dry run: no valve opened." on Last night |
-| Something is wrong now | Error alert, at the top |
+| How it all is | The banner, first on Home |
+| Mode | In Settings only, to read and to change. Elsewhere, sentences say what it makes of a night: the banner's on Home, what forcing does on its pages, "A dry run: no valve opened." on Last night |
+| Something is wrong now | On Home, the banner, in red. On another page, an error alert at the top |
 | Something to look at | Warning alert, with its button |
 | Good to know | Info alert |
-| Estimated | Said in words, with the figure |
+| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on the page. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. No other mark: no "~", no "(estimated)" (D-74) |
 | Unknown | "—" or why, in words. Never 0, never an empty space: a tank whose level was never known has no bar |
 | Nothing yet | A sentence: "No night yet." |
 | Loading | A spinner, with its text |
@@ -131,10 +158,12 @@ Colour never says it alone: an icon or a word does too.
 
 - Plain words, short sentences, the active voice [13]. "You" in English; in the panel's Spanish, `vos`. Sentence case.
 - A label is a statement or a question a person can answer. It is written in each language, not translated word for word.
-- One word for each thing, everywhere (in Spanish, money is "dinero", never "plata"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
+- **A pass is the watering between two rests** ("pasada", "descanso"), by one zone or several one after another: never "block", "round" or "soak", "bloque", "tanda" or "remojo". What a zone counts for on a short night is its **importance** ("importancia"): never "weight", "peso" (D-74).
+- One word for each thing, everywhere (in Spanish, money is "dinero", never "plata", and the page on it and the water is "Costos"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
+- **What a zone's soil lacks is its deficit** ("Déficit" on screen in Spanish, "déficit hídrico" where it is explained): never "dryness", "sequedad". A zone "waters tonight" or "doesn't water tonight" ("Riega esta noche"), and what holds it is said ("Waits for the wind"): never "due", "le toca".
 - A setting's code (`budget.spread`) is never shown.
 - "Optional" isn't written; what is required has an asterisk, as in Home Assistant.
-- Numbers in the user's own format, with the unit. Litres first, minutes after them.
+- Numbers in the user's own format, with the unit, the litres in the integration's ready-made sentences too (`readable` in `frontend/src/format.ts`). Litres first, minutes after them.
 
 ## 9. Phone first, and for everyone
 

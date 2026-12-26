@@ -1,7 +1,7 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 11;
+export const PANEL_VERSION = 13;
 
 export interface Call {
   domain: string;
@@ -48,10 +48,43 @@ export interface Window {
   problem: string | null;
 }
 
+/** What a colour means, everywhere (docs/UX.md, 7): fine; due or waiting; wrong; paused, off or on paper. */
+export type Tone = "good" | "wait" | "bad" | "off";
+
+/** How it is, in a sentence: Home's first card (D-73). */
+export interface Banner {
+  tone: Tone;
+  title: string;
+  says: string[];
+}
+
+export type Card = "limit" | "water" | "zones" | "tank" | "month_cost" | "month_litres";
+
+/** One watering of the night, for its timeline. */
+export interface Pass {
+  zone: string;
+  start: string;
+  end: string;
+  now: boolean;                  // it runs
+}
+
+/** One day of a zone, by the night that began on it. */
+export interface Day {
+  day: string;
+  kind: "watered" | "paper" | "rained" | "waited" | "problem" | "nothing" | "paused" | "none";
+  tone: Tone;
+  says: string;
+  at: string | null;             // its first watering
+}
+
 export interface Tonight {
   night: string | null;
   phase: string;
   doing: string | null;
+  litres: number | null;         // planned, or given so far; null: no plan yet
+  minutes: number | null;
+  estimated: boolean;            // some of the litres are worked out from an estimated flow
+  passes: Pass[];                // of the plan, or of the night so far with the one that runs
   plan: boolean;
   under_way: boolean;
   dry_run: boolean;
@@ -75,7 +108,7 @@ export interface NightLimit {
   reached: string | null;        // the absolute maximum bound the night: the error
 }
 
-/** The last short night, split by weight (F-201, D-58). */
+/** The last short night, split by importance (F-201, D-58). */
 export interface ShortNight {
   night: string;
   litres: number;
@@ -108,12 +141,14 @@ export interface Zone {
   water_l: number;
   paused: boolean;
   skipped: boolean;
-  valve: string | null;
   valve_open: boolean;
-  watering: {until: string; dry_run: boolean} | null;
+  state: {tone: Tone; says: string};
+  days: Day[];                   // the last seven, the oldest first
+  deficit_id: string | null;     // its sensor; null when it is disabled
   last_watering: {at: string; minutes: number; litres: number | null; estimated: boolean} | null;
   flow: {lpm: number; estimated: boolean; says: string} | null;     // null: no flow known
   tonight: {why: string; says: string; start: string | null; end: string | null; minutes: number; litres: number;
+            estimated: boolean;           // its own litres; `flow` says of the flow
             owed_l: number | null; outside: string | null} | null;
   probes: Probes | null;
   skip: Action;
@@ -127,9 +162,10 @@ export interface Figures {
   budget_cost: string;
   extra_cost: string;
   extra: boolean;
+  estimated: boolean;            // the litres, by an estimated flow; the money always is
   start: string | null;
   as_of: string | null;
-  zones: {key: string; name: string; mm: number; litres: number; minutes: number; says: string}[];
+  zones: {key: string; name: string; mm: number; litres: number; estimated: boolean; minutes: number; says: string}[];
 }
 
 export interface ForceChoice {
@@ -161,8 +197,24 @@ export interface LastNight {
           start: string | null; end: string | null; outside: string | null}[];      // outside: by someone else (F-213)
 }
 
-export interface Money {
+/** The billing month's water (D-72): ours, as the cost counts it. */
+export interface Water {
   month: string;
+  litres: number;
+  estimated: boolean;            // some of it, by a zone's flow and not by a meter
+  zones: {key: string; name: string; litres: number; estimated: boolean}[];
+  outside_l: number;             // what someone else watered: in none of the litres, nor in the money (F-213)
+  outside_estimated: boolean;
+  on_paper: boolean;             // the month has nights of a dry run, which are in none of the litres
+  last_night: {night: string; litres: number; dry_run: boolean; estimated: boolean} | null;
+  /** What the budget covers of the zones' need, by design (F-228); null while it isn't known. */
+  need: string | null;
+  /** What cuts it most: its key, and in words, whose setting it is and where (D-64); null when nothing does. */
+  need_limit: string | null;
+  need_hint: string | null;
+}
+
+export interface Money {
   spent: string;
   cap: string | null;            // none in yolo: money is no limit
   left: string | null;
@@ -171,18 +223,12 @@ export interface Money {
   spent_12: string;
   year: string;
   fraction_12: number;
-  outside: string | null;        // what someone else watered this month: in none of these figures (F-213)
   extra: string;
   extra_12: string;
   estimated: boolean;
   limit: string | null;
   care: Picker;
   spread: {label: string; says: string};
-  /** What the budget covers of the zones' need, by design (F-228); null while it isn't known. */
-  need: string | null;
-  /** What cuts it most: its key, and in words, whose setting it is and where (D-64); null when nothing does. */
-  need_limit: string | null;
-  need_hint: string | null;
   /** This billing month's money-gone notices (F-230): how many went, when the first did, in words. */
   gone: {sent: number; at: string | null; says: string};
 }
@@ -194,6 +240,7 @@ export interface Tank {
   reserve_l: number;
   fraction: number;
   filling: boolean;
+  estimated: boolean;            // counted, not read from a level sensor
   full_at: string | null;
   full: Action;
 }
@@ -225,6 +272,8 @@ export interface View {
   admin?: boolean;
   mode?: Picker;
   alert?: {kind: string; text: string} | null;
+  banner?: Banner;
+  cards?: Card[];
   warnings?: Warning[];
   dismissed?: Dismissed[] | null;
   short_night?: ShortNight | null;
@@ -232,7 +281,8 @@ export interface View {
   zones?: Zone[];
   force?: Force;
   last_night?: LastNight | null;
-  money?: Money;
+  water?: Water;
+  money?: Money | null;          // none: the water is free (D-72)
   tank?: Tank | null;
 }
 
@@ -260,6 +310,7 @@ export interface Hass {
   services?: Record<string, Record<string, unknown>>;         // the actions, by domain and name
   formatEntityState(state: EntityState): string;
   locale?: {language: string};
+  config?: {time_zone: string};
   connection: {
     subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>):
       Promise<() => Promise<void> | void>;

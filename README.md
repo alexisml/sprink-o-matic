@@ -33,10 +33,10 @@ Each night it decides whether each zone needs water, and how much:
   station: FAO-56 Penman-Monteith reference evapotranspiration (ET0), less
   the rain, plus what the valves gave.
 - **A money budget.** The water bill is reckoned from your tariff, and
-  watering stays under monthly and 12-month ceilings. Each night is held to
+  watering stays under monthly and 12-month limits. Each night is held to
   its part of the money left, and a short night is shared by need and by a
-  weight per zone.
-- **Blocks of watering with a pause after each**, up to a maximum you
+  importance per zone.
+- **Watering in passes with a rest after each**, up to a maximum you
   set, so the water soaks in and a tank can refill.
 - **Waits** for wind, rain, a rain forecast, the tank, and any entity you
   list (a light, say) that should pause or delay watering.

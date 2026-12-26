@@ -8,14 +8,15 @@ import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult
 import {property, state} from "lit/decorators.js";
 
 import {control, type Around, type Field} from "./controls";
-import {number, say, when, type Words} from "./format";
+import {about, number, readable, say, when, type Words} from "./format";
 import {alert, button, card, elements, links, more, spinner, toast, toggle, type Link} from "./ha";
 import {plain, same} from "./numbers";
 import {shared} from "./styles";
 import type {Figures, Hass, Question} from "./types";
 
 /** The pages by their address, `/settings/<page>`; a zone's is `/settings/zones/<key>`. */
-export const SETTINGS_PAGES = ["site", "tariff", "zones", "budget", "tank", "waits", "window", "probes", "inputs"];
+export const SETTINGS_PAGES = ["site", "tariff", "zones", "budget", "tank", "waits", "window", "probes", "home",
+  "inputs"];
 const ZONES = "zones";
 const NEW = "new-zone";                   // in a zone's place: one to add (a key has no dash)
 
@@ -203,7 +204,7 @@ export class SprinkOMaticSettings extends LitElement {
       if (ask !== this.checked) return;
       this.problems = got.problems;
       this.says = got.says;
-      this.plans = got.plans ?? null;
+      this.plans = readable(got.plans ?? null, this.language);
       this.noPlan = got.note ?? null;
       if (command === "preview" && got.problems.length) this.refused("settings_unplanned");
     } catch (err) {
@@ -352,14 +353,15 @@ export class SprinkOMaticSettings extends LitElement {
   }
 
   private preview(plans: Plans): TemplateResult {
-    const litres = (x: number) => number(x, this.language);
+    const marked = (figure: string, estimated = true) => about((key, vars) => this.t(key, vars), figure, estimated);
+    const litres = (x: number, estimated: boolean) => marked(number(x, this.language), estimated);
     return html`<div role="status">${card("", html`<div class="preview">${([[this.t("settings_plan_now"), plans.now], [this.t("settings_plan_changed"), plans.changed]] as const).map(([title, p]) => html`
         <div><h2>${title}</h2>
-          <p>${this.t("force_total", {litres: litres(p.litres), minutes: p.minutes})}</p>
-          <p class="quiet">${this.t("cost", {cost: p.cost})}</p>
+          <p>${this.t("force_total", {litres: litres(p.litres, p.estimated), minutes: p.minutes})}</p>
+          <p class="quiet">${this.t("cost", {cost: marked(p.cost)})}</p>
           ${p.start ? html`<p class="quiet">${this.t("force_starts", {when: when(p.start, this.language)})}</p>` : nothing}
           ${p.zones.map((z) => html`<p class="small"><b>${z.name}</b> ${this.t("force_zone",
-            {mm: number(z.mm, this.language, 1), litres: litres(z.litres), minutes: z.minutes})}
+            {mm: number(z.mm, this.language, 1), litres: litres(z.litres, z.estimated), minutes: z.minutes})}
             <span class="quiet">${z.says}</span></p>`)}</div>`)}</div>`)}</div>`;
   }
 
