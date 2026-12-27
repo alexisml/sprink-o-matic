@@ -12,7 +12,7 @@ import datetime as dt
 from . import failed, fine
 from . import state as S
 from .fine import BAD, GOOD, OFF, WAIT, Reason
-from .messages import Join, Message, about
+from .messages import Join, Message, Past, about
 from .model import Mode, Settings
 from .night import Stop, Summary, Wait, Watering, held_min
 from .planner import Why
@@ -139,7 +139,7 @@ def _day(state: S.State, zone: str, day: dt.date, night: Summary | None, rain_mm
 
     def mark(kind: str, tone: str, *says: Message | None) -> dict:
         told = tuple(x for x in (*says, rained) if x)
-        return {"kind": kind, "tone": tone, "says": Join(told, "comma") if len(told) > 1 else told[0],
+        return {"kind": kind, "tone": tone, "says": Past(Join(told, "comma")),
                 "at": shown[0].when.isoformat() if shown else None}
 
     ended = _ended(night) if lost else None

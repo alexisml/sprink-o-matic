@@ -267,7 +267,7 @@
     "mm": 0.0,
     "name": "Lawn",
     "outside": null,
-    "says": "watered last night",
+    "says": "had watered the night before",
     "short_l": 0,
     "start": null
    },
@@ -279,7 +279,7 @@
     "mm": 0.0,
     "name": "Verge",
     "outside": null,
-    "says": "watered last night",
+    "says": "had watered the night before",
     "short_l": 0,
     "start": null
    }
@@ -599,7 +599,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "waited: watered last night",
+     "says": "waited: had watered the night before",
      "tone": "wait"
     },
     {
@@ -669,7 +669,7 @@
     "minutes": 0,
     "outside": null,
     "owed_l": 2975,
-    "says": "water about 2975 L (10 mm)",
+    "says": "was to water about 2975 L (10 mm)",
     "start": null,
     "why": "water"
    },
@@ -718,7 +718,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "waited: watered last night",
+     "says": "waited: had watered the night before",
      "tone": "wait"
     },
     {
@@ -788,7 +788,7 @@
     "minutes": 0,
     "outside": null,
     "owed_l": 1975,
-    "says": "water about 1975 L (10 mm)",
+    "says": "was to water about 1975 L (10 mm)",
     "start": null,
     "why": "water"
    },

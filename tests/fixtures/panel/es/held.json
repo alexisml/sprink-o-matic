@@ -264,7 +264,7 @@
     "mm": 0.0,
     "name": "Lawn",
     "outside": null,
-    "says": "el suelo sigue húmedo",
+    "says": "no regó",
     "short_l": 0,
     "start": null
    },
@@ -276,7 +276,7 @@
     "mm": 0.0,
     "name": "Verge",
     "outside": null,
-    "says": "no hace falta (1 de 10 mm)",
+    "says": "no hizo falta (1 de 10 mm)",
     "short_l": 0,
     "start": null
    }
@@ -577,7 +577,7 @@
      "at": null,
      "day": "2026-01-07",
      "kind": "problem",
-     "says": "no regó: sin datos de lluvia",
+     "says": "no regó: no había datos de lluvia",
      "tone": "bad"
     },
     {
@@ -591,7 +591,7 @@
      "at": null,
      "day": "2026-01-09",
      "kind": "paused",
-     "says": "en pausa",
+     "says": "estaba en pausa",
      "tone": "off"
     },
     {
@@ -605,7 +605,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "esperó: se espera lluvia",
+     "says": "esperó: se esperaba lluvia",
      "tone": "wait"
     },
     {

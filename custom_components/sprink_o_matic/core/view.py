@@ -21,7 +21,7 @@ from . import need as need_mod
 from . import state as S
 from . import warn as warn_mod
 from .dryness import Dryness
-from .messages import Join, Message, Name
+from .messages import Join, Message, Name, Past
 from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, by_estimate, mode_ends, under_way
 from .trace import NightTrace, Step
@@ -325,8 +325,8 @@ def _zone_tonight(state: S.State, zone: str) -> dict | None:
     s = plan.summary if plan else n
     if zone not in s.verdicts:
         return None
-    passes = [p for p in s.passes if p.zone == zone]
-    return {"why": s.verdicts[zone], "says": s.reasons.get(zone),
+    passes, says = [p for p in s.passes if p.zone == zone], s.reasons.get(zone)
+    return {"why": s.verdicts[zone], "says": Past(says) if says and not plan and not under_way(n) else says,
             "litres": round(s.delivered_l.get(zone, 0.0)),               # planned, or delivered so far
             "estimated": by_estimate(s, zone),
             "owed_l": round(n.owed_l[zone]) if not plan and zone in n.owed_l else None,
@@ -437,10 +437,10 @@ def _last_night(settings: Settings, state: S.State) -> dict | None:
     s = state.nights[-1]
     rows = report.zone_rows(settings, s)
     return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": by_estimate(s), "forced": bool(s.force),
-            "stopped": s.stopped and Message(f"stop.{s.stopped}"),
-            "waits": [{"says": Message(f"wait.{k}"), "minutes": v} for k, v in sorted(s.waits_min.items())],
+            "stopped": s.stopped and Past(Message(f"stop.{s.stopped}")),
+            "waits": [{"says": Past(Message(f"wait.{k}")), "minutes": v} for k, v in sorted(s.waits_min.items())],
             "outside": report.in_all(s),
-            "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key), "outside": report.outside(s, z.key),
+            "zones": [{"key": z.key, "name": z.name, "says": report.did(s, z.key), "outside": report.outside(s, z.key),
                        **{k: rows[z.key][k] for k in ("litres", "mm", "minutes", "start", "end", "short_l")}}
                       for z in settings.zones]}
 
@@ -605,7 +605,7 @@ def words(table: dict[str, str]) -> dict[str, str]:
 
 def render(obj: Any, table: dict[str, str] | None) -> Any:
     """`obj` with every message rendered in the language of `table` (None: English)."""
-    if isinstance(obj, (Message, Join, Name)):
+    if isinstance(obj, (Message, Join, Name, Past)):
         return messages.render(obj, table)
     if isinstance(obj, dict):
         return {k: render(v, table) for k, v in obj.items()}

@@ -12,7 +12,7 @@ from sprink_o_matic.core import report, water
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core import tank as T
 from sprink_o_matic.core.budget import Run
-from sprink_o_matic.core.messages import render
+from sprink_o_matic.core.messages import Message, Past, render
 from sprink_o_matic.core.model import Mode, SupplyType
 from sprink_o_matic.core.night import Phase
 from sprink_o_matic.core.water import Learned, Measured, Rate
@@ -155,7 +155,7 @@ def test_theirs_on_a_zone_not_due_leaves_the_others_all_of_theirs(settings):
     got = given(st, "lawn", "auto")
     assert got == pytest.approx(2500, abs=75) and given(st, "verge", "manual") == 1000     # under a pass is dropped
     sentence = render(report.last_night(s, st.nights[-1]))
-    assert "; Verge: not needed (0 of 7 mm), and about 1000 L by someone else. " in sentence
+    assert "; Verge: wasn't needed (0 of 7 mm), and about 1000 L by someone else. " in sentence
     assert sentence.endswith(f"In all about {got + 1000:.0f} L: about {got:.0f} L ours and about 1000 L by "
                              "someone else, which doesn't count towards the limit or the budget.")
 
@@ -205,8 +205,8 @@ def test_a_state_of_255_characters_still_says_why_the_night_stopped(settings, ta
                   outside_l={"lawn": 1000.0, "verge": 1300.0})
     for why in N.Stop:
         text = render(report.last_night(settings, dataclasses.replace(s, stopped=str(why))), table)
-        reason = render(report.last_night(settings, dataclasses.replace(s, stopped=str(why))).params["stopped"], table)
-        assert reason.strip() in text[:255], text
+        reason = render(Past(Message(f"stop.{why}")), table)
+        assert reason in text[:255], text
         assert text.endswith(render(report.in_all(s), table))
 
 

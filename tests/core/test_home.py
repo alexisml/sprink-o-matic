@@ -9,7 +9,7 @@ import pytest
 from sprink_o_matic.core import alerts, codec, failed, fine, guard, home, input_table, messages, warn
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.budget import Run
-from sprink_o_matic.core.messages import Message
+from sprink_o_matic.core.messages import Message, Past
 from sprink_o_matic.core.model import CARDS, Home, Mode, Supply, SupplyType
 from sprink_o_matic.core.night import Phase, Stop, Summary, Wait
 from sprink_o_matic.core.planner import Why
@@ -21,7 +21,8 @@ from tests.core.test_view import after as _after  # noqa: F401 - the fixture
 
 settings, after = _sim_settings, _after
 TODAY = dt.date(2026, 1, 20)
-WET = messages.EN["why.soil_wet"]
+WET = messages.render(Message("why.soil_wet"))                   # tonight, and of a night that is over
+WAS_WET = messages.render(Past(Message("why.soil_wet")))
 
 
 @pytest.fixture
@@ -230,7 +231,7 @@ def test_every_way_a_night_stops_keeps_the_banner_from_green_until_the_next_begi
     state = dataclasses.replace(state, night=over, deficits=dict.fromkeys(state.deficits, 0.0),
                                 plan=state.plan if planned else None)
     tone, _, says = _banner(settings, state, now)
-    assert tone != "good" and messages.render(Message(f"stop.{stop}")) in says
+    assert tone != "good" and messages.render(Past(Message(f"stop.{stop}"))) in says
     assert tone == {Stop.CUT: "off", Stop.MODE_CHANGED: "off", Stop.NO_TIME: "wait", Stop.WINDOW_EMPTY: "wait",
                     Stop.NO_SUN_TIMES: "wait", Stop.WINDOW_CLOSED: "wait"}.get(stop, "bad")
 
@@ -239,7 +240,7 @@ def test_every_way_a_night_stops_keeps_the_banner_from_green_until_the_next_begi
 def test_no_way_a_night_stops_leaves_a_green_day_when_water_was_owed(settings, stop):
     for runs in ((), (_run(YESTERDAY),)):
         kind, tone, says = _marked(settings, nights=(_night(YESTERDAY, stopped=str(stop), short=500.0),), runs=runs)
-        assert tone != "good" and messages.render(Message(f"stop.{stop}")) in says
+        assert tone != "good" and messages.render(Past(Message(f"stop.{stop}"))) in says
 
 
 @pytest.mark.parametrize("other", [Why.WATER, Why.NOT_DUE])
@@ -468,11 +469,11 @@ WINDY = _night(YESTERDAY, stopped="window_closed", waits={"rain": 5, "wind": 90}
     ({"nights": (_night(YESTERDAY, stopped="no_time", short=500.0),)},
      ("waited", "wait", "the night stopped: no time left in the window")),
     ({"nights": (_night(YESTERDAY, Why.SOIL_WET),), "rain_days": ((YESTERDAY, 9.0),)},
-     ("rained", "good", f"waited: {WET}, rained 9 mm")),
+     ("rained", "good", f"waited: {WAS_WET}, rained 9 mm")),
     ({"nights": (_night(YESTERDAY),)}, ("waited", "wait", "got no water in the end")),
-    ({"nights": (_night(YESTERDAY, Why.SOIL_WET),)}, ("waited", "wait", f"waited: {WET}")),
-    ({"nights": (_night(YESTERDAY, Why.PAUSED),)}, ("paused", "off", WET)),
-    ({"nights": (_night(YESTERDAY, Why.NO_FLOW),)}, ("problem", "bad", f"didn't water: {WET}")),
+    ({"nights": (_night(YESTERDAY, Why.SOIL_WET),)}, ("waited", "wait", f"waited: {WAS_WET}")),
+    ({"nights": (_night(YESTERDAY, Why.PAUSED),)}, ("paused", "off", WAS_WET)),
+    ({"nights": (_night(YESTERDAY, Why.NO_FLOW),)}, ("problem", "bad", f"didn't water: {WAS_WET}")),
     ({"nights": (_night(YESTERDAY, stopped="valve_did_not_open", short=500.0),)},
      ("problem", "bad", "the night stopped: the valve didn't open")),
     ({"nights": (_night(YESTERDAY, stopped="cut", short=500.0),)}, ("paused", "off", "the night stopped: cut by hand")),

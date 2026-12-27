@@ -62,7 +62,8 @@ export class SprinkOMaticWeek extends LitElement {
     if (!this.rows) return spinner(this.t("loading"));
     const lines = this.lines;
     if (!lines.length) return html`<p class="none">${this.t("days_none")}</p>`;
-    return html`<p class="quiet small">${this.t("days_chart")}</p>
+    return html`<p class="quiet small">${this.t("days_chart")}${
+        lines.some((l) => l.points.some((p) => p[1] < 0)) ? ` ${this.t("days_spare")}` : ""}</p>
       ${chart(() => this.series(lines), () => this.options(), () => this.legend(lines), this.table(lines))}`;
   }
 
@@ -91,9 +92,10 @@ export class SprinkOMaticWeek extends LitElement {
       .map((at): Point => [at, points.reduce((best, p) => p[0] <= at ? p : best, points[0])[1]]);
   }
 
+  /** From 0%, or from under it when the soil had water to spare: a floor at 0 would cut those lines (D-75). */
   private options(): unknown {
     return {xAxis: {type: "time", min: new Date(this.from), max: new Date()},
-            yAxis: {type: "value", min: 0, axisLabel: {formatter: "{value}%"}},
+            yAxis: {type: "value", axisLabel: {formatter: "{value}%"}},
             grid: {top: 12, left: 4, right: 12, bottom: 4, containLabel: true},
             tooltip: {trigger: "axis", valueFormatter: (v: number) => `${v}%`}, legend: {show: false}};
   }
@@ -103,7 +105,7 @@ export class SprinkOMaticWeek extends LitElement {
     const date = new Intl.DateTimeFormat("en-CA", {timeZone: this.hass?.config?.time_zone});
     const most = lines.map((l) => {
       const days = new Map<string, number>();
-      for (const [at, percent] of l.points) days.set(date.format(at), Math.max(percent, days.get(date.format(at)) ?? 0));
+      for (const [at, percent] of l.points) days.set(date.format(at), Math.max(percent, days.get(date.format(at)) ?? -Infinity));
       return days;
     });
     const days = [...new Set(most.flatMap((m) => [...m.keys()]))].sort();

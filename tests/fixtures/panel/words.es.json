@@ -126,6 +126,7 @@
  "page.days_limit": "Necesita agua",
  "page.days_more": "Ver más: los últimos 7 días",
  "page.days_none": "Todavía no hay historial. Se completa solo, hora a hora.",
+ "page.days_spare": "Por debajo de 0% le sobra agua.",
  "page.days_waterings": "{name}, riegos",
  "page.debug": "Depuración",
  "page.debug_age": "hace {minutes} min",

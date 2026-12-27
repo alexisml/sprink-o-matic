@@ -184,6 +184,30 @@ for (const lang of LANGUAGES) {
   });
 }
 
+test("a day's sentence shows beside its mark by a pointer and by the keyboard's focus, and a press goes on as before", async ({page}) => {
+  const view = scene("es", "week"), {errors} = await open(page, "es", view);
+  const days = page.locator(".zone").first().locator(".day"), beside = page.locator("ha-tooltip[open]");
+  const says = view.zones[0].days.map((d: any) => d.says);
+  if (!hasElements()) {                                                               // what is left is the browser's own
+    for (const [i, s] of says.entries()) await expect(page.locator(".week .told").nth(i)).toHaveAttribute("title", new RegExp(`${s}$`));
+    return;
+  }
+  await expect(page.locator(".week [title]")).toHaveCount(0);                                              // not said twice
+  await days.nth(2).hover();
+  await expect(beside).toHaveText(new RegExp(`${says[2]}$`));
+  await expect(page.locator(".picked")).toHaveCount(0);
+  await days.nth(2).click();
+  await expect(beside).toHaveCount(0);
+  await expect(page.locator(".picked")).toContainText(says[2]);
+  await page.mouse.move(0, 0);
+  await days.nth(2).evaluate((e: HTMLElement) => e.blur());
+  await days.nth(1).focus();
+  await expect(beside).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".picked")).toContainText(says[1]);
+  expect(errors).toEqual([]);
+});
+
 test("one number format: the litres in the integration's sentences are as the page's own", async ({page}) => {
   const view = scene("en", "watering");
   const [lawn, verge] = view.zones.map((z: any) => z.tonight), [mark] = view.zones[0].days.slice(-1);
@@ -244,6 +268,45 @@ test("the chart is read only once opened, from Home Assistant's own statistics",
   }
   expect(errors).toEqual([]);
 });
+
+test("a zone with water to spare goes under 0%: nothing cuts its line, and the page says what that is", async ({page}) => {
+  const view = scene("es", "week"), figures = statistics(view), W = words("es");
+  figures[view.zones[1].deficit_id].forEach((r: any) => { r.mean = -view.zones[1].due_mm / 2; });
+  await open(page, "es", view, {statistics: figures});
+  await opened(page, "history");
+  const week = page.locator("sprink-o-matic-week");
+  await expect(week).toContainText(W["page.days_spare"]);
+  await expect(week.locator("tbody tr").last()).toContainText("-50%");
+  if (hasElements()) {
+    const {yAxis} = await week.locator("ha-chart-base").evaluate((e: any) => e.options);
+    expect(yAxis.min).toBeUndefined();                        // Home Assistant's chart then goes from 0, or from the lowest
+  }
+  await open(page, "es", view, {statistics: statistics(view)});
+  await opened(page, "history");
+  await expect(week.locator("tbody")).toBeAttached();
+  await expect(week).not.toContainText(W["page.days_spare"]);
+});
+
+for (const width of [320, 375, 412, 1280]) {
+  test(`the chart, its legend and its words are whole inside the card at ${width} px, with many zones too`, async ({page}) => {
+    await page.setViewportSize({width, height: 800});
+    const view = scene("es", "week"), [lawn] = view.zones;
+    view.zones.push(...[3, 4, 5, 6].map((n, i) => (
+      {...lawn, key: `z${i}`, name: `Zone ${n} with a long name`, deficit_id: `sensor.z${i}`})));
+    await open(page, "es", view, {narrow: width < 870, statistics: statistics(view)});
+    await opened(page, "history");
+    const week = page.locator("sprink-o-matic-week");
+    await expect(week.locator("tbody")).toBeAttached();
+    const out = await week.evaluate((e) => {
+      const card = e.closest("ha-expansion-panel, details")!.getBoundingClientRect();
+      return [e, ...e.shadowRoot!.querySelectorAll("p, .legend, .legend li, ha-chart-base, .scrolls")].filter((x) => {
+        const b = x.getBoundingClientRect();
+        return b.left < card.left || b.right > card.right || b.top < card.top || b.bottom > card.bottom;
+      }).map((x) => x.className || x.localName);
+    });
+    expect(out).toEqual([]);
+  });
+}
 
 test("with no history yet, or one that can't be read, the chart is a sentence", async ({page}) => {
   for (const [answer, says] of [[{}, words("es")["page.days_none"]], [{message: "gone"}, "gone"]] as const) {

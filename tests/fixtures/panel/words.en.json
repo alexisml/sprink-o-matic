@@ -126,6 +126,7 @@
  "page.days_limit": "Needs water",
  "page.days_more": "See more: the last 7 days",
  "page.days_none": "There is no history yet. It fills in by itself, hour by hour.",
+ "page.days_spare": "Under 0% it has water to spare.",
  "page.days_waterings": "{name}, waterings",
  "page.debug": "Debug",
  "page.debug_age": "{minutes} min ago",

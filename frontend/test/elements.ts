@@ -22,6 +22,7 @@ export const RELIED: Record<string, string[]> = {
   "ha-selector": ["hass", "label", "helper", "required", "disabled", "selector", "value"],
   "ha-adaptive-dialog": ["open", "headerTitle", "width"],
   "ha-dialog-footer": [],
+  "ha-tooltip": ["for"],
   "ha-chart-base": ["data", "options", "height"],
 };
 
@@ -70,6 +71,20 @@ export function define(relied: Record<string, string[]>): void {
 
   make("ha-card", (_, r) => { built(r, "<slot></slot>"); });
   make("ha-chart-base", (_, r) => { built(r, "<canvas></canvas>"); });
+  // On what has the id: shown by a pointer, after a while, and by focus; a press closes it, and its own focus opens none.
+  make("ha-tooltip", (e, r) => {
+    if (!built(r, '<div role="tooltip" hidden><slot></slot></div>')) return;
+    const on = (e.getRootNode() as ShadowRoot).getElementById(e.for)!, box = $(r, "div");
+    e.id = `tooltip-${e.for}`;
+    on.setAttribute("aria-labelledby", e.id);                      // as Home Assistant's: closed, that is no name at all
+    let soon = 0, pressed = false;
+    const show = (now: boolean) => { clearTimeout(soon); box.hidden = !now; e.toggleAttribute("open", now); };
+    on.addEventListener("mouseover", () => { if (!pressed) soon = window.setTimeout(() => show(true), 50); });
+    on.addEventListener("mouseout", () => { pressed = false; show(false); });
+    on.addEventListener("mousedown", () => { pressed = true; show(false); });
+    on.addEventListener("focus", () => { if (!pressed) show(true); }, true);
+    on.addEventListener("blur", () => { pressed = false; show(false); }, true);
+  });
   make("ha-spinner", (_, r) => { built(r, "<i></i>"); });
   make("ha-settings-row", (_, r) => { built(r, '<slot name="heading"></slot><slot name="description"></slot><slot></slot>'); });
   make("ha-list-base", (_, r) => { built(r, "<slot></slot>"); });

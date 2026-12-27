@@ -95,7 +95,7 @@ flowchart LR
 | `sim_report.py` | The simulator's rules around a run: the request and its limits, the hours it reads (`history_span`), that only a rain gauge can be replayed, its inputs from what the recorder gave. Then the run as a report (plain JSON): totals (nights by verdict, by stop, and what was assumed inside an hour), the live ledger's bookings in the same days beside it, gaps per day, notes, one row per day. `simulate.py` only fetches and maps. |
 | `trace.py` | The decision trace: steps written by the code that decides, compacted for the sensors. |
 | `clock.py` | When a daily wall-clock time comes on the days the clock jumps: a skipped time moves forward by the change, a repeated one comes once. The window's start and the new day are scheduled at these instants. The day's timings (the hourly balance's minute, the minute step's second, the new day's time) are defined here once, for the runtime and the simulator. |
-| `report.py` / `messages.py` | Words: messages as keys + parameters, rendered from an English table or a language file. |
+| `report.py` / `messages.py` | Words: messages as keys + parameters, rendered from an English table or a language file. What a night that is over did is wrapped in `Past`, and the same sentences are then told in the past (D-75). |
 
 ### HA-layer files
 

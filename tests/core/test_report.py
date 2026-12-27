@@ -28,17 +28,28 @@ def _summary(**kw):
 
 def test_last_night(settings):
     msg = report.last_night(settings, _summary())
-    assert render(msg) == "Lawn 1725 L (15 L short); Verge: not needed (6 of 10 mm). Waits: wind 25 min."
-    assert render(msg, ES) == "Lawn 1725 L (faltaron 15 L); Verge: no hace falta (6 de 10 mm). Esperas: viento 25 min."
+    assert render(msg) == "Lawn 1725 L (15 L short); Verge: wasn't needed (6 of 10 mm). Waits: wind 25 min."
+    assert render(msg, ES) == "Lawn 1725 L (faltaron 15 L); Verge: no hizo falta (6 de 10 mm). Esperas: viento 25 min."
 
 
 def test_last_night_dry_run_stopped_and_estimated(settings):
     s = _summary(verdicts={"lawn": "water", "verge": "paused"}, reasons={"verge": Message("why.paused")},
                  delivered_l={}, short_l={"lawn": 700.0}, waits_min={}, stopped="device_offline", dry_run=True)
     assert render(report.last_night(settings, s)) == \
-        "Dry run. Lawn: didn't water; Verge: paused. Stopped: the controller is offline."
+        "Dry run. Lawn: didn't water; Verge: was paused. Stopped: the controller was offline."
     s = _summary(estimated=True, waits_min={})
     assert render(report.last_night(settings, s)).startswith("Lawn about 1725 L (about 15 L short); ")
+
+
+def test_what_a_finished_night_did_for_a_zone_is_what_it_gave(settings):
+    """Not what it was going to: the reason kept is the plan's."""
+    kept = {"lawn": Message("why.water", {"litres": "1740", "mm": "6", "estimated": ""})}
+    said = lambda **kw: render(report.did(_summary(reasons=kept, **kw), "lawn"), ES)              # noqa: E731
+    assert said() == "regó 1725 L (faltaron 15 L)"
+    assert said(dry_run=True, short_l={}) == "habría regado 1725 L"
+    assert said(delivered_l={}) == "no regó"
+    assert render(report.did(_summary(), "verge"), ES) == "no hizo falta (6 de 10 mm)"
+    assert render(report.did(_summary(), "gone")) == "didn't water"
 
 
 def _two(**kw):

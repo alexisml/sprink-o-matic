@@ -12,13 +12,13 @@ import type {Hass} from "./types";
 
 type Content = TemplateResult | string | typeof nothing | (TemplateResult | typeof nothing)[];
 
-const told = new Set<string>();
+const missed = new Set<string>();
 
 /** Whether Home Assistant has the element. One that is gone is told once, in the browser's log. */
 export function has(tag: string): boolean {
   if (customElements.get(tag)) return true;
-  if (!told.has(tag)) console.warn(`Sprink-O-Matic: Home Assistant has no <${tag}> here: a plain one takes its place`);
-  told.add(tag);
+  if (!missed.has(tag)) console.warn(`Sprink-O-Matic: Home Assistant has no <${tag}> here: a plain one takes its place`);
+  missed.add(tag);
   return false;
 }
 
@@ -187,6 +187,13 @@ export function chart(data: () => unknown[], options: () => unknown, legend: () 
       <div class="named">${table}</div>`
     : html`<div class="scrolls">${table}</div>`;
 }
+
+/** `what`, with a sentence beside it on hover and on the keyboard's focus, gone at a press or Escape and never by a tap:
+ * Home Assistant's tooltip, or the browser's own. It is tied to a frame round `what`, by an `id` of its own: the tooltip
+ * takes over the name of what it is tied to and, closed, leaves it none for a screen reader. */
+export const told = (id: string, says: string, what: TemplateResult): TemplateResult => has("ha-tooltip")
+  ? html`<span class="told" id=${id}>${what}</span><ha-tooltip .for=${id}>${says}</ha-tooltip>`
+  : html`<span class="told" title=${says}>${what}</span>`;
 
 export const spinner = (label: string) => has("ha-spinner")
   ? html`<p class="loading" role="status"><ha-spinner size="small" aria-hidden="true"></ha-spinner> ${label}</p>`

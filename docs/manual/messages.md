@@ -40,12 +40,12 @@ The same lines go to the logbook at the window's start, one per zone.
 ## Last night: the Last night sensor
 
 ```text
-Dry run. Lawn about 2400 L; Verge: not needed (6.2 of 7 mm). Waits: resting between passes 180 min, wind 12 min.
+Dry run. Lawn about 2400 L; Verge: wasn't needed (6.2 of 7 mm). Waits: resting between passes 180 min, wind 12 min.
 ```
 
 - **Dry run.** at the start if it ran on paper.
 - For each zone that watered: the litres, and **(N L short)** if it got less than it was owed.
-- For each zone that didn't: its reason, or **didn't water** if it was due but the night gave it nothing.
+- For each zone that didn't: its reason, in the past, for the night is over (**not in 2026.12.7 yet**: until then "not needed", as if it were still to come), or **didn't water** if it was due but the night gave it nothing.
 - **Stopped:** the reason, if the night stopped early.
 - **Waits:** the minutes spent on each wait ([F-041](../features/passes-and-safety.md#f-041-waits-counted-once)): each minute counts once, under the first reason that held it.
 
@@ -72,7 +72,7 @@ Waits are not logged one by one. They show in the Phase sensor while they last, 
 
 ## Why a zone does or doesn't water
 
-These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), tree 2). The first that applies decides.
+These are the verdicts, as they are told before and during a night; once it is over, the same ones are told in the past ("wasn't needed"; **not in 2026.12.7 yet**). They are checked in this order ([DECISIONS.md](../DECISIONS.md), tree 2). The first that applies decides.
 
 | Message | Meaning | What to do |
 |---|---|---|

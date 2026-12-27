@@ -265,7 +265,7 @@
     "mm": 0.0,
     "name": "Lawn",
     "outside": null,
-    "says": "regó anoche",
+    "says": "había regado la noche anterior",
     "short_l": 0,
     "start": null
    },
@@ -277,7 +277,7 @@
     "mm": 0.0,
     "name": "Verge",
     "outside": null,
-    "says": "regó anoche",
+    "says": "había regado la noche anterior",
     "short_l": 0,
     "start": null
    }
@@ -626,7 +626,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "esperó: regó anoche",
+     "says": "esperó: había regado la noche anterior",
      "tone": "wait"
     },
     {
@@ -745,7 +745,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "esperó: regó anoche",
+     "says": "esperó: había regado la noche anterior",
      "tone": "wait"
     },
     {

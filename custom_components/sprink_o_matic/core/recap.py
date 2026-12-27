@@ -18,7 +18,7 @@ from . import budget
 from .budget import ClosedMonth, Run
 from .events import STOP_ALERTS, Event, normal_end
 from .gone import Gone
-from .messages import EN, Join, Message, about, cents, money
+from .messages import EN, Join, Message, Past, about, cents, money
 from .model import Care, Settings
 
 AT = dt.time(9, 0)          # sent at this local time: the month's last night is over, and nobody is asleep
@@ -249,8 +249,8 @@ def message(r: Recap, names: dict[str, str]) -> Join:
     if t.gone_at:
         out.append(Message("recap.gone", {"day": _day(t.gone_at)}))
     if t.stopped:
-        out.append(Message("recap.stopped", {"reasons": Join(tuple(
-            _counted(k, stops[k], n) for k, n in t.stopped.items()))}))
+        out.append(Past(Message("recap.stopped", {"reasons": Join(tuple(
+            _counted(k, stops[k], n) for k, n in t.stopped.items()))})))
     if t.alerts:
         out.append(Message("recap.alerts", {"alerts": Join(tuple(
             _counted(k, alerts[k], n) for k, n in t.alerts.items()))}))

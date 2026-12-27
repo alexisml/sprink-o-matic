@@ -264,7 +264,7 @@
     "mm": 0.0,
     "name": "Lawn",
     "outside": null,
-    "says": "the soil is still wet",
+    "says": "didn't water",
     "short_l": 0,
     "start": null
    },
@@ -276,7 +276,7 @@
     "mm": 0.0,
     "name": "Verge",
     "outside": null,
-    "says": "not needed (1 of 10 mm)",
+    "says": "wasn't needed (1 of 10 mm)",
     "short_l": 0,
     "start": null
    }
@@ -577,7 +577,7 @@
      "at": null,
      "day": "2026-01-07",
      "kind": "problem",
-     "says": "didn't water: no rain data",
+     "says": "didn't water: there was no rain data",
      "tone": "bad"
     },
     {
@@ -591,7 +591,7 @@
      "at": null,
      "day": "2026-01-09",
      "kind": "paused",
-     "says": "paused",
+     "says": "was paused",
      "tone": "off"
     },
     {
@@ -605,7 +605,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "waited: rain expected",
+     "says": "waited: rain was expected",
      "tone": "wait"
     },
     {

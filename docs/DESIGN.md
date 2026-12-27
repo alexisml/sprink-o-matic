@@ -942,7 +942,7 @@ Contents:
   - *One mark a day:* what was done, else what went wrong, else the wait, else the rain, and the sentence has them all. A watering cut short is never green. Rain counts from 1 mm. *Rejected:* two marks in one day, too small on a phone.
   - *A night that failed and goes on says what it does:* the alert stays, and the banner red with it, but a zone being watered isn't "Doesn't water: an error". *Rejected:* the zones red until morning, against the valve.
   - *What held a short night is never the rest between passes:* it is a part of watering, as budget versus need has it (`night.held_min`, for both). *Rejected:* the longest wait of all, which with a long rest was always the rest, whatever the wind did.
-  - *A day is said by a press,* under the strip. *Rejected:* a tooltip: a phone has no hover.
+  - *A day is said by a press,* under the strip. *Rejected:* a tooltip: a phone has no hover. (D-75 adds one beside the press.)
   - *The chart is in percent of each zone's own limit,* so one line at 100% is the limit of them all. *Rejected:* millimetres, with a limit line for each zone; two axes.
   - *The chart is Home Assistant's own* (`ha-chart-base`), which was there before the panel in 2026.11.0 and 2026.12.3, on every way in. It adds nothing to the file. Where it is missing, the same figures are a table, which a screen reader has either way. *Rejected:* a chart library in the panel, hundreds of kilobytes for one chart; its history card, which isn't loaded for a panel; drawing it ourselves in SVG, axes and touch included.
   - *Its history is Home Assistant's,* and the strip's the nights already kept. *Rejected:* a history of our own for the chart, a second book to keep right.
@@ -982,6 +982,18 @@ Contents:
 - **Kept so by tests:** `test_words.py` refuses the old words and any other mark in both languages. `core/test_marks.py` takes a metered zone and an estimated one through a whole night in both, and checks the mark of every figure said; it also fails on a new sentence with litres that has neither the mark nor a reason not to.
 - **Status:** Shipped 2026.12.7.
 - **Features:** F-022, F-201, F-204, F-226, F-232.
+
+### D-75 A night that is over is told in the past, and a day's mark answers the pointer too
+- **Decided 2026-12-26 by the owner,** after using the panel in Spanish: "no hace falta" is right of tonight and wrong of last night, where it is "no hizo falta"; and he likes the tap on a day's mark, and wants its sentence under the pointer as well.
+- **Writer's defaults:**
+  - *One sentence with both tenses,* `[no hace falta|no hizo falta] (…)`, in each language's table; what tells a finished night wraps its messages in `Past`, and rendering picks the side. A reason kept in an older night is told rightly too, since what is kept is the reason and not its tense. *Rejected:* a second key for each reason, which can be forgotten or drift from the first; storing the past when the night ends, which leaves the nights already kept as they were; the past put in by each place that tells a night, sentence by sentence.
+  - *What is told of a night still under way stays in the present,* the stop and the waits with it: it turns with the night's end. An alert and its message are said as the night stops, so they speak of tonight; the logbook's line on it is read later, and is in the past.
+  - *Last night says what each zone got* ("watered 1200 L"), from the function the sensor uses. It said the evening's verdict, "water 2400 L", which in the past would be "was to water 2400 L": true, and not what is asked there. The verdict stays in the trace.
+  - *Home Assistant's tooltip* (`ha-tooltip`), there before the panel in 2026.11.0 and 2026.12.3: it opens under the pointer and on the keyboard's focus, and closes on a press or Escape. *Rejected:* the `title` alone, as it was: slow, a pointer's only, and it can't be reached with the keyboard (it stays where the element is missing); a bubble of our own.
+  - *The tooltip is tied to a frame round the mark, not to the mark.* It takes over the name of what it is tied to, and while closed leaves it none for a screen reader. *Rejected:* tied to the button.
+  - *The chart starts at 0%, or lower when a line does.* Its floor at 0% cut the line of any zone with water to spare, which is every zone after a good watering or rain: the chart looked cut at the bottom. A sentence says what is under 0%, only when something is. *Rejected:* drawing those figures as 0%, which hides how long the spare water lasts; a fixed floor under 0%, empty most weeks.
+- **Status:** Built, not in 2026.12.7 yet.
+- **Features:** F-091, F-232.
 
 ## Open questions
 
@@ -1125,3 +1137,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-24 | Configure opens on any stored settings, not released (F-226): what it can't use is named and left out, and can be put right there. One rule says what a setting may be, for the setup, Configure, Save and the panel alike: what it refuses stops the setup, by name, but for three things that work, so no night fails on one, and F-236 no longer looks for the setting behind a failed night. Until now, settings that stopped the setup stopped Configure too, where the setup's repair sends the person. The manual's going-back part says what to do when an older release's Configure doesn't open. |
 | 2026-12-24 | D-74, the owner's, built, not released: plainer names for the settings, in both languages; one word for a watering between two rests ("pass", "pasada"), for the wait after it ("rest", "descanso") and for what a zone counts for on a short night ("importance", "importancia"); and one mark for an estimate, "about" ("unos") before the figure (F-022, F-226, F-232). No key and no entity changes its name. |
 | 2026-12-26 | Release 2026.12.7: everything merged since 2026.12.6 (#90), which the rows above call not released: the tab Costs (D-72), Home at a glance (D-73), Configure on any stored settings, by one rule (F-226, F-236), and plainer names with one mark for estimates (D-74). |
+| 2026-12-26 | D-75, the owner's, built, not released: a night that is over is told in the past, from the same sentence that tells tonight in the present (F-091); a day's mark on Home says its sentence under the pointer and on the keyboard's focus too; and the chart of the last 7 days no longer cuts the line of a zone with water to spare (F-232). |

@@ -8,6 +8,7 @@ falls back to English.
 """
 from __future__ import annotations
 
+import re
 import string
 from dataclasses import dataclass, field
 from typing import Any
@@ -19,23 +20,24 @@ _TANK_AGAIN = ("In the panel's Settings → Tank and meters, remove the level se
 EN: dict[str, str] = {
     # verdicts at the window's start: "{zone}: {why}"
     "verdict": "{zone}: {why}",
-    "why.water": "water {estimated}{litres} L ({mm} mm)",
-    "why.outside": "{why}: {estimated}{litres} L by someone else since last night",
-    "why.paused": "paused",
-    "why.skipped": "skipped tonight",
-    "why.no_deficit": "no deficit calculated yet",
-    "why.rain_unknown": "no rain data",
-    "why.not_due": "not needed ({deficit} of {due} mm)",
-    "why.watered_last_night": "watered last night",
-    "why.resting": "resting after a watering",
-    "why.soil_wet": "the soil is still wet",
-    "why.rain_forecast": "rain expected",
-    "why.no_budget": "the budget doesn't reach ({left_estimated}{left} of {estimated}{litres} L)",
-    "why.spaced_out": "spaced out ({deficit} of {threshold} mm)",
-    "why.no_flow": "no flow known: give the zone an estimated flow (would need {estimated}{litres} L)",
-    "why.under_minimum": "under the minimum dose ({deficit} of {minimum} mm)",
-    "why.nothing_short": "nothing short",
-    "why.night_max": "already had its maximum dose that night",
+    "why.water": "[water|was to water] {estimated}{litres} L ({mm} mm)",
+    "why.outside": "{why}: {estimated}{litres} L by someone else since [last night|the night before]",
+    "why.paused": "[paused|was paused]",
+    "why.skipped": "[skipped tonight|was skipped]",
+    "why.no_deficit": "no deficit [calculated yet|had been calculated yet]",
+    "why.rain_unknown": "[no|there was no] rain data",
+    "why.not_due": "[not needed|wasn't needed] ({deficit} of {due} mm)",
+    "why.watered_last_night": "[watered last night|had watered the night before]",
+    "why.resting": "[resting|was resting] after a watering",
+    "why.soil_wet": "the soil [is|was] still wet",
+    "why.rain_forecast": "rain [expected|was expected]",
+    "why.no_budget": "the budget [doesn't|didn't] reach ({left_estimated}{left} of {estimated}{litres} L)",
+    "why.spaced_out": "[spaced|was spaced] out ({deficit} of {threshold} mm)",
+    "why.no_flow": ("[no flow known: give the zone an estimated flow (would need|its flow wasn't known (it needed] "
+                    "{estimated}{litres} L)"),
+    "why.under_minimum": "[under|was under] the minimum dose ({deficit} of {minimum} mm)",
+    "why.nothing_short": "nothing [short|was short]",
+    "why.night_max": "[already had|had already had] its maximum dose that night",
     "why.too_small": "its part of a short night was too small to count ({estimated}{litres} L)",
     "force.kind.force": "Force",
     "force.kind.full": "Force full",
@@ -69,17 +71,17 @@ EN: dict[str, str] = {
     "night.outside_left": "{estimated}{litres} L still owed there tonight",
     "night.outside_none": "nothing more is owed there tonight",
     "night.stopped": "night stopped: {reason}",
-    "stop.device_offline": "the controller is offline",          # nights kept from before the controller wait
+    "stop.device_offline": "the controller [is|was] offline",          # nights kept from before the controller wait
     "stop.device_unreachable": "the controller couldn't be reached for 15 minutes, or dropped out twice",
     "stop.valve_stuck": "a valve didn't close",
     "stop.daily_cap": "the controller's daily limit was reached",
     "stop.valve_did_not_open": "the valve didn't open",
     "stop.valve_did_not_close": "the valve did not report closed",
     "stop.failed": "an error",
-    "stop.another_valve": "another valve opened (someone else is watering)",
+    "stop.another_valve": "another valve opened (someone else [is|was] watering)",
     "stop.no_time": "no time left in the window",
-    "stop.window_empty": "the window is empty tonight",
-    "stop.no_sun_times": "no sunrise or sunset today",
+    "stop.window_empty": "the window [is empty tonight|was empty that night]",
+    "stop.no_sun_times": "no sunrise or sunset [today|that day]",
     "stop.window_closed": "the window closed with water still owed",
     "stop.cut": "cut by hand",
     "stop.mode_changed": "the mode changed",
@@ -106,6 +108,8 @@ EN: dict[str, str] = {
     "outside.all": ("In all {estimated}{total} L: {ours_estimated}{ours} L ours and {theirs_estimated}{theirs} L "
                     "by someone else, which doesn't count towards the limit or the budget."),
     "last_night.short": " ({estimated}{litres} L short)",
+    "last_night.watered": "watered {estimated}{litres} L{short}",
+    "last_night.paper": "would have watered {estimated}{litres} L{short}",
     "last_night.didnt_water": "didn't water",
     "last_night.dry_run": "Dry run. ",
     "last_night.tank_fallback": "Tank in fallback mode: its fill rate counted it, not its sensor. ",
@@ -505,6 +509,7 @@ EN: dict[str, str] = {
         "are its waterings."),
     "panel.page.days_none": "There is no history yet. It fills in by itself, hour by hour.",
     "panel.page.days_failed": "Home Assistant's history couldn't be read: {error}",
+    "panel.page.days_spare": "Under 0% it has water to spare.",
     "panel.page.days_limit": "Needs water",
     "panel.page.days_waterings": "{name}, waterings",
     "panel.page.days_day": "Day",
@@ -966,21 +971,34 @@ class Name:
     path: str
 
 
+@dataclass(frozen=True)
+class Past:
+    """What a finished night did, told once it is over: everything in it in the past. A reason is one sentence in both
+    tenses, its verb written "[now|then]", for the same one is told of tonight and, the day after, of last night."""
+
+    says: Any
+
+
+TENSES = re.compile(r"\[([^][|]*)\|([^][|]*)\]")
+
+
 # Where a figure's mark goes (`about`): one figure's own, or each one's where a sentence has several (D-74). None for a
 # message kept from before they were there.
 NO_MARKS = dict.fromkeys(("estimated", "left_estimated", "ours_estimated", "theirs_estimated"), "")
 
 
-def render(msg: Any, table: dict[str, str] | None = None) -> str:
-    """Text of a message in a template table (English by default)."""
+def render(msg: Any, table: dict[str, str] | None = None, *, past: bool = False) -> str:
+    """Text of a message in a template table (English by default); `past`: of a night that is over (`Past`)."""
     table = table or EN
+    if isinstance(msg, Past):
+        return render(msg.says, table, past=True)
     if isinstance(msg, Name):
         return table.get(msg.path, msg.path)
     if isinstance(msg, Message):
-        params = NO_MARKS | {k: render(v, table) for k, v in msg.params.items()}
-        return table.get(msg.key, EN[msg.key]).format(**params)
+        params = NO_MARKS | {k: render(v, table, past=past) for k, v in msg.params.items()}
+        return TENSES.sub(r"\2" if past else r"\1", table.get(msg.key, EN[msg.key])).format(**params)
     if isinstance(msg, Join):
-        return table.get(msg.sep, EN[msg.sep]).join(render(x, table) for x in msg.items)
+        return table.get(msg.sep, EN[msg.sep]).join(render(x, table, past=past) for x in msg.items)
     return str(msg)
 
 

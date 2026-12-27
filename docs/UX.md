@@ -76,7 +76,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 - **Every field** has its help under it, in view: one short sentence on what it does, then its limits and what empty means, with the value ("Empty: 20 mm").
 - **What needs more** goes in "More about this page", closed, at the bottom, with a link to the manual. There is none where the line is enough.
 - **An error takes the help's place** under its field until it is solved [5].
-- **Never** a "?", a tooltip, or anything that needs hover or a tap to know what a field does [11]. An icon alone still has its name for a screen reader.
+- **Never** a "?", a tooltip, or anything that needs hover or a tap to know what a field does [11]. An icon alone still has its name for a screen reader. (A tooltip that repeats what a press shows is another thing: 9.)
 - **Rarely used settings** show with one switch, **Advanced**, at the top of the page: Home Assistant's own switch, the same on every page, remembered by the browser. Under it is a line saying what it shows and, while it is off, how many of them were changed.
   - *Rejected by the owner:* a closed "Advanced" part at the end of each page ("I like the advanced switch").
 - Pages are data, beside the list of fields (`PAGES` in `core/fields.py`), and their texts are in the message tables. A test fails for a page without its line, or a field without its help, in any language.
@@ -161,6 +161,7 @@ Colour never says it alone: an icon or a word does too.
 - **A pass is the watering between two rests** ("pasada", "descanso"), by one zone or several one after another: never "block", "round" or "soak", "bloque", "tanda" or "remojo". What a zone counts for on a short night is its **importance** ("importancia"): never "weight", "peso" (D-74).
 - One word for each thing, everywhere (in Spanish, money is "dinero", never "plata", and the page on it and the water is "Costos"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
 - **What a zone's soil lacks is its deficit** ("Déficit" on screen in Spanish, "déficit hídrico" where it is explained): never "dryness", "sequedad". A zone "waters tonight" or "doesn't water tonight" ("Riega esta noche"), and what holds it is said ("Waits for the wind"): never "due", "le toca".
+- **What is over is told in the past** (D-75): "not needed" tonight, "wasn't needed" last night. It is one sentence in the tables with both, `[no hace falta|no hizo falta]`, and `Past` picks the second, so a reason can't have one tense without the other.
 - A setting's code (`budget.spread`) is never shown.
 - "Optional" isn't written; what is required has an asterisk, as in Home Assistant.
 - Numbers in the user's own format, with the unit, the litres in the integration's ready-made sentences too (`readable` in `frontend/src/format.ts`). Litres first, minutes after them.
@@ -168,7 +169,7 @@ Colour never says it alone: an icon or a word does too.
 ## 9. Phone first, and for everyone
 
 - Drawn for 320 px in one column first. Settings are one column, 720 px wide at most [2].
-- Nothing needs hover, a long press or a drag.
+- Nothing needs hover, a long press or a drag. **Hover may only repeat** what a press shows and a screen reader is told, word for word, as a day's mark does (D-75). Then the keyboard's focus shows it too, a press or Escape closes it, and a tap doesn't open it beside what the tap shows. It is Home Assistant's tooltip (`told` in `frontend/src/ha.ts`), never on a control's only explanation.
 - Targets are the size Home Assistant gives its own [3], or larger.
 - Every control has a name, and every page one main heading. Focus is visible, and returns to where it was when a question closes.
 - Everything works with the keyboard. What changes by itself is announced.

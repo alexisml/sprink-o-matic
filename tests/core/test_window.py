@@ -221,7 +221,7 @@ def test_an_empty_night_is_due_at_its_start_and_stops_at_once(settings):
     done, acts = night_mod.step(begun.night, night_mod.Snapshot(now=at(DEC21, 0, 6), tank_available_l=1000.0),
                                 settings, begun.mode, {})
     assert done.phase is night_mod.Phase.DONE and done.stopped == "window_empty"
-    assert any(isinstance(a, night_mod.Log) and "the window is empty tonight" in
+    assert any(isinstance(a, night_mod.Log) and "the window was empty that night" in
                render(a.message) for a in acts)
     after = S.apply_night(begun, settings, done, acts, "dry_run")
     assert S.night_due(after, settings, at(DEC21, 0, 7), SOUTH, sun) is None    # it doesn't begin again
