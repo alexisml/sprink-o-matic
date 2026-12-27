@@ -101,7 +101,7 @@
      },
      "outcome": "info",
      "rule": "keep each zone's deficit under its due mark, in doses of dose_min-dose_max, inside the month's ceiling less the margin and the 12-month cap",
-     "text": "keep each zone under its due mark (Lawn 9 mm, Verge 7 mm) with doses of 5-10, 5-10 mm; spend at most $2,550 this month (ceiling $3,000 less 15% margin): $50 spent, $2,500 = 35,714 L left, 21 days to go; 12 months $50 of $15,000; care normal"
+     "text": "keep each zone under its due mark (Lawn 9 mm, Verge 7 mm) with doses of 5-10, 5-10 mm; spend at most $2,550 this month (ceiling $3,000 less 15% margin): $50 spent, $2,500 = 35,714 L left, 21 days to go; 12 months $50 of $15,000; care Balanced"
     },
     {
      "at": null,
@@ -1367,7 +1367,7 @@
      },
      "outcome": "info",
      "rule": "keep each zone's deficit under its due mark, in doses of dose_min-dose_max, inside the month's ceiling less the margin and the 12-month cap",
-     "text": "keep each zone under its due mark (Lawn 9 mm, Verge 7 mm) with doses of 5-10, 5-10 mm; spend at most $2,550 this month (ceiling $3,000 less 15% margin): $50 spent, $2,500 = 35,714 L left, 21 days to go; 12 months $50 of $15,000; care normal"
+     "text": "keep each zone under its due mark (Lawn 9 mm, Verge 7 mm) with doses of 5-10, 5-10 mm; spend at most $2,550 this month (ceiling $3,000 less 15% margin): $50 spent, $2,500 = 35,714 L left, 21 days to go; 12 months $50 of $15,000; care Balanced"
     },
     {
      "at": null,
@@ -1882,5 +1882,5 @@
    }
   }
  },
- "version": 13
+ "version": 14
 }

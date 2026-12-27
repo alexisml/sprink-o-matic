@@ -63,7 +63,7 @@ test("a figure worked out from an estimate says so, and a sum of money stays on 
   const view = scene("en", "week");
   view.cards = ["water", "tank", "month_cost", "month_litres"];
   view.money.spent = "$ 1 240";
-  const mark = (is: boolean) => { view.tonight.estimated = view.tank.estimated = view.money.estimated = view.water.estimated = is; };
+  const mark = (is: boolean) => { view.tonight.estimated = view.tank.estimated = view.water.estimated = is; view.money.estimated_by = is ? ["house"] : []; };
   mark(true);
   await open(page, "en", view);
   const said = await page.locator(".kpi .value").allTextContents();
@@ -83,7 +83,7 @@ for (const lang of LANGUAGES) {
     await page.setViewportSize({width: 320, height: 640});
     const view = scene(lang, "week");
     view.cards = ["limit", "water", "month_cost", "month_litres"];
-    Object.assign(view.money, {spent: "$ 12 345", estimated: true});
+    Object.assign(view.money, {spent: "$ 12 345", estimated_by: ["house"]});
     Object.assign(view.water, {litres: 123456, estimated: true});
     Object.assign(view.tonight, {litres: 12345, estimated: true});
     await open(page, lang, view, {narrow: true});

@@ -39,7 +39,7 @@ Not by itself: there is one window a day, and a zone that got a minimum dose res
 **Why didn't a zone water last night?**
 Its verdict is in the Last night sensor, and the reasoning in its `trace` ([The debug trace](trace.md)).
 
-**What does YOLO do?**
+**What does No limit do?**
 It lifts every money limit, and nothing else: the due mark, the waits and the absolute maximum per night still apply. A binary sensor shows when it is on.
 
 **Do I need to restart Home Assistant after changing a setting?**

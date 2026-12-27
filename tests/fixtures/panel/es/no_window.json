@@ -365,10 +365,10 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "Estricto",
+      "label": "Conservador",
       "refused": null
      },
-     "says": "Espera tiempo seco, diga lo que diga el pronóstico: el límite por noche más bajo, y más dinero guardado para después.",
+     "says": "Suele ser el que más dinero guarda para después, así que puede dar menos agua ahora. Calcula como si viniera seco: hasta fin de mes, un 20% más de evaporación que lo habitual y nada de lluvia, diga lo que diga el pronóstico.",
      "value": "strict"
     },
     {
@@ -384,10 +384,10 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "Normal",
+      "label": "Equilibrado",
       "refused": null
      },
-     "says": "Se guía por el pronóstico: si viene lluvia, queda más dinero, y más agua, para cada noche.",
+     "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta 7 días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
      "value": "normal"
     },
     {
@@ -403,10 +403,10 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "Suave",
+      "label": "Flexible",
       "refused": null
      },
-     "says": "Acá es igual a Normal: contaría con la lluvia habitual del mes, y en Presupuesto no está puesta la lluvia normal.",
+     "says": "Acá es igual a Equilibrado: contaría con la lluvia habitual del mes, y en Presupuesto no está puesta la lluvia normal.",
      "value": "relaxed"
     },
     {
@@ -422,15 +422,15 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "Sin freno",
+      "label": "Sin reserva",
       "refused": null
      },
-     "says": "No se frena nada para que el dinero dure: las zonas reciben lo que necesitan hasta que se termina el dinero del mes o la del año.",
+     "says": "No guarda dinero para después, venga el clima que venga: las zonas reciben lo que necesitan hasta que se termina el dinero del mes o el de los últimos 12 meses.",
      "value": "no_brakes"
     },
     {
      "action": {
-      "ask": "¿Cambiar el cuidado del presupuesto a YOLO?",
+      "ask": "¿Cambiar el cuidado del presupuesto a Sin límite?",
       "asks": "question",
       "call": {
        "data": {
@@ -440,20 +440,24 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "El dinero no es ningún límite. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
-      "label": "YOLO",
+      "confirm": "No pone ningún límite de dinero, venga el clima que venga: puede pasarse del presupuesto. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
+      "label": "Sin límite",
       "refused": null
      },
-     "says": "El dinero no es ningún límite. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
+     "says": "No pone ningún límite de dinero, venga el clima que venga: puede pasarse del presupuesto. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
      "value": "yolo"
     }
    ],
-   "label": "Normal",
-   "says": "Se guía por el pronóstico: si viene lluvia, queda más dinero, y más agua, para cada noche.",
+   "label": "Equilibrado",
+   "note": "Ningún nivel es el mejor: con más dinero guardado hay menos agua ahora; con menos, puede faltar antes de fin de mes. Un nivel solo pone un límite por noche: si las zonas necesitan menos, riegan lo mismo con cualquiera.",
+   "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta 7 días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
    "value": "normal"
   },
   "days_left": 20,
-  "estimated": true,
+  "estimated_by": [
+   "house",
+   "flow"
+  ],
   "extra": "$ 0",
   "extra_12": "$ 0",
   "fraction": 0.02,
@@ -530,7 +534,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 13,
+ "version": 14,
  "warnings": [],
  "water": {
   "estimated": true,

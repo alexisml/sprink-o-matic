@@ -8,7 +8,7 @@ import pytest
 from custom_components.sprink_o_matic.core import home, messages, report
 from custom_components.sprink_o_matic.core import state as S
 from custom_components.sprink_o_matic.core.messages import EN, Message, Past, about, placeholders, render
-from custom_components.sprink_o_matic.core.model import Settings
+from custom_components.sprink_o_matic.core.model import Care, Settings
 from custom_components.sprink_o_matic.core.night import Stop, Summary, Wait
 from custom_components.sprink_o_matic.core.planner import Why
 
@@ -17,6 +17,12 @@ from .test_page_names import LANGUAGES, _texts
 
 # Words that gave way to another: a pass and its rest, a zone's importance, the deficit. A block is the tariff's.
 GONE = {"en": r"weights?|soaks?(?! in\b)|catch-up|dryness", "es": r"tandas?|pesos?|remojo|recuperación|sequedad"}
+# The budget care's levels had other names (D-76). "Normal" was one, and is still a word: it is refused as a level only,
+# and so are the last two, in the capitals of a name: "keeps less" is what a level does.
+OLD_LEVELS = {"en": r"strict(?:ly)?|relaxed|no brakes|yolo|(?-i:Save less|Save nothing)",
+              "es": r"estricto|suave|sin freno|yolo|(?-i:Guardar menos|No guardar)"}
+LEVELS = {"en": ["Conservative", "Balanced", "Flexible", "No reserve", "No limit"],
+          "es": ["Conservador", "Equilibrado", "Flexible", "Sin reserva", "Sin límite"]}
 BLOCK = {"en": r"blocks?", "es": r"bloques?"}
 # "Cerca del 70%" is Spanish's mark for a percent, and for nothing else.
 OTHER_MARKS = r"~|≈|\((?:estimated|estimado|estimada)\)|\bcerca del?\b(?! %)"
@@ -30,6 +36,19 @@ def _with(lang: str, words: str) -> dict[str, str]:
 def test_a_thing_has_one_word(lang):
     assert _with(lang, rf"\b(?:{GONE[lang[:2]]})\b") == {}
     assert [k for k in _with(lang, rf"\b(?:{BLOCK[lang[:2]]})\b") if not re.search("tariff|block|lost_price", k)] == []
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_a_budget_care_has_one_name_everywhere(lang):
+    said = _texts(lang)
+    assert _with(lang, rf"\b(?:{OLD_LEVELS[lang[:2]]})\b") == {}
+    for names in ("care.{}", "entity.select.budget_care.state.{}", "selector.care.options.{}"):
+        assert [said[names.format(c)] for c in Care] == LEVELS[lang[:2]]
+    cares = {k: v for k, v in said.items() if k.startswith("panel.care")}
+    assert not [k for k, v in cares.items() if re.search(r"\bNormal\b(?! rain)", v)]
+    named = dict(zip(Care, LEVELS[lang[:2]], strict=True))                       # those that name another level
+    assert all(named[c] in cares["panel.care.calendar"] for c in (Care.STRICT, Care.NORMAL, Care.RELAXED))
+    assert all(named[Care.NORMAL] in v for k, v in cares.items() if k.startswith("panel.care.relaxed."))
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)

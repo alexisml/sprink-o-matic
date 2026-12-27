@@ -29,19 +29,25 @@ A dry-run night is meant to show what a real night would do. Some differences fo
 
 ### Budget care
 
-The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's Configuration list) sets how careful the estimate of the month's needs is, and so how early money holds watering back ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care), [F-065](../features/money-and-tank.md#f-065-yolo)):
+The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's Configuration list) sets how much of the month's money is kept for the nights left, by the weather it counts on ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care), [F-065](../features/money-and-tank.md#f-065-yolo)):
 
-| Care | How it estimates what the rest of the month needs |
-|---|---|
-| **Strict** | 20 % more evaporation than normal; forecast rain is ignored. Backs off earliest. |
-| **Normal** (default) | Normal evaporation, less the rain forecast for the next 48 hours. |
-| **Relaxed** | Like Normal, and also counts the month's normal rain for the days after the forecast (needs `budget.rain_normal`). |
-| **No brakes** | No nightly limit and no spacing out. The month's and the 12-month money still hold: a zone they can't pay a minimum dose for doesn't water. |
-| **YOLO** | Lifts every money limit. Nothing else changes: the due mark, the waits, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night still apply. |
+| Level (its value) | What it does | The weather it counts on, to the month's end |
+|---|---|---|
+| **Conservative** (`strict`) | Usually keeps the most money for later, so it may give less water now. | 20% more evaporation than usual and no rain, whatever the forecast says. |
+| **Balanced** (`normal`, the default) | Keeps the money the forecast calls for. | The forecast's rain and evaporation for up to 7 days; after them, the usual evaporation and no rain. |
+| **Flexible** (`relaxed`) | Can keep less money than Balanced, and water more now. If the usual rain doesn't come, money may run short before the month ends. | As Balanced, and for the days after the forecast's the month's usual rain too (needs `budget.rain_normal`). |
+| **No reserve** (`no_brakes`) | No nightly limit and no waterings made to wait. The month's and the 12-month money still hold: a zone they can't pay a minimum dose for doesn't water. | None: it plans nothing for later. |
+| **No limit** (`yolo`) | Lifts every money limit. Nothing else changes: the due mark, the waits, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night still apply. | None. |
 
-Strict, Normal and Relaxed differ only where the month's need is estimated, with `budget.spread` `expected` or `pacing`. With `calendar` the three do the same, and without `budget.rain_normal` Relaxed does the same as Normal.
+These names are **not in 2026.12.7 yet**: up to it they are Strict, Normal, Relaxed, No brakes and YOLO, in that order. The values are the same, so automations, scripts and what is stored don't change, unless they match on the displayed name.
 
-In the panel's **Costs** (up to 2026.12.6, **Money**), **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only YOLO asks first (up to 2026.12.5, a list that changed it at once, always after a question).
+That is with `budget.spread` `expected`, the default. With `pacing`, a level decides how long waterings wait when money is short: Balanced and Flexible count on the rain forecast for the next 2 days, and every level on the usual evaporation (Conservative, on 20% more). With `calendar` no weather is looked at, so Conservative, Balanced and Flexible do the same; and without `budget.rain_normal` Flexible does the same as Balanced.
+
+No level is the best one. What is kept is the month's money: with more of it kept there is less water now; with less, it may run short before the month ends.
+
+A level only sets a limit: when the zones need less than it, they water the same at any of them. And when the money left pays for fewer waterings than any level expects, the first three give the same limit too.
+
+In the panel's **Costs** (up to 2026.12.6, **Money**), **Change** opens the five, each with what it does with your settings, beside tonight's limit; nothing changes until **Save**, and only No limit asks first (up to 2026.12.5, a list that changed it at once, always after a question).
 
 How the money is made to last is `budget.spread` ([setup](setup.md#budget-the-money-and-the-climate)). By default each night is held to the money left over the waterings still expected. With `pacing` there is no nightly limit: when the money left pays for fewer waterings than the month asks for, tonight's due mark is raised instead, never above `budget.floor_mm`.
 

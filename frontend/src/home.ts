@@ -40,7 +40,7 @@ function figure(which: Card, v: View, t: T, language: string): [string, string] 
       return v.tank!.level_l === null ? ["—", t("figure_no_level")]
         : [about(t, litres(v.tank!.level_l), v.tank!.estimated), t("figure_of", {total: litres(v.tank!.capacity_l)})];
     case "month_cost":
-      return [about(t, v.money!.spent, v.money!.estimated), v.money!.cap === null ? t("figure_spent") : t("figure_of", {total: v.money!.cap})];
+      return [about(t, v.money!.spent, v.money!.estimated_by.length > 0), v.money!.cap === null ? t("figure_spent") : t("figure_of", {total: v.money!.cap})];
     case "month_litres":
       return [about(t, litres(v.water!.litres), v.water!.estimated), v.water!.month];
   }

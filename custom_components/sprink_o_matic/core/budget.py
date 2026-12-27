@@ -1,7 +1,7 @@
 """Money: the billing month, ceilings, the one pool, backing off, 'extreme'.
 
 All money is irrigation's extra on the water bill (tariff.extra). Every
-ceiling is planned to (1 - margin) of its value. YOLO lifts every money
+ceiling is planned to (1 - margin) of its value. No limit lifts every money
 limit and nothing else. All zones draw from one pool (F-202, D-27).
 """
 from __future__ import annotations
@@ -176,6 +176,10 @@ def ceiling(start: dt.date, b: Budget) -> float:
 
 # ---- what is left ----------------------------------------------------------------
 
+RAIN_AHEAD_DAYS = 2             # the days whose forecast rain holds a night, and that `pace` counts on
+DRY_SPELL = 1.2                 # Conservative counts on this many times the usual evaporation
+
+
 @dataclass(frozen=True)
 class Money:
     start: dt.date
@@ -183,7 +187,7 @@ class Money:
     ceiling: float
     effective: float            # ceiling less margin
     house_m3: float             # someone else's watering in it (D-66)
-    estimated: bool             # the house's m3 or some litres are estimated
+    estimated_by: tuple[str, ...]   # what makes it an estimate: 'house' (its usual month), 'flow' (some litres)
     irrigation_m3: float
     spent: float | None         # this month; None: the bill needs a lost price (F-061)
     spent_12: float | None      # this month + the 11 closed before it
@@ -191,6 +195,10 @@ class Money:
     limited_by: str             # 'month' | '12_months' | 'yolo'
     allowance_l: float          # litres still affordable: the one pool, every zone (F-202); inf: any amount
     outside_m3: float = 0.0     # what someone else watered: counted in no figure of the money
+
+    @property
+    def estimated(self) -> bool:
+        return bool(self.estimated_by)
 
     @property
     def yolo(self) -> bool:
@@ -213,7 +221,7 @@ def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[Closed
     days_left = (nxt - today).days
     irrigation_m3 = sum(use.irrigation_l.values()) / 1000
     house, outside_m3 = house_m3(use, b), use.outside_l / 1000
-    estimated = use.estimated or use.metered_total_m3 is None
+    by = (*(("house",) if use.metered_total_m3 is None else ()), *(("flow",) if use.estimated else ()))
     spent = tariff.extra(house + irrigation_m3, irrigation_m3, t)
     previous = sorted((m for m in closed if m.start < start), key=lambda m: m.start)[-11:]
     costs = [m.priced(t) for m in previous]
@@ -222,11 +230,11 @@ def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[Closed
     effective = ceil_ * (1 - b.margin)
     room_12 = b.year * (1 - b.margin) - sum(c or 0.0 for c in costs)          # one not known holds nothing back
     if care is Care.YOLO:
-        return Money(start, days_left, ceil_, effective, house, estimated, irrigation_m3, spent, spent_12,
+        return Money(start, days_left, ceil_, effective, house, by, irrigation_m3, spent, spent_12,
                      math.inf, "yolo", math.inf, outside_m3)
     cap, limited_by = (effective, "month") if effective <= room_12 else (max(room_12, 0.0), "12_months")
     allowance_l = tariff.m3_affordable(house, irrigation_m3, cap, t) * 1000
-    return Money(start, days_left, ceil_, effective, house, estimated, irrigation_m3, spent, spent_12,
+    return Money(start, days_left, ceil_, effective, house, by, irrigation_m3, spent, spent_12,
                  cap, limited_by, allowance_l, outside_m3)
 
 
@@ -245,7 +253,7 @@ def normal_dose_mm(zone: Zone) -> float:
 
 
 def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_left: int,
-         left_l: float, forecast_rain_mm: float = 0.0, forecast_days: int = 2, rest_nights: int = 1,
+         left_l: float, forecast_rain_mm: float = 0.0, forecast_days: int = RAIN_AHEAD_DAYS, rest_nights: int = 1,
          joint_l: float | None = None) -> Pace:
     """Compare what the rest of the month asks with what the money pays and,
     if short, raise tonight's due mark so the affordable waterings spread
@@ -255,7 +263,7 @@ def pace(zone: Zone, deficit: float, *, b: Budget, care: Care, month: int, days_
     dose_mm = normal_dose_mm(zone)
     dose_l = joint_l if joint_l is not None else dose_mm * zone.area_m2
     affordable = math.inf if math.isinf(left_l) or dose_l <= 0 else math.floor(left_l / dose_l)
-    loss = zone.kc * b.et0_normal[month - 1] * (1.2 if care is Care.STRICT else 1.0)
+    loss = zone.kc * b.et0_normal[month - 1] * (DRY_SPELL if care is Care.STRICT else 1.0)
     rain = 0.0
     if care is not Care.STRICT:
         rain = forecast_rain_mm

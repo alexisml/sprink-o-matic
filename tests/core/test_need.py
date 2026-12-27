@@ -416,7 +416,7 @@ ON_COURSE = "This month is on course to cover about 70% of what the zones need."
     (70, {}, ("budget",), BY_DESIGN, "is this month's budget, $ 3 000: your setting, in Configure → Budget."),
     (70, {"summer": 5000}, ("budget",), ON_COURSE, "is this month's budget, $ 5 000: your setting"),
     (70, {}, ("year",), ON_COURSE, "is the limit for 12 months, $ 15 000: "),
-    (70, {}, ("care",), ON_COURSE, "is the budget care, Strict: "),
+    (70, {}, ("care",), ON_COURSE, "is the budget care, Conservative: "),
     (70, {}, ("lost_nights", "budget"), ON_COURSE, "or stopped. Less so: this month's budget."),
     (70, {}, ("budget", "window", "tank"), BY_DESIGN, "Configure → Budget. Less so: the window, the tank."),
     (70, {}, ("night_max",), ON_COURSE, "is the absolute maximum per night, 6000 L, whatever the budget: your setting"),
@@ -452,7 +452,7 @@ def test_the_nightly_warning_is_quiet_for_a_cause_the_settings_one_stands_for(se
 # ---- what cuts the month, ranked ------------------------------------------------------------------------
 
 def _money(left: float, by: str = "month") -> budget.Money:
-    return budget.Money(dt.date(2027, 1, 1), 1, 3000, 2550, 10, True, 0, 0, 0, 0, by, left)
+    return budget.Money(dt.date(2027, 1, 1), 1, 3000, 2550, 10, ("house",), 0, 0, 0, 0, by, left)
 
 
 @pytest.mark.parametrize(("short", "money", "others", "gains", "found"), [

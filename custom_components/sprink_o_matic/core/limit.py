@@ -6,7 +6,7 @@
 The limit is in litres; minutes are only shown beside it, at the zones' mean flow weighted by their weights.
 The watering nights left come from `budget.spread`: `expected` (the waterings the weather will ask for, at
 most what the money pays) or `calendar` (the nights left in the billing month). Under `pacing`, with care
-No brakes or YOLO, and on a forced night there is no calculated limit. The absolute maximum per night is
+No reserve or No limit, and on a forced night there is no calculated limit. The absolute maximum per night is
 always there (D-58), and so is the money left (F-063).
 
 Pure: the evaporation ahead (`Ahead`) is read by the HA layer and handed in.
@@ -73,17 +73,17 @@ def asked(z: Zone, dryness_mm: float, *, settings: Settings, care: Care, month: 
     """The waterings the weather will ask of zone `z` from tonight to the month's end (D-36): its dryness
     now, plus kc × each day's ET0 (the forecast's, then the month's normal), less the rain ahead, less its
     due mark; divided by its normal dose; at most one per rest cycle. The care levels keep their meaning:
-    Strict +20% evaporation and no forecast; Relaxed also counts the normal rain past the forecast."""
+    Conservative +20% evaporation and no forecast; Flexible also counts the normal rain past the forecast."""
     b = settings.budget
     normal = b.et0_normal[month - 1]
     strict = care is Care.STRICT
     days = max(days_left, 0)                    # tonight's day and every day after it in the month
     use = () if strict else ahead.et0_mm[:days]
-    loss = z.kc * (sum(use) + normal * (1.2 if strict else 1.0) * (days - len(use)))
+    loss = z.kc * (sum(use) + normal * (budget.DRY_SPELL if strict else 1.0) * (days - len(use)))
     rain = 0.0
     if not strict:
         rain = sum(ahead.rain_mm[:days]) if ahead.rain_mm else forecast_rain_mm
-        covered = len(ahead.rain_mm[:days]) if ahead.rain_mm else 2
+        covered = len(ahead.rain_mm[:days]) if ahead.rain_mm else budget.RAIN_AHEAD_DAYS
         if care is Care.RELAXED and b.rain_normal:
             rain += b.rain_normal[month - 1] / 30 * max(days - covered, 0)
     dose = budget.normal_dose_mm(z)

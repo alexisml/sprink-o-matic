@@ -7,7 +7,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 1. **Looks like Home Assistant:** its own elements and theme; ours only where it has none.
 2. **Tabs for the main pages,** at the bottom on a phone. Every page has an address. Back goes up, and from Home out.
 3. **Help is in view:** a line under every title and field; anything longer opens at the bottom of the page. No "?" and no hover hints.
-4. **A choice says what each option does,** and nothing changes until Save. Save is enough, but for the mode and YOLO.
+4. **A choice says what each option does,** and nothing changes until Save. Save is enough, but for the mode and No limit.
 5. **Every action has a place:** a title, a line on what it does, then its button. Skip and Pause act at once; the others ask.
 6. **A page that asks for a decision shows what it depends on:** tonight's plan, the tank, what is limiting, and what the mode makes of it.
 7. **State is never hidden,** and a colour has one meaning: green fine, amber waiting, red wrong, grey off, always with its words. Every sentence about a night says if it is a dry run or Off; problems, unknown values, estimates, loading and empty lists each have one look. An estimate's is "about" ("unos") before the figure, everywhere; before a percent, Spanish says "cerca del".
@@ -84,7 +84,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 ## 4. Choices and Save
 
 - **A choice of a few** shows the current value and **Change**. It opens in place: each option with a line saying what it does. Nothing changes until Save; Cancel closes it.
-- **Save is the confirmation.** A choice explained this way needs no second question, except where a wrong one costs most: any change of mode, and YOLO, which takes the money's limits away.
+- **Save is the confirmation.** A choice explained this way needs no second question, except where a wrong one costs most: any change of mode, and No limit, which takes the money's limits away.
 - **The explanations are true for this garden:** when an option changes nothing with the present settings, then its line says so.
 - **On or off** is a switch whose label is true when on ("The house also draws from the tank"). Home Assistant's switches act at once [6]; on the settings pages they wait for Save, and the bar below says so.
 - **Options that explain themselves** (a weekday, sunrise or sunset) stay a plain list; so do many options [7].
@@ -96,7 +96,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 
 - An action is in a section with a title, one line on what pressing it does, and what it would do now if that is known. Never a lone button.
 - A button is named by its verb: "Cut", "Save", "Change". Never "OK" or "Yes".
-- **At once, without a question:** Skip tonight, Pause, and what undoes them (D-57). **With Save alone:** budget care, but for YOLO (4). **Every other press asks,** a change of mode always, but not dismissing a warning or restoring one, which change nothing that waters.
+- **At once, without a question:** Skip tonight, Pause, and what undoes them (D-57). **With Save alone:** budget care, but for No limit (4). **Every other press asks,** a change of mode always, but not dismissing a warning or restoring one, which change nothing that waters.
 - The question's title is the question ("Change to Live?"), its text says what will happen, and its buttons are the action's name and Cancel [8].
 - **Kept apart from Home Assistant's way:** it doesn't ask before what can be undone, and offers Undo instead [8]. Here a press can open a valve or spend money, and the owner wants the question.
 - After Save on a settings page it asks only when saving has a consequence beyond the setting: it is watering, a force is set (D-68).
@@ -145,7 +145,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 | Something is wrong now | On Home, the banner, in red. On another page, an error alert at the top |
 | Something to look at | Warning alert, with its button |
 | Good to know | Info alert |
-| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on the page. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. No other mark: no "~", no "(estimated)" (D-74) |
+| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on each card, right under the first figure of the money (D-76): the reason, never a definition of the word. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. No other mark: no "~", no "(estimated)" (D-74) |
 | Unknown | "—" or why, in words. Never 0, never an empty space: a tank whose level was never known has no bar |
 | Nothing yet | A sentence: "No night yet." |
 | Loading | A spinner, with its text |

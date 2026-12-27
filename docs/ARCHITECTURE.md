@@ -197,7 +197,7 @@ gantt
 | Entity | What |
 |---|---|
 | `select.sprink_o_matic_mode` | Off / Dry run / Live |
-| `select.sprink_o_matic_budget_care` | Strict / Normal / Relaxed / No brakes / YOLO |
+| `select.sprink_o_matic_budget_care` | Conservative / Balanced / Flexible / No reserve / No limit (`strict`, `normal`, `relaxed`, `no_brakes`, `yolo`) |
 | `switch.sprink_o_matic_zone_paused_<zone>` | Pause a zone |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip a zone tonight |
 | `button.sprink_o_matic_cut` | End tonight |
@@ -216,7 +216,7 @@ gantt
 | `sensor.sprink_o_matic_simulation` | The last simulation's cost |
 | `sensor.sprink_o_matic_tank` | The tank's litres (only with a tank) |
 | `binary_sensor.sprink_o_matic_alert` | One alert with `text` |
-| `binary_sensor.sprink_o_matic_yolo` | Care is YOLO |
+| `binary_sensor.sprink_o_matic_yolo` | Care is No limit |
 
 The `trace` attribute is excluded from the recorder (`_unrecorded_attributes`) and kept under HA's 16 KB attribute limit.
 

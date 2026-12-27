@@ -103,7 +103,7 @@
      "changed": false,
      "choices": null,
      "default": null,
-     "help": "12 numbers, January to December: each month's usual rain. Empty: the relaxed care counts no rain to come.",
+     "help": "12 numbers, January to December: each month's usual rain. Empty: the budget care Flexible counts no rain past the forecast.",
      "high": 1000,
      "key": "budget_rain_normal",
      "kind": "monthly",
@@ -532,7 +532,7 @@
    ],
    "more": {
     "manual": "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/setup.md#budget-the-money-and-the-climate",
-    "says": "Two limits work together: the month's, summer or winter, and the 12 months' one. The first one reached holds the watering. How strictly the money is held back is chosen in Costs, under Budget care."
+    "says": "Two limits work together: the month's, summer or winter, and the 12 months' one. The first one reached holds the watering. How much of the money is kept for later is chosen in Costs, under Budget care."
    },
    "page": "budget",
    "says": [],

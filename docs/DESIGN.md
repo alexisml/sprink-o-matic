@@ -995,6 +995,29 @@ Contents:
 - **Status:** Built, not in 2026.12.7 yet.
 - **Features:** F-091, F-232.
 
+### D-76 The budget care's names and texts, and why a cost is an estimate
+- **Decided 2026-12-26 by the owner,** after using the panel in Spanish. Of the levels: "be explicit about forecast days we take into account; explain in both ways under the options, have a larger text, thats fine". Of the line on estimates: "B with the or variant", then "presupuesto with lowercase P (and a link)".
+
+  | Question | Chosen | Rejected |
+  |---|---|---|
+  | The levels' names | Conservador, Equilibrado, Flexible, Sin reserva, Sin límite; in English Conservative, Balanced, Flexible, No reserve, No limit | "Guardar menos" and "No guardar" (Save less, Save nothing) for the third and the fourth, his first choice, built and dropped the same day: verbs among adjectives, where the five read better as one set that describes the level. The old ones: "Estricto" doesn't say what it is strict with, "Suave" reads as gentle on the budget and is the opposite, "Sin freno" and "YOLO" say nothing of money. "Guardar más" for the first: he chose Conservador |
+  | What a level says | Both: what it does with the money, then the weather it counts on, with the days. And the trade, which the names don't say: that what is kept is the month's money, and that no level is the best one | The result alone, short; the rain alone, as a ladder |
+  | Why a cost is an estimate | The reason, under the amount: the house's use set in the budget, the flow and the minutes, or both in one sentence | "It is worked out: the bill may differ", without the reason; no line at all; the old one, which explained the word "about" |
+
+- **Why the texts name the trade:** on reading the names he asked "conservador means conservar budget, right?" and "technically the best mode is flexible?". So Conservative says that it keeps money, and may give less water now; Flexible says its risk, that money may run short if the usual rain doesn't come; and the line over the list says that no level is the best one.
+- **Writer's defaults:**
+  - *The values stay* (`strict`, `normal`, `relaxed`, `no_brakes`, `yolo`), and so do the entities' ids. *Rejected:* new values, which would break automations and what is stored, for a word nobody sees.
+  - *The sensor "YOLO on" is "No money limit"*, since it is named after the level. Its id stays.
+  - *The days and the 20% come from the code:* 7 from `limit.AHEAD_DAYS_MOST`, 2 from `budget.RAIN_AHEAD_DAYS`, 20 from `budget.DRY_SPELL`, each the one the rule uses. *Rejected:* numbers in the sentences, which nothing would keep true.
+  - *"Up to" 7 days:* the forecast may have fewer. *Rejected:* the days it had tonight, a number that moves for reasons the reader can't see.
+  - *"Usually" keeps the most, "can" keep less:* in a heat wave the forecast may ask for more than 20% over the usual evaporation, and then Balanced keeps more than Conservative; and when the money pays few waterings the three give the same limit. *Rejected:* "the lowest limit", "more money left", which aren't always true.
+  - *That a level only sets a limit is said once,* over the list, in the form of the way the money is spread. *Rejected:* in each level.
+  - *The reasons travel with the money* (`Money.estimated_by`), and the mark is that there is one. *Rejected:* the page working them out from the settings, a second judgement.
+  - *The Water card keeps one line,* on its litres. It isn't repeated for the money when only the house's use is assumed.
+  - *The link opens the field itself,* in the budget's settings, for an administrator; for anyone else the word is plain. A field named by the address is kept in view while the page grows, until the person's first move, since Home Assistant loads what draws a field when it is first needed and nothing says when the last one has its size. *Rejected:* a wait of a fixed time, which a slow phone outlasts. Only this sentence has such a link: whether every settings page named in a sentence should be one is open.
+- **Status:** Built, not in 2026.12.7 yet.
+- **Features:** F-022, F-064, F-065, F-232.
+
 ## Open questions
 
 None are open: D-71 settled the last ones. A new question takes the next id, Q-129, and is for the owner unless marked.
@@ -1138,3 +1161,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-24 | D-74, the owner's, built, not released: plainer names for the settings, in both languages; one word for a watering between two rests ("pass", "pasada"), for the wait after it ("rest", "descanso") and for what a zone counts for on a short night ("importance", "importancia"); and one mark for an estimate, "about" ("unos") before the figure (F-022, F-226, F-232). No key and no entity changes its name. |
 | 2026-12-26 | Release 2026.12.7: everything merged since 2026.12.6 (#90), which the rows above call not released: the tab Costs (D-72), Home at a glance (D-73), Configure on any stored settings, by one rule (F-226, F-236), and plainer names with one mark for estimates (D-74). |
 | 2026-12-26 | D-75, the owner's, built, not released: a night that is over is told in the past, from the same sentence that tells tonight in the present (F-091); a day's mark on Home says its sentence under the pointer and on the keyboard's focus too; and the chart of the last 7 days no longer cuts the line of a zone with water to spare (F-232). |
+| 2026-12-26 | D-76, the owner's, built, not released: the budget care's levels are Conservative, Balanced, Flexible, No reserve and No limit (the values stay), and each says what it does with the money and which weather it counts on, for how many days (F-064, F-065); Costs says under the amount why it is an estimate, with a link to the setting (F-022, F-232). The manual said that Balanced goes by 48 hours of forecast rain: that is so with `pacing` only, and up to 7 days with `expected`. |

@@ -14,7 +14,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import budget, codec, fine, home, input_table, messages, report, tank, tariff, water
+from . import budget, codec, fine, home, input_table, limit, messages, report, tank, tariff, water
 from . import force as force_mod
 from . import gone as gone_mod
 from . import need as need_mod
@@ -26,7 +26,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, by_estimate, mode_ends, under_way
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 13          # the shape below; the page checks it
+PANEL_VERSION = 14          # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -485,17 +485,19 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
             "fraction": None if m.yolo else _fraction(m.spent, m.cap),
             "limit": Message("panel.limit.12_months") if m.limited_by == "12_months" else None,
             "spent_12": messages.money(m.spent_12), "year": messages.money(year),
-            "fraction_12": _fraction(m.spent_12, year), "estimated": m.estimated,
+            "fraction_12": _fraction(m.spent_12, year), "estimated_by": list(m.estimated_by),
             "extra": messages.money(extra[0][1]), "extra_12": messages.money(tariff.total(c for _, c, _ in extra)),
             "care": {"value": state.care.value, "label": Name(f"entity.select.budget_care.state.{state.care.value}"),
                      "says": care_says(settings, state.care),
+                     "note": Message(f"panel.care_note.{'pacing' if settings.budget.spread == 'pacing' else 'limit'}"),
                      "choices": _choices(read, "budget_care", "care", [
                          (c.value, says := care_says(settings, c), says if c is Care.YOLO else None) for c in Care])}}
 
 
 def care_says(settings: Settings, care: Care) -> Message:
     """What a budget care does here (F-064): the first three differ in the weather they count on, which spreading
-    the money by the calendar never looks at, and Relaxed only by the normal rain, when it is set."""
+    the money by the calendar never looks at, and Flexible only by the normal rain, when it is set. The
+    days said are those that `limit.asked` or `budget.pace` takes from the forecast."""
     b = settings.budget
     if care in (Care.NO_BRAKES, Care.YOLO):
         return Message(f"panel.care.{care.value}")
@@ -503,7 +505,9 @@ def care_says(settings: Settings, care: Care) -> Message:
         return Message("panel.care.calendar")
     if care is Care.RELAXED and not b.rain_normal:
         return Message("panel.care.relaxed.no_rain")
-    return Message(f"panel.care.{care.value}.{b.spread}")
+    return Message(f"panel.care.{care.value}.{b.spread}", {"more": f"{(budget.DRY_SPELL - 1) * 100:.0f}"}
+                   if care is Care.STRICT else
+                   {"days": str(budget.RAIN_AHEAD_DAYS if b.spread == "pacing" else limit.AHEAD_DAYS_MOST)})
 
 
 def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict | None:

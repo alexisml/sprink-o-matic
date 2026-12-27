@@ -5,7 +5,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import {RELIED} from "./elements";
-import {PANEL, PHONE, alerts, asks, dialog, link, opener, tab, tabs, words} from "./harness";
+import {DESKTOP, PANEL, PHONE, alerts, asks, dialog, link, opener, tab, tabs, words} from "./harness";
 
 const {HA_URL = "", HA_TOKEN = ""} = process.env;
 const W = words("en");
@@ -109,6 +109,24 @@ test("the chart is whole: its lines, axes and legend inside the card, water to s
     }).toPass({timeout: 10_000});
   }
 });
+
+for (const [where, size] of [["phone", {width: 375, height: 700}], ["desktop", DESKTOP]] as const) {
+  for (const how of ["click", "Enter"]) {
+    test(`the way from the costs to the house's use shows its field, by ${how} on a ${where}`, async ({page}) => {
+      await page.setViewportSize(size);
+      await real(page, "/costs");
+      const link = page.locator(".money .by a"), field = page.locator(".setting[data-key=budget_expected_house_m3]");
+      if (how === "click") await link.click();
+      else {
+        await link.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(field.getByRole("textbox").or(field.getByRole("spinbutton"))).toBeAttached();
+      await page.waitForTimeout(1500);                                         // where it stays, not where it passes
+      await expect(field).toBeInViewport({ratio: 0.99});
+    });
+  }
+}
 
 test("a day's sentence shows beside its mark by a pointer and by focus, and goes at a press or Escape", async ({page}) => {
   await real(page);

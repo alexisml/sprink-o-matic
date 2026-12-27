@@ -48,14 +48,14 @@ The banner, the figures, the colours, the timeline and the last days came with 2
 
 **Last night** says of each zone what the night gave it, and of one that didn't water, why, in the past (**not in 2026.12.7 yet**: until then what it was going to give, as on the evening before).
 
-**Costs** has the billing month's money against the budget and, under it, its water (the water since 2026.12.7, [D-72](../DESIGN.md#d-72-the-tab-costs-the-months-water-beside-its-money)):
+**Costs** has the billing month's money against the budget, with a line under the amount on what makes it an estimate, when it is one: the house's use you set in the budget (there is no supply meter), the zones' flow times their minutes, or both (**not in 2026.12.7 yet**: until then one line at the card's end, without the reason); and, under it, its water (the water since 2026.12.7, [D-72](../DESIGN.md#d-72-the-tab-costs-the-months-water-beside-its-money)):
 
 - **This month's litres,** in all and for each zone: what Sprink-O-Matic gave, forced waterings included. These are the litres that the cost is for: what the [water meter](setup.md#water-meters) counted or, when none counted the run, the zone's flow times its minutes. **About** marks the ones worked out from a flow that no meter has taught: a flow learned from a meter, or from the tank's refills, has no mark. A zone removed since is there by its key.
 - **The last night's litres,** the same figure as on **Last night**. With a meter it can differ a little from what the night adds to the month: that page goes by the flow and the minutes.
 - **What isn't in those litres** is said when there is any: what someone else watered, which isn't in the cost either, and a dry run's nights, when no valve opened. The last night's own figure says when it was a dry run.
 - **Free water:** when no step of your tariff has a price, the page has the water alone and says why. The money, Budget care and how the money lasts aren't there: nothing on them would change anything. They stay while the last 12 months have a cost.
 
-Costs also has **Budget care**: what it is now and what that does, tonight's limit, and **Change**, which opens the five levels, each explained for your settings. Nothing changes until **Save**, and only YOLO asks again ([Modes](modes.md#budget-care)). It also shows how the money is made to last (`budget.spread`) and whether this month's "money is gone" notice went, once or twice, and when the first did. With the water it says how much of the zones' need this month's budget covers, and what cuts it most ([Budget and need](budget-need.md)). When someone else watered too, Last night gives the total, ours and theirs, and Costs their litres.
+Costs also has **Budget care**: what it is now and what that does, tonight's limit, and **Change**, which opens the five levels, each explained for your settings. Nothing changes until **Save**, and only No limit asks again ([Modes](modes.md#budget-care)). It also shows how the money is made to last (`budget.spread`) and whether this month's "money is gone" notice went, once or twice, and when the first did. With the water it says how much of the zones' need this month's budget covers, and what cuts it most ([Budget and need](budget-need.md)). When someone else watered too, Last night gives the total, ours and theirs, and Costs their litres.
 
 ## Each page has its own address
 
@@ -74,7 +74,7 @@ You can bookmark a page, link to it from a dashboard, or reload it:
 
 ## What asks first
 
-**Skip tonight** and **Pause** (and what undoes them), and a warning's **Dismiss** and **Restore**, act at once. Every other press asks first, with what it will do: Cut, Tank full, a change of mode, budget care to YOLO, taking back a forced watering. Any other budget care changes on **Save**, with no question (up to 2026.12.5 every one asked) ([D-57](../DESIGN.md#d-57-the-panels-pages-a-short-home-what-asks-first-one-force-page)).
+**Skip tonight** and **Pause** (and what undoes them), and a warning's **Dismiss** and **Restore**, act at once. Every other press asks first, with what it will do: Cut, Tank full, a change of mode, budget care to No limit, taking back a forced watering. Any other budget care changes on **Save**, with no question (up to 2026.12.5 every one asked) ([D-57](../DESIGN.md#d-57-the-panels-pages-a-short-home-what-asks-first-one-force-page)).
 
 ## Force irrigate
 

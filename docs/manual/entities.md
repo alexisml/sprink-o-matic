@@ -9,7 +9,7 @@ In the ids below, `<zone>` is the zone's name as Home Assistant writes it in ids
 | Entity | Name | What it does |
 |---|---|---|
 | `select.sprink_o_matic_mode` | Mode | Off, Dry run or Live. Only an administrator changes it. See [Modes](modes.md). |
-| `select.sprink_o_matic_budget_care` | Budget care | Strict, Normal, Relaxed, No brakes or YOLO. See [Budget care](modes.md#budget-care). |
+| `select.sprink_o_matic_budget_care` | Budget care | Conservative, Balanced, Flexible, No reserve or No limit: the states `strict`, `normal`, `relaxed`, `no_brakes` and `yolo`. See [Budget care](modes.md#budget-care). |
 | `switch.sprink_o_matic_zone_paused_<zone>` | *Zone* paused | On: the zone never waters until you turn it off. The month's money is one pool, so the others can use it ([F-009](../features/watering.md#f-009-pause-a-zone-skip-it-tonight)). |
 | `switch.sprink_o_matic_zone_skip_tonight_<zone>` | Skip *zone* tonight | On: the zone doesn't water at the next window. It turns itself off at the window's start. |
 | `button.sprink_o_matic_cut` | Cut | Ends tonight's night: nothing more is owed ([F-053](../features/passes-and-safety.md#f-053-cut-tonight)). The last-night summary says "cut by hand". |
@@ -126,7 +126,7 @@ What irrigation has added to this billing month so far, never under 0: it is 0 u
 |---|---|
 | `month_start` | The first day of this billing month. |
 | `ceiling` | This month's limit (summer or winter). |
-| `cap` | What irrigation may cost in all this month: the limit less the margin, or less if the 12-month limit is closer. Empty under YOLO. |
+| `cap` | What irrigation may cost in all this month: the limit less the margin, or less if the 12-month limit is closer. Empty under No limit. |
 | `limited_by` | `month`, `12_months` or `yolo`: which limit set `cap`. |
 | `irrigation_m3` | Our irrigation's water this month. |
 | `house_m3` | The house's water counted for this month (`expected_house_m3`, or the supply meter's when it is more), with what someone else watered. |
@@ -139,15 +139,15 @@ This month plus the 11 closed months before it.
 
 ### `sensor.sprink_o_matic_budget_left` (Budget left)
 
-What is left of `cap` this month. Unknown under YOLO.
+What is left of `cap` this month. Unknown under No limit.
 
 | Attribute | Meaning |
 |---|---|
 | `litres` | The water the money left still buys, all zones together. |
 | `spread`, `night_max_l` | `budget.spread`, and the absolute maximum per night in litres. |
 | `night_limit_l`, `night_limit_min`, `night_limit_off`, `night_even_l`, `night_even_min`, `night_nights`, `night_room_l`, `night_room_min`, `night_room_by` | Tonight's limit (from the plan, else the night under way): the limit and its minutes, why there is none (`pacing`, `no_brakes`, `yolo`, `force`; `unlimited`: the money left pays any amount of water), the even night, the watering nights left, what the night may use and what set it. Also on the summary sensor. |
-| `yolo` | `true` under YOLO. |
-| `unlimited` | `true` when the money sets no limit: under YOLO, or when what is left pays any amount of water ([a price of 0](setup.md#tariff-how-your-water-is-billed)); `litres` is then empty. |
+| `yolo` | `true` under No limit. |
+| `unlimited` | `true` when the money sets no limit: under No limit, or when what is left pays any amount of water ([a price of 0](setup.md#tariff-how-your-water-is-billed)); `litres` is then empty. |
 | `estimated` | As above. |
 
 ### `sensor.sprink_o_matic_extra_cost` (Extra cost this month)
@@ -203,9 +203,9 @@ During a dry run the night draws on its own copy of the tank, so this sensor doe
 
 On when something needs your attention; it shows one alert at a time ([F-094](../features/modes-and-reporting.md#f-094-alerts)). Attribute `text` holds the alert, or is empty. The alerts are listed in [Plans, summaries and messages](messages.md#alerts).
 
-### `binary_sensor.sprink_o_matic_yolo` (YOLO on)
+### `binary_sensor.sprink_o_matic_yolo` (No money limit)
 
-On while Budget care is YOLO, so a dashboard can warn that money limits are off.
+On while Budget care is No limit, so a dashboard can warn that money limits are off.
 
 ## Simulation
 

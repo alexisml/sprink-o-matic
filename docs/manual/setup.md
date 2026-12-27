@@ -164,7 +164,7 @@ A list, one entry per zone. Zones water **one at a time, the driest first** (its
 | `winter` | The same for the other months. | currency | required |
 | `year` | The most irrigation may add over 12 months, counted from the day you installed. | currency | required |
 | `et0_normal` | Your climate's normal daily evaporation for each month, January to December: 12 numbers. Used for an hour with no station data, and to estimate how many waterings the rest of the month needs. | mm/day | required |
-| `rain_normal` | Normal rain for each month, January to December: 12 numbers. The "Relaxed" budget care uses it, and so does [Budget and need](budget-need.md), whose figures are too high without it. | mm/month | null |
+| `rain_normal` | Normal rain for each month, January to December: 12 numbers. The "Flexible" budget care uses it, and so does [Budget and need](budget-need.md), whose figures are too high without it. | mm/month | null |
 | `margin` | Plan to stay this far under every limit (0.15 = plan to 85 %). | fraction | 0.15 |
 | `summer_months` | The months that use the `summer` limit, as numbers (January = 1). **The default suits the southern hemisphere**; in the north, use for example `[5, 6, 7, 8, 9]`. | | `[11, 12, 1, 2, 3]` |
 | `reading_day` | The day of the month your water meter is read: the billing month starts that day. Must be 1–28. | day | 1 |

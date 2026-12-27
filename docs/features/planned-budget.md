@@ -23,8 +23,8 @@ Statuses, design E and the example zones are explained under [Design E and later
   - The limit is fixed for the night once it begins. The night can still end sooner (wind, tank, window).
   - It is a ceiling, not a target. When the zones need less, each gets its need. What is not used stays in the month's money, so the even nights after it grow by itself; no separate carry-over is kept.
   - The money check stays in litres (F-063). A night never spends more than the money left, even where the limit would allow it: on the month's last watering night the even night is everything that is left, and the catch-up room (the smaller of × 1.2 and + 20 minutes) can't be spent.
-  - With care **YOLO** there is no calculated limit, because there are no money limits (F-065). The absolute maximum and the tank still apply.
-  - With care **No brakes** there is no calculated limit either (D-58, Q-49), but the month's and the 12-month money limits apply, and the absolute maximum and the tank.
+  - With care **No limit** there is no calculated limit, because there are no money limits (F-065). The absolute maximum and the tank still apply.
+  - With care **No reserve** there is no calculated limit either (D-58, Q-49), but the month's and the 12-month money limits apply, and the absolute maximum and the tank.
   - The split of a night that needs more than its limit is F-201.
 - **In litres (D-58, Q-48):** the even night, the catch-up room and tonight's limit are litres. Minutes are only a reference, shown beside the litres wherever that makes sense, at the zones' mean flow weighted by the weights.
 - **The absolute maximum (D-58, revises D-28's empty ceiling):**
@@ -50,7 +50,7 @@ Statuses, design E and the example zones are explained under [Design E and later
 - **In minutes, for reading only (D-58):** those litres ÷ the mean flow of the zones, each flow weighted by its zone's weight. With equal weights this is the plain mean: Lawn 40 and Verge 20 L/min give 30 L/min. The limit itself stays in litres.
 - **Making the month's money last is one selection (decided, D-38, D-39):** `budget.spread`, three options that never stack:
   - **`expected` (B, the default for new installs):** the nightly limit, with the watering nights left counted as below.
-  - **`calendar` (A):** the nightly limit, with the watering nights left = the nights left in the billing month. Care Strict, Normal and Relaxed change nothing here.
+  - **`calendar` (A):** the nightly limit, with the watering nights left = the nights left in the billing month. Care Conservative, Balanced and Flexible change nothing here.
   - **`pacing`:** no budget-based nightly limit; pacing (F-064) raises the due marks so the waterings spread out.
   - On update (D-58, Q-87): no special case; an updated install gets the default, `expected`.
 - **Watering nights left** (for `expected` and `calendar`): from tonight to the end of the billing month, at least 1.
@@ -84,7 +84,7 @@ Statuses, design E and the example zones are explained under [Design E and later
 | F-062 money shares | Each zone owns a share. | Removed (F-202, decided). The last-week rule goes with it. |
 | F-063 money pays a minimum dose | A zone whose money can't pay a minimum dose doesn't water. | Applies to the pool, in litres, as the limit does (D-58). |
 | F-064 pacing ("care") | Raises a zone's due mark when its money pays fewer waterings than asked. | One option of `budget.spread` (D-39), based on the pool. Never together with the nightly limit: under `pacing` there is none; under `expected` or `calendar` pacing does nothing. |
-| F-065 YOLO | No money limits. | No calculated limit. No brakes: no calculated limit, the month and the year still apply (D-58). |
+| F-065 | No money limits. | No calculated limit. No reserve: no calculated limit, the month and the year still apply (D-58). |
 | F-066 extreme dry spell | Extreme shares apply. | Extreme shares go. Extreme keeps only F-008 and suggests Force full or a higher weight (D-58). |
 | F-219 controller's daily limits | Not on paper. | Dropped (D-60): not read, not mirrored. The absolute maximum (D-58) binds on paper and in Live alike. |
 | D-07 dose band | Each zone's dose is its deficit clamped to the band. | Unchanged: a zone never gets more than its need, whatever the limit. |
@@ -306,7 +306,7 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 
 #### What "need" means (decided, D-60, Q-69)
 - The owner: "A, we should reuse logic".
-- **Need** = the water the integration's own rules would give if money were no limit: the same balance, due marks, dose band, holds and rest nights, with care YOLO (F-065), through the simulator's engine (F-217). So "need" follows the user's own marks and doses, not an outside rule of thumb.
+- **Need** = the water the integration's own rules would give if money were no limit: the same balance, due marks, dose band, holds and rest nights, with care No limit (F-065), through the simulator's engine (F-217). So "need" follows the user's own marks and doses, not an outside rule of thumb.
 - **Only water that can be delivered (Q-73):** "A, with a warning say that the window is too short or the tank fill is too slow, or something like that, to do 100% coverage". The window, the tank and the absolute maximum (D-58) stay in: a full budget never asks for water that couldn't be delivered. The controller's limits are not counted (Q-11). When something other than money keeps full coverage out of reach (the window too short, the tank's fill too slow, the absolute maximum too low), a warning names it. **Writer's default:** it can be dismissed like the other warnings (a repair that stays dismissed). **Split by D-61:** a settings check, built with F-227 (an average day of the hottest month, warned in the tank and window forms), now; the nightly warning about real nights is built here.
 - **Covered** = what the integration delivered (past) or can afford (future) under the real budget, by the real rules.
 - **Shortfall** = need − covered, per zone, in mm and litres, and its cost under the tariff.
@@ -347,8 +347,8 @@ The same percentage of need leaves the driest zone 3 × as dry as the other: it 
 
 #### How it fits what exists
 - **F-060 budget:** unchanged; these sensors only advise. Nothing changes `budget.*` by itself.
-- **F-064 pacing and care levels (decided, D-60, Q-74, "A"):** the need is computed at Normal care only, whatever care is selected, so the numbers don't move when care changes.
-- **F-065 YOLO:** coverage is still shown; under YOLO it is close to 100% and the cost is what was spent.
+- **F-064 pacing and care levels (decided, D-60, Q-74, "A"):** the need is computed at Balanced care only, whatever care is selected, so the numbers don't move when care changes.
+- **F-065:** coverage is still shown; under No limit it is close to 100% and the cost is what was spent.
 - **F-200 nightly limit:** a low coverage explains why the nightly limit binds most nights. The coverage sensor links the two in its text.
 - **F-202 one pool, F-201 weights:** coverage is reported per zone and in all; the weights decide how the shortfall falls between zones.
 - **F-221 probes:** when a zone's dryness comes from probes or an external sensor, the replay uses the model balance for history (probes have no replayable past), and says so.
@@ -373,11 +373,11 @@ Each is open to the owner.
 - **The yearly ceiling in the normal year:** when the 12 months cost more than it, every month's money is cut in the same proportion. *Rejected: the months in their order until the money is gone;* the answer would change with the month it is asked in.
 - **The budgets are rounded up to the cent,** so the full budget typed in does cover the normal year. Their state is the current season's. The percentage of the good budget is `budget.good_pct`, in the Budget form.
 - **A lost price (F-061):** the litres are still worked out. A cost that needs the price is unknown: the shortfall's, and the full and good budgets, for a season as soon as one of its months needs it. They are unknown too when a month lies past the lost price and the bill there is known again (`whole_block_from`): no money gets the water through it, so no budget would meet the need. In the normal year, a month past the lost price counts what the money pays up to it.
-- **The statement** says "By design, …" only when the month's budget is what cuts most and it is under the full one. Otherwise: "This month is on course to cover about 70% of what the zones need." At 100%: "This month's budget covers what the zones need", or "… all the water that can be delivered, less than the zones need" when the window, the tank or the absolute maximum keeps water out. When the money sets no limit (free water, a budget beyond any use, F-061, or YOLO), 100% says so instead of naming the budget: "Money sets no limit this month: the zones get all the water they need."
+- **The statement** says "By design, …" only when the month's budget is what cuts most and it is under the full one. Otherwise: "This month is on course to cover about 70% of what the zones need." At 100%: "This month's budget covers what the zones need", or "… all the water that can be delivered, less than the zones need" when the window, the tank or the absolute maximum keeps water out. When the money sets no limit (free water, a budget beyond any use, F-061, or No limit), 100% says so instead of naming the budget: "Money sets no limit this month: the zones get all the water they need."
 - **The hint beside it (D-64)** names what cuts most, and the others by name. **Default, open to the owner:** `need.limits` ranks them by the litres that lifting each one alone would give back, measured by replaying the month without it, by the same replay as the need:
   - `budget` or `year`: the month's ceiling, or the 12 months', whichever bounds the month's money at its end. Replayed without it only when the money left then wouldn't pay for the shortfall.
   - `lost_price` (F-061): in the budget's place, when more of the shortfall is water that no budget would pay for, because its price is lost, than water a larger one would. It isn't replayed: its litres are the ones the money leaves short (writer's default). *Rejected: naming the budget;* raising it would give nothing back.
-  - `care`: replayed as No brakes, only when money is left unspent. So the care is named only when it held water back.
+  - `care`: replayed as No reserve, only when money is left unspent. So the care is named only when it held water back.
   - `lost_nights`: the nights that didn't run to a normal end in Live (before a late start, in Off or Dry run, or stopped); a stopped one keeps what it gave. Every other replay leaves them lost: the money they didn't spend is spent later, so with a small budget running them would change little.
   - `short_nights`: the nights that ran, and gave less than their replay: they waited longer for the tank, the wind or the rain, or a zone gave less than its flow. Measured without a replay of its own: the month replayed with every limit on, less all it really gets, a zone's water past its need too. *Rejected: less the covered litres* (built first), which stop at each zone's need: a slow tank waters the zones in turns, and nights that gave everything were then named behind it.
   - `window`, `wind`, `tank`, `night_max`: only the causes the nightly warning names, and those always, even when lifting one alone gives nothing back because the money is short too.
@@ -456,7 +456,7 @@ Each is open to the owner.
   - In either counting mode (F-200): with A it is rare, near the month's end; with B it can come early in a hot month, which is why it exists.
 - **Writer's defaults (built):**
   - The zones it counts: those not paused and with an area. "Due or will be": the dryness used now plus kc × the month's normal ET0 × the days left reaches the due mark; rain is not counted.
-  - Quiet in Off (nothing is watered or spent), on a forced night (money was just added), and in YOLO (no money limit).
+  - Quiet in Off (nothing is watered or spent), on a forced night (money was just added), and in No limit (no money limit).
   - `budget_gone_at` is the window's start of the night it first fired this billing month.
 - **What it says (proposed wording, built as a writer's default):**
   - "This month's irrigation budget is used up: $spent of $cap, with N days left." `cap` is what irrigation may cost this month (the ceiling less the margin, or the 12 months' room), as the panel's money page shows it.
@@ -498,7 +498,7 @@ Each is open to the owner.
   - **A night belongs to the month of its date;** an alert counts each time it is announced (`alert_on`; one still on over a restart isn't announced again), except a stopped night's own, which is already the stopped night.
   - **An alert or a stop without a name** (one a newer release counted, before going back) is said by its key's own words, and logged once: it never costs the summary.
   - **The coverage** is the last one worked out before the month ended, to the month's end; left out while unknown.
-  - **The budget shown** is the month's money, less the margin, as in F-230's notice; "no money limit" when the budget care is YOLO at the time it goes.
+  - **The budget shown** is the month's money, less the margin, as in F-230's notice; "no money limit" when the budget care is No limit at the time it goes.
 - **Rejected:** counting from the event history of Home Assistant's recorder, which can be off or purged; a sensor with the last summary's text, since the event and the logbook have it.
 - **Settings:** `notices.summary` (`off` / `month_end` / `mid_and_month_end`, default `month_end`), in the Budget form. Proposed as `notify.summary`; it sits with the other notices.
 - **Shows in:** the event `summary` in `sprink_o_matic_event` (`period`, `start`, `end`, `on_paper`, `zones`, `outside_l`, `spent`, `cap`, `extra`, `coverage_pct`, `budget_gone_on`, `nights_stopped`, `alerts`, `text`); the blueprint's defaults; the logbook; messages `recap.*`.

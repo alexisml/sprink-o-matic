@@ -43,7 +43,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | **How much** | | |
 | [F-020](features/watering.md#f-020-dose) | Give a dose that follows the dryness, within limits | Shipped ≤ 0.3.0 |
 | [F-021](features/watering.md#f-021-flow-sources) | Know each zone's flow, or don't water it | Shipped ≤ 0.3.0 (estimate); meters (F-214) 2026.12.4 |
-| [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0; one mark, "about" before the figure (D-74): 2026.12.7 |
+| [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0; one mark, "about" before the figure (D-74): 2026.12.7. Costs says why (D-76): not in 2026.12.7 yet |
 | [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0; removed in 2026.12.3 (D-60) |
 | [F-024](features/watering.md#f-024-every-real-run-counts) | Count every real valve run, whoever opened it | Shipped ≤ 0.3.0 |
 | **Passes and waits** | | |
@@ -73,8 +73,8 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0; free water 2026.12.5 |
 | [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removed in 2026.12.3 by F-202 |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone the money can't pay for | Shipped ≤ 0.3.0; on the one pool (F-202) 2026.12.3 |
-| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, 2026.12.3 |
-| [F-065](features/money-and-tank.md#f-065-yolo) | Switch money limits off when I choose (YOLO) | Shipped ≤ 0.3.0; the absolute maximum still applies 2026.12.3 |
+| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, 2026.12.3; the levels' names and texts (D-76): not in 2026.12.7 yet |
+| [F-065](features/money-and-tank.md#f-065-yolo) | Switch money limits off when I choose (No limit) | Shipped ≤ 0.3.0; the absolute maximum still applies 2026.12.3; its name (D-76): not in 2026.12.7 yet |
 | [F-066](features/money-and-tank.md#f-066-extreme-dry-spell) | Notice a long dry spell ("extreme") | Shipped ≤ 0.3.0; a suggestion instead of extreme shares 2026.12.3; dismissed for good (D-62) 2026.12.4 |
 | [F-067](features/money-and-tank.md#f-067-advice-on-the-zones-split) | Advice on the zones' split: a higher weight (D-58) | Shipped 2026.12.4 (D-58, D-62) |
 | [F-068](features/money-and-tank.md#f-068-plan-cost) | Show what tonight's plan would cost | Shipped 0.4.0 |
