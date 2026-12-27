@@ -1018,6 +1018,18 @@ Contents:
 - **Status:** Shipped 2026.12.8.
 - **Features:** F-022, F-064, F-065, F-232.
 
+### D-77 The water on Home says when it is a plan, and a zone's marks say how many days they are
+- **Decided 2026-12-27 by the owner,** after using the panel in Spanish: he asked whether "Agua para esta noche" is what is planned, and wants it to say so; and he wants a small, subtle label on each zone's row of marks, that they are the last 7 days.
+- **What the figure is:** until the night begins, the plan as last worked out, every hour; while it runs, the litres given so far; once it is over, "—" and "no plan yet" until the next plan, minutes later.
+- **Writer's defaults:**
+  - *Two titles:* "Water planned for tonight" ("Agua planificada para esta noche") for the plan, and for the lack of one; "Water tonight" ("Agua de esta noche") while a night runs, over its "given so far". *Rejected:* "planned" always, which would be untrue over what was given; "Water given tonight", which says "given" twice in one card; one title for both that says neither, which is what he asked about.
+  - *The same name where the figure is chosen,* in the settings. A test holds the two together, since Home Assistant's texts and the panel's are in different tables.
+  - *"Last 7 days" is over the marks,* in the caption style of the line above it. *Rejected:* under them, where the pressed day's sentence goes; once for the whole card, away from the marks.
+  - *The number is how many marks there are,* and `home.DAYS` decides that; the chart goes as far back as the marks. *Rejected:* a 7 in the texts, and another in the chart, as it was.
+  - *The expander says what it opens:* "See more: the deficit in a chart" ("Ver más: el déficit en un gráfico"). It said "the last 7 days", which the marks now say right above it. Which days they are is in the sentence over the chart. *Rejected:* both with the same words.
+- **Status:** Built, not released.
+- **Features:** F-232.
+
 ## Open questions
 
 None are open: D-71 settled the last ones. A new question takes the next id, Q-129, and is for the owner unless marked.
@@ -1163,3 +1175,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-26 | D-75, the owner's, built, not released: a night that is over is told in the past, from the same sentence that tells tonight in the present (F-091); a day's mark on Home says its sentence under the pointer and on the keyboard's focus too; and the chart of the last 7 days no longer cuts the line of a zone with water to spare (F-232). |
 | 2026-12-26 | D-76, the owner's, built, not released: the budget care's levels are Conservative, Balanced, Flexible, No reserve and No limit (the values stay), and each says what it does with the money and which weather it counts on, for how many days (F-064, F-065); Costs says under the amount why it is an estimate, with a link to the setting (F-022, F-232). The manual said that Balanced goes by 48 hours of forecast rain: that is so with `pacing` only, and up to 7 days with `expected`. |
 | 2026-12-26 | Release 2026.12.8: everything merged since 2026.12.7 (#92), which the rows above call not released: a finished night told in the past, a day's mark under the pointer and the chart under 0% (D-75), and the budget care's names and texts, with why a cost is an estimate (D-76). |
+| 2026-12-27 | D-77, the owner's, built, not released: the water on Home is called planned while it is a plan, there and in the settings, and "Water tonight" while a night gives it; each zone's marks say how many days they are, and the expander under them says that it opens the chart (F-232). |

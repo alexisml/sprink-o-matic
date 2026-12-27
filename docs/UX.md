@@ -112,7 +112,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
   2. **The figures,** up to four, chosen in the settings: what limits tonight and the water planned, unless changed.
   3. **The warnings,** each with its button.
   4. **Tonight,** a line for the window, each zone and the cost. Its timeline is a press away, and has only the times.
-  5. **The zones,** each with its state, its deficit and its last days. The chart of them all is a press away.
+  5. **The zones,** each with its state, its deficit and its last days, with how many they are. The chart of them all is a press away.
   - *Corrected 2026-12-24 (the owner's):* until 2026.12.6 the Tonight card was the same here, with the limits and the tank in it. The tank is now a figure to choose.
 - **Home has no mode to change:** that is in Settings. In Off and Dry run the banner is the mode, by its name and in grey, always, before, during and after a night, with what the night would be. In Live it says nothing of the mode, because the plan is then what will happen.
 - **Force** says first what forcing does in the mode there is ("Dry run: forcing waters on paper only."). Then it has the card above the four ways to force, each with what it gives, what it costs and what goes past the budget. Each way's own page keeps it above "With this".

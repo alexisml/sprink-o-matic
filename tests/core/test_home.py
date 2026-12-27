@@ -16,7 +16,7 @@ from sprink_o_matic.core.planner import Why
 
 from tests.core.test_sim import TZ
 from tests.core.test_sim import settings as _sim_settings  # noqa: F401 - the fixture
-from tests.core.test_view import DRY_SPELL, ROOT, _begun, _everyday, _planned, _window, scenes
+from tests.core.test_view import DRY_SPELL, ROOT, _begun, _everyday, _planned, _table, _window, scenes
 from tests.core.test_view import after as _after  # noqa: F401 - the fixture
 
 settings, after = _sim_settings, _after
@@ -537,6 +537,14 @@ def test_a_figure_this_garden_has_nothing_for_is_left_out(settings, live):
     chosen = dataclasses.replace(settings, home=Home("tank", "water"),
                                  supply=Supply(SupplyType.UNLIMITED))
     assert _everyday(chosen, state, now)["cards"] == ["water"]
+
+
+@pytest.mark.parametrize("lang", ["en", "es", "es-419"])
+def test_the_planned_water_has_one_name_on_home_and_where_it_is_chosen(lang):
+    """D-77: the figure's title, and its option in each of the four settings."""
+    told = json.loads((ROOT / "translations" / f"{lang}.json").read_text())["selector"]
+    options = {v["options"]["water"] for k, v in told.items() if k.startswith("home_card")}
+    assert options == {_table(lang[:2])["panel.page.figure.water"]}
 
 
 def test_a_figure_that_isnt_one_is_refused():

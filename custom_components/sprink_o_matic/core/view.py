@@ -26,7 +26,7 @@ from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, by_estimate, mode_ends, under_way
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 14          # the shape below; the page checks it
+PANEL_VERSION = 15          # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 

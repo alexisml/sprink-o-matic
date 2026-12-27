@@ -59,6 +59,33 @@ test("the figures are the ones chosen, in their order", async ({page}) => {
   await expect(page.locator(".kpi.zones")).toContainText("of 2");
 });
 
+for (const lang of LANGUAGES) {
+  test(`the water is called planned only while it is a plan, in ${lang}`, async ({page}) => {
+    const w = words(lang), kpi = page.locator(".kpi.water"), name = kpi.locator("p").first();
+    await open(page, lang, scene(lang, "week"));
+    await expect(name).toHaveText(w["page.figure.water"]);
+    await open(page, lang, scene(lang, "watering"));                         // the night runs: what it has given
+    await expect(name).toHaveText(w["page.figure_water_given"]);
+    await expect(kpi).toContainText(w["page.figure_so_far"]);
+    await open(page, lang, scene(lang, "short_night"));                      // it is over
+    await expect(name).toHaveText(w["page.figure.water"]);
+  });
+
+  test(`over each zone's marks, how many days they are, and it isn't said again under them, in ${lang}`, async ({page}) => {
+    const w = words(lang), view = scene(lang, "week");
+    const said = (n: number) => w["page.days"].replace("{days}", String(n));
+    await open(page, lang, view, {statistics: statistics(view)});
+    await expect(page.getByText(said(7), {exact: true})).toHaveCount(view.zones.length);
+    await expect(page.getByRole("group", {name: `Lawn: ${said(7)}`})).toBeVisible();
+    await expect(page.locator(".history").first()).not.toContainText("7");
+    await opened(page, "history");
+    await expect(page.locator("sprink-o-matic-week")).toContainText(w["page.days_chart"].replace("{days}", "7"));
+    for (const z of view.zones) z.days = z.days.slice(2);                    // the row's own length, not a number in a text
+    await open(page, lang, view);
+    await expect(page.getByText(said(5), {exact: true})).toHaveCount(view.zones.length);
+  });
+}
+
 test("a figure worked out from an estimate says so, and a sum of money stays on one line", async ({page}) => {
   const view = scene("en", "week");
   view.cards = ["water", "tank", "month_cost", "month_litres"];

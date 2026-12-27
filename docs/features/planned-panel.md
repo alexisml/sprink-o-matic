@@ -29,6 +29,11 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `PANEL_VERSION` is 14.
   - **A setting named by the address** (`?show=`) is kept in view while the page's fields get their size, until the person moves.
   - **Last night** says of each zone what the night gave, from the same function as the sensor (`report.did`), not what the evening's plan was going to.
+- **Changed 2026-12-27 (D-77, built, not released), over D-73:**
+  - **The water's title** says whether it is the plan or what a night has given so far.
+  - **The number of last days** is `home.DAYS` alone: the marks' caption, the chart and its sentence count the marks.
+  - `PANEL_VERSION` is 15: the view's shape is the same, but a page left open would show the new texts' `{days}` unfilled.
+  - **Tests:** `core/test_home.py::test_the_planned_water_has_one_name_on_home_and_where_it_is_chosen`; in the browser, `frontend/test/home.spec.ts`.
 - **Changed 2026-12-24 (D-73, since 2026.12.7), over D-71 and what follows:** Home is redrawn, and "dryness" is "deficit" in every word a user reads.
   - **Where it is worked out:** `core/fine.py` and `core/home.py`, pure: the page gets a tone and a sentence for each thing, and only draws them.
   - **One list of what isn't fine** (`fine.reasons`), the worst first. The banner is green only when it is empty, and a zone's colour is the worst reason about that zone. It has:
