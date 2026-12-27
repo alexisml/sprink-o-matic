@@ -69,6 +69,9 @@ for (const lang of LANGUAGES) {
     await expect(kpi).toContainText(w["page.figure_so_far"]);
     await open(page, lang, scene(lang, "short_night"));                      // it is over
     await expect(name).toHaveText(w["page.figure.water"]);
+    await open(page, lang, scene(lang, "fresh"));
+    await expect(name).toHaveText(w["page.figure.water"]);
+    await expect(kpi).toContainText(w["page.figure_no_plan"]);
   });
 
   test(`over each zone's marks, how many days they are, and it isn't said again under them, in ${lang}`, async ({page}) => {
@@ -78,11 +81,13 @@ for (const lang of LANGUAGES) {
     await expect(page.getByText(said(7), {exact: true})).toHaveCount(view.zones.length);
     await expect(page.getByRole("group", {name: `Lawn: ${said(7)}`})).toBeVisible();
     await expect(page.locator(".history").first()).not.toContainText("7");
-    await opened(page, "history");
-    await expect(page.locator("sprink-o-matic-week")).toContainText(w["page.days_chart"].replace("{days}", "7"));
     for (const z of view.zones) z.days = z.days.slice(2);                    // the row's own length, not a number in a text
-    await open(page, lang, view);
+    const {asked} = await open(page, lang, view, {statistics: statistics(view)});
     await expect(page.getByText(said(5), {exact: true})).toHaveCount(view.zones.length);
+    await opened(page, "history");                                           // and the chart's sentence and reach are the row's
+    await expect(page.locator("sprink-o-matic-week")).toContainText(w["page.days_chart"].replace("{days}", "5"));
+    const [ask] = (await asked()).filter((m: any) => m.type === "recorder/statistics_during_period");
+    expect((Date.now() - Date.parse(ask.start_time)) / 86_400_000).toBeCloseTo(5, 2);
   });
 }
 
