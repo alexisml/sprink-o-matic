@@ -992,7 +992,7 @@ Contents:
   - *Home Assistant's tooltip* (`ha-tooltip`), there before the panel in 2026.11.0 and 2026.12.3: it opens under the pointer and on the keyboard's focus, and closes on a press or Escape. *Rejected:* the `title` alone, as it was: slow, a pointer's only, and it can't be reached with the keyboard (it stays where the element is missing); a bubble of our own.
   - *The tooltip is tied to a frame round the mark, not to the mark.* It takes over the name of what it is tied to, and while closed leaves it none for a screen reader. *Rejected:* tied to the button.
   - *The chart starts at 0%, or lower when a line does.* Its floor at 0% cut the line of any zone with water to spare, which is every zone after a good watering or rain: the chart looked cut at the bottom. A sentence says what is under 0%, only when something is. *Rejected:* drawing those figures as 0%, which hides how long the spare water lasts; a fixed floor under 0%, empty most weeks.
-- **Status:** Built, not in 2026.12.7 yet.
+- **Status:** Shipped 2026.12.8.
 - **Features:** F-091, F-232.
 
 ### D-76 The budget care's names and texts, and why a cost is an estimate
@@ -1015,7 +1015,7 @@ Contents:
   - *The reasons travel with the money* (`Money.estimated_by`), and the mark is that there is one. *Rejected:* the page working them out from the settings, a second judgement.
   - *The Water card keeps one line,* on its litres. It isn't repeated for the money when only the house's use is assumed.
   - *The link opens the field itself,* in the budget's settings, for an administrator; for anyone else the word is plain. A field named by the address is kept in view while the page grows, until the person's first move, since Home Assistant loads what draws a field when it is first needed and nothing says when the last one has its size. *Rejected:* a wait of a fixed time, which a slow phone outlasts. Only this sentence has such a link: whether every settings page named in a sentence should be one is open.
-- **Status:** Built, not in 2026.12.7 yet.
+- **Status:** Shipped 2026.12.8.
 - **Features:** F-022, F-064, F-065, F-232.
 
 ## Open questions
@@ -1162,3 +1162,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-26 | Release 2026.12.7: everything merged since 2026.12.6 (#90), which the rows above call not released: the tab Costs (D-72), Home at a glance (D-73), Configure on any stored settings, by one rule (F-226, F-236), and plainer names with one mark for estimates (D-74). |
 | 2026-12-26 | D-75, the owner's, built, not released: a night that is over is told in the past, from the same sentence that tells tonight in the present (F-091); a day's mark on Home says its sentence under the pointer and on the keyboard's focus too; and the chart of the last 7 days no longer cuts the line of a zone with water to spare (F-232). |
 | 2026-12-26 | D-76, the owner's, built, not released: the budget care's levels are Conservative, Balanced, Flexible, No reserve and No limit (the values stay), and each says what it does with the money and which weather it counts on, for how many days (F-064, F-065); Costs says under the amount why it is an estimate, with a link to the setting (F-022, F-232). The manual said that Balanced goes by 48 hours of forecast rain: that is so with `pacing` only, and up to 7 days with `expected`. |
+| 2026-12-26 | Release 2026.12.8: everything merged since 2026.12.7 (#92), which the rows above call not released: a finished night told in the past, a day's mark under the pointer and the chart under 0% (D-75), and the budget care's names and texts, with why a cost is an estimate (D-76). |

@@ -1,6 +1,6 @@
 # Sprink-O-Matic architecture
 
-As built on `main`. What isn't in the latest release says **not in 2026.12.7 yet**. Feature ids (`F-nnn`) refer to [FEATURES.md](FEATURES.md); the reasons behind each choice are in [DESIGN.md](DESIGN.md).
+As built on `main`. What isn't in the latest release says **not in 2026.12.8 yet**. Feature ids (`F-nnn`) refer to [FEATURES.md](FEATURES.md); the reasons behind each choice are in [DESIGN.md](DESIGN.md).
 
 ## In one paragraph
 

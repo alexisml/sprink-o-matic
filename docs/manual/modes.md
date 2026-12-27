@@ -39,7 +39,7 @@ The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's
 | **No reserve** (`no_brakes`) | No nightly limit and no waterings made to wait. The month's and the 12-month money still hold: a zone they can't pay a minimum dose for doesn't water. | None: it plans nothing for later. |
 | **No limit** (`yolo`) | Lifts every money limit. Nothing else changes: the due mark, the waits, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night still apply. | None. |
 
-These names are **not in 2026.12.7 yet**: up to it they are Strict, Normal, Relaxed, No brakes and YOLO, in that order. The values are the same, so automations, scripts and what is stored don't change, unless they match on the displayed name.
+These names are new in 2026.12.8. Up to 2026.12.7 they are Strict, Normal, Relaxed, No brakes and YOLO, in that order. The values are the same, so automations, scripts and what is stored don't change, unless they match on the displayed name.
 
 That is with `budget.spread` `expected`, the default. With `pacing`, a level decides how long waterings wait when money is short: Balanced and Flexible count on the rain forecast for the next 2 days, and every level on the usual evaporation (Conservative, on 20% more). With `calendar` no weather is looked at, so Conservative, Balanced and Flexible do the same; and without `budget.rain_normal` Flexible does the same as Balanced.
 

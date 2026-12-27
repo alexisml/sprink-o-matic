@@ -45,7 +45,7 @@ Dry run. Lawn about 2400 L; Verge: wasn't needed (6.2 of 7 mm). Waits: resting b
 
 - **Dry run.** at the start if it ran on paper.
 - For each zone that watered: the litres, and **(N L short)** if it got less than it was owed.
-- For each zone that didn't: its reason, in the past, for the night is over (**not in 2026.12.7 yet**: until then "not needed", as if it were still to come), or **didn't water** if it was due but the night gave it nothing.
+- For each zone that didn't: its reason, in the past, for the night is over (up to 2026.12.7 "not needed", as if it were still to come), or **didn't water** if it was due but the night gave it nothing.
 - **Stopped:** the reason, if the night stopped early.
 - **Waits:** the minutes spent on each wait ([F-041](../features/passes-and-safety.md#f-041-waits-counted-once)): each minute counts once, under the first reason that held it.
 
@@ -72,7 +72,7 @@ Waits are not logged one by one. They show in the Phase sensor while they last, 
 
 ## Why a zone does or doesn't water
 
-These are the verdicts, as they are told before and during a night; once it is over, the same ones are told in the past ("wasn't needed"; **not in 2026.12.7 yet**). They are checked in this order ([DECISIONS.md](../DECISIONS.md), tree 2). The first that applies decides.
+These are the verdicts, as they are told before and during a night; once it is over, the same ones are told in the past ("wasn't needed"; since 2026.12.8). They are checked in this order ([DECISIONS.md](../DECISIONS.md), tree 2). The first that applies decides.
 
 | Message | Meaning | What to do |
 |---|---|---|
@@ -129,7 +129,7 @@ In the last-night sentence: "Lawn 500 L, and 300 L by someone else", then "In al
 
 ## Why a night stopped
 
-After "night stopped:" in the logbook, after "Stopped:" in the last-night sentence, and as the `stopped` attribute.
+After "night stopped:" in the logbook, after "Stopped:" in the last-night sentence, and as the `stopped` attribute, which has the reason's key. In both sentences the night is over, so they are in the past ("the controller was offline"; since 2026.12.8); an alert says them as below.
 
 | Reason | Message | What to do |
 |---|---|---|

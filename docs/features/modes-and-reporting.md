@@ -64,7 +64,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When a night ends, then a one-line text and per-zone rows are kept. The rows give why, what limited it, passes, minutes, litres, mm, start, end and litres short.
   - The last 30 nights are kept.
   - When a night is over, then every reason, stop and wait of it is told in the past, in the sensor, the logbook, the panel, the banner and a day's mark (D-75). An alert and its message are said as the night stops, so they speak of tonight.
-- **Status:** Shipped 0.3.0; told in the past (D-75): not in 2026.12.7 yet
+- **Status:** Shipped 0.3.0; told in the past (D-75): 2026.12.8
 - **Settings:** none
 - **Shows in:** `sensor.sprink_o_matic_last_night` (attributes `night`, `dry_run`, `estimated`, `stopped`, `waits_min`, `zones`, `trace`)
 - **Tests:**

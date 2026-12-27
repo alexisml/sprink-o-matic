@@ -23,7 +23,7 @@ Examples use two neutral zones, *Lawn* and *Verge*, as the tests do.
 | **Parked** | Considered and set aside for now. |
 | **Dropped** | Won't be built, or was removed. |
 
-The statuses were checked against the code at each release's tag, up to 2026.12.7, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
+The statuses were checked against the code at each release's tag, up to 2026.12.8, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
 
 ## Index
 
@@ -43,7 +43,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | **How much** | | |
 | [F-020](features/watering.md#f-020-dose) | Give a dose that follows the dryness, within limits | Shipped ≤ 0.3.0 |
 | [F-021](features/watering.md#f-021-flow-sources) | Know each zone's flow, or don't water it | Shipped ≤ 0.3.0 (estimate); meters (F-214) 2026.12.4 |
-| [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0; one mark, "about" before the figure (D-74): 2026.12.7. Costs says why (D-76): not in 2026.12.7 yet |
+| [F-022](features/watering.md#f-022-estimated-flag) | Say when numbers rest on an estimated flow | Shipped ≤ 0.3.0; one mark, "about" before the figure (D-74): 2026.12.7. Costs says why (D-76): 2026.12.8 |
 | [F-023](features/watering.md#f-023-overspray-credit) | Credit a zone for water another zone throws on it | Shipped ≤ 0.3.0; removed in 2026.12.3 (D-60) |
 | [F-024](features/watering.md#f-024-every-real-run-counts) | Count every real valve run, whoever opened it | Shipped ≤ 0.3.0 |
 | **Passes and waits** | | |
@@ -73,8 +73,8 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-061](features/money-and-tank.md#f-061-tariff) | Price water as the utility bills it | Shipped ≤ 0.3.0; free water 2026.12.5 |
 | [F-062](features/money-and-tank.md#f-062-money-shares-between-zones) | Split the month's money between zones | Shipped ≤ 0.3.0; removed in 2026.12.3 by F-202 |
 | [F-063](features/money-and-tank.md#f-063-money-pays-a-minimum-dose) | Don't water a zone the money can't pay for | Shipped ≤ 0.3.0; on the one pool (F-202) 2026.12.3 |
-| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, 2026.12.3; the levels' names and texts (D-76): not in 2026.12.7 yet |
-| [F-065](features/money-and-tank.md#f-065-yolo) | Switch money limits off when I choose (No limit) | Shipped ≤ 0.3.0; the absolute maximum still applies 2026.12.3; its name (D-76): not in 2026.12.7 yet |
+| [F-064](features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care) | Space waterings out when money is tight | Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, 2026.12.3; the levels' names and texts (D-76): 2026.12.8 |
+| [F-065](features/money-and-tank.md#f-065-yolo) | Switch money limits off when I choose (No limit) | Shipped ≤ 0.3.0; the absolute maximum still applies 2026.12.3; its name (D-76): 2026.12.8 |
 | [F-066](features/money-and-tank.md#f-066-extreme-dry-spell) | Notice a long dry spell ("extreme") | Shipped ≤ 0.3.0; a suggestion instead of extreme shares 2026.12.3; dismissed for good (D-62) 2026.12.4 |
 | [F-067](features/money-and-tank.md#f-067-advice-on-the-zones-split) | Advice on the zones' split: a higher weight (D-58) | Shipped 2026.12.4 (D-58, D-62) |
 | [F-068](features/money-and-tank.md#f-068-plan-cost) | Show what tonight's plan would cost | Shipped 0.4.0 |
@@ -89,7 +89,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-082](features/modes-and-reporting.md#f-082-live) | Live: open the valves | Shipped 2026.12.2 |
 | **Reporting** | | |
 | [F-090](features/modes-and-reporting.md#f-090-plan-before-the-night) | See tonight's plan before the night | Shipped 0.4.0 |
-| [F-091](features/modes-and-reporting.md#f-091-last-night) | See what happened last night, per zone | Shipped 0.3.0; told in the past (D-75): not in 2026.12.7 yet |
+| [F-091](features/modes-and-reporting.md#f-091-last-night) | See what happened last night, per zone | Shipped 0.3.0; told in the past (D-75): 2026.12.8 |
 | [F-092](features/modes-and-reporting.md#f-092-debug-trace) | See every reason behind a decision (debug trace) | Shipped 0.5.0 |
 | [F-093](features/modes-and-reporting.md#f-093-logbook-in-my-language) | Read the night in the logbook, in my language | Shipped ≤ 0.3.0 |
 | [F-094](features/modes-and-reporting.md#f-094-alerts) | Be told when something is wrong or data is missing | Shipped ≤ 0.3.0; the controller, its limit, the window and the probes 2026.12.1; the valves 2026.12.2; a run closed early and the absolute maximum 2026.12.3 |
@@ -132,7 +132,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) | Notification when the month's budget is gone, at most twice a month | Shipped 2026.12.3; a repair too (D-62) 2026.12.4 |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
-| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): 2026.12.6. The tab Costs, with the month's water (D-72), Home at a glance (D-73), and plainer words (D-74): 2026.12.7. A day's sentence on hover, and the chart under 0% (D-75): not in 2026.12.7 yet |
+| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): 2026.12.6. The tab Costs, with the month's water (D-72), Home at a glance (D-73), and plainer words (D-74): 2026.12.7. A day's sentence on hover, and the chart under 0% (D-75): 2026.12.8 |
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
 | [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Shipped 2026.12.5 (D-60) |
 | [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Shipped 2026.12.5 (D-60) |
