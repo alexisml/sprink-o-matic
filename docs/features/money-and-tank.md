@@ -94,7 +94,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
     - No reserve never spaces out.
     - No limit drops money limits (F-065).
   - The levels' names are D-76's; their values stay `strict`, `normal`, `relaxed`, `no_brakes`, `yolo`.
-- **Status:** Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, and on the pool 2026.12.3; new names, and each level says the days and the weather it counts on (D-76): not in 2026.12.7 yet
+- **Status:** Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, and on the pool 2026.12.3; new names, and each level says the days and the weather it counts on (D-76): 2026.12.8
 - **Decided (D-39): one of three ways to make the month's money last, never on top of the nightly limit.** Making the month's money last is one selection by the user, `budget.spread` (F-200): `expected`, `calendar` or `pacing`. This feature is what `pacing` means:
   - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the absolute maximum (D-58) and the tank.
   - Under `expected` or `calendar`, this rule does nothing; the nightly limit (F-200) does the spreading.
@@ -114,7 +114,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Rules:**
   - When care is No limit, then no money check, no spacing and no nightly limit (F-200) apply.
   - Everything else (weather, tank, waits, the absolute maximum per night) still does.
-- **Status:** Shipped ≤ 0.3.0; no nightly limit, and the absolute maximum still applies (D-58), 2026.12.3; called No limit (D-76): not in 2026.12.7 yet
+- **Status:** Shipped ≤ 0.3.0; no nightly limit, and the absolute maximum still applies (D-58), 2026.12.3; called No limit (D-76): 2026.12.8
 - **Settings:** care select, No limit (`yolo`)
 - **Shows in:** `binary_sensor.sprink_o_matic_yolo`
 - **Tests:** `core/test_budget.py::test_yolo_lifts_every_money_limit`, `core/test_planner.py::test_yolo_waters_past_the_money`, `core/test_allot.py::test_yolo_has_no_calculated_limit`

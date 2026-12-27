@@ -64,13 +64,20 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 > **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
-**Updating from 2026.12.6 or earlier:**
+**Updating from 2026.12.7 or earlier:**
+
+- **Some displayed texts changed.** Check an automation or a card that looks for the words of a sensor or a message. No entity id, no option's value and no setting changes.
+  - **Budget care's levels** are Conservative, Balanced, Flexible, No reserve and No limit; they were Strict, Normal, Relaxed, No brakes and YOLO ([Modes](modes.md#budget-care)). The states are still `strict`, `normal`, `relaxed`, `no_brakes` and `yolo`. The sensor *YOLO on* is *No money limit*; its id stays `binary_sensor.sprink_o_matic_yolo`.
+  - **A night that is over is told in the past,** in the Last night sensor, in Tonight once its night is over, in the logbook and in the month's summary: "wasn't needed", not "not needed" ([Messages](messages.md#last-night-the-last-night-sensor)). So are the nights already kept.
+  - **The month's summary** says "with no money limit", without "(YOLO)".
+- **Reload a panel page that was open during the update.** It says that it is older than the integration.
+
+**Updating from 2026.12.6 or earlier,** also:
 
 - **Stored settings that can't be used stop the integration now,** and nothing is watered until they are put right. Up to 2026.12.6 some of them loaded: an empty value, one out of its range, or two that contradict each other. The forms have refused nearly all of these, so they are most likely in settings that were typed in the YAML editor or edited by hand. A repair names every one: open **Configure**, correct them and **Save** ([Setup](setup.md)).
 - **A zone's key of a shape the forms don't give** (`front-lawn`, `Lawn`; the YAML editor of 2026.12.0 took them) stops it too. **Save** in Configure gives the zone a new key: choose its entities again. Its history starts anew.
 - **"(estimated)" is gone from the texts,** replaced by "about" before the figure, and many settings and some messages have plainer names. Check an automation that looks for the words of a sensor or a message. Entity ids, the settings' keys, the events' names and the attributes `estimated` stay.
 - **Home is new,** and the tab Money is **Costs** ([The panel](panel.md#home)). The tank isn't on Home unless you choose it, in **Settings**, **Home page**. In the zones' last 7 days, the rain of the days before the update isn't marked.
-- **Reload a panel page that was open during the update.** It says that it is older than the integration.
 
 **Updating from 2026.12.5 or earlier,** also:
 
@@ -94,6 +101,7 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 | Going back to | It refuses, or loses |
 |---|---|
+| 2026.12.7 | Nothing: its settings and what it saves are the same. The texts are as they were: budget care's old names, and a night that is over told as if it were still to come. Reload a panel page that was open. |
 | 2026.12.6 | `home`, if you changed the figures on the panel's Home: before going back, choose the first ones again (what limits tonight, water planned, none, none) and save. If you have already gone back and it doesn't load, its Configure can't open either: install the newer release again, change them there, and go back. Nothing else is refused. It says "(estimated)" after a night's figures again, and forgets the rain that Home marks on the last days: after another update those marks fill in from that day on. Reload a panel page that was open. |
 | 2026.12.5 | `home`, and it forgets, as above. Nothing else. Reload a panel page that was open. |
 | 2026.12.4 | `home`, as above, and `budget.good_pct`, `notices.summary`, and a zone's `wind_mean_kmh`, `gust_kmh`, `soil` and `sprinkler`. It ignores the garden's `soil`. If the last night failed ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)), the panel shows nothing until another night has ended, and then comes back by itself; the Last night sensor is missing, with an error in the log, until then and a restart. The watering goes on. |

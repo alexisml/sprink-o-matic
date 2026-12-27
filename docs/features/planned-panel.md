@@ -21,7 +21,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - **Free water** (no step of the tariff has a price: `Tariff.free`), with nothing paid in the 12 months: the view's `money` is empty, and the page has the water alone.
   - `PANEL_VERSION` is 12.
   - **Tests:** `core/test_budget.py::test_month_use_says_each_zones_own_water_its_extra_included_and_which_is_estimated`; `core/test_view.py::test_the_months_water_is_ours_by_zone_and_adds_up`, `::test_the_months_water_leaves_out_someone_elses_and_a_dry_runs_and_says_so`, `::test_the_months_water_is_the_billing_months`, `::test_a_zone_removed_since_keeps_its_water_in_the_month`, `::test_last_nights_water_is_what_the_page_last_night_says`, `::test_water_that_costs_nothing_shows_its_litres_and_no_money`, `::test_free_water_still_shows_what_the_last_12_months_cost`, `::test_with_free_water_no_budget_care_changes_the_plan`; `ha/test_panel.py::test_the_costs_have_a_real_nights_water_and_what_it_cost`; in the browser, `frontend/test/panel.spec.ts` and `pages.spec.ts` (the old address).
-- **Changed 2026-12-26 (D-75, D-76, not in 2026.12.7 yet), over D-73:**
+- **Changed 2026-12-26 (D-75, D-76, since 2026.12.8), over D-73:**
   - **A day's sentence** also shows beside its mark, under the pointer and on the keyboard's focus, in Home Assistant's tooltip (`told` in `frontend/src/ha.ts`). A tap does as before.
   - **The chart** has no floor at 0%: a deficit goes under it while the soil has water to spare. A sentence says so, only when a line does.
   - **Costs** says why the month's money is an estimate, right under its amount (D-76): the reasons come with the figure (`Money.estimated_by`), from where the mark is decided. The budget is a link to its field, for an administrator.
