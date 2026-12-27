@@ -4,7 +4,7 @@
 
 **Billing month.** The month your water is billed for. It starts on `budget.reading_day`.
 
-**Budget care.** How careful the estimate of the month's needs is, and so how early money holds watering back: Strict, Normal, Relaxed, No brakes or YOLO. See [Modes](modes.md#budget-care).
+**Budget care.** How much of the month's money is kept for the nights left: Conservative, Balanced, Flexible, No reserve or No limit. See [Modes](modes.md#budget-care).
 
 **Cap (money).** What irrigation may cost in all this month: the month's limit less the margin, or less if the 12-month limit is closer.
 
@@ -70,6 +70,6 @@
 
 **Window.** The hours the night may water: from `window.start` to `window.end`, each a clock time or a sunrise or sunset with an offset and a clock limit. The night is named by its start's date.
 
-**YOLO.** The budget care that lifts every money limit.
+**No limit.** The budget care that lifts every money limit (`yolo`).
 
 **Zone.** A part of the garden watered by one valve.

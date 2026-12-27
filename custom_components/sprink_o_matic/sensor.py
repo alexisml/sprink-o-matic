@@ -17,9 +17,9 @@ from .core import force as force_mod
 from .core import need as need_mod
 from .core import state as S
 from .core import tank as tank_mod
-from .core.messages import Join, Message, cents
+from .core.messages import Join, Message, Past, cents
 from .core.model import Mode
-from .core.night import Phase
+from .core.night import Phase, under_way
 from .entity import SprinkEntity
 from .runtime import Runtime
 
@@ -51,7 +51,8 @@ def _tonight(rt: Runtime, _z) -> str | None:
         return None
     zones = tuple(Message("verdict", {"zone": z.name, "why": n.reasons[z.key]})
                   for z in rt.settings.zones if z.key in n.reasons)
-    return rt.text(Join(zones, "joiner"))[:MAX_STATE]
+    says = Join(zones, "joiner")
+    return rt.text(says if under_way(n) else Past(says))[:MAX_STATE]
 
 
 def _window_attr(rt: Runtime) -> dict:

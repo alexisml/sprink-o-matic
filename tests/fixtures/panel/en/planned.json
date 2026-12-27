@@ -265,7 +265,7 @@
     "mm": 0.0,
     "name": "Lawn",
     "outside": null,
-    "says": "watered last night",
+    "says": "had watered the night before",
     "short_l": 0,
     "start": null
    },
@@ -277,7 +277,7 @@
     "mm": 0.0,
     "name": "Verge",
     "outside": null,
-    "says": "watered last night",
+    "says": "had watered the night before",
     "short_l": 0,
     "start": null
    }
@@ -365,10 +365,10 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "Strict",
+      "label": "Conservative",
       "refused": null
      },
-     "says": "Expects dry weather, whatever the forecast says: the lowest nightly limit, and the most money kept for later.",
+     "says": "Usually keeps the most money for later, so it may give less water now. It counts on dry weather: to the month's end, 20% more evaporation than usual and no rain, whatever the forecast says.",
      "value": "strict"
     },
     {
@@ -384,10 +384,10 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "Normal",
+      "label": "Balanced",
       "refused": null
      },
-     "says": "Goes by the forecast: rain on its way leaves more money, and water, for each night.",
+     "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to 7 days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
      "value": "normal"
     },
     {
@@ -403,10 +403,10 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "Relaxed",
+      "label": "Flexible",
       "refused": null
      },
-     "says": "The same as Normal here: it would count on the month's usual rain, and Normal rain isn't set in Budget.",
+     "says": "The same as Balanced here: it would count on the month's usual rain, and Normal rain isn't set in Budget.",
      "value": "relaxed"
     },
     {
@@ -422,15 +422,15 @@
        "service": "select_option"
       },
       "confirm": null,
-      "label": "No brakes",
+      "label": "No reserve",
       "refused": null
      },
-     "says": "Nothing is held back to make the money last: zones get what they need until the month's or the year's money is gone.",
+     "says": "Keeps no money for later, whatever weather comes: zones get what they need until the month's money, or the last 12 months', is gone.",
      "value": "no_brakes"
     },
     {
      "action": {
-      "ask": "Change budget care to YOLO?",
+      "ask": "Change budget care to No limit?",
       "asks": "question",
       "call": {
        "data": {
@@ -440,20 +440,24 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
-      "label": "YOLO",
+      "confirm": "Sets no money limit, whatever weather comes: it can go over the budget. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
+      "label": "No limit",
       "refused": null
      },
-     "says": "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
+     "says": "Sets no money limit, whatever weather comes: it can go over the budget. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
      "value": "yolo"
     }
    ],
-   "label": "Normal",
-   "says": "Goes by the forecast: rain on its way leaves more money, and water, for each night.",
+   "label": "Balanced",
+   "note": "No level is the best one: with more money kept there is less water now; with less, it may run short before the month ends. A level only sets a limit for each night: when the zones need less than it, they water the same at any level.",
+   "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to 7 days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
    "value": "normal"
   },
   "days_left": 20,
-  "estimated": true,
+  "estimated_by": [
+   "house",
+   "flow"
+  ],
   "extra": "$ 0",
   "extra_12": "$ 0",
   "fraction": 0.02,
@@ -621,7 +625,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 13,
+ "version": 14,
  "warnings": [],
  "water": {
   "estimated": true,
@@ -704,7 +708,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "waited: watered last night",
+     "says": "waited: had watered the night before",
      "tone": "wait"
     }
    ],
@@ -823,7 +827,7 @@
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "waited: watered last night",
+     "says": "waited: had watered the night before",
      "tone": "wait"
     }
    ],

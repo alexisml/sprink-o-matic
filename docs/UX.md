@@ -7,7 +7,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 1. **Looks like Home Assistant:** its own elements and theme; ours only where it has none.
 2. **Tabs for the main pages,** at the bottom on a phone. Every page has an address. Back goes up, and from Home out.
 3. **Help is in view:** a line under every title and field; anything longer opens at the bottom of the page. No "?" and no hover hints.
-4. **A choice says what each option does,** and nothing changes until Save. Save is enough, but for the mode and YOLO.
+4. **A choice says what each option does,** and nothing changes until Save. Save is enough, but for the mode and No limit.
 5. **Every action has a place:** a title, a line on what it does, then its button. Skip and Pause act at once; the others ask.
 6. **A page that asks for a decision shows what it depends on:** tonight's plan, the tank, what is limiting, and what the mode makes of it.
 7. **State is never hidden,** and a colour has one meaning: green fine, amber waiting, red wrong, grey off, always with its words. Every sentence about a night says if it is a dry run or Off; problems, unknown values, estimates, loading and empty lists each have one look. An estimate's is "about" ("unos") before the figure, everywhere; before a percent, Spanish says "cerca del".
@@ -76,7 +76,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 - **Every field** has its help under it, in view: one short sentence on what it does, then its limits and what empty means, with the value ("Empty: 20 mm").
 - **What needs more** goes in "More about this page", closed, at the bottom, with a link to the manual. There is none where the line is enough.
 - **An error takes the help's place** under its field until it is solved [5].
-- **Never** a "?", a tooltip, or anything that needs hover or a tap to know what a field does [11]. An icon alone still has its name for a screen reader.
+- **Never** a "?", a tooltip, or anything that needs hover or a tap to know what a field does [11]. An icon alone still has its name for a screen reader. (A tooltip that repeats what a press shows is another thing: 9.)
 - **Rarely used settings** show with one switch, **Advanced**, at the top of the page: Home Assistant's own switch, the same on every page, remembered by the browser. Under it is a line saying what it shows and, while it is off, how many of them were changed.
   - *Rejected by the owner:* a closed "Advanced" part at the end of each page ("I like the advanced switch").
 - Pages are data, beside the list of fields (`PAGES` in `core/fields.py`), and their texts are in the message tables. A test fails for a page without its line, or a field without its help, in any language.
@@ -84,7 +84,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 ## 4. Choices and Save
 
 - **A choice of a few** shows the current value and **Change**. It opens in place: each option with a line saying what it does. Nothing changes until Save; Cancel closes it.
-- **Save is the confirmation.** A choice explained this way needs no second question, except where a wrong one costs most: any change of mode, and YOLO, which takes the money's limits away.
+- **Save is the confirmation.** A choice explained this way needs no second question, except where a wrong one costs most: any change of mode, and No limit, which takes the money's limits away.
 - **The explanations are true for this garden:** when an option changes nothing with the present settings, then its line says so.
 - **On or off** is a switch whose label is true when on ("The house also draws from the tank"). Home Assistant's switches act at once [6]; on the settings pages they wait for Save, and the bar below says so.
 - **Options that explain themselves** (a weekday, sunrise or sunset) stay a plain list; so do many options [7].
@@ -96,7 +96,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 
 - An action is in a section with a title, one line on what pressing it does, and what it would do now if that is known. Never a lone button.
 - A button is named by its verb: "Cut", "Save", "Change". Never "OK" or "Yes".
-- **At once, without a question:** Skip tonight, Pause, and what undoes them (D-57). **With Save alone:** budget care, but for YOLO (4). **Every other press asks,** a change of mode always, but not dismissing a warning or restoring one, which change nothing that waters.
+- **At once, without a question:** Skip tonight, Pause, and what undoes them (D-57). **With Save alone:** budget care, but for No limit (4). **Every other press asks,** a change of mode always, but not dismissing a warning or restoring one, which change nothing that waters.
 - The question's title is the question ("Change to Live?"), its text says what will happen, and its buttons are the action's name and Cancel [8].
 - **Kept apart from Home Assistant's way:** it doesn't ask before what can be undone, and offers Undo instead [8]. Here a press can open a valve or spend money, and the owner wants the question.
 - After Save on a settings page it asks only when saving has a consequence beyond the setting: it is watering, a force is set (D-68).
@@ -145,7 +145,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 | Something is wrong now | On Home, the banner, in red. On another page, an error alert at the top |
 | Something to look at | Warning alert, with its button |
 | Good to know | Info alert |
-| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on the page. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. No other mark: no "~", no "(estimated)" (D-74) |
+| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on each card, right under the first figure of the money (D-76): the reason, never a definition of the word. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. No other mark: no "~", no "(estimated)" (D-74) |
 | Unknown | "—" or why, in words. Never 0, never an empty space: a tank whose level was never known has no bar |
 | Nothing yet | A sentence: "No night yet." |
 | Loading | A spinner, with its text |
@@ -161,6 +161,7 @@ Colour never says it alone: an icon or a word does too.
 - **A pass is the watering between two rests** ("pasada", "descanso"), by one zone or several one after another: never "block", "round" or "soak", "bloque", "tanda" or "remojo". What a zone counts for on a short night is its **importance** ("importancia"): never "weight", "peso" (D-74).
 - One word for each thing, everywhere (in Spanish, money is "dinero", never "plata", and the page on it and the water is "Costos"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
 - **What a zone's soil lacks is its deficit** ("Déficit" on screen in Spanish, "déficit hídrico" where it is explained): never "dryness", "sequedad". A zone "waters tonight" or "doesn't water tonight" ("Riega esta noche"), and what holds it is said ("Waits for the wind"): never "due", "le toca".
+- **What is over is told in the past** (D-75): "not needed" tonight, "wasn't needed" last night. It is one sentence in the tables with both, `[no hace falta|no hizo falta]`, and `Past` picks the second, so a reason can't have one tense without the other.
 - A setting's code (`budget.spread`) is never shown.
 - "Optional" isn't written; what is required has an asterisk, as in Home Assistant.
 - Numbers in the user's own format, with the unit, the litres in the integration's ready-made sentences too (`readable` in `frontend/src/format.ts`). Litres first, minutes after them.
@@ -168,7 +169,7 @@ Colour never says it alone: an icon or a word does too.
 ## 9. Phone first, and for everyone
 
 - Drawn for 320 px in one column first. Settings are one column, 720 px wide at most [2].
-- Nothing needs hover, a long press or a drag.
+- Nothing needs hover, a long press or a drag. **Hover may only repeat** what a press shows and a screen reader is told, word for word, as a day's mark does (D-75). Then the keyboard's focus shows it too, a press or Escape closes it, and a tap doesn't open it beside what the tap shows. It is Home Assistant's tooltip (`told` in `frontend/src/ha.ts`), never on a control's only explanation.
 - Targets are the size Home Assistant gives its own [3], or larger.
 - Every control has a name, and every page one main heading. Focus is visible, and returns to where it was when a question closes.
 - Everything works with the keyboard. What changes by itself is announced.

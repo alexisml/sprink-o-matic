@@ -167,7 +167,7 @@ def new(settings: Settings, now: dt.datetime, fill_sensor: bool = False) -> Stat
 
 
 def rain_ahead(hours: list[tuple[dt.datetime, float | None, float | None]], start: dt.datetime,
-               span_h: int = 48) -> float | None:
+               span_h: int = budget.RAIN_AHEAD_DAYS * 24) -> float | None:
     """Forecast rain over the next `span_h` hours from (time, mm, probability %)
     rows, each weighted by its probability (none given = certain). None when
     the forecast doesn't reach that far."""

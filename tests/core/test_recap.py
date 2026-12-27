@@ -296,7 +296,7 @@ def test_the_middle_speaks_of_a_month_under_way(settings):
 
 def test_yolo_has_no_budget_to_measure_against(settings):
     r = built(settings, run(3), care=Care.YOLO)
-    assert r.cap is None and "with no money limit (YOLO)" in said(r)
+    assert r.cap is None and "with no money limit." in said(r)
 
 
 @pytest.mark.parametrize(("care", "paper"), [(Care.NORMAL, False), (Care.YOLO, False), (Care.NORMAL, True)])

@@ -91,10 +91,12 @@ export class SprinkOMaticSettings extends LitElement {
   private asked = 0;                                  // the latest read of the page: an older answer is dropped
   private checked = 0;                                // and the latest check or preview
   private timer?: number;
+  private letGo: () => void = () => {};               // of the field kept in view (`reveal`)
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.forget();
+    this.letGo();
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
@@ -102,6 +104,7 @@ export class SprinkOMaticSettings extends LitElement {
       this.got = undefined;
       this.note = null;
       this.forget();
+      this.letGo();
     }
   }
 
@@ -111,7 +114,7 @@ export class SprinkOMaticSettings extends LitElement {
     // itself; another one opened meanwhile is read after it.
     const read = ["page", "language", "loaded"].some((k) => changed.has(k)) || changed.has("busy") && !this.got;
     if (read && this.loaded && !this.busy) void this.load();
-    else if (changed.has("show")) this.reveal(this.show);
+    else if (changed.has("show")) void this.reveal(this.show);
   }
 
   // ---- the page, and what is typed on it ---------------------------------------------------------------
@@ -167,10 +170,24 @@ export class SprinkOMaticSettings extends LitElement {
     }
   }
 
+  /** Brings a field into view, and keeps it there while the page grows: Home Assistant loads what draws a field
+   * when it is first needed, so the fields are empty at first, and nothing says when the last one has its size. The
+   * person's first move ends it: from then on the page is theirs. */
   private async reveal(key: string | null | undefined): Promise<void> {
+    this.letGo();
     await this.updateComplete;
-    [...this.renderRoot.querySelectorAll<HTMLElement>(".setting")].find((e) => e.dataset.key === key)
-      ?.scrollIntoView({block: "center"});
+    const field = [...this.renderRoot.querySelectorAll<HTMLElement>(".setting")].find((e) => e.dataset.key === key);
+    if (!field || !this.isConnected) return;
+    this.letGo();                                     // another one asked for meanwhile
+    const grown = new ResizeObserver(() => field.scrollIntoView({block: "center"})), moved = new AbortController();
+    this.letGo = () => {
+      grown.disconnect();
+      moved.abort();
+    };
+    for (const move of ["pointerdown", "wheel", "touchstart", "keydown"]) {
+      window.addEventListener(move, () => this.letGo(), {capture: true, passive: true, signal: moved.signal});
+    }
+    grown.observe(this);                              // it answers once at the start too: the first scroll
   }
 
   private type(field: Field, value: unknown): void {

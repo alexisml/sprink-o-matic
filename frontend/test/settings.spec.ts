@@ -199,6 +199,27 @@ test("another setting named by the address is shown too, and Back shows the one 
   await expect(page.locator(".setting.shown")).toHaveCount(1);
 });
 
+test("the field the address names stays in view while the fields over it grow, until the person moves", async ({page}) => {
+  await page.setViewportSize({width: 375, height: 600});
+  await tank(page, {path: "/settings/tank?show=tank_float_band_l"});
+  const field = page.locator(".setting[data-key=tank_float_band_l]"), first = page.locator(".setting").first();
+  await expect(field).toBeInViewport();
+  await first.evaluate((e) => {                                              // Chromium's own help, which Safari hasn't
+    for (let at: any = e; at; at = at.parentNode ?? at.host) at.style?.setProperty("overflow-anchor", "none");
+  });
+  const grow = (px: number) => first.evaluate((e, px) => { (e as HTMLElement).style.minHeight = `${px}px`; }, px);
+  for (const px of [900, 1800]) {                                            // as Home Assistant's, that draw in their time
+    await grow(px);
+    await expect(field).toBeInViewport({ratio: 0.99});
+  }
+  await page.mouse.move(100, 300);
+  await page.mouse.wheel(0, -5000);
+  await expect(field).not.toBeInViewport();
+  await grow(2700);
+  await page.waitForTimeout(300);
+  await expect(field).not.toBeInViewport();
+});
+
 test("the help is in view, and says what a number may be and what an empty one means", async ({page}) => {
   await tank(page);
   await advanced(page).check();

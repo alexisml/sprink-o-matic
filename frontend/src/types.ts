@@ -1,7 +1,7 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 13;
+export const PANEL_VERSION = 14;
 
 export interface Call {
   domain: string;
@@ -225,9 +225,10 @@ export interface Money {
   fraction_12: number;
   extra: string;
   extra_12: string;
-  estimated: boolean;
+  /** What makes the sums an estimate; none: they aren't one. The house's usual month, some litres by their flow. */
+  estimated_by: ("house" | "flow")[];
   limit: string | null;
-  care: Picker;
+  care: Picker & {note: string};         // what the levels only do, said once by their list
   spread: {label: string; says: string};
   /** This billing month's money-gone notices (F-230): how many went, when the first did, in words. */
   gone: {sent: number; at: string | null; says: string};

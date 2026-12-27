@@ -33,7 +33,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Optionally, once the month passes a set volume, every m³ above it is billed at the price of the block the total reached.
   - **A price of 0 is free water.** What the money pays is the most that can be added without passing the month's money on the way; free m³ count in it. When that has no end (the last block is free and the money pays the way to it), or is over a million m³ a month, **the money sets no limit**: no nightly limit from the budget (`unlimited`), no "money gone", while the absolute maximum, the doses, the tank and the window still hold.
   - A tariff that ends, or has no block, is refused by the form; one already stored goes on at its last price (0 without any), so a night never fails for it. A price is a number from 0 to 1e12.
-  - **A lost price is unknown, never a number.** The form took infinite prices up to 2026.12.4, and the store loses them. A bill that needs one isn't known, nor is any cost that needs that bill, and the money pays for nothing whose cost isn't known (YOLO asks no money, and a force press waters past it). Water whose bill needs only the other prices is still watered, at its own price. Costs not known show as unknown (`$ ?` in the panel); with nothing irrigated yet, irrigation has cost 0 whatever the bill. A repair and Home Assistant's log ask for the price, and name it (dismissed, the repair comes back when another price is lost, or one is lost again); the tariff form shows it as `?`, and Save asks for it.
+  - **A lost price is unknown, never a number.** The form took infinite prices up to 2026.12.4, and the store loses them. A bill that needs one isn't known, nor is any cost that needs that bill, and the money pays for nothing whose cost isn't known (No limit asks no money, and a force press waters past it). Water whose bill needs only the other prices is still watered, at its own price. Costs not known show as unknown (`$ ?` in the panel); with nothing irrigated yet, irrigation has cost 0 whatever the bill. A repair and Home Assistant's log ask for the price, and name it (dismissed, the repair comes back when another price is lost, or one is lost again); the tariff form shows it as `?`, and Save asks for it.
   - **Irrigation never costs less than 0,** whatever the tariff. With `whole_block_from` and a price that falls from one block to the next, the bill itself falls when the month passes into the cheaper block. That is a saving on the house's water, so irrigation counts 0: it adds nothing to the month's money nor to the 12 months'. (One watering can still show a cost under 0: it lowers what the month's irrigation had cost so far.)
   - **A closed month whose cost isn't known** (a price was lost, or the month was stored under 0 or at 1e9 or more, which a lost price caused) is priced from its own m³ by the tariff as it is now. While the tariff can't say either, the 12-month cost is unknown, and that month holds nothing back from the 12 months' money; the month's ceiling still holds.
   - **m³ count to the millilitre** against the tariff's limits (`whole_block_from` too), and what the money pays is found limit by limit. Before, float rounding could put a sum a hair above a limit and bill it at the next step's price, so a whole dear or lost block could be skipped.
@@ -41,7 +41,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 - **Weighed and rejected (free water):**
   - Refusing a price of 0 in the form: it is a real tariff (a well, a flat rate), and settings already stored would still stop the night.
   - A very large number in place of "no limit": the nightly limit, the pacing and the sensors would show it as a real figure.
-  - Treating it as YOLO: that is the user's own choice, with its own words and its own confirmation.
+  - Treating it as No limit: that is the user's own choice, with its own words and its own confirmation.
 - **Weighed and rejected (a lost price):**
   - A very large number in its place (1e12): the house's own bill can hold it too. The bill past that step is then lower, irrigation "costs" less than nothing, and all water is free.
   - Watering nothing while any price is lost, needed or not: a price only a very wet month reaches would dry the garden.
@@ -88,32 +88,34 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When the money pays fewer, then tonight's due mark is raised so they spread evenly, but never above the floor.
   - At most one watering every `waits.rest_nights` + 1 nights is asked for.
   - The care level sets how cautious it is:
-    - Strict assumes 20% more evaporation and ignores the forecast.
-    - Normal uses the forecast.
-    - Relaxed also counts normal rain, if monthly normals are set.
-    - No brakes never spaces out.
-    - YOLO drops money limits (F-065).
-- **Status:** Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, and on the pool 2026.12.3
+    - Conservative assumes 20% more evaporation and ignores the forecast.
+    - Balanced uses the rain forecast for the next 2 days.
+    - Flexible also counts normal rain, if monthly normals are set.
+    - No reserve never spaces out.
+    - No limit drops money limits (F-065).
+  - The levels' names are D-76's; their values stay `strict`, `normal`, `relaxed`, `no_brakes`, `yolo`.
+- **Status:** Shipped ≤ 0.3.0; one option of `budget.spread`, not the default, and on the pool 2026.12.3; new names, and each level says the days and the weather it counts on (D-76): not in 2026.12.7 yet
 - **Decided (D-39): one of three ways to make the month's money last, never on top of the nightly limit.** Making the month's money last is one selection by the user, `budget.spread` (F-200): `expected`, `calendar` or `pacing`. This feature is what `pacing` means:
   - Under `pacing`, the due mark is raised as above, on the pool (all zones' waterings against the one pool, F-202), and **there is no budget-based nightly limit**: a watering night gives each zone its dose, within the money left, the absolute maximum (D-58) and the tank.
   - Under `expected` or `calendar`, this rule does nothing; the nightly limit (F-200) does the spreading.
   - **Why they never stack:** an offline replay found that the raised due mark and the nightly limit together brake twice: in a hot month they left part of the month's money unspent and the turf drier than either one alone.
   - **Not `calendar`:** pacing decides *how often* a zone waters (it waits longer between proper waterings); `calendar` decides *how much* a night gives (thin waterings every night). They behave differently, so pacing is its own option.
-  - **Care levels** keep their meaning for the assumptions (Strict: +20% evaporation and no forecast; Normal: the forecast; Relaxed: also normal rain) under `expected` and `pacing`, which estimate what the month still needs. Under `calendar` nothing is estimated, so Strict, Normal and Relaxed give the same nightly limit. Without `budget.rain_normal`, Relaxed is the same as Normal. No brakes and YOLO stay care levels and override the option (D-58): No brakes has no nightly limit and no pacing, and keeps the month's and the year's money; YOLO also drops the money.
-- **Settings:** `budget.spread` expected; `budget.floor_mm` 18, `budget.rain_normal` none; care via `select.sprink_o_matic_budget_care` (Normal)
+  - **Care levels** keep their meaning for the assumptions (Conservative: +20% evaporation and no forecast; Balanced: the forecast, up to 7 days of rain and evaporation under `expected`, 2 days of rain under `pacing`; Flexible: also normal rain after those days) under `expected` and `pacing`, which estimate what the month still needs. Under `calendar` nothing is estimated, so Conservative, Balanced and Flexible give the same nightly limit. Without `budget.rain_normal`, Flexible is the same as Balanced. No reserve and No limit stay care levels and override the option (D-58): No reserve has no nightly limit and no pacing, and keeps the month's and the year's money; No limit also drops the money.
+- **Settings:** `budget.spread` expected; `budget.floor_mm` 18, `budget.rain_normal` none; care via `select.sprink_o_matic_budget_care` (Balanced)
 - **Shows in:** trace `pace`, `spacing`; message `why.spaced_out`
 - **Tests:**
   - `core/test_budget.py` pace tests (8)
   - `core/test_planner.py::test_backing_off_spaces_waterings`
-  - `core/test_view.py::test_each_budget_care_says_what_it_does_with_these_settings`
+  - `core/test_view.py::test_each_budget_care_says_what_it_does_with_these_settings`, `::test_a_budget_care_says_how_many_days_of_forecast_it_counts_on`
+  - `test_words.py::test_a_budget_care_has_one_name_everywhere`
 
 ### F-065 YOLO
 - **Want:** I want to be able to switch every money limit off.
 - **Rules:**
-  - When care is YOLO, then no money check, no spacing and no nightly limit (F-200) apply.
+  - When care is No limit, then no money check, no spacing and no nightly limit (F-200) apply.
   - Everything else (weather, tank, waits, the absolute maximum per night) still does.
-- **Status:** Shipped ≤ 0.3.0; no nightly limit, and the absolute maximum still applies (D-58), 2026.12.3
-- **Settings:** care select
+- **Status:** Shipped ≤ 0.3.0; no nightly limit, and the absolute maximum still applies (D-58), 2026.12.3; called No limit (D-76): not in 2026.12.7 yet
+- **Settings:** care select, No limit (`yolo`)
 - **Shows in:** `binary_sensor.sprink_o_matic_yolo`
 - **Tests:** `core/test_budget.py::test_yolo_lifts_every_money_limit`, `core/test_planner.py::test_yolo_waters_past_the_money`, `core/test_allot.py::test_yolo_has_no_calculated_limit`
 

@@ -149,7 +149,7 @@
           "budget_winter": "Lo máximo que puede costar un mes de invierno.",
           "budget_year": "Lo máximo que pueden costar 12 meses.",
           "budget_et0_normal": "12 números, de enero a diciembre: la evaporación diaria habitual de cada mes. Completa las horas que faltan.",
-          "budget_rain_normal": "12 números, de enero a diciembre: la lluvia habitual de cada mes. Vacío: el cuidado Suave no cuenta lluvia por venir.",
+          "budget_rain_normal": "12 números, de enero a diciembre: la lluvia habitual de cada mes. Vacío: el cuidado del presupuesto Flexible no cuenta lluvia después del pronóstico.",
           "budget_margin": "Los máximos por mes y en 12 meses se planifican con esta parte de menos.",
           "budget_summer_months": "Los meses que usan el máximo por mes de verano.",
           "budget_reading_day": "El primer día del mes de facturación.",
@@ -545,7 +545,7 @@
           "budget_winter": "Lo máximo que puede costar un mes de invierno.",
           "budget_year": "Lo máximo que pueden costar 12 meses.",
           "budget_et0_normal": "12 números, de enero a diciembre: la evaporación diaria habitual de cada mes. Completa las horas que faltan.",
-          "budget_rain_normal": "12 números, de enero a diciembre: la lluvia habitual de cada mes. Vacío: el cuidado Suave no cuenta lluvia por venir.",
+          "budget_rain_normal": "12 números, de enero a diciembre: la lluvia habitual de cada mes. Vacío: el cuidado del presupuesto Flexible no cuenta lluvia después del pronóstico.",
           "budget_margin": "Los máximos por mes y en 12 meses se planifican con esta parte de menos.",
           "budget_summer_months": "Los meses que usan el máximo por mes de verano.",
           "budget_reading_day": "El primer día del mes de facturación.",
@@ -826,11 +826,11 @@
       "budget_care": {
         "name": "Cuidado del presupuesto",
         "state": {
-          "strict": "Estricto",
-          "normal": "Normal",
-          "relaxed": "Suave",
-          "no_brakes": "Sin freno",
-          "yolo": "YOLO"
+          "strict": "Conservador",
+          "normal": "Equilibrado",
+          "relaxed": "Flexible",
+          "no_brakes": "Sin reserva",
+          "yolo": "Sin límite"
         }
       }
     },
@@ -936,7 +936,7 @@
         "name": "Aviso"
       },
       "yolo": {
-        "name": "YOLO activado"
+        "name": "Sin límite de dinero"
       }
     }
   },
@@ -1118,11 +1118,11 @@
     },
     "care": {
       "options": {
-        "strict": "Estricto",
-        "normal": "Normal",
-        "relaxed": "Suave",
-        "no_brakes": "Sin freno",
-        "yolo": "YOLO"
+        "strict": "Conservador",
+        "normal": "Equilibrado",
+        "relaxed": "Flexible",
+        "no_brakes": "Sin reserva",
+        "yolo": "Sin límite"
       }
     },
     "forecast": {
@@ -1328,7 +1328,7 @@
         },
         "care": {
           "name": "Cuidado",
-          "description": "El cuidado con que se simula. Por defecto: el actual. Sin freno levanta el límite por noche; el dinero del mes y el de los 12 meses siguen valiendo. YOLO levanta todos los límites de dinero."
+          "description": "El cuidado con que se simula. Por defecto: el actual. Sin reserva levanta el límite por noche; el dinero del mes y el de los 12 meses siguen valiendo. Sin límite levanta todos los límites de dinero."
         },
         "accounting": {
           "name": "Contar el agua",

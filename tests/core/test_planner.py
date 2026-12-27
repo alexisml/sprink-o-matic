@@ -110,7 +110,7 @@ def test_what_the_budget_and_the_dose_are_short_of_has_each_its_mark(settings, f
     a = allowance(settings)
     t = tonight(settings, {"lawn": 0.0, "verge": 12.0}, used={"lawn": 0.6 * a, "verge": 0.4 * a - 800},
                 flows={"lawn": Flow(25, flow), "verge": Flow(25, flow)})
-    t = dataclasses.replace(t, money=dataclasses.replace(t.money, estimated=spent_estimated))
+    t = dataclasses.replace(t, money=dataclasses.replace(t.money, estimated_by=("flow",) if spent_estimated else ()))
     v = planner.decide(settings, t, {})[0]["verge"]
     assert v.why is Why.NO_BUDGET
     assert render(v.text).endswith(says.format(f"{v.left_l:.0f}", f"{v.litres:.0f}"))

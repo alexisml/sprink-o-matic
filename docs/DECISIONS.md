@@ -59,7 +59,7 @@ flowchart TD
   SO -- no --> RF{Is enough rain forecast, and not held too many nights already?<br/>‹rain_forecast · F-007›}
   RF -- yes --> V8[Not tonight: rain expected]
   RF -- no --> DO[Dose = dryness, kept between min and max dose<br/>‹dose · F-020›]
-  DO --> MO{Does the month's money pay at least a minimum dose?<br/>‹money · F-063› ‹skipped in YOLO · F-065›}
+  DO --> MO{Does the month's money pay at least a minimum dose?<br/>‹money · F-063› ‹skipped in No limit · F-065›}
   MO -- no --> V9[Not tonight: the budget doesn't reach]
   MO -- yes --> SP{Is it as dry as the raised due mark?<br/>‹spacing · F-064›}
   SP -- no --> V10[Not tonight: spaced out]
@@ -73,7 +73,7 @@ Two things the tree doesn't show:
 - **One pool:** the month's money is one pool for every zone (F-202). When the zones that pass want more than the night can give, the split decides each one's part ([below](#the-split-which-zones-join-and-how-much-each-gets)).
 - **Dryness:** in a zone with soil probes, it is the balance blended with the probes (F-221); the trace's `dryness` step shows both. Missing rain figures don't hold a zone whose soil probes count and alone say it is due (Q-90).
 - **A forced watering** (F-233) skips the rest nights, the soil, the rain forecast and the money, and takes its own dose.
-- **YOLO:** the `money` and `spacing` questions always answer "yes".
+- **No limit:** the `money` and `spacing` questions always answer "yes".
 
 ## 3. Every minute of the night
 

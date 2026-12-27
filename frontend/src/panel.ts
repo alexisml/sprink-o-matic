@@ -445,8 +445,8 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   /** A choice that says what each option does: what is in use, and once opened the options. Nothing changes until Save,
-   * and what the change asks is asked then. `beside`: what the choice depends on, or what it does right now. */
-  private choice(name: string, title: string, hint: string, picker: Picker, beside: TemplateResult | typeof nothing = nothing,
+   * and what the change asks is asked then. `note`: what all the options share. `beside`: what the choice depends on, or what it does right now. */
+  private choice(name: string, title: string, hint: string, picker: Picker, note = "", beside: TemplateResult | typeof nothing = nothing,
                  ): TemplateResult {
     const {choices} = picker, open = this.choosing?.name === name, value = open ? this.choosing!.value : picker.value;
     const mark = (to: string) => { this.choosing = {name, value: to}; };
@@ -457,7 +457,7 @@ export class SprinkOMaticPanel extends LitElement {
     const says = html`<p class="lead">${picker.label}</p><p class="quiet">${picker.says}</p>`;
     return card(title, html`<p class="quiet">${hint}</p>${says}${beside}
       ${refused ? html`<p class="refused quiet small">${refused}</p>` : !choices ? nothing
-        : more(this.t("change"), html`${options({label: title, disabled: this.busy}, this.hass,
+        : more(this.t("change"), html`${note ? html`<p class="quiet note">${note}</p>` : nothing}${options({label: title, disabled: this.busy}, this.hass,
               choices.map((c) => ({value: c.value, label: c.action.label, says: c.says})), value, mark)}
             <div class="actions end">${button(this.t("cancel"), () => { this.choosing = null; }, {kind: "text"})}
               ${button(this.t("settings_save"), () => void save(),
@@ -681,17 +681,29 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   private moneyCard(m: Money): TemplateResult {
-    const about = (figure: string) => this.about(figure, m.estimated);
+    const about = (figure: string) => this.about(figure, m.estimated_by.length > 0);
+    const by = [m.spent, m.left, m.spent_12, m.extra, m.extra_12].some((x) => x && about(x) !== x) ? this.whyAbout(m) : nothing;
     return card(this.t("money"), html`${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
-          ? html`<p class="lead">${this.t("money_spent_open", {spent: about(m.spent), days: m.days_left})}</p>`
-          : html`<p class="lead">${this.t("money_spent", {spent: about(m.spent), cap: m.cap, days: m.days_left})}</p>
+          ? html`<p class="lead">${this.t("money_spent_open", {spent: about(m.spent), days: m.days_left})}</p>${by}`
+          : html`<p class="lead">${this.t("money_spent", {spent: about(m.spent), cap: m.cap, days: m.days_left})}</p>${by}
               ${bar(m.fraction, `${about(m.spent)} / ${m.cap}`)}`}
         ${m.left !== null ? html`<p class="starts">${this.t("money_left", {left: about(m.left)})}</p>` : nothing}
         ${m.limit ? html`<p class="quiet">${m.limit}</p>` : nothing}
         <p>${this.t("money_year", {spent: about(m.spent_12), year: m.year})}</p>
         ${bar(m.fraction_12, `${about(m.spent_12)} / ${m.year}`)}
-        <p class="quiet">${this.t("money_extra", {extra: about(m.extra), extra_12: about(m.extra_12)})}</p>
-        ${m.estimated ? html`<p class="quiet small">${this.t("money_estimated")}</p>` : nothing}`, "money");
+        <p class="quiet">${this.t("money_extra", {extra: about(m.extra), extra_12: about(m.extra_12)})}</p>`, "money");
+  }
+
+  /** Why the sums are "about", with a way to the setting for whoever may change it. */
+  private whyAbout(m: Money): TemplateResult {
+    const [before, after] = this.t(`money_by_${m.estimated_by.join("_")}`).split("{budget}");
+    const to: Page = {name: "under", above: "settings", key: "budget?show=budget_expected_house_m3"}, says = this.t("money_by_budget");
+    return html`<p class="quiet small by">${before}${after === undefined ? nothing : html`${!this.view!.admin ? says
+      : html`<a href=${`${this.route?.prefix}${address(to)}`} @click=${(e: MouseEvent) => {
+          if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+          e.preventDefault();
+          this.go(to);
+        }}>${says}</a>`}${after}`}</p>`;
   }
 
   private waterCard(w: Water, free: boolean): TemplateResult {
@@ -713,7 +725,7 @@ export class SprinkOMaticPanel extends LitElement {
 
   private careCards(m: Money): TemplateResult {
     const limit = this.view!.tonight?.limit;
-    return html`${this.choice("care", this.t("care"), this.t("care_hint"), m.care,
+    return html`${this.choice("care", this.t("care"), this.t("care_hint"), m.care, m.care.note,
                     limit ? html`<h3>${this.t("tonight")}</h3>${this.limit(limit)}` : nothing)}
       ${card(this.t("spread"), html`<p class="spread"><b>${m.spread.label}.</b> ${m.spread.says}</p>
         <p class="gone quiet">${this.t("gone", {says: m.gone.says})}${!m.gone.at ? ""

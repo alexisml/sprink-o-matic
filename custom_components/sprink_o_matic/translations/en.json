@@ -149,7 +149,7 @@
           "budget_winter": "The most a winter month may cost.",
           "budget_year": "The most 12 months may cost.",
           "budget_et0_normal": "12 numbers, January to December: each month's usual daily evaporation. It fills missing hours.",
-          "budget_rain_normal": "12 numbers, January to December: each month's usual rain. Empty: the relaxed care counts no rain to come.",
+          "budget_rain_normal": "12 numbers, January to December: each month's usual rain. Empty: the budget care Flexible counts no rain past the forecast.",
           "budget_margin": "The limits for a month and for 12 months are planned to this much less.",
           "budget_summer_months": "The months that use the limit for a summer month.",
           "budget_reading_day": "The first day of the billing month.",
@@ -545,7 +545,7 @@
           "budget_winter": "The most a winter month may cost.",
           "budget_year": "The most 12 months may cost.",
           "budget_et0_normal": "12 numbers, January to December: each month's usual daily evaporation. It fills missing hours.",
-          "budget_rain_normal": "12 numbers, January to December: each month's usual rain. Empty: the relaxed care counts no rain to come.",
+          "budget_rain_normal": "12 numbers, January to December: each month's usual rain. Empty: the budget care Flexible counts no rain past the forecast.",
           "budget_margin": "The limits for a month and for 12 months are planned to this much less.",
           "budget_summer_months": "The months that use the limit for a summer month.",
           "budget_reading_day": "The first day of the billing month.",
@@ -826,11 +826,11 @@
       "budget_care": {
         "name": "Budget care",
         "state": {
-          "strict": "Strict",
-          "normal": "Normal",
-          "relaxed": "Relaxed",
-          "no_brakes": "No brakes",
-          "yolo": "YOLO"
+          "strict": "Conservative",
+          "normal": "Balanced",
+          "relaxed": "Flexible",
+          "no_brakes": "No reserve",
+          "yolo": "No limit"
         }
       }
     },
@@ -936,7 +936,7 @@
         "name": "Alert"
       },
       "yolo": {
-        "name": "YOLO on"
+        "name": "No money limit"
       }
     }
   },
@@ -1118,11 +1118,11 @@
     },
     "care": {
       "options": {
-        "strict": "Strict",
-        "normal": "Normal",
-        "relaxed": "Relaxed",
-        "no_brakes": "No brakes",
-        "yolo": "YOLO"
+        "strict": "Conservative",
+        "normal": "Balanced",
+        "relaxed": "Flexible",
+        "no_brakes": "No reserve",
+        "yolo": "No limit"
       }
     },
     "forecast": {
@@ -1328,7 +1328,7 @@
         },
         "care": {
           "name": "Care",
-          "description": "The care to run in. Default: the current one. No brakes lifts the nightly limit; the month's and the 12 months' money still hold. YOLO lifts every money limit."
+          "description": "The care to run in. Default: the current one. No reserve lifts the nightly limit; the month's and the 12 months' money still hold. No limit lifts every money limit."
         },
         "accounting": {
           "name": "Count the water",

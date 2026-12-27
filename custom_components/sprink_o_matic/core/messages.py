@@ -8,6 +8,7 @@ falls back to English.
 """
 from __future__ import annotations
 
+import re
 import string
 from dataclasses import dataclass, field
 from typing import Any
@@ -19,23 +20,24 @@ _TANK_AGAIN = ("In the panel's Settings → Tank and meters, remove the level se
 EN: dict[str, str] = {
     # verdicts at the window's start: "{zone}: {why}"
     "verdict": "{zone}: {why}",
-    "why.water": "water {estimated}{litres} L ({mm} mm)",
-    "why.outside": "{why}: {estimated}{litres} L by someone else since last night",
-    "why.paused": "paused",
-    "why.skipped": "skipped tonight",
-    "why.no_deficit": "no deficit calculated yet",
-    "why.rain_unknown": "no rain data",
-    "why.not_due": "not needed ({deficit} of {due} mm)",
-    "why.watered_last_night": "watered last night",
-    "why.resting": "resting after a watering",
-    "why.soil_wet": "the soil is still wet",
-    "why.rain_forecast": "rain expected",
-    "why.no_budget": "the budget doesn't reach ({left_estimated}{left} of {estimated}{litres} L)",
-    "why.spaced_out": "spaced out ({deficit} of {threshold} mm)",
-    "why.no_flow": "no flow known: give the zone an estimated flow (would need {estimated}{litres} L)",
-    "why.under_minimum": "under the minimum dose ({deficit} of {minimum} mm)",
-    "why.nothing_short": "nothing short",
-    "why.night_max": "already had its maximum dose that night",
+    "why.water": "[water|was to water] {estimated}{litres} L ({mm} mm)",
+    "why.outside": "{why}: {estimated}{litres} L by someone else since [last night|the night before]",
+    "why.paused": "[paused|was paused]",
+    "why.skipped": "[skipped tonight|was skipped]",
+    "why.no_deficit": "no deficit [calculated yet|had been calculated yet]",
+    "why.rain_unknown": "[no|there was no] rain data",
+    "why.not_due": "[not needed|wasn't needed] ({deficit} of {due} mm)",
+    "why.watered_last_night": "[watered last night|had watered the night before]",
+    "why.resting": "[resting|was resting] after a watering",
+    "why.soil_wet": "the soil [is|was] still wet",
+    "why.rain_forecast": "rain [expected|was expected]",
+    "why.no_budget": "the budget [doesn't|didn't] reach ({left_estimated}{left} of {estimated}{litres} L)",
+    "why.spaced_out": "[spaced|was spaced] out ({deficit} of {threshold} mm)",
+    "why.no_flow": ("[no flow known: give the zone an estimated flow (would need|its flow wasn't known (it needed] "
+                    "{estimated}{litres} L)"),
+    "why.under_minimum": "[under|was under] the minimum dose ({deficit} of {minimum} mm)",
+    "why.nothing_short": "nothing [short|was short]",
+    "why.night_max": "[already had|had already had] its maximum dose that night",
     "why.too_small": "its part of a short night was too small to count ({estimated}{litres} L)",
     "force.kind.force": "Force",
     "force.kind.full": "Force full",
@@ -69,17 +71,17 @@ EN: dict[str, str] = {
     "night.outside_left": "{estimated}{litres} L still owed there tonight",
     "night.outside_none": "nothing more is owed there tonight",
     "night.stopped": "night stopped: {reason}",
-    "stop.device_offline": "the controller is offline",          # nights kept from before the controller wait
+    "stop.device_offline": "the controller [is|was] offline",          # nights kept from before the controller wait
     "stop.device_unreachable": "the controller couldn't be reached for 15 minutes, or dropped out twice",
     "stop.valve_stuck": "a valve didn't close",
     "stop.daily_cap": "the controller's daily limit was reached",
     "stop.valve_did_not_open": "the valve didn't open",
     "stop.valve_did_not_close": "the valve did not report closed",
     "stop.failed": "an error",
-    "stop.another_valve": "another valve opened (someone else is watering)",
+    "stop.another_valve": "another valve opened (someone else [is|was] watering)",
     "stop.no_time": "no time left in the window",
-    "stop.window_empty": "the window is empty tonight",
-    "stop.no_sun_times": "no sunrise or sunset today",
+    "stop.window_empty": "the window [is empty tonight|was empty that night]",
+    "stop.no_sun_times": "no sunrise or sunset [today|that day]",
     "stop.window_closed": "the window closed with water still owed",
     "stop.cut": "cut by hand",
     "stop.mode_changed": "the mode changed",
@@ -106,6 +108,8 @@ EN: dict[str, str] = {
     "outside.all": ("In all {estimated}{total} L: {ours_estimated}{ours} L ours and {theirs_estimated}{theirs} L "
                     "by someone else, which doesn't count towards the limit or the budget."),
     "last_night.short": " ({estimated}{litres} L short)",
+    "last_night.watered": "watered {estimated}{litres} L{short}",
+    "last_night.paper": "would have watered {estimated}{litres} L{short}",
     "last_night.didnt_water": "didn't water",
     "last_night.dry_run": "Dry run. ",
     "last_night.tank_fallback": "Tank in fallback mode: its fill rate counted it, not its sensor. ",
@@ -250,8 +254,11 @@ EN: dict[str, str] = {
     "month.1": "January", "month.2": "February", "month.3": "March", "month.4": "April",
     "month.5": "May", "month.6": "June", "month.7": "July", "month.8": "August",
     "month.9": "September", "month.10": "October", "month.11": "November", "month.12": "December",
-    "care.strict": "Strict", "care.normal": "Normal", "care.relaxed": "Relaxed",
-    "care.no_brakes": "No brakes", "care.yolo": "YOLO",
+    "care.strict": "Conservative",
+    "care.normal": "Balanced",
+    "care.relaxed": "Flexible",
+    "care.no_brakes": "No reserve",
+    "care.yolo": "No limit",
     "and": " and ",
     "list": "; ",
     "comma": ", ",
@@ -505,6 +512,7 @@ EN: dict[str, str] = {
         "are its waterings."),
     "panel.page.days_none": "There is no history yet. It fills in by itself, hour by hour.",
     "panel.page.days_failed": "Home Assistant's history couldn't be read: {error}",
+    "panel.page.days_spare": "Under 0% it has water to spare.",
     "panel.page.days_limit": "Needs water",
     "panel.page.days_waterings": "{name}, waterings",
     "panel.page.days_day": "Day",
@@ -567,8 +575,7 @@ EN: dict[str, str] = {
     "panel.page.water_last": "Last night ({when}): {litres} L",
     "panel.page.water_last_dry": "Last night ({when}), a dry run: {litres} L on paper",
     "panel.page.water_paper": "Nights of a dry run aren't in this month's litres: no valve opened.",
-    "panel.page.water_from": ("\"About\" marks litres that are worked out, some or all of them, from the zone's flow "
-                              "and the minutes it ran."),
+    "panel.page.water_from": "Litres worked out from the flow and the minutes watered.",
     "panel.page.water_outside": "{litres} L watered by someone else this month: not in these litres, nor in the cost",
     "panel.page.water_free": ("By your tariff this water costs nothing, so there is no cost to show, and budget care "
                               "changes nothing."),
@@ -578,7 +585,12 @@ EN: dict[str, str] = {
     "panel.page.money_left": "{left} left this month",
     "panel.page.money_year": "Last 12 months: {spent} of {year}",
     "panel.page.money_extra": "Extra past the budget: {extra} this month, {extra_12} in 12 months",
-    "panel.page.money_estimated": "\"About\" marks what is worked out here: the bill's own reading may differ.",
+    "panel.page.money_by_house": "Worked out from the house's use you set in the {budget}. The bill may differ.",
+    "panel.page.money_by_flow": "Worked out from the flow and the minutes watered. The bill may differ.",
+    "panel.page.money_by_house_flow": (
+        "Worked out from the house's use you set in the {budget}, and the flow and the minutes watered. The bill may "
+        "differ."),
+    "panel.page.money_by_budget": "budget",
     "panel.page.care": "Budget care",
     "panel.page.tank": "Tank",
     "panel.page.tank_level": "{level} of {capacity} L",
@@ -661,8 +673,8 @@ EN: dict[str, str] = {
     "panel.page.stopped": "Stopped early: {says}",
     "panel.page.forced_night": "A forced watering.",
     "panel.limit_off.pacing": "pacing spreads the waterings instead",
-    "panel.limit_off.no_brakes": "budget care is No brakes",
-    "panel.limit_off.yolo": "budget care is YOLO",
+    "panel.limit_off.no_brakes": "budget care is No reserve",
+    "panel.limit_off.yolo": "budget care is No limit",
     "panel.limit_off.force": "a forced night",
     "panel.limit_off.unlimited": "the money left pays any amount of water",
     "panel.room_by.budget": "tonight's limit",
@@ -789,8 +801,8 @@ EN: dict[str, str] = {
     "recap.outside": "Someone else watered {estimated}{litres} L, which isn't in these figures.",
     "recap.cost": "Cost: {estimated}{spent} of {cap}.",
     "recap.cost_paper": "It would have cost {estimated}{spent} of {cap}.",
-    "recap.cost_yolo": "Cost: {estimated}{spent}, with no money limit (YOLO).",
-    "recap.cost_yolo_paper": "It would have cost {estimated}{spent}, with no money limit (YOLO).",
+    "recap.cost_yolo": "Cost: {estimated}{spent}, with no money limit.",
+    "recap.cost_yolo_paper": "It would have cost {estimated}{spent}, with no money limit.",
     "recap.cost_unknown": ("The cost isn't known: a price of the water tariff is lost. Type it again in Configure → "
                            "Tariff, where it shows as ?."),
     "recap.extra": "Forced waterings past the budget: {estimated}{extra} more.",
@@ -835,28 +847,48 @@ EN: dict[str, str] = {
     "panel.mode.off": "No night runs. The deficit, the money and the tank are still kept up to date.",
     "panel.mode.dry_run": "Nights run on paper, in real time: no valve opens and nothing is spent.",
     "panel.mode.live": "Nights water: Sprink-O-Matic opens and closes the valves by itself.",
+    "panel.care_note.limit": (
+        "No level is the best one: with more money kept there is less water now; with less, it may run short "
+        "before the month ends. A level only sets a limit for each night: when the zones need less than it, they "
+        "water the same at any level."),
+    "panel.care_note.pacing": (
+        "No level is the best one: with more money kept there is less water now; with less, it may run short "
+        "before the month ends. A level only makes waterings wait longer when money is short: when there is "
+        "enough, zones water the same at any level."),
     "panel.care.strict.expected": (
-        "Expects dry weather, whatever the forecast says: the lowest nightly limit, and the most money kept for "
-        "later."),
+        "Usually keeps the most money for later, so it may give less water now. It counts on dry weather: to the "
+        "month's end, {more}% more evaporation than usual and no rain, whatever the forecast says."),
     "panel.care.strict.pacing": (
-        "Expects dry weather, whatever the forecast says: with money short, waterings wait longest."),
+        "With money short, usually makes waterings wait the longest: it keeps more money for later and waters "
+        "less now. It counts on dry weather: to the month's end, {more}% more evaporation than usual and no rain, "
+        "whatever the forecast says."),
     "panel.care.normal.expected": (
-        "Goes by the forecast: rain on its way leaves more money, and water, for each night."),
-    "panel.care.normal.pacing": "Goes by the forecast: with rain on its way, waterings wait less for the money.",
+        "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to {days} days from "
+        "the forecast; after them, to the month's end, the usual evaporation and no rain."),
+    "panel.care.normal.pacing": (
+        "With money short, makes waterings wait by the forecast. It counts on the rain forecast for the next "
+        "{days} days and none after them, and on the usual evaporation to the month's end."),
     "panel.care.relaxed.expected": (
-        "Counts on the month's usual rain too: the highest nightly limit, and less money kept for later."),
-    "panel.care.relaxed.pacing": "Counts on the month's usual rain too: waterings wait the least for the money.",
+        "Can keep less money than Balanced, and water more now. It takes the same from the forecast, up to {days} "
+        "days, and for the days after them it counts on the month's usual rain too: if that rain doesn't come, "
+        "money may run short before the month ends."),
+    "panel.care.relaxed.pacing": (
+        "With money short, can make waterings wait less than Balanced, and water more now. It counts on the rain "
+        "forecast for the next {days} days, on the usual evaporation, and on the month's usual rain after those "
+        "days: if that rain doesn't come, money may run short before the month ends."),
     "panel.care.relaxed.no_rain": (
-        "The same as Normal here: it would count on the month's usual rain, and Normal rain isn't set in Budget."),
+        "The same as Balanced here: it would count on the month's usual rain, and Normal rain isn't set in "
+        "Budget."),
     "panel.care.calendar": (
-        "Strict, Normal and Relaxed do the same here: the money is spread over the nights left, whatever the "
-        "weather."),
+        "Conservative, Balanced and Flexible do the same here: the money is spread evenly over the nights left "
+        "in the month, whatever the weather."),
     "panel.care.no_brakes": (
-        "Nothing is held back to make the money last: zones get what they need until the month's or the year's "
-        "money is gone."),
+        "Keeps no money for later, whatever weather comes: zones get what they need until the month's money, or "
+        "the last 12 months', is gone."),
     "panel.care.yolo": (
-        "Money is no limit at all. What still holds the watering: the weather, the tank, the watering window, rest "
-        "nights, a pause or a skip, and the absolute maximum per night."),
+        "Sets no money limit, whatever weather comes: it can go over the budget. What still holds the watering: "
+        "the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per "
+        "night."),
     # the options of a setting that need a line of their own, by its key
     "settings.option.supply_type.unlimited": (
         "Mains, or any supply that never runs out: nothing is counted, and no night waits for water."),
@@ -891,7 +923,7 @@ EN: dict[str, str] = {
         "these is ever switched."),
     "settings.more.budget": (
         "Two limits work together: the month's, summer or winter, and the 12 months' one. The first one "
-        "reached holds the watering. How strictly the money is held back is chosen in Costs, under Budget care."),
+        "reached holds the watering. How much of the money is kept for later is chosen in Costs, under Budget care."),
     "settings.more.tank": (
         "What is in the tank is counted by the first of these that works: a level sensor, a fill flow sensor, "
         "the fixed fill rate. The sensors are chosen in Weather and controller. When the one in use fails you "
@@ -912,7 +944,7 @@ EN: dict[str, str] = {
     "panel.page.dry_run_night": "A dry run: no valve opened.",
     "panel.page.force_extra": "{extra} past the budget",
     "panel.page.mode_hint": "What Sprink-O-Matic may do by itself.",
-    "panel.page.care_hint": "How much watering is held back so that the month's money lasts.",
+    "panel.page.care_hint": "How much of the month's money is kept for the nights left.",
     "panel.page.zones_hint": (
         "Each bar is the zone's water deficit, what its soil lacks: full, it needs water. Skip tonight is for one "
         "night; Pause lasts until you resume it."),
@@ -966,21 +998,34 @@ class Name:
     path: str
 
 
+@dataclass(frozen=True)
+class Past:
+    """What a finished night did, told once it is over: everything in it in the past. A reason is one sentence in both
+    tenses, its verb written "[now|then]", for the same one is told of tonight and, the day after, of last night."""
+
+    says: Any
+
+
+TENSES = re.compile(r"\[([^][|]*)\|([^][|]*)\]")
+
+
 # Where a figure's mark goes (`about`): one figure's own, or each one's where a sentence has several (D-74). None for a
 # message kept from before they were there.
 NO_MARKS = dict.fromkeys(("estimated", "left_estimated", "ours_estimated", "theirs_estimated"), "")
 
 
-def render(msg: Any, table: dict[str, str] | None = None) -> str:
-    """Text of a message in a template table (English by default)."""
+def render(msg: Any, table: dict[str, str] | None = None, *, past: bool = False) -> str:
+    """Text of a message in a template table (English by default); `past`: of a night that is over (`Past`)."""
     table = table or EN
+    if isinstance(msg, Past):
+        return render(msg.says, table, past=True)
     if isinstance(msg, Name):
         return table.get(msg.path, msg.path)
     if isinstance(msg, Message):
-        params = NO_MARKS | {k: render(v, table) for k, v in msg.params.items()}
-        return table.get(msg.key, EN[msg.key]).format(**params)
+        params = NO_MARKS | {k: render(v, table, past=past) for k, v in msg.params.items()}
+        return TENSES.sub(r"\2" if past else r"\1", table.get(msg.key, EN[msg.key])).format(**params)
     if isinstance(msg, Join):
-        return table.get(msg.sep, EN[msg.sep]).join(render(x, table) for x in msg.items)
+        return table.get(msg.sep, EN[msg.sep]).join(render(x, table, past=past) for x in msg.items)
     return str(msg)
 
 

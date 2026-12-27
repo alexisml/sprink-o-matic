@@ -16,7 +16,7 @@ from . import allot, blocks, budget, dryness, tariff
 from . import limit as limit_mod
 from .budget import Money, Pace
 from .force import Force, Kind
-from .messages import Message, about, mm
+from .messages import Message, about, mm, render
 from .model import Care, Settings, Spread, Zone, shortest_pass
 from .trace import Checks, Step, num, step
 from .water import Flow, usable
@@ -463,12 +463,12 @@ def _normal(c: Checks, settings: Settings, z: Zone, d: float, t: Tonight, mem: Z
     min_l = z.dose_min_mm * z.area_m2
     broke = (pacing and math.isinf(p.threshold)) or left < min_l
     c.gate("money", False if yolo else broke, Why.NO_BUDGET, "the pool pays this zone a minimum dose",
-           "YOLO: no money check" if yolo else
+           "care No limit: no money check" if yolo else
            f"{num(left, ' L')} left in the pool {'is under' if broke else 'covers'} a minimum dose of "
            f"{num(min_l, ' L')}", money_left_l=left, min_dose_l=min_l)
     spaced = not yolo and pacing and d < p.threshold
     c.gate("spacing", spaced, Why.SPACED_OUT, "deficit >= the paced due mark",
-           "YOLO: no pacing" if yolo else f"budget.spread is {spread}: no pacing" if not pacing else
+           "care No limit: no pacing" if yolo else f"budget.spread is {spread}: no pacing" if not pacing else
            f"deficit {num(d)} {'under' if spaced else 'reached'} the paced mark {num(p.threshold, ' mm')}",
            deficit_mm=d, threshold_mm=p.threshold)
     sized_by = "money" if not yolo and left < litres else "dose_max" if d > z.dose_max_mm else "deficit"
@@ -597,13 +597,13 @@ def inputs(settings: Settings, t: Tonight, verdicts: dict[str, Verdict]) -> tupl
     objectives = step(
         "objectives", "info", "keep each zone's deficit under its due mark, in doses of dose_min-dose_max, "
         "inside the month's ceiling less the margin and the 12-month cap",
-        text="YOLO: water what the zones need, no money limit" if m.yolo else (
+        text="care No limit: water what the zones need, no money limit" if m.yolo else (
             f"keep each zone under its due mark ({', '.join(f'{z.name} {num(z.due_mm)} mm' for z in zones)}) "
             f"with doses of {', '.join(f'{num(z.dose_min_mm)}-{num(z.dose_max_mm)}' for z in zones)} mm; "
             f"spend at most ${num(m.cap)} this month (ceiling ${num(m.ceiling)} less {num(b.margin * 100)}% "
             f"margin{', held down by the 12-month cap' if m.limited_by == '12_months' else ''}): "
             f"${num(m.spent)} spent, ${num(left_money)} = {num(m.allowance_l, ' L')} left, {m.days_left} days "
-            f"to go; 12 months ${num(m.spent_12)} of ${num(b.year)}; care {t.care}"),
+            f"to go; 12 months ${num(m.spent_12)} of ${num(b.year)}; care {render(Message(f'care.{t.care}'))}"),
         care=t.care, month=m.start, days_left=m.days_left, ceiling=m.ceiling, margin=b.margin, cap=m.cap,
         limited_by=m.limited_by, spent=m.spent, left_money=left_money, allowance_l=m.allowance_l,
         year=b.year, spent_12=m.spent_12, house_m3=m.house_m3, estimated=m.estimated,
@@ -641,8 +641,8 @@ def _limit_step(night: NightSplit) -> Step:
     """Trace step `limit` (F-200): tonight's limit, how it was reached, and what bounds the night."""
     lim = night.limit
     off = {"pacing": "budget.spread is pacing: no nightly limit, pacing spreads the waterings",
-           "no_brakes": "care No brakes: no nightly limit; the month's and the 12 months' money still apply",
-           "yolo": "care YOLO: no nightly limit and no money limit",
+           "no_brakes": "care No reserve: no nightly limit; the month's and the 12 months' money still apply",
+           "yolo": "care No limit: no nightly limit and no money limit",
            "force": "a forced night: no nightly limit (F-233)",
            "unlimited": "the money left pays any amount of water: no nightly limit (F-061)"}
     if lim.off:

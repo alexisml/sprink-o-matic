@@ -126,6 +126,7 @@ for (const lang of LANGUAGES) {
     await expect(card.locator(".limit li")).not.toHaveCount(0);
     await opener(page, "care", lang).click();
     for (const c of care.choices) await expect(card).toContainText(c.says);
+    await expect(card.getByText(care.note)).toHaveCount(1);                 // what they all only do, said once
     await card.getByRole("radio", {name: new RegExp(`^${other.action.label}`)}).click();
     await card.getByRole("button", {name: w["page.cancel"], exact: true}).click();
     await expect(card.getByRole("radio").first()).toBeHidden();
@@ -386,6 +387,48 @@ for (const lang of LANGUAGES) {
   });
 }
 
+for (const lang of LANGUAGES) {
+  for (const by of [["house"], ["flow"], ["house", "flow"]]) {
+    test(`the costs say once why they are an estimate, right under the amount: ${by.join(" and ")}, in ${lang}`, async ({page}) => {
+      await page.setViewportSize({width: 320, height: 800});
+      const view = scene(lang, "planned"), w = words(lang), budget = w["page.money_by_budget"];
+      view.money.estimated_by = by;
+      await open(page, lang, view, {path: "/costs", narrow: true});
+      const why = page.locator(".money .by");
+      await expect(why).toHaveText(w[`page.money_by_${by.join("_")}`].replace("{budget}", budget));
+      await expect(page.locator(".money .lead + .by")).toHaveCount(1);
+      expect(await why.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+      const link = why.getByRole("link", {name: budget, exact: true});
+      await expect(link).toHaveCount(by.includes("house") ? 1 : 0);
+      if (!by.includes("house")) return;
+      await link.click();
+      await expect(page).toHaveURL(/\/settings\/budget\?show=budget_expected_house_m3$/);
+    });
+  }
+}
+
+test("who isn't an administrator reads the budget's name with no link to it", async ({page}) => {
+  const view = scene("es", "user"), w = words("es");
+  expect(view.admin).toBeFalsy();
+  view.money.estimated_by = ["house"];
+  await open(page, "es", view, {path: "/costs"});
+  await expect(page.locator(".money .by")).toHaveText(w["page.money_by_house"].replace("{budget}", w["page.money_by_budget"]));
+  await expect(page.locator(".money .by a")).toHaveCount(0);
+});
+
+test("no reason for an estimate where nothing is one", async ({page}) => {
+  const view = scene("en", "planned");
+  view.money.estimated_by = [];
+  await open(page, "en", view, {path: "/costs"});
+  await expect(page.locator(".money .lead")).toBeVisible();
+  await expect(page.locator(".money .by")).toHaveCount(0);
+  const none = scene("en", "planned");                                       // an estimate of nothing has no mark either
+  Object.assign(none.money, {estimated_by: ["house"], spent: "$ 0", left: null, spent_12: "$ 0", extra: "$ 0", extra_12: "$ 0"});
+  await open(page, "en", none, {path: "/costs"});
+  await expect(page.locator(".money .lead")).toBeVisible();
+  await expect(page.locator(".money .by")).toHaveCount(0);
+});
+
 test("with no money cap (budget care yolo) the money says what was spent, and no cap", async ({page}) => {
   const view = scene("en", "paused");
   expect(view.money.cap).toBeNull();
@@ -463,7 +506,7 @@ test("while the connection is lost, nothing that Home Assistant must take can be
   await only([button(w["page.debug_refresh"]), button(w["page.debug_more"])]);
   await open(page, lang, view, {path: "/costs"});
   await opener(page, "care").click();
-  await page.locator(".choice.care").getByRole("radio", {name: /^Strict/}).click();
+  await page.locator(".choice.care").getByRole("radio", {name: /^Conservative/}).click();
   await only([button(w["page.settings_save"])]);
   await open(page, lang, view, {path: "/settings/zones/verge"});
   await only(["settings_save", "settings_zone_up", "settings_zone_remove"].map((k) => button(w[`page.${k}`])));

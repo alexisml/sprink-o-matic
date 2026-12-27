@@ -14,12 +14,14 @@ import re
 import pytest
 from sprink_o_matic.core import (
     alerts,
+    budget,
     codec,
     dryness,
     fields,
     force,
     gone,
     guard,
+    limit,
     messages,
     need,
     rain,
@@ -56,7 +58,7 @@ INPUTS = {
 }
 FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (13, "2a484c30fe7c")                   # the shape's version, and a digest of its keys
+SHAPE = (14, "77f596073a52")                   # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -968,6 +970,16 @@ def test_each_budget_care_says_what_it_does_with_these_settings(settings, spread
     got = [view.care_says(dataclasses.replace(settings, budget=budget), c).key for c in Care]
     assert got == [f"panel.care.{k}" for k in (*want, "no_brakes", "yolo")]
     assert all(k in messages.EN for k in got)
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+@pytest.mark.parametrize("spread, days", [("expected", limit.AHEAD_DAYS_MOST), ("pacing", budget.RAIN_AHEAD_DAYS)])
+def test_a_budget_care_says_how_many_days_of_forecast_it_counts_on(settings, spread, days, lang):
+    """The days and the dry weather's part are the code's own, so the sentence follows them."""
+    b = dataclasses.replace(settings.budget, spread=spread, rain_normal=(30.0,) * 12)
+    s, first = dataclasses.replace(settings, budget=b), (Care.STRICT, Care.NORMAL, Care.RELAXED)
+    said = [re.findall(r"\d+", view.render(view.care_says(s, c), _table(lang))) for c in first]
+    assert said == [[f"{budget.DRY_SPELL * 100 - 100:.0f}"], [str(days)], [str(days)]]
 
 
 def test_a_changed_shape_needs_a_new_version(settings, after):

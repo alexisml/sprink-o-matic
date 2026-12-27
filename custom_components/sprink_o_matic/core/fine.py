@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from . import failed, input_table
 from . import state as S
 from .events import NORMAL_ENDS
-from .messages import Join, Message
+from .messages import Join, Message, Past
 from .model import Mode, Settings
 from .night import HOLDS, Phase, Stop, Summary, mode_ends, under_way
 from .planner import Why
@@ -37,7 +37,7 @@ WIND = frozenset({"wind", "gust"})
 class Reason:
     tone: str
     title: str                          # the banner's, when this reason is the first
-    says: Message | None                # the banner's sentence; None: another line of the page says it
+    says: Message | Past | None         # the banner's sentence; None: another line of the page says it
     zones: tuple[str, ...] = ()         # the zones it is about; none: the whole night
     state: Message | None = None        # the words beside those zones' bars
     verdict: bool = False               # the plan's or the night's own about one zone
@@ -85,11 +85,11 @@ def over_max(lim: dict) -> Message | None:
         if lim.get("reached_max") else None
 
 
-def last_stopped(state: S.State) -> Message | None:
+def last_stopped(state: S.State) -> Past | None:
     """How the last night stopped, until the next one begins."""
     n = state.night
-    return Message(f"panel.last_stopped.{'dry_run' if n.dry_run else 'live'}",
-                   {"says": Message(f"stop.{n.stopped}")}) if n.stopped else None
+    return Past(Message(f"panel.last_stopped.{'dry_run' if n.dry_run else 'live'}",
+                        {"says": Message(f"stop.{n.stopped}")})) if n.stopped else None
 
 
 def name(settings: Settings, key: str) -> str:

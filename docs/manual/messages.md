@@ -40,12 +40,12 @@ The same lines go to the logbook at the window's start, one per zone.
 ## Last night: the Last night sensor
 
 ```text
-Dry run. Lawn about 2400 L; Verge: not needed (6.2 of 7 mm). Waits: resting between passes 180 min, wind 12 min.
+Dry run. Lawn about 2400 L; Verge: wasn't needed (6.2 of 7 mm). Waits: resting between passes 180 min, wind 12 min.
 ```
 
 - **Dry run.** at the start if it ran on paper.
 - For each zone that watered: the litres, and **(N L short)** if it got less than it was owed.
-- For each zone that didn't: its reason, or **didn't water** if it was due but the night gave it nothing.
+- For each zone that didn't: its reason, in the past, for the night is over (**not in 2026.12.7 yet**: until then "not needed", as if it were still to come), or **didn't water** if it was due but the night gave it nothing.
 - **Stopped:** the reason, if the night stopped early.
 - **Waits:** the minutes spent on each wait ([F-041](../features/passes-and-safety.md#f-041-waits-counted-once)): each minute counts once, under the first reason that held it.
 
@@ -72,7 +72,7 @@ Waits are not logged one by one. They show in the Phase sensor while they last, 
 
 ## Why a zone does or doesn't water
 
-These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), tree 2). The first that applies decides.
+These are the verdicts, as they are told before and during a night; once it is over, the same ones are told in the past ("wasn't needed"; **not in 2026.12.7 yet**). They are checked in this order ([DECISIONS.md](../DECISIONS.md), tree 2). The first that applies decides.
 
 | Message | Meaning | What to do |
 |---|---|---|
@@ -85,7 +85,7 @@ These are the verdicts, checked in this order ([DECISIONS.md](../DECISIONS.md), 
 | resting after a watering | It was watered on an earlier night, within its rest nights (`rest_nights`). | Nothing. |
 | the soil is still wet | Its soil sensor reads at or above `wet_mark` ([F-006](../features/watering.md#f-006-soil-still-wet)). | Nothing; check `wet_mark` if it happens too often. |
 | rain expected | Enough rain is forecast in the next 48 hours ([F-007](../features/watering.md#f-007-rain-forecast-hold)). | Nothing. It waits at most `forecast_max_holds` nights in a row. |
-| the budget doesn't reach (*left* of *needed* L) | The month's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the budget, use [Force irrigate](force.md), or choose YOLO for a while. |
+| the budget doesn't reach (*left* of *needed* L) | The month's money left can't pay a minimum dose ([F-063](../features/money-and-tank.md#f-063-money-pays-a-minimum-dose)). | Wait for the next billing month, raise the budget, use [Force irrigate](force.md), or choose No limit for a while. |
 | its part of a short night was too small to count (*L* L) | The night was short and this zone's part was under its minimum dose, so it dropped out and the others got its part ([F-201](../features/planned-budget.md#f-201-a-weight-per-zone-weighted-water-filling)). | Nothing; a higher *Zone importance* (`weight`) gives the zone more of a short night. |
 | spaced out (*D* of *mark* mm) | Only with `budget.spread: pacing`: money is tight, so the due mark was raised for now ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care)). | Nothing, or a different Budget care. |
 | no flow known: give the zone an estimated flow (would need *L* L) | The zone has no flow figure ([F-021](../features/watering.md#f-021-flow-sources)). | Set the zone's `estimate_lpm`. A [meter](setup.md#water-meters) doesn't replace it. |

@@ -5,7 +5,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import {RELIED} from "./elements";
-import {PANEL, PHONE, alerts, asks, dialog, link, opener, tab, tabs, words} from "./harness";
+import {DESKTOP, PANEL, PHONE, alerts, asks, dialog, link, opener, tab, tabs, words} from "./harness";
 
 const {HA_URL = "", HA_TOKEN = ""} = process.env;
 const W = words("en");
@@ -72,6 +72,89 @@ test("Home says how it is, and its parts open: the last days' chart, or that the
   });
   const week = page.locator("sprink-o-matic-week");
   await expect(week.locator("canvas").or(week.getByText(W["page.days_none"])).first()).toBeVisible();
+});
+
+test("the chart is whole: its lines, axes and legend inside the card, water to spare too", async ({page}) => {
+  for (const width of [320, 412, 1280]) {
+    await page.setViewportSize({width, height: 800});
+    await real(page);
+    await page.evaluate(() => {                             // answered here: this Home Assistant has no days behind it
+      const {connection} = (document.querySelector("home-assistant") as any).hass, was = connection.sendMessagePromise.bind(connection);
+      const now = Date.now(), hourly = (from: number) => Array.from({length: 7 * 24}, (_, i) => (
+        {start: now - (7 * 24 - i) * 3_600_000, mean: from + i / 48}));
+      connection.sendMessagePromise = async (m: any) => m.type !== "recorder/statistics_during_period" ? was(m)
+        : Object.fromEntries(m.statistic_ids.map((s: string, i: number) => [s, hourly(i ? -6 : 2)]));
+    });
+    await page.locator("ha-expansion-panel.history [role=button]").first().click();
+    const chart = page.locator("sprink-o-matic-week ha-chart-base");
+    await expect(chart.locator("canvas").first()).toBeVisible();
+    await expect(async () => {
+      const at = await chart.evaluate((e: any) => {
+        const card = e.getRootNode().host.closest("ha-expansion-panel").getBoundingClientRect(), box = e.getBoundingClientRect();
+        const all = e.chart.getZr().storage.getDisplayList(true).filter((x: any) => !x.ignore && !x.invisible).map((x: any) => {
+          const r = x.getBoundingRect().clone();
+          if (x.transform) r.applyTransform(x.transform);
+          return {type: x.type, text: x.style?.text, top: r.y, bottom: r.y + r.height, left: r.x, right: r.x + r.width};
+        });
+        const axis = e.chart.getModel().getComponent("yAxis").axis.scale.getExtent();
+        const least = Math.min(...e.data.flatMap((s: any) => s.data.map((p: any) => p[1])));
+        return {all, axis, least, inside: box.bottom <= card.bottom && box.right <= card.right, width: box.width, height: box.height,
+                texts: all.filter((x: any) => x.text).map((x: any) => x.text)};
+      });
+      expect(at.least).toBeLessThan(0);
+      expect(at.axis[0]).toBeLessThanOrEqual(at.least);
+      expect(at.inside).toBe(true);
+      expect(at.texts).toEqual(expect.arrayContaining(["0%", expect.stringMatching(/^-\d+%$/), expect.stringMatching(/^\D+$/)]));
+      expect(at.all.filter((x: any) => x.text && (x.top < 0 || x.left < 0 || x.bottom > at.height || x.right > at.width))).toEqual([]);
+    }).toPass({timeout: 10_000});
+  }
+});
+
+for (const [where, size] of [["phone", {width: 375, height: 700}], ["desktop", DESKTOP]] as const) {
+  for (const how of ["click", "Enter"]) {
+    test(`the way from the costs to the house's use shows its field, by ${how} on a ${where}`, async ({page}) => {
+      await page.setViewportSize(size);
+      await real(page, "/costs");
+      const link = page.locator(".money .by a"), field = page.locator(".setting[data-key=budget_expected_house_m3]");
+      if (how === "click") await link.click();
+      else {
+        await link.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(field.getByRole("textbox").or(field.getByRole("spinbutton"))).toBeAttached();
+      await page.waitForTimeout(1500);                                         // where it stays, not where it passes
+      await expect(field).toBeInViewport({ratio: 0.99});
+    });
+  }
+}
+
+test("a day's sentence shows beside its mark by a pointer and by focus, and goes at a press or Escape", async ({page}) => {
+  await real(page);
+  const day = page.locator(".zone").first().locator(".day").first(), beside = page.locator("ha-tooltip[open]");
+  const name = await day.getAttribute("aria-label");
+  await expect(day).toHaveAccessibleName(name!);
+  await day.hover();
+  await expect(beside).toHaveText(name!);
+  await day.click();
+  await expect(beside).toHaveCount(0);
+  await expect(page.locator(".picked")).toHaveText(name!);
+  await page.mouse.move(0, 0);
+  await page.locator(".zone").first().locator(".day").nth(1).focus();
+  await expect(beside).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(beside).toHaveCount(0);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({hasTouch: true, viewport: {width: 375, height: 812}});
+  test("a tap says a day under the marks, and opens nothing beside it", async ({page}) => {
+    await real(page);
+    const day = page.locator(".zone").first().locator(".day").first();
+    await day.tap();
+    await expect(page.locator(".picked")).toHaveText((await day.getAttribute("aria-label"))!);
+    await page.waitForTimeout(700);                                                // longer than a tooltip waits to show
+    await expect(page.locator("ha-tooltip[open]")).toHaveCount(0);
+  });
 });
 
 test("the tabs, Back and the arrow", async ({page}) => {

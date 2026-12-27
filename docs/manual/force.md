@@ -99,6 +99,6 @@ A forced watering runs even when the month's money is spent. The month's money p
 - `sensor.sprink_o_matic_extra_cost` shows this billing month's extra. Its attributes give the month's extra litres and the last 12 months' extra (`last_12_months`, `last_12_months_litres`).
 - Extra is priced on top of the month's normal watering, so it pays the higher tariff steps it pushes the bill into.
 - It never counts in `month_cost`, `year_cost` or the 12-month limit, this month or later ([D-49](../DESIGN.md#d-49-top-ups-are-extra-kept-apart-from-the-normal-budget)).
-- With budget care YOLO money is no limit, so nothing is extra.
+- With budget care No limit money is no limit, so nothing is extra.
 
 This replaces the top-up that was planned earlier ([F-231](../features/planned-budget.md#f-231-top-up-for-the-month)): Force full, with its amount if needed, is how you water past the budget.

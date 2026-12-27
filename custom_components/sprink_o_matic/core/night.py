@@ -29,7 +29,7 @@ from . import clock
 from . import rain as rain_mod
 from .budget import Run
 from .force import Force
-from .messages import Message, about
+from .messages import Message, Past, about
 from .model import Mode, Settings, Waits, Window, shortest_pass
 from .planner import Verdict
 from .trace import NightTrace, Step, num
@@ -127,7 +127,7 @@ class Book:
 
 @dataclass(frozen=True)
 class Log:
-    message: Message
+    message: Message | Past
 
 
 @dataclass(frozen=True)
@@ -1236,5 +1236,5 @@ def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str
                                reason=str(stopped or ""), stopped=str(stopped) if stopped else None)
     acts: list[Action] = [Finished(summary)]
     if stopped:
-        acts.insert(0, Log(Message("night.stopped", {"reason": Message(f"stop.{stopped}")})))
+        acts.insert(0, Log(Past(Message("night.stopped", {"reason": Message(f"stop.{stopped}")}))))
     return done, acts

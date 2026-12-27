@@ -257,6 +257,15 @@ def test_extra_is_priced_past_what_someone_else_watered(settings):
     assert (cost, litres) == (pytest.approx(tariff.added(16, 0.6, 400, settings.tariff)), 400)
 
 
+@pytest.mark.parametrize("metered, by_flow, by", [
+    (None, False, ("house",)), (3.0, True, ("flow",)), (None, True, ("house", "flow")), (3.0, False, ())])
+def test_the_money_says_what_makes_it_an_estimate(settings, metered, by_flow, by):
+    use = MonthUse({"lawn": 250.0}, metered, by_flow)
+    for care in (Care.NORMAL, Care.YOLO):
+        m = budget.money(settings, D(2026, 12, 6), use, [], care=care)
+        assert m.estimated_by == by and m.estimated == bool(by)
+
+
 def test_estimated_litres_flag_the_month(settings):
     runs = [budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 10, 250, "auto", estimated=True)]
     use = budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1), metered_total_m3=3.0)
@@ -296,7 +305,7 @@ AT = dt.datetime(2026, 12, 10, 22, 0, tzinfo=dt.UTC)
 
 
 def _m(*, spent=2000.0, cap=2550.0, allowance_l=1000.0, days_left=10, start=D(2026, 12, 1)):
-    return budget.Money(start, days_left, 3000, cap, 10, True, 50, spent, spent, cap, "month", allowance_l)
+    return budget.Money(start, days_left, 3000, cap, 10, ("house",), 50, spent, spent, cap, "month", allowance_l)
 
 
 def _gone(settings, g=None, *, m=None, dryness=None, mode=None, extra_l=0.0, forced=False, paused=frozenset(),
