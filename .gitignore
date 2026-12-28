@@ -31,3 +31,6 @@ custom_components/sprink_o_matic/panel/panel.js
 frontend/node_modules/
 frontend/test-results/
 frontend/playwright-report/
+
+# Mutation testing (scripts/mutate.py)
+.stryker-tmp/

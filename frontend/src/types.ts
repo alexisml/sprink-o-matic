@@ -1,7 +1,7 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
-export const PANEL_VERSION = 14;
+export const PANEL_VERSION = 15;
 
 export interface Call {
   domain: string;
@@ -143,7 +143,7 @@ export interface Zone {
   skipped: boolean;
   valve_open: boolean;
   state: {tone: Tone; says: string};
-  days: Day[];                   // the last seven, the oldest first
+  days: Day[];                   // the last ones (core/home.py, DAYS), the oldest first
   deficit_id: string | null;     // its sensor; null when it is disabled
   last_watering: {at: string; minutes: number; litres: number | null; estimated: boolean} | null;
   flow: {lpm: number; estimated: boolean; says: string} | null;     // null: no flow known

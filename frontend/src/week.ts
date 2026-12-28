@@ -1,4 +1,4 @@
-// The last seven days of every zone in one chart (D-73): its water deficit, as a share of the deficit at which it waters.
+// The last days of every zone in one chart (D-73): its water deficit, as a share of the deficit at which it waters.
 // So one line, at 100%, is the limit of them all. The figures are Home Assistant's own long-term statistics of the deficit
 // sensors, read when the chart is opened: the integration keeps none of its own. Drawn by Home Assistant's chart; where
 // that isn't there, the same figures as a table, which a screen reader has either way.
@@ -12,7 +12,6 @@ import {shared} from "./styles";
 import type {Hass, Zone} from "./types";
 
 const DAY = 86_400_000;
-const DAYS = 7;
 const LINES = ["solid", "dashed", "dotted"], DOTS = ["circle", "rect", "triangle", "diamond"];     // never by colour alone
 
 /** A row of `recorder/statistics_during_period`: the start in ms, and the hour's mean. */
@@ -27,7 +26,7 @@ export class SprinkOMaticWeek extends LitElement {
 
   @state() private rows: Record<string, Row[]> | null = null;
   @state() private error: string | null = null;
-  private from = Date.now() - DAYS * DAY;
+  private from = 0;
 
   private t(key: string, vars: Record<string, string | number> = {}): string {
     return say(this.words, `page.${key}`, vars);
@@ -37,7 +36,13 @@ export class SprinkOMaticWeek extends LitElement {
     void this.load();
   }
 
+  /** As many as each zone has marks for (core/home.py's DAYS). */
+  private get days(): number {
+    return this.zones[0]?.days.length ?? 0;
+  }
+
   private async load(): Promise<void> {
+    this.from = Date.now() - this.days * DAY;
     const ids = this.zones.map((z) => z.deficit_id).filter((id): id is string => !!id);
     try {
       this.rows = !ids.length ? {} : await this.hass!.callWS<Record<string, Row[]>>({
@@ -62,7 +67,7 @@ export class SprinkOMaticWeek extends LitElement {
     if (!this.rows) return spinner(this.t("loading"));
     const lines = this.lines;
     if (!lines.length) return html`<p class="none">${this.t("days_none")}</p>`;
-    return html`<p class="quiet small">${this.t("days_chart")}${
+    return html`<p class="quiet small">${this.t("days_chart", {days: this.days})}${
         lines.some((l) => l.points.some((p) => p[1] < 0)) ? ` ${this.t("days_spare")}` : ""}</p>
       ${chart(() => this.series(lines), () => this.options(), () => this.legend(lines), this.table(lines))}`;
   }

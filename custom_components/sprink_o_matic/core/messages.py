@@ -504,12 +504,12 @@ EN: dict[str, str] = {
     "panel.day.paused": "{why}",
     "panel.day.nothing": "didn't need water",
     "panel.day.none": "no record",
-    "panel.page.days": "{name}: the last 7 days",
+    "panel.page.days": "Last {days} days",
     "panel.page.day": "{day}: {says}",
-    "panel.page.days_more": "See more: the last 7 days",
+    "panel.page.days_more": "See more: the deficit in a chart",
     "panel.page.days_chart": (
-        "Each zone's deficit, as a share of the deficit at which it waters: at 100% it needs water. The dots "
-        "are its waterings."),
+        "Each zone's deficit over the last {days} days, as a share of the deficit at which it waters: at 100% it "
+        "needs water. The dots are its waterings."),
     "panel.page.days_none": "There is no history yet. It fills in by itself, hour by hour.",
     "panel.page.days_failed": "Home Assistant's history couldn't be read: {error}",
     "panel.page.days_spare": "Under 0% it has water to spare.",
@@ -525,7 +525,7 @@ EN: dict[str, str] = {
     "panel.page.row_cost": "Cost",
     "panel.page.row_zone": "{minutes} min · {litres} L",
     "panel.page.figure.limit": "What limits tonight",
-    "panel.page.figure.water": "Water for tonight",
+    "panel.page.figure.water": "Water planned for tonight",
     "panel.page.figure.zones": "Zones tonight",
     "panel.page.figure.tank": "Tank",
     "panel.page.figure.month_cost": "Month's cost",
@@ -534,6 +534,7 @@ EN: dict[str, str] = {
     "panel.page.figure_litres": "{litres} L",
     "panel.page.figure_minutes": "{minutes} min",
     "panel.page.figure_no_plan": "no plan yet",
+    "panel.page.figure_water_given": "Water tonight",
     "panel.page.figure_so_far": "given so far",
     "panel.page.figure_no_level": "level not known yet",
     "panel.page.figure_spent": "spent, with no limit",

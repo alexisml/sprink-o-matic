@@ -4,7 +4,9 @@ What Sprink-O-Matic doesn't do yet. Plans can change.
 
 ## Merged, not in 2026.12.8 yet
 
-Nothing: everything built is in 2026.12.8. What is built after it is listed here until the next release.
+| What | Feature |
+|---|---|
+| On Home, the water is called "Water planned for tonight", and "Water tonight" while a night runs. Each zone's marks have "Last 7 days" over them, and what opens the chart is called "See more: the deficit in a chart". | [F-232](../features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) |
 
 ## Decided, not built
 

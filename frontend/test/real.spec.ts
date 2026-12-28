@@ -66,6 +66,7 @@ test("Home says how it is, and its parts open: the last days' chart, or that the
   await real(page);
   await expect(page.locator(".banner h2")).not.toBeEmpty();
   await expect(page.locator(".zone").first().locator(".day")).toHaveCount(7);
+  await expect(page.locator(".zone").first()).toContainText(W["page.days"].replace("{days}", "7"));
   await page.locator("ha-expansion-panel.history").evaluate((e: any) => {
     e.expanded = true;
     e.dispatchEvent(new CustomEvent("expanded-changed", {detail: {expanded: true}}));

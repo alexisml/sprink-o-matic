@@ -49,7 +49,8 @@ function figure(which: Card, v: View, t: T, language: string): [string, string] 
 export const figures = (v: View, t: T, language: string): TemplateResult => html`<div class="figures">${
   (v.cards ?? []).map((which) => {
     const [value, under] = figure(which, v, t, language);
-    return card("", html`<p class="quiet small">${t(`figure.${which}`)}</p><p class="value starts">${value}</p>
+    const name = which === "water" && v.tonight?.under_way ? t("figure_water_given") : t(`figure.${which}`);
+    return card("", html`<p class="quiet small">${name}</p><p class="value starts">${value}</p>
       <p class="quiet small">${under}</p>`, `kpi ${which}`);
   })}</div>`;
 
@@ -105,13 +106,14 @@ export function timeline(window: {start: string; end: string} | null, passes: Pa
 
 // ---- a zone's last days --------------------------------------------------------------------------------------
 
-/** One mark a day; the one pressed is said under them (there is no hover on a phone), and a pointer or the keyboard's
- * focus on one says the same beside it. */
+/** How many days they are, then one mark a day; the one pressed is said under them (there is no hover on a phone), and
+ * a pointer or the keyboard's focus on one says the same beside it. */
 export function week(z: Zone, picked: string | null, pick: (day: string) => void, t: T, language: string): TemplateResult {
   const said = (d: Day) => t("day", {day: day(d.day, language), says: d.says});
   const letter = new Intl.DateTimeFormat(language, {weekday: "narrow", timeZone: "UTC"});
-  const its = z.days.find((d) => d.day === picked);
-  return html`<div class="week" role="group" aria-label=${t("days", {name: z.name})}>${z.days.map((d) => told(`day-${z.key}-${d.day}`, said(d), html`<button
+  const its = z.days.find((d) => d.day === picked), last = t("days", {days: z.days.length});
+  return html`<p class="quiet small">${last}</p>
+    <div class="week" role="group" aria-label="${z.name}: ${last}">${z.days.map((d) => told(`day-${z.key}-${d.day}`, said(d), html`<button
       class="day ${d.tone}" data-kind=${d.kind} aria-label=${said(d)} aria-pressed=${d.day === picked ? "true" : "false"}
       @click=${() => pick(d.day)}>${svg(MARKS[d.kind], "", 20)}<span aria-hidden="true">${
         letter.format(new Date(`${d.day}T12:00:00Z`))}</span></button>`))}</div>

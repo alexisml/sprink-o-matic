@@ -47,7 +47,8 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
 export async function open(page: Page, lang: string, view: any,
                            opts: {narrow?: boolean; figures?: any; path?: string; after?: string; reload?: boolean;
                                   answers?: Record<string, any[]>; statistics?: any} = {}) {
-  const errors: string[] = [];
+  const errors: string[] = [], mutant = process.env.__STRYKER_ACTIVE_MUTANT__;            // CONTRIBUTING.md, Mutation testing
+  if (mutant) await page.addInitScript((activeMutant) => { (window as any).__stryker__ = {activeMutant}; }, mutant);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.route(`${ORIGIN}/**`, (route) => {

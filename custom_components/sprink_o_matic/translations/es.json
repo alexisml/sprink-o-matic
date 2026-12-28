@@ -1217,7 +1217,7 @@
       "options": {
         "none": "Ninguna",
         "limit": "Qué limita esta noche",
-        "water": "Agua para esta noche",
+        "water": "Agua planificada para esta noche",
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
@@ -1228,7 +1228,7 @@
       "options": {
         "none": "Ninguna",
         "limit": "Qué limita esta noche",
-        "water": "Agua para esta noche",
+        "water": "Agua planificada para esta noche",
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
@@ -1239,7 +1239,7 @@
       "options": {
         "none": "Ninguna",
         "limit": "Qué limita esta noche",
-        "water": "Agua para esta noche",
+        "water": "Agua planificada para esta noche",
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
@@ -1250,7 +1250,7 @@
       "options": {
         "none": "Ninguna",
         "limit": "Qué limita esta noche",
-        "water": "Agua para esta noche",
+        "water": "Agua planificada para esta noche",
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
