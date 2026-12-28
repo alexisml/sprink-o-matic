@@ -110,6 +110,17 @@ HA_URL=http://localhost:8123 HA_TOKEN=… npm run test:real
 
 It saves nothing, but don't point it at a Home Assistant that waters a garden. CI doesn't run it: run it when `src/ha.ts` or `test/elements.ts` changes, before a release, and when a new Home Assistant comes out, against the oldest version supported and the newest.
 
+### Mutation testing
+
+Coverage says that a line ran, not that a test would notice it broken. `scripts/mutate.py` breaks each line your branch changes, in small ways, one at a time, and lists the breakages that no test sees:
+
+```bash
+uv run python scripts/mutate.py          # the core's and the panel's lines changed since origin/main
+uv run python scripts/mutate.py --help   # one of the two, whole files, another base, fewer tests
+```
+
+Kill each survivor with a test, or be sure that it changes nothing a person or a caller can see. It takes minutes for a few lines and much longer with `--whole`: a mutant that survives has run every test. It fetches its tools when it runs (Stryker by `npx`, cosmic-ray by `uvx`); nothing else needs them, and CI doesn't run it. The core's tool doesn't break texts: the recorded words and the translations' tests hold those.
+
 ---
 
 ## Pull request guidelines

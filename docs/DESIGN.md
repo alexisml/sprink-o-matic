@@ -1023,6 +1023,7 @@ Contents:
 - **What the figure is:** until the night begins, the plan as last worked out, every hour; while it runs, the litres given so far; once it is over, "—" and "no plan yet" until the next plan, minutes later.
 - **Writer's defaults:**
   - *Two titles:* "Water planned for tonight" ("Agua planificada para esta noche") for the plan, and for the lack of one; "Water tonight" ("Agua de esta noche") while a night runs, over its "given so far". *Rejected:* "planned" always, which would be untrue over what was given; "Water given tonight", which says "given" twice in one card; one title for both that says neither, which is what he asked about.
+  - *The same titles in Off and in a dry run,* weighed and accepted by the owner: the plan is worked out in every mode, and the banner right above the figures names the mode and says that no night runs or no valve opens. *Rejected:* a title of its own for those modes, which would say the banner's words again.
   - *The same name where the figure is chosen,* in the settings. A test holds the two together, since Home Assistant's texts and the panel's are in different tables.
   - *"Last 7 days" is over the marks,* in the caption style of the line above it. *Rejected:* under them, where the pressed day's sentence goes; once for the whole card, away from the marks.
   - *The number is how many marks there are,* and `home.DAYS` decides that; the chart goes as far back as the marks. *Rejected:* a 7 in the texts, and another in the chart, as it was.

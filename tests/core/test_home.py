@@ -431,8 +431,8 @@ def _night(day, why=Why.WATER, stopped=None, waits=None, short=None):
                    estimated=False)
 
 
-def _run(day, source="auto", litres=300.0, estimated=False):
-    return Run(dt.datetime.combine(day, dt.time(1), TZ), "lawn", 12, litres, source, estimated, night=day)
+def _run(day, source="auto", litres=300.0, estimated=False, minutes=12):
+    return Run(dt.datetime.combine(day, dt.time(1), TZ), "lawn", minutes, litres, source, estimated, night=day)
 
 
 def _marked(settings, day=TODAY - dt.timedelta(days=1), **kw):
@@ -461,6 +461,14 @@ WINDY = _night(YESTERDAY, stopped="window_closed", waits={"rain": 5, "wind": 90}
     ({"nights": (WINDY,), "rain_days": ((YESTERDAY, 1.2),)}, ("waited", "wait", "waited: wind, rained 1 mm")),
     ({"nights": (_night(YESTERDAY, stopped="window_closed", waits={"rain": 90}, short=500.0),),
       "rain_days": ((YESTERDAY, 9.0),)}, ("rained", "wait", "waited: raining, rained 9 mm")),
+    # only rain that held the night makes it a day of rain, though it rained; and 1 mm is rain
+    ({"nights": (_night(YESTERDAY, stopped="window_closed", waits={"busy": 90}, short=500.0),),
+      "rain_days": ((YESTERDAY, 9.0),)}, ("waited", "wait", "waited: another watering running, rained 9 mm")),
+    ({"rain_days": ((YESTERDAY, home.RAINED_MM),)}, ("rained", "good", "rained 1 mm")),
+    # a run of no time is no watering, and one of a minute is; less than a litre owed is still owed
+    ({"runs": (_run(YESTERDAY, minutes=0),)}, ("none", "off", "no record")),
+    ({"runs": (_run(YESTERDAY, minutes=1),)}, ("watered", "good", "watered, 300 L")),
+    ({"nights": (_night(YESTERDAY, stopped="cut", short=0.5),)}, ("paused", "off", "the night stopped: cut by hand")),
     # the soak between passes is a part of watering: it never held the night, however long
     ({"nights": (_night(YESTERDAY, stopped="window_closed", waits={"soak": 78, "wind": 25}, short=500.0),)},
      ("waited", "wait", "waited: wind")),

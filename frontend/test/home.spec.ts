@@ -38,9 +38,11 @@ for (const lang of LANGUAGES) {
 }
 
 test("the banner is the first thing on Home, in every scene", async ({page}) => {
-  for (const name of ["week", "fresh", "watering", "short_night"]) {
+  for (const name of ["week", "fresh", "watering", "short_night", "wont_water"]) {
     await open(page, "en", scene("en", name));
     await expect(page.locator("main > *").first()).toHaveClass(/banner/);
+    await expect(page.locator(".banner h2")).toHaveCount(1);
+    await expect(page.locator(".banner").getByRole(scene("en", name).banner.tone === "bad" ? "alert" : "status")).toBeVisible();
   }
 });
 
@@ -127,12 +129,44 @@ for (const lang of LANGUAGES) {
   });
 }
 
+test("the line under each figure says what it is out of, or why there is none", async ({page}) => {
+  const view = scene("en", "week"), under = page.locator(".kpi p:last-child");
+  view.cards = ["limit", "water", "zones", "tank"];
+  view.zones[1].tonight = null;                                              // a zone the night knows nothing of
+  await open(page, "en", view);
+  await expect(under).toHaveText([`${view.tonight.limit.by} · about 199 min`, "120 min", "of 2", "of 2,000 L"]);
+  await expect(page.locator(".kpi .value")).toHaveText(["4,964 L", "about 3,000 L", "1", "about 1,468 L"]);
+  await expect(page.locator(".kpi p:first-child")).toHaveText(["What limits tonight", "Water planned for tonight", "Zones tonight", "Tank"]);
+  await expect(page.locator(".kpi h2")).toHaveCount(0);
+  view.cards = ["limit", "water", "month_cost", "zones"];
+  view.zones[1].tonight = view.zones[0].tonight;
+  view.tonight.limit.room_min = view.tonight.minutes = null;
+  view.tonight.under_way = true;                                             // it is the water's title alone that changes
+  await open(page, "en", view);
+  await expect(under).toHaveText([view.tonight.limit.by, "given so far", `of ${view.money.cap}`, "of 2"]);
+  await expect(page.locator(".kpi.zones .value")).toHaveText("2");
+  await expect(page.locator(".kpi.limit p").first()).toHaveText("What limits tonight");
+  Object.assign(view.tonight, {under_way: false});
+  Object.assign(view.tonight.limit, {room_l: null, off: "no limit is set"});
+  view.money.cap = null;
+  await open(page, "en", view);
+  await expect(under).toHaveText(["no limit is set", "0 min", "spent, with no limit", "of 2"]);
+  await expect(page.locator(".kpi.limit .value")).toHaveText(view.tonight.limit.by);
+  view.tonight.limit.off = null;
+  await open(page, "en", view);
+  await expect(under.first()).toHaveText("");
+});
+
 test("before the first plan the figures say so, and show no 0", async ({page}) => {
   const view = scene("en", "fresh");
   view.cards = ["limit", "water", "zones"];
   await open(page, "en", view);
   await expect(page.locator(".kpi .value")).toHaveText(["—", "—", "—"]);
   await expect(page.locator(".kpi.water")).toContainText("no plan yet");
+  view.tonight = null;                                                       // nor when there is no night to show at all
+  const {errors} = await open(page, "en", view);
+  await expect(page.locator(".kpi .value")).toHaveText(["—", "—", "—"]);
+  expect(errors).toEqual([]);
 });
 
 for (const lang of LANGUAGES) {
@@ -178,6 +212,50 @@ test("waterings one after the other are one time in words, and a block each", as
   await expect(page.locator(".block:not(.window)")).toHaveCount(3);
 });
 
+/** The timeline's marks as [left, width] in percent, a lane each: the window's, then the zones'. */
+const lanes = (page: Page) => page.locator(".timeline .lane").evaluateAll((all) => all.map((lane) =>
+  [...lane.querySelectorAll(".block")].map((b) => [b.className.trim(), ...b.getAttribute("style")!.match(/[\d.]+(?=%)/g)!.map(Number)])));
+const lefts = (page: Page, what: string) => page.locator(what).evaluateAll((all) => all.map((e) => Number(e.getAttribute("style")!.match(/[\d.]+(?=%)/)![0])));
+
+test("everything on the timeline is at its hour, from the first thing on it to the last", async ({page}) => {
+  const view = scene("en", "week"), n = view.tonight;
+  const at = (hm: string) => `2026-01-${hm >= "12" ? 12 : 13}T${hm}-03:00`;
+  const pass = (zone: string, start: string, end: string, now = false) => ({zone, start: at(start), end: at(end), now});
+  const drawn = async () => { await open(page, "en", view); await opened(page, "plan"); };
+  n.window = {...n.window, start: at("22:00"), end: at("05:00")};
+  n.passes = [pass("lawn", "23:00", "00:00"), pass("verge", "20:00", "21:00"), pass("lawn", "05:00", "06:00"), pass("gone", "02:00", "02:30")];
+  await drawn();                                                             // ten hours, neither end the window's
+  expect(await lanes(page)).toEqual([[["block window", 20, 70]], [["block", 30, 10], ["block", 90, 10]], [["block", 0, 10]], [["block", 60, 5]]]);
+  await expect(page.locator(".timeline p")).toHaveText(["Watering window 22:00–05:00", "Lawn 23:00–00:00, 05:00–06:00",
+                                                       "Verge 20:00–21:00", "gone 02:00–02:30"]);
+  await expect(page.locator(".hours span")).toHaveText(["20", "22", "0", "2", "4", "6"]);
+  expect(await lefts(page, ".hours span")).toEqual([0, 20, 40, 60, 80, 100]);
+  expect(await lefts(page, ".timeline .lane:nth-of-type(1) i")).toEqual([0, 20, 40, 60, 80, 100]);
+
+  n.passes = [pass("verge", "20:30", "21:30"), pass("lawn", "05:30", "06:30", true)];        // from half past
+  n.under_way = true;
+  for (const [now, left] of [["01:30", 50], ["19:00", 0], ["08:00", 100]] as const) {
+    view.at = at(now);
+    await drawn();
+    await expect(page.locator(".hours span")).toHaveText(["22", "0", "2", "4", "6"]);
+    expect(await lefts(page, ".hours span")).toEqual([15, 35, 55, 75, 95]);
+    expect(await lanes(page)).toEqual([[["block window", 15, 70]], [["block", 0, 10]], [["block running good", 90, 10]]]);
+    expect(await lefts(page, ".now-line")).toEqual([left, left, left]);
+  }
+});
+
+test("a night with nothing to draw says that nothing is watered", async ({page}) => {
+  const view = scene("en", "week"), n = view.tonight;
+  n.passes = [];
+  for (const [window, running] of [[n.window, false], [null, true]]) {
+    Object.assign(n, {window, under_way: running});
+    await open(page, "en", view);
+    await opened(page, "plan");
+    await expect(page.locator(".plan")).toContainText("No watering in this night.");
+    await expect(page.locator(".timeline")).toHaveCount(0);
+  }
+});
+
 test("the timeline's hours are the wall clock's, and left out on the night the clocks change", async ({page}) => {
   const view = scene("en", "planned");
   await open(page, "en", view);
@@ -207,6 +285,8 @@ for (const lang of LANGUAGES) {
     await days.nth(2).click();
     await expect(page.locator(".picked")).toContainText(view.zones[0].days[2].says);
     await expect(days.nth(2)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('.day[aria-pressed="false"]')).toHaveCount(13);
+    if (lang === "en") await expect(days).toHaveText(["T", "W", "T", "F", "S", "S", "M"]);
     await page.locator(".zone").nth(1).locator(".day").nth(6).click();                  // one said at a time
     await expect(page.locator(".picked")).toHaveCount(1);
     await page.locator(".zone").nth(1).locator(".day").nth(6).click();
@@ -347,6 +427,14 @@ test("with no history yet, or one that can't be read, the chart is a sentence", 
     await expect(page.locator("sprink-o-matic-week")).toContainText(says);
     await expect(page.locator("sprink-o-matic-week table")).toHaveCount(0);
   }
+  await expect(page.locator("sprink-o-matic-week [data-level=warning]")).toBeVisible();       // the last: it can't be read
+});
+
+test("with no zones the chart is that same sentence, and nothing is asked for", async ({page}) => {
+  const {asked} = await open(page, "en", {...scene("en", "week"), zones: []});
+  await opened(page, "history");
+  await expect(page.locator("sprink-o-matic-week")).toContainText(words("en")["page.days_none"]);
+  expect((await asked()).filter((m: any) => m.type === "recorder/statistics_during_period")).toEqual([]);
 });
 
 test("a zone whose deficit sensor is disabled is left out, and the others keep their colours", async ({page}) => {
@@ -355,4 +443,103 @@ test("a zone whose deficit sensor is disabled is left out, and the others keep t
   await open(page, "en", view, {statistics: all});
   await opened(page, "history");
   await expect(page.locator("sprink-o-matic-week thead th")).toHaveText(["Day", "Verge"]);
+});
+
+test.describe("the chart's parts", () => {
+  test.use({timezoneId: "Asia/Tokyo"});                                      // the browser's: the days are Home Assistant's
+
+  const HOUR = 3_600_000, noon = Date.parse("2026-01-10T12:00:00-03:00");
+  /** *Lawn* and *Verge* on days that differ, and three zones more, each a line, a dot and a colour of its own. */
+  function drawn() {
+    const view = scene("en", "week"), [lawn, verge] = view.zones;
+    const watered = (at: number, kind = "watered") => ({...lawn.days[6], kind, at: new Date(at).toISOString()});
+    Object.assign(lawn, {due_mm: 10, days: [watered(noon - HOUR), watered(noon), watered(noon + 24 * HOUR), watered(noon + 25.5 * HOUR),
+                                            watered(noon + 26 * HOUR, "problem"), {...lawn.days[0], kind: "watered"}]});
+    Object.assign(verge, {due_mm: 5, days: []});
+    const more = [3, 4, 5].map((n) => ({...verge, key: `z${n}`, name: `Zone ${n}`, deficit_id: `sensor.z${n}`}));
+    const dry = {...verge, key: "none", name: "No limit", deficit_id: "sensor.none", due_mm: 0};      // no share of nothing
+    const rows = (...all: [number, number | null][]) => all.map(([h, mean]) => ({start: noon + h * HOUR, mean}));
+    view.zones = [lawn, verge, ...more, dry];
+    return {view, statistics: {
+      [lawn.deficit_id]: rows([0, 4], [1, null], [24, 5], [25, 6], [26, 7]),
+      [verge.deficit_id]: rows([-24, -1], [11, 1]),                          // 23:00 there, and the next day in Tokyo
+      ...Object.fromEntries([...more, dry].map((z) => [z.deficit_id, rows([24, 1])]))}};
+  }
+
+  test("each line, its dots, the limit and the axes, as Home Assistant's chart gets them", async ({page}) => {
+    test.skip(!hasElements(), "drawn by Home Assistant's chart alone");
+    const {view, statistics} = drawn();
+    const read = async (ink: string, first: string) => {
+      await open(page, "en", view, {statistics});
+      await page.evaluate(([ink, first]) => {
+        for (const [k, v] of [["--secondary-text-color", ink], ["--color-1", first]]) {
+          if (v) document.documentElement.style.setProperty(k, ` ${v} `);
+        }
+      }, [ink, first]);
+      await opened(page, "history");
+      const chart = page.locator("sprink-o-matic-week ha-chart-base");
+      await expect(chart).toBeAttached();
+      return chart.evaluate((e: any) => ({data: e.data, options: {...e.options, tip: e.options.tooltip.valueFormatter(12)}, now: Date.now(),
+        span: [Number(e.options.xAxis.min), Number(e.options.xAxis.max)]}));
+    };
+    const {data, options, span, now} = await read("#123456", "#abcdef");
+    const line = (id: string, name: string, type: string, color: string, points: number[][]) =>
+      ({type: "line", id, name, showSymbol: false, data: points, color, lineStyle: {width: 2, type}});
+    const dots = (id: string, name: string, symbol: string, color: string, points: number[][]) =>
+      ({type: "line", id: `${id}-waterings`, name: `${name}, waterings`, showSymbol: true, symbol, symbolSize: 10, color, lineStyle: {width: 0}, data: points});
+    const h = (hours: number) => noon + hours * HOUR, one = [[h(24), 20]];
+    expect(data).toEqual([
+      line("lawn", "Lawn", "solid", "#abcdef", [[h(0), 40], [h(24), 50], [h(25), 60], [h(26), 70]]),
+      line("verge", "Verge", "dashed", "#4269d0", [[h(-24), -20], [h(11), 20]]),
+      line("z3", "Zone 3", "dotted", "#4269d0", one), line("z4", "Zone 4", "solid", "#4269d0", one), line("z5", "Zone 5", "dashed", "#4269d0", one),
+      dots("lawn", "Lawn", "circle", "#abcdef", [[h(0), 40], [h(24), 50], [h(25.5), 60]]),    // only waterings, and since the first figure
+      dots("verge", "Verge", "rect", "#4269d0", []), dots("z3", "Zone 3", "triangle", "#4269d0", []),
+      dots("z4", "Zone 4", "diamond", "#4269d0", []), dots("z5", "Zone 5", "circle", "#4269d0", []),
+      {type: "line", id: "limit", name: "Needs water", showSymbol: false, color: "#123456", lineStyle: {width: 1.5}, data: [[span[0], 100], [expect.any(Number), 100]]},
+    ]);
+    expect(options).toMatchObject({
+      xAxis: {type: "time"}, yAxis: {type: "value", axisLabel: {formatter: "{value}%"}}, tooltip: {trigger: "axis"}, tip: "12%",
+      grid: {top: 12, left: 4, right: 12, bottom: 4, containLabel: true}});
+    expect(Math.abs(now - span[1])).toBeLessThan(60_000);
+    expect((span[1] - span[0]) / (24 * HOUR)).toBeCloseTo(view.zones[0].days.length, 2);
+    expect((await read("", "")).data.at(-1).color).toBe("#727272");
+  });
+
+  test("the legend has each line's colour and dashes", async ({page}) => {
+    test.skip(!hasElements(), "drawn by Home Assistant's chart alone");
+    const {view, statistics} = drawn();
+    await open(page, "en", view, {statistics});
+    await opened(page, "history");
+    const legend = page.locator("sprink-o-matic-week .legend");
+    await expect(legend).toHaveCSS("display", "flex");
+    expect(await legend.locator("line").evaluateAll((all) => all.map((e) => [e.getAttribute("style"), e.getAttribute("stroke-dasharray")]))).toEqual([
+      ...["none", "7 4", "2 3", "none", "7 4"].map((d) => ["stroke:#4269d0", d]), ["stroke:var(--secondary-text-color)", "none"]]);
+  });
+
+  test("the table has the most of each of Home Assistant's days, in order, and a dash for a day without figures", async ({page}) => {
+    const {view, statistics} = drawn();
+    view.zones = view.zones.slice(0, 2);
+    await open(page, "en", view, {statistics});
+    await opened(page, "history");
+    const week = page.locator("sprink-o-matic-week");
+    await expect(week.locator("tbody tr")).toHaveText([/Jan 9.*—.*-20%/s, /Jan 10.*40%.*20%/s, /Jan 11.*70%.*—/s]);
+    await expect(week.locator("p").first()).toHaveText(`${words("en")["page.days_chart"].replace("{days}", "6")} ${words("en")["page.days_spare"]}`);
+    statistics[view.zones[1].deficit_id] = [];
+    await open(page, "en", view, {statistics});
+    await opened(page, "history");
+    await expect(week.locator("p").first()).toHaveText(words("en")["page.days_chart"].replace("{days}", "6"));
+  });
+
+  test("a zone without its sensor isn't asked for, and until the answer it says that it is loading", async ({page}) => {
+    const {view} = drawn(), [, verge] = view.zones;
+    view.zones = [{...view.zones[0], deficit_id: null}, verge];
+    await open(page, "en", view);
+    const ids = page.evaluate(() => new Promise((asked) => {
+      const panel = document.querySelector("sprink-o-matic-panel") as any;
+      panel.hass = {...panel.hass, callWS: (m: any) => { asked(m.statistic_ids); return new Promise(() => {}); }};
+    }));
+    await opened(page, "history");
+    expect(await ids).toEqual([verge.deficit_id]);
+    await expect(page.locator("sprink-o-matic-week")).toContainText(words("en")["page.loading"]);
+  });
 });
