@@ -119,7 +119,9 @@ uv run python scripts/mutate.py          # the core's and the panel's lines chan
 uv run python scripts/mutate.py --help   # one of the two, whole files, another base, fewer tests
 ```
 
-Kill each survivor with a test, or be sure that it changes nothing a person or a caller can see. It takes minutes for a few lines and much longer with `--whole`: a mutant that survives has run every test. It fetches its tools when it runs (Stryker by `npx`, cosmic-ray by `uvx`); nothing else needs them, and CI doesn't run it. The core's tool doesn't break texts: the recorded words and the translations' tests hold those.
+**On a Mac, run the panel's with `--container`,** with Docker running. Each browser started on macOS leaves a few ports taken in its window server until you log out, and a run starts thousands: enough of them end the session. In the container it starts none on the Mac. It uses two processors, so it is slower, and fetches Playwright's image (about 1 GB) the first time.
+
+Kill each survivor with a test, or be sure that it changes nothing a person or a caller can see. It takes minutes for a few lines and much longer with `--whole`: a mutant that survives has run every test. It fetches its tools when it runs (Stryker by `npx`, cosmic-ray by `uvx`); nothing else needs them, and CI doesn't run it. The two tests that read the panel's source, `elements.spec.ts`'s, don't run then, as the tool rewrites it: a line that names a Home Assistant element is held by them in the ordinary run. The core's tool doesn't break texts: the recorded words and the translations' tests hold those.
 
 ---
 

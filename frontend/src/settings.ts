@@ -9,7 +9,7 @@ import {property, state} from "lit/decorators.js";
 
 import {control, type Around, type Field} from "./controls";
 import {about, number, readable, say, when, type Words} from "./format";
-import {alert, button, card, elements, links, more, spinner, toast, toggle, type Link} from "./ha";
+import {alert, button, card, elements, failure, links, lost, more, spinner, toast, toggle, type Link, type Note} from "./ha";
 import {plain, same} from "./numbers";
 import {shared} from "./styles";
 import type {Figures, Hass, Question} from "./types";
@@ -19,6 +19,7 @@ export const SETTINGS_PAGES = ["site", "tariff", "zones", "budget", "tank", "wai
   "inputs"];
 const ZONES = "zones";
 const NEW = "new-zone";                   // in a zone's place: one to add (a key has no dash)
+const NEW_ZONE = `${ZONES}/${NEW}`;
 
 /** What the commands call the page at an address: a zone's with its key, a new one's without. */
 function named(at: string): {page: string; zone?: string} {
@@ -63,6 +64,7 @@ type Saved = {status: "stale"; zone?: undefined} | (Checked & {status: "saved" |
 export interface Draft {
   seen: string;
   values: Record<string, unknown>;
+  unsure?: boolean;                       // its save had no answer: it may be stored
 }
 
 const ADVANCED = "sprink_o_matic_advanced";           // the switch, remembered by each browser
@@ -84,7 +86,7 @@ export class SprinkOMaticSettings extends LitElement {
   @state() private says: string[] | null = null;      // of the values typed; null: of those stored
   @state() private plans: Plans | null = null;
   @state() private noPlan: string | null = null;      // why there is none
-  @state() private note: {says: string; error?: boolean} | null = null;
+  @state() private note: Note & {passing?: boolean} | null = null;         // passing: a read that works ends it
   @state() private busy = false;
   @state() private advanced = localStorage.getItem(ADVANCED) === "1";
 
@@ -112,8 +114,8 @@ export class SprinkOMaticSettings extends LitElement {
     this.dispatchEvent(new Event("settings-drawn"));             // the drafts may have changed: the panel marks them
     // Loaded again, the page is read again too: it may have been changed elsewhere. A save reads its own page
     // itself; another one opened meanwhile is read after it.
-    const read = ["page", "language", "loaded"].some((k) => changed.has(k)) || changed.has("busy") && !this.got;
-    if (read && this.loaded && !this.busy) void this.load();
+    const read = ["page", "language", "loaded", "lost"].some((k) => changed.has(k)) || changed.has("busy") && !this.got;
+    if (read && this.loaded && !this.lost && !this.busy) void this.load();
     else if (changed.has("show")) void this.reveal(this.show);
   }
 
@@ -123,16 +125,15 @@ export class SprinkOMaticSettings extends LitElement {
     return this.drafts.get(this.page ?? "")?.values ?? {};
   }
 
-  private t(key: string, vars: Record<string, string | number> = {}): string {
-    return say(this.words, `page.${key}`, vars);
-  }
+  private readonly t = (key: string, vars: Record<string, string | number> = {}): string => say(this.words, `page.${key}`, vars);
 
   private call<T>(command: string, msg: Record<string, unknown>): Promise<T> {
     return this.hass!.callWS<T>({type: `sprink_o_matic/settings/${command}`, language: this.language, ...msg});
   }
 
-  private failed(err: unknown): void {
-    this.note = {says: this.t("failed", {error: (err as {message?: string})?.message ?? String(err)}), error: true};
+  /** `unknown`: what isn't known with no answer to a save. Of a read there is nothing to say once another works. */
+  private failed(err: unknown, unknown = ""): void {
+    this.note = {...failure(this.t, err, "failed", unknown), passing: !unknown && lost(err)};
   }
 
   /** What was checked or worked out for the values typed, gone, and no answer for them still to come. */
@@ -156,18 +157,47 @@ export class SprinkOMaticSettings extends LitElement {
         if (at.startsWith(`${ZONES}/`) && !zones.has(at.split("/")[1])) this.drafts.delete(at);
       }
       this.got = got;
-      const draft = this.drafts.get(this.page ?? "");
+      if (first || this.note?.passing) this.note = null;
+      await this.settle(got);
+      if (ask !== this.asked) return true;
+      const draft = this.left(this.page ?? "", got.page);
       if (draft && got.page && draft.seen !== got.page.seen) {
         draft.seen = got.page.seen;                   // the next save goes onto the values now shown
-        this.note = {says: this.t("settings_stale"), error: true};
+        this.note = {level: "error", says: this.t("settings_stale")};
       }
       if (draft && got.page) void this.check("check");
       if (first && this.show) void this.reveal(this.show);
       return true;
     } catch (err) {
-      if (ask === this.asked) this.failed(err);
+      if (ask !== this.asked) return false;
+      if (named(this.page ?? "").zone && (err as {code?: string})?.code === "not_found") this.go(ZONES, true);    // removed
+      else this.failed(err);
       return false;
     }
+  }
+
+  /** The other saves with no answer: their pages are read too, so none of them stays marked if it was stored. A new
+   * zone's was if there is one of its name, which a save refuses to have twice: its page is then that zone's. */
+  private async settle({zones}: Got): Promise<void> {
+    for (const [at, draft] of [...this.drafts].filter(([, {unsure}]) => unsure)) {
+      const zone = at === NEW_ZONE && zones.find(({name}) => name === draft.values.name);
+      if (zone) {
+        this.drafts.delete(at);
+        if (at === this.page) this.go(`${ZONES}/${zone.key}`, true);
+      } else if (at !== this.page) this.left(at, (await this.call<Got>("get", named(at))).page);
+      draft.unsure = false;
+    }
+  }
+
+  /** What is typed on a page and not stored yet: a save with no answer may have been. With nothing left, it was. */
+  private left(at: string, page: SettingsPage | null): Draft | undefined {
+    const draft = this.drafts.get(at);
+    if (!draft || !page) return draft;
+    for (const f of page.fields) if (f.key in draft.values && same(draft.values[f.key], f.value)) delete draft.values[f.key];
+    if (Object.keys(draft.values).length) return draft;
+    this.drafts.delete(at);
+    if (at === this.page) this.note = null;
+    return undefined;
   }
 
   /** Brings a field into view, and keeps it there while the page grows: Home Assistant loads what draws a field
@@ -230,7 +260,7 @@ export class SprinkOMaticSettings extends LitElement {
   }
 
   private refused(why = "settings_refused"): void {
-    this.note = {says: this.t(why), error: true};
+    this.note = {level: "error", says: this.t(why)};
     void this.reveal(this.problems.find((p) => p.key)?.key);
   }
 
@@ -262,7 +292,7 @@ export class SprinkOMaticSettings extends LitElement {
         this.refused();
         return;
       }
-      const to = action === "remove" ? ZONES : page === `${ZONES}/${NEW}` ? `${ZONES}/${got.zone}` : page;
+      const to = action === "remove" ? ZONES : page === NEW_ZONE ? `${ZONES}/${got.zone}` : page;
       if (got.status === "saved" && to !== page) {
         toast(this, this.t("settings_saved"));
         this.go(to, true);
@@ -270,9 +300,11 @@ export class SprinkOMaticSettings extends LitElement {
       }
       if (!await this.load()) return;
       if (got.status === "saved") toast(this, this.t("settings_saved"));
-      else this.note = {says: this.t("settings_stale"), error: true};
+      else this.note = {level: "error", says: this.t("settings_stale")};
     } catch (err) {
-      this.failed(err);
+      const draft = this.drafts.get(page);
+      if (draft && lost(err)) draft.unsure = true;
+      this.failed(err, this.t("lost_done"));
     } finally {
       this.busy = false;
     }
@@ -285,9 +317,9 @@ export class SprinkOMaticSettings extends LitElement {
   // ---- drawing -----------------------------------------------------------------------------------------
 
   protected render(): TemplateResult {
-    const note = this.note ? alert(this.note.error ? "error" : "info", this.note.says, nothing, "said")
+    const note = this.note ? alert(this.note.level, this.note.says, nothing, "said")
       : !this.loaded && !this.busy ? alert("info", this.t("unloaded")) : nothing;
-    if (!this.got) return html`${note}${this.note?.error ? nothing : spinner(this.t("loading"))}`;
+    if (!this.got) return html`${note}${this.note ? nothing : spinner(this.t("loading"))}`;
     if (this.got.page) return this.settings(this.got.page, note);
     return html`${this.page === ZONES ? this.zones(this.got) : this.list(this.got.pages)}${note}`;
   }
@@ -304,7 +336,7 @@ export class SprinkOMaticSettings extends LitElement {
   private zones(got: Got): TemplateResult {
     const {title = "", about} = got.pages.find((p) => p.page === ZONES) ?? {};
     return html`${this.head(title, about)}${links(title, [...got.zones.map((z) => this.link(`${ZONES}/${z.key}`, z.name)),
-                                                          this.link(`${ZONES}/${NEW}`, this.t("settings_zone_add"))])}`;
+                                                          this.link(NEW_ZONE, this.t("settings_zone_add"))])}`;
   }
 
   /** To a page of the settings, marked while something typed on it, or under it, isn't saved. */
@@ -385,11 +417,7 @@ export class SprinkOMaticSettings extends LitElement {
   static styles = [shared, elements, css`
     :host { display: block; }
     .says, .rest, .none, .advanced { margin: 0 4px 12px; }
-    .setting { padding: 12px 0; border-top: 1px solid var(--divider-color); }
-    .setting:first-of-type { border-top: none; padding-top: 0; }
-    .setting:last-of-type { padding-bottom: 0; }
     .setting.shown { outline: 2px solid var(--primary-color); outline-offset: 4px; border-radius: 4px; }
-    .setting.typed { border-inline-start: 3px solid var(--primary-color); padding-inline-start: 12px; }
     .label { margin: 0; }
     .months { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 12px; margin-top: 8px; }
     .check { display: flex; align-items: center; gap: 8px; min-height: 44px; }

@@ -1,6 +1,6 @@
 import {expect, test, type Page} from "@playwright/test";
 
-import {LANGUAGES, PHONE, hasElements, open, scene, text, words} from "./harness";
+import {LANGUAGES, LOST, PHONE, alerts, connection, hasElements, open, scene, text, words} from "./harness";
 
 // Home at a glance (D-73): the banner, the figures, the night's lines and timeline, and each zone's last days.
 
@@ -391,12 +391,27 @@ test("a zone with water to spare goes under 0%: nothing cuts its line, and the p
   await expect(week.locator("tbody tr").last()).toContainText("-50%");
   if (hasElements()) {
     const {yAxis} = await week.locator("ha-chart-base").evaluate((e: any) => e.options);
-    expect(yAxis.min).toBeUndefined();                        // Home Assistant's chart then goes from 0, or from the lowest
+    expect(yAxis).toMatchObject({min: -100, max: 200});
   }
   await open(page, "es", view, {statistics: statistics(view)});
   await opened(page, "history");
   await expect(week.locator("tbody")).toBeAttached();
   await expect(week).not.toContainText(W["page.days_spare"]);
+});
+
+test("the week's chart has the simulator's scale: a zone past it is flat at the top, with a mark, and its figure real", async ({page}) => {
+  const view = scene("es", "week"), figures = statistics(view), W = words("es"), {due_mm, deficit_id} = view.zones[1];
+  figures[deficit_id].forEach((r: any) => { r.mean = due_mm * 2.5; });
+  await open(page, "es", view, {statistics: figures});
+  await opened(page, "history");
+  const week = page.locator("sprink-o-matic-week");
+  await expect(week.locator("tbody tr").last()).toContainText("250%");
+  if (!hasElements()) return;
+  const data = await week.locator("ha-chart-base").evaluate((e: any) => e.data), line = data.find((s: any) => s.id === "verge").data;
+  expect(new Set(line.map((p: any) => p.slice(1).join()))).toEqual(new Set(["200,250"]));
+  const past = data.filter((s: any) => /-past$/.test(s.id));
+  expect(past.map((s: any) => s.data.map((d: any) => [d.value[0], d.label.formatter]))).toEqual([[[line[84][0], W["page.days_over"].replace("{percent}", "200")]]]);
+  expect(past[0].data[0].label.align).toBe("center");                                    // half way through the week
 });
 
 for (const width of [320, 375, 412, 1280]) {
@@ -430,11 +445,35 @@ test("with no history yet, or one that can't be read, the chart is a sentence", 
   await expect(page.locator("sprink-o-matic-week [data-level=warning]")).toBeVisible();       // the last: it can't be read
 });
 
+test("the week's figures lost with the connection are said, and read again once it is back", async ({page}) => {
+  const view = scene("en", "week"), {asked} = await open(page, "en", view, {
+    answers: {"recorder/statistics_during_period": [LOST, statistics(view)]}});
+  await opened(page, "history");
+  const said = alerts(page, "warning", "sprink-o-matic-week");
+  await expect(said).toHaveText(words("en")["page.lost_answer"]);
+  const back = async () => { await connection(page, "disconnected"); await connection(page, "ready"); };
+  await back();
+  await expect(said).toHaveCount(0);
+  await expect(page.locator("sprink-o-matic-week table")).toHaveCount(1);
+  await back();                                                                    // nothing was lost: nothing to ask
+  await page.waitForTimeout(100);
+  expect((await asked()).filter((m: any) => m.type === "recorder/statistics_during_period")).toHaveLength(2);
+});
+
 test("with no zones the chart is that same sentence, and nothing is asked for", async ({page}) => {
   const {asked} = await open(page, "en", {...scene("en", "week"), zones: []});
   await opened(page, "history");
   await expect(page.locator("sprink-o-matic-week")).toContainText(words("en")["page.days_none"]);
   expect((await asked()).filter((m: any) => m.type === "recorder/statistics_during_period")).toEqual([]);
+});
+
+test("a day's mark has its weekday's letter as Home Assistant's language writes it: Wednesday is X in Spain alone", async ({page}) => {
+  for (const [lang, letters] of [["en", "SMTWTFS"], ["es", "DLMXJVS"], ["es-419", "DLMMJVS"]] as const) {
+    const view = scene(lang, "week");
+    await open(page, lang, view);
+    await expect(page.locator(".zone").first().locator(".day span")).toHaveText(
+      view.zones[0].days.map((d: any) => letters[new Date(d.day).getUTCDay()]));
+  }
 });
 
 test("a zone whose deficit sensor is disabled is left out, and the others keep their colours", async ({page}) => {
@@ -483,10 +522,11 @@ test.describe("the chart's parts", () => {
         span: [Number(e.options.xAxis.min), Number(e.options.xAxis.max)]}));
     };
     const {data, options, span, now} = await read("#123456", "#abcdef");
+    const both = ([at, percent]: number[]) => [at, percent, percent], encode = {x: 0, y: 1, tooltip: 2};       // drawn, and told
     const line = (id: string, name: string, type: string, color: string, points: number[][]) =>
-      ({type: "line", id, name, showSymbol: false, data: points, color, lineStyle: {width: 2, type}});
+      ({type: "line", id, name, showSymbol: false, data: points.map(both), encode, color, lineStyle: {width: 2, type}});
     const dots = (id: string, name: string, symbol: string, color: string, points: number[][]) =>
-      ({type: "line", id: `${id}-waterings`, name: `${name}, waterings`, showSymbol: true, symbol, symbolSize: 10, color, lineStyle: {width: 0}, data: points});
+      ({type: "line", id: `${id}-waterings`, name: `${name}, waterings`, showSymbol: true, symbol, symbolSize: 10, color, lineStyle: {width: 0}, data: points.map(both), encode});
     const h = (hours: number) => noon + hours * HOUR, one = [[h(24), 20]];
     expect(data).toEqual([
       line("lawn", "Lawn", "solid", "#abcdef", [[h(0), 40], [h(24), 50], [h(25), 60], [h(26), 70]]),
@@ -498,7 +538,7 @@ test.describe("the chart's parts", () => {
       {type: "line", id: "limit", name: "Needs water", showSymbol: false, color: "#123456", lineStyle: {width: 1.5}, data: [[span[0], 100], [expect.any(Number), 100]]},
     ]);
     expect(options).toMatchObject({
-      xAxis: {type: "time"}, yAxis: {type: "value", axisLabel: {formatter: "{value}%"}}, tooltip: {trigger: "axis"}, tip: "12%",
+      xAxis: {type: "time"}, yAxis: {type: "value", axisLabel: {formatter: "{value}%"}, min: -100, max: 200, interval: 100}, tooltip: {trigger: "axis"}, tip: "12%",
       grid: {top: 12, left: 4, right: 12, bottom: 4, containLabel: true}});
     expect(Math.abs(now - span[1])).toBeLessThan(60_000);
     expect((span[1] - span[0]) / (24 * HOUR)).toBeCloseTo(view.zones[0].days.length, 2);

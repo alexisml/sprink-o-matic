@@ -9,10 +9,13 @@ import {alerts, hasElements, open, scene, words} from "./harness";
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const source = Object.fromEntries(readdirSync(SRC).map((f) => [f, readFileSync(join(SRC, f), "utf-8")]));
+/** Mutation testing rewrites the source, so what is read in it says nothing then (scripts/mutate.py). */
+const REWRITTEN = Object.values(source).some((text) => text.includes("stryMutAct_"));
 /** Told apart from Home Assistant's: a card is drawn the same without it. */
 const FREE = ["ha-card"];
 
 test("an element used is one relied on, each asked for before it is used, and named only in the shared layer", () => {
+  test.skip(REWRITTEN);
   const used = (text: string) => new Set([...text.matchAll(/<(ha(?:ss)?-[a-z-]+)/g)].map((m) => m[1]).filter((t) => t !== "ha-panel-custom"));
   const all = Object.values(source).join("\n");
   expect([...used(all)].sort()).toEqual(Object.keys(RELIED).sort());
@@ -25,6 +28,7 @@ test("an element used is one relied on, each asked for before it is used, and na
 });
 
 test("every property set on them is one relied on", () => {
+  test.skip(REWRITTEN);
   for (const [tag, props] of Object.entries(RELIED)) {
     for (const [, attrs] of Object.values(source).join("\n").matchAll(new RegExp(`<${tag}((?:\\s+[^>$]*(?:\\$\\{[^}]*(?:\\{[^}]*\\}[^}]*)*\\})?)*)`, "g"))) {
       for (const [, name] of attrs.matchAll(/[\s](?:\.|\?)([a-zA-Z]+)=/g)) expect(props, `${tag}: ${name}`).toContain(name);

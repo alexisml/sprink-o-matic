@@ -84,7 +84,7 @@ What every setting means, its unit, range and default, is on the [setup page](ma
   - any user of their Home Assistant who isn't read-only can press them, in Live too, not only administrators;
   - the action `sprink_o_matic.force` does the same (`when` is `now` or `tonight`; `full` for force full), and can give every zone an amount of the user's own instead (`amount_mm`, with `full`), whatever its dryness but still at most its maximum dose;
   - the action `sprink_o_matic.force_figures` takes the same data, waters nothing, and answers what that press would water and cost now (`litres`, `cost`, `extra_cost`, per zone in `zones`) and whether it would be `refused`;
-  - `button.sprink_o_matic_cut` stops a forced watering that has begun. One set for tonight is taken back before its night with `sprink_o_matic.cancel_force`, and a change of mode drops it.
+  - `button.sprink_o_matic_cut` stops a forced watering that has begun. One set for tonight is cancelled before its night with `sprink_o_matic.cancel_force`, and a change of mode cancels it.
 - **Messages:** the events on Home Assistant's bus (`sprink_o_matic_event`, by type: `night_started`, `pass_started`, `pass_ended`, `night_ended`, `alert_on`, `alert_off`, `live_restart`, `valve_switched_off`, `force_cancelled`, `budget_gone`, `summary`) can be sent anywhere with the blueprint `blueprints/automation/sprink_o_matic/messages.yaml`, imported from its address, <https://github.com/alexisml/sprink-o-matic/blob/main/blueprints/automation/sprink_o_matic/messages.yaml> ([Events](manual/events.md)). In Live, set the safety message too.
 
 ## Goal 3: simulate the user's own past
@@ -92,7 +92,8 @@ What every setting means, its unit, range and default, is on the [setup page](ma
 **Done when:** the user has seen what Sprink-O-Matic would have watered and cost over a real stretch of their past, with today's settings, and with the changes worth comparing.
 
 - It needs a rain gauge (`entities.rain_daily` or `entities.rain_rate`) with history, and about a month more of station history than the days asked for. With rain from the forecast only, it refuses: say so, and why.
-- Run `sprink_o_matic.simulate` (an administrator; "Return response" on). It waters nothing and changes no setting, but each run replaces the last stored report: tell the user what each run is for before it. Start with today's settings over a recent stretch, then over the hottest month the recorder holds:
+- The user can also try the budget care, the month's budget, the rest nights and each zone's deficit by themselves, a month at most, in the panel: Settings → Simulator (an administrator; not in 2026.12.8 yet). For anything else, or longer:
+- Run `sprink_o_matic.simulate` (an administrator; "Return response" on). It waters nothing and changes no setting, and stores nothing (not in 2026.12.8 yet: up to that release each run replaces the last stored report): tell the user what each run is for before it. Start with today's settings over a recent stretch, then over the hottest month the recorder holds:
 
 ```yaml
 action: sprink_o_matic.simulate
@@ -104,7 +105,7 @@ data:
   forecast: none
 ```
 
-- **Read the report** before anything else: `notes` say what the replay assumed. Then `totals` (litres per zone; cost, nights watered and nights stopped early, for the whole run; each zone's nights by verdict, `totals.verdicts`; the days each zone spent past its due mark), `real` (what the integration's own records hold for the same days), `gaps` (missing station hours), and `days` (one row per day).
+- **Read the report** before anything else: `notes` say what the replay assumed. Then `totals` (litres per zone; cost, nights watered and nights stopped early, for the whole run; each zone's nights by verdict, `totals.verdicts`; the days each zone spent past its due mark), `real` (what the integration's own records hold for the same days), `gaps` (missing station hours), and `days` (one row per day; not in 2026.12.8 yet: in each, `days.says` tells that night in words, zone by zone).
 - **Compare a few settings,** one change per run, all else the same: pass them in `settings` by path, as in the example below, and a budget care in `care`. Run each twice, with `forecast` `none` and `perfect`: the truth lies between.
 
 ```yaml
@@ -118,7 +119,7 @@ data:
   care: normal
 ```
 
-- Say what a replay can't see: today's settings and tariff apply to every past day; wind and rain inside an hour are averaged; past forecasts aren't kept. The notes count where it mattered. The last run also shows on `sensor.sprink_o_matic_simulation`; each run replaces the one kept before, so note the figures you compare. The [simulator page](manual/simulator.md) has the rest.
+- Say what a replay can't see: today's settings and tariff apply to every past day; wind and rain inside an hour are averaged; past forecasts aren't kept. The notes count where it mattered. Note the figures you compare: no report is kept (not in 2026.12.8 yet: up to that release the last one is, and shows on the simulation sensor). The [simulator page](manual/simulator.md) has the rest.
 
 ## Goal 4: recommend
 

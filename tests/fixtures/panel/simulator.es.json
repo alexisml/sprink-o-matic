@@ -1,0 +1,2478 @@
+{
+ "info": {
+  "days_max": 31,
+  "entry_id": "entry",
+  "fields": [
+   {
+    "advanced": false,
+    "changed": false,
+    "choices": [
+     {
+      "label": "Conservador",
+      "says": "Suele ser el que más dinero guarda para después, así que puede dar menos agua ahora. Calcula como si viniera seco: hasta fin de mes, un 20% más de evaporación que lo habitual y nada de lluvia, diga lo que diga el pronóstico.",
+      "value": "strict"
+     },
+     {
+      "label": "Equilibrado",
+      "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta 7 días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
+      "value": "normal"
+     },
+     {
+      "label": "Flexible",
+      "says": "Acá es igual a Equilibrado: contaría con la lluvia habitual del mes, y en Presupuesto no está puesta la lluvia normal.",
+      "value": "relaxed"
+     },
+     {
+      "label": "Sin reserva",
+      "says": "No guarda dinero para después, venga el clima que venga: las zonas reciben lo que necesitan hasta que se termina el dinero del mes o el de los últimos 12 meses.",
+      "value": "no_brakes"
+     },
+     {
+      "label": "Sin límite",
+      "says": "No pone ningún límite de dinero, venga el clima que venga: puede pasarse del presupuesto. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
+      "value": "yolo"
+     }
+    ],
+    "help": "Cuánto dinero del mes se guarda para las noches que faltan.",
+    "key": "budget_care",
+    "kind": "choice",
+    "label": "Cuidado del presupuesto",
+    "path": "care",
+    "required": true,
+    "value": "normal",
+    "zone": null
+   },
+   {
+    "above_low": false,
+    "advanced": false,
+    "changed": true,
+    "choices": null,
+    "default": null,
+    "help": "Lo máximo que puede costar un mes de verano, en la moneda de la factura.",
+    "high": 1000000000000.0,
+    "key": "budget_summer",
+    "kind": "number",
+    "label": "Máximo por mes de verano",
+    "low": 0,
+    "nullable": false,
+    "path": "budget.summer",
+    "required": true,
+    "unit": "",
+    "value": 3000.0,
+    "zone": null
+   },
+   {
+    "above_low": false,
+    "advanced": false,
+    "changed": true,
+    "choices": null,
+    "default": null,
+    "help": "Lo máximo que puede costar un mes de invierno.",
+    "high": 1000000000000.0,
+    "key": "budget_winter",
+    "kind": "number",
+    "label": "Máximo por mes de invierno",
+    "low": 0,
+    "nullable": false,
+    "path": "budget.winter",
+    "required": true,
+    "unit": "",
+    "value": 1500.0,
+    "zone": null
+   },
+   {
+    "above_low": false,
+    "advanced": false,
+    "changed": false,
+    "choices": null,
+    "default": 1,
+    "help": "Noches que descansa una zona después de un riego (0: ninguna, puede regar todas las noches). Cada zona puede tener la suya.",
+    "high": 14,
+    "key": "waits_rest_nights",
+    "kind": "integer",
+    "label": "Noches de descanso",
+    "low": 0,
+    "nullable": false,
+    "path": "waits.rest_nights",
+    "required": false,
+    "unit": "",
+    "value": 1,
+    "zone": null
+   },
+   {
+    "above_low": false,
+    "advanced": false,
+    "changed": true,
+    "choices": null,
+    "default": 8.0,
+    "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
+    "high": 100,
+    "key": "due_mm",
+    "kind": "number",
+    "label": "Déficit al que se riega",
+    "low": 1,
+    "nullable": false,
+    "path": "zones.lawn.due_mm",
+    "required": false,
+    "unit": "mm",
+    "value": 9.0,
+    "zone": "Lawn"
+   },
+   {
+    "above_low": false,
+    "advanced": false,
+    "changed": true,
+    "choices": null,
+    "default": 8.0,
+    "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
+    "high": 100,
+    "key": "due_mm",
+    "kind": "number",
+    "label": "Déficit al que se riega",
+    "low": 1,
+    "nullable": false,
+    "path": "zones.verge.due_mm",
+    "required": false,
+    "unit": "mm",
+    "value": 7.0,
+    "zone": "Verge"
+   }
+  ],
+  "first_day": "2026-03-06",
+  "last_day": "2027-04-09",
+  "made_with": "c24fd15c9d6c9641",
+  "manual": "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/simulator.md",
+  "mid_month": "Empieza a mitad de un mes de facturación: la simulación tiene para los días que quedan el dinero del mes entero.",
+  "money": {
+   "budget.summer": "$ 3 000",
+   "budget.winter": "$ 1 500",
+   "budget.year": "$ 15 000"
+  },
+  "months": [
+   {
+    "budget": "winter",
+    "days": 30,
+    "enough": true,
+    "ready": false,
+    "start": "2027-04-01"
+   },
+   {
+    "budget": "summer",
+    "days": 31,
+    "enough": true,
+    "ready": true,
+    "start": "2027-03-01"
+   },
+   {
+    "budget": "summer",
+    "days": 28,
+    "enough": true,
+    "ready": true,
+    "start": "2027-02-01"
+   },
+   {
+    "budget": "summer",
+    "days": 31,
+    "enough": true,
+    "ready": false,
+    "start": "2027-01-01"
+   },
+   {
+    "budget": "summer",
+    "days": 31,
+    "enough": true,
+    "ready": false,
+    "start": "2026-12-01"
+   },
+   {
+    "budget": "summer",
+    "days": 30,
+    "enough": true,
+    "ready": false,
+    "start": "2026-11-01"
+   },
+   {
+    "budget": "winter",
+    "days": 31,
+    "enough": true,
+    "ready": false,
+    "start": "2026-10-01"
+   },
+   {
+    "budget": "winter",
+    "days": 30,
+    "enough": true,
+    "ready": false,
+    "start": "2026-09-01"
+   },
+   {
+    "budget": "winter",
+    "days": 31,
+    "enough": true,
+    "ready": false,
+    "start": "2026-08-01"
+   },
+   {
+    "budget": "winter",
+    "days": 31,
+    "enough": true,
+    "ready": false,
+    "start": "2026-07-01"
+   },
+   {
+    "budget": "winter",
+    "days": 30,
+    "enough": true,
+    "ready": false,
+    "start": "2026-06-01"
+   },
+   {
+    "budget": "winter",
+    "days": 31,
+    "enough": true,
+    "ready": false,
+    "start": "2026-05-01"
+   },
+   {
+    "budget": "winter",
+    "days": 30,
+    "enough": true,
+    "ready": false,
+    "start": "2026-04-01"
+   },
+   {
+    "budget": "summer",
+    "days": 31,
+    "enough": false,
+    "ready": false,
+    "start": "2026-03-01"
+   }
+  ],
+  "own_rest": [],
+  "rain_gauge": true,
+  "year": 15000.0
+ },
+ "today": {
+  "as_of": "2027-04-10T12:00:00-03:00",
+  "days": [
+   {
+    "assumed": [],
+    "cost": 49.5,
+    "date": "2027-03-01",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 3000.0,
+     "verge": 1950.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 3000 L",
+     "Verge: regó, unos 1950 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-02",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 146.75,
+    "date": "2027-03-03",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 2975.0,
+     "verge": 1950.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 2975 L",
+     "Verge: regó, unos 1950 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 244.75,
+    "date": "2027-03-04",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 2950.0,
+     "verge": 1950.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 2950 L",
+     "Verge: regó, unos 1950 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 337.75,
+    "date": "2027-03-05",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 2875.0,
+     "verge": 1925.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 2875 L",
+     "Verge: regó, unos 1925 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 429.25,
+    "date": "2027-03-06",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 2825.0,
+     "verge": 1900.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 2825 L",
+     "Verge: regó, unos 1900 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 276.0,
+    "date": "2027-03-07",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 2750.0,
+     "verge": 1850.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 2750 L",
+     "Verge: regó, unos 1850 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 300.0,
+    "date": "2027-03-08",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 3000.0,
+     "verge": 2000.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 3000 L",
+     "Verge: regó, unos 2000 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-09",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 300.0,
+    "date": "2027-03-10",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 3000.0,
+     "verge": 2000.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 3000 L",
+     "Verge: regó, unos 2000 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-11",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 465.0,
+    "date": "2027-03-12",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 1075.0,
+     "verge": 725.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 1075 L",
+     "Verge: regó, unos 725 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-13",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-14",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-15",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-16",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-17",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-18",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-19",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-20",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-21",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-22",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-23",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-24",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-25",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-26",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-27",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-28",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-29",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-30",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-31",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   }
+  ],
+  "due_mm": {
+   "lawn": 9.0,
+   "verge": 7.0
+  },
+  "gaps": {
+   "days": [],
+   "et0_filled": 0,
+   "missing": 0,
+   "months": {},
+   "rain_unknown": 0,
+   "solar_missing": 0
+  },
+  "made_with": "c24fd15c9d6c9641",
+  "money": {
+   "cost": "$ 2 549",
+   "real": "$ 0"
+  },
+  "note_keys": [
+   "settings_now",
+   "wind_hour_mean",
+   "cost_estimated",
+   "gust_estimated",
+   "forecast_none",
+   "start_fresh"
+  ],
+  "notes": [
+   "Se aplican los ajustes y la tarifa de hoy a todos los días del período, no los de entonces.",
+   "El viento es el promedio de la hora en cada minuto: la simulación no ve un rato de viento o de calma dentro de una hora. Noches en que eso pudo cambiar la decisión (las lecturas más baja y más alta de la hora quedan a ambos lados del límite, o no se guardaron): 0.",
+   "Los costos son estimados: la casa se toma con su consumo esperado del mes.",
+   "Sin historial de ráfagas: el viento promedio de cada hora ocupa su lugar.",
+   "Sin pronóstico: la lluvia por venir nunca frena una noche, así que la simulación riega más que con uno.",
+   "Arranca como una instalación nueva, con el balance calculado desde el 2027-01-30."
+  ],
+  "period": [
+   "2027-03-01",
+   "2027-03-31",
+   31
+  ],
+  "real": {
+   "cost": 0.0,
+   "days_watered": 0,
+   "dry_run_l": {},
+   "kind": "none",
+   "litres": {},
+   "outside_l": {}
+  },
+  "request": {
+   "accounting": "as_if_watered",
+   "care": "normal",
+   "days": 31,
+   "forecast": "none",
+   "gust": "estimated",
+   "settings": {},
+   "start": "2027-03-01",
+   "start_from": "fresh"
+  },
+  "settings_changed": [],
+  "spin_up_from": "2027-01-30",
+  "totals": {
+   "cost": 2549.0,
+   "days_past_due": {
+    "lawn": 31,
+    "verge": 31
+   },
+   "litres": {
+    "lawn": 24450.0,
+    "verge": 16250.0
+   },
+   "nights_assumed": {
+    "rain": 0,
+    "wind": 0
+   },
+   "nights_watered": 9,
+   "stops": {},
+   "verdicts": {
+    "lawn": {
+     "no_budget": 19,
+     "water": 9,
+     "watered_last_night": 3
+    },
+    "verge": {
+     "no_budget": 19,
+     "water": 9,
+     "watered_last_night": 3
+    }
+   }
+  }
+ },
+ "tried": {
+  "as_of": "2027-04-10T12:00:00-03:00",
+  "days": [
+   {
+    "assumed": [],
+    "cost": 49.5,
+    "date": "2027-03-01",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 3000.0,
+     "verge": 1950.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 3000 L",
+     "Verge: regó, unos 1950 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-02",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-03",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: descansaba tras un riego",
+     "Verge: esperó: descansaba tras un riego"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "resting",
+     "verge": "resting"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 149.0,
+    "date": "2027-03-04",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 3000.0,
+     "verge": 2000.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 3000 L",
+     "Verge: regó, unos 2000 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-05",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-06",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: descansaba tras un riego",
+     "Verge: esperó: descansaba tras un riego"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "resting",
+     "verge": "resting"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 245.5,
+    "date": "2027-03-07",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 2950.0,
+     "verge": 1950.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 2950 L",
+     "Verge: regó, unos 1950 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-08",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-09",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: descansaba tras un riego",
+     "Verge: esperó: descansaba tras un riego"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "resting",
+     "verge": "resting"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 346.0,
+    "date": "2027-03-10",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 3000.0,
+     "verge": 1950.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 3000 L",
+     "Verge: regó, unos 1950 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-11",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-12",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: descansaba tras un riego",
+     "Verge: esperó: descansaba tras un riego"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "resting",
+     "verge": "resting"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 445.0,
+    "date": "2027-03-13",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {
+     "lawn": 3000.0,
+     "verge": 1950.0
+    },
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "watered",
+    "says": [
+     "Lawn: regó, unos 3000 L",
+     "Verge: regó, unos 1950 L"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "water",
+     "verge": "water"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-14",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: había regado la noche anterior",
+     "Verge: esperó: había regado la noche anterior"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "watered_last_night",
+     "verge": "watered_last_night"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-15",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "rested",
+    "says": [
+     "Lawn: esperó: descansaba tras un riego",
+     "Verge: esperó: descansaba tras un riego"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "resting",
+     "verge": "resting"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-16",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-17",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-18",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-19",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-20",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-21",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-22",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-23",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-24",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-25",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-26",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-27",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-28",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-29",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-30",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   },
+   {
+    "assumed": [],
+    "cost": 0.0,
+    "date": "2027-03-31",
+    "deficits_mm": {
+     "lawn": 25.0,
+     "verge": 25.0
+    },
+    "gaps": {
+     "et0_filled": 0,
+     "missing": 0,
+     "rain_unknown": 0,
+     "solar_missing": 0
+    },
+    "litres": {},
+    "past_due": [
+     "lawn",
+     "verge"
+    ],
+    "rain_mm": 0.0,
+    "reason": "money",
+    "says": [
+     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+    ],
+    "stopped": null,
+    "verdicts": {
+     "lawn": "no_budget",
+     "verge": "no_budget"
+    },
+    "waits_min": {}
+   }
+  ],
+  "due_mm": {
+   "lawn": 11.0,
+   "verge": 7.0
+  },
+  "gaps": {
+   "days": [],
+   "et0_filled": 0,
+   "missing": 0,
+   "months": {},
+   "rain_unknown": 0,
+   "solar_missing": 0
+  },
+  "made_with": "c24fd15c9d6c9641",
+  "money": {
+   "budget.summer": "$ 1 500",
+   "budget.winter": "$ 1 500",
+   "cost": "$ 1 235",
+   "real": "$ 0"
+  },
+  "note_keys": [
+   "settings_now",
+   "wind_hour_mean",
+   "cost_estimated",
+   "gust_estimated",
+   "forecast_none",
+   "start_fresh"
+  ],
+  "notes": [
+   "Se aplican los ajustes y la tarifa de hoy a todos los días del período, no los de entonces.",
+   "El viento es el promedio de la hora en cada minuto: la simulación no ve un rato de viento o de calma dentro de una hora. Noches en que eso pudo cambiar la decisión (las lecturas más baja y más alta de la hora quedan a ambos lados del límite, o no se guardaron): 0.",
+   "Los costos son estimados: la casa se toma con su consumo esperado del mes.",
+   "Sin historial de ráfagas: el viento promedio de cada hora ocupa su lugar.",
+   "Sin pronóstico: la lluvia por venir nunca frena una noche, así que la simulación riega más que con uno.",
+   "Arranca como una instalación nueva, con el balance calculado desde el 2027-01-30."
+  ],
+  "period": [
+   "2027-03-01",
+   "2027-03-31",
+   31
+  ],
+  "real": {
+   "cost": 0.0,
+   "days_watered": 0,
+   "dry_run_l": {},
+   "kind": "none",
+   "litres": {},
+   "outside_l": {}
+  },
+  "request": {
+   "accounting": "as_if_watered",
+   "care": "strict",
+   "days": 31,
+   "forecast": "none",
+   "gust": "estimated",
+   "settings": {
+    "budget.summer": 1500,
+    "budget.winter": 1500,
+    "waits.rest_nights": 2,
+    "zones.lawn.due_mm": 11
+   },
+   "start": "2027-03-01",
+   "start_from": "fresh"
+  },
+  "settings_changed": [
+   "budget.summer",
+   "waits.rest_nights",
+   "zones.lawn.due_mm"
+  ],
+  "spin_up_from": "2027-01-30",
+  "totals": {
+   "cost": 1235.0,
+   "days_past_due": {
+    "lawn": 31,
+    "verge": 31
+   },
+   "litres": {
+    "lawn": 14950.0,
+    "verge": 9800.0
+   },
+   "nights_assumed": {
+    "rain": 0,
+    "wind": 0
+   },
+   "nights_watered": 5,
+   "stops": {},
+   "verdicts": {
+    "lawn": {
+     "no_budget": 16,
+     "resting": 5,
+     "water": 5,
+     "watered_last_night": 5
+    },
+    "verge": {
+     "no_budget": 16,
+     "resting": 5,
+     "water": 5,
+     "watered_last_night": 5
+    }
+   }
+  }
+ }
+}

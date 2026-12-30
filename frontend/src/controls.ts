@@ -77,8 +77,8 @@ function helped(f: Field, a: Around): string {
   return [f.help, limits && `${limits}.`, usual && `${usual}.`].filter(Boolean).join(" ");
 }
 
-/** A value as the help says it: a default, a limit. */
-function said(v: unknown, f: Field, a: Around): string {
+/** A value in words, as the help says a default or a limit. */
+export function said(v: unknown, f: Field, a: Around): string {
   if (Array.isArray(v)) {
     return v.map((x) => f.kind === "months" ? month(Number(x) - 1, a.language, "short") : said(x, {...f, unit: ""}, a)).join(", ");
   }
@@ -134,6 +134,11 @@ function time(l: Labelled, value: unknown, a: Around): TemplateResult {
       .value=${value === UNREADABLE ? noChange : live(String(value ?? "").replace(/^(\d\d:\d\d):00$/, "$1"))}>
     ${value ? clear(a.t("settings_clear", {label: l.label}), () => a.set(null)) : nothing}</span>`);
 }
+
+/** A day, within limits: the browser's own field, as Home Assistant's takes none. */
+export const dated = (l: Labelled, value: string, {min, max}: {min: string; max: string}, change: (day: string) => void): TemplateResult =>
+  plainField(l, html`<input type="date" aria-label=${l.label} min=${min} max=${max} ?disabled=${!!l.disabled} .value=${live(value)}
+    @input=${(e: Event) => change((e.target as HTMLInputElement).value)}>`);
 
 function months(l: Labelled, value: unknown, a: Around): TemplateResult {
   const chosen = new Set((value ?? []) as number[]);

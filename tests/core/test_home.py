@@ -573,3 +573,15 @@ def test_the_timeline_has_the_plans_passes_then_the_nights_with_the_one_that_run
     st, at = _begun(state, settings, now)
     night = _everyday(settings, st, at)["tonight"]
     assert [(p["zone"], p["now"]) for p in night["passes"]] == [("lawn", True)] and night["litres"] == 0
+
+
+def test_the_day_whose_night_a_forced_now_used_up_says_so(settings):
+    """Its own mark, not "no record" (D-89); water given that day, by whoever, still comes first."""
+    before = YESTERDAY - dt.timedelta(days=1)
+    forced = dataclasses.replace(_night(before, stopped="cut"), took=YESTERDAY)
+    want = ("paused", "off", "a forced watering took its place")
+    assert _marked(settings, nights=(forced,)) == want
+    assert _marked(settings, nights=(forced,), runs=(_run(YESTERDAY, "manual"),))[0] == "watered"
+    today = dataclasses.replace(S.new(settings, NOON), nights=(dataclasses.replace(forced, took=TODAY),))
+    last = home.days(today, "lawn", TODAY)[-1]
+    assert (last["day"], last["kind"]) == (TODAY.isoformat(), "paused")            # today's place is taken: it is over

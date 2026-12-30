@@ -171,7 +171,8 @@ async def test_the_everyday_view_for_every_user(hass: HomeAssistant, world: Worl
 
 async def test_the_live_view_has_the_recorded_scenes_shape(hass: HomeAssistant, world: World, options):
     """The page's tests draw recorded scenes; a real install gives nothing they don't have."""
-    from tests.core.test_view import FIXTURES, _keys
+    from tests.core.test_view import _keys
+    from tests.recorded import FIXTURES
     await world.install(options)
     admin, _ = await _users(hass)
     recorded = {k for scene in (FIXTURES / "en").glob("*.json") for k in _keys(json.loads(scene.read_text()))}

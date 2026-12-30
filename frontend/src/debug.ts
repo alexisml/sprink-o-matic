@@ -8,7 +8,7 @@ import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult
 import {property, state} from "lit/decorators.js";
 
 import {say, when} from "./format";
-import {alert, button, card, elements, spinner, tabs} from "./ha";
+import {alert, button, card, elements, failure, spinner, tabs, type Note} from "./ha";
 import type {Hass} from "./types";
 
 type Words = Record<string, string>;
@@ -77,7 +77,7 @@ export class SprinkOMaticDebug extends LitElement {
   @state() private data?: Debug;
   @state() private ledger?: Ledger;
   @state() private tab: Tab = "tonight";
-  @state() private error: string | null = null;
+  @state() private error: Note | null = null;
   @state() private loading = false;
 
   private ask = 0;                                  // the latest read: an older answer is dropped
@@ -90,14 +90,13 @@ export class SprinkOMaticDebug extends LitElement {
   protected updated(changed: PropertyValues): void {
     // The phase and the headings follow the user's language; and hass may come after the element is placed.
     const lateHass = changed.has("hass") && !this.data && !this.loading && !this.error;
-    if ((changed.has("language") && changed.get("language") !== undefined) || lateHass) {
+    const back = changed.get("lost") && this.error;                                // what it couldn't read is asked again
+    if ((changed.has("language") && changed.get("language") !== undefined) || lateHass || back) {
       void this.load();
     }
   }
 
-  private t(key: string, vars: Record<string, string | number> = {}): string {
-    return say(this.words, `page.${key}`, vars);
-  }
+  private readonly t = (key: string, vars: Record<string, string | number> = {}): string => say(this.words, `page.${key}`, vars);
 
   /** The debug view again, and the first page of runs. */
   async load(): Promise<void> {
@@ -114,7 +113,7 @@ export class SprinkOMaticDebug extends LitElement {
       this.ledger = ledger;
       this.error = null;
     } catch (err) {
-      if (ask === this.ask) this.error = this.t("debug_failed", {error: (err as {message?: string})?.message ?? String(err)});
+      if (ask === this.ask) this.error = failure(this.t, err, "debug_failed");
     } finally {
       if (ask === this.ask) this.loading = false;
     }
@@ -133,7 +132,7 @@ export class SprinkOMaticDebug extends LitElement {
       }
       this.ledger = {...next, offset: 0, runs: [...had.runs, ...next.runs]};
     } catch (err) {
-      this.error = this.t("debug_failed", {error: (err as {message?: string})?.message ?? String(err)});
+      this.error = failure(this.t, err, "debug_failed");
     }
   }
 
@@ -144,7 +143,7 @@ export class SprinkOMaticDebug extends LitElement {
         <p class="quiet">${d ? this.t("debug_as_of", {when: when(d.at, this.language)}) : this.t("debug_hint")}</p>
         ${button(this.t("debug_refresh"), () => void this.load(), {disabled: this.loading || this.lost})}
       </div>
-      ${this.error ? alert("error", this.error) : nothing}
+      ${this.error ? alert(this.error.level, this.error.says) : nothing}
       ${tabs(TABS.map((t) => ({key: t, label: this.t(`debug_${t}`)})), this.tab, this.t("debug"), (t) => { this.tab = t as Tab; })}
       ${card("", d ? this.body(d) : spinner(this.t("loading")))}`;
   }

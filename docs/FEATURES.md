@@ -117,7 +117,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-214](features/planned-night.md#f-214-meters) | Meters (supply or per zone): real litres, outliers set aside, a wrong or silent meter kept in bounds | Shipped 2026.12.4 (D-63), with writer's defaults |
 | [F-215](features/planned-budget.md#f-215-show-the-advice) | Show the advice: a higher weight for an uneven zone | Shipped 2026.12.4, with F-067 |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public) | Rename before going public | Dropped 2026-12-17 |
-| [F-217](features/planned-budget.md#f-217-simulator) | Simulator | Shipped 2026.12.1; reviewing its assumptions is future work |
+| [F-217](features/planned-budget.md#f-217-simulator) | Simulator | Shipped 2026.12.1; its report kept nowhere, without the sensor (D-78), and its page in the panel (D-81 to D-87), not in 2026.12.8 yet; reviewing its assumptions is future work |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan) | The dry run and the plan respect the controller's daily limits | Dropped (D-60): the integration's own absolute maximum binds on paper and in Live |
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice) | The irrigation window of my choice | Shipped 2026.12.1; a start or an end by the sun once its time is emptied in the form: 2026.12.7 |

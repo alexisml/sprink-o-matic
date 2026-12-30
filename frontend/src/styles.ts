@@ -14,6 +14,10 @@ export const shared = css`
   .lead::first-letter, .starts::first-letter { text-transform: uppercase; }
   .quiet { color: var(--secondary-text-color); }
   .small { font-size: 13px; }
+  .changes, .changes dd { margin: 0; }
+  .changes > div { padding: 12px 0; border-top: 1px solid var(--divider-color); }
+  .changes > :last-child { border-bottom: 1px solid var(--divider-color); }
+  .changes p { margin: 4px 0 0; }
   ul.plain { list-style: none; padding: 0; margin: 6px 0; }
   ul.plain li { margin: 4px 0; line-height: 1.4; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
@@ -21,4 +25,9 @@ export const shared = css`
   .figure { display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 2px 12px; padding: 6px 0;
             border-bottom: 1px solid var(--divider-color); }
   .figure .small { grid-column: 2; }
+  .middle { max-width: var(--middle); margin: 0 auto; }       /* a form's width, where its page is wider */
+  .setting { padding: 12px 0; border-top: 1px solid var(--divider-color); }
+  .setting:first-of-type { border-top: none; padding-top: 0; }
+  .setting:last-of-type { padding-bottom: 0; }
+  .setting.typed { border-inline-start: 3px solid var(--primary-color); padding-inline-start: 12px; }
 `;

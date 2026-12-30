@@ -65,6 +65,7 @@ def _input(name: str) -> bool:
 def _resolves(response: dict, name: str) -> bool:
     node = response
     for part in name.split("."):
+        node = node[0] if isinstance(node, list) and node else node          # of a list, what each one has
         if not isinstance(node, dict) or part not in node:
             return False
         node = node[part]

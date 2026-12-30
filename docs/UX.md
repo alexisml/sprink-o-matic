@@ -24,7 +24,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 | Job | Element |
 |---|---|
 | The page's frame: title, menu, arrow and the main tabs | `hass-tabs-subpage`, the frame of Home Assistant's own settings |
-| Tabs inside a page (debug) | `ha-tab-group`, `ha-tab-group-tab` |
+| Tabs inside a page (Debug), or of a tab with two pages (Settings and Simulator) | `ha-tab-group`, `ha-tab-group-tab` |
 | Card | `ha-card` |
 | List of pages | `ha-list-base`, `ha-list-item-button` |
 | On or off | `ha-settings-row` with `ha-switch` |
@@ -35,7 +35,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 | Buttons, icons | `ha-button`, `ha-icon-button` |
 | Alerts, warnings, notes | `ha-alert` |
 | Questions | `ha-adaptive-dialog` with `ha-dialog-footer` (a sheet from the bottom on a phone) |
-| A chart | `ha-chart-base`, lines only: it has no scatter or area of its own |
+| A chart | `ha-chart-base`, lines only: it has no scatter or area of its own. With names on its axis it leaves out the dots with no name under them, unless `showAllSymbol` is set |
 | Loading | `ha-spinner` |
 | "Saved." | Home Assistant's toast (the `hass-notification` event) |
 
@@ -45,7 +45,8 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 - **How a number is read.** Home Assistant's number selector leaves "1,5" to the browser, which may make it 15. The field is its `ha-input`, as text, and the panel reads the number: a point or a comma, and what could be two numbers is refused.
 - **The tariff's rows and the twelve monthly numbers:** no selector takes them. Their inputs and buttons are Home Assistant's.
 - **The night's timeline and a zone's week** (D-73): a few boxes and icons in its colours. A chart would be heavier and say less.
-- **The debug tables:** plain tables in its colours.
+- **The debug tables and the simulator's:** plain tables in its colours. In the simulator's, a row's name goes above its values when the card is narrower than 340 px (430 px with the budget care in three columns), and a value that isn't today's has a colour, heavier type and a word for a screen reader (D-81). Today's column is dimmed.
+- **A date** (the simulator's): the browser's own field. Home Assistant's takes no first and last day, and here a day outside them must not be offered.
 
 ### What this relies on, and when it goes missing
 
@@ -65,6 +66,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
   - *Rejected by the owner:* a row at the top that slides sideways, as in Home Assistant's developer tools. It hid the last tabs, and is far from the thumb.
   - A name too long for its place is cut with "…", as Home Assistant's own; the icon and the full name for a screen reader stay. So a tab's name is one short word where the language has one.
 - Any other page is under one tab, which stays marked. It has the arrow, its title, and one way in.
+- **Settings has two tabs inside,** the settings and the simulator (D-81): with them on the page, the simulator has no arrow. A page of the settings has the arrow and no tabs.
 - Every page has an address that opens it directly. An address never changes meaning, and an old one still works.
 - Back and the arrow go one page up. From any tab, Back is Home, and from Home it leaves the panel.
 - An open question closes first on Back.
@@ -97,9 +99,9 @@ Home Assistant's contributor docs advise against this: it has no public library 
 - An action is in a section with a title, one line on what pressing it does, and what it would do now if that is known. Never a lone button.
 - A button is named by its verb: "Cut", "Save", "Change". Never "OK" or "Yes".
 - **At once, without a question:** Skip tonight, Pause, and what undoes them (D-57). **With Save alone:** budget care, but for No limit (4). **Every other press asks,** a change of mode always, but not dismissing a warning or restoring one, which change nothing that waters.
-- The question's title is the question ("Change to Live?"), its text says what will happen, and its buttons are the action's name and Cancel [8].
+- The question's title is the question ("Change to Live?"), its text says what will happen, and its buttons are the action's name and Cancel [8]. Where what is asked is itself ending or cancelling a watering, the second is **Go back**: "Cancel" there could mean either (D-88). Its title fits one line, which Home Assistant cuts with no sign of it: say there what is asked, and the rest in the text.
 - **Kept apart from Home Assistant's way:** it doesn't ask before what can be undone, and offers Undo instead [8]. Here a press can open a valve or spend money, and the owner wants the question.
-- After Save on a settings page it asks only when saving has a consequence beyond the setting: it is watering, a force is set (D-68).
+- After Save on a settings page it asks only when saving has a consequence beyond the setting: it is watering, a force is set (D-68). Applying a trial of the simulator always asks, with each value now and the new one (D-82).
 - One main button to a section. What takes something away is in the danger colour.
 - A refused action stays in view, disabled, with the reason beside it.
 
@@ -136,6 +138,7 @@ Home Assistant's contributor docs advise against this: it has no public library 
 - **A bar that says no state** (the cost, the tank) keeps the theme's main colour, and so do buttons.
 - **A series in a chart isn't a state:** it takes the theme's chart colours (`--color-1`, …), and its own dashes and dots.
 - **A past day is one mark,** an icon and a colour, one shape for each thing that can happen: watered, on paper, rained, waited, problem, nothing needed, paused, no record. Pressed, it is said in a sentence under the row; a screen reader has it all along. When several things happened, the mark is what was done, else what went wrong, else what the zone waited for, else the rain, and the sentence has them all. A watering cut short keeps its drop, in the colour of what cut it.
+- **A simulated night** has the same marks, by its one reason for the whole garden (D-79), in a calendar with their key under it (D-83). The calendar is one stop of the Tab key, and the arrows go inside it.
 - **No record isn't "nothing happened":** it has a mark of its own.
 
 | State | Looks like |
@@ -145,12 +148,12 @@ Home Assistant's contributor docs advise against this: it has no public library 
 | Something is wrong now | On Home, the banner, in red. On another page, an error alert at the top |
 | Something to look at | Warning alert, with its button |
 | Good to know | Info alert |
-| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on each card, right under the first figure of the money (D-76): the reason, never a definition of the word. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. No other mark: no "~", no "(estimated)" (D-74) |
+| Estimated | "about" before the figure ("unos" in Spanish, "cerca del" before a percent), and what it is worked out from once on each card, right under the first figure of the money (D-76): the reason, never a definition of the word. It goes on what is worked out and not read: litres, money, and the minutes and L/min got from them. Each figure has its own, and a total has it when any part of it is. A limit, a setting or an amount to give has none, nor the deficit's millimetres, which its name says are counted; nor has a 0 or an unknown. In a table it goes once, in the row's name ("Water, about"). No other mark: no "~", no "(estimated)" (D-74) |
 | Unknown | "—" or why, in words. Never 0, never an empty space: a tank whose level was never known has no bar |
 | Nothing yet | A sentence: "No night yet." |
 | Loading | A spinner, with its text |
 | Failed | An error alert with the reason |
-| Connection lost | A warning alert; what is shown stays, and every press that Home Assistant must take is disabled, in Settings and Debug too |
+| Connection lost | A warning alert; what is shown stays, and every press that Home Assistant must take is disabled, in Settings and Debug too. A press already sent, with no answer: it says that it isn't known whether it was done, never that it failed. What was being read is asked again once it is back (D-85) |
 
 Colour never says it alone: an icon or a word does too.
 
@@ -168,7 +171,7 @@ Colour never says it alone: an icon or a word does too.
 
 ## 9. Phone first, and for everyone
 
-- Drawn for 320 px in one column first. Settings are one column, 720 px wide at most [2].
+- Drawn for 320 px in one column first. Settings are one column, 720 px wide at most [2]. The simulator's form too; its table and the trials kept are side by side when each has 380 px.
 - Nothing needs hover, a long press or a drag. **Hover may only repeat** what a press shows and a screen reader is told, word for word, as a day's mark does (D-75). Then the keyboard's focus shows it too, a press or Escape closes it, and a tap doesn't open it beside what the tap shows. It is Home Assistant's tooltip (`told` in `frontend/src/ha.ts`), never on a control's only explanation.
 - Targets are the size Home Assistant gives its own [3], or larger.
 - Every control has a name, and every page one main heading. Focus is visible, and returns to where it was when a question closes.

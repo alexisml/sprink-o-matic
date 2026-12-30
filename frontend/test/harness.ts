@@ -19,9 +19,12 @@ export const LANGUAGES = ["en", "es"] as const;
 export const PHONE = {width: 375, height: 812};
 export const DESKTOP = {width: 1280, height: 900};
 
+/** The language of the words that the integration answers with: es-419 has those of es, and one it lacks, English. */
+const spoken = (lang: string): string => LANGUAGES.find((l) => l === lang.split("-")[0]) ?? "en";
+
 /** A recorded view, its sentences as the page shows them: their litres in the language's own format. */
 export function scene(lang: string, name: string): any {
-  return readable(JSON.parse(readFileSync(join(FIXTURES, lang, `${name}.json`), "utf-8")), lang);
+  return readable(JSON.parse(readFileSync(join(FIXTURES, spoken(lang), `${name}.json`), "utf-8")), lang);
 }
 
 export function fixture(name: string): any {
@@ -29,7 +32,7 @@ export function fixture(name: string): any {
 }
 
 export function words(lang: string): Record<string, string> {
-  return JSON.parse(readFileSync(join(FIXTURES, `words.${lang}.json`), "utf-8"));
+  return JSON.parse(readFileSync(join(FIXTURES, `words.${spoken(lang)}.json`), "utf-8"));
 }
 
 const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -41,7 +44,7 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
  * into the history state as `from` and fires `location-changed`; the panel gets `route`, and is taken off when
  * the address is another panel's. `path` is what follows the panel's address; with `after`, the person was on
  * that page of Home Assistant before; `reload` loads the page the browser is on again. The settings' commands
- * give the recorded answers, or those in `answers` by command, one a call, the last one again (after `wait` ms).
+ * (and the simulator's) give the recorded answers, or those in `answers` by command, one a call, the last one again (after `wait` ms).
  * Home Assistant's own elements are there (as copies, ./elements.ts) in the project `elements`, and not in `plain`,
  * where the panel's stand-ins take their place: every test runs on both. */
 export async function open(page: Page, lang: string, view: any,
@@ -61,8 +64,8 @@ export async function open(page: Page, lang: string, view: any,
   else await page.goto(`${ORIGIN}${opts.after ?? path}`);
   if (hasElements()) await page.evaluate(define, RELIED);
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
-  const has = (LANGUAGES as readonly string[]).includes(lang) ? lang : "en";       // as the integration answers
-  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers, statistics}) => {
+  const has = spoken(lang);                                                          // as the integration answers
+  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers, statistics, simulator}) => {
     const w = window as any;
     w.calls = [];
     w.ledgerTotal = ledger.total;
@@ -74,9 +77,18 @@ export async function open(page: Page, lang: string, view: any,
     w.fire = (event: string) => (listeners[event] ?? []).forEach((f) => f());
     const fine = {problems: [], asks: [], confirm: null, changed: true, zone: null, says: []};
     const given: Record<string, any[]> = {get: [], check: [fine], preview: [settings.preview],
-                                          save: [{status: "saved", ...fine}], ...answers};
+                                          save: [{status: "saved", ...fine}], simulator: [simulator.info], simulate: [],
+                                          simulate_stop: [{stopping: true}], ...answers};
+    const ran = ({settings, care}: any) => settings || care ? simulator.tried : simulator.today;
     const recorded = ({page, zone}: any) => !zone ? settings[page] ?? settings.list       // one zone's page stands for all
       : {...settings.zone, page: {...settings.zone.page, zone}};
+    /** The next of the answers given for a command, the last one again and again; one that is an error is thrown. */
+    const answered = async (command: string, or = (): any => undefined) => {
+      const list = given[command], got = list.length > 1 ? list.shift() : list[0] ?? or();
+      if (got.wait) await new Promise((then) => setTimeout(then, got.wait));
+      if (got.code || got.success === false) throw got;                        // the second: the connection was lost
+      return got;
+    };
     const entity = (id: string, state: string, unit = "") =>
       [id, {entity_id: id, state, attributes: {unit_of_measurement: unit}}] as const;
     const hass = {
@@ -94,6 +106,7 @@ export async function open(page: Page, lang: string, view: any,
         },
         subscribeMessage: async (cb: (v: any) => void, msg: any) => {
           w.asked.push(msg);
+          if (given.subscribe) await answered("subscribe");
           w.listener = cb;
           setTimeout(() => cb(view), 0);
           return () => { w.listener = undefined; w.unsubscribed = (w.unsubscribed ?? 0) + 1; };
@@ -102,6 +115,8 @@ export async function open(page: Page, lang: string, view: any,
       callWS: async (msg: any) => {
         w.asked.push(msg);
         if (msg.type === "sprink_o_matic/words") return words;
+        const command = msg.type.replace(/^sprink_o_matic\/(settings\/)?/, "");
+        if (command in given) return answered(command, () => command === "simulate" ? ran(msg) : recorded(msg));
         if (msg.type === "sprink_o_matic/debug") return debug;
         if (msg.type === "recorder/statistics_during_period") {
           if (statistics.message) throw statistics;
@@ -119,17 +134,12 @@ export async function open(page: Page, lang: string, view: any,
                                                   data: {...figures.press.call.data, amount_mm: msg.amount_mm}}};
           return {...figures, press, amount: {...figures.amount, mm: msg.amount_mm}};
         }
-        const command = msg.type.split("/settings/")[1];
-        if (command in given) {
-          const list = given[command];
-          const got = list.length > 1 ? list.shift() : list[0] ?? recorded(msg);
-          if (got.wait) await new Promise((then) => setTimeout(then, got.wait));
-          if (got.code) throw got;
-          return got;
-        }
         throw {code: "unknown_command", message: msg.type};
       },
-      callService: async (domain: string, service: string, data: any) => { w.calls.push({domain, service, data}); },
+      callService: async (domain: string, service: string, data: any) => {
+        w.calls.push({domain, service, data});
+        if (given[service]) await answered(service);
+      },
     };
     const host = document.createElement("ha-panel-custom") as any;
     const here = () => location.pathname + location.search;
@@ -159,7 +169,8 @@ export async function open(page: Page, lang: string, view: any,
     if (path) void host.navigate(path);
   }, {lang, view, words: words(has), narrow: !!opts.narrow, figures: opts.figures ?? null,
       debug: fixture("debug"), ledger: fixture("ledger"), prefix: PANEL, path: opts.after ? path : null,
-      settings: fixture(`settings.${has}`), answers: opts.answers ?? {}, statistics: opts.statistics ?? {}});
+      settings: fixture(`settings.${has}`), answers: opts.answers ?? {}, statistics: opts.statistics ?? {},
+      simulator: fixture(`simulator.${has}`)});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
           asked: () => page.evaluate(() => (window as any).asked),
@@ -190,6 +201,10 @@ export const link = (page: Page, title: string, inside = "main") => links(page, 
 /** A message of the page's own: `error`, `warning` or `info`. */
 export const alerts = (page: Page, level = "", inside = "main") =>
   page.locator(`${inside} [data-level${level ? `="${level}"` : ""}]`);
+
+/** What Home Assistant's socket gives in place of an answer when it closes first: it has no message of its own. */
+export const LOST = {type: "result", success: false, error: {code: 3, message: "Connection lost"}};
+export const connection = (page: Page, event: "disconnected" | "ready") => page.evaluate((e) => (window as any).fire(e), event);
 
 /** The question open, as a screen reader has it; and what it says, with its buttons. */
 export const dialog = (page: Page) => page.getByRole("dialog");

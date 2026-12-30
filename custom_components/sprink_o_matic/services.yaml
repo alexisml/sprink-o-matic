@@ -35,10 +35,6 @@ simulate:
         select:
           translation_key: forecast
           options: ["none", perfect]
-    traces:
-      default: false
-      selector:
-        boolean:
 force:
   fields:
     config_entry_id:

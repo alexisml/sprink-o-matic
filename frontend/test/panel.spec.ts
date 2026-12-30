@@ -1,7 +1,6 @@
 import {expect, test, type Locator} from "@playwright/test";
 
-import {DESKTOP, LANGUAGES, PANEL, PHONE, SCENES, alerts, choose, asks, dialog, fixture, link, links, open, opener, scene, tab, tabs, text, words}
-  from "./harness";
+import {DESKTOP, LANGUAGES, LOST, PANEL, PHONE, SCENES, alerts, asks, choose, connection, dialog, fixture, link, links, open, opener, scene, tab, tabs, text, words} from "./harness";
 
 // Every recorded scene, in both languages, at phone and desktop widths: it draws, says what the view says,
 // and leaves no key or placeholder unfilled.
@@ -50,13 +49,14 @@ test("skip and pause act at once (D-57)", async ({page}) => {
   expect((await calls())[1]).toEqual(view.zones[1].pause.call);
 });
 
-test("cut asks first; cancel does nothing, its own name cuts", async ({page}) => {
+test("cut asks first; going back does nothing, its own name cuts", async ({page}) => {
   const view = scene("en", "watering"), {cut} = view.tonight;
   const {calls} = await open(page, "en", view);
   await page.getByRole("button", {name: cut.label}).click();
   await expect(dialog(page)).toHaveAccessibleName(cut.ask);
   await expect(asks(page)).toContainText(cut.confirm);
-  await asks(page).getByRole("button", {name: words("en")["page.cancel"]}).click();
+  await expect(asks(page).getByRole("button", {name: words("en")["page.cancel"], exact: true})).toHaveCount(0);   // of the watering?
+  await asks(page).getByRole("button", {name: cut.no, exact: true}).click();
   await expect(dialog(page)).toHaveCount(0);
   expect(await calls()).toEqual([]);
   await page.getByRole("button", {name: cut.label}).click();
@@ -188,6 +188,7 @@ test("force: one button, the four choices, then the chosen one's page with the p
   expect(await calls()).toEqual([]);
   await link(page, full.label).click();
   for (const z of full.figures.zones) expect(await text(page)).toContain(z.name);
+  await expect(page.locator(".figure").first().locator("span")).toHaveCount(1);                 // all it is to get: no more to say
   const go = page.getByRole("button", {name: full.press.label, exact: true});
   await page.locator(".amount").getByRole("textbox").fill("6");
   await expect(go).toBeDisabled();                        // no figures for 6 mm yet: nothing to press
@@ -204,13 +205,15 @@ test("opened at ?page=force (a budget-gone notice's button), the panel shows the
   await expect(links(page)).toHaveText(view.force.choices.map((c: any) => c.label));
 });
 
-test("a force set for tonight is shown, and taken back after its question", async ({page}) => {
+test("a force set for tonight is shown, and cancelled after its question", async ({page}) => {
   const view = scene("en", "forced"), {cancel, label} = view.force.set;
   const {calls} = await open(page, "en", view);
   expect(await text(page)).toContain(label);
   await page.getByRole("button", {name: words("en")["page.force_open"]}).click();
   await page.locator(".set").getByRole("button", {name: cancel.label}).click();
   await expect(dialog(page)).toHaveAccessibleName(cancel.ask);
+  await expect(asks(page).getByRole("button", {name: cancel.no, exact: true})).toBeVisible();
+  await expect(asks(page).getByRole("button", {name: words("en")["page.cancel"], exact: true})).toHaveCount(0);
   await asks(page).getByRole("button", {name: cancel.label}).click();
   expect(await calls()).toEqual([cancel.call]);
 });
@@ -268,6 +271,72 @@ test("a call that fails says why, and the page stays", async ({page}) => {
   await expect(page.locator(".zone").first()).toBeVisible();
 });
 
+for (const lang of LANGUAGES) {
+  test(`${lang}: a press whose answer never came doesn't say it failed, and what is shown after the return is how it is`, async ({page}) => {
+    const view = scene(lang, "planned"), w = words(lang), {call, label} = view.zones[0].skip;
+    await open(page, lang, view, {answers: {[call.service]: [LOST]}});
+    await page.getByRole("button", {name: label}).first().click();
+    await expect(page.locator("main .failed")).toHaveText(new RegExp(`^${w["page.lost_answer"]} ${w["page.lost_done"]}`));
+    await expect(page.locator("main .failed")).toHaveAttribute("data-level", "warning");
+    await connection(page, "disconnected");
+    await expect(page.locator("main .failed")).toBeVisible();
+    await connection(page, "ready");
+    await expect(page.locator("main .failed")).toHaveCount(0);
+  });
+}
+
+for (const key of ["force_now", "force_full_tonight"]) {
+  test(`${key} with no answer isn't said to have failed, and can't be pressed until the connection is back`, async ({page}) => {
+    const view = scene("en", "planned"), w = words("en"), {press} = view.force.choices.find((c: any) => c.key === key);
+    const {calls} = await open(page, "en", view, {path: `/force/${key}`, answers: {[press.call.service]: [LOST]}});
+    const button = page.locator("main").getByRole("button", {name: press.label, exact: true});
+    await button.click();
+    await expect(page.locator("main .failed")).toHaveText(new RegExp(`^${w["page.lost_answer"]} ${w["page.lost_done"]}`));
+    await expect(page.locator("main .failed")).toHaveAttribute("data-level", "warning");
+    await connection(page, "disconnected");
+    await expect(button).toBeDisabled();
+    await connection(page, "ready");
+    await expect(button).toBeEnabled();
+    await expect(page.locator("main .failed")).toHaveCount(0);
+    expect(await calls()).toEqual([press.call]);                                       // never sent again by itself
+  });
+}
+
+test("a warning's own press with no answer says the same", async ({page}) => {
+  const view = scene("en", "planned"), w = words("en");
+  view.warnings = [{key: "tank_ignored", says: "The sensor is ignored.", error: false, stays: false}];
+  await open(page, "en", view, {answers: {dismiss: [LOST]}});
+  await page.getByRole("button", {name: w["page.dismiss"], exact: true}).click();
+  await expect(page.locator("main .failed")).toContainText(`${w["page.lost_answer"]} ${w["page.lost_done"]}`);
+});
+
+test("the connection lost as the panel starts is said so, and its return starts it again", async ({page}) => {
+  const w = words("en"), {asked} = await open(page, "en", scene("en", "planned"), {answers: {subscribe: [LOST, {}]}});
+  await expect(page.locator("main .failed")).toContainText(w["page.lost_answer"]);
+  await expect(page.locator("main .failed")).not.toContainText(w["page.lost_done"]);              // nothing was pressed
+  await connection(page, "disconnected");
+  await connection(page, "ready");
+  await expect(page.locator(".zone").first()).toBeVisible();
+  await expect(alerts(page)).toHaveCount(0);
+  expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/subscribe")).toHaveLength(2);
+});
+
+test("back again, it is still away until its view can be read: nothing is asked of an integration not yet there", async ({page}) => {
+  const {asked} = await open(page, "en", scene("en", "planned"),
+                             {path: "/settings/tank", answers: {subscribe: [{}, {code: "not_loaded", message: "No", wait: 200}, {}]}});
+  await expect(page.locator("sprink-o-matic-settings .setting").first()).toBeVisible();
+  const reads = async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/settings/get").length;
+  const before = await reads();
+  await connection(page, "disconnected");
+  await connection(page, "ready");
+  await expect(page.locator(".lost")).toBeVisible();
+  await page.waitForTimeout(400);                                                        // answered: it isn't loaded
+  await expect(page.locator("main .failed")).toHaveCount(0);                             // which is no failure
+  await expect(page.locator(".lost")).toHaveCount(0);
+  await page.waitForTimeout(100);
+  expect(await reads()).toBe(before);
+});
+
 test("the page asks in the user's language", async ({page}) => {
   const {asked} = await open(page, "es", scene("es", "planned"));
   expect((await asked()).map((m: any) => [m.type, m.language]))
@@ -294,6 +363,14 @@ test("an amount the choice doesn't take leaves nothing to press; emptying it giv
   await page.locator(".amount").getByRole("textbox").fill("");
   await expect(go).toBeEnabled();
   expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures")).toEqual([]);
+});
+
+test("a zone whose water something cuts says what, under its figure", async ({page}) => {
+  const view = scene("en", "planned"), says = words("en")["held.tank"];
+  const now = view.force.choices.find((c: any) => c.key === "force_now");
+  Object.assign(now.figures.zones[0], {litres: 0, says});
+  await open(page, "en", view, {path: "/force/force_now"});
+  await expect(page.locator(".figure").first()).toContainText(says);
 });
 
 test("figures that come back after leaving the page are dropped", async ({page}) => {
@@ -572,6 +649,21 @@ test("a reconnect keeps the amount being typed", async ({page}) => {
   await page.locator(".amount").getByRole("textbox").fill("6");
   await page.evaluate(() => (window as any).fire("ready"));
   await expect(page.locator(".amount").getByRole("textbox")).toHaveValue("6");
+});
+
+test("an amount whose figures were lost with the connection is asked again once it is back", async ({page}) => {
+  const view = scene("en", "planned");
+  const full = view.force.choices.find((c: any) => c.kind === "full" && c.when === "tonight");
+  const {asked} = await open(page, "en", view, {path: `/force/${full.key}`, figures: full, answers: {
+    force_figures: [LOST, {...full, amount: {...full.amount, mm: 6}}]}});
+  const press = page.getByRole("button", {name: full.press.label, exact: true});
+  await page.locator(".amount").getByRole("textbox").fill("6");
+  await expect(page.locator("main .failed")).toContainText(words("en")["page.lost_answer"]);
+  await expect(press).toBeDisabled();
+  await connection(page, "disconnected");
+  await connection(page, "ready");
+  await expect(press).toBeEnabled();
+  expect((await asked()).filter((m: any) => m.type === "sprink_o_matic/force_figures").map((m: any) => m.amount_mm)).toEqual([6, 6]);
 });
 
 test("an amount off the page's step leaves nothing to press and asks for nothing", async ({page}) => {

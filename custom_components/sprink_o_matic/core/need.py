@@ -549,7 +549,7 @@ def _lost(ask: Ask, since: dt.datetime, until: dt.datetime) -> list[dt.date]:
     """The nights that opened in that time with no Live night run to its normal end; one that owed nothing has its
     summary too. One older than the nights kept isn't known, so it isn't counted."""
     kept = ask.state.nights
-    ran = {n.night for n in kept if not n.dry_run and events.normal_end(n.stopped)}
+    ran = {d for n in kept if not n.dry_run and events.normal_end(n.stopped) for d in (n.night, n.took)}
     oldest = kept[0].night if len(kept) >= S.NIGHTS_KEPT else dt.date.min
     out, night = [], since.date()
     while night <= until.date() + dt.timedelta(days=1):         # its window may open the evening before

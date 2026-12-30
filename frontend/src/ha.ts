@@ -10,7 +10,7 @@ import {ref} from "lit/directives/ref.js";
 import {ARROW, BURGER, CLOSE, chevron, svg} from "./icons";
 import type {Hass} from "./types";
 
-type Content = TemplateResult | string | typeof nothing | (TemplateResult | typeof nothing)[];
+export type Content = TemplateResult | string | typeof nothing | (TemplateResult | typeof nothing)[];
 
 const missed = new Set<string>();
 
@@ -36,7 +36,7 @@ export interface Pressing {
   slot?: string;                          // of the element it is in
 }
 
-export function button(label: string, press: () => void, {kind = "plain", disabled = false, busy = false, slot = ""}: Pressing = {},
+export function button(label: Content, press: () => void, {kind = "plain", disabled = false, busy = false, slot = ""}: Pressing = {},
                        ): TemplateResult {
   const [appearance, variant] = LOOKS[kind];
   return has("ha-button")
@@ -65,7 +65,7 @@ export interface Tab {
 
 const says = (t: Tab) => html`${t.label}${t.mark ? html` <span class="mark" role="img" aria-label=${t.mark}>•</span>` : nothing}`;
 
-/** Tabs inside a page. The element also says of a change the page made: that one changes nothing. */
+/** Tabs inside a page, or a tab of the panel's. The element also says of a change the page made: that one changes nothing. */
 export function tabs(all: Tab[], current: string, label: string, open: (key: string) => void): TemplateResult {
   if (has("ha-tab-group") && has("ha-tab-group-tab")) {
     return html`<ha-tab-group activation="manual" aria-label=${label}
@@ -148,13 +148,24 @@ export function links(label: string, all: Link[]): TemplateResult {
 export const card = (title: Content, content: Content, name = ""): TemplateResult =>
   html`<ha-card class=${name}><div class="card-content">${title === "" ? nothing : html`<h2>${title}</h2>`}${content}</div></ha-card>`;
 
-export type Level = "error" | "warning" | "info";
+export type Level = "error" | "warning" | "info" | "success";
 
 export function alert(level: Level, says: Content, action: TemplateResult | typeof nothing = nothing, name = ""): TemplateResult {
   return has("ha-alert")
     ? html`<ha-alert class="note ${name}" .alertType=${level} data-level=${level}>${says}<span slot="action">${action}</span></ha-alert>`
     : html`<div class="note alert ${name}" data-level=${level} role="alert"><span>${says}</span>${action}</div>`;
 }
+
+export interface Note { level: Level; says: string }
+
+/** Whatever Home Assistant answers has a message: without one the connection closed before the answer. */
+export const lost = (err: unknown): boolean => (err as {message?: string} | undefined)?.message === undefined;
+
+/** What to say of a call that threw: why, in the words of `key`. With the connection lost nobody knows whether it was
+ * done, so it is never said to have failed; `unknown` says so of a call that changes something. */
+export const failure = (t: (key: string, vars?: Record<string, string>) => string, err: unknown, key = "failed", unknown = ""): Note =>
+  lost(err) ? {level: "warning", says: `${t("lost_answer")} ${unknown}`.trim()}
+    : {level: "error", says: t(key, {error: (err as {message: string}).message})};
 
 export interface Opening {
   secondary?: string;                     // under its title
@@ -180,7 +191,7 @@ export function more(title: string, content: Content, {secondary = "", end = not
 }
 
 /** Home Assistant's chart (ECharts series and options), with `legend` over it; without it, or for a screen reader, `table`. */
-export function chart(data: () => unknown[], options: () => unknown, legend: () => TemplateResult,
+export function chart(data: () => unknown[], options: () => unknown, legend: () => TemplateResult | typeof nothing,
                       table: TemplateResult): TemplateResult {
   return has("ha-chart-base")
     ? html`${legend()}<ha-chart-base aria-hidden="true" .data=${data()} .options=${options()} .height=${"260px"}></ha-chart-base>
@@ -195,7 +206,7 @@ export const told = (id: string, says: string, what: TemplateResult): TemplateRe
   ? html`<span class="told" id=${id}>${what}</span><ha-tooltip .for=${id}>${says}</ha-tooltip>`
   : html`<span class="told" title=${says}>${what}</span>`;
 
-export const spinner = (label: string) => has("ha-spinner")
+export const spinner = (label: Content) => has("ha-spinner")
   ? html`<p class="loading" role="status"><ha-spinner size="small" aria-hidden="true"></ha-spinner> ${label}</p>`
   : html`<p class="loading quiet" role="status">${label}</p>`;
 
@@ -328,6 +339,7 @@ export const elements = css`
            border: 1px solid var(--info-color); border-inline-start-width: 4px; }
   .alert[data-level="warning"] { border-color: var(--warning-color); }
   .alert[data-level="error"] { border-color: var(--error-color); }
+  .alert[data-level="success"] { border-color: var(--success-color); }
   details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   details.more > summary { padding: 8px 16px; }
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }

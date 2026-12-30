@@ -9,6 +9,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.sprink_o_matic import panel
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import force as force_mod
 from custom_components.sprink_o_matic.core import night as night_mod
@@ -228,11 +229,11 @@ async def test_now_while_a_night_is_under_way_is_refused_and_pressing_twice_is_t
     await world.until(dt.time(0, 20))
     assert world.rt.state.night.phase is not night_mod.Phase.DONE
     assert world.attrs(SENSOR("force_now"))["refused"] == "night_under_way"
-    with pytest.raises(ServiceValidationError, match="night is under way"):
+    with pytest.raises(ServiceValidationError, match="already under way"):
         await world.press(BUTTON("force_now"))
     await world.until(NIGHT_OVER)
     await world.press(BUTTON("force_full_now"))                        # once it is done: allowed
-    with pytest.raises(ServiceValidationError, match="night is under way"):
+    with pytest.raises(ServiceValidationError, match="already under way"):
         await world.press(BUTTON("force_full_now"))                    # but not twice while it runs
 
 
@@ -248,7 +249,7 @@ async def test_now_is_refused_while_the_regular_night_is_being_begun(hass: HomeA
 
     world.rt.async_outlook = counted
     world.rt._beginning = dt.date(2027, 1, 21)                         # the regular night being begun
-    with pytest.raises(ServiceValidationError, match="night is under way"):
+    with pytest.raises(ServiceValidationError, match="already under way"):
         await world.press(BUTTON("force_now"))
     assert asked == []                                                 # refused at once: no forecast asked
     world.rt._beginning = None
@@ -258,12 +259,45 @@ async def test_now_is_refused_while_the_regular_night_is_being_begun(hass: HomeA
         return await outlook(start, now)
 
     world.rt.async_outlook = meanwhile
-    with pytest.raises(ServiceValidationError, match="night is under way"):
+    with pytest.raises(ServiceValidationError, match="already under way"):
         await world.press(BUTTON("force_now"))
     assert world.rt.state.night == before                              # no forced night begun
     world.rt._beginning, world.rt.async_outlook = None, outlook
     await world.press(BUTTON("force_now"))                             # and with nothing racing: it begins
     assert world.rt.state.night.force == "force"
+
+
+async def test_now_runs_past_the_window_s_opening_and_the_night_waits_for_it(hass: HomeAssistant, world: World,
+                                                                              options):
+    """D-89: the figure is what it waters, whatever the clock, and the night plans with what is left."""
+    options["settings"]["supply"] = {"type": "unlimited"}
+    await world.install(options, at=dt.datetime(2027, 1, 20, 23, 25))
+    dry(world, lawn=6.0, verge=6.0)
+    told = await figures(hass, world, "now", full=True)
+    await force(hass, world, "now", full=True)
+    s = await forced_night(world, 6)
+    assert s.night == dt.date(2027, 1, 20) and s.stopped is None and not s.short_l
+    assert s.passes[-1].end.astimezone(world.rt.tz).time() < dt.time(6)                       # past 00:05
+    assert s.passes[-1].end.date() == dt.date(2027, 1, 21)
+    assert sum(s.delivered_l.values()) == pytest.approx(told["litres"], abs=2)
+    await world.minutes(2)
+    n = world.rt.state.night                                                                # the regular one, late
+    assert n.night == dt.date(2027, 1, 21) and not n.force and not n.pressed
+
+
+async def test_now_that_gets_no_water_gives_up_after_six_hours_and_tells(hass: HomeAssistant, world: World, options):
+    options["settings"]["tank"] |= {"float_band_l": None, "fill_lpm": None}
+    await world.install(options, at=DAY, tank_full=False)
+    dry(world, lawn=6.0, verge=6.0)
+    await force(hass, world, "now", full=True)
+    await world.minutes(5 * 60 + 55)
+    assert night_mod.under_way(world.rt.state.night)
+    await world.minutes(10)
+    s = world.rt.state.nights[-1]
+    assert s.stopped == "force_gave_up" and s.short_l and world.rt.state.night.night == dt.date(2027, 1, 20)
+    alert = hass.states.get("binary_sensor.sprink_o_matic_alert")
+    assert alert.state == "on" and alert.attributes["text"] == (
+        "The forced watering stopped: it couldn't finish in 6 hours. Still to water: Lawn 1800 L, Verge 1200 L.")
 
 
 async def test_now_after_tonight_s_night_waters_only_up_to_the_night_s_maximum(hass: HomeAssistant, world: World,
@@ -365,7 +399,7 @@ async def test_tonight_pressed_in_dry_run_never_waters_when_switched_to_live(has
     assert world.rt.state.forced.mode is Mode.DRY_RUN
     await world.go_live()
     assert world.rt.state.forced is None
-    assert any(m.startswith("Force for the night of 2027-01-21 dropped: the mode changed") for m in world.log)
+    assert any(m.startswith("Force for the night of 2027-01-21 cancelled: the mode changed") for m in world.log)
     gone = [e for e in world.events if e["type"] == "force_cancelled"]
     assert gone == [{"type": "force_cancelled", "mode": "dry_run", "night": "2027-01-21", "kind": "full",
                      "amount_mm": None, "reason": "mode_changed", "text": gone[0]["text"]}]
@@ -453,3 +487,171 @@ async def test_live_a_forced_night_is_cut_like_any_night(hass: HomeAssistant, wo
     await world.minutes(1)
     assert world.rt.state.night.stopped == "cut"
     assert hass.states.get("switch.valve_1").state == hass.states.get("switch.valve_2").state == "off"
+
+
+# ---- a 'now' over the window's opening (D-89): whose water it is, and what its stop does to that night ----------
+
+LATE = dt.datetime(2027, 1, 20, 23, 25)       # 40 minutes before the window of the 21st
+PRESSED, TAKEN = dt.date(2027, 1, 20), dt.date(2027, 1, 21)
+
+
+async def late_now(hass: HomeAssistant, world: World, options, *, at: dt.datetime = LATE, live: bool = True) -> None:
+    """Force full now, both zones 9 mm short and no tank to wait for."""
+    options["settings"]["supply"] = {"type": "unlimited"}
+    await world.install(options, at=at)
+    if live:
+        await world.go_live()
+    dry(world, lawn=9.0, verge=9.0)
+    await force(hass, world, "now", full=True)
+
+
+async def watering(world: World) -> str:
+    """Until a valve of ours is seen open; its zone."""
+    for _ in range(60):
+        if (w := world.rt.state.night.watering) and w.seen_open:
+            return w.zone
+        await world.minutes(1)
+    raise AssertionError("nothing opened")
+
+
+def opened(world: World) -> int:
+    return sum(d[0] == "Open" for d in world.driven)
+
+
+@pytest.mark.parametrize("at", [DAY, LATE])
+async def test_live_all_of_a_now_s_water_is_the_night_s_it_was_pressed_in(hass: HomeAssistant, world: World, options,
+                                                                          at):
+    options["settings"]["budget"] |= {"summer": 1, "winter": 1, "year": 1}
+    await late_now(hass, world, options, at=at)
+    s = await forced_night(world)
+    await world.minutes(3)
+    runs = [r for r in world.rt.state.runs if r.real]
+    assert {r.watering_night for r in runs} == {PRESSED} and s.night == PRESSED
+    assert (runs[-1].when.astimezone(world.rt.tz).date() == TAKEN) is (at == LATE)              # past midnight
+    assert sum(r.litres for r in runs) == pytest.approx(sum(s.delivered_l.values()), abs=1)
+    assert sum(r.extra_l for r in runs) > 0.9 * sum(r.litres for r in runs)
+    assert {m.last_watered for m in world.rt.state.memory.values()} == {PRESSED}
+
+
+async def test_live_a_now_s_run_booked_after_its_end_is_its_night_s_too(hass: HomeAssistant, world: World, options):
+    options["settings"]["budget"] |= {"summer": 1, "winter": 1, "year": 1}
+    await late_now(hass, world, options)
+    await world.until(dt.time(0, 30))
+    await watering(world)
+    await world.minutes(3)
+    had = len(world.rt.state.runs)
+    await world.press(BUTTON("cut"))
+    await world.minutes(3)
+    late = world.rt.state.runs[had:]
+    assert late and {r.watering_night for r in late} == {PRESSED} and all(r.extra_l > 0.9 * r.litres for r in late)
+
+
+async def _cut(world: World, zone: str) -> None:
+    await world.press(BUTTON("cut"))
+
+
+async def _another(world: World, zone: str) -> None:
+    other = "switch.valve_2" if zone == "lawn" else "switch.valve_1"
+    world.set(other, "on")
+    await world.minutes(3)
+    world.set(other, "off")
+
+
+def _sensor(entity: str, bad: str, good: str, minutes: int):
+    async def stop(world: World, zone: str) -> None:
+        world.set(entity, bad)
+        await world.minutes(minutes)
+        world.set(entity, good)
+    return stop
+
+
+async def _mode(world: World, zone: str) -> None:
+    await world.select("select.sprink_o_matic_mode", "dry_run")
+
+
+STOPS = {"cut": _cut, "another_valve": _another, "mode_changed": _mode,
+         "valve_stuck": _sensor("binary_sensor.stuck", "on", "off", 2),
+         "daily_cap": _sensor("binary_sensor.cap", "on", "off", 2),
+         "device_unreachable": _sensor("binary_sensor.online", "off", "on", 17)}
+
+
+@pytest.mark.parametrize("why", STOPS)
+async def test_live_a_now_stopped_inside_the_window_uses_up_that_night(hass: HomeAssistant, world: World, options, why):
+    await late_now(hass, world, options)
+    await world.until(dt.time(0, 30))
+    zone = await watering(world)
+    await STOPS[why](world, zone)
+    await world.minutes(1)
+    assert world.rt.state.nights[-1].stopped == why
+    assert world.rt.state.plan.summary.night == TAKEN + dt.timedelta(days=1)       # the plan is the next one's at once
+    if why == "another_valve":                                                     # theirs goes by the clock
+        assert [r.watering_night for r in world.rt.state.runs if r.outside] == [TAKEN]
+    before = opened(world)
+    await world.until(NIGHT_OVER)
+    assert sum("a forced watering took its place" in x for x in world.log) == 1
+    n = world.rt.state.night
+    assert opened(world) == before and (n.night, n.took, n.stopped) == (PRESSED, TAKEN, why)
+    assert last_night(world)["stopped"] == why
+    await world.until(dt.time(0, 10))
+    assert (world.rt.state.night.night, world.rt.state.night.took) == (TAKEN + dt.timedelta(days=1), None)
+
+
+async def test_what_ending_a_now_would_leave_is_said_as_the_window_opens(hass: HomeAssistant, world: World, options,
+                                                                          hass_admin_user):
+    await late_now(hass, world, options)
+
+    def asks() -> str:
+        return panel.everyday(hass, world.rt, world.rt.table, hass_admin_user)["tonight"]["cut"]["confirm"]
+    assert asks() == "Only this one ends. The next night goes on as planned."
+    await world.until(dt.time(0, 30))
+    assert asks() == "Nothing more is watered tonight."
+
+
+@pytest.mark.parametrize("broken", [("step",), ("step", "cut")])
+async def test_live_a_now_that_breaks_inside_the_window_uses_up_that_night(hass: HomeAssistant, world: World, options,
+                                                                           monkeypatch, broken):
+    """Its steps fail (F-236), and then ending it does too."""
+    await late_now(hass, world, options)
+    await world.until(dt.time(0, 30))
+    await watering(world)
+    with monkeypatch.context() as m:
+        for name in broken:
+            m.setattr(night_mod, name, lambda *a, **kw: 1 / 0)
+        await world.minutes(3)
+    before = opened(world)
+    assert world.rt.state.night.stopped == "failed" and hass.states.get("switch.valve_1").state == "off"
+    await world.until(NIGHT_OVER)
+    assert opened(world) == before and world.rt.state.night.took == TAKEN
+
+
+@pytest.mark.parametrize("why", ["cut", "device_unreachable"])
+async def test_live_a_now_stopped_before_the_window_leaves_that_night_be(hass: HomeAssistant, world: World, options,
+                                                                         why):
+    await late_now(hass, world, options, at=DAY)
+    zone = await watering(world)
+    await world.minutes(6)                                             # past the grace after a start
+    await STOPS[why](world, zone)
+    await world.minutes(1)
+    assert world.rt.state.nights[-1].stopped == why
+    await world.until(NIGHT_OVER)
+    assert world.rt.state.night.night == TAKEN and world.rt.state.nights[-1].delivered_l
+
+
+@pytest.mark.parametrize("at,over", [(DAY, dt.time(0, 5)), (dt.datetime(2027, 1, 20, 19, 30), None), (LATE, None)])
+async def test_a_now_that_gave_up_is_told_until_the_next_night_that_waters(hass: HomeAssistant, world: World, options,
+                                                                          at, over):
+    options["settings"]["tank"] |= {"float_band_l": None, "fill_lpm": None}
+    await world.install(options, at=at, tank_full=False)
+    dry(world, lawn=6.0, verge=6.0)
+    await force(hass, world, "now", full=True)
+    await world.minutes(6 * 60 + 5)
+
+    def told() -> bool:
+        return "couldn't finish in 6 hours" in (hass.states.get(
+            "binary_sensor.sprink_o_matic_alert").attributes.get("text") or "")
+    assert told() and world.rt.state.nights[-1].short_l
+    if over is None:
+        await world.until(dt.time(23, 55))
+        assert told() and last_night(world)["stopped"] == "force_gave_up" and world.rt.state.night.took == TAKEN
+    await world.until(dt.time(0, 10))
+    assert not told()

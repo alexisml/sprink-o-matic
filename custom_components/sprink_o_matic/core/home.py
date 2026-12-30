@@ -14,7 +14,7 @@ from . import state as S
 from .fine import BAD, GOOD, OFF, WAIT, Reason
 from .messages import Join, Message, Past, about
 from .model import Mode, Settings
-from .night import Stop, Summary, Wait, Watering, held_min
+from .night import Stop, Summary, Wait, Watering, held_by
 from .planner import Why
 
 DAYS = 7
@@ -119,63 +119,81 @@ def days(state: S.State, zone: str, today: dt.date) -> list[dict]:
     """The zone's last seven days, the oldest first, one mark a day: a night is the day it began on. The newest is
     today once its night is over, else yesterday."""
     nights = {s.night: s for s in state.nights}
-    last = today if today in nights else today - dt.timedelta(days=1)
+    taken = {s.took for s in state.nights if s.took}
+    last = today if today in nights or today in taken else today - dt.timedelta(days=1)
     rain = dict(state.rain_days)
     out = []
     for i in reversed(range(DAYS)):
         day = last - dt.timedelta(days=i)
-        out.append({"day": day.isoformat(), **_day(state, zone, day, nights.get(day), rain.get(day, 0.0))})
+        out.append({"day": day.isoformat(), **_day(state, zone, day, nights.get(day), rain.get(day, 0.0),
+                                                       day in taken)})
     return out
 
 
-def _day(state: S.State, zone: str, day: dt.date, night: Summary | None, rain_mm: float) -> dict:
+def _day(state: S.State, zone: str, day: dt.date, night: Summary | None, rain_mm: float, taken: bool) -> dict:
     """The mark is what was done, else what went wrong, else what the zone waited for, else the rain; the sentence has
     all that happened. A watering cut short is never green."""
     runs = [r for r in state.runs if r.zone == zone and r.watering_night == day and r.minutes > 0]
     shown = [r for r in runs if r.real] or runs
     why = night.verdicts.get(zone) if night else None
-    lost = why == Why.WATER and night.short_l.get(zone, 0.0) > 0       # owed, and never given
-    rained = Message("panel.day.rained", {"mm": f"{rain_mm:.0f}"}) if rain_mm >= RAINED_MM else None
+    rained, says = rain_says(rain_mm), dry(night, zone)
 
     def mark(kind: str, tone: str, *says: Message | None) -> dict:
         told = tuple(x for x in (*says, rained) if x)
         return {"kind": kind, "tone": tone, "says": Past(Join(told, "comma")),
                 "at": shown[0].when.isoformat() if shown else None}
 
-    ended = _ended(night) if lost else None
+    ended = _ended(night) if lost(night, zone) else None
     if shown:
         kind, tone = ("watered", GOOD) if shown[0].real else ("paper", OFF)
         return mark(kind, fine.worst((tone, ended[0])) if ended else tone, _given(shown), ended and ended[1])
     if ended and ended[0] != WAIT:
-        return mark("problem" if ended[0] == BAD else "paused", *ended)
+        return mark("problem" if ended[0] == BAD else "paused", ended[0], says)
     if why in fine.WRONG:
-        return mark("problem", BAD, Message("panel.day.wont_water", {"why": night.reasons[zone]}))
+        return mark("problem", BAD, says)
     if ended:
-        return mark("rained" if rained and _held_by(night) == Wait.RAIN else "waited", *ended)
+        return mark("rained" if rained and held_by(night.waits_min) == Wait.RAIN else "waited", ended[0], says)
+    if night is None and taken:
+        return mark("paused", OFF, Message("panel.day.taken"))
     if night is None and failed.covers(state.failed, day):
         return mark("problem", BAD, Message("panel.day.stopped", {"why": Message(f"stop.{Stop.FAILED}")}))
     if why == Why.WATER:                               # nothing owed in the end, and nothing given
-        return mark("waited", WAIT, Message("panel.why.dropped"))
+        return mark("waited", WAIT, says)
     tone = fine.verdict_tone(why) if why else OFF
     if tone == WAIT:
-        says = Message("panel.day.waited", {"why": night.reasons[zone]})
         return mark("rained", GOOD, says) if rained else mark("waited", WAIT, says)
     if why in fine.BY_HAND:
-        return mark("paused", OFF, Message("panel.day.paused", {"why": night.reasons[zone]}))
+        return mark("paused", OFF, says)
     if rained:
         return mark("rained", GOOD)
-    return mark("none", OFF, Message("panel.day.none")) if why is None else \
-        mark("nothing", OFF, Message("panel.day.nothing"))
+    return mark("none" if why is None else "nothing", OFF, says)
 
 
-def _held_by(night: Summary) -> str | None:
-    """What held the night up the longest."""
-    return max(held := held_min(night.waits_min), key=held.get, default=None)
+def rain_says(mm: float) -> Message | None:
+    """A day's rain, if it was enough to tell."""
+    return Message("panel.day.rained", {"mm": f"{mm:.0f}"}) if mm >= RAINED_MM else None
+
+
+def lost(night: Summary | None, zone: str) -> bool:
+    """The night owed the zone water that it never gave."""
+    return bool(night) and night.verdicts.get(zone) == Why.WATER and night.short_l.get(zone, 0.0) > 0
+
+
+def dry(night: Summary | None, zone: str) -> Message:
+    """What a night says of a zone it gave no water, or not all: why."""
+    if (why := night.verdicts.get(zone) if night else None) is None:
+        return Message("panel.day.none")
+    if why == Why.WATER:                               # not lost: nothing owed in the end, and nothing given
+        return _ended(night)[1] if lost(night, zone) else Message("panel.why.dropped")
+    if why in fine.NOT_NEEDED:
+        return Message("panel.day.nothing")
+    how = "wont_water" if why in fine.WRONG else "paused" if why in fine.BY_HAND else "waited"
+    return Message(f"panel.day.{how}", {"why": night.reasons[zone]})
 
 
 def _ended(night: Summary) -> tuple[str, Message]:
     """Why the night left water owed, and its tone: what held it the longest, when its time ran out."""
-    tone, held = fine.stop_tone(night.stopped, night.dry_run), _held_by(night)
+    tone, held = fine.stop_tone(night.stopped, night.dry_run), held_by(night.waits_min)
     if tone == WAIT and held:
         return tone, Message("panel.day.waited", {"why": Message(f"wait.{held}")})
     return tone, Message("panel.day.stopped", {"why": Message(f"stop.{night.stopped or Stop.WINDOW_CLOSED}")})

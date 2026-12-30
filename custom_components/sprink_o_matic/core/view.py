@@ -63,6 +63,7 @@ class Read:
     lacks: tuple[input_table.Lack, ...] = ()   # the inputs that can't be read, and the repairs about one
     starting: bool = False                     # Home Assistant has just started: its entities may still be loading
     plan_failed: bool = False                  # the last try to make the plan failed
+    night_after: bool = False                  # ending the night under way leaves the next be (`S.regular_after`)
 
     @property
     def no_window(self) -> Message | None:
@@ -131,17 +132,20 @@ def _cards(settings: Settings, money: dict | None) -> list[str]:
 # Anything new asks, or it is named here.
 AT_ONCE = frozenset({"skip", "pause", "budget_care.saved"})
 ON_ITS_PAGE = frozenset({"force"})
+ENDS_WATER = frozenset({"cut", "cancel_force"})       # a "Cancel" beside these would read as doing it (D-88)
 
 
 def _action(kind: str, label: Any, domain: str, service: str, data: dict, *, ask: Message | None = None,
             confirm: Message | None = None, refused: Any = None) -> dict:
     """`asks`, what stands before the press: 'nothing', the question `ask` with what a yes does (`confirm`), or a
-    'page' of its own with the figures. The page draws a 'page' press only there."""
+    'page' of its own with the figures. The page draws a 'page' press only there. `no`: the button that leaves it as it
+    is, when it can't be called Cancel."""
     if {ask is None, confirm is None} != {kind in AT_ONCE | ON_ITS_PAGE}:
         raise ValueError(f"the press '{kind}' must ask first, or be named as one that doesn't")
     return {"label": label, "call": {"domain": domain, "service": service, "data": data},
             "asks": "page" if kind in ON_ITS_PAGE else "question" if confirm else "nothing",
-            "ask": ask, "confirm": confirm, "refused": refused}
+            "ask": ask, "confirm": confirm, "no": Message("panel.go_back") if kind in ENDS_WATER else None,
+            "refused": refused}
 
 
 def _on_entity(read: Read, key: str, kind: str, label: Any, domain: str, service: str, *,
@@ -209,8 +213,9 @@ def _tonight(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
                       "doing": _between(state, read, planned=True)}
     if under_way(state.night):
         cut = "cut_dry_run" if n.dry_run else "cut"
+        ends = "cut_now" if read.night_after else cut
         out["cut"] = _on_entity(read, "cut", "cut", Name("entity.button.cut.name"), "button", "press",
-                                ask=Message(f"panel.ask.{cut}"), confirm=Message(f"panel.confirm.{cut}"))
+                                ask=Message(f"panel.ask.{cut}"), confirm=Message(f"panel.confirm.{ends}"))
     return out | {"doing": _doing(settings, state, now) if under_way(state.night) else _between(state, read)}
 
 
@@ -411,7 +416,7 @@ def figures(settings: Settings, plan: S.Plan) -> dict:
         "cost": messages.money(plan.cost),
         "budget_cost": messages.money(plan.budget_cost), "extra_cost": messages.money(plan.extra_cost),
         "extra": round(plan.extra_cost or 0) > 0, "estimated": by_estimate(s),
-        "zones": [{"key": z.key, "name": z.name, "says": s.reasons.get(z.key), "estimated": by_estimate(s, z.key),
+        "zones": [{"key": z.key, "name": z.name, "says": report.held(s, z.key), "estimated": by_estimate(s, z.key),
                    **{k: rows["zones"][z.key][k] for k in ("mm", "litres", "minutes")}} for z in settings.zones]}
 
 
@@ -491,7 +496,10 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
                      "says": care_says(settings, state.care),
                      "note": Message(f"panel.care_note.{'pacing' if settings.budget.spread == 'pacing' else 'limit'}"),
                      "choices": _choices(read, "budget_care", "care", [
-                         (c.value, says := care_says(settings, c), says if c is Care.YOLO else None) for c in Care])}}
+                         (c.value, says := care_says(settings, c), Message("panel.confirm.budget_care", {
+                             "was": Name(f"entity.select.budget_care.state.{state.care.value}"),
+                             "care": Name(f"entity.select.budget_care.state.{c.value}"), "says": says})
+                          if c is Care.YOLO else None) for c in Care])}}
 
 
 def care_says(settings: Settings, care: Care) -> Message:

@@ -40,7 +40,7 @@ The banner, the figures, the colours, the timeline and the last days came with 2
   | Grey | Paused, skipped, or the mode is Off. Pressed while a night runs, a pause or a skip counts from the next one, and the zone says so |
 
   Under the bar, **the last 7 days**, a mark for each: watered (a drop; an empty drop in a dry run), rained (1 mm or more), waited, a problem, paused, nothing needed (a line), or no record (an empty circle: before the install, or a day no night ran). A watering that was cut short has its drop in amber, red or grey, by what cut it. Tap a day to read it, rest the pointer on it, or reach it with the keyboard (since 2026.12.8; up to 2026.12.7 only the browser's own hint, under the pointer and after a while): how many litres (or minutes, when the litres aren't known), who gave them, what it waited for, what stopped it. A day is the one its night began on. **More about** the zone has its importance, when it last watered, its flow, measured or estimated, and its soil probes, if it has any. **Skip tonight** and **Pause** are in view under the days.
-- **See more: the deficit in a chart** (**not in 2026.12.8 yet**: until then "See more: the last 7 days") opens one chart of every zone's deficit over the same days, as a share of the deficit at which it waters: at 100% it needs water. The dots are the waterings. A line goes under 0% while the soil has water to spare, after rain or a watering (up to 2026.12.7 the chart starts at 0% and cuts it there). It comes from Home Assistant's own history of the deficit sensors, so on a new install it fills in hour by hour, and a sensor you disabled isn't in it. Below it, the last short night: tap it to see how it was shared by zone importance, each zone's litres and how dry it was left (see [Short nights](short-nights.md)).
+- **See more: the deficit in a chart** (**not in 2026.12.8 yet**: until then "See more: the last 7 days") opens one chart of every zone's deficit over the same days, as a share of the deficit at which it waters: at 100% it needs water. The dots are the waterings. A line goes under 0% while the soil has water to spare, after rain or a watering (up to 2026.12.7 the chart starts at 0% and cuts it there). The chart always goes from -100% to 200% (**not in 2026.12.8 yet**): a line past that stays at the edge with a mark, "more than 200%", and a press there gives the real figure. It comes from Home Assistant's own history of the deficit sensors, so on a new install it fills in hour by hour, and a sensor you disabled isn't in it. Below it, the last short night: tap it to see how it was shared by zone importance, each zone's litres and how dry it was left (see [Short nights](short-nights.md)).
 - **Force irrigate:** what forcing would give and cost now, and tonight; **Force…** opens the four ways. (Up to 2026.12.5, only the button.)
 - **Dismissed warnings,** for an administrator, when any are: a page with each, when it was dismissed, its latest figures, whether it holds now, and **Restore**. The settings' coverage leaves the list by itself at 100%, or when it falls 10 points or more below what it was when dismissed (then it warns again).
 
@@ -68,19 +68,20 @@ You can bookmark a page, link to it from a dashboard, or reload it:
 | Last night, Costs, Tank | `/sprink-o-matic/last_night`, `/sprink-o-matic/costs` (up to 2026.12.6 `/sprink-o-matic/money`, which still opens it), `/sprink-o-matic/tank` |
 | Dismissed warnings, Debug (administrators) | `/sprink-o-matic/dismissed`, `/sprink-o-matic/debug` |
 | Settings, and one page of them (administrators) | `/sprink-o-matic/settings`, `/sprink-o-matic/settings/tank`; `?show=` and a setting's key scrolls to it and marks it: `/sprink-o-matic/settings/tank?show=entities.tank_level` |
+| Simulator (administrators; not in 2026.12.8 yet) | `/sprink-o-matic/simulator` |
 | A zone's settings, and a new zone's (administrators) | `/sprink-o-matic/settings/zones/lawn`, by its key; `/sprink-o-matic/settings/zones/new-zone` |
 
 **Back** (the browser's, or your phone's back gesture) goes from any tab to Home, however many you looked at, and from Home out of the panel. On a page under a tab it does what the arrow at the top does, one page up: from a force choice to the force page, from a page of settings to their list, from a zone's to the zones. With a question or a list of choices open, Back closes that first, without answering. Up to 2026.12.4, Back left the panel from any of its pages.
 
 ## What asks first
 
-**Skip tonight** and **Pause** (and what undoes them), and a warning's **Dismiss** and **Restore**, act at once. Every other press asks first, with what it will do: Cut, Tank full, a change of mode, budget care to No limit, taking back a forced watering. Any other budget care changes on **Save**, with no question (up to 2026.12.5 every one asked) ([D-57](../DESIGN.md#d-57-the-panels-pages-a-short-home-what-asks-first-one-force-page)).
+**Skip tonight** and **Pause** (and what undoes them), and a warning's **Dismiss** and **Restore**, act at once. Every other press asks first, with what it will do: Cut, Tank full, a change of mode, budget care to No limit, cancelling a forced watering. The other button is **Cancel**, or **Go back** where Cancel could be read as cancelling the watering (**not in 2026.12.8 yet**). Any other budget care changes on **Save**, with no question (up to 2026.12.5 every one asked) ([D-57](../DESIGN.md#d-57-the-panels-pages-a-short-home-what-asks-first-one-force-page)).
 
 ## Force irrigate
 
 **Force…** shows tonight as it stands (the plan, how dry each zone is, what limits the night, the tank) and, under it, the four ways to force, each with what it would water and cost. Up to 2026.12.5 the page had only the four ways. Tap one for its own page: what each zone would get, the total, the cost and how much of it is past the month's budget, and when it starts. That page is its question: its button waters (or sets tonight's watering). Force full's page also takes an amount of your own, in mm: the figures are worked out again for it once you stop typing. See [Force irrigate](force.md).
 
-A forced watering set for tonight shows on Home, and on the force page with **Take it back**.
+A forced watering set for tonight shows on Home, and on the force page with **Cancel the watering** (**not in 2026.12.8 yet**: until then "Take it back").
 
 ## Who may do what
 
@@ -99,6 +100,10 @@ For administrators, the **Settings** tab (up to 2026.12.5, a line on the first p
 - **Save** applies the page at once: the integration reloads, and the page stays. It asks first, in one question, when it is watering now or tonight isn't over (the rest of the night takes the new values, or stops after this pass when the new window isn't open now; a new zone waits for the next night: [Setup](setup.md#changing-anything-later)), when a force is set for later (saving cancels it, [Force irrigate](force.md)), and when the window or the tank would fall short of what the zones need.
 - **Changed elsewhere meanwhile,** in Configure or another browser: the page shows the new values, keeps what you typed, and saves only when you press Save again.
 
+## The simulator
+
+*Not in 2026.12.8 yet.* For administrators, the second tab inside **Settings**: it replays past days with other settings, to see what a change would have done before making it. It opens no valve, and changes your settings only if you apply a trial. [The simulator](simulator.md#in-the-panel) says how to use it.
+
 ## The debug view
 
 For administrators, the last line in **Settings** (up to 2026.12.5, on the first page): **Debug**, why it decided what it decided. Its parts:
@@ -115,5 +120,6 @@ The traces are the integration's working notes, in English in every language. It
 
 - **It looks plain, without Home Assistant's own cards, tabs or switches:** the panel is drawn with Home Assistant's own parts, and a version that lacks one gets a plain stand-in, which works the same. The browser's log names the part. Please [report it](https://github.com/alexisml/sprink-o-matic/issues), with your Home Assistant version. (Up to 2026.12.5 the panel drew its own.)
 - **"Sprink-O-Matic isn't loaded":** the integration is reloading. The page comes back by itself. (Up to 2026.12.4, a reload took the page away for a moment, and with it what was open on it.)
+- **"The connection to Home Assistant was lost before the answer":** Home Assistant closed the connection, or the phone changed networks. The page reads again by itself what it was missing. After a press or a save it doesn't know whether it was done: once connected, it shows how things are. (**Not in 2026.12.8 yet**: until then it said "[object Object]".)
 - **"This page is older than the integration":** after an update, reload the page (in the companion app, pull down or restart it).
 - **No Irrigation entry in the sidebar:** the integration couldn't start (Settings, Devices & services says why), or it was copied from the repository with git, which has no built page: install a release through HACS. Without the page the sensors and entities work the same.

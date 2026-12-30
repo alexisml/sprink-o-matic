@@ -38,7 +38,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega unos 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -47,7 +47,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega unos 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -68,6 +68,7 @@
      },
      "confirm": null,
      "label": "Forzar ahora",
+     "no": null,
      "refused": null
     },
     "when": "now"
@@ -92,7 +93,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega unos 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -101,7 +102,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega unos 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -122,6 +123,7 @@
      },
      "confirm": null,
      "label": "Forzar esta noche",
+     "no": null,
      "refused": null
     },
     "when": "tonight"
@@ -151,7 +153,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega unos 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -160,7 +162,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega unos 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -181,6 +183,7 @@
      },
      "confirm": null,
      "label": "Forzar completo ahora",
+     "no": null,
      "refused": null
     },
     "when": "now"
@@ -210,7 +213,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega unos 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -219,7 +222,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega unos 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -240,6 +243,7 @@
      },
      "confirm": null,
      "label": "Forzar completo esta noche",
+     "no": null,
      "refused": null
     },
     "when": "tonight"
@@ -300,6 +304,7 @@
      },
      "confirm": "No corre ninguna noche hasta que lo vuelvas a cambiar.",
      "label": "Apagado",
+     "no": null,
      "refused": null
     },
     "says": "No corre ninguna noche. El déficit, el dinero y el tanque se siguen llevando al día.",
@@ -319,6 +324,7 @@
      },
      "confirm": "Las noches corren solo en papel: no se abre ninguna válvula.",
      "label": "Simulacro",
+     "no": null,
      "refused": null
     },
     "says": "Las noches corren en papel, en tiempo real: no se abre ninguna válvula y no se gasta nada.",
@@ -338,6 +344,7 @@
      },
      "confirm": "Desde ese momento Sprink-O-Matic abre las válvulas por su cuenta.",
      "label": "Real",
+     "no": null,
      "refused": null
     },
     "says": "Las noches riegan: Sprink-O-Matic abre y cierra las válvulas por su cuenta.",
@@ -357,7 +364,7 @@
   "filling": false,
   "fraction": 0.73,
   "full": {
-   "ask": "¿Marcar el tanque como lleno?",
+   "ask": "¿Tanque lleno?",
    "asks": "question",
    "call": {
     "data": {
@@ -368,6 +375,7 @@
    },
    "confirm": "Solo si lo viste lleno: la estimación pasa a 2000 L. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes los ajustes del tanque.",
    "label": "Tanque lleno",
+   "no": null,
    "refused": null
   },
   "full_at": "2026-01-11T17:22-03:00",
@@ -613,6 +621,7 @@
     },
     "confirm": null,
     "label": "Pausar",
+    "no": null,
     "refused": null
    },
    "paused": false,
@@ -629,6 +638,7 @@
     },
     "confirm": null,
     "label": "Saltar esta noche",
+    "no": null,
     "refused": null
    },
    "skipped": false,
@@ -732,6 +742,7 @@
     },
     "confirm": null,
     "label": "Pausar",
+    "no": null,
     "refused": null
    },
    "paused": false,
@@ -748,6 +759,7 @@
     },
     "confirm": null,
     "label": "Saltar esta noche",
+    "no": null,
     "refused": null
    },
    "skipped": false,

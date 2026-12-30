@@ -843,7 +843,7 @@ def begin_night(state: State, settings: Settings, night: dt.date, window_end: dt
 def begin_forced(state: State, settings: Settings, w: night_mod.NightWindow, outlook: Outlook,
                  force: force_mod.Force, tz: dt.tzinfo | None = None) -> State:
     """'Now' (F-233): a forced night begins at once, as night `w.night` (the watering night it is in, already
-    begun or not), from `w.start` (now) to `w.end` (the next night's start). Refused before this (force.refused)
+    begun or not), from `w.start` (now) to `w.end` (when it gives up). Refused before this (force.refused)
     while a night is under way."""
     return _begin(state, settings, w.night, w.end, outlook, window=w, tz=tz, force=force)
 
@@ -865,8 +865,6 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
                          else night_mod.window_text(window, settings.window, tz), force=force,
                          weights_of={z.key: z.weight for z in settings.zones})
     dry = state.tank if state.mode is Mode.DRY_RUN else None
-    forced = None if state.forced is None or state.forced.night is None or state.forced.night <= night \
-        else state.forced                                    # 'tonight' is spent when its night begins
     skip = state.skip if force and state.forced is not force else frozenset()     # 'now' leaves tonight's skip
     start, nxt = budget.billing_month(night, settings.budget.reading_day)
     gone = gone_mod.check(settings, state.gone, night=night, at=window.start if window else None,
@@ -878,17 +876,16 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     basis = Basis(window.start, outlook, state.deficits, state.probe_now, state.memory, state.skip, force,
                   pressed=force is not None and state.forced is not force) if window and window.start else None
     return dataclasses.replace(state, night=ns, basis=basis, memory=memory, skip=skip, dry_tank=dry, plan=None,
-                               forced=forced, gone=gone, tank=tank_mod.new_night(state.tank, waited, empty))
+                               forced=_unspent(state.forced, night), gone=gone,
+                               tank=tank_mod.new_night(state.tank, waited, empty))
 
 
 def replanned_end(state: State, was: Settings, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
                   sun: night_mod.SunTable) -> dt.datetime | None:
     """When the night under way ends if the settings change from `was` now: None when the new window isn't open."""
     n, b = state.night, state.basis
-    if b is None or settings.window == was.window:
+    if b is None or b.pressed or settings.window == was.window:
         return n.window_end
-    if b.pressed:
-        return now_window(state, settings, now, tz, sun).end.astimezone(tz)
     return next((w.end.astimezone(tz) for i in (-1, 0, 1) if not (
         w := night_mod.window(n.night + dt.timedelta(days=i), settings.window, tz, sun)).problem
         and w.start <= now < w.end), None)
@@ -921,9 +918,14 @@ def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night
     return dataclasses.replace(w, start=w.start and w.start.astimezone(tz), end=w.end and w.end.astimezone(tz))
 
 
+def _last_begun(state: State) -> dt.date | None:
+    """The latest night begun, or used up by the forced 'now' before it."""
+    return state.night.took or state.night.night
+
+
 def begun(state: State, night: dt.date) -> bool:
-    """Night `night` has begun (or a later one has): nights begin in date order."""
-    return state.night.night is not None and state.night.night >= night
+    """Night `night` has begun (or a later one has), or won't: nights begin in date order."""
+    return (last := _last_begun(state)) is not None and last >= night
 
 
 def night_due(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
@@ -935,13 +937,14 @@ def night_due(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
     holds the later ones back, so each night begins once and in order: a night with no time today never
     takes the place of last night's, still to come. A night with no time at all begins at its start (an
     empty window, or no sun to end it) or on its date (no start either; or the day after, next in line, when
-    the night before ran over a whole day), and stops at once. None while a night is under way."""
+    the night before ran over a whole day), and stops at once. One that a forced 'now' used up comes as `taken`: it is
+    for `take`, not to begin. None while a night is under way."""
     if state.night.night is not None and state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
         return None
     d = now.astimezone(tz).date()
     for night in (d - dt.timedelta(days=1), d, d + dt.timedelta(days=1)):
         if begun(state, night):
-            if night == state.night.night and not (w := night_mod.window(night, settings.window, tz, sun)).problem \
+            if night == _last_begun(state) and not (w := night_mod.window(night, settings.window, tz, sun)).problem \
                     and now < w.end:
                 return None                          # its window is still open (in Off, a night sits idle)
             continue
@@ -952,20 +955,62 @@ def night_due(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
             if now < w.start + dt.timedelta(days=1) if w.start is not None else night == d or (
                     night < d and state.night.night == night - dt.timedelta(days=1)):
                 return w
-        elif w.start <= now < w.end:
+        elif uses_up(state.night, w):
+            return dataclasses.replace(w, taken=True)
+        elif now < w.end:
             return w
     return None
 
 
+def uses_up(n: NightState, w: night_mod.NightWindow) -> bool:
+    """The forced 'now' that is over used up the night of window `w`, which had opened meanwhile (D-89): it was stopped,
+    whatever stopped it, for no stop lets another night water a minute later; or it left no time for a pass."""
+    return n.pressed and n.ended is not None and n.ended >= w.start and (
+        n.stopped is not None or w.end - n.ended < dt.timedelta(minutes=night_mod.WINDOW_MARGIN_MIN + 1))
+
+
+def take(state: State, night: dt.date) -> State:
+    """The night that the last one, a forced 'now', used up: it never begins, and what was set for it is spent, as by
+    any night that begins. The forced one stays the last night, so what it says stays until the next begins."""
+    return dataclasses.replace(
+        state, night=dataclasses.replace(state.night, took=night), plan=None, skip=frozenset(),
+        nights=state.nights[:-1] + tuple(dataclasses.replace(n, took=night) if n.night == state.night.night else n
+                                         for n in state.nights[-1:]),
+        forced=_unspent(state.forced, night))
+
+
+def _unspent(forced: force_mod.Force | None, night: dt.date) -> force_mod.Force | None:
+    """'Tonight' is spent when its night begins."""
+    return None if forced is None or forced.night is None or forced.night <= night else forced
+
+
+def regular_after(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo, sun: night_mod.SunTable) -> bool:
+    """A forced 'now' is under way and the next night's window isn't open yet: stopped now, that night goes on."""
+    if not (state.night.pressed and night_mod.under_way(state.night)):
+        return False
+    start = next_night(now, settings, tz, sun, state).start
+    return start is None or now < start
+
+
+def booked_to(state: State, opened: dt.datetime, start: dt.datetime, settings: Settings, tz: dt.tzinfo,
+              sun: night_mod.SunTable) -> dt.date:
+    """The night a run of ours belongs to: the last one, when its valve opened since that began, whatever the clock says
+    (a forced 'now' waters past the next window's opening, D-89); else, as anyone's, the clock's."""
+    n, b = state.night.night, state.basis
+    return n if n is not None and b is not None and opened >= b.at else watering_night(start, settings, tz, sun)
+
+
 def next_night(now: dt.datetime, settings: Settings, tz: dt.tzinfo, sun: night_mod.SunTable,
                state: State | None = None) -> night_mod.NightWindow:
-    """The next night (F-220): the first whose window hasn't ended and that hasn't begun."""
+    """The next night (F-220): the first whose window hasn't ended, and that hasn't begun nor been used up."""
     d = now.astimezone(tz).date()
     for i in range(-1, 3):
         night = d + dt.timedelta(days=i)
         if state is not None and begun(state, night):
             continue
         w = night_mod.window(night, settings.window, tz, sun)
+        if state is not None and w.problem is None and uses_up(state.night, w):
+            continue
         if w.problem is night_mod.NoWindow.NO_SUN:
             ends = dt.datetime.combine(night + dt.timedelta(days=1), dt.time(), tz)    # it begins on its date
         else:
@@ -1063,14 +1108,12 @@ def plan(state: State, settings: Settings, now: dt.datetime,
 def now_window(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
                sun: night_mod.SunTable) -> night_mod.NightWindow:
     """'Now' (F-233): the forced night's window. It is the watering night `now` is in (a later night already
-    begun stays its own), from now until the next night's window opens, so it never runs into that night."""
+    begun stays its own), from now until it gives up, whatever the settings' window does meanwhile (D-89)."""
     night = watering_night(now, settings, tz, sun)
     if state.night.night is not None and state.night.night > night:
         night = state.night.night
-    begun_now = dataclasses.replace(state, night=dataclasses.replace(state.night, night=night))
-    nxt = next_night(now, settings, tz, sun, begun_now)
-    end = next((e for e in (nxt.start, nxt.end) if e is not None and e > now), now + dt.timedelta(hours=12))
-    return night_mod.NightWindow(night, now, end, start_by="pressed", end_by="next_night")
+    return night_mod.NightWindow(night, now, now + dt.timedelta(hours=force_mod.GIVES_UP_H),
+                                 start_by=night_mod.PRESSED, end_by="gives_up")
 
 
 def remember_night(state: State, summary: Summary) -> State:

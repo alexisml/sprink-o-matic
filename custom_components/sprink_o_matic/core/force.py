@@ -7,9 +7,9 @@ Four buttons, two kinds by two times:
   the soil's wet mark, and run past the month's budget (what is over it is booked as extra, D-49). Both keep
   the pause and 'skip tonight', rain totals unknown, the tank, a known flow and every safety limit; each zone
   gets at most its maximum dose for the night, what it already had that night included.
-- **Now** begins a forced night at once, at any hour, and it runs to the end of its own work (at the latest
-  when the next night's window opens). **Tonight** marks the next night not begun as forced: it is decided
-  by the force rules at its window's start, then the mark is spent.
+- **Now** begins a forced night at once, at any hour, and it runs to the end of its own work, whatever the window
+  does meanwhile (D-89): the regular night waits for it. After GIVES_UP_H it gives up. **Tonight** marks the next
+  night not begun as forced: it is decided by the force rules at its window's start, then the mark is spent.
 
 The calculation itself is the planner's (`planner.decide` with `Tonight.force`), so the figures on the
 sensors, the press, the night and the simulator are one and the same. Pure: no Home Assistant.
@@ -42,6 +42,8 @@ BUTTONS: tuple[tuple[Kind, When, str], ...] = (
 )
 
 
+GIVES_UP_H = 6                          # hours after the press when a 'now' that isn't done stops (D-89): something is
+#                                         wrong by then, and water that comes back the next day must not start it again
 AMOUNT_MAX_MM = 100.0                   # an amount's limit: the largest maximum dose a zone may be set to
 
 
@@ -71,7 +73,7 @@ def label(f: Force) -> Message:
 
 def refused(state, when: When) -> str | None:
     """Why a press is refused now, or None. Off: refused (D-56: the buttons are unavailable). 'Now' while a
-    night is under way: refused, that night already waters what it owes (cut it first)."""
+    night is under way: refused (D-89: neither added to it nor queued after it)."""
     if state.mode is Mode.OFF:
         return "off"
     if when is When.NOW and state.night.night is not None and state.night.phase not in ("idle", "done"):
@@ -107,5 +109,5 @@ def dropped(state, mode: Mode) -> Force | None:
 
 
 def cancel(state):
-    """A 'tonight' not begun yet is taken back."""
+    """A 'tonight' not begun yet is cancelled."""
     return dataclasses.replace(state, forced=None)

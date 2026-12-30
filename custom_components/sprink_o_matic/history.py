@@ -11,10 +11,10 @@ from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.core import HomeAssistant
 
-from .core import hourly, input_table
+from .core import hourly, input_table, rain
 from .core.hourly import Values, hour_rows
 
-__all__ = ["Values", "extremes", "hour_rows", "values"]
+__all__ = ["Values", "extremes", "hour_rows", "rain_since", "values"]
 
 SPEED_UNITS = {"speed": "km/h"}
 
@@ -37,6 +37,12 @@ async def values(hass: HomeAssistant, entities: dict, first: dt.datetime, last: 
     unit_of = {key: (st.attributes.get("unit_of_measurement") if (st := hass.states.get(entities[key])) else None)
                for key in raw}
     return hourly.values(raw, unit_of)
+
+
+async def rain_since(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime) -> dt.datetime | None:
+    """The first hour from `first` to `last` that the gauge has; None: none."""
+    got = await values(hass, {k: entities.get(k) for k in rain.GAUGES}, first, last)
+    return min((dt.datetime.fromtimestamp(min(v), dt.UTC) for v in got.values() if v), default=None)
 
 
 async def extremes(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime

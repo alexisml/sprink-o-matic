@@ -22,6 +22,8 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = ["select", "switch", "button", "sensor", "binary_sensor"]
+GONE = (("number", "probe_trust"),       # up to 2026.12.4; the trust is set in the settings (D-69)
+        ("sensor", "simulation"))        # up to 2026.12.8; a run's report goes only to who asked (D-78)
 
 try:                                     # set up from the UI only; the core's tests run without Home Assistant
     from homeassistant.helpers import config_validation as _cv
@@ -48,15 +50,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from homeassistant.helpers import issue_registry as ir
     from homeassistant.loader import async_get_integration
 
-    from . import simulate
     from .const import DOMAIN
     from .runtime import Runtime
     from .settings_edit import unusable
 
     entities = er.async_get(hass)
-    if old := entities.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_probe_trust"):
-        entities.async_remove(old)                 # up to 2026.12.4; the trust is set in the settings (D-69)
-    await simulate.async_load(hass, entry.entry_id)
+    for platform, key in GONE:
+        if old := entities.async_get_entity_id(platform, DOMAIN, f"{entry.entry_id}_{key}"):
+            entities.async_remove(old)
+    await _forget_kept_report(hass, entry.entry_id)
     integration = await async_get_integration(hass, DOMAIN)
     from . import panel
 
@@ -76,6 +78,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise
     ir.async_delete_issue(hass, DOMAIN, f"{entry.entry_id}_setup_failed")
     return True
+
+
+async def _forget_kept_report(hass: HomeAssistant, entry_id: str) -> None:
+    """Up to 2026.12.8 the last simulation's report was kept in a file of its own (D-78). One that can't be deleted
+    does no harm: it is logged, and tried again at the next setup."""
+    from homeassistant.helpers.storage import Store
+
+    from .const import DOMAIN
+
+    old = Store(hass, 1, f"{DOMAIN}.{entry_id}.simulation")
+    try:
+        await old.async_remove()
+    except OSError as err:
+        _LOGGER.warning("the last report of an older release, %s, can't be deleted: %s", old.key, err)
 
 
 async def _setup_failed(hass: HomeAssistant, entry: ConfigEntry, problems: list[Problem]) -> ConfigEntryError:
@@ -116,16 +132,16 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """A removed installation's last simulation goes with it, and a valve it opened and hadn't seen closed
-    is switched off (L2), from the state it saved when it unloaded."""
+    """A valve a removed installation opened and hadn't seen closed is switched off (L2), from the state it saved
+    when it unloaded. A report an older version kept goes too, if no setup has removed it since."""
     from homeassistant.helpers.storage import Store
 
-    from . import actuator, panel, simulate
+    from . import actuator, panel
     from .const import DOMAIN
     from .runtime import STORE_VERSION
 
     panel.async_unregister(hass)
-    await simulate.async_remove(hass, entry.entry_id)
+    await _forget_kept_report(hass, entry.entry_id)
     from homeassistant.helpers import issue_registry as ir
     for d, issue_id in list(ir.async_get(hass).issues):     # any of its repairs left behind
         if d == DOMAIN and issue_id.startswith(f"{entry.entry_id}_"):
