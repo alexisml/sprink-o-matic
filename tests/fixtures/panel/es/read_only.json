@@ -38,7 +38,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega unos 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -47,7 +47,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega unos 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -68,6 +68,7 @@
      },
      "confirm": null,
      "label": "Forzar ahora",
+     "no": null,
      "refused": "Tu usuario puede mirar, pero no cambiar nada."
     },
     "when": "now"
@@ -92,7 +93,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega unos 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -101,7 +102,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega unos 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -122,6 +123,7 @@
      },
      "confirm": null,
      "label": "Forzar esta noche",
+     "no": null,
      "refused": "Tu usuario puede mirar, pero no cambiar nada."
     },
     "when": "tonight"
@@ -151,7 +153,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "riega unos 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -160,7 +162,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "riega unos 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -181,6 +183,7 @@
      },
      "confirm": null,
      "label": "Forzar completo ahora",
+     "no": null,
      "refused": "Tu usuario puede mirar, pero no cambiar nada."
     },
     "when": "now"
@@ -210,7 +213,7 @@
        "minutes": 48,
        "mm": 4.0,
        "name": "Lawn",
-       "says": "riega unos 1200 L (4 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -219,7 +222,7 @@
        "minutes": 32,
        "mm": 4.0,
        "name": "Verge",
-       "says": "riega unos 800 L (4 mm)"
+       "says": null
       }
      ]
     },
@@ -241,6 +244,7 @@
      },
      "confirm": null,
      "label": "Forzar completo esta noche",
+     "no": null,
      "refused": "Tu usuario puede mirar, pero no cambiar nada."
     },
     "when": "tonight"
@@ -249,7 +253,7 @@
   "mode": "Simulacro: forzar riega solo en papel. No se abre ninguna válvula ni se gasta nada.",
   "set": {
    "cancel": {
-    "ask": "¿Quitar el riego forzado de esta noche?",
+    "ask": "¿Cancelar el riego forzado?",
     "asks": "question",
     "call": {
      "data": {
@@ -258,8 +262,9 @@
      "domain": "sprink_o_matic",
      "service": "cancel_force"
     },
-    "confirm": "Esta noche se riega entonces según el plan.",
-    "label": "Quitar el riego forzado",
+    "confirm": "Se cancela el riego forzado de esta noche. Se riega entonces según el plan.",
+    "label": "Cancelar el riego",
+    "no": "Volver",
     "refused": "Tu usuario puede mirar, pero no cambiar nada."
    },
    "label": "Forzar completo, 4 mm",
@@ -326,6 +331,7 @@
       },
       "confirm": null,
       "label": "Conservador",
+      "no": null,
       "refused": "Tu usuario puede mirar, pero no cambiar nada."
      },
      "says": "Suele ser el que más dinero guarda para después, así que puede dar menos agua ahora. Calcula como si viniera seco: hasta fin de mes, un 20% más de evaporación que lo habitual y nada de lluvia, diga lo que diga el pronóstico.",
@@ -345,6 +351,7 @@
       },
       "confirm": null,
       "label": "Equilibrado",
+      "no": null,
       "refused": "Tu usuario puede mirar, pero no cambiar nada."
      },
      "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta 7 días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
@@ -364,6 +371,7 @@
       },
       "confirm": null,
       "label": "Flexible",
+      "no": null,
       "refused": "Tu usuario puede mirar, pero no cambiar nada."
      },
      "says": "Acá es igual a Equilibrado: contaría con la lluvia habitual del mes, y en Presupuesto no está puesta la lluvia normal.",
@@ -383,6 +391,7 @@
       },
       "confirm": null,
       "label": "Sin reserva",
+      "no": null,
       "refused": "Tu usuario puede mirar, pero no cambiar nada."
      },
      "says": "No guarda dinero para después, venga el clima que venga: las zonas reciben lo que necesitan hasta que se termina el dinero del mes o el de los últimos 12 meses.",
@@ -390,7 +399,7 @@
     },
     {
      "action": {
-      "ask": "¿Cambiar el cuidado del presupuesto a Sin límite?",
+      "ask": "¿Cambiar a Sin límite?",
       "asks": "question",
       "call": {
        "data": {
@@ -400,8 +409,9 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "No pone ningún límite de dinero, venga el clima que venga: puede pasarse del presupuesto. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
+      "confirm": "El cuidado del presupuesto pasa de Equilibrado a Sin límite. No pone ningún límite de dinero, venga el clima que venga: puede pasarse del presupuesto. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
       "label": "Sin límite",
+      "no": null,
       "refused": "Tu usuario puede mirar, pero no cambiar nada."
      },
      "says": "No pone ningún límite de dinero, venga el clima que venga: puede pasarse del presupuesto. Lo que igual frena el riego: el clima, el tanque, la ventana horaria, las noches de descanso, una pausa o un salto, y el máximo absoluto por noche.",
@@ -445,7 +455,7 @@
   "filling": false,
   "fraction": 0.73,
   "full": {
-   "ask": "¿Marcar el tanque como lleno?",
+   "ask": "¿Tanque lleno?",
    "asks": "question",
    "call": {
     "data": {
@@ -456,6 +466,7 @@
    },
    "confirm": "Solo si lo viste lleno: la estimación pasa a 2000 L. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes los ajustes del tanque.",
    "label": "Tanque lleno",
+   "no": null,
    "refused": "Tu usuario puede mirar, pero no cambiar nada."
   },
   "full_at": "2026-01-11T17:22-03:00",
@@ -653,6 +664,7 @@
     },
     "confirm": null,
     "label": "Pausar",
+    "no": null,
     "refused": "Tu usuario puede mirar, pero no cambiar nada."
    },
    "paused": false,
@@ -669,6 +681,7 @@
     },
     "confirm": null,
     "label": "Saltar esta noche",
+    "no": null,
     "refused": "Tu usuario puede mirar, pero no cambiar nada."
    },
    "skipped": false,
@@ -772,6 +785,7 @@
     },
     "confirm": null,
     "label": "Pausar",
+    "no": null,
     "refused": "Tu usuario puede mirar, pero no cambiar nada."
    },
    "paused": false,
@@ -788,6 +802,7 @@
     },
     "confirm": null,
     "label": "Saltar esta noche",
+    "no": null,
     "refused": "Tu usuario puede mirar, pero no cambiar nada."
    },
    "skipped": false,

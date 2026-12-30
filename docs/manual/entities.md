@@ -209,9 +209,7 @@ On while Budget care is No limit, so a dashboard can warn that money limits are 
 
 ## Simulation
 
-### `sensor.sprink_o_matic_simulation` (Simulation)
-
-The last [simulation](simulator.md)'s cost, in your currency; unknown until one has run. Attributes: `as_of`, `period`, `notes` (what it assumed, in words), `totals`, `real`, `settings_changed`, `request` and the gap counts. The day rows are only in the action's response and the stored report. Only `as_of` and `period` are recorded in history.
+> **Not in 2026.12.8 yet:** the update removes `sensor.sprink_o_matic_simulation`, which up to that release shows the last [simulation](simulator.md)'s cost.
 
 ## Diagnostics
 

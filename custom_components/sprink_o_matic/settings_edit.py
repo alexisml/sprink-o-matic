@@ -11,6 +11,7 @@ empty: about the whole.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -43,6 +44,11 @@ NOTIFY_DOMAINS = ("notify", "script")       # the safety message goes to a notif
 def home_site(hass: HomeAssistant) -> Site:
     """Home Assistant's own location: the site's default (F-222)."""
     return Site(float(hass.config.latitude), float(hass.config.longitude), float(hass.config.elevation or 0))
+
+
+def digest(text: str) -> str:
+    """A short code that stands for `text`: another text has another."""
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _input_problem(code: str, key: str = "", zone: str | None = None, why: Message | None = None) -> F.Problem:

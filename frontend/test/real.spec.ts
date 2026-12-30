@@ -1,11 +1,11 @@
 // The panel in a real Home Assistant, before a release (docs/UX.md, 1): its elements are what test/elements.ts says of
 // them, and the panel works with them. Not in the automatic checks: `HA_URL=… HA_TOKEN=… npm run test:real`, with a
-// long-lived token of an administrator of a test Home Assistant that has the integration. It saves and presses nothing
-// that lasts, but use a test one all the same.
+// long-lived token of an administrator of a test Home Assistant that has the integration. What it saves
+// or presses it undoes, but use a test one all the same.
 import {expect, test, type Page} from "@playwright/test";
 
 import {RELIED} from "./elements";
-import {DESKTOP, PANEL, PHONE, alerts, asks, dialog, link, opener, tab, tabs, words} from "./harness";
+import {DESKTOP, PANEL, PHONE, alerts, asks, dialog, link, opener, scene, tab, tabs, words} from "./harness";
 
 const {HA_URL = "", HA_TOKEN = ""} = process.env;
 const W = words("en");
@@ -50,7 +50,7 @@ for (const [where, size] of [["phone", PHONE], ["desktop", {width: 1280, height:
       await expect(tab(page, name)).toBeInViewport({ratio: 0.99});
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), name).toBeLessThanOrEqual(0);
     }
-    for (const path of ["force", "settings/zones", "settings/window", "settings/budget", "settings/tariff", "settings/inputs", "debug"]) {
+    for (const path of ["force", "settings/zones", "settings/window", "settings/budget", "settings/tariff", "settings/inputs", "simulator", "debug"]) {
       await page.evaluate((to) => {
         history.pushState({}, "", to);
         window.dispatchEvent(new CustomEvent("location-changed", {detail: {replace: false}}));
@@ -75,7 +75,7 @@ test("Home says how it is, and its parts open: the last days' chart, or that the
   await expect(week.locator("canvas").or(week.getByText(W["page.days_none"])).first()).toBeVisible();
 });
 
-test("the chart is whole: its lines, axes and legend inside the card, water to spare too", async ({page}) => {
+test("the chart is whole: its lines, axes, marks and legend inside the card, past both ends of its scale too", async ({page}) => {
   for (const width of [320, 412, 1280]) {
     await page.setViewportSize({width, height: 800});
     await real(page);
@@ -84,7 +84,7 @@ test("the chart is whole: its lines, axes and legend inside the card, water to s
       const now = Date.now(), hourly = (from: number) => Array.from({length: 7 * 24}, (_, i) => (
         {start: now - (7 * 24 - i) * 3_600_000, mean: from + i / 48}));
       connection.sendMessagePromise = async (m: any) => m.type !== "recorder/statistics_during_period" ? was(m)
-        : Object.fromEntries(m.statistic_ids.map((s: string, i: number) => [s, hourly(i ? -6 : 2)]));
+        : Object.fromEntries(m.statistic_ids.map((s: string, i: number) => [s, hourly(i ? -20 : 40)]));
     });
     await page.locator("ha-expansion-panel.history [role=button]").first().click();
     const chart = page.locator("sprink-o-matic-week ha-chart-base");
@@ -98,14 +98,20 @@ test("the chart is whole: its lines, axes and legend inside the card, water to s
           return {type: x.type, text: x.style?.text, top: r.y, bottom: r.y + r.height, left: r.x, right: r.x + r.width};
         });
         const axis = e.chart.getModel().getComponent("yAxis").axis.scale.getExtent();
-        const least = Math.min(...e.data.flatMap((s: any) => s.data.map((p: any) => p[1])));
-        return {all, axis, least, inside: box.bottom <= card.bottom && box.right <= card.right, width: box.width, height: box.height,
+        e.chart.dispatchAction({type: "showTip", seriesIndex: 0, dataIndex: 100});
+        const told = [...e.shadowRoot.querySelectorAll("*")].map((x: any) => x.textContent).find((x: string) => /\d%/.test(x)) ?? "";
+        const real = e.data.slice(0, 2).map((s: any) => s.data[100][2]);
+        return {all, axis, told, real, inside: box.bottom <= card.bottom && box.right <= card.right, width: box.width, height: box.height,
                 texts: all.filter((x: any) => x.text).map((x: any) => x.text)};
       });
-      expect(at.least).toBeLessThan(0);
-      expect(at.axis[0]).toBeLessThanOrEqual(at.least);
+      expect(at.axis).toEqual([-100, 200]);
+      expect(at.real[0]).toBeGreaterThan(200);
+      expect(at.real[1]).toBeLessThan(-100);
+      for (const percent of at.real) expect(at.told).toContain(`${percent}%`);                       // the real ones, not the edge's
+      expect(at.told).not.toContain("200%");
       expect(at.inside).toBe(true);
-      expect(at.texts).toEqual(expect.arrayContaining(["0%", expect.stringMatching(/^-\d+%$/), expect.stringMatching(/^\D+$/)]));
+      expect(at.texts).toEqual(expect.arrayContaining(["-100%", "0%", "100%", "200%", expect.stringMatching(/^\D+$/),
+        ...([["over", 200], ["under", -100]] as const).map(([end, percent]) => W[`page.days_${end}`].replace("{percent}", String(percent)))]));
       expect(at.all.filter((x: any) => x.text && (x.top < 0 || x.left < 0 || x.bottom > at.height || x.right > at.width))).toEqual([]);
     }).toPass({timeout: 10_000});
   }
@@ -230,4 +236,115 @@ test("a time is emptied, and the twelve months are named", async ({page}) => {
   await expect(page.locator('.setting[data-key="budget_summer_months"]').getByRole("checkbox")).toHaveCount(12);
   await page.goto(`${HA_URL}${PANEL}/settings`);
   await expect(link(page, "Tank and meters")).toBeVisible();
+});
+
+test("the simulator replays days with another deficit, or says that it has no history for it", async ({page}) => {
+  await real(page, "/simulator");
+  const view = page.locator("sprink-o-matic-simulator"), press = (word: string) => view.getByRole("button", {name: W[word], exact: true});
+  const deficit = view.locator('.setting[data-key^="zones."]').first().getByRole("textbox");
+  const short = view.getByText(W["page.sim_no_history"]).or(view.getByText(W["page.sim_no_gauge"]))
+    .or(view.getByText(W["page.sim_from_day"].split("{")[0]));
+  await expect(deficit.or(short)).toBeVisible();
+  if (await short.count()) return;
+  await deficit.fill("20");
+  await press("page.sim_run").click();
+  await expect(view.locator(".runs .other")).toContainText("20 mm", {timeout: 60_000});
+  await expect(press("page.change")).toBeFocused();
+  const drawn = view.locator(".charts ha-chart-base");                 // open: the screen is wide
+  await expect(drawn).toHaveCount(2);
+  await expect(drawn.locator("canvas").first()).toBeVisible();
+  const usual = page.viewportSize()!;
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({width, height: 800});
+    await expect.poll(() => drawn.first().evaluate((e: any) => e.chart.getWidth() < 375)).toBe(width === 375);
+    await expect(async () => {                                           // every watering has its dot, not only under a date
+      for (const {asked, shown} of await drawn.evaluateAll((all) => all.map((e: any) => {
+        const of = e.data.filter((s: any) => s.id.endsWith("-waterings")).map((s: any) => e.chart.getModel().getSeries().find((x: any) => x.id === s.id).getData());
+        return {asked: e.data.filter((s: any) => s.id.endsWith("-waterings")).flatMap((s: any) => s.data).length,
+                shown: of.reduce((n: number, d: any) => n + [...Array(d.count()).keys()].filter((i) => d.getItemGraphicEl(i)).length, 0)};
+      }))) {
+        expect(asked).toBeGreaterThan(0);
+        expect(shown).toBe(asked);
+      }
+    }).toPass({timeout: 10_000});
+  }
+  await page.setViewportSize(usual);
+  await view.getByRole("button", {name: W["page.sim_apply"]}).click();                 // asked, and answered no
+  const asked = page.locator("sprink-o-matic-panel .dialog");
+  await expect(asked.locator(".changes")).toContainText("→ 20 mm");
+  // A question's title has one line, cut with no sign of it: this one's, and every other's
+  for (const wide of [1280, 375]) {
+    await page.setViewportSize({width: wide, height: 800});
+    for (const lang of ["en", "es"] as const) {
+      const w = words(lang), {mode, money} = scene(lang, "planned");
+      const named = {mode: mode.choices, care: money.care.choices};
+      const titles = Object.keys(w).filter((k) => k.startsWith("ask.")).flatMap((k) =>
+        k === "ask.mode" ? named.mode.map((c: any) => w[k].replace("{mode}", c.action.label))
+          : k === "ask.budget_care" ? named.care.map((c: any) => w[k].replace("{care}", c.action.label)) : [w[k]]);
+      expect(titles.length, titles.join()).toBe(12);                                   // 3 modes, 5 levels, 4 of their own
+      for (const title of [...titles, w["page.sim_apply_ask"].replace("{name}", w["page.sim_try"].replace("{n}", "10")), w["page.sim_back_ask"]]) {
+        await asked.first().evaluate((e: any, to) => { e.headerTitle = to; }, title);
+        await expect(asked.first().getByText(title, {exact: true})).toBeVisible();
+        expect(await asked.first().locator(".header-title").evaluate((e) => e.scrollWidth - e.clientWidth), `${wide} ${title}`).toBe(0);
+      }
+    }
+  }
+  await page.setViewportSize(usual);
+  await asked.getByRole("button", {name: W["page.cancel"], exact: true}).click();
+  await expect(asked).toHaveCount(0);
+  await expect(view.getByRole("button", {name: W["page.sim_apply"]})).toBeEnabled();
+  await expect(alerts(page, "error")).toHaveCount(0);
+});
+
+/** The connection drops as each message that says one of `texts` goes out: Home Assistant does it, and nobody hears. */
+async function deafTo(page: Page, ...texts: string[]): Promise<void> {
+  await page.evaluate((said) => {
+    const {connection} = (document.querySelector("home-assistant") as any).hass, was = connection.sendMessage.bind(connection);
+    const left = new Set(said), make = connection.options.createSocket;
+    connection.options.createSocket = async (o: any) => {            // down long enough to be seen
+      await new Promise((again) => setTimeout(again, 2000));
+      return make(o);
+    };
+    connection.sendMessage = (m: any, id: number) => {
+      was(m, id);
+      const now = [...left].find((x) => JSON.stringify(m).includes(x));
+      if (now && left.delete(now)) connection.socket.close();
+    };
+  }, texts);
+}
+
+const service = (page: Page, domain: string, name: string, data: object) => page.evaluate(([d, n, x]) =>
+  (document.querySelector("home-assistant") as any).hass.callService(d, n, x), [domain, name, data] as const);
+
+test("a force pressed as the connection drops isn't said to have failed: once back, it shows it is set", async ({page}) => {
+  await real(page);
+  const mode = await page.evaluate(() => (document.querySelector("home-assistant") as any).hass.states["select.sprink_o_matic_mode"].state);
+  await service(page, "select", "select_option", {entity_id: "select.sprink_o_matic_mode", option: "dry_run"});
+  try {
+    await real(page, "/force/force_full_tonight");
+    const main = page.locator("sprink-o-matic-panel main"), button = main.getByRole("button", {name: W["force_full_tonight"] ?? /tonight/i});
+    await deafTo(page, '"service":"force"');
+    await button.last().click();
+    await expect(main.locator(".failed")).toHaveText(new RegExp(W["page.lost_answer"]));
+    await expect(main.locator(".failed")).toHaveAttribute("data-level", "warning");
+    await expect(main.locator(".failed")).toHaveCount(0, {timeout: 20_000});
+    await real(page, "/force");
+    await expect(page.locator("sprink-o-matic-panel").getByRole("button", {name: "Cancel the watering"})).toBeVisible();
+  } finally {
+    await service(page, "sprink_o_matic", "cancel_force", {}).catch(() => undefined);
+    await service(page, "select", "select_option", {entity_id: "select.sprink_o_matic_mode", option: mode});
+  }
+});
+
+test("the debug view asked for as the connection drops says so, and is read once it is back", async ({page}) => {
+  await real(page);
+  await deafTo(page, "sprink_o_matic/debug");
+  await page.evaluate((to) => {
+    history.pushState({}, "", to);
+    window.dispatchEvent(new CustomEvent("location-changed", {detail: {replace: false}}));
+  }, `${PANEL}/debug`);
+  const debug = page.locator("sprink-o-matic-debug");
+  await expect(debug.getByText(W["page.lost_answer"])).toBeVisible();
+  await expect(debug.locator("h3").first()).toBeVisible({timeout: 20_000});
+  await expect(debug.getByText(W["page.lost_answer"])).toHaveCount(0);
 });

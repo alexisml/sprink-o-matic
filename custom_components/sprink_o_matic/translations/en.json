@@ -897,9 +897,6 @@
       "last_night": {
         "name": "Last night"
       },
-      "simulation": {
-        "name": "Simulation"
-      },
       "window_start": {
         "name": "Watering window start"
       },
@@ -1271,9 +1268,6 @@
     "sim_future": {
       "message": "The simulator replays the past: the last day ({last}) must be before today ({today})."
     },
-    "sim_traces": {
-      "message": "Night traces are kept only for runs of {max} days or fewer."
-    },
     "sim_settings": {
       "message": "The changed settings aren't valid: {error}"
     },
@@ -1299,7 +1293,7 @@
       "message": "Force irrigate is off while the mode is Off."
     },
     "force_night_under_way": {
-      "message": "A night is under way: it already waters what it owes. Cut it first to force now."
+      "message": "A watering is already under way. End it first, or wait for it to end."
     },
     "force_amount": {
       "message": "An amount goes with Force full only, and above 0 mm."
@@ -1337,10 +1331,6 @@
         "forecast": {
           "name": "Forecast",
           "description": "None: no rain ahead is ever known (waters more). Perfect: the rain that fell was foreseen (waters less)."
-        },
-        "traces": {
-          "name": "Night traces",
-          "description": "Keep each night's trace in the stored report. Only for runs of 3 days or fewer."
         }
       }
     },
@@ -1390,7 +1380,7 @@
     },
     "cancel_force": {
       "name": "Cancel force tonight",
-      "description": "Takes back a force pressed for tonight, before its night begins.",
+      "description": "Cancels a force pressed for tonight, before its night begins.",
       "fields": {
         "config_entry_id": {
           "name": "Installation",

@@ -35,6 +35,7 @@ from homeassistant.util import dt as dt_util
 from . import words
 from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATE
 from .core import force as force_mod
+from .core import state as S
 from .core import view
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,12 +77,12 @@ async def async_register(hass: HomeAssistant, version: str) -> None:
     """The commands (once), and the page in the sidebar for every user when the built file is there. As it is
     already, it is left alone: Home Assistant throws an open page away when the panels change, and with it what was
     typed there, so a reload (each save of the settings) must not change them."""
-    from . import panel_settings  # it is built on this module
+    from . import panel_settings, panel_simulator  # they are built on this module
 
     if not hass.data.get(_REGISTERED):
         hass.data[_REGISTERED] = True
         for command in (ws_subscribe, ws_words, ws_force, ws_debug, ws_ledger, ws_dismiss, ws_restore,
-                        *panel_settings.COMMANDS):
+                        *panel_settings.COMMANDS, *panel_simulator.COMMANDS):
             websocket_api.async_register_command(hass, command)
     if (mtime := await hass.async_add_executor_job(built_mtime)) is None:
         return                                       # no folder to serve either: a checkout has no panel/
@@ -134,7 +135,8 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
         ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
         names={e: st.name for e in probes if (st := hass.states.get(e))}, force=rt.force_plans,
         refused={w: why for w in force_mod.When if (why := rt.force_refused(w))},
-        need=rt.need, warnings=rt.active_warnings(), lacks=lacks, starting=starting, plan_failed=rt.plan_failed)
+        need=rt.need, warnings=rt.active_warnings(), lacks=lacks, starting=starting, plan_failed=rt.plan_failed,
+        night_after=S.regular_after(rt.state, rt.settings, dt_util.now(rt.tz), rt.tz, rt.sun))
 
 
 def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:

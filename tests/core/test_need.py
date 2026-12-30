@@ -509,6 +509,16 @@ def _ran(day: int, **kw) -> night_mod.Summary:
     return dataclasses.replace(_night(0).night, night=dt.date(2027, 1, day), dry_run=False, stopped=None, **kw)
 
 
+@pytest.mark.parametrize(("stopped", "lost"), [
+    (None, []), ("no_time", []), ("cut", [20, 21]), ("force_gave_up", [20, 21])])
+def test_the_night_a_forced_now_used_up_is_lost_only_if_that_one_was(stopped, lost):
+    forced = dataclasses.replace(_ran(20, took=dt.date(2027, 1, 21)), stopped=stopped)
+    a = ask(made())
+    a = dataclasses.replace(a, state=dataclasses.replace(a.state, nights=(forced, _ran(22))))
+    days = need._lost(a, dt.datetime(2027, 1, 20, tzinfo=TZ), dt.datetime(2027, 1, 23, tzinfo=TZ))
+    assert [d.day for d in days] == lost
+
+
 def lived(settings, off=(), *, given=None, care=Care.NORMAL, mode=Mode.LIVE, days=8, dry=9.0) -> need.Ask:
     """The record's first `days` nights in Live, as the rules water them, but those of January in `off`."""
     now = dt.datetime.combine(SINCE, dt.time(), TZ) + dt.timedelta(days=days)

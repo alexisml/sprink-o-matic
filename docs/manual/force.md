@@ -31,12 +31,14 @@ A forced watering is a night like any other: the same passes and rests, the same
 
 ## Now and tonight
 
-- **Now** starts a forced watering at once, at any hour, in or outside the window. It runs until it has watered what it owes, at the latest until the next night's window opens. It counts as part of the watering night it falls in, so the next night rests by the usual rule.
-- **Now while a night is under way** is refused with a message: that night already waters what it owes. Press Cut first if you want to force.
+- **Now** starts a forced watering at once, at any hour, in or outside the window. It runs until it has watered what it owes, also when the window opens or closes meanwhile: the regular night waits for it, and is then planned with what is left, if there is still time in the window (**not in 2026.12.8 yet**: until then it stops when the next night's window opens). If it can't finish, for example because the tank stays empty, it gives up 6 hours after the press, and the Alert says what was left. It counts as part of the watering night it falls in, so the next night rests by the usual rule.
+- **If a Now is stopped, what happens to the regular night depends on when** (**not in 2026.12.8 yet**). With the window already open, that night doesn't water, whatever stopped it: Cut, a mode change, giving up, or a fault. Before the window opens, that night goes on as planned; use Skip tonight if you don't want it. Cut's question says which.
+- **All its water counts for the night it was pressed in,** also what it gives after midnight or once the window is open.
+- **Now while a watering is under way** is refused with a message. End it first with Cut, or wait for it to end.
 - **Tonight** marks the next night that hasn't begun as forced. Pressed during or after tonight's window, that is tomorrow night. A second press replaces the first (Force full after Force, for example). The mark survives a restart, and it is spent when its night begins. The Tonight sensor's plan starts with "Forced." while it is set.
 - **"Tonight" holds only in the mode it was pressed in.** Changing the mode before its night (Dry run to Live, or Live to Dry run) drops it: the logbook says so and the event `force_cancelled` fires ([Events](events.md)). Press it again in the new mode if you still want it. So a press in Dry run never becomes a real watering.
 - **Changing a setting cancels it,** from the panel or from Configure, after asking and naming it ([The settings](panel.md#the-settings)). A save that changes nothing, or is refused, keeps it.
-- **To take back "tonight"** before its night begins, call `sprink_o_matic.cancel_force`. A forced night under way is stopped with Cut.
+- **To cancel "tonight"** before its night begins, press **Cancel the watering** on the panel's force page (**not in 2026.12.8 yet**: until then "Take it back"), or call `sprink_o_matic.cancel_force`. A forced night under way is stopped with Cut.
 
 ## In Dry run and Live
 

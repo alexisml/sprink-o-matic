@@ -383,13 +383,13 @@ A second window doesn't earn its place yet:
   - **The top-up (F-231) is dropped:** Force full, with its amount, is how to water past the budget.
 - **Defaults chosen in building it** (D-56):
   - **Mode Off:** the buttons are unavailable and the action refuses.
-  - **Now:** starts at once, at any hour, in or outside the window, and runs to the end of its own work, at the latest until the next night's window opens. It is part of the watering night it falls in.
-  - **Now while a night is under way:** refused, with a message (that night already waters what it owes; Cut it first).
+  - **Now:** starts at once, at any hour, in or outside the window, and runs to the end of its own work, whatever the window does meanwhile (D-89): the regular night waits for it, and doesn't begin at all if it was stopped with the window open or left no time in it. It gives up 6 hours after the press (`force_gave_up`). It is part of the watering night it falls in.
+  - **Now while a night is under way:** refused, with a message (D-89: neither added to it nor queued after it).
   - **Now with someone else watering:** it waits, as any night does (and in Live another valve in a block's gap stops it, D-53).
   - **Still hold a forced zone:** the pause, "skip tonight", rain totals unknown, a known flow, the tank, the pause and wait entities. **Skipped:** rest nights, the soil's wet mark, the rain forecast, measured rain, wind, the money and its pacing.
   - **The amount** is one figure for every zone, the user's own: the dryness and the rain totals don't decide it.
   - **The night's cap** counts what the zone already had that night (its paper runs in Dry run), so pressing twice never passes the maximum dose.
-  - **Tonight** is the next night not begun (pressed after tonight's window, tomorrow's). A later press replaces an earlier one; `sprink_o_matic.cancel_force` takes it back; it survives a restart and is spent when its night begins. The plan on the Tonight sensor starts "Forced." while it is set.
+  - **Tonight** is the next night not begun (pressed after tonight's window, tomorrow's). A later press replaces an earlier one; `sprink_o_matic.cancel_force` cancels it; it survives a restart and is spent when its night begins. The plan on the Tonight sensor starts "Forced." while it is set.
   - **A forced watering counts as a watering:** the next night rests by the usual rule.
   - **"Tonight" holds only in the mode it was pressed in:** a mode change (either way) drops it, with a logbook line and the event `force_cancelled` (reason `mode_changed`; `cancel_force` gives reason `cancelled`). A Dry-run press never waters for real.
   - **The cap's water already had:** paper runs count in Dry run only; in Live only real water.

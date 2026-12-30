@@ -3,7 +3,6 @@ the plan before saving, and what a save asks first."""
 import copy
 import datetime as dt
 import json
-import os
 import pathlib
 import re
 
@@ -17,6 +16,7 @@ from custom_components.sprink_o_matic.core import input_table, messages
 from custom_components.sprink_o_matic.core.force import Kind, When
 from custom_components.sprink_o_matic.settings_edit import Draft
 
+from ..recorded import recorded
 from .conftest import ENTITIES
 from .harness import World
 from .test_panel import Client, _users
@@ -656,8 +656,4 @@ async def test_the_recorded_settings_are_what_the_commands_give(admin: Client, w
     assert [got[k]["status"] for k in ("refused", "remove", "ask")] == ["refused", "ask", "ask"]
     assert len(got["ask"]["asks"]) == 3
     assert set(got["preview"]["plans"]) == {"now", "changed"}
-    text = json.dumps(got, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
-    path = pathlib.Path(__file__).parents[1] / "fixtures" / "panel" / f"settings.{language}.json"
-    if os.environ.get("UPDATE_PANEL_FIXTURES"):
-        path.write_text(text)
-    assert path.read_text() == text, "run with UPDATE_PANEL_FIXTURES=1 after a deliberate change"
+    recorded(f"settings.{language}", got)

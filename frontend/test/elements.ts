@@ -70,10 +70,11 @@ export function define(relied: Record<string, string[]>): void {
   const $ = (root: ShadowRoot, q: string): any => root.querySelector(q);
 
   make("ha-card", (_, r) => { built(r, "<slot></slot>"); });
-  make("ha-chart-base", (_, r) => { built(r, "<canvas></canvas>"); });
+  make("ha-chart-base", (_, r) => { built(r, "<canvas style=\"max-width:100%\"></canvas>"); });
   // On what has the id: shown by a pointer, after a while, and by focus; a press closes it, and its own focus opens none.
+  // Over the page, as Home Assistant's: taking up room, it would move what it is for from under the pointer, and close.
   make("ha-tooltip", (e, r) => {
-    if (!built(r, '<div role="tooltip" hidden><slot></slot></div>')) return;
+    if (!built(r, '<style>div{position:fixed;pointer-events:none}</style><div role="tooltip" hidden><slot></slot></div>')) return;
     const on = (e.getRootNode() as ShadowRoot).getElementById(e.for)!, box = $(r, "div");
     e.id = `tooltip-${e.for}`;
     on.setAttribute("aria-labelledby", e.id);                      // as Home Assistant's: closed, that is no name at all

@@ -64,7 +64,13 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 > **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
-**Updating from 2026.12.7 or earlier:**
+**Updating from 2026.12.8 or earlier** (*not in 2026.12.8 yet*):
+
+- **`sensor.sprink_o_matic_simulation` is removed,** with the last simulation's report that it showed. Take it out of any dashboard, automation or script that uses it.
+- **The action `sprink_o_matic.simulate` must be asked for its report.** A script or automation that calls it without `response_variable` worked before, and fails now. The field `traces` is gone: a call that has it fails too ([The simulator](simulator.md#running-it-as-an-action)).
+- **Reload a panel page that was open during the update,** as after any update.
+
+**Updating from 2026.12.7 or earlier,** also:
 
 - **Some displayed texts changed.** Check an automation or a card that looks for the words of a sensor or a message. No entity id, no option's value and no setting changes.
   - **Budget care's levels** are Conservative, Balanced, Flexible, No reserve and No limit; they were Strict, Normal, Relaxed, No brakes and YOLO ([Modes](modes.md#budget-care)). The states are still `strict`, `normal`, `relaxed`, `no_brakes` and `yolo`. The sensor *YOLO on* is *No money limit*; its id stays `binary_sensor.sprink_o_matic_yolo`.
@@ -101,6 +107,7 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 | Going back to | It refuses, or loses |
 |---|---|
+| 2026.12.8 | Nothing: its settings and what it saves are the same, and a trial you applied in the simulator stays applied. The panel has no simulator. `sensor.sprink_o_matic_simulation` comes back, with no value until the action runs again. A forced watering that gave up reads as one whose window closed. If you go back during the window in which a forced watering was stopped, the regular night can water after all. Reload a panel page that was open. |
 | 2026.12.7 | Nothing: its settings and what it saves are the same. The texts are as they were: budget care's old names, and a night that is over told as if it were still to come. Reload a panel page that was open. |
 | 2026.12.6 | `home`, if you changed the figures on the panel's Home: before going back, choose the first ones again (what limits tonight, water planned, none, none) and save. If you have already gone back and it doesn't load, its Configure can't open either: install the newer release again, change them there, and go back. Nothing else is refused. It says "(estimated)" after a night's figures again, and forgets the rain that Home marks on the last days: after another update those marks fill in from that day on. Reload a panel page that was open. |
 | 2026.12.5 | `home`, and it forgets, as above. Nothing else. Reload a panel page that was open. |

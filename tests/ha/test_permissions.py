@@ -44,7 +44,7 @@ async def test_every_action_is_listed_here(hass: HomeAssistant, world: World, op
 @pytest.mark.parametrize("action", sorted(MAY))
 async def test_who_may_call_each_action(hass: HomeAssistant, world: World, options, action, group):
     await world.install(options)
-    if action == "cancel_force":                           # something to take back
+    if action == "cancel_force":                           # something to cancel
         await world.rt.async_force(force_mod.Kind.FORCE, force_mod.When.TONIGHT)
     before = world.rt.state
     context = await _as(hass, group)

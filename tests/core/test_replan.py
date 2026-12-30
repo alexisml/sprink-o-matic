@@ -160,7 +160,7 @@ def test_a_forced_night_keeps_its_force_and_its_own_end():
         return S.begin_forced(state, settings, S.now_window(state, settings, at, TZ, sun), S.Outlook(), force, tz=TZ)
     got, whole = replan(pressed(was), was, new, at + MIN).night, pressed(new).night
     assert got.owed_l == whole.owed_l == {"lawn": 400.0, "verge": 800.0} and got.budget_l == whole.budget_l
-    assert got.window_end == dt.datetime(2026, 12, 11, 0, 5, tzinfo=TZ) and got.force == "full"
+    assert got.window_end == at + dt.timedelta(hours=6) and got.force == "full"
 
 
 def test_the_trust_changed_counts_with_the_probes_as_the_night_began():

@@ -38,6 +38,7 @@ from sprink_o_matic.core.messages import Join, Message
 from sprink_o_matic.core.model import CARDS, Care, Mode, Settings, Spread, Tariff
 from sprink_o_matic.core.night import NightWindow, Phase, Sun, Watering
 
+from tests import recorded as recordings
 from tests.core.test_fields import ABSURD, NUMBERS, _with_number
 from tests.core.test_sim import FIRST, TZ, run
 from tests.core.test_sim import settings as _sim_settings  # noqa: F401 - the fixture
@@ -56,9 +57,8 @@ INPUTS = {
     "lawn.valve": [{"entity": "switch.valve_1", "state": "off", "unit": None, "age_min": 61.0, "max_age_min": None,
                     "fresh": True}],
 }
-FIXTURES = pathlib.Path(__file__).parents[1] / "fixtures" / "panel"
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (15, "77f596073a52")                   # the shape's version, and a digest of its keys
+SHAPE = (15, "bda772d89146")                   # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -649,8 +649,46 @@ def test_a_mode_change_says_what_it_ends_and_drops(settings, after):
     assert asks("dry_run", "live").endswith("The dry-run night under way ends.")
     assert asks("dry_run", "off").endswith("The dry-run night under way ends.")
     assert "ends." not in asks("dry_run", "dry_run") + asks("watering", "live")            # no change
-    assert "dropped" not in asks("forced", "dry_run")
-    assert asks("forced", "live").endswith("The forced watering set for tonight is dropped.")
+    assert "cancelled" not in asks("forced", "dry_run")
+    assert asks("forced", "live").endswith("The forced watering set for tonight is cancelled.")
+
+
+def test_no_limit_says_which_budget_care_it_leaves(settings, after):
+    choice = next(c for c in scenes(settings, after)["planned"]["money"]["care"]["choices"] if c["value"] == "yolo")
+    asked = [(view.render(choice["action"]["ask"], t), view.render(choice["action"]["confirm"], t))
+             for t in (_table("en"), _table("es"))]
+    assert [a for a, _ in asked] == ["Change to No limit?", "¿Cambiar a Sin límite?"]
+    says = [view.render(choice["says"], t) for t in (_table("en"), _table("es"))]
+    assert [c for _, c in asked] == [f"Budget care goes from Balanced to No limit. {says[0]}",
+                                     f"El cuidado del presupuesto pasa de Equilibrado a Sin límite. {says[1]}"]
+
+
+def test_where_cancel_could_mean_the_watering_the_other_button_goes_back(settings, after):
+    """D-88: 'Cancel' under 'Cancel the forced watering?' would say both things."""
+    got = scenes(settings, after)
+    cancel = got["forced"]["force"]["set"]["cancel"]
+    assert [view.render(cancel[k], _table("en")) for k in ("ask", "confirm", "label", "no")] == [
+        "Cancel the forced watering?",
+        "The forced watering set for tonight is cancelled. Tonight is then watered as planned.",
+        "Cancel the watering", "Go back"]
+    assert [view.render(cancel[k], _table("es")) for k in ("ask", "confirm", "label", "no")] == [
+        "¿Cancelar el riego forzado?",
+        "Se cancela el riego forzado de esta noche. Se riega entonces según el plan.",
+        "Cancelar el riego", "Volver"]
+    every = [a for v in got.values() for a in actions(v)]
+    assert {a["call"]["service"] if a["call"]["service"] != "press" else a["ask"].key
+            for a in every if a["no"]} == {"cancel_force", "panel.ask.cut", "panel.ask.cut_dry_run"}
+
+
+@pytest.mark.parametrize("dry", [True, False])
+def test_ending_a_now_before_the_window_says_the_night_goes_on(settings, after, dry):
+    state, now = after
+    st, at = _begun(dataclasses.replace(state, mode=Mode.DRY_RUN if dry else Mode.LIVE), settings, now)
+
+    def confirm(**kw):
+        return messages.render(_everyday(settings, st, at, **kw)["tonight"]["cut"]["confirm"])
+    assert confirm(night_after=True) == "Only this one ends. The next night goes on as planned."
+    assert confirm() == ("Nothing more is simulated tonight." if dry else "Nothing more is watered tonight.")
 
 
 def test_the_force_choices_with_their_figures(settings, after):
@@ -687,7 +725,7 @@ def test_a_force_press_that_would_be_refused_says_why(settings, after):
     assert "under way" in view.render(now["press"]["refused"], en) and tonight["press"]["refused"] is None
 
 
-def test_what_is_set_for_tonight_can_be_taken_back(settings, after):
+def test_what_is_set_for_tonight_can_be_cancelled(settings, after):
     got = scenes(settings, after)["forced"]
     s = got["force"]["set"]
     assert messages.render(s["label"]) == "Force full, 4 mm" and s["cancel"]["call"]["service"] == "cancel_force"
@@ -943,14 +981,9 @@ def test_the_recorded_fixtures_are_what_the_backend_gives(settings, after, lang)
         got["debug"] = view.render(view.debug(settings, state, now, inputs=INPUTS), None)
         got["ledger"] = view.ledger(state, offset=0, limit=5)          # the debug view's runs, a page of them
     if not os.environ.get("UPDATE_PANEL_FIXTURES"):                       # none left over from a scene gone
-        assert {p.stem for p in (FIXTURES / lang).glob("*.json")} == set(scenes(settings, after))
+        assert {p.stem for p in (recordings.FIXTURES / lang).glob("*.json")} == set(scenes(settings, after))
     for name, data in got.items():
-        text = json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
-        path = FIXTURES / f"{name}.json"
-        if os.environ.get("UPDATE_PANEL_FIXTURES"):
-            path.parent.mkdir(exist_ok=True)
-            path.write_text(text)
-        assert path.read_text() == text, "run with UPDATE_PANEL_FIXTURES=1 after a deliberate change"
+        recordings.recorded(name, data)
 
 
 def _keys(x, path="") -> set[str]:
@@ -1084,11 +1117,7 @@ def test_a_pass_whose_zone_left_the_settings_says_its_key(settings, after):
 @pytest.mark.parametrize("lang", ["en", "es"])
 def test_the_recorded_words_are_what_the_backend_gives(lang):
     """The page's own words, as `sprink_o_matic/words` sends them: the frontend's tests draw with these."""
-    text = json.dumps(view.words(_table(lang)), indent=1, ensure_ascii=False, sort_keys=True) + "\n"
-    path = FIXTURES / f"words.{lang}.json"
-    if os.environ.get("UPDATE_PANEL_FIXTURES"):
-        path.write_text(text)
-    assert path.read_text() == text, "run with UPDATE_PANEL_FIXTURES=1 after a deliberate change"
+    recordings.recorded(f"words.{lang}", view.words(_table(lang)))
 
 
 def test_every_word_the_page_asks_for_is_in_every_language():

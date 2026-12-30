@@ -25,7 +25,7 @@ EXPECTED_IDS = {
     "sensor.sprink_o_matic_zone_deficit_lawn", "sensor.sprink_o_matic_zone_deficit_verge",
     "sensor.sprink_o_matic_month_cost", "sensor.sprink_o_matic_year_cost", "sensor.sprink_o_matic_budget_left",
     "sensor.sprink_o_matic_zone_water_lawn", "sensor.sprink_o_matic_zone_water_verge",
-    "sensor.sprink_o_matic_tank", "sensor.sprink_o_matic_last_night", "sensor.sprink_o_matic_simulation",
+    "sensor.sprink_o_matic_tank", "sensor.sprink_o_matic_last_night",
     "sensor.sprink_o_matic_window_start", "sensor.sprink_o_matic_window_end",
     "binary_sensor.sprink_o_matic_alert", "binary_sensor.sprink_o_matic_yolo",
     "sensor.sprink_o_matic_extra_cost", "sensor.sprink_o_matic_budget_coverage",

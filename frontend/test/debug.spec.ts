@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {DESKTOP, LANGUAGES, PHONE, alerts, fixture, link, open, scene, tab, text, words} from "./harness";
+import {DESKTOP, LANGUAGES, LOST, PHONE, alerts, connection, fixture, link, open, scene, tab, text, words} from "./harness";
 
 const TABS = ["tonight", "last_night", "inputs", "gaps", "runs", "state"];
 
@@ -140,4 +140,38 @@ test("the debug view is read again in the user's new language", async ({page}) =
     .querySelector("sprink-o-matic-debug").language = "es"; });
   await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/debug")
     .map((m: any) => m.language)).toEqual(["en", "es"]);
+});
+
+for (const lang of LANGUAGES) {
+  test(`${lang}: the connection lost before the debug view came is said, and its return reads it`, async ({page}) => {
+    await open(page, lang, scene(lang, "planned"), {path: "/debug", answers: {debug: [LOST, fixture("debug")]}});
+    const said = alerts(page, "", "sprink-o-matic-debug");
+    await expect(said).toHaveText(words(lang)["page.lost_answer"]);
+    await expect(said).toHaveAttribute("data-level", "warning");
+    await connection(page, "disconnected");
+    await connection(page, "ready");
+    await expect(page.locator("sprink-o-matic-debug .step").first()).toBeVisible();
+    await expect(said).toHaveCount(0);
+  });
+}
+
+test("more runs lost with the connection are said; a return with nothing lost keeps the runs shown", async ({page}) => {
+  const {asked} = await debugPage(page, "en"), ledger = fixture("ledger");
+  const reads = async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/ledger").length;
+  await connection(page, "disconnected");
+  await connection(page, "ready");
+  await page.waitForTimeout(100);
+  expect(await reads()).toBe(1);
+  const first = {...ledger, total: ledger.runs.length + 5, offset: 0};
+  await open(page, "en", scene("en", "planned"), {path: "/debug", answers: {ledger: [first, LOST, first]}});
+  await debugTab(page, "runs").click();
+  await page.getByRole("button", {name: words("en")["page.debug_more"]}).click();
+  await expect(alerts(page, "warning", "sprink-o-matic-debug")).toHaveText(words("en")["page.lost_answer"]);
+  await connection(page, "disconnected");
+  await connection(page, "ready");
+  await expect(alerts(page, "", "sprink-o-matic-debug")).toHaveCount(0);
+  await open(page, "en", scene("en", "planned"), {path: "/debug", answers: {ledger: [first, {code: "x", message: "Gone"}]}});
+  await debugTab(page, "runs").click();
+  await page.getByRole("button", {name: words("en")["page.debug_more"]}).click();
+  await expect(alerts(page, "error", "sprink-o-matic-debug")).toHaveText(words("en")["page.debug_failed"].replace("{error}", "Gone"));
 });

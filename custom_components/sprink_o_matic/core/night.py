@@ -42,6 +42,7 @@ CLOSE_GRACE = dt.timedelta(minutes=2)    # past its end + this, our watering is 
 EARLY_MARGIN = dt.timedelta(minutes=1)   # closed more than this before its end: ended early (Q-96), not on time
 CLOSE_RETRY = dt.timedelta(seconds=30)   # D-54: a close not reported is sent again this often,
 CLOSE_RETRY_FOR = dt.timedelta(minutes=2)  # for this long after the first; then the night stops
+PRESSED = "pressed"                      # what set the start of a window that is a 'now' (F-233)
 WINDOW_MARGIN_MIN = 2                    # a watering must end this long before the window does
 WIND_MEAN_MIN = 10                       # the wind wait looks at a 10-minute mean
 LAST_RUN_TRUST_MIN = 2                   # the controller's 'last run' further off our own count: stale
@@ -81,6 +82,11 @@ def held_min(waits_min: dict[str, int]) -> dict[str, int]:
     return {k: v for k, v in waits_min.items() if k != Wait.SOAK}
 
 
+def held_by(waits_min: dict[str, int]) -> str | None:
+    """What held the night up the longest."""
+    return max(held := held_min(waits_min), key=held.get, default=None)
+
+
 class Stop(enum.StrEnum):
     DEVICE_UNREACHABLE = "device_unreachable"    # past UNREACHABLE_WAIT_MIN, or a second outage
     VALVE_STUCK = "valve_stuck"
@@ -90,6 +96,7 @@ class Stop(enum.StrEnum):
     WINDOW_EMPTY = "window_empty"            # the window is empty tonight (F-220)
     NO_SUN_TIMES = "no_sun_times"            # no sunrise or sunset today, and no limit for that edge (F-220)
     WINDOW_CLOSED = "window_closed"          # still owed when the window ended (e.g. windy all night)
+    FORCE_GAVE_UP = "force_gave_up"          # still owed `force.GIVES_UP_H` after 'now' was pressed (D-89)
     CUT = "cut"
     MODE_CHANGED = "mode_changed"
     ANOTHER_VALVE = "another_valve"          # F-211, D-53: Live, a valve we didn't open, in our pass or its gap
@@ -195,6 +202,7 @@ class Summary:
     tank_ignored: bool = False               # its level sensor was ignored, by the Tank full button (F-071)
     by_flow: frozenset[str] = frozenset()            # the zones some of ours is by an estimated flow for ...
     outside_by_flow: frozenset[str] = frozenset()    # ... and some of someone else's (`by_estimate`)
+    took: dt.date | None = None              # a forced 'now': the later night it used up too (D-89), which never begins
 
 
 @dataclass(frozen=True)
@@ -234,6 +242,9 @@ class NightState:
     watering_pause: Waits = Waits(soak_min=0.0)   # the last run's wait rules (settings when it opened)
     no_window: str = ""                      # F-220: no time tonight (a NoWindow); its first step stops it
     force: str = ""                          # a forced night (F-233): its kind ('force', 'full'), else ""
+    pressed: bool = False                    # forced 'now': its end is the press's own, not the window's (D-89)
+    ended: dt.datetime | None = None         # when it was over
+    took: dt.date | None = None              # `Summary.took`
     limit: dict = field(default_factory=dict)       # tonight's limit and split (F-200), for the summary
     budget_l: dict[str, float] = field(default_factory=dict)   # forced: each zone's litres the month's money
                                              # still pays tonight; what is booked past it is extra (D-49)
@@ -300,7 +311,7 @@ class NightWindow:
     """Night `night`'s window, resolved (F-220): the night is named by the date of its start event.
     Instants are in UTC, so they compare safely in an hour the clocks repeat (core/clock.py).
     `start_by` and `end_by` say what set each edge: event, earliest, latest, next_night, or limit (no sun
-    times that day: the limit alone). `events` are the sun times used, for the trace."""
+    times that day: the limit alone); a 'now': PRESSED, and gives_up. `events` are the sun times used, for the trace."""
 
     night: dt.date
     start: dt.datetime | None
@@ -308,6 +319,7 @@ class NightWindow:
     start_by: str = "event"
     end_by: str = "event"
     events: tuple[tuple[str, dt.datetime], ...] = ()
+    taken: bool = False                      # a forced 'now' used its night up (D-89, `state.uses_up`)
 
     @property
     def problem(self) -> NoWindow | None:
@@ -465,6 +477,7 @@ def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Ve
     each zone's weight, for the order (Q-52)."""
     problem = window.problem if window is not None else None
     runs = mode is not Mode.OFF and problem is None
+    pressed = window is not None and window.start_by == PRESSED
     until = f"until {window_end:%H:%M}" if window_end is not None else "no time tonight"
     extra = {} if window is None else {"start": window.start, "start_by": window.start_by,
                                        "end_by": window.end_by, **{k: v for k, v in window.events}}
@@ -498,6 +511,7 @@ def begin(night: dt.date, window_end: dt.datetime | None, verdicts: dict[str, Ve
                       limits={k: v.limit for k, v in verdicts.items()}, trace=trace,
                       phase=Phase.WAITING if runs or problem else Phase.IDLE,
                       no_window=problem.value if problem else "", force=str(force.kind) if force else "",
+                      pressed=pressed,
                       budget_l={k: verdicts[k].budget_l for k in owed} if force else {},
                       limit=split.summary() | _parts(split, weights) if split is not None else {})
 
@@ -696,7 +710,7 @@ def step(state: NightState, snap: Snapshot, settings: Settings, mode: Mode,
             acts += more
     owed = any(v > 0 for v in state.owed_l.values())
     if now >= state.window_end or not owed:      # before any wait: a wait never carries a night past its end
-        state, more = _finish(state, Stop.WINDOW_CLOSED if owed else None, now,
+        state, more = _finish(state, _late(state, Stop.WINDOW_CLOSED) if owed else None, now,
                               "still owed at the window's end" if owed else "nothing owed",
                               owed_l={k: v for k, v in state.owed_l.items() if v > 0})
         return state, acts + more
@@ -888,8 +902,7 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
         return _end_block(state, "no zone left that fits what is left of the pass "
                           f"({num(w.block_max_min - state.block_min)} min)"), []
     if not block:
-        return _finish(state, Stop.NO_TIME, snap.now, f"a pass of at least {min_run} min fits before the window ends",
-                       room_min=(state.window_end - snap.now).total_seconds() / 60 - WINDOW_MARGIN_MIN)
+        return _no_time(state, snap.now, min_run)
     head = block[0]
     zone, flow = names[head.zone], usable(flows.get(head.zone))
     owed_l = state.owed_l[zone.key]
@@ -909,14 +922,13 @@ def _next_watering(state: NightState, snap: Snapshot, s: Settings, flows: dict[s
                 text=f"waits: the tank has {snap.tank_available_l:.0f} L above its reserve, the pass needs "
                      f"{need:.0f} L" + (" and it is refilling" if snap.tank_filling else ""), **tank)), []
         run_l = min(run_l, snap.tank_available_l)
-    room = (state.window_end - snap.now).total_seconds() / 60 - WINDOW_MARGIN_MIN
+    room = _room(state, snap.now)
     minutes = math.floor(min(run_l / flow.lpm, room) + 1e-9)
     left_min = w.block_max_min - (state.block_min if going else 0.0)
     bound = ("window" if room * flow.lpm < run_l else "tank" if run_l < head.litres
              else "owed" if owed_l <= left_min * flow.lpm + 1e-9 else "block_max")
     if minutes < min_run:
-        return _finish(state, Stop.NO_TIME, snap.now, f"a pass of at least {min_run} min fits before the window ends",
-                       room_min=room)
+        return _no_time(state, snap.now, min_run)
     wtr = Watering(zone.key, zone.valve, snap.now, minutes, flow.lpm, flow.estimated, pause=w)
     text = Message("night.open_dry_run" if state.dry_run else "night.open",
                    {"zone": zone.name, "valve": zone.valve, "minutes": minutes,
@@ -1222,6 +1234,21 @@ def _drop(state: NightState, zone: str, message: Message, why: Step) -> tuple[Ni
     return dataclasses.replace(state, owed_l={**state.owed_l, zone: 0.0}, trace=state.trace.add(why)), [Log(message)]
 
 
+def _late(state: NightState, why: Stop) -> Stop:
+    """Why it stops with no time left: `why`, but for a 'now', which has its own."""
+    return Stop.FORCE_GAVE_UP if state.pressed else why
+
+
+def _room(state: NightState, now: dt.datetime) -> float:
+    """The minutes a pass may still take."""
+    return (state.window_end - now).total_seconds() / 60 - WINDOW_MARGIN_MIN
+
+
+def _no_time(state: NightState, now: dt.datetime, min_run: int) -> tuple[NightState, list[Action]]:
+    return _finish(state, _late(state, Stop.NO_TIME), now,
+                   f"a pass of at least {min_run} min fits before the window ends", room_min=_room(state, now))
+
+
 def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str = "",
             **inputs) -> tuple[NightState, list[Action]]:
     text = f"stops ({stopped}): {rule}" if stopped else "done: nothing more owed"
@@ -1233,7 +1260,7 @@ def _finish(state: NightState, stopped: Stop | None, now: dt.datetime, rule: str
                       dict(state.limits), trace, state.force, dict(state.limit), dict(state.outside_l),
                       state.tank_fallback, state.tank_ignored, state.by_flow, state.outside_by_flow)
     done = dataclasses.replace(state, owed_l={}, watering=None, phase=Phase.DONE, trace=trace,
-                               reason=str(stopped or ""), stopped=str(stopped) if stopped else None)
+                               reason=str(stopped or ""), stopped=str(stopped) if stopped else None, ended=now)
     acts: list[Action] = [Finished(summary)]
     if stopped:
         acts.insert(0, Log(Past(Message("night.stopped", {"reason": Message(f"stop.{stopped}")}))))

@@ -720,6 +720,7 @@
    "delivered_l": {},
    "down": [],
    "dry_run": true,
+   "ended": "2026-01-11T00:05:30-03:00",
    "ended_early": [],
    "estimated": false,
    "force": "",
@@ -757,6 +758,7 @@
    "passes": [],
    "pause_last_on": null,
    "phase": "done",
+   "pressed": false,
    "rain_ignored": false,
    "rain_measured_at": null,
    "reason": "",
@@ -775,6 +777,7 @@
    "stopped": null,
    "tank_fallback": false,
    "tank_ignored": false,
+   "took": null,
    "trace": null,
    "verdicts": {
     "lawn": "watered_last_night",
@@ -961,6 +964,7 @@
     "stopped": null,
     "tank_fallback": false,
     "tank_ignored": false,
+    "took": null,
     "trace": null,
     "verdicts": {
      "lawn": "water",
@@ -1012,6 +1016,7 @@
     "stopped": null,
     "tank_fallback": false,
     "tank_ignored": false,
+    "took": null,
     "trace": null,
     "verdicts": {
      "lawn": "watered_last_night",

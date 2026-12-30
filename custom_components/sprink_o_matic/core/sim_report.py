@@ -1,26 +1,31 @@
-"""The simulator's report: what a run says, as plain data for the action, the sensor and the panel.
+"""The simulator's report: what a run says, as plain data for the action and the panel.
 
 Pure. `build` turns a `sim.Result` and the request that made it into a `Report` that codec dumps to
-JSON and loads back. It adds up the run, sets it beside what the live ledger booked in the same days,
+JSON. It adds up the run, sets it beside what the live ledger booked in the same days,
 and says what the run assumed and where the station's data was missing, never papering over a gap.
 """
 from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import enum
 import typing
 from dataclasses import dataclass, field, fields
 
-from . import budget, rain, sim, tariff
+from . import budget, fine, home, rain, sim, tariff
 from . import fields as F
 from . import night as night_mod
 from . import state as S
 from .budget import Run
-from .messages import Message
-from .model import Settings
+from .messages import Join, Message, Past, about, money
+from .model import Budget, Settings
+from .need import MISSING_MAX
+from .planner import Why
 
 DAYS_MAX = 400               # the ledger's span (C-3)
-TRACES_DAYS_MAX = 3          # night traces only for short runs: 400 days of them are about 4 MB
+PAGE_DAYS_MAX = 31           # of a run of the panel's page (D-80): no billing month is longer
+MONEY = ("budget.summer", "budget.winter")
+PAGE_SETTINGS = (*MONEY, "waits.rest_nights", "zones.*.due_mm")    # what it can try, and care
 
 
 class Refused(ValueError):
@@ -43,7 +48,6 @@ class Request:
     forecast: str = "none"                   # 'none' | 'perfect'      (S-4)
     start_from: str = "fresh"                # 'fresh': a new install at `start`  (C-1)
     gust: str = "estimated"                  # 'estimated' (the hour's mean wind) | 'recorded'  (S-2, C-4)
-    traces: bool = False
 
 
 @dataclass(frozen=True)
@@ -65,7 +69,7 @@ class Real:
     kind: str                                # 'watered' | 'dry_run' | 'mixed' | 'none'
     litres: dict[str, float]
     cost: float | None
-    days_watered: int
+    days_watered: int                        # nights of the period, as `Totals.nights_watered` counts them
     dry_run_l: dict[str, float]
     outside_l: dict[str, float]
 
@@ -93,8 +97,10 @@ class Row:
     waits_min: dict[str, int]
     stopped: str | None
     gaps: sim.Gaps
-    trace: dict[str, typing.Any] | None = None
     assumed: tuple[str, ...] = ()            # what its night decided inside an hour (sim.assumed)
+    rain_mm: float = 0.0                     # the station's; an hour it didn't say as none (see `gaps`)
+    reason: str | None = None                # NightReason, for the whole garden; None: its night isn't over
+    says: tuple[Past, ...] = ()              # what its night did: a line for each zone, and one for the day's rain
 
 
 @dataclass(frozen=True)
@@ -109,6 +115,8 @@ class Report:
     gaps: Gaps
     notes: tuple[str, ...]                   # what the run assumed; keys the HA layer translates
     days: tuple[Row, ...]
+    due_mm: dict[str, float]                 # the deficit each zone waters at, in this run
+    made_with: str = ""                      # the entry's own settings and care when it began, as a code
 
 
 
@@ -117,7 +125,7 @@ class Report:
 
 def request(data: typing.Mapping[str, typing.Any], today: dt.date, care: str) -> Request:
     """The action's fields as a request: by default the 30 days that end yesterday, at the current care.
-    Refused: no days or more than DAYS_MAX, a day from `today` on, traces over more than TRACES_DAYS_MAX."""
+    Refused: no days or more than DAYS_MAX, a day from `today` on."""
     days = int(data.get("days", 30))
     start = data.get("start") or today - dt.timedelta(days=days)
     if isinstance(start, str):
@@ -126,25 +134,66 @@ def request(data: typing.Mapping[str, typing.Any], today: dt.date, care: str) ->
         raise Refused("sim_days", max=DAYS_MAX)
     if (last := start + dt.timedelta(days=days - 1)) >= today:
         raise Refused("sim_future", last=last, today=today)
-    traces = bool(data.get("traces", False))
-    if traces and days > TRACES_DAYS_MAX:
-        raise Refused("sim_traces", max=TRACES_DAYS_MAX)
     return Request(start=start, days=days, settings=F.copy(dict(data.get("settings") or {})),
                    care=data.get("care") or care, accounting=sim.Accounting(data.get("accounting", "as_if_watered")),
-                   forecast=data.get("forecast", "none"), traces=traces)
+                   forecast=data.get("forecast", "none"))
 
 
-def changed(base: dict, paths: dict[str, typing.Any]) -> tuple[str, ...]:
-    """The override paths whose value differs from `base`'s, as the settings table parses them (fields.py);
-    None removes a value. The overrides themselves are set and checked by `fields.override`."""
-    def value(path: str, raw):
-        return None if raw is None else F.parse(F.field(path), raw)
+def changed(own: Settings, ran: Settings, asked: typing.Mapping[str, typing.Any]) -> tuple[str, ...]:
+    """Which of the settings `asked` for the run (`ran`) had otherwise than the entry (`own`): each as loaded, so what
+    isn't stored counts as what the model gives it. A part of a window edge emptied (None) also when that brought the
+    default edge, and with it another part that nobody asked for."""
+    def value(s: Settings, path: str):
+        group, *parts = path.split(".")
+        at = s.zone(parts.pop(0)) if group == "zones" else getattr(s, group)
+        for part in parts:
+            at = getattr(at, part)
+        return at
 
-    def stored(path: str):
-        f = F.field(path)
-        return F.get(base, f.path, path.split(".")[1] if f.per_zone else None)
+    def other(path: str) -> bool:
+        return value(own, path) != value(ran, path)
 
-    return tuple(sorted(p for p, raw in paths.items() if value(p, raw) != value(p, stored(p))))
+    def came_along(path: str) -> bool:
+        edge = F.edge_of(path)
+        return bool(edge) and any(other(f.path) for f in F.FIELDS if F.edge_of(f.path) == edge and f.path not in asked)
+
+    return tuple(sorted(p for p, raw in asked.items() if other(p) or raw is None and came_along(p)))
+
+
+# ---- what the panel's page can choose (D-80) ----------------------------------------------------
+
+@dataclass(frozen=True)
+class Month:
+    """A billing month, for the page: it has no rule of the bill of its own."""
+
+    start: dt.date
+    days: int
+    budget: str                              # the one it has: 'summer' | 'winter'
+    ready: bool                              # one of the last two that ended: offered by name
+    enough: bool                             # the rain gauge has the history a run of it needs. The rain alone: what
+    #                                          another input lacks is in the run's own gaps, for the page to show
+
+
+def months(today: dt.date, first: dt.date | None, b: Budget) -> tuple[Month, ...]:
+    """The billing months from the one under way back to the one `first` is in, at least down to the two ready to
+    choose. `first`: the first day a run can start on (`first_day`)."""
+    out: list[Month] = []
+    start, end = budget.billing_month(today, b.reading_day)
+    while len(out) < 3 or (first is not None and end > first):
+        out.append(Month(start, (end - start).days, budget.season(start, b), len(out) in (1, 2),
+                         first is not None and start >= first))
+        start, end = budget.billing_month(start - dt.timedelta(days=1), b.reading_day)
+    return tuple(out)
+
+
+def first_day(oldest: dt.datetime | None, today: dt.date, tz: dt.tzinfo) -> dt.date | None:
+    """The first day a run can start on, with the station's history from `oldest`: its balance runs from
+    SPIN_UP_DAYS and an hour before. Not before the ledger's span, where nothing says what really happened. It can be
+    still to come; None: no history."""
+    if oldest is None:
+        return None
+    return max(oldest.astimezone(tz).date() + dt.timedelta(days=S.SPIN_UP_DAYS + 1),
+               today - dt.timedelta(days=DAYS_MAX))
 
 
 # ---- what a run reads (the Home Assistant layer only fetches it) ---------------------------------------
@@ -178,12 +227,76 @@ def inputs(hours: list[S.Hour], gusts: dict[dt.datetime, float], winds: dict[dt.
 ASSUMED = ("rain", "wind")               # what a night may decide inside an hour (sim.assumed)
 
 
+# ---- one reason for each night (D-79) ------------------------------------------------------------
+
+class NightReason(enum.StrEnum):
+    """What a night did for the whole garden: the first of these that some zone has, what Home marks red before what
+    it marks as waiting."""
+
+    WATERED = "watered"
+    PROBLEM = "problem"                      # it can't water a zone: no flow, no rain readings, a night cut off
+    MONEY = "money"
+    RAIN = "rain"                            # held for rain, falling or ahead
+    WAITED = "waited"                        # the wind, the tank, no time left, saving for later …
+    RESTED = "rested"
+    NOT_NEEDED = "not_needed"
+
+
+def night_reason(d: sim.Day) -> NightReason | None:
+    """Water to any zone counts first; None: the night isn't over, and gave none."""
+    if d.watered:
+        return NightReason.WATERED
+    if d.night is None:
+        return None
+    found = {_kept_dry(why, d.night) for why in d.night.verdicts.values()}
+    return next((r for r in NightReason if r in found), NightReason.NOT_NEEDED)
+
+
+def _kept_dry(why: str, night: night_mod.Summary) -> NightReason:
+    """Why a zone got nothing, by what Home calls wrong, waiting or not needed (fine.py). One the plan watered: what
+    held its night the longest, when its time ran out."""
+    if why == Why.WATER:
+        if fine.stop_tone(night.stopped) == fine.BAD:
+            return NightReason.PROBLEM
+        held = night_mod.held_by(night.waits_min)
+        return NightReason.RAIN if held == night_mod.Wait.RAIN else NightReason.WAITED
+    if why in fine.NOT_NEEDED:
+        return NightReason.NOT_NEEDED
+    if why == Why.NO_BUDGET:
+        return NightReason.MONEY
+    if why in fine.WRONG:
+        return NightReason.PROBLEM
+    if why in (Why.RAIN_FORECAST, Why.SOIL_WET):
+        return NightReason.RAIN
+    return NightReason.RESTED if why in (Why.RESTING, Why.WATERED_LAST_NIGHT) else NightReason.WAITED
+
+
+def night_says(d: sim.Day, settings: Settings, *, on_paper: bool) -> tuple[Past, ...]:
+    """What the night that began that day did, as Home tells it: a line for each zone, with all the water the night gave
+    it (the day's litres are the date's), and one for the day's rain. None while the night isn't over. `on_paper`: the
+    run counts its water as a dry run does."""
+    if d.night is None:
+        return ()
+    night = dataclasses.replace(d.night, dry_run=False)      # a replay runs in dry run: what held it is told as Live
+
+    def did(zone: str) -> Message | Join:
+        if not (litres := night.delivered_l.get(zone)):
+            return home.dry(night, zone)
+        gave = Message("panel.day.paper" if on_paper else "panel.day.watered", {
+            "what": Message("panel.day.litres", {"litres": f"{litres:.0f}", "estimated": about(True, litres)})})
+        return Join((gave, home.dry(night, zone)), "comma") if home.lost(night, zone) else gave
+
+    rained = home.rain_says(d.rain_mm)
+    return (*(Past(Message("verdict", {"zone": z.name, "why": did(z.key)})) for z in settings.zones),
+            *([Past(rained)] if rained else []))
+
+
 # ---- the report -----------------------------------------------------------------------------
 
 def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt.datetime,
-          base: dict | None = None, real_runs: tuple[Run, ...] | None = None, ran: Settings | None = None) -> Report:
-    """The report of `result`. `settings` are the entry's own (they price the real ledger), `base` their
-    settings (to name what the request changed), `real_runs` the live ledger, `ran` the settings asked for the run."""
+          real_runs: tuple[Run, ...] | None = None, ran: Settings | None = None) -> Report:
+    """The report of `result`. `settings` are the entry's own (they price the real ledger),
+    `real_runs` the live ledger, `ran` the settings asked for the run (None: the same)."""
     days = result.days
     first, last = (days[0].date, days[-1].date) if days else (request.start, request.start)
     t = result.totals
@@ -191,7 +304,7 @@ def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt
     for d in days:
         if d.night and d.night.stopped:
             stops[d.night.stopped] = stops.get(d.night.stopped, 0) + 1
-    totals = Totals(t.litres, t.cost, t.days_past_due, sum(1 for d in days if sum(d.litres.values()) > 0), stops,
+    totals = Totals(t.litres, t.cost, t.days_past_due, sum(d.watered for d in days), stops,
                     {k: sum(k in d.assumed for d in days) for k in ASSUMED}, _tally(days))
     gappy = [d for d in days if d.gaps != sim.Gaps()]
     months: dict[str, list[sim.Gaps]] = {}
@@ -201,16 +314,13 @@ def build(result: sim.Result, request: Request, *, settings: Settings, as_of: dt
                 months={k: sim.Gaps(*_sum(v)) for k, v in months.items()})
     real = None if real_runs is None else _real(real_runs, first, last, settings)
     fresh = request.start_from == "fresh"
-    names = changed(base, request.settings) if base is not None else tuple(sorted(request.settings))
-    return Report(as_of, request, names, (first, last, len(days)),
+    ran = ran or settings
+    on_paper = request.accounting is sim.Accounting.DRY_RUN
+    return Report(as_of, request, changed(settings, ran, request.settings), (first, last, len(days)),
                   first - dt.timedelta(days=S.SPIN_UP_DAYS) if fresh else None, totals, real, gaps,
-                  _notes(request, gaps, real, totals, ran or settings), tuple(_row(d, request.traces) for d in days))
-
-
-def response(report: Report) -> Report:
-    """The report for an action's response, which scripts and automation traces keep: no night traces
-    (they stay in the stored report, for the panel)."""
-    return dataclasses.replace(report, days=tuple(dataclasses.replace(d, trace=None) for d in report.days))
+                  _notes(request, gaps, real, totals, ran),
+                  tuple(_row(d, night_says(d, ran, on_paper=on_paper)) for d in days),
+                  {z.key: z.due_mm for z in ran.zones})
 
 
 def _sum(gaps: list[sim.Gaps]) -> list[int]:
@@ -218,11 +328,13 @@ def _sum(gaps: list[sim.Gaps]) -> list[int]:
 
 
 def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settings) -> Real:
+    """As the replay counts: litres and cost by the date a run started, nights by the night it belongs to. The end of
+    the night before the period is in the first, and is none of the nights."""
     ordered = sorted((r for r in runs if r.litres), key=lambda r: r.when)
     litres: dict[str, float] = {}
     dry: dict[str, float] = {}
     outside: dict[str, float] = {}
-    cost, dates = 0.0, set()
+    cost, nights = 0.0, set()
     for i, r in enumerate(ordered):
         if not first <= r.when.date() <= last:
             continue
@@ -233,9 +345,10 @@ def _real(runs: tuple[Run, ...], first: dt.date, last: dt.date, settings: Settin
         if r.outside:
             outside[r.zone] = outside.get(r.zone, 0.0) + r.litres
         cost = tariff.total((cost, budget.booking_cost(ordered[:i], r, settings)))
-        dates.add(r.when.date())
+        if first <= r.watering_night <= last:
+            nights.add(r.watering_night)
     kind = ("mixed" if litres and dry else "watered" if litres else "dry_run" if dry else "none")
-    return Real(kind, dict(sorted(litres.items())), cost, len(dates), dict(sorted(dry.items())),
+    return Real(kind, dict(sorted(litres.items())), cost, len(nights), dict(sorted(dry.items())),
                 dict(sorted(outside.items())))
 
 
@@ -245,12 +358,15 @@ def _notes(request: Request, gaps: Gaps, real: Real | None, totals: Totals, ran:
              "wind_hour_mean",                                 # short wind waits missed: it waters more
              "cost_estimated",                                 # the house at its expected month, meter or not
              f"gust_{request.gust}", f"forecast_{request.forecast}", f"start_{request.start_from}"]
+    if budget.billing_month(request.start, ran.budget.reading_day)[0] != request.start:
+        notes.append("start_mid_month")                       # a new install's month has spent nothing yet
     if request.accounting is sim.Accounting.DRY_RUN:
         notes.append("dry_run_books_nothing")
     if ran.has_tank and not ran.tank_refills:
         notes.append("tank_left_out")                         # S.replayed
     if gaps.days:
-        notes.append("station_gaps")
+        many = max(gaps.et0_filled, gaps.rain_unknown) > MISSING_MAX * request.days * 24
+        notes.append("station_gaps_many" if many else "station_gaps")
     if gaps.solar_missing:
         notes.append("solar_by_normal")
     if totals.nights_assumed.get("rain"):
@@ -269,15 +385,22 @@ def _tally(days: tuple[sim.Day, ...]) -> dict[str, dict[str, int]]:
     return {z: dict(sorted(v.items())) for z, v in sorted(out.items())}
 
 
-def _row(d: sim.Day, traces: bool) -> Row:
+def _row(d: sim.Day, says: tuple[Past, ...]) -> Row:
     n = d.night
     return Row(d.date, d.deficits_mm, tuple(sorted(d.past_due)), d.litres, d.cost,
                dict(n.verdicts) if n else {}, dict(n.waits_min) if n else {}, n.stopped if n else None, d.gaps,
-               n.trace.compact() if traces and n else None, tuple(sorted(d.assumed)))
+               tuple(sorted(d.assumed)), d.rain_mm, night_reason(d), says)
+
+
+def money_said(report: Report) -> dict[str, str]:
+    """The run's money as the integration writes it: its cost, what the ledger holds, and the maximums it tried."""
+    sums = {"cost": report.totals.cost, **({"real": report.real.cost} if report.real else {}),
+            **{p: float(v) for p, v in report.request.settings.items() if p in MONEY}}
+    return {k: money(v) for k, v in sums.items()}
 
 
 def note_messages(report: Report) -> tuple[Message, ...]:
-    """The notes as sentences (messages `sim.note.<key>`), for the response and the sensor."""
+    """The notes as sentences (messages `sim.note.<key>`), for who asked."""
     guessed = report.totals.nights_assumed
     params = {"start_fresh": {"spin_up_from": str(report.spin_up_from)},
               "wind_hour_mean": {"nights": guessed.get("wind", 0)}, "rain_in_hour": {"nights": guessed.get("rain", 0)}}

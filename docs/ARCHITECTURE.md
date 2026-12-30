@@ -37,7 +37,7 @@ flowchart LR
     TA[tank.py / water.py]
     RE[report.py / messages.py]
     TR[trace.py]
-    CO[codec.py / model.py]
+    CO[codec.py / stored.py / model.py]
   end
   REC --> RT
   ENT --> IN --> RT
@@ -60,6 +60,7 @@ flowchart LR
 | `fields.py` | Every setting as data: path, form group, kind, range, unit, required, whether a zone may override it (D-50). The Configure forms, their checks and dotted overrides come from it (F-226, D-45); `read` is the one rule for what a setting may be, whoever asks: `unusable` is what of it stops the setup, `usable` what of it no form can show; the site's default from Home Assistant's location (F-222). |
 | `input_table.py` | Every input as data: entity domains, required or optional, how it is read (hourly statistic or current state), its age limit, its fallback. The form, the hourly statistics and the age checks come from it. |
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
+| `stored.py` | The state as it is saved: a way of stopping that an older release doesn't know is kept as the nearest one it does, with its own name beside it, so that going back never breaks the panel. |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
 | `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering, to the watered zone alone (overspray removed, D-60). |
 | `water.py` | A zone's flow (the median of its measured runs, bounded by its estimate; else the estimate), what a run is credited, the outliers, and the meters' warnings (F-214). |
@@ -92,7 +93,7 @@ flowchart LR
 | `home.py` | What the panel's Home says at a glance (D-73): each zone's state as a tone with its words, the banner, and a zone's last seven days, read from the nights, the runs and the rain that the state keeps. |
 | `state.py` | Everything kept between restarts (`State`) and the pure steps that change it: hours, book, tank minute, new day, begin night, plan, simulate, and what a night's actions change (`apply_night`). |
 | `sim.py` | The simulator (F-217): the same steps over many days, in Home Assistant's order of the day, on given weather; one result per day. Reached from Home Assistant through the simulate action (`simulate.py`). |
-| `sim_report.py` | The simulator's rules around a run: the request and its limits, the hours it reads (`history_span`), that only a rain gauge can be replayed, its inputs from what the recorder gave. Then the run as a report (plain JSON): totals (nights by verdict, by stop, and what was assumed inside an hour), the live ledger's bookings in the same days beside it, gaps per day, notes, one row per day. `simulate.py` only fetches and maps. |
+| `sim_report.py` | The simulator's rules around a run: the request and its limits, the hours it reads (`history_span`), that only a rain gauge can be replayed, its inputs from what the recorder gave. Then the run as a report (plain JSON): totals (nights by verdict, by stop, and what was assumed inside an hour), the live ledger's bookings in the same days beside it, gaps per day, notes, one row per day, with what its night did in Home's sentences (`home.dry`). `simulate.py` only fetches and maps. |
 | `trace.py` | The decision trace: steps written by the code that decides, compacted for the sensors. |
 | `clock.py` | When a daily wall-clock time comes on the days the clock jumps: a skipped time moves forward by the change, a repeated one comes once. The window's start and the new day are scheduled at these instants. The day's timings (the hourly balance's minute, the minute step's second, the new day's time) are defined here once, for the runtime and the simulator. |
 | `report.py` / `messages.py` | Words: messages as keys + parameters, rendered from an English table or a language file. What a night that is over did is wrapped in `Past`, and the same sentences are then told in the past (D-75). |
@@ -101,12 +102,13 @@ flowchart LR
 
 | File | Its job |
 |---|---|
-| `__init__.py` | Set up and unload the entry; create the `Runtime`. The simulator's action at the integration's setup (so it exists before any entry loads), and its stored report removed with the entry. |
+| `__init__.py` | Set up and unload the entry; create the `Runtime`. The simulator's action at the integration's setup (so it exists before any entry loads), and what an update leaves behind removed (`GONE`, and the report older versions kept). |
 | `runtime.py` | Owns the `State`. Runs the timers, calls the core, saves the state, fires the update signal and writes the logbook. Holds no rules of its own. |
 | `inputs.py` | Reads entities by their input-table key, treating one past its age limit as unavailable, into the night's `Snapshot` (including a 10-minute wind mean and which set controller inputs say it can't be reached) and calls `weather.get_forecasts`. That is its only service call. |
 | `history.py` | The recorder read of the station's hourly statistics (`values`), shared by the runtime and the simulator; the rows come from `core/hourly.py`. |
 | `panel.py` | The panel: the sidebar page for every user, only when its built file (`panel/panel.js`, made by the release workflow) is there; the websocket commands `sprink_o_matic/subscribe` (the everyday view, pushed when its content changes, and through a reload, which leaves the page in the sidebar: Home Assistant throws an open page away when the panels change), `sprink_o_matic/words` (the page's own words) and `sprink_o_matic/force_figures` (Force full with an amount) for every user, `sprink_o_matic/debug` and `sprink_o_matic/ledger` (asked for, never pushed) for administrators; and `sprink_o_matic/dismiss` and `sprink_o_matic/restore` for the warnings, administrators too. Each answers in the asking user's language. |
 | `panel_settings.py` | The commands of the panel's settings view (`frontend/src/settings.ts`; what each kind of value is typed in, `controls.ts`; Home Assistant's elements and their stand-ins, `ha.ts`, [UX.md](UX.md)): `sprink_o_matic/settings/get`, `/check`, `/preview` and `/save`, administrators only, reading included. A page is the rows of `core/fields.py` and `core/input_table.py`; what is refused and stored is `settings_edit.py`'s; the preview is the planner's. |
+| `panel_simulator.py` | The commands of the panel's simulator page (`frontend/src/simulator.ts`, its charts drawn by `deficit.ts`, as Home's; administrators only): `sprink_o_matic/simulator` (D-80): the settings it can try, the billing months and days it can choose, and the code of today's settings (`made_with`), which tells a result made before a change. The runs are `simulate.py`'s. Not in 2026.12.8 yet. `simulator/apply` (D-82) makes a trial's changes the settings, with a save's rules, all at once. |
 | `words.py` | The words in a language: the message tables and, for the panel, the translations' names and errors under their own path (for the settings view, Configure's labels, help, choices and errors too). |
 | `actuator.py` | The only code that may move a valve (F-210): sets the zone's run-time number, switches its valve on and off. Opening is refused unless the mode is Live; closing a valve of ours passes in every mode. |
 | `actions.py` | Registers the integration's actions: one that acts refuses a read-only user; one that only answers is for every user. The simulator's is for administrators (`simulate.py`). |
@@ -114,9 +116,9 @@ flowchart LR
 | `config_flow.py` | Setup and options: a form per part made from `core/fields.py` and `core/input_table.py`, or the settings as one YAML object; prefilled from an optional defaults file if present. The forms' own fields refuse what can't be typed (a required input left empty, an entity of another kind); every check is `settings_edit.py`'s, which makes those again for what comes without a form, and Configure shows what it answers. Its Save asks what the panel's does (`Draft.asks`) and is refused when the entry was changed since it was opened (`Draft.stale`). |
 | `settings_edit.py` | Editing the settings and the inputs: a `Draft`, a copy changed one part at a time, says what is refused (each problem by its setting's or input's path) and what is stored. Before it is stored, the runtime re-decides the rest of a night under way (`core/state.py` `replan`, D-68). The checks that need Home Assistant (its sun, states and actions) or both the settings and the inputs are here; the others are `core/fields.py`'s. Every way to edit the settings goes through it (D-45). |
 | `sensor.py`, `select.py`, `switch.py`, `button.py`, `binary_sensor.py`, `entity.py` | The entities: one spec table each, English ids, translated names. |
-| `simulate.py` | The simulator in Home Assistant (F-217): the admin-only `sprink_o_matic.simulate` action and websocket commands, a copy of the state and options, the run in the executor with a stop flag (unload, Home Assistant stopping, a 30-second deadline), the report in its own store. Imports neither the runtime nor the actuator nor the notifier (a test checks it). |
+| `simulate.py` | The simulator in Home Assistant (F-217): the admin-only `sprink_o_matic.simulate` action and websocket commands, a copy of the state and options, the run in the executor with a stop flag (unload, Home Assistant stopping, a 30-second deadline), the report answered and stored nowhere (D-78, not in 2026.12.8 yet). Imports neither the runtime nor the actuator nor the notifier (a test checks it). |
 | `history.py` | The station's hourly statistics for the simulator, in as few recorder calls as the units allow, plus the gust's hourly maximum. Built as the runtime's hourly balance builds its rows (a test keeps them equal). |
-| `diagnostics.py` | Options, state dump, and the last simulation's summary. |
+| `diagnostics.py` | Options, state dump, and the summary of budget versus need. |
 | `const.py` | Domain, version, offered modes, timings. |
 
 ## Data flow
@@ -213,7 +215,6 @@ gantt
 | `sensor.sprink_o_matic_budget_coverage`, `_budget_full`, `_budget_good` | Budget versus need (F-228) |
 | `sensor.sprink_o_matic_window_start`, `_window_end` | When the window opens and closes |
 | `sensor.sprink_o_matic_force_now`, `_force_tonight`, `_force_full_now`, `_force_full_tonight` | What each force button would water and cost |
-| `sensor.sprink_o_matic_simulation` | The last simulation's cost |
 | `sensor.sprink_o_matic_tank` | The tank's litres (only with a tank) |
 | `binary_sensor.sprink_o_matic_alert` | One alert with `text` |
 | `binary_sensor.sprink_o_matic_yolo` | Care is No limit |

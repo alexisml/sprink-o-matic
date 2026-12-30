@@ -38,7 +38,21 @@ from homeassistant.util import dt as dt_util
 
 from . import actuator, const, history, notifier, sun, words
 from . import probes as probes_mod
-from .core import alerts, budget, clock, codec, fields, input_table, limit, messages, rain, report, sim, uneven, water
+from .core import (
+    alerts,
+    budget,
+    clock,
+    fields,
+    input_table,
+    limit,
+    messages,
+    rain,
+    report,
+    sim,
+    stored,
+    uneven,
+    water,
+)
 from .core import coverage as coverage_mod
 from .core import dryness as dryness_mod
 from .core import events as events_mod
@@ -147,7 +161,7 @@ class Runtime:
         saved = await self.store.async_load()
         now = dt_util.now(self.tz)
         if saved:
-            self.state = codec.load(S.State, saved, strict=False)
+            self.state = stored.load(saved)
         else:
             fresh = S.new(self.settings, now, fill_sensor=bool(meter_mod.fill_inputs(self.settings, self.entities)))
             self.state = S.new_day(fresh, self.settings, now.date())
@@ -258,7 +272,7 @@ class Runtime:
                 return
             self._watched(self._read_meters)
             self.state = dataclasses.replace(self.state, meters=self._meters)
-            await self.store.async_save(codec.dump(self.state))
+            await self.store.async_save(stored.dump(self.state))
 
     # ---- changing the state -----------------------------------------------------------------
 
@@ -274,9 +288,9 @@ class Runtime:
             self.log(e.message)                            # the month's money gone (F-230): the logbook too
         evs += gone
         if now:
-            self.hass.async_create_task(self.store.async_save(codec.dump(new)))
+            self.hass.async_create_task(self.store.async_save(stored.dump(new)))
         else:
-            self.store.async_delay_save(lambda: codec.dump(self.state), SAVE_DELAY_S)
+            self.store.async_delay_save(lambda: stored.dump(self.state), SAVE_DELAY_S)
         async_dispatcher_send(self.hass, self.signal)
         self._announce(evs)
         self._announce_alert()
@@ -695,7 +709,7 @@ class Runtime:
         self.state = dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
             self.state.dismissed, w, dt_util.now(self.tz)))
         self.check_repairs()                        # the warnings first, so the view that follows shows them
-        self.hass.async_create_task(self.store.async_save(codec.dump(self.state)))
+        self.hass.async_create_task(self.store.async_save(stored.dump(self.state)))
         async_dispatcher_send(self.hass, self.signal)
         return True
 
@@ -706,7 +720,7 @@ class Runtime:
             return False
         self.state = dataclasses.replace(self.state, dismissed=warn_mod.restore(self.state.dismissed, key))
         self.check_repairs()
-        self.hass.async_create_task(self.store.async_save(codec.dump(self.state)))
+        self.hass.async_create_task(self.store.async_save(stored.dump(self.state)))
         async_dispatcher_send(self.hass, self.signal)
         return True
 
@@ -915,7 +929,8 @@ class Runtime:
             self._log_once("a night that failed couldn't be summed up", err)
             try:
                 self.update(dataclasses.replace(self.state, night=dataclasses.replace(
-                    n, phase=night_mod.Phase.DONE, stopped=night_mod.Stop.FAILED, watering=None)), now=True)
+                    n, phase=night_mod.Phase.DONE, stopped=night_mod.Stop.FAILED, watering=None,
+                    ended=now)), now=True)
             except Exception as more:                   # noqa: BLE001 - it is kept: only the telling failed
                 self._log_once("the end of a night that failed couldn't be told", more)
             self._close_unwatched()
@@ -1104,6 +1119,11 @@ class Runtime:
             self._night_failed(err, now, step=False)
 
     def _start_night(self, due: night_mod.NightWindow, now: dt.datetime, *, step: bool = True) -> None:
+        if due.taken:
+            self.log(Message("night.taken", {"why": Message("panel.day.taken")}))
+            self.update(S.take(self.state, due.night), now=True)
+            self._spawn(self.async_refresh_plan())
+            return
         self._beginning = due.night
         self.hass.async_create_task(self._begin(due, now.astimezone(self.tz), step=step), eager_start=False)
 
@@ -1344,7 +1364,7 @@ class Runtime:
             if why := self.force_refused(when):             # the regular night may have begun meanwhile
                 raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
             new = S.begin_forced(self.state, self.settings, w, outlook, force, tz=self.tz)
-            self.log(Message("force.pressed_now", {"force": said, "end": f"{w.end.astimezone(self.tz):%H:%M}"}))
+            self.log(Message("force.pressed_now", {"force": said}))
             for z in self.settings.zones:
                 if z.key in new.night.reasons:
                     self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
@@ -1353,7 +1373,7 @@ class Runtime:
         await self.async_refresh_force()
 
     async def async_cancel_force(self) -> None:
-        """'Tonight' taken back, before its night begins (a forced night under way is cut like any night)."""
+        """'Tonight' cancelled, before its night begins (a forced night under way is cut like any night)."""
         if self.drop_force("cancelled", Message("force.cancelled")):
             await self.async_refresh_plan()
             await self.async_refresh_force()
@@ -1426,7 +1446,9 @@ class Runtime:
                 return
             by = meter_mod.measures(self.settings, self._meters, zone)
             measured = None if by is None or not read else meter_mod.used(span, self._meters, by)
-            night = S.watering_night(end - dt.timedelta(minutes=minutes), self.settings, self.tz, self.sun)
+            start = end - dt.timedelta(minutes=minutes)
+            night = S.booked_to(before, opened, start, self.settings, self.tz, self.sun) if ours \
+                else S.watering_night(start, self.settings, self.tz, self.sun)
             self._keep_meters()
             if tonights:
                 self.update(S.book(self.state, self.settings, zone, end, minutes, "auto", night=night,

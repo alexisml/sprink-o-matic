@@ -38,7 +38,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "water about 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -47,7 +47,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "water about 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -68,6 +68,7 @@
      },
      "confirm": null,
      "label": "Force now",
+     "no": null,
      "refused": null
     },
     "when": "now"
@@ -92,7 +93,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "water about 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -101,7 +102,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "water about 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -122,6 +123,7 @@
      },
      "confirm": null,
      "label": "Force tonight",
+     "no": null,
      "refused": null
     },
     "when": "tonight"
@@ -151,7 +153,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "water about 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -160,7 +162,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "water about 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -181,6 +183,7 @@
      },
      "confirm": null,
      "label": "Force full now",
+     "no": null,
      "refused": null
     },
     "when": "now"
@@ -210,7 +213,7 @@
        "minutes": 120,
        "mm": 10.0,
        "name": "Lawn",
-       "says": "water about 3000 L (10 mm)"
+       "says": null
       },
       {
        "estimated": true,
@@ -219,7 +222,7 @@
        "minutes": 80,
        "mm": 10.0,
        "name": "Verge",
-       "says": "water about 2000 L (10 mm)"
+       "says": null
       }
      ]
     },
@@ -240,6 +243,7 @@
      },
      "confirm": null,
      "label": "Force full tonight",
+     "no": null,
      "refused": null
     },
     "when": "tonight"
@@ -300,6 +304,7 @@
      },
      "confirm": "No night runs until you change it back.",
      "label": "Off",
+     "no": null,
      "refused": null
     },
     "says": "No night runs. The deficit, the money and the tank are still kept up to date.",
@@ -319,6 +324,7 @@
      },
      "confirm": "Nights run on paper only: no valve opens.",
      "label": "Dry run",
+     "no": null,
      "refused": null
     },
     "says": "Nights run on paper, in real time: no valve opens and nothing is spent.",
@@ -338,6 +344,7 @@
      },
      "confirm": "From then on Sprink-O-Matic opens the valves by itself.",
      "label": "Live",
+     "no": null,
      "refused": null
     },
     "says": "Nights water: Sprink-O-Matic opens and closes the valves by itself.",
@@ -366,6 +373,7 @@
       },
       "confirm": null,
       "label": "Conservative",
+      "no": null,
       "refused": null
      },
      "says": "Usually keeps the most money for later, so it may give less water now. It counts on dry weather: to the month's end, 20% more evaporation than usual and no rain, whatever the forecast says.",
@@ -385,6 +393,7 @@
       },
       "confirm": null,
       "label": "Balanced",
+      "no": null,
       "refused": null
      },
      "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to 7 days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
@@ -404,6 +413,7 @@
       },
       "confirm": null,
       "label": "Flexible",
+      "no": null,
       "refused": null
      },
      "says": "The same as Balanced here: it would count on the month's usual rain, and Normal rain isn't set in Budget.",
@@ -423,6 +433,7 @@
       },
       "confirm": null,
       "label": "No reserve",
+      "no": null,
       "refused": null
      },
      "says": "Keeps no money for later, whatever weather comes: zones get what they need until the month's money, or the last 12 months', is gone.",
@@ -430,7 +441,7 @@
     },
     {
      "action": {
-      "ask": "Change budget care to No limit?",
+      "ask": "Change to No limit?",
       "asks": "question",
       "call": {
        "data": {
@@ -440,8 +451,9 @@
        "domain": "select",
        "service": "select_option"
       },
-      "confirm": "Sets no money limit, whatever weather comes: it can go over the budget. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
+      "confirm": "Budget care goes from Balanced to No limit. Sets no money limit, whatever weather comes: it can go over the budget. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
       "label": "No limit",
+      "no": null,
       "refused": null
      },
      "says": "Sets no money limit, whatever weather comes: it can go over the budget. What still holds the watering: the weather, the tank, the watering window, rest nights, a pause or a skip, and the absolute maximum per night.",
@@ -496,6 +508,7 @@
    },
    "confirm": "Only when you have seen it full: the estimate goes to 2000 L. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
    "label": "Tank full",
+   "no": null,
    "refused": null
   },
   "full_at": "2026-01-11T17:22-03:00",
@@ -741,6 +754,7 @@
     },
     "confirm": null,
     "label": "Pause",
+    "no": null,
     "refused": null
    },
    "paused": false,
@@ -800,6 +814,7 @@
     },
     "confirm": null,
     "label": "Skip tonight",
+    "no": null,
     "refused": null
    },
    "skipped": false,
@@ -903,6 +918,7 @@
     },
     "confirm": null,
     "label": "Pause",
+    "no": null,
     "refused": null
    },
    "paused": false,
@@ -919,6 +935,7 @@
     },
     "confirm": null,
     "label": "Skip tonight",
+    "no": null,
     "refused": null
    },
    "skipped": false,

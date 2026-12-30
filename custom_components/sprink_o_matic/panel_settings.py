@@ -18,7 +18,6 @@ otherwise lock each other."""
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import json
 from typing import Any
 
@@ -34,7 +33,7 @@ from .core import fields as F
 from .core.messages import Message, Name
 from .core.model import Settings
 from .panel import LANGUAGE, entry_shown, language, not_loaded
-from .settings_edit import Draft, home_site, window_says, zone_of
+from .settings_edit import Draft, digest, home_site, window_says, zone_of
 
 INPUTS = F.INPUTS
 MANUAL = "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/setup.md"
@@ -54,7 +53,8 @@ def _said(step: str, key: str) -> dict[str, Name]:
     return {"label": Name(f"{form}.data.{key}"), "help": Name(f"{form}.data_description.{key}")}
 
 
-def _setting(draft: Draft, f: F.Field, zone: str | None) -> dict:
+def setting(draft: Draft, f: F.Field, zone: str | None) -> dict:
+    """A setting as a page types it: what is stored, its limits and Configure's words."""
     default = None if f.group == "site" else F.default(f)            # the site's is said in words: Home Assistant's
     value = F.get(draft.settings, f.path) if f.group == "site" else F.shown(draft.settings, f, zone)
     return {"key": f.key, "kind": f.kind, "value": value, "default": default,
@@ -88,12 +88,12 @@ def _named(page: str) -> dict:
 def page_of(draft: Draft, page: str, zone: str | None = None) -> dict:
     """A page as it is stored: its fields in table order, and `seen`, which stands for their values. `zones` with
     no `zone`: a new one's."""
-    settings = [] if page == INPUTS else [_setting(draft, f, zone) for f in draft.fields(page)]
+    settings = [] if page == INPUTS else [setting(draft, f, zone) for f in draft.fields(page)]
     rows = settings + _inputs(draft, page, zone)
     values = json.dumps({r["key"]: r["value"] for r in rows}, sort_keys=True, default=str)
     more = {"says": Message(f"settings.more.{page}"), "manual": f"{MANUAL}#{F.PAGES[page].manual}"}
     return {"page": page, "zone": zone, **_named(page), "more": more if F.PAGES[page].more else None,
-            "fields": rows, "says": _says(draft, page), "seen": _digest(values)}
+            "fields": rows, "says": _says(draft, page), "seen": digest(values)}
 
 
 def _says(draft: Draft, page: str) -> list[Message]:
@@ -104,10 +104,6 @@ def _says(draft: Draft, page: str) -> list[Message]:
     if page == "waits":
         return soil.says(draft.settings)
     return window_says(draft.hass, draft.settings) if page == "window" else []
-
-
-def _digest(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 # ---- a change -------------------------------------------------------------------------------------
@@ -125,7 +121,7 @@ class Edit:
 
     @property
     def confirm(self) -> str | None:
-        return _digest(repr(self.asks)) if self.asks else None
+        return digest(repr(self.asks)) if self.asks else None
 
     def result(self) -> dict:
         return {"problems": [self._problem(p) for p in self.problems], "asks": self.asks, "confirm": self.confirm,
@@ -171,13 +167,20 @@ def edit(draft: Draft, page: str, zone: str | None, values: dict[str, Any]) -> E
     return Edit(draft, page, zone, [], [*draft.asks(), *asks], short is not None)
 
 
+async def async_store(hass: HomeAssistant, entry: ConfigEntry, draft: Draft) -> None:
+    changed = draft.changed                    # if not, stored in the short form all the same, as by Configure
+    hass.config_entries.async_update_entry(entry, options=draft.options())
+    if changed:
+        await hass.config_entries.async_reload(entry.entry_id)
+
+
 # ---- the commands ---------------------------------------------------------------------------------
 
 PAGE = {vol.Required("page"): vol.In(list(F.PAGES)), vol.Optional("zone"): vol.Any(None, str)}
 CHANGE = {**PAGE, vol.Required("values"): {str: object}, **LANGUAGE}
 
 
-async def _asked(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+async def asked_for(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
                  ) -> tuple[ConfigEntry, Draft, dict[str, str]] | None:
     """The entry, its draft as stored now and the words; None once the refusal is sent. Nothing awaits after it,
     so what is checked is what is stored."""
@@ -204,7 +207,7 @@ async def _asked(hass: HomeAssistant, connection: websocket_api.ActiveConnection
                                   vol.Optional("zone"): vol.Any(None, str), **LANGUAGE})
 @websocket_api.async_response
 async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    if (asked := await _asked(hass, connection, msg)) is None:
+    if (asked := await asked_for(hass, connection, msg)) is None:
         return
     _, draft, table = asked
     got = {"pages": [{"page": p, **_named(p)} for p in F.PAGES],
@@ -217,7 +220,7 @@ async def ws_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/check", **CHANGE})
 @websocket_api.async_response
 async def ws_check(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    if (asked := await _asked(hass, connection, msg)) is None:
+    if (asked := await asked_for(hass, connection, msg)) is None:
         return
     _, draft, table = asked
     got = edit(draft, msg["page"], msg.get("zone"), msg["values"])
@@ -230,7 +233,7 @@ async def ws_check(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Each call reads the weather forecast, so the page asks when told to, not at every key. The inputs changed
     can't be in it (a sensor just chosen has no hours counted yet): then `note` says so, and there is no plan."""
-    if (asked := await _asked(hass, connection, msg)) is None:
+    if (asked := await asked_for(hass, connection, msg)) is None:
         return
     entry, draft, table = asked
     rt, got = entry.runtime_data, edit(draft, msg["page"], msg.get("zone"), msg["values"])
@@ -254,7 +257,7 @@ async def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @websocket_api.async_response
 async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """`action`: `up` and `remove` are a zone's. The answer's `status`: saved, refused, ask or stale."""
-    if (asked := await _asked(hass, connection, msg)) is None:
+    if (asked := await asked_for(hass, connection, msg)) is None:
         return
     entry, draft, table = asked
     page, zone, action = msg["page"], msg.get("zone"), msg["action"]
@@ -282,10 +285,7 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     else:
         answer = view.render({"status": "saved"} | got.result(), table)
         draft.tell_runtime(coverage_accepted=got.short)
-        changed = draft.changed                # if not, stored in the short form all the same, as by Configure
-        hass.config_entries.async_update_entry(entry, options=draft.options())
-        if changed:
-            await hass.config_entries.async_reload(entry.entry_id)
+        await async_store(hass, entry, draft)
         connection.send_result(msg["id"], answer)
 
 

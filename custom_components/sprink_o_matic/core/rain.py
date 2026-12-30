@@ -14,10 +14,13 @@ class Source(StrEnum):
     FORECAST = "forecast"   # the weather entity's hourly forecast, kept hour by hour
 
 
+GAUGES = ("rain_daily", "rain_rate")        # the inputs either of which is a gauge
+
+
 def source(entities: dict) -> Source | None:
     """A gauge when one is set; the forecast only when there is none; never both (Q-92). None: neither,
     so every hour is a rain gap (F-008) and the settings form refuses it."""
-    if entities.get("rain_daily") or entities.get("rain_rate"):
+    if any(entities.get(k) for k in GAUGES):
         return Source.GAUGE
     if entities.get("forecast"):
         return Source.FORECAST

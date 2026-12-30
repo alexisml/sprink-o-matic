@@ -326,10 +326,10 @@ for (const [what, name, where, ask] of DIALOGS) {
   });
 
   test(`${what} closed by its button, Escape or outside leaves no entry behind`, async ({page}) => {
-    const view = scene("en", name);
+    const view = scene("en", name), no = name === "watering" ? view.tonight.cut.no : W["page.cancel"];
     await opened(page, view);
     for (const close of [() => page.keyboard.press("Escape"), () => page.mouse.click(3, 3),
-                         () => asks(page).getByRole("button", {name: W["page.cancel"], exact: true}).click()]) {
+                         () => asks(page).getByRole("button", {name: no, exact: true}).click()]) {
       await ask(page, view);
       await expect(dialog(page)).toBeVisible();
       await close();

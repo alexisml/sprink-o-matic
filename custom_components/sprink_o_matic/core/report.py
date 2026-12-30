@@ -10,7 +10,7 @@ import datetime as dt
 from .dryness import Dryness
 from .messages import Join, Message, Past, about, cents, money
 from .model import Mode, Settings, per_m2
-from .night import NightState, NightWindow, Summary, by_estimate, held_min
+from .night import NightState, NightWindow, Summary, Wait, by_estimate, held_min
 from .planner import Verdict, Why
 from .state import Plan
 
@@ -123,6 +123,15 @@ def force_rows(settings: Settings, p: Plan) -> dict:
             "as_of": p.at.isoformat(timespec="minutes"), "minutes": round(sum(x.minutes for x in s.passes)),
             "cost": cents(p.cost), "budget_cost": cents(p.budget_cost), "extra_cost": cents(p.extra_cost),
             "assumes": "calm, the tank as reckoned now", "zones": zones}
+
+
+def held(s: Summary, zone: str) -> Message | None:
+    """What a plan's zone says beside its litres: why it gets none, or what cuts them; None when it gets them all."""
+    if s.verdicts.get(zone) != Why.WATER:
+        return s.reasons.get(zone)
+    if s.short_l.get(zone):
+        return Message("panel.held.tank" if Wait.TANK in s.waits_min else "panel.held.time")
+    return None if s.delivered_l.get(zone) else Message("panel.held.shortest")
 
 
 def probe_rows(d: Dryness) -> list[dict]:

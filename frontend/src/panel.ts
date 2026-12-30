@@ -8,11 +8,12 @@ import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult
 import {property, state} from "lit/decorators.js";
 
 import {about, day, decimal, number, readable, say, share, time, when, type Words} from "./format";
-import {alert, button, card, dialog, elements, frame, links, more, options, spinner, type Kind} from "./ha";
+import {alert, button, card, dialog, elements, failure, frame, links, lost, more, options, spinner, tabs, type Kind, type Note} from "./ha";
 import {banner, figures, glance, row, timeline, toned, week} from "./home";
 import {PAGES} from "./icons";
 import {numeric, type Typed} from "./numbers";
 import {SETTINGS_PAGES, type Draft} from "./settings";
+import {nothingKept} from "./simulator";
 import {shared} from "./styles";
 import {PANEL_VERSION, type Action, type ForceChoice, type Hass, type Host, type Money,
   type NightLimit, type Picker, type Question, type Route, type ShortNight, type Tank, type Tone, type View, type Water,
@@ -23,7 +24,7 @@ import "./week";
 const TABS = ["home", "last_night", "costs", "tank", "settings"] as const;
 type Tab = typeof TABS[number];
 /** The other pages, each with the tab it is under. */
-const UNDER = {force: "home", dismissed: "home", debug: "settings"} as const;
+const UNDER = {force: "home", dismissed: "home", debug: "settings", simulator: "settings"} as const;
 /** The older address of a page: it still opens it (D-72). */
 const RENAMED: Record<string, Tab> = {money: "costs"};
 /** The pages with pages of their own under them, `/<name>/<key>`. */
@@ -60,6 +61,8 @@ const RETRY_MS = 15_000;          // a subscription refused (nothing loaded yet)
 /** The settings typed and not saved, by page. Not the element's: Home Assistant takes it off when another of its pages
  * is opened, and what was typed must not go with it. They last until the browser loads the page again. */
 const drafts = new Map<string, Draft>();
+/** And what the simulator has: the days and settings typed, and its results. */
+const simulated = nothingKept();
 
 export class SprinkOMaticPanel extends LitElement {
   @property({attribute: false}) hass?: Hass;
@@ -69,7 +72,7 @@ export class SprinkOMaticPanel extends LitElement {
   @state() private view?: View;
   @state() private words: Words = {};
   @state() private page: Page = {name: "home"};
-  @state() private error: string | null = null;
+  @state() private error: Note | null = null;
   @state() private named: string | null = null;           // the setting the address names (?show=)
   @state() private tabs: Tab[] = [];                       // as last seen: the view has none while it reloads
   @state() private unsaved = drafts.size > 0;              // something typed in the settings isn't
@@ -92,7 +95,7 @@ export class SprinkOMaticPanel extends LitElement {
   private opener: HTMLElement | null = null;               // what had the focus before a dialog opened
   private popping = false;                                // a step back of our own is under way: popstate ends it
   private next?: () => void;                              // and where to go once it has ended
-  private readonly onReady = () => { this.lost = false; this.stop(); void this.start(); };
+  private readonly onReady = () => { this.stop(); void this.start(); };         // `lost` until it has its view again
   private readonly onDisconnected = () => { this.lost = true; };
   /** Back over an open dialog closes it, and only it. */
   private readonly onPop = () => {
@@ -158,6 +161,7 @@ export class SprinkOMaticPanel extends LitElement {
 
   protected updated(changed: PropertyValues): void {
     if (changed.has("asking")) this.dialogEntry();         // the first time too: after a reload
+    if (changed.get("lost")) this.again();
     if (changed.has("page") || changed.has("tabs")) {
       this.renderRoot.querySelector(".tabs [aria-current]")?.scrollIntoView({block: "nearest", inline: "center"});
     }
@@ -191,11 +195,13 @@ export class SprinkOMaticPanel extends LitElement {
         return;
       }
       this.unsubscribe = unsubscribe;
+      this.lost = false;
       this.error = null;
     } catch (err) {
       if (run !== this.run) return;
       this.view = {version: PANEL_VERSION, loaded: false};
-      if ((err as {code?: string})?.code !== "not_loaded") this.error = this.reason(err);
+      if (!lost(err)) this.lost = false;
+      if ((err as {code?: string})?.code !== "not_loaded") this.error = failure(this.t, err);
       this.retry = window.setTimeout(() => { this.retry = undefined; void this.start(); }, RETRY_MS);
     }
   }
@@ -214,9 +220,9 @@ export class SprinkOMaticPanel extends LitElement {
   private readonly t = (key: string, vars: Record<string, string | number> = {}): string =>
     say(this.words, `page.${key}`, vars);
 
-  private reason(err: unknown): string {
-    const message = (err as {message?: string})?.message ?? String(err);
-    return this.t("failed", {error: message});
+  /** Of a press: without an answer nobody knows whether it was done. */
+  private failed(err: unknown): void {
+    this.error = failure(this.t, err, "failed", this.t("lost_done"));
   }
 
   /** A press, as its data says: at once, or after its question; one that asks "page" is only on its own page (D-57).
@@ -224,7 +230,7 @@ export class SprinkOMaticPanel extends LitElement {
   private async press(action: Action, yes = action.label): Promise<boolean> {
     if (action.refused || this.busy) return false;
     if (action.asks === "question"
-        && !await this.ask({title: action.ask ?? action.label, says: [action.confirm ?? ""], yes})) return false;
+        && !await this.ask({title: action.ask ?? action.label, says: [action.confirm ?? ""], yes, no: action.no})) return false;
     return this.call(action);
   }
 
@@ -236,7 +242,7 @@ export class SprinkOMaticPanel extends LitElement {
       this.error = null;
       return true;
     } catch (err) {
-      this.error = this.reason(err);
+      this.failed(err);
       return false;
     } finally {
       this.busy = false;
@@ -380,9 +386,15 @@ export class SprinkOMaticPanel extends LitElement {
           {type: "sprink_o_matic/force_figures", when: choice.when, amount_mm: mm, language: this.language});
         if (ask === this.amountAsk && got.key === choice.key) this.asked = readable(got, this.language);
       } catch (err) {
-        if (ask === this.amountAsk) this.error = this.reason(err);
+        if (ask === this.amountAsk) this.error = failure(this.t, err);
       }
     }, AMOUNT_WAIT_MS);
+  }
+
+  /** Back: the figures of the amount typed, which may have been lost with the connection. */
+  private again(): void {
+    const {page} = this, choice = page.name === "under" && this.view?.force?.choices.find((c) => c.key === page.key);
+    if (choice && this.amount !== null) this.typed(choice, this.amount);
   }
 
   // ---- drawing -----------------------------------------------------------------------------------------
@@ -395,11 +407,11 @@ export class SprinkOMaticPanel extends LitElement {
       to: tab === "home" ? `${at({name: tab})}/${tab}` : at({name: tab}),            // none begins with another's
       mark: tab === "settings" && this.unsaved ? this.t("settings_unsaved") : null}));
     return html`${frame({title, narrow: this.narrow, tabs: places, current: tabOf(page), open: (tab) => this.open(tab as Tab),
-        up: isTab(page) ? null : {label: this.t("back"), to: at(above(page)) || "/", go: () => this.up()},
+        up: isTab(page) || page.name === "simulator" ? null : {label: this.t("back"), to: at(above(page)) || "/", go: () => this.up()},
         menu: {label: this.t("menu"), open: () => this.menu()}}, html`
-      <main class=${tabOf(page) === "settings" ? "narrow" : ""}>
+      <main class=${tabOf(page) === "settings" && page.name !== "simulator" ? "narrow" : ""}>
         ${this.lost ? alert("warning", this.t("lost"), nothing, "lost") : nothing}
-        ${this.error ? alert("error", this.error,
+        ${this.error ? alert(this.error.level, this.error.says,
                              button(this.t("close"), () => { this.error = null; }, {kind: "text"}), "failed") : nothing}
         ${this.body()}
       </main>`)}
@@ -418,6 +430,7 @@ export class SprinkOMaticPanel extends LitElement {
     const under = page.name === "under" ? page : null;
     // Saving reloads the integration: the settings stay meanwhile, and say how it went.
     if (this.tabs.length && (under?.above ?? page.name) === "settings") return this.settingsPage(under?.key ?? null);
+    if (this.tabs.length && page.name === "simulator") return this.settingsPage(null, true);
     if (!v.loaded) return alert("info", this.t("unloaded"));
     if (under?.above === "force") return this.choicePage(under.key);
     switch (page.name) {
@@ -562,7 +575,7 @@ export class SprinkOMaticPanel extends LitElement {
       ${v.zones ? card(this.t("zones"), html`<p class="quiet small">${this.t("zones_hint")}</p>
           ${v.zones.map((z) => this.zone(z))}
           ${more(this.t("days_more"), this.history ? html`<sprink-o-matic-week .hass=${this.hass} .words=${this.words}
-              .language=${this.language} .zones=${v.zones}></sprink-o-matic-week>` : nothing,
+              .language=${this.language} .zones=${v.zones} .lost=${this.lost}></sprink-o-matic-week>` : nothing,
             {open: this.history, opened: (open) => { this.history = open; }, name: "history"})}
           ${v.short_night ? this.shortNight(v.short_night) : nothing}`, "zones") : nothing}
       ${v.force ? card(this.t("force_title"), html`<p class="quiet">${this.t("force_hint")}</p>
@@ -646,7 +659,7 @@ export class SprinkOMaticPanel extends LitElement {
           ${fig.zones.map((z) => html`<div class="figure"><b>${z.name}</b>
               <span>${this.t("force_zone", {mm: number(z.mm, this.language, 1),
                   litres: this.about(number(z.litres, this.language), z.estimated), minutes: z.minutes})}</span>
-              <span class="quiet small">${z.says}</span></div>`)}
+              ${z.says ? html`<span class="quiet small">${z.says}</span>` : nothing}</div>`)}
           <p class="lead">${this.t("force_total", {litres: this.about(number(fig.litres, this.language), fig.estimated), minutes: fig.minutes})}</p>
           <p>${this.t("force_cost", {cost: this.about(fig.cost), budget: this.about(fig.budget_cost), extra: this.about(fig.extra_cost)})}</p>
           ${fig.start ? html`<p class="quiet">${this.t("force_starts", {when: when(fig.start, this.language)})}</p>` : nothing}`,
@@ -765,7 +778,7 @@ export class SprinkOMaticPanel extends LitElement {
       await this.hass.callWS({type: `sprink_o_matic/${what}`, key});
       this.error = null;
     } catch (err) {
-      this.error = this.reason(err);
+      this.failed(err);
     } finally {
       this.busy = false;
     }
@@ -779,8 +792,19 @@ export class SprinkOMaticPanel extends LitElement {
         .names=${Object.fromEntries((v.zones ?? []).map((z) => [z.key, z.name]))}></sprink-o-matic-debug>`;
   }
 
+  /** The settings' tab: their list and the simulator, a tab inside it each, or a page of theirs. */
+  private settingsPage(page: string | null, simulator = false): TemplateResult {
+    const inner = ["settings", "simulator"].map((key) => ({key, label: this.t(key)}));
+    return html`${page === null ? html`<div class="middle">${tabs(inner, inner[Number(simulator)].key, this.t("settings"),
+        (to) => { if (to === "simulator") this.go({name: to}); else this.up(); })}</div>` : nothing}
+      ${simulator ? html`<sprink-o-matic-simulator .hass=${this.hass} .words=${this.words} .language=${this.language}
+        .loaded=${!!this.view?.loaded} .lost=${this.lost} .narrow=${this.narrow} .care=${this.view?.money?.care.value} .kept=${simulated} .ask=${this.ask}
+        @simulator-inputs=${() => this.go({name: "under", above: "settings", key: "inputs"})}></sprink-o-matic-simulator>`
+        : this.settings(page)}`;
+  }
+
   /** A page of the settings; without one, the mode and the list of them. */
-  private settingsPage(page: string | null): TemplateResult {
+  private settings(page: string | null): TemplateResult {
     const v = this.view!, {mode} = v, list = page === null;
     const tonight = [v.tonight?.under_way && !v.tonight.dry_run && this.t("settings_watering"),
                      v.force?.set && this.t("settings_forced", {label: v.force.set.label})].filter(Boolean) as string[];
@@ -795,9 +819,9 @@ export class SprinkOMaticPanel extends LitElement {
         : nothing}`;
   }
 
-  private question({title, says, yes, danger}: Question): TemplateResult {
-    return dialog(title, html`${says.filter(Boolean).map((s) => html`<p>${s}</p>`)}`,
-                  button(this.t("cancel"), () => this.answer(false), {kind: "text"}),
+  private question({title, says, yes, no, danger}: Question): TemplateResult {
+    return dialog(title, html`${says.filter(Boolean).map((s) => typeof s === "string" ? html`<p>${s}</p>` : s)}`,
+                  button(no ?? this.t("cancel"), () => this.answer(false), {kind: "text"}),
                   button(yes, () => this.answer(true), {kind: danger ? "danger" : "main"}), () => this.answer(false));
   }
 
@@ -812,8 +836,10 @@ export class SprinkOMaticPanel extends LitElement {
       font-size: var(--ha-font-size-m, 14px);
       -webkit-font-smoothing: antialiased;
     }
-    main { scroll-margin-top: 200px; max-width: 960px; margin: 0 auto; padding: 16px 12px 48px; box-sizing: border-box; }
+    main { scroll-margin-top: 200px; max-width: 960px; margin: 0 auto; padding: 16px var(--side) 48px; box-sizing: border-box;
+           --side: 12px; --middle: calc(720px - 2 * var(--side)); }
     main.narrow { max-width: 720px; }
+    .dialog { --ha-dialog-width-sm: 360px; }      /* its title has one line: at 320px some are cut */
     .extra { font-weight: 500; }
     .refused { display: block; }
     .zone { padding: 12px 0; border-top: 1px solid var(--divider-color); }
@@ -826,7 +852,7 @@ export class SprinkOMaticPanel extends LitElement {
     .dismissed { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
     .dismissed p { flex: 1 1 12em; }                          /* the button goes below when the text would be narrower */
     .amount { max-width: 480px; }
-    @media (min-width: 870px) { main { padding: 24px; } }
+    @media (min-width: 870px) { main { --side: 24px; padding: 24px; } }
   `];
 }
 

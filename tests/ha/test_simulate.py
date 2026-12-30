@@ -1,6 +1,7 @@
-"""The simulator in Home Assistant (F-217): the action, the websocket, the sensor and the store, and that a
+"""The simulator in Home Assistant (F-217): the action, the websocket, what an update removes, and that a
 run can't touch the live state, a valve or a message, by construction."""
 import asyncio
+import copy
 import datetime as dt
 import json
 import threading
@@ -8,10 +9,13 @@ import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.sprink_o_matic import diagnostics, history, simulate
 from custom_components.sprink_o_matic.const import DOMAIN
@@ -21,7 +25,7 @@ from .harness import World
 
 AT = dt.datetime(2027, 4, 10, 23, 0)
 TODAY = AT.date()
-SENSOR = "sensor.sprink_o_matic_simulation"
+SENSOR = "sensor.sprink_o_matic_simulation"                               # up to 2026.12.8
 
 
 async def act(hass: HomeAssistant, world: World, **data):
@@ -29,14 +33,9 @@ async def act(hass: HomeAssistant, world: World, **data):
                                           blocking=True, return_response=True)
 
 
-async def test_a_simulation_answers_and_touches_nothing_live(hass: HomeAssistant, world: World, options,
-                                                             hass_storage):
+async def test_a_simulation_answers_and_touches_nothing_live(hass: HomeAssistant, world: World, options):
     await world.install(options, at=AT)
-    live_key = f"{DOMAIN}.{world.entry.entry_id}"
     live = codec.dump(world.rt.state)
-    stored = json.dumps(hass_storage.get(live_key), sort_keys=True, default=str)
-    changed: list[str] = []
-    hass.bus.async_listen("state_changed", callback(lambda e: changed.append(e.data["entity_id"])))
     with patch("homeassistant.core.ServiceRegistry.async_call",
                AsyncMock(side_effect=RuntimeError("no service calls"))) as calls:
         report = await simulate.async_simulate(hass, world.entry.entry_id, {"days": 5})
@@ -44,28 +43,158 @@ async def test_a_simulation_answers_and_touches_nothing_live(hass: HomeAssistant
 
     assert calls.call_count == 0 and world.calls == []
     assert codec.dump(world.rt.state) == live
-    assert json.dumps(hass_storage.get(live_key), sort_keys=True, default=str) == stored
-    assert set(changed) == {SENSOR}
     assert report.period == (TODAY - dt.timedelta(days=5), TODAY - dt.timedelta(days=1), 5)
     assert sum(report.totals.litres.values()) > 0 and report.real.kind == "none"
-    assert hass_storage[simulate.store_key(world.entry.entry_id)]["data"]["period"][2] == 5
 
 
-async def test_the_action_responds_without_traces_and_the_sensor_shows_it(hass: HomeAssistant, world: World,
-                                                                          options):
+async def test_a_run_stores_nothing_and_changes_no_entity(hass: HomeAssistant, world: World, options, hass_storage,
+                                                          hass_ws_client):
+    """D-78: by the action and by the websocket, the report goes only to who asked."""
+    ws = await hass_ws_client(hass)                       # signed in before the clock moves to the install
     await world.install(options, at=AT)
-    assert hass.states.get(SENSOR).state == "unknown"
-    got = await act(hass, world, days=3, traces=True, accounting="dry_run", forecast="perfect")
-    assert got["notes"][0].startswith("Today's settings") and len(got["days"]) == 3
-    assert all(d["trace"] is None for d in got["days"])
-    assert got["request"]["accounting"] == "dry_run" and got["request"]["gust"] == "estimated"
-    stored = simulate.simulations(hass).reports[world.entry.entry_id]
-    assert all(d.trace for d in stored.days)                              # the stored report keeps them
-    st = hass.states.get(SENSOR)
-    assert float(st.state) == round(stored.totals.cost, 2) and st.attributes["unit_of_measurement"]
-    assert "days" not in st.attributes and st.attributes["notes"] == got["notes"]
-    assert st.attributes["period"] == got["period"]
+    stored = json.dumps(hass_storage, sort_keys=True, default=str)
+    changed: list[str] = []
+    hass.bus.async_listen("state_changed", callback(lambda e: changed.append(e.data["entity_id"])))
+    got = await act(hass, world, days=2)
+    await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulate", "entry_id": world.entry.entry_id, "days": 2})
+    said = (await ws.receive_json())["result"]
+    await hass.async_block_till_done()
 
+    assert got["period"] == said["period"] and got["totals"] == said["totals"]
+    assert changed == [] and json.dumps(hass_storage, sort_keys=True, default=str) == stored
+
+
+async def test_the_action_answers_with_its_report(hass: HomeAssistant, world: World, options):
+    await world.install(options, at=AT)
+    got = await act(hass, world, days=3, accounting="dry_run", forecast="perfect")
+    assert got["notes"][0].startswith("Today's settings") and len(got["days"]) == 3
+    assert got["request"]["accounting"] == "dry_run" and got["request"]["gust"] == "estimated"
+    assert got["request"]["forecast"] == "perfect"
+    assert got["due_mm"] == {z.key: z.due_mm for z in world.rt.settings.zones}
+    assert got["days"][0]["reason"] == "watered" and {d["rain_mm"] for d in got["days"]} == {0.0}
+
+
+async def test_the_report_has_the_rain_of_each_day_and_the_deficit_the_run_waters_at(hass: HomeAssistant,
+                                                                                   world: World, options):
+    world.hourly["sensor.rain_today"] = lambda h: 0.5
+    await world.install(options, at=AT)
+    got = await act(hass, world, days=2, settings={"zones.lawn.due_mm": 13})
+    assert got["due_mm"]["lawn"] == 13 != world.rt.settings.zone("lawn").due_mm
+    assert [d["rain_mm"] for d in got["days"]] == [pytest.approx(12.0)] * 2
+
+
+async def test_the_notes_are_in_home_assistants_language_for_the_action_and_in_the_users_for_the_page(
+        hass: HomeAssistant, world: World, options, hass_ws_client):
+    ws = await hass_ws_client(hass)                       # signed in before the clock moves to the install
+    await world.install(options, at=AT, language="es")
+    got = await act(hass, world, days=2)
+    await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulate", "entry_id": world.entry.entry_id, "days": 2,
+                        "language": "en"})
+    said = (await ws.receive_json())["result"]
+    assert got["notes"][0].startswith("Se aplican los ajustes") and said["notes"][0].startswith("Today's settings")
+    assert got["note_keys"] == said["note_keys"] and got["note_keys"][0] == "settings_now"
+    (spanish, *_), (english, *_) = got["days"][0]["says"], said["days"][0]["says"]
+    assert ": regó, unos " in spanish and ": watered, about " in english             # each night's lines too
+
+
+async def test_the_action_is_refused_when_its_answer_isnt_asked_for(hass: HomeAssistant, world: World, options):
+    """Its answer is all it gives (D-78): a call that wouldn't get it would be a run for nothing."""
+    await world.install(options, at=AT)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "simulate", {"config_entry_id": world.entry.entry_id}, blocking=True)
+    assert err.value.translation_key == "service_lacks_response_request"
+
+
+# ---- the update from 2026.12.8, which kept the last report and showed it on a sensor (D-78) ------------
+
+def _kept_report(entry_id: str) -> str:
+    return f"{DOMAIN}.{entry_id}.simulation"
+
+
+def _as_2026_12_8_left_it(hass: HomeAssistant, entry, hass_storage) -> None:
+    """The sensor in the registry and the last report in its own file."""
+    er.async_get(hass).async_get_or_create("sensor", DOMAIN, f"{entry.entry_id}_simulation", config_entry=entry,
+                                           suggested_object_id="sprink_o_matic_simulation")
+    key = _kept_report(entry.entry_id)
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {"as_of": "2027-04-09T09:00:00+00:00"}}
+
+
+async def test_an_update_removes_the_old_sensor_and_its_report_and_nothing_else(
+        hass: HomeAssistant, world: World, options, hass_storage):
+    entry = await world.install(options, at=AT)
+    ents = er.async_get(hass)
+    before = {e.entity_id for e in er.async_entries_for_config_entry(ents, entry.entry_id)}
+    live, kept = codec.dump(world.rt.state), set(hass_storage)
+    _as_2026_12_8_left_it(hass, entry, hass_storage)
+    assert ents.async_get(SENSOR)
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert {e.entity_id for e in er.async_entries_for_config_entry(ents, entry.entry_id)} == before
+    assert hass.states.get(SENSOR) is None and _kept_report(entry.entry_id) not in hass_storage
+    assert kept <= set(hass_storage) and codec.dump(world.rt.state)["runs"] == live["runs"]
+    assert world.rt.state.mode.value == live["mode"] and world.rt.state.deficits == live["deficits"]
+
+
+async def test_an_update_removes_them_even_when_the_setup_then_stops(hass: HomeAssistant, world: World, options,
+                                                                     hass_storage):
+    """A stored setting nothing can use stops the setup (F-236): what is gone is removed before."""
+    entry = await world.install(options, at=AT)
+    ents = er.async_get(hass)
+    before = {e.entity_id for e in er.async_entries_for_config_entry(ents, entry.entry_id)}
+    _as_2026_12_8_left_it(hass, entry, hass_storage)
+    bad = copy.deepcopy(dict(entry.options))
+    bad["settings"]["budget"]["summer"] = "lots"
+    hass.config_entries.async_update_entry(entry, options=bad)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert _kept_report(entry.entry_id) not in hass_storage
+    assert {e.entity_id for e in er.async_entries_for_config_entry(ents, entry.entry_id)} == before    # no other goes
+
+
+async def test_removing_an_installation_not_set_up_since_removes_its_old_report(hass: HomeAssistant, options,
+                                                                                hass_storage):
+    """Disabled before the update and then removed: its setup never ran, so the removal takes the file."""
+    entry = MockConfigEntry(domain=DOMAIN, options=options, disabled_by=ConfigEntryDisabler.USER)
+    entry.add_to_hass(hass)
+    _as_2026_12_8_left_it(hass, entry, hass_storage)
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _kept_report(entry.entry_id) not in hass_storage
+
+
+async def test_an_old_report_that_cant_be_deleted_stops_neither_the_setup_nor_the_removal(
+        hass: HomeAssistant, world: World, options, hass_storage, caplog):
+    """A file nobody needs never keeps the garden dry: it is said in the log, and the rest goes on."""
+    entry = await world.install(options, at=AT)
+    remove = Store.async_remove
+
+    async def stuck(self):
+        if self.key == _kept_report(entry.entry_id):
+            raise PermissionError("read-only")
+        await remove(self)
+    with patch.object(Store, "async_remove", stuck):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        said = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and "read-only" in r.getMessage()]
+        assert len(said) == 1 and _kept_report(entry.entry_id) in said[0]
+        assert not (await hass.config_entries.async_remove(entry.entry_id))["require_restart"]
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+
+
+async def test_the_diagnostics_and_the_websocket_have_no_last_report(hass: HomeAssistant, world: World, options,
+                                                                     hass_ws_client):
+    ws = await hass_ws_client(hass)                       # signed in before the clock moves to the install
+    await world.install(options, at=AT)
+    await act(hass, world, days=2)
+    assert "simulation" not in await diagnostics.async_get_config_entry_diagnostics(hass, world.entry)
+    await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulation", "entry_id": world.entry.entry_id})
+    assert (await ws.receive_json())["error"]["code"] == "unknown_command"
+
+
+# ---- what a run reads and says -------------------------------------------------------------------------
 
 async def test_settings_and_care_can_change_for_one_run(hass: HomeAssistant, world: World, options):
     await world.install(options, at=AT)
@@ -148,8 +277,8 @@ async def test_the_simulator_knows_the_rain_flag_and_the_winds_recorded_range(ha
 
 @pytest.mark.parametrize(("data", "key"), [
     ({"days": 0}, None),                                                   # the schema refuses it
+    ({"days": 2, "traces": True}, None),                                   # gone since D-78, never just ignored
     ({"days": 10, "start": str(TODAY - dt.timedelta(days=5))}, "sim_future"),
-    ({"days": 4, "traces": True}, "sim_traces"),
     ({"days": 4, "settings": {"budget.summer": "lots"}}, "sim_settings"),
     ({"days": 4, "settings": {"no_such.thing": 1}}, "sim_settings"),
     ({"days": 4, "settings": {"zones.pond.kc": 1}}, "sim_settings"),
@@ -163,7 +292,6 @@ async def test_a_request_out_of_bounds_is_refused_in_words(hass: HomeAssistant, 
         await act(hass, world, **data)
     if key:
         assert isinstance(err.value, ServiceValidationError) and err.value.translation_key == key
-    assert hass.states.get(SENSOR).state == "unknown"
 
 
 async def test_a_refused_override_says_why_in_home_assistants_language(hass: HomeAssistant, world: World,
@@ -317,8 +445,8 @@ async def _until(hass: HomeAssistant, done) -> None:
 
 
 async def test_unloading_while_the_recorder_is_read_stops_the_run(hass: HomeAssistant, world: World, options,
-                                                                  monkeypatch, hass_storage):
-    """The stop flag is set before the read: an unload during it stops the run, and nothing is kept."""
+                                                                  monkeypatch):
+    """The stop flag is set before the read: an unload during it stops the run."""
     await world.install(options, at=AT)
     sims = simulate.simulations(hass)
     reading, release = _held_read(monkeypatch)
@@ -329,14 +457,12 @@ async def test_unloading_while_the_recorder_is_read_stops_the_run(hass: HomeAssi
     with pytest.raises(HomeAssistantError) as err:
         await task
     assert err.value.translation_key == "sim_stopped"
-    assert world.entry.entry_id not in sims.reports and simulate.store_key(world.entry.entry_id) not in hass_storage
     assert not sims.lock.locked() and not sims.running
 
 
-async def test_removing_the_entry_while_the_recorder_is_read_leaves_no_report_behind(
+async def test_removing_the_entry_while_the_recorder_is_read_stops_the_run(
         hass: HomeAssistant, world: World, options, monkeypatch, hass_storage):
-    """A run whose entry is removed during the read ends stopped, and never writes the entry's store
-    afterwards (that file would outlive the entry)."""
+    """A run whose entry is removed during the read ends stopped, and writes no file that would outlive it."""
     await world.install(options, at=AT)
     sims = simulate.simulations(hass)
     entry_id = world.entry.entry_id
@@ -351,7 +477,7 @@ async def test_removing_the_entry_while_the_recorder_is_read_leaves_no_report_be
     await removing
     assert err.value.translation_key == "sim_stopped"
     assert hass.config_entries.async_get_entry(entry_id) is None
-    assert simulate.store_key(entry_id) not in hass_storage and entry_id not in sims.reports
+    assert _kept_report(entry_id) not in hass_storage
 
 
 async def test_the_deadline_counts_the_recorder_read_too(hass: HomeAssistant, world: World, options, monkeypatch):
@@ -367,26 +493,6 @@ async def test_the_deadline_counts_the_recorder_read_too(hass: HomeAssistant, wo
     assert err.value.translation_key == "sim_too_long"
 
 
-async def test_the_last_report_survives_a_restart_and_shows_in_diagnostics(hass: HomeAssistant, world: World,
-                                                                           options, hass_ws_client):
-    ws = await hass_ws_client(hass)                       # signed in before the clock moves to the install
-    await world.install(options, at=AT)
-    got = await act(hass, world, days=4)
-    await world.restart()
-    assert float(hass.states.get(SENSOR).state) == round(got["totals"]["cost"], 2)
-    diag = await diagnostics.async_get_config_entry_diagnostics(hass, world.entry)
-    assert diag["simulation"]["period"] == got["period"] and "days" not in diag["simulation"]
-
-    await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulation", "entry_id": world.entry.entry_id})
-    msg = await ws.receive_json()
-    report = msg["result"]["report"]
-    assert msg["success"] and report["period"] == got["period"] and len(report["days"]) == 4
-    assert msg["result"]["running"] is False and report["notes"] == got["notes"]        # in words, as a run gives
-    await ws.send_json({"id": 2, "type": f"{DOMAIN}/simulation", "entry_id": world.entry.entry_id, "language": "es"})
-    said = (await ws.receive_json())["result"]["report"]
-    assert said["note_keys"] == report["note_keys"] and said["notes"] != report["notes"]
-
-
 async def test_the_websocket_stops_a_run_and_says_so_in_the_users_language(
         hass: HomeAssistant, world: World, options, hass_ws_client, hass_read_only_access_token):
     ws = await hass_ws_client(hass)
@@ -399,13 +505,11 @@ async def test_the_websocket_stops_a_run_and_says_so_in_the_users_language(
         assert await hass.async_add_executor_job(started.wait, 10), "the run never started"
         await reader.send_json({"id": 1, "type": f"{DOMAIN}/simulate_stop", **entry})
         assert (await reader.receive_json())["error"]["code"] == "unauthorized"
-        await ws.send_json({"id": 2, "type": f"{DOMAIN}/simulation", **entry})
-        assert (await ws.receive_json())["result"] == {"running": True, "report": None}
-        await ws.send_json({"id": 3, "type": f"{DOMAIN}/simulate_stop", **entry})
+        await ws.send_json({"id": 2, "type": f"{DOMAIN}/simulate_stop", **entry})
         got = {m["id"]: m for m in [await ws.receive_json(), await ws.receive_json()]}
-    assert got[3]["result"] == {"stopping": True}
+    assert got[2]["result"] == {"stopping": True}
     assert got[1]["error"]["code"] == "sim_stopped" and got[1]["error"]["message"].startswith("La simulaci")
-    await ws.send_json({"id": 4, "type": f"{DOMAIN}/simulate_stop", **entry})
+    await ws.send_json({"id": 3, "type": f"{DOMAIN}/simulate_stop", **entry})
     assert (await ws.receive_json())["result"] == {"stopping": False}
 
 
@@ -414,14 +518,13 @@ async def test_the_websocket_runs_one_for_admins_only(hass: HomeAssistant, world
     ws = await hass_ws_client(hass)                       # signed in before the clock moves to the install
     reader = await hass_ws_client(hass, hass_read_only_access_token)
     await world.install(options, at=AT)
-    await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulate", "entry_id": world.entry.entry_id, "days": 2,
-                        "traces": True})
+    await ws.send_json({"id": 1, "type": f"{DOMAIN}/simulate", "entry_id": world.entry.entry_id, "days": 2})
     msg = await ws.receive_json()
-    assert msg["success"] and msg["result"]["notes"] and all(d["trace"] for d in msg["result"]["days"])
+    assert msg["success"] and msg["result"]["notes"] and len(msg["result"]["days"]) == 2
     await ws.send_json({"id": 2, "type": f"{DOMAIN}/simulate", "entry_id": world.entry.entry_id, "days": 401})
     assert not (await ws.receive_json())["success"]
 
-    await reader.send_json({"id": 1, "type": f"{DOMAIN}/simulation", "entry_id": world.entry.entry_id})
+    await reader.send_json({"id": 1, "type": f"{DOMAIN}/simulate", "entry_id": world.entry.entry_id, "days": 2})
     msg = await reader.receive_json()
     assert not msg["success"] and msg["error"]["code"] == "unauthorized"
 
@@ -435,17 +538,6 @@ async def test_the_action_is_there_before_any_entry_loads(hass: HomeAssistant):
         await hass.services.async_call(DOMAIN, "simulate", {"config_entry_id": "nope"}, blocking=True,
                                        return_response=True)
     assert err.value.translation_key == "sim_no_entry"
-
-
-async def test_removing_the_entry_removes_its_stored_report(hass: HomeAssistant, world: World, options,
-                                                             hass_storage):
-    await world.install(options, at=AT)
-    await act(hass, world, days=2)
-    key = simulate.store_key(world.entry.entry_id)
-    assert key in hass_storage
-    assert await hass.config_entries.async_remove(world.entry.entry_id)
-    await hass.async_block_till_done()
-    assert key not in hass_storage and world.entry.entry_id not in simulate.simulations(hass).reports
 
 
 def test_stopping_home_assistant_stops_runs_on_the_event_loop():

@@ -170,8 +170,13 @@ def billing_month(day: dt.date, reading_day: int) -> tuple[dt.date, dt.date]:
     return start, nxt
 
 
+def season(start: dt.date, b: Budget) -> str:
+    """Which of the two budgets the billing month from `start` has: 'summer' or 'winter', as in `Budget`."""
+    return "summer" if start.month in b.summer_months else "winter"
+
+
 def ceiling(start: dt.date, b: Budget) -> float:
-    return b.summer if start.month in b.summer_months else b.winter
+    return getattr(b, season(start, b))
 
 
 # ---- what is left ----------------------------------------------------------------

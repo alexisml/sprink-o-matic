@@ -42,12 +42,12 @@ EN: dict[str, str] = {
     "force.kind.force": "Force",
     "force.kind.full": "Force full",
     "force.kind.amount": "Force full, {mm} mm",
-    "force.pressed_now": "{force}: a forced watering begins now (until {end} at the latest)",
+    "force.pressed_now": "{force}: a forced watering begins now",
     "force.pressed_tonight": "{force}: the night of {night} will water by the force rules",
     "force.cancelled": "Force for tonight cancelled",
-    "force.dropped_mode": ("Force for the night of {night} dropped: the mode changed. "
+    "force.dropped_mode": ("Force for the night of {night} cancelled: the mode changed. "
                            "Press it again to force in this mode"),
-    "force.dropped_settings": ("Force for the night of {night} dropped: the settings changed. "
+    "force.dropped_settings": ("Force for the night of {night} cancelled: the settings changed. "
                                "Press it again to force with the new ones"),
     "plan.forced": "Forced. ",
     "estimated": "about ",       # the one mark of an estimate, before its figure (`about`, `panel.page.about`)
@@ -71,6 +71,7 @@ EN: dict[str, str] = {
     "night.outside_left": "{estimated}{litres} L still owed there tonight",
     "night.outside_none": "nothing more is owed there tonight",
     "night.stopped": "night stopped: {reason}",
+    "night.taken": "the regular night doesn't water: {why}",
     "stop.device_offline": "the controller [is|was] offline",          # nights kept from before the controller wait
     "stop.device_unreachable": "the controller couldn't be reached for 15 minutes, or dropped out twice",
     "stop.valve_stuck": "a valve didn't close",
@@ -83,6 +84,7 @@ EN: dict[str, str] = {
     "stop.window_empty": "the window [is empty tonight|was empty that night]",
     "stop.no_sun_times": "no sunrise or sunset [today|that day]",
     "stop.window_closed": "the window closed with water still owed",
+    "stop.force_gave_up": "the forced watering couldn't finish in 6 hours",            # `force.GIVES_UP_H`
     "stop.cut": "cut by hand",
     "stop.mode_changed": "the mode changed",
     "wait.busy": "another watering running",
@@ -133,6 +135,7 @@ EN: dict[str, str] = {
     # told by 2026.12.5 and 2026.12.6, whose stored failure may stand until a night works
     "failed.settings": "stored settings can't be used ({settings})",
     "failed.error": "the cause isn't known, Home Assistant's log has the error",
+    "alert.force_gave_up": "The forced watering stopped: it couldn't finish in 6 hours. Still to water: {left}.",
     "alert.run_ended_early": ("{zone}'s run closed before its end: open {ran} of {minutes} min. If the controller "
                               "has its own run limit, raise it, or lower the longest pass without a "
                               "rest (Configure → Waits)."),
@@ -321,11 +324,15 @@ EN: dict[str, str] = {
     "sim.note.forecast_perfect": ("A perfect forecast: the rain that fell is foreseen exactly, so the replay waters "
         "less than with a real one."),
     "sim.note.start_fresh": "Starts as a new install, its balance run from {spin_up_from}.",
+    "sim.note.start_mid_month": ("It starts inside a billing month: the replay has that whole month's money for the "
+                                 "days that are left of it."),
     "sim.note.dry_run_books_nothing": (
         "Counted as a dry run: no night lowers the water deficit, so every night waters again."),
     "sim.note.tank_left_out": ("The tank isn't counted: with no fixed fill rate the replay can't refill it. It waters "
                                "as from an unlimited supply."),
     "sim.note.station_gaps": "The station's history has gaps: see the days and months listed.",
+    "sim.note.station_gaps_many": ("More than a fifth of the hours lack some of the station's data: take these figures "
+                                   "with care."),
     "sim.note.solar_by_normal": "A missing solar reading by day takes the hour's evaporation from the month's "
                                 "normal; at night it is 0.",
     "sim.note.ledger_dry_run": ("The integration was in dry run in this period: beside the replay is what a dry run "
@@ -377,6 +384,9 @@ EN: dict[str, str] = {
                              "night: this one is already decided.",
     "settings.preview.inputs": "The plan can't be worked out with an entity just changed: it shows after saving.",
     "settings.ask.force": "{force} is set for the night of {night}. Saving cancels it.",
+    "settings.ask.since_run": "Your settings changed after this simulation. What you tried is applied, but the result "
+                              "can be different from the one you saw.",
+    "settings.refused.zone_gone": "A zone of this trial isn't in your settings any more. Nothing was changed.",
     "settings.ask.remove": "Remove {zone}? Its settings and entities go, and what is known of its deficit. Its past "
                            "runs stay in the books.",
     "settings.coverage.need": "On an average day of the hottest month the zones need about {need_l} L.",
@@ -405,8 +415,13 @@ EN: dict[str, str] = {
     "panel.unskip": "Don't skip",
     "panel.pause": "Pause",
     "panel.resume": "Resume",
-    "panel.cancel_force": "Take it back",
+    "panel.held.tank": "The tank doesn't hold enough for the rest.",
+    "panel.held.time": "There isn't time for the rest.",
+    "panel.held.shortest": "Too little for the shortest pass.",
+    "panel.cancel_force": "Cancel the watering",
+    "panel.go_back": "Go back",              # instead of "Cancel", where that could mean the watering (D-88)
     "panel.confirm.cut": "Nothing more is watered tonight.",
+    "panel.confirm.cut_now": "Only this one ends. The next night goes on as planned.",
     "panel.confirm.tank_full": (
         "Only when you have seen it full: the estimate goes to {litres} L. A level sensor that still reads far "
         "less is then ignored, until you save the tank's settings."),
@@ -414,8 +429,10 @@ EN: dict[str, str] = {
     "panel.confirm.mode.dry_run": "Nights run on paper only: no valve opens.{ends}{forced}",
     "panel.confirm.mode.live": "From then on Sprink-O-Matic opens the valves by itself.{ends}{forced}",
     "panel.confirm.ends_night": " The watering under way ends.",
-    "panel.confirm.drops_force": " The forced watering set for tonight is dropped.",
-    "panel.confirm.cancel_force": "Tonight is then watered as planned.",
+    "panel.confirm.drops_force": " The forced watering set for tonight is cancelled.",
+    "panel.confirm.cancel_force": (
+        "The forced watering set for tonight is cancelled. Tonight is then watered as planned."),
+    "panel.confirm.budget_care": "Budget care goes from {was} to {care}. {says}",
     "panel.refused.read_only": "Your user may look, but not change anything.",
     "panel.refused.no_entity": "Its entity is disabled or gone in Home Assistant.",
     "panel.valve.closing": "its valve is being switched off",
@@ -502,8 +519,16 @@ EN: dict[str, str] = {
     "panel.day.stopped": "the night stopped: {why}",
     "panel.day.wont_water": "didn't water: {why}",
     "panel.day.paused": "{why}",
+    "panel.day.taken": "a forced watering took its place",
     "panel.day.nothing": "didn't need water",
     "panel.day.none": "no record",
+    "panel.sim.night.watered": "Watered",
+    "panel.sim.night.problem": "There was a problem",
+    "panel.sim.night.money": "No money left",
+    "panel.sim.night.rain": "Waited for the rain",
+    "panel.sim.night.waited": "Waited",
+    "panel.sim.night.rested": "Rested",
+    "panel.sim.night.not_needed": "Not needed",
     "panel.page.days": "Last {days} days",
     "panel.page.day": "{day}: {says}",
     "panel.page.days_more": "See more: the deficit in a chart",
@@ -513,6 +538,8 @@ EN: dict[str, str] = {
     "panel.page.days_none": "There is no history yet. It fills in by itself, hour by hour.",
     "panel.page.days_failed": "Home Assistant's history couldn't be read: {error}",
     "panel.page.days_spare": "Under 0% it has water to spare.",
+    "panel.page.days_over": "more than {percent}%",
+    "panel.page.days_under": "less than {percent}%",
     "panel.page.days_limit": "Needs water",
     "panel.page.days_waterings": "{name}, waterings",
     "panel.page.days_day": "Day",
@@ -546,6 +573,8 @@ EN: dict[str, str] = {
     "panel.page.unloaded": "Sprink-O-Matic isn't loaded. This page comes back by itself once it is.",
     "panel.page.too_old": "This page is older than the integration. Reload the page.",
     "panel.page.lost": "Lost the connection to Home Assistant. Trying again…",
+    "panel.page.lost_answer": "The connection to Home Assistant was lost before the answer.",
+    "panel.page.lost_done": "It isn't known whether it was done.",
     "panel.page.failed": "Couldn't do it: {error}",
     "panel.page.mode": "Mode",
     "panel.page.alert": "Alert",
@@ -636,6 +665,110 @@ EN: dict[str, str] = {
                                  "is kept but not saved: check it, then save.",
     "panel.page.settings_plan_now": "Tonight as it is",
     "panel.page.settings_plan_changed": "With your changes",
+    "panel.page.simulator": "Simulator",
+    "panel.page.sim_about": (
+        "Replays past days with other settings: how much water it would have used, what it would have cost "
+        "and how many nights it would have watered. It opens no valve, and your settings change only if you "
+        "apply a trial."),
+    "panel.page.sim_when": "1. Which past days to replay",
+    "panel.page.sim_when_hint": "They are days already gone, with their weather. It isn't a setting.",
+    "panel.page.sim_which": "Days to replay",
+    "panel.page.sim_month": "A whole billing month.",
+    "panel.page.sim_month_short": "The rain gauge's history doesn't reach these days with enough before them.",
+    "panel.page.sim_dates": "Choose dates",
+    "panel.page.sim_dates_hint": "Up to {days} days.",
+    "panel.page.sim_first": "First day",
+    "panel.page.sim_last": "Last day",
+    "panel.page.sim_limits": "Between {first} and {last}.",
+    "panel.page.sim_order": "The last day comes before the first one.",
+    "panel.page.sim_what": "2. Which settings to try on those days",
+    "panel.page.sim_what_hint": (
+        "You can change just one or several at once: they are all tried together, in one simulation. "
+        "Simulating doesn't touch yours."),
+    "panel.page.sim_year": "The most for 12 months, {value}, still counts.",
+    "panel.page.sim_own_rest": "With their own, which don't change: {zones}.",
+    "panel.page.sim_number": "Type a number.",
+    "panel.page.sim_whole": "Type a whole number.",
+    "panel.page.sim_least": "{least} or more.",
+    "panel.page.sim_between": "From {least} to {most}.",
+    "panel.page.sim_none": "You haven't changed anything yet: it is simulated as it is today.",
+    "panel.page.sim_one": "You will try 1 change.",
+    "panel.page.sim_many": "You will try {count} changes together.",
+    "panel.page.sim_run": "Simulate",
+    "panel.page.sim_reset": "Back to today's",
+    "panel.page.sim_running": "Simulating {period}…",
+    "panel.page.sim_part": "{at} of {of}",
+    "panel.page.sim_stop": "Stop",
+    "panel.page.sim_shorter": "Try a shorter period.",
+    "panel.page.sim_nothing": "No simulation yet.",
+    "panel.page.sim_done": "Simulation done.",
+    "panel.page.sim_period": "Replayed: {period}",
+    "panel.page.sim_result": "Result",
+    "panel.page.sim_today": "As it is today",
+    "panel.page.sim_try": "Trial {n}",
+    "panel.page.sim_tried": "What you tried",
+    "panel.page.sim_changed": "changed",
+    "panel.page.sim_would": "What would have happened",
+    "panel.page.sim_water": "Water, about",
+    "panel.page.sim_cost": "Cost, about",
+    "panel.page.sim_nights": "Nights watered",
+    "panel.page.sim_needed": "Days when some zone needed water",
+    "panel.page.sim_needed_hint": (
+        "Some are normal: a zone reaches its deficit before each watering. Many in a row mean the water "
+        "wasn't enough."),
+    "panel.page.sim_same_one": "This change moved nothing in this period.",
+    "panel.page.sim_same_many": "These {count} changes together moved nothing in this period.",
+    "panel.page.sim_real": "What really happened:",
+    "panel.page.sim_real_watered": "{litres} L, {cost}. Nights watered: {nights}.",
+    "panel.page.sim_real_outside": "Of those, {litres} L came from someone else and aren't in the cost.",
+    "panel.page.sim_real_dry": "What it noted in dry run:",
+    "panel.page.sim_real_dry_says": "{litres} L. It isn't water used.",
+    "panel.page.sim_real_none": "There are no records of this period.",
+    "panel.page.sim_each": "What each night did",
+    "panel.page.sim_each_hint": "One mark for each night, on the day it began. Press a day to see what each zone did.",
+    "panel.page.sim_whose": "Which result",
+    "panel.page.sim_open_night": "The days replayed end before this night does.",
+    "panel.page.sim_chart": (
+        "Each zone's deficit at the end of each day, as a share of the deficit at which it waters in that result: at "
+        "100% it needs water. The dots are its waterings."),
+    "panel.page.sim_gaps": "Days with some of the station's data missing: {days}.",
+    "panel.page.sim_old": "Your settings changed after this simulation. Simulate again to see it with today's.",
+    "panel.page.sim_keep": "Keep to compare",
+    "panel.page.sim_unkept": "{name} isn't kept: the next simulation takes its place.",
+    "panel.page.sim_kept": "Trials kept",
+    "panel.page.sim_kept_where": "They are only in this page. Loading it again or closing the app deletes them.",
+    "panel.page.sim_full": "There are two to compare already. Remove one to try another.",
+    "panel.page.sim_remove": "Remove",
+    "panel.page.sim_elsewhere": "{period}. It isn't in the table, which has other days.",
+    "panel.page.sim_against": "{name}: {value} (today {today})",
+    "panel.page.sim_kept_old": "Made with your earlier settings. To see it with today's, simulate it again.",
+    "panel.page.sim_apply": "Apply to my settings",
+    "panel.page.sim_apply_ask": "Apply {name}?",
+    "panel.page.sim_apply_says": "The values you tried become the real ones, from now on.",
+    "panel.page.sim_apply_summer": "It counts in the summer months.",
+    "panel.page.sim_apply_winter": "It counts in the winter months.",
+    "panel.page.sim_apply_rest": "The rest of your settings stay as they are.",
+    "panel.page.sim_apply_no_back": "How it is now won't be kept on this page to go back to.",
+    "panel.page.sim_lost_apply": "It isn't known whether {name} was applied. Once connected, if it was, it says that "
+                                 "these are your settings already.",
+    "panel.page.sim_apply_yes": "Apply",
+    "panel.page.sim_applied_one": "Done: the change of {name} is in your settings now.",
+    "panel.page.sim_applied_many": "Done: the {count} changes of {name} are in your settings now.",
+    "panel.page.sim_mine": "These are your settings already.",
+    "panel.page.sim_before": "As it was before",
+    "panel.page.sim_back_ask": "Go back to before?",
+    "panel.page.sim_back_says": "The values from before become the real ones again, from now on.",
+    "panel.page.sim_back_done": "Done: the values from before are in your settings again.",
+    "panel.page.sim_no_gauge": "The simulator needs a rain gauge's history, and no rain gauge is set.",
+    "panel.page.sim_inputs": "Set the rain gauge",
+    "panel.page.sim_no_history": "The rain gauge has no history yet. The simulator needs a month of it.",
+    "panel.page.sim_from_day": "The rain gauge's history is still short. The simulator can be used from {day} on.",
+    "panel.page.sim_not_dry": (
+        "It isn't the dry run: that is a mode, which goes through each night as it comes without opening a "
+        "valve. This replays days already gone."),
+    "panel.page.sim_alone": (
+        "If you change several at once, the result is of all of them together. To know what one does, try it "
+        "alone."),
     "panel.page.debug": "Debug",
     "panel.page.debug_hint": "Why it decided what it decided",
     "panel.page.debug_tonight": "Tonight",
@@ -816,6 +949,7 @@ EN: dict[str, str] = {
     "recap.alert.rain_unknown": "no rain data",
     "recap.alert.rain_unknown_some": "no rain data, some zones held",
     "recap.alert.rain_unknown_probes": "no rain data, going by the soil probes",
+    "recap.alert.force_gave_up": "a forced watering that couldn't finish",
     "recap.alert.run_ended_early": "a run closed before its end",
     "recap.alert.night_max_reached": "the absolute maximum per night reached",
     "recap.alert.night_failed": "nights that didn't start",
@@ -839,11 +973,11 @@ EN: dict[str, str] = {
     "panel.limit_plan_max": "The plan is held at the absolute maximum per night ({max_l} L): check the settings.",
     # what each question asks: its title (docs/UX.md, 5)
     "panel.ask.mode": "Change to {mode}?",
-    "panel.ask.budget_care": "Change budget care to {care}?",
-    "panel.ask.cut": "End tonight's watering now?",
+    "panel.ask.budget_care": "Change to {care}?",
+    "panel.ask.cut": "End the watering now?",
     "panel.ask.cut_dry_run": "End tonight's dry run now?",
     "panel.ask.tank_full": "Set the tank to full?",
-    "panel.ask.cancel_force": "Take back the forced watering set for tonight?",
+    "panel.ask.cancel_force": "Cancel the forced watering?",
     # what each mode does, and each care: true for the way the money is spread
     "panel.mode.off": "No night runs. The deficit, the money and the tank are still kept up to date.",
     "panel.mode.dry_run": "Nights run on paper, in real time: no valve opens and nothing is spent.",

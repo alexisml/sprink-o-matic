@@ -157,7 +157,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
 ### F-098 Diagnostics
 - **Want:** I want a dump of the settings and state when something looks wrong.
 - **Rules:**
-  - When diagnostics are downloaded, then they hold the options, the whole stored state and the last simulation's summary (F-217).
+  - When diagnostics are downloaded, then they hold the options, the whole stored state and the summary of budget versus need (F-228).
 - **Status:** Shipped ≤ 0.3.0
 - **Settings:** none
 - **Shows in:** HA's "Download diagnostics"

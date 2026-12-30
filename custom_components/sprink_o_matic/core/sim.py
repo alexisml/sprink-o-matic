@@ -99,6 +99,8 @@ class Day:
     night: night_mod.Summary | None         # that night: verdicts, reasons, passes, waits, stop, trace
     gaps: Gaps = Gaps()
     assumed: frozenset[str] = frozenset()   # what its night decided inside an hour, which hours don't keep
+    rain_mm: float = 0.0                    # what the station measured that day; an unknown hour as none
+    watered: bool = False                   # the night of that date gave water, over or not
 
 
 @dataclass(frozen=True)
@@ -187,12 +189,15 @@ def perfect_forecast(hours: list[S.Hour] | tuple[S.Hour, ...]) -> Callable[[dt.d
     return lambda start: S.rain_ahead(rows, start)
 
 
+def _hours_of(by: dict[int, S.Hour], day: dt.date, tz: dt.tzinfo) -> list[S.Hour | None]:
+    """The local day's hours, 23 or 25 when its clocks change, from station hours keyed by `_key`; None: no row."""
+    start, end = (_key(dt.datetime.combine(d, dt.time(), tz)) for d in (day, day + dt.timedelta(days=1)))
+    return [by.get(i) for i in range(start, end)]
+
+
 def gaps(by: dict[int, S.Hour], day: dt.date, tz: dt.tzinfo, settings: Settings) -> Gaps:
-    """The local day's hours, from station hours keyed by `_key`, counted by the balance's own rule
-    (state.missing)."""
-    start = dt.datetime.combine(day, dt.time(), tz)
-    n = round((dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz) - start) / HOUR)
-    lacks = [None if h is None else S.missing(settings, h, tz) for h in (by.get(_key(start) + i) for i in range(n))]
+    """The local day's hours, counted by the balance's own rule (state.missing)."""
+    lacks = [None if h is None else S.missing(settings, h, tz) for h in _hours_of(by, day, tz)]
     et0_inputs = {"temperature", "humidity", "wind", "solar"}
     return Gaps(sum(m is None for m in lacks),
                 sum(m is None or bool(et0_inputs & set(m)) for m in lacks),
@@ -277,6 +282,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
     cost: dict[dt.date, float | None] = {}
     nights: dict[dt.date, night_mod.Summary] = {}
     guessed: dict[dt.date, frozenset[str]] = {}
+    watered: set[dt.date] = set()
     ends: list[tuple[dt.date, S.State]] = []
     source = SIM if accounting is Accounting.AS_IF_WATERED else "dry_run"
     wind = _wind_before(inputs, st, dt.datetime.combine(first, dt.time(), tz))   # as the integration keeps them
@@ -291,6 +297,9 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
 
         def begin(due: night_mod.NightWindow, now: dt.datetime) -> None:
             nonlocal st
+            if due.taken:
+                st = S.take(st, due.night)
+                return
             if given and due.night in given:
                 st = _as_given(st, settings, due.night, given[due.night])
                 return
@@ -339,6 +348,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                             on = x.when.astimezone(tz).date()       # a run belongs to its start's date
                             litres.setdefault(on, {})
                             litres[on][x.zone] = litres[on].get(x.zone, 0.0) + x.litres
+                            watered.add(n.night)            # no pass of a run is empty
                             cost[on] = tariff.total((cost.get(on, 0.0),
                                                      budget.booking_cost(before.runs, st.runs[-1], settings)))
                         elif isinstance(x, night_mod.Finished):
@@ -354,7 +364,8 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                     apply(*night_mod.gap_end(st.night, snapshot(inputs, settings, st, gap, wind), settings, st.mode,
                                              flows))
         ends.append((day, st))
-    return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz, guessed.get(d, frozenset()))
+    return Result(tuple(_day(d, s, settings, litres, cost, nights, by_hour, tz, guessed.get(d, frozenset()),
+                             d in watered)
                         for d, s in ends), st)
 
 
@@ -408,8 +419,9 @@ def _untraced(s: night_mod.Summary) -> night_mod.Summary:
 
 
 def _day(day: dt.date, st: S.State, settings: Settings, litres, cost, nights, by_hour: dict[int, S.Hour],
-         tz: dt.tzinfo, guessed: frozenset[str]) -> Day:
+         tz: dt.tzinfo, guessed: frozenset[str], watered: bool) -> Day:
     deficits = {z.key: st.deficits.get(z.key, 0.0) for z in settings.zones}
     due = frozenset(z.key for z in settings.zones if deficits[z.key] >= z.due_mm)
     return Day(day, deficits, due, dict(litres.get(day, {})), cost.get(day, 0.0), nights.get(day),
-               gaps(by_hour, day, tz, settings), guessed)
+               gaps(by_hour, day, tz, settings), guessed,
+               sum(h.rain_mm or 0.0 for h in _hours_of(by_hour, day, tz) if h), watered)

@@ -1,6 +1,6 @@
 import {expect, test, type Page} from "@playwright/test";
 
-import {DESKTOP, LANGUAGES, PANEL, PHONE, asks, dialog, fixture, hasElements, link, links, open, scene, tab, text, words} from "./harness";
+import {DESKTOP, LANGUAGES, LOST, PANEL, PHONE, asks, connection, dialog, fixture, hasElements, link, links, open, scene, tab, text, words} from "./harness";
 
 const W = words("en");
 const S = fixture("settings.en");
@@ -328,6 +328,7 @@ test("a refused save keeps what was typed, and says so", async ({page}) => {
   await type(page, "tank_reserve_l", "77");
   await button(page, "settings_save").click();
   await expect(banner(page)).toContainText(W["page.settings_refused"]);
+  await expect(banner(page)).toHaveAttribute("data-level", "error");
   await expect(setting(page, "tank_capacity_l").locator(PROBLEM)).toBeInViewport();
   await expect(setting(page, "tank_reserve_l").getByRole("textbox")).toHaveValue("77");
 });
@@ -367,6 +368,7 @@ test("changed elsewhere meanwhile: the new values, what was typed kept, and the 
   await type(page, "tank_reserve_l", "77");
   await button(page, "settings_save").click();
   await expect(banner(page)).toContainText(W["page.settings_stale"]);
+  await expect(banner(page)).toHaveAttribute("data-level", "error");
   await expect(setting(page, "tank_capacity_l").getByRole("textbox")).toHaveValue("4321");
   await expect(setting(page, "tank_reserve_l").getByRole("textbox")).toHaveValue("77");
   await button(page, "settings_save").click();
@@ -386,6 +388,7 @@ test("the settings stay while a save reloads the integration, and are read again
   await page.evaluate((v) => (window as any).push(v), view);
   await expect(setting(page, "tank_capacity_l").getByRole("textbox")).toHaveValue("4321");
   await expect(banner(page)).toContainText(W["page.settings_stale"]);
+  await expect(banner(page)).toHaveAttribute("data-level", "error");
   expect(await sent(got, "get")).toHaveLength(2);
   await button(page, "settings_save").click();                                       // its answer: "Saved."
   await saved(page);
@@ -400,6 +403,7 @@ test("changed elsewhere is said once, not each time the page is opened after it"
     await page.waitForTimeout(50);
   }
   await expect(banner(page)).toContainText(W["page.settings_stale"]);
+  await expect(banner(page)).toHaveAttribute("data-level", "error");
   await button(page, "back").click();
   await page.evaluate((to) => (window as any).navigate(to), TANK);
   await expect.poll(async () => (await sent(got, "get")).length).toBe(4);              // the list's too
@@ -433,6 +437,22 @@ test("a page left while it was being saved says nothing on the one shown", async
   await expect(link).toBeVisible();                                              // read once the save is done
   await expect(banner(page)).toHaveCount(0);
   await expect(link).not.toContainText(W["page.settings_unsaved"]);
+});
+
+test("a zone removed, or refused, after its page was left doesn't take anyone off the page they moved to", async ({page}) => {
+  for (const late of [{...S.ask, status: "saved"}, S.refused]) {
+    const got = await open(page, "en", scene("en", "planned"), {path: "/settings/zones/verge",
+      answers: {get: [S.zone, S.tank], save: [S.remove, {...late, wait: 400}]}});
+    await button(page, "settings_zone_remove").click();
+    await asks(page).getByRole("button", {name: W["page.settings_zone_remove"], exact: true}).click();
+    await expect.poll(async () => (await sent(got, "save")).length).toBe(2);
+    await page.evaluate((to) => (window as any).navigate(to), TANK);
+    await expect(setting(page, "tank_reserve_l")).toBeVisible();                       // read once the answer is in
+    await page.waitForTimeout(100);
+    expect(await at(page)).toBe(TANK);
+    await expect(banner(page)).toHaveCount(0);
+    await expect(problems(page)).toHaveCount(0);
+  }
 });
 
 test("an answer that comes after a later one is dropped", async ({page}) => {
@@ -828,4 +848,156 @@ test("a page that can't be read or saved says why", async ({page}) => {
   await expect(banner(page)).toContainText(failed);
   await open(page, "en", scene("en", "planned"), {path: "/settings/tank", answers: {get: [{code: "x", message: "Gone"}]}});
   await expect(banner(page)).toContainText(failed);
+});
+
+/** The connection goes and comes back. */
+const away = async (page: Page) => { await connection(page, "disconnected"); await connection(page, "ready"); };
+const NO_ANSWER = `${W["page.lost_answer"]} ${W["page.lost_done"]}`;
+
+test("a page not read for a lost connection says so, and is read once it is back", async ({page}) => {
+  await open(page, "en", scene("en", "planned"), {path: "/settings/tank", answers: {get: [LOST, S.tank]}});
+  await expect(banner(page)).toHaveText(W["page.lost_answer"]);
+  await expect(banner(page)).toHaveAttribute("data-level", "warning");
+  await away(page);
+  await expect(setting(page, "tank_reserve_l")).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("a save with no answer isn't said to have failed; once back, if it was stored nothing is left to save", async ({page}) => {
+  await tank(page, {answers: {save: [LOST], get: [S.tank, stored({tank_reserve_l: 77}, "new")]}});
+  await type(page, "tank_reserve_l", "77");
+  await button(page, "settings_save").click();
+  await expect(banner(page)).toHaveText(NO_ANSWER);
+  await expect(banner(page)).toHaveAttribute("data-level", "warning");
+  await expect(dot(page)).toHaveCount(1);
+  await away(page);
+  await expect(dot(page)).toHaveCount(0);
+  await expect(banner(page)).toHaveCount(0);
+  await expect(setting(page, "tank_reserve_l").getByRole("textbox")).toHaveValue("77");
+});
+
+test("... and if it wasn't, what was typed is still there to save, and it still says so", async ({page}) => {
+  const got = await tank(page, {answers: {save: [LOST, {...S.refused, status: "saved", problems: []}]}});
+  await type(page, "tank_reserve_l", "77");
+  await button(page, "settings_save").click();
+  await expect(banner(page)).toHaveText(NO_ANSWER);
+  await away(page);
+  await expect.poll(async () => (await sent(got, "get")).length).toBe(2);
+  await expect(banner(page)).toHaveText(NO_ANSWER);
+  await expect(setting(page, "tank_reserve_l").getByRole("textbox")).toHaveValue("77");
+  await button(page, "settings_save").click();
+  await saved(page);
+});
+
+test("a check lost with the connection is said, and made again once it is back", async ({page}) => {
+  const got = await tank(page, {answers: {check: [LOST, {problems: [], says: []}]}});
+  await type(page, "tank_reserve_l", "77");
+  await expect(banner(page)).toHaveText(W["page.lost_answer"]);
+  await away(page);
+  await expect(banner(page)).toHaveCount(0);
+  await expect.poll(async () => (await sent(got, "check")).length).toBe(2);
+});
+
+test("a zone removed with no answer: once back, the list takes its page's place, with no error", async ({page}) => {
+  const one = {...S.list, zones: S.list.zones.slice(0, 1)};
+  await open(page, "en", scene("en", "planned"), {path: "/settings/zones", answers: {
+    get: [S.list, S.zone, {code: "not_found", message: "No such zone"}, one], save: [S.remove, LOST]}});
+  await expect(links(page, "sprink-o-matic-settings")).toHaveCount(S.list.zones.length + 1);
+  await page.evaluate((to) => (window as any).navigate(to), `${ZONES}/verge`);
+  await button(page, "settings_zone_remove").click();
+  await asks(page).getByRole("button", {name: W["page.settings_zone_remove"], exact: true}).click();
+  await expect(banner(page)).toHaveText(NO_ANSWER);
+  await away(page);
+  await expect.poll(() => at(page)).toBe(ZONES);
+  await expect(links(page, "sprink-o-matic-settings")).toHaveText(["Lawn", W["page.settings_zone_add"]]);
+  await expect(banner(page)).toHaveCount(0);
+  await page.goBack();
+  await page.waitForTimeout(100);
+  expect(await at(page)).toBe(ZONES);                                                    // the list opened first, not the zone's page
+});
+
+test("a zone's page that can't be read for another reason says it, and stays", async ({page}) => {
+  await open(page, "en", scene("en", "planned"), {path: "/settings/zones/verge", answers: {get: [{code: "x", message: "Gone"}]}});
+  await expect(banner(page)).toContainText("Gone");
+  expect(await at(page)).toBe(`${ZONES}/verge`);
+});
+
+test("what a page answers after it was left is dropped, a failure too; until then it says it is loading", async ({page}) => {
+  for (const late of [{code: "x", message: "Gone", wait: 400}, {...S.tank, wait: 400}]) {
+    await open(page, "en", scene("en", "planned"), {path: "/settings/tank", answers: {get: [late, S.list]}});
+    await expect(page.locator("sprink-o-matic-settings .loading")).toContainText(W["page.loading"]);
+    await page.evaluate((to) => (window as any).navigate(to), `${PANEL}/settings`);
+    await expect(entry(page, S.tank.page.title)).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(entry(page, S.tank.page.title)).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+  }
+});
+
+test("in another language the page is read again", async ({page}) => {
+  const got = await tank(page);
+  await page.locator("sprink-o-matic-settings").evaluate((e: any) => { e.language = "es"; });
+  await expect.poll(async () => (await sent(got, "get")).map((m) => m.language)).toEqual(["en", "es"]);
+});
+
+test("a page that isn't found and is no zone's still says why", async ({page}) => {
+  await open(page, "en", scene("en", "planned"), {path: "/settings/tank", answers: {get: [{code: "not_found", message: "Gone"}]}});
+  await expect(banner(page)).toContainText("Gone");
+  expect(await at(page)).toBe(TANK);
+});
+
+for (const [what, value, marks] of [["stored", 77, 0], ["not stored", 60, 1]] as const) {
+  test(`a save with no answer that was ${what}: left before the return, its page's mark is right`, async ({page}) => {
+    const its = stored({tank_reserve_l: value}, "new");
+    const got = await tank(page, {answers: {save: [LOST], get: [S.tank, S.list, its, its, S.list]}});
+    await type(page, "tank_reserve_l", "77");
+    await button(page, "settings_save").click();
+    await expect(banner(page)).toHaveText(NO_ANSWER);
+    await connection(page, "disconnected");
+    await button(page, "back").click();
+    await expect(dot(page)).toHaveCount(1);
+    await connection(page, "ready");
+    await expect.poll(async () => (await sent(got, "get")).map((m) => m.page)).toEqual(["tank", undefined, "tank"]);
+    await expect(entry(page, S.tank.page.title)).toBeVisible();
+    await expect(dot(page)).toHaveCount(marks);
+    await expect(entry(page, S.tank.page.title).getByText(W["page.settings_unsaved"])).toHaveCount(marks);
+    await tankLink(page).click();
+    await expect(setting(page, "tank_reserve_l").getByRole("textbox")).toHaveValue("77");
+    await button(page, "back").click();
+    await expect(tankLink(page)).toBeVisible();
+    expect((await sent(got, "get")).slice(3).map((m) => m.page)).toEqual(["tank", undefined]);        // it is known now
+  });
+}
+
+for (const [where, back] of [["on its page", false], ["from the list", true]] as const) {
+  test(`a new zone stored with no answer is that zone once back, ${where}: nothing is left to add twice`, async ({page}) => {
+    const three = {...S.list, zones: [...S.list.zones, {key: "zone_1", name: "Pots"}]};
+    const its = {...S.zone, zones: three.zones, page: {...S.zone.page, zone: "zone_1"}};
+    await open(page, "en", scene("en", "planned"), {path: "/settings/zones/new-zone", answers: {
+      get: [S.zones, ...(back ? [three] : [{...S.zones, zones: three.zones}, its])], save: [LOST]}});
+    await setting(page, "name").getByRole("textbox").fill("Pots");
+    await button(page, "settings_save").click();
+    await expect(banner(page)).toHaveText(NO_ANSWER);
+    await connection(page, "disconnected");
+    if (back) await button(page, "back").click();
+    await expect(dot(page)).toHaveCount(1);
+    const long = await page.evaluate(() => history.length);
+    await connection(page, "ready");
+    await expect(dot(page)).toHaveCount(0);
+    await expect.poll(() => at(page)).toBe(back ? ZONES : `${ZONES}/zone_1`);
+    expect(await page.evaluate(() => history.length)).toBe(long);
+    await expect(banner(page)).toHaveCount(0);
+  });
+}
+
+test("a new zone that wasn't stored is still there to add", async ({page}) => {
+  const got = await open(page, "en", scene("en", "planned"), {path: "/settings/zones/new-zone", answers: {get: [S.zones], save: [LOST]}});
+  await setting(page, "name").getByRole("textbox").fill("Pots");
+  await button(page, "settings_save").click();
+  await expect(banner(page)).toHaveText(NO_ANSWER);
+  await away(page);
+  await expect.poll(async () => (await sent(got, "get")).length).toBe(2);
+  await expect(setting(page, "name").getByRole("textbox")).toHaveValue("Pots");
+  await expect(banner(page)).toHaveText(NO_ANSWER);
+  await expect(button(page, "settings_save")).toBeEnabled();
 });

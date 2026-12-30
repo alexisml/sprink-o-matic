@@ -1,6 +1,8 @@
 // The everyday view as `sprink_o_matic/subscribe` pushes it (core/view.py, PANEL_VERSION). Every sentence
 // arrives ready in the user's language; the page decides nothing (D-57).
 
+import type {TemplateResult} from "lit";
+
 export const PANEL_VERSION = 15;
 
 export interface Call {
@@ -16,14 +18,16 @@ export interface Action {
   asks: "nothing" | "question" | "page";
   ask: string | null;                     // the question, and
   confirm: string | null;                 // what a yes does
+  no: string | null;                      // the button that does nothing, when it isn't Cancel
   refused: string | null;
 }
 
 /** What a dialog asks: the question, what a yes does, and the button that says so, by the action's name. */
 export interface Question {
   title: string;
-  says: string[];
+  says: (string | TemplateResult)[];      // a sentence, or something drawn already
   yes: string;
+  no?: string | null;                     // the other button; Cancel without it
   danger?: boolean;                       // it takes something away
 }
 
@@ -165,7 +169,8 @@ export interface Figures {
   estimated: boolean;            // the litres, by an estimated flow; the money always is
   start: string | null;
   as_of: string | null;
-  zones: {key: string; name: string; mm: number; litres: number; estimated: boolean; minutes: number; says: string}[];
+  zones: {key: string; name: string; mm: number; litres: number; estimated: boolean; minutes: number;
+          says: string | null}[];                       // why it gets none, or what cuts it; null: it gets it all
 }
 
 export interface ForceChoice {
@@ -310,7 +315,7 @@ export interface Hass {
   states: Record<string, EntityState>;
   services?: Record<string, Record<string, unknown>>;         // the actions, by domain and name
   formatEntityState(state: EntityState): string;
-  locale?: {language: string};
+  locale?: {language: string; first_weekday?: string};       // a day's English name, or "language"
   config?: {time_zone: string};
   connection: {
     subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>):

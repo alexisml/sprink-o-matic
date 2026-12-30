@@ -39,6 +39,7 @@ NO_TROUBLE = {
         "dryness": "the probes' figures: the state has what they come to (`probe_now`)",
         "force": "what a press would do", "refused": "why a press is refused, said beside its button",
         "starting": "how bad an input that can't be read is, not a trouble of its own",
+        "night_after": "what a stop would leave, said in its question",
         "need": "what the month covers: what keeps it short is a warning"}}
 
 

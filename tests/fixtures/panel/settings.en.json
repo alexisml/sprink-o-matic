@@ -1286,7 +1286,7 @@
       "minutes": 118,
       "mm": 9.8,
       "name": "Lawn",
-      "says": "water about 3000 L (10 mm)"
+      "says": null
      },
      {
       "estimated": true,
@@ -1295,7 +1295,7 @@
       "minutes": 79,
       "mm": 9.9,
       "name": "Verge",
-      "says": "water about 2000 L (10 mm)"
+      "says": null
      }
     ]
    },
@@ -1318,7 +1318,7 @@
       "minutes": 119,
       "mm": 9.9,
       "name": "Lawn",
-      "says": "water about 3000 L (10 mm)"
+      "says": null
      },
      {
       "estimated": true,
@@ -1327,7 +1327,7 @@
       "minutes": 78,
       "mm": 9.8,
       "name": "Verge",
-      "says": "water about 2000 L (10 mm)"
+      "says": null
      }
     ]
    }
