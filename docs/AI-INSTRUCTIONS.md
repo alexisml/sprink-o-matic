@@ -92,8 +92,8 @@ What every setting means, its unit, range and default, is on the [setup page](ma
 **Done when:** the user has seen what Sprink-O-Matic would have watered and cost over a real stretch of their past, with today's settings, and with the changes worth comparing.
 
 - It needs a rain gauge (`entities.rain_daily` or `entities.rain_rate`) with history, and about a month more of station history than the days asked for. With rain from the forecast only, it refuses: say so, and why.
-- The user can also try the budget care, the month's budget, the rest nights and each zone's deficit by themselves, a month at most, in the panel: Settings → Simulator (an administrator; not in 2026.12.8 yet). For anything else, or longer:
-- Run `sprink_o_matic.simulate` (an administrator; "Return response" on). It waters nothing and changes no setting, and stores nothing (not in 2026.12.8 yet: up to that release each run replaces the last stored report): tell the user what each run is for before it. Start with today's settings over a recent stretch, then over the hottest month the recorder holds:
+- The user can also try the budget care, the month's budget, the rest nights and each zone's deficit by themselves, a month at most, in the panel: Settings → Simulator (an administrator; since 2026.12.9). For anything else, or longer:
+- Run `sprink_o_matic.simulate` (an administrator; "Return response" on). It waters nothing and changes no setting, and stores nothing (since 2026.12.9; up to 2026.12.8 each run replaces the last stored report): tell the user what each run is for before it. Start with today's settings over a recent stretch, then over the hottest month the recorder holds:
 
 ```yaml
 action: sprink_o_matic.simulate
@@ -105,7 +105,7 @@ data:
   forecast: none
 ```
 
-- **Read the report** before anything else: `notes` say what the replay assumed. Then `totals` (litres per zone; cost, nights watered and nights stopped early, for the whole run; each zone's nights by verdict, `totals.verdicts`; the days each zone spent past its due mark), `real` (what the integration's own records hold for the same days), `gaps` (missing station hours), and `days` (one row per day; not in 2026.12.8 yet: in each, `days.says` tells that night in words, zone by zone).
+- **Read the report** before anything else: `notes` say what the replay assumed. Then `totals` (litres per zone; cost, nights watered and nights stopped early, for the whole run; each zone's nights by verdict, `totals.verdicts`; the days each zone spent past its due mark), `real` (what the integration's own records hold for the same days), `gaps` (missing station hours), and `days` (one row per day; since 2026.12.9, in each, `days.says` tells that night in words, zone by zone).
 - **Compare a few settings,** one change per run, all else the same: pass them in `settings` by path, as in the example below, and a budget care in `care`. Run each twice, with `forecast` `none` and `perfect`: the truth lies between.
 
 ```yaml
@@ -119,7 +119,7 @@ data:
   care: normal
 ```
 
-- Say what a replay can't see: today's settings and tariff apply to every past day; wind and rain inside an hour are averaged; past forecasts aren't kept. The notes count where it mattered. Note the figures you compare: no report is kept (not in 2026.12.8 yet: up to that release the last one is, and shows on the simulation sensor). The [simulator page](manual/simulator.md) has the rest.
+- Say what a replay can't see: today's settings and tariff apply to every past day; wind and rain inside an hour are averaged; past forecasts aren't kept. The notes count where it mattered. Note the figures you compare: no report is kept (since 2026.12.9; up to 2026.12.8 the last one is, and shows on the simulation sensor). The [simulator page](manual/simulator.md) has the rest.
 
 ## Goal 4: recommend
 

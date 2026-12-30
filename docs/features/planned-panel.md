@@ -29,7 +29,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `PANEL_VERSION` is 14.
   - **A setting named by the address** (`?show=`) is kept in view while the page's fields get their size, until the person moves.
   - **Last night** says of each zone what the night gave, from the same function as the sensor (`report.did`), not what the evening's plan was going to.
-- **Changed 2026-12-27 (D-77, built, not released), over D-73:**
+- **Changed 2026-12-27 (D-77, since 2026.12.9), over D-73:**
   - **The water's title** says whether it is the plan or what a night has given so far.
   - **The number of last days** is `home.DAYS` alone: the marks' caption, the chart and its sentence count the marks.
   - `PANEL_VERSION` is 15: the view's shape is the same, but a page left open would show the new texts' `{days}` unfilled.
