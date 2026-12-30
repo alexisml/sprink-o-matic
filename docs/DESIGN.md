@@ -1029,7 +1029,7 @@ Contents:
   - *"Last 7 days" is over the marks,* in the caption style of the line above it. *Rejected:* under them, where the pressed day's sentence goes; once for the whole card, away from the marks.
   - *The number is how many marks there are,* and `home.DAYS` decides that; the chart goes as far back as the marks. *Rejected:* a 7 in the texts, and another in the chart, as it was.
   - *The expander says what it opens:* "See more: the deficit in a chart" ("Ver más: el déficit en un gráfico"). It said "the last 7 days", which the marks now say right above it. Which days they are is in the sentence over the chart. *Rejected:* both with the same words.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-232.
 
 ### D-78 A simulation keeps nothing: no sensor, no stored report; the action stays
@@ -1040,7 +1040,7 @@ Contents:
 - **Writer's defaults:**
   - *The action must be asked for its response,* since that is all it gives. *Rejected:* leaving it optional, a run whose result nobody gets.
   - *The update cleans up at setup, before the settings are checked,* so that a setup that then stops leaves nothing either; and at the removal, for an installation never set up since. Home Assistant would otherwise show the entity as no longer provided. *Rejected:* a version of the entry with a migration, more for the same result.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-217, F-098.
 
 ### D-79 Each simulated night has one reason for the whole garden
@@ -1056,7 +1056,7 @@ Contents:
   - *Litres and cost stay by the date a watering started,* in the replay and in the ledger. So the end of the night before the period is in the ledger's litres and is none of its nights. *Rejected:* choosing the ledger's runs by night too: its litres would then leave the dates the rows go by.
   - *Known limit:* with a window set back to the evening before, a night has the next day's date, so the one that begins on the last evening is in the totals and in no row. It was so before. *Rejected:* a row past the period, or leaving out water the run gave.
   - *The day's rain is apart from the reason.* *Rejected:* "rain" for a night that needed nothing on a day it rained.
-- **Status:** Built, not released. The calendar is D-83's, the charts D-84's.
+- **Status:** Shipped 2026.12.9. The calendar is D-83's, the charts D-84's.
 - **Features:** F-217.
 
 ### D-80 The simulator page runs one month at most, and gets the billing months ready made
@@ -1069,7 +1069,7 @@ Contents:
   - *No day before the ledger's 400,* where nothing says what really happened. The action has no such limit.
   - *A code says which settings a result stands beside* (`made_with`): the installation's own settings and care when the run began, whatever they are for. *Rejected:* only the settings that matter to a run, a list that would go stale unnoticed; a needless "made with older settings" costs little.
   - *A start inside a billing month is said in the report's notes,* for every caller: a new install's month has spent nothing, so the replay has the whole month's money for the days left. *Rejected:* giving it a part of the money: the live integration doesn't do that either.
-- **Status:** Built, not released: the page is D-81's.
+- **Status:** Shipped 2026.12.9: the page is D-81's.
 - **Features:** F-217.
 
 ### D-81 The simulator is a second tab inside Settings, and compares with the settings of today
@@ -1092,7 +1092,7 @@ Contents:
   - *A number is never given twice,* so "Trial 2" is always the same one.
   - *Two columns when each can have 380 px* of the room the page really has, Home Assistant's side bar out. The form and the tabs stay as wide as the settings' pages, and nothing moves between the two tabs.
   - *What is typed and the results stay until the browser loads the page again,* as the settings' do, and a run goes on when the page is left. Nothing goes in the browser's storage.
-- **Status:** Built, not released; applying a trial is D-82's, the calendar of nights D-83's, the charts D-84's.
+- **Status:** Shipped 2026.12.9; applying a trial is D-82's, the calendar of nights D-83's, the charts D-84's.
 - **Features:** F-217, F-232.
 
 ### D-82 A trial of the simulator can be applied to the settings
@@ -1109,7 +1109,7 @@ Contents:
   - *"As it was before" takes the applied trial's place* among the two kept, or a place of its own if that one wasn't kept: the way back shouldn't go with the next simulation. There is only one, of the last trial applied. One of other days has no today's result to become it, so it changes no column. When there will be none, the question says so.
   - *With the connection lost before the answer nobody knows whether it was stored,* so the page says that, and reads the settings again once connected: a trial that was applied then says that these are your settings. *Rejected:* sending it again by itself: the question was for that moment.
   - *A trial with a zone removed since is refused whole.* *Rejected:* applying the rest: it isn't what was tried.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-217, F-232.
 
 ### D-83 The simulator shows its nights as a calendar
@@ -1126,7 +1126,7 @@ Contents:
   - *The day pressed stays when the result changes,* so that one night can be compared between them.
   - *A last night that the days end before* has the mark of no record, or of watered if it gave water by then, and says that it isn't over.
   - *The keyboard passes the calendar with one Tab,* and goes inside it with the arrows, by days and by weeks. With Alt, Ctrl, Cmd or Shift they are the browser's. *Rejected:* a stop for each day: 31 of them before what comes next.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-217.
 
 ### D-84 The simulator draws the deficit in one chart for each result
@@ -1141,7 +1141,7 @@ Contents:
   - *What really happened isn't drawn.* It could be one more chart later, from the history that Home reads.
   - *The charts are those of the table:* a trial kept of other days has none.
   - *A zone is drawn alike in all of them,* by one list of the zones of all the results, today's first. A kept trial can have them in another order, or have one removed since, and there is one legend.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-217.
 
 ### D-85 A lost connection is said the same way on every page
@@ -1153,7 +1153,7 @@ Contents:
   - *A save that was stored after all* leaves nothing marked as not saved: what was typed is what is stored. If it wasn't, what was typed is still there. A page left before the return is read again with the next page of the settings that is opened.
   - *A zone added or removed after all,* found by the review: a zone that is gone leaves its page for the list, instead of "Couldn't do it: No such zone"; and when there is a zone with the new one's name, the page for a new zone becomes that zone's, so it isn't added twice.
   - *"Back" is when the panel has its data again,* not when the socket opens: after a restart Home Assistant answers before the integration is there.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-232, F-217.
 
 ### D-86 The deficit's charts always go from -100% to 200%
@@ -1163,7 +1163,7 @@ Contents:
   - *Under -100% likewise,* with "less than -100%": a zone that waters at a small deficit gets there after a good rain.
   - *Only the drawing stops at the edge.* The table for a screen reader and what the chart tells on a press have the real figure.
   - *One mark for each time a line leaves the scale,* in the middle of it. Words that would be on top of others are left out, their marks aren't.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-217, F-232.
 
 ### D-87 With many zones over many days the simulator's charts show one zone at a time
@@ -1173,7 +1173,7 @@ Contents:
   - *The buttons are those that choose whose nights are shown* (D-83), and the first zone is chosen at the start. The one chosen stays for the next runs.
   - *A result that hasn't the zone,* removed from the settings or added since, has no chart of it.
   - *What is said over the charts and the legend* are of the zone shown.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-217.
 
 ### D-88 Short questions, and a force is cancelled, not taken back
@@ -1185,7 +1185,7 @@ Contents:
 - **The button beside it can't be Cancel,** which could then mean the watering: "Cancel the watering" and "Go back" ("Cancelar el riego", "Volver"). *Every question was checked for the same:* the two that end a watering or a dry run under way have "Go back" too; the others keep Cancel. The data says which (`no`).
 - **Writer's default:** the questions are 360 px wide on a computer, not Home Assistant's 320: "Cancel the forced watering?" is 10 px too long for that. A phone gives them its whole width.
 - **No entity, action or event changes its name or id.**
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-232, F-233.
 
 ### D-89 Force now goes on whatever the window does, for 6 hours at most
@@ -1205,7 +1205,7 @@ Contents:
   - **"Tonight" is as it was:** it waters in the window, with the window's end.
   - **Each zone's line under a press's figures says what cuts its water,** and nothing when it gets it all: the tank doesn't hold enough, there isn't time, or it is less than the shortest pass. It said "water about 744 L" beside 0 L when the tank was at its reserve. The settings' preview has the same line.
   - **The night a force took is no alert of its own:** someone pressed for it. It spends what was set for tonight (a skip, a force), as any night that begins does.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.9.
 - **Features:** F-233.
 
 ## Open questions
@@ -1366,3 +1366,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-28 | D-87, the owner's, built, not released: with many zones over many days, the simulator's charts show one zone at a time, chosen by its name (F-217). |
 | 2026-12-28 | D-88, the owner's, built, not released: the panel's questions have titles that fit their line, a force set for tonight is cancelled instead of taken back, and where Cancel could mean the watering the button is Go back (F-232, F-233). |
 | 2026-12-28 | D-89, the owner's, built, not released: force now waters all it owes whatever the window does, and gives up 6 hours after the press; the regular night waits for it, and doesn't begin if the forced one was stopped inside its window (F-233). |
+| 2026-12-30 | Release 2026.12.9: everything merged since 2026.12.8 (#94, #95), which the rows above call not released: Home says when tonight's water is a plan (D-77), the simulator in the panel, with its report given only to who runs it (D-78 to D-84, D-87), a lost connection said as such (D-85), the deficit's charts to one scale (D-86), the questions' titles and a force that is cancelled (D-88), and force now past the window (D-89). |

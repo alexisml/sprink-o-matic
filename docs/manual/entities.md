@@ -209,7 +209,7 @@ On while Budget care is No limit, so a dashboard can warn that money limits are 
 
 ## Simulation
 
-> **Not in 2026.12.8 yet:** the update removes `sensor.sprink_o_matic_simulation`, which up to that release shows the last [simulation](simulator.md)'s cost.
+> **Since 2026.12.9** there is no `sensor.sprink_o_matic_simulation`: the update removes it. Up to 2026.12.8 it shows the last [simulation](simulator.md)'s cost.
 
 ## Diagnostics
 

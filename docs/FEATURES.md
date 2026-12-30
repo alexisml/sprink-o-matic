@@ -23,7 +23,7 @@ Examples use two neutral zones, *Lawn* and *Verge*, as the tests do.
 | **Parked** | Considered and set aside for now. |
 | **Dropped** | Won't be built, or was removed. |
 
-The statuses were checked against the code at each release's tag, up to 2026.12.8, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
+The statuses were checked against the code at each release's tag, up to 2026.12.9, and on `main`. "Not covered" means no test checks the feature directly. `tests/test_docs.py` checks that every link and anchor resolves, that every test named exists, and that "not in x.y.z yet" names the latest release, so a release can't go out with these statuses unread.
 
 ## Index
 
@@ -117,7 +117,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-214](features/planned-night.md#f-214-meters) | Meters (supply or per zone): real litres, outliers set aside, a wrong or silent meter kept in bounds | Shipped 2026.12.4 (D-63), with writer's defaults |
 | [F-215](features/planned-budget.md#f-215-show-the-advice) | Show the advice: a higher weight for an uneven zone | Shipped 2026.12.4, with F-067 |
 | [F-216](features/planned-inputs.md#f-216-rename-before-public) | Rename before going public | Dropped 2026-12-17 |
-| [F-217](features/planned-budget.md#f-217-simulator) | Simulator | Shipped 2026.12.1; its report kept nowhere, without the sensor (D-78), and its page in the panel (D-81 to D-87), not in 2026.12.8 yet; reviewing its assumptions is future work |
+| [F-217](features/planned-budget.md#f-217-simulator) | Simulator | Shipped 2026.12.1; its report kept nowhere, without the sensor (D-78), and its page in the panel (D-81 to D-87): 2026.12.9; reviewing its assumptions is future work |
 | [F-218](features/planned-budget.md#f-218-other-dose-policies) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan) | The dry run and the plan respect the controller's daily limits | Dropped (D-60): the integration's own absolute maximum binds on paper and in Live |
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice) | The irrigation window of my choice | Shipped 2026.12.1; a start or an end by the sun once its time is emptied in the form: 2026.12.7 |
@@ -132,7 +132,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-229](features/planned-inputs.md#f-229-rain-detected-per-zone) | Rain detected per zone, when the rain sensor sits in a zone's spray | Parked (a note) |
 | [F-230](features/planned-budget.md#f-230-notification-when-the-months-budget-is-gone) | Notification when the month's budget is gone, at most twice a month | Shipped 2026.12.3; a repair too (D-62) 2026.12.4 |
 | [F-231](features/planned-budget.md#f-231-top-up-for-the-month) | Top-up for the month, with the counting mode chosen | Dropped (D-56): folded into Force full (F-233); its extra sensor (D-49) built with F-233 |
-| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): 2026.12.6. The tab Costs, with the month's water (D-72), Home at a glance (D-73), and plainer words (D-74): 2026.12.7. A day's sentence on hover, and the chart under 0% (D-75): 2026.12.8. What the water and the last days are called (D-77): not in 2026.12.8 yet |
+| [F-232](features/planned-panel.md#f-232-a-panel-of-its-own-simple-advanced-and-debug-views) | A panel of its own in the sidebar: simple, advanced and debug views | Shipped in part: its data 2026.12.1; the simple and debug views 2026.12.3; design E on its pages, the warnings and the dismissed list (D-62) 2026.12.4. Pages with addresses, and Back, and the settings view with every setting (D-68, D-69): 2026.12.5. Tabs, and the mode in the settings (D-70), and the UX protocol on Home Assistant's own elements (D-71): 2026.12.6. The tab Costs, with the month's water (D-72), Home at a glance (D-73), and plainer words (D-74): 2026.12.7. A day's sentence on hover, and the chart under 0% (D-75): 2026.12.8. What the water and the last days are called (D-77): 2026.12.9 |
 | [F-233](features/planned-night.md#f-233-force-irrigate) | Force irrigate: now or tonight, force or force full | Shipped 2026.12.3 |
 | [F-234](features/planned-budget.md#f-234-summary-notification-of-what-happened) | A summary notification of what happened, at the month's end or also mid-month | Shipped 2026.12.5 (D-60) |
 | [F-235](features/planned-inputs.md#f-235-soil-type-and-sprinkler-type-for-suggestions-only) | Soil type and sprinkler type, for suggestions only | Shipped 2026.12.5 (D-60) |

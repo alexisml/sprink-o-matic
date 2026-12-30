@@ -64,10 +64,14 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 > **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
-**Updating from 2026.12.8 or earlier** (*not in 2026.12.8 yet*):
+**Updating from 2026.12.8 or earlier:**
 
 - **`sensor.sprink_o_matic_simulation` is removed,** with the last simulation's report that it showed. Take it out of any dashboard, automation or script that uses it.
 - **The action `sprink_o_matic.simulate` must be asked for its report.** A script or automation that calls it without `response_variable` worked before, and fails now. The field `traces` is gone: a call that has it fails too ([The simulator](simulator.md#running-it-as-an-action)).
+- **Force now can water past the opening of the watering window,** and gives up 6 hours after the press. An automation that counted on it ending when the window opens must cut it **before the window opens** (`button.sprink_o_matic_cut`): the regular night then goes on as planned. After a Cut with the window open, the regular night doesn't water ([Force irrigate](force.md#now-and-tonight)).
+- **Some displayed texts changed.** Check an automation or a card that looks for the words of the logbook or the panel. No other entity id, no option's value and no setting changes.
+  - **In the logbook,** a forced watering that a change of mode or of settings takes away is "cancelled", not "dropped", and the line of a Force now that starts no longer says until when.
+  - **In the panel,** "Water for tonight" is "Water planned for tonight", and "Water tonight" while a night runs; "See more: the last 7 days" is "See more: the deficit in a chart"; "Take it back" is "Cancel the watering"; and some questions have other titles.
 - **Reload a panel page that was open during the update,** as after any update.
 
 **Updating from 2026.12.7 or earlier,** also:
