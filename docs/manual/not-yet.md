@@ -2,9 +2,9 @@
 
 What Sprink-O-Matic doesn't do yet. Plans can change.
 
-## Merged, not in 2026.12.10 yet
+## Merged, not in 2026.12.11 yet
 
-Nothing: everything built is in 2026.12.10. What is built after it is listed here until the next release.
+Nothing: everything built is in 2026.12.11. What is built after it is listed here until the next release.
 
 ## Decided, not built
 
