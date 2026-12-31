@@ -35,7 +35,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - A zone never counts as drier than its cap, or wetter than a small surplus (the rest drains away).
   - Shown in words, a deficit under 0 is what the zone has to spare ("3 mm to spare"), never a bare negative; the sensor's state keeps its sign (D-94).
   - Evaporation is computed with the standard reference method (FAO-56 Penman-Monteith, hourly, ASCE coefficients).
-- **Status:** Shipped ≤ 0.3.0; rain from the forecast without a gauge 2026.12.1; "to spare" (D-94): not in 2026.12.9 yet
+- **Status:** Shipped ≤ 0.3.0; rain from the forecast without a gauge 2026.12.1; "to spare" (D-94): 2026.12.10
 - **Settings:**
   - `site.latitude`, `site.longitude`, `site.elevation_m` (left out: Home Assistant's own location, F-222)
   - per zone `kc` 0.7, `cap_mm` 25, `surplus_mm` 3
@@ -56,7 +56,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When an hour has no rain figure, then it counts as no rain and is marked as a gap.
   - When more than 6 of the last 24 hours used the normal, then an alert says the station is missing data.
   - When hours were missed (a restart), then they are caught up from the recorder, at most 30 days back. Older ones use the normal.
-- **Status:** Shipped ≤ 0.3.0; the hour of a restart is counted once the recorder has it (D-91): not in 2026.12.9 yet
+- **Status:** Shipped ≤ 0.3.0; the hour of a restart is counted once the recorder has it (D-91): 2026.12.10
 - **Settings:** `budget.et0_normal` (12 values, no default)
 - **Shows in:** `binary_sensor.sprink_o_matic_alert` (text `alert.station_gaps`); deficit attribute `filled_hours`
 - **Tests:**

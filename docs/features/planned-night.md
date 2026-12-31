@@ -370,7 +370,7 @@ A second window doesn't earn its place yet:
 
 ### F-233 Force irrigate
 - **Want:** the owner's words: "add a force irrigate button, that just triggers it now, and a force irrigate at night (usual schedule) with a calculated value that is shown based on (if we were to irrigate now or if we were to irrigate at current schedule)".
-- **Status:** Shipped 2026.12.3 (D-55, D-56); a now that gives up just before the window uses up that night: not in 2026.12.9 yet
+- **Status:** Shipped 2026.12.3 (D-55, D-56); a now that gives up just before the window uses up that night: 2026.12.10
 - **Decided (D-55, D-56):**
   - **Four buttons:** Force and Force full, each "now" and "tonight" (the usual window). Every user who may control entities can press them; a read-only user is refused, buttons and actions alike (D-56).
   - **Force:** skips rest nights, rain (measured and forecast) and wind. It keeps the minimum dose (a zone under it gets nothing), the tank and every safety limit.
@@ -405,7 +405,7 @@ A second window doesn't earn its place yet:
 
 ### F-236 A night that fails is never silent
 - **Want:** when a night can't start, for whatever reason, I am told that watering did not run and why.
-- **Status:** Shipped 2026.12.5; something stored that can't be used is named and the rest goes on (D-93): not in 2026.12.9 yet
+- **Status:** Shipped 2026.12.5; something stored that can't be used is named and the rest goes on (D-93): 2026.12.10
 - **Before:** an empty value stored by an earlier release (`budget.summer: null`) made the start of every night fail. It was tried again each minute, about 400 lines in the log a night, and nothing else said that nothing was watered.
 - **Rules:**
   - **What is told:** the Alert (so its event, and in Live the safety message), a repair, and a line on the panel's main page: since which night, and why. In Dry run and in Live alike. In Off nothing is owed, so only the log has it.

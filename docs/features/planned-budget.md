@@ -487,7 +487,7 @@ Each is open to the owner.
 
 ### F-234 Summary notification of what happened
 - **Want:** the owner's words: "a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable".
-- **Status:** Shipped 2026.12.5 (D-60, with F-228's Q-75); with no sum of money: not in 2026.12.9 yet
+- **Status:** Shipped 2026.12.5 (D-60, with F-228's Q-75); with no sum of money: 2026.12.10
 - **Rules:**
   - **Configurable:** off, at the month's end, or mid-month and at the month's end. **Writer's default:** on, at the month's end.
   - **What it says:** the waterings (each zone's nights and litres, forced ones too), what someone else watered (F-213, D-66) apart, the coverage (F-228), and anything unusual: the nights stopped before a normal end and why, the alerts, the day the month's money ran out (with `budget.notify_gone` off too). "Nothing unusual" when there is none of that. No sum of money (D-90; up to 2026.12.9 it said the cost and the extra): the event's data has them, and the panel.
