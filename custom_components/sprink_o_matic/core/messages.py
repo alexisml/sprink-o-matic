@@ -1307,7 +1307,11 @@ def cents(v: float | None) -> float | None:
 
 def money(v: float | None, sensor: str = "") -> Figure:
     """'$ 1 240': no decimals, a space between thousands; '$ ?' when it isn't known, as the form shows a lost price.
-    The panel gets the cents, and the `sensor` that shows the same sum, whose decimals it follows (D-90)."""
+    The panel gets the cents, and the `sensor` that shows the same sum, whose decimals it follows (D-90).
+
+    The "$" and the whole units are for the texts that are finished here (the plan and the budget against the need, in
+    the sensors and the logbook). Nobody's number format is known here, and `home.decimals` is the panel's. If these
+    texts can one day be written as Home Assistant writes money, change it here (D-96)."""
     plain, value = ("?", "") if v is None else (f"{round(v):,}".replace(",", " "), f"{v:.2f}")
     return Figure(f"$ {plain}", "m", f"{value}@{sensor}" if sensor else value)
 
