@@ -1014,7 +1014,7 @@ Contents:
   - *"Usually" keeps the most, "can" keep less:* in a heat wave the forecast may ask for more than 20% over the usual evaporation, and then Balanced keeps more than Conservative; and when the money pays few waterings the three give the same limit. *Rejected:* "the lowest limit", "more money left", which aren't always true.
   - *That a level only sets a limit is said once,* over the list, in the form of the way the money is spread. *Rejected:* in each level.
   - *The reasons travel with the money* (`Money.estimated_by`), and the mark is that there is one. *Rejected:* the page working them out from the settings, a second judgement.
-  - *The 12 months have a mark of their own* (`Money.estimated_12`, 2026-12-30, not in 2026.12.9 yet): any of them that is an estimate makes the sum one, and a sentence says so when this month's isn't. A closed month is one when its house wasn't metered or some of its litres come from a flow; those closed before know only of the first. *Rejected:* following this month's mark, as until then, which left a sum of worked-out months unmarked; no mark at all, when every other figure has its own.
+  - *The 12 months have a mark of their own* (`Money.estimated_12`, 2026-12-30, since 2026.12.10): any of them that is an estimate makes the sum one, and a sentence says so when this month's isn't. A closed month is one when its house wasn't metered or some of its litres come from a flow; those closed before know only of the first. *Rejected:* following this month's mark, as until then, which left a sum of worked-out months unmarked; no mark at all, when every other figure has its own.
   - *The Water card keeps one line,* on its litres. It isn't repeated for the money when only the house's use is assumed.
   - *The link opens the field itself,* in the budget's settings, for an administrator; for anyone else the word is plain. A field named by the address is kept in view while the page grows, until the person's first move, since Home Assistant loads what draws a field when it is first needed and nothing says when the last one has its size. *Rejected:* a wait of a fixed time, which a slow phone outlasts. Only this sentence has such a link: whether every settings page named in a sentence should be one is open.
 - **Status:** Shipped 2026.12.8.
@@ -1202,7 +1202,7 @@ Contents:
   - **The night a forced watering used up keeps its grey mark on Home,** and says that a forced watering took its place. *Rejected:* a drop on that night too, since water fell in it (the writer's pick); a mark of its own for forced waterings, on both days.
 - **Writer's defaults:**
   - **One that is stopped once the window is open uses up that night,** whatever stopped it: Cut, a mode change, giving up, the controller, a valve. Cut says "Nothing more is watered tonight", and the regular night began a minute later. *Rejected:* only Cut does, which leaves the regular night opening valves right after a stop for the controller or a valve.
-  - **One that gives up within 2 minutes before the window opens uses up that night too** (changed 2026-12-30, not in 2026.12.9 yet): the night began a minute later and took the alert away before anyone could see it. *Rejected:* keeping the alert through the night that follows, unlike every other alert; a longer margin, which costs more nights.
+  - **One that gives up within 2 minutes before the window opens uses up that night too** (changed 2026-12-30, since 2026.12.10): the night began a minute later and took the alert away before anyone could see it. *Rejected:* keeping the alert through the night that follows, unlike every other alert; a longer margin, which costs more nights.
   - **A night used up never begins:** the forced watering stays the last night, so its alert and its last-night line stay until the next night that begins. The logbook and that day's mark on Home say that a forced watering took its place. *Rejected:* a night that begins and stops at once with a reason of its own (`window_taken`), which hid the alert after a minute.
   - **All its water belongs to the night it was pressed in,** also what it gives after the window opens or after midnight: the night's cap, the extra money and the rest night count it there.
   - **It is saved so that 2026.12.8 can read it:** giving up is kept as `window_closed` with its own name beside it (`core/stored.py`), for that release can't show a reason it has no sentence for. *Rejected:* a warning in the manual that the panel breaks for about a week.
@@ -1230,7 +1230,7 @@ Contents:
   - **A stored sentence keeps its plain text,** with its marks beside it, so an older release still reads it.
   - **Hours are the garden's,** also for a user whose profile shows their own time zone: the window is an hour at the garden. *Rejected:* the profile's time zone.
   - **As they were:** what has no user to ask: the text of the plan and of the budget against the need in the sensors, the repairs, the logbook and the simulation action's report; a setting given as YAML; small fixed numbers that are part of a sentence.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.10.
 - **Features:** F-232, F-217.
 
 ### D-91 After a start, a night waits a little for the sensors
@@ -1244,7 +1244,7 @@ Contents:
   - **The repairs about an input wait as long,** but only when Home Assistant itself starts: on a reload the entities are already there. The panel says "Just started" of what has no value yet, instead of a problem.
   - **The hours the recorder doesn't have yet are waited for with no limit** (`history.caught_up`, the recorder's own signal): they come a moment after the start, and until then the balance stands where it was. *Rejected:* the same 5 minutes, after which the hour would be lost all the same.
   - **The minute's step ends the wait.** *Rejected:* a timer and a listener of its own for each sensor; there is a step a minute already.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.10.
 - **Features:** F-224, F-221, F-003, F-040.
 
 ### D-92 A zone that is gone from the settings
@@ -1256,7 +1256,7 @@ Contents:
   - **Its entities go from the registry** at the next load (`entity.forget_removed_zones`). *Rejected:* leaving them as "no longer provided", for each to be deleted by hand; removing every entity a load doesn't give, which would take the name and the area someone gave to one that comes back.
   - **Its open valve is closed, and nothing opens until it has.** One that can't be read any more holds the others only as long as its run could last (`guard.orphans`): its entity may be gone with the zone. *Rejected:* waiting for it to be read again, which might be never. The settings refuse to remove a zone that waters, so this is for options changed behind them. The pass isn't booked, as before: no zone is left to work out its litres.
   - **A settings page open on it** says that the zone isn't in the settings any more, drops what was typed for it and goes to the list. A simulator's trial with it was already refused in words.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.10.
 - **Features:** F-225, F-232.
 
 ### D-93 Something stored that can't be used is named, and the rest goes on
@@ -1274,7 +1274,7 @@ Contents:
   - **When it is which valves we opened that can't be read,** one still open is closed by the controller's own run limit, and the alert says what was lost. *Rejected:* closing every zone's valve that is on: someone may be watering by hand, and only a valve we opened is ours to close.
   - **The rest** (what meters and probes taught, the last days' weather, the notices) starts over, and is told in a repair that can be dismissed.
 - **What it covers:** any setting that is empty, missing, of another kind, out of its range, unknown or at odds with another; any input that isn't an entity; any part of the state that is empty, missing though every release has kept it, or of another kind; a store that is no state at all. **What it doesn't:** a store file that isn't JSON, which Home Assistant itself sets aside and tells in a repair of its own; the integration then starts as new. Nor a text of the right kind with other words in it (a sentence's name, a reason): the panel shows nothing until the next night, and it says so in the log. *Rejected:* taking one it doesn't know for damage, since a newer release's would then turn the mode Off on going back.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.10.
 - **Features:** F-226, F-236.
 
 ### D-94 A deficit under 0 says how much water there is to spare
@@ -1291,7 +1291,7 @@ Contents:
   - **What is stored is the figures,** and the words are chosen when it is shown. So 2026.12.9 reads the nights stored by a later release, and the nights it stored are said right after the update. *Rejected:* a reason of its own for a zone with water to spare: 2026.12.9 has no words for it, and its panel would show nothing.
   - **What rounds to 0 is 0,** neither "-0" nor "0 mm to spare".
   - **The sensor's state stays the signed number,** and so does the trace, which is for working things out. The chart keeps its scale from -100% to 200%, with its line "Under 0% it has water to spare" (D-75).
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.10.
 - **Features:** F-002, F-004, F-232.
 
 ### D-95 The last rain and the last watering on Home
@@ -1304,7 +1304,7 @@ Contents:
   - **Whose watering it was:** a regular night's, a forced one's or someone else's. Those of the same night and kind are added up; someone else's are never added to ours. After 30 nights, when the night itself is no longer kept, all its litres are added up and it says no kind, unless every run of it was past the month's money, which only a forced one is. *Rejected:* keeping the kind on each run, a new part of the ledger for a word that nobody needs a month later.
   - **A dry run's night is no watering:** no valve opened. *Rejected:* showing it with "(dry run)": the last real one would be gone from view.
   - **Going back is safe:** a default isn't stored, 2026.12.9 ignores the rains kept, and what it had stored is read as it was. Until the first rain after the update, the last one is known by its day only.
-- **Status:** Built, not released.
+- **Status:** Shipped 2026.12.10.
 - **Features:** F-232.
 
 ### D-96 Sums of money in the texts outside the panel
@@ -1314,7 +1314,7 @@ Contents:
   - **The repair that says that the month's money is gone stays as it is.**
   - *Rejected:* leaving the sums out, as in the notifications; bare numbers without a sign.
 - **For later:** nobody's number format is known where these texts are written, and `home.decimals` is the panel's. If they can one day be written as Home Assistant writes money, the place to change is `messages.money`, which has a note.
-- **Status:** Built, not released: nothing changed in what they say.
+- **Status:** Shipped 2026.12.10: nothing changed in what they say.
 - **Features:** F-068, F-228, F-230.
 
 ## Open questions
@@ -1483,3 +1483,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-30 | D-94, the owner's, built, not released: a deficit under 0 is never shown as a bare negative: "3 mm to spare", "sobran 3 mm" (F-002, F-004, F-232). |
 | 2026-12-30 | D-95, asked by the owner, built, not released: the panel's Home has the last rain and the last watering, and each zone its own (F-232). |
 | 2026-12-31 | D-96, the owner's: the plan's cost and the budget against the need keep their sums with "$" outside the panel, and the repair for the month's money stays as it is (F-068, F-228, F-230). |
+| 2026-12-31 | Release 2026.12.10: everything merged since 2026.12.9 (#97, and D-96's note), which the rows above call not released: the panel's figures as Home Assistant writes them, with the decimals of money a setting, and none in notifications (D-90, D-96), the wait for the sensors after a start (D-91), a removed zone gone from everywhere but the books (D-92), what is stored and can't be used named, with the rest going on (D-93), water to spare said in words (D-94), and the last rain and the last watering on Home (D-95). |

@@ -64,7 +64,16 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 > **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
-**Updating from 2026.12.8 or earlier:**
+**Updating from 2026.12.9 or earlier:**
+
+- **The month's summary and the notice that the month's money is gone say no sum of money.** The panel has the sums, and so has the event's data ([Events](events.md)).
+- **Some displayed texts changed.** Check an automation or a card that looks for the words of a sensor or a message: a negative deficit, "(-3 of 9 mm)", is "(3 mm to spare)", and an entity goes by its name instead of its id. Each zone's deficit sensor keeps its number.
+- **The sensors of money show two decimals,** as Home Assistant's own do, unless you gave them a display precision. The panel writes money in the currency of **Settings → System → General**: check that it is the right one ([The panel](panel.md)).
+- **Home shows two figures more,** the last rain and the last watering, unless you had chosen others in their places. To take one off, choose none in **Settings**, **Home page**.
+- **The entities of zones you removed before go from Home Assistant** at the first start. Their statistics stay until you delete them.
+- **Reload a panel page that was open during the update,** as after any update.
+
+**Updating from 2026.12.8 or earlier,** also:
 
 - **`sensor.sprink_o_matic_simulation` is removed,** with the last simulation's report that it showed. Take it out of any dashboard, automation or script that uses it.
 - **The action `sprink_o_matic.simulate` must be asked for its report.** A script or automation that calls it without `response_variable` worked before, and fails now. The field `traces` is gone: a call that has it fails too ([The simulator](simulator.md#running-it-as-an-action)).
