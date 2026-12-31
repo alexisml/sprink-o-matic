@@ -1,5 +1,5 @@
 import {expect, test, type Page} from "@playwright/test";
-import {LANGUAGES, PANEL, PHONE, choose, asks, dialog, hasElements, link, links, open, scene, tab, tabs, words} from "./harness";
+import {LANGUAGES, PANEL, PHONE, choose, asks, dialog, hasElements, link, links, open, scene, tab, tabs, words, room} from "./harness";
 
 const W = words("en");
 const DASHBOARD = "/lovelace/home";
@@ -200,10 +200,6 @@ for (const lang of LANGUAGES) {
 }
 
 /** The room a phone's own bars and its camera take, by the names Home Assistant gives them. */
-const room = (page: Page, sides: Record<"top" | "bottom" | "left" | "right", number>) => page.evaluate((all) => {
-  for (const [side, px] of Object.entries(all)) document.documentElement.style.setProperty(`--safe-area-inset-${side}`, `${px}px`);
-}, sides);
-
 for (const width of [320, 375]) {
   test(`at ${width} px the bar begins at the top of the screen, with its title below a phone's own bar`, async ({page}) => {
     await page.setViewportSize({width, height: 812});

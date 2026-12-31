@@ -22,6 +22,14 @@ def at(day: dt.date, time: dt.time, tz: dt.tzinfo) -> dt.datetime:
     return dt.datetime.combine(day, time, tzinfo=tz).astimezone(dt.UTC)
 
 
+def local(t: dt.datetime, tz: dt.tzinfo) -> dt.datetime:
+    """`t` as the clocks in `tz` show it, for a moment that is kept, compared or counted from: with its offset fixed.
+    Python takes one time from another of the same zone, and adds minutes to one, by their wall clocks: an hour out
+    when the clocks change in between, so that a valve would stay open an hour longer."""
+    t = t.astimezone(tz)
+    return t.replace(tzinfo=dt.timezone(t.utcoffset()))
+
+
 def next_at(now: dt.datetime, time: dt.time, tz: dt.tzinfo) -> dt.datetime:
     """The first instant of `time` strictly after `now`."""
     day = now.astimezone(tz).date() - dt.timedelta(days=1)

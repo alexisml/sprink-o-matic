@@ -348,12 +348,17 @@ const service = (page: Page, domain: string, name: string, data: object) => page
   (document.querySelector("home-assistant") as any).hass.callService(d, n, x), [domain, name, data] as const);
 
 test("a force pressed as the connection drops isn't said to have failed: once back, it shows it is set", async ({page}) => {
+  test.setTimeout(240_000);
   await real(page);
   const mode = await page.evaluate(() => (document.querySelector("home-assistant") as any).hass.states["select.sprink_o_matic_mode"].state);
   await service(page, "select", "select_option", {entity_id: "select.sprink_o_matic_mode", option: "dry_run"});
   try {
     await real(page, "/force/force_full_tonight");
     const main = page.locator("sprink-o-matic-panel main"), button = main.getByRole("button", {name: W["force_full_tonight"] ?? /tonight/i});
+    // Inside its window, a night that hasn't begun does so at the next minute's step, and that spends its mark. So the
+    // press waits until the next night to begin isn't about to: this one has begun, or it is more than a minute away.
+    await expect.poll(() => page.locator("sprink-o-matic-panel").evaluate(({view: {tonight}}: any) =>
+      tonight.under_way || !tonight.window?.start || Date.parse(tonight.window.start) > Date.now() + 60_000), {timeout: 150_000}).toBe(true);
     await deafTo(page, '"service":"force"');
     await button.last().click();
     await expect(main.locator(".failed")).toHaveText(new RegExp(W["page.lost_answer"]));

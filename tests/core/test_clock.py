@@ -41,3 +41,13 @@ def test_the_next_time_from_now():
     assert local(clock.next_at(fired, t, SANTIAGO), SANTIAGO) == dt.datetime(2026, 9, 7, 0, 5)   # not twice
     late = dt.datetime(2026, 10, 25, 2, 45, tzinfo=BERLIN)                                 # first 02:45
     assert local(clock.next_at(late, dt.time(2, 30), BERLIN), BERLIN) == dt.datetime(2026, 10, 26, 2, 30)
+
+
+@pytest.mark.parametrize(("change", "shown"), [(dt.datetime(2026, 10, 25, 1, tzinfo=dt.UTC), "02:00"),
+                                               (dt.datetime(2026, 3, 29, 1, tzinfo=dt.UTC), "03:00")])
+def test_the_minutes_between_two_moments_are_real_ones_across_a_change(change, shown):
+    """Two times of one zone are taken from each other by their wall clocks in Python: an hour out across a change."""
+    ten = dt.timedelta(minutes=10)
+    before, after = clock.local(change - ten, BERLIN), clock.local(change, BERLIN)
+    assert after - before == ten and before + ten == after and before + ten <= after
+    assert (f"{after:%H:%M}", after.isoformat()) == (shown, change.astimezone(BERLIN).isoformat())

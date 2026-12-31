@@ -165,7 +165,7 @@ class Runtime:
             _LOGGER.warning("a price of the tariff is lost (%s): type it again in Configure → Tariff (it shows ?). "
                             "Until then the money pays for no water that needs it", ", ".join(lost))
         saved = await self.store.async_load()
-        now = dt_util.now(self.tz)
+        now = self._now()
         fresh = S.new_day(S.new(self.settings, now, fill_sensor=bool(meter_mod.fill_inputs(
             self.settings, self.entities))), self.settings, now.date())
         self.state = self._usable(*stored.load(saved, fresh)) if saved is not None else fresh
@@ -312,6 +312,10 @@ class Runtime:
 
     # ---- changing the state -----------------------------------------------------------------
 
+    def _now(self) -> dt.datetime:
+        """Now, for what is kept and counted from (`clock.local`)."""
+        return clock.local(dt_util.now(self.tz), self.tz)
+
     def update(self, new: S.State, *, now: bool = False, actions: list | None = None) -> None:
         """Keep a new state, save it (at once after a booking or a choice), tell the entities, and announce
         what changed (D-51): the night's events (`actions`: the step's, for the night's summary), the alert."""
@@ -369,7 +373,7 @@ class Runtime:
         if self.state.mode is Mode.LIVE and changes.get("mode", Mode.LIVE) is not Mode.LIVE \
                 and n.night is not None and not n.dry_run and n.phase not in (night_mod.Phase.IDLE,
                                                                                night_mod.Phase.DONE):
-            night, actions = night_mod.cut(n, dt_util.now(self.tz), night_mod.Stop.MODE_CHANGED)
+            night, actions = night_mod.cut(n, self._now(), night_mod.Stop.MODE_CHANGED)
             self.apply_night(night, actions)
         dropped = force_mod.dropped(self.state, changes["mode"]) if "mode" in changes else None
         if dropped is not None:                 # a 'tonight' is for the mode it was pressed in (F-233, D-56)
@@ -526,7 +530,7 @@ class Runtime:
         n = self.state.night
         try:
             if n.watering and any(c.zone == n.watering.zone for c in closes):
-                self.update(dataclasses.replace(self.state, night=night_mod.closing(n, now.astimezone(self.tz))),
+                self.update(dataclasses.replace(self.state, night=night_mod.closing(n, clock.local(now, self.tz))),
                             now=True)
                 self._arm_gap()
         except Exception as err:                        # noqa: BLE001 - the valve closes whatever else fails
@@ -900,6 +904,7 @@ class Runtime:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
         if self._stopped:
             return
+        now = clock.local(now, self.tz)
         for what, step in (
                 ("the wait after a start", lambda: self._settle(now)),
                 ("the rain now", lambda: self.inputs.sample_rain(now)),     # all day: known at a night's start
@@ -958,7 +963,7 @@ class Runtime:
             return
         snap = self._snapshot(state, now)
         if failed_mod.broke(state.failed, n.night) and n.window_end is not None and now >= n.window_end:
-            step = night_mod.cut(n, now.astimezone(self.tz), night_mod.Stop.FAILED)     # its time ran out on an error
+            step = night_mod.cut(n, clock.local(now, self.tz), night_mod.Stop.FAILED)     # its time ran out on an error
         else:
             step = night_mod.step(n, snap, self.settings, state.mode, water.flows(self.settings, state.learned))
         self.apply_night(*step, state)
@@ -1006,7 +1011,7 @@ class Runtime:
 
     def _end_failed(self, n: night_mod.NightState, now: dt.datetime) -> None:
         try:
-            self.apply_night(*night_mod.cut(n, now.astimezone(self.tz), night_mod.Stop.FAILED))
+            self.apply_night(*night_mod.cut(n, clock.local(now, self.tz), night_mod.Stop.FAILED))
         except Exception as err:                        # noqa: BLE001 - the valve closes whatever else fails
             self._log_once("a night that failed couldn't be summed up", err)
             try:
@@ -1046,7 +1051,7 @@ class Runtime:
     @callback
     def tank_full(self) -> None:
         """The Tank full button (F-070). A level sensor it contradicts is ignored from now on, and that is told."""
-        now, was = dt_util.now(self.tz), self.state.tank.ignored
+        now, was = self._now(), self.state.tank.ignored
         read = self.inputs.tank(now)
         self.update(S.tank_full(self.state, self.settings, now, level=read["level"], fill_set=read["fill_set"]),
                     now=True)
@@ -1090,7 +1095,7 @@ class Runtime:
     def _snapshot(self, state: S.State, now: dt.datetime) -> night_mod.Snapshot:
         """What the night looks at now. A run is booked LAST_RUN_WAIT_S after its valve closes: until then the tank
         is read without it, and one that isn't the night's own pass keeps the night waiting (F-213)."""
-        snap = self.inputs.snapshot(now.astimezone(self.tz), S.night_water(state, self.settings, now))
+        snap = self.inputs.snapshot(clock.local(now, self.tz), S.night_water(state, self.settings, now))
         flows = water.flows(self.settings, state.learned)
         drawn = sum(water.litres(m, flows.get(z)) or 0.0 for z, m in (
             (z, run.minutes) for (z, _), run in self._unbooked.items()))
@@ -1214,7 +1219,7 @@ class Runtime:
         if self._waits_since is not None and due.end is not None and now + dt.timedelta(minutes=1) < due.end:
             return                                      # the minute's step begins it once it is settled (_settle)
         self._beginning = due.night
-        self.hass.async_create_task(self._begin(due, now.astimezone(self.tz), step=step), eager_start=False)
+        self.hass.async_create_task(self._begin(due, clock.local(now, self.tz), step=step), eager_start=False)
 
     async def _begin(self, due: night_mod.NightWindow, now: dt.datetime, *, step: bool = True) -> None:
         """The night begins (F-220: at its window's start, or at the first minute step inside the window
@@ -1246,7 +1251,7 @@ class Runtime:
     def cut(self) -> None:
         """Cut: nothing more is owed tonight. Inside the window with the night not begun yet, as while it waits for the
         sensors (D-91), it begins to be cut, so that it doesn't open a valve minutes after."""
-        now = dt_util.now(self.tz)
+        now = self._now()
         due = S.night_due(self.state, self.settings, now, self.tz, self.sun)
         if due is not None and not due.taken:
             self._open_night(due, S.Outlook())
@@ -1272,7 +1277,7 @@ class Runtime:
         if self._stopped or self.state.night.phase not in (night_mod.Phase.IDLE, night_mod.Phase.DONE):
             return
         try:
-            now = dt_util.now(self.tz)
+            now = self._now()
             window = S.next_night(now, self.settings, self.tz, self.sun, self.state)
             self._probes_step(dt_util.utcnow())
             outlook = await self.async_outlook(window.start or now, now)
@@ -1410,7 +1415,7 @@ class Runtime:
                                 ) -> dict[str, S.Plan]:
         """What each force asked for would water, if pressed now; nothing is pressed, and nothing stored. The
         probes are read as the press itself reads them."""
-        now = dt_util.now(self.tz)
+        now = self._now()
         windows = {when: S.now_window(self.state, self.settings, now, self.tz, self.sun)
                    if when is force_mod.When.NOW else S.next_night(now, self.settings, self.tz, self.sun, self.state)
                    for when in {w for _, w in asked.values()}}
@@ -1449,7 +1454,7 @@ class Runtime:
         force = _force(kind, amount_mm)
         if why := self.force_refused(when):
             raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key=f"force_{why}")
-        now = dt_util.now(self.tz)
+        now = self._now()
         said = force_mod.label(force)
         if when is force_mod.When.TONIGHT:
             w = S.next_night(now, self.settings, self.tz, self.sun, self.state)
@@ -1528,7 +1533,7 @@ class Runtime:
             return
         self._spans = meter_mod.closed(self._spans, zone, opened)
         elapsed = (new.last_changed - old.last_changed).total_seconds() / 60
-        end = new.last_changed.astimezone(self.tz)
+        end = clock.local(new.last_changed, self.tz)
         # ours: a valve we opened (core/guard.py), even once its night has let go of the pass (stopped, cut, the
         # valve opened late). Anything else is someone else's, and not ours to pay for (D-66)
         ours = guard_mod.is_ours(before.ours, before.late, event.data["entity_id"], zone)

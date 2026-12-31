@@ -304,6 +304,7 @@ export const elements = css`
     padding-bottom: calc(var(--side) + var(--safe-area-inset-bottom, 0px));
     padding-left: calc(var(--side) + var(--safe-area-content-inset-left, var(--safe-area-inset-left, 0px)));
   }
+  hass-tabs-subpage:not([narrow]) > main, .frame > main { --under: var(--safe-area-inset-bottom, 0px); }   /* for a bar that stays at the bottom */
   @media (max-width: 359px) {                              /* five names in its bottom bar, whole: its own size is for four */
     hass-tabs-subpage { --ha-font-size-s: 11px; letter-spacing: -.2px; }
     hass-tabs-subpage > main { --ha-font-size-s: var(--as-it-was); letter-spacing: normal; }
