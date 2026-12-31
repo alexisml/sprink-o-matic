@@ -1222,7 +1222,7 @@ Contents:
   - **The panel never shows a sentence with a figure already written in it:** each comes as its raw value in its place, and the page writes it for who looks.
   - **A notification has no sum of money:** the month's summary and the notice that its money is gone. They go to people whose format isn't known; the panel has the sums, and so has the event's data. The logbook has the same text.
   - **The debug traces have bare numbers,** with no unit and no currency: the names of a step's inputs have the unit. A test holds every trace the suite makes to it.
-  - *Rejected, for the texts outside the panel:* leaving "$ 1 240"; "1240 UYU" everywhere; a table of separators by language; reading one user's stored profile; a number format for the notifications in the settings, or by recipient.
+  - *Rejected, for the texts outside the panel:* leaving "$ 1 240" (D-96 leaves it in the plan's and the need's); "1240 UYU" everywhere; a table of separators by language; reading one user's stored profile; a number format for the notifications in the settings, or by recipient.
 - **Writer's defaults:**
   - **The sensors of money suggest no precision any more:** they suggested whole units, and Home Assistant's two decimals are now theirs too. One chosen by the user stays.
   - **The module applies Home Assistant's own rules with the browser's `Intl`, as Home Assistant does.** It gives a panel no function for a number or a date, only one for an entity's state, and that one gives the bare number until its own texts have loaded, and is replaced each time more of them load. The options for money are the ones it uses there. A test in a real Home Assistant compares the two for each number format, both clocks and a sensor's changed precision. *Rejected:* making up an entity for each figure, to have its state written; copying Home Assistant's source.
@@ -1306,6 +1306,16 @@ Contents:
   - **Going back is safe:** a default isn't stored, 2026.12.9 ignores the rains kept, and what it had stored is read as it was. Until the first rain after the update, the last one is known by its day only.
 - **Status:** Built, not released.
 - **Features:** F-232.
+
+### D-96 Sums of money in the texts outside the panel
+- **Why:** D-90 left open the sums in the sentences that the integration finishes itself, for the sensors, the logbook and the repairs.
+- **Decided 2026-12-31 by the owner:**
+  - **The plan's cost in the summary sensor, and the budget against the need** (the attributes `need`, `need_hint` and `hint`, and its line in the logbook each month) **keep their sums, written with "$"** ("$ 1 240"), as they were.
+  - **The repair that says that the month's money is gone stays as it is.**
+  - *Rejected:* leaving the sums out, as in the notifications; bare numbers without a sign.
+- **For later:** nobody's number format is known where these texts are written, and `home.decimals` is the panel's. If they can one day be written as Home Assistant writes money, the place to change is `messages.money`, which has a note.
+- **Status:** Built, not released: nothing changed in what they say.
+- **Features:** F-068, F-228, F-230.
 
 ## Open questions
 
@@ -1472,3 +1482,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-30 | D-93, the owner's, built, not released: something stored that can't be used is named, and the rest goes on with no watering; it replaces F-226's rule that it stops the setup (F-226, F-236). |
 | 2026-12-30 | D-94, the owner's, built, not released: a deficit under 0 is never shown as a bare negative: "3 mm to spare", "sobran 3 mm" (F-002, F-004, F-232). |
 | 2026-12-30 | D-95, asked by the owner, built, not released: the panel's Home has the last rain and the last watering, and each zone its own (F-232). |
+| 2026-12-31 | D-96, the owner's: the plan's cost and the budget against the need keep their sums with "$" outside the panel, and the repair for the month's money stays as it is (F-068, F-228, F-230). |
