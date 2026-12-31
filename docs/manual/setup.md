@@ -22,11 +22,11 @@ It is always created in **Off**: it keeps its books but never runs a night until
 - **Two zones can't have the same valve.** Zones that already shared one are left as they are.
 - **A save is refused only for problems it adds.** A setting refused since it was stored (by a newer check) doesn't lock the other forms; **Save** names whatever is still refused.
 
-**What a save stores.** Only the settings that differ from their defaults (the required ones and the site are kept as given), so a default improved in a later release reaches you. That includes a value you typed that equals today's default: it follows the default if that changes. The stored settings can look much shorter after a save; the settings in use are the same.
+**What a save stores.** Only the settings that differ from their defaults (the required ones and the site are kept as given), so a default improved in a later release reaches you. That includes a value you typed that equals today's default: it follows the default if that changes. The stored settings can look much shorter after a save; the settings in use are the same. A whole number is stored and shown as typed (8, not 8.0): not in 2026.12.9 yet, and one stored as 8.0 before means the same.
 
 **Names from another release.** The window's old names (`latest_end`, `before_sunrise_min`) are still read. A setting name this release doesn't know is never dropped silently: the integration doesn't load, and the log and a repair name it. Configure opens and names it too; **Save** takes it out, and the integration loads (up to 2026.12.6 Configure doesn't open either: install the release that knows the name, or restore a backup from before). An *input* name it doesn't know is never read; a warning in the log names it each time the integration loads, and it goes when the form that holds it is saved.
 
-**Stored settings that can't be used** (edited by hand, a damaged backup, a newer release's). Configure opens whatever is stored (up to 2026.12.6 it may not). At the top of its menu it lists what it can't use and leaves out: each by its name in the forms, with why and what was stored. Its form shows the default in its place, or nothing where a value is needed. What can be read stays as it was, a number out of its range included, for you to correct, and **Save** names what it still refuses. Until all of it is put right the integration doesn't load, and its repair names every such setting. Nothing stored changes until you save; then what was left out is gone. A zone whose key was lost, or isn't one a form gives (lower-case letters, digits and `_`; the YAML editor of 2026.12.0 took others, like `front-lawn`), gets a new one: choose its entities again. Its history starts anew. The panel can't help here, as it has nothing to show until the integration loads.
+**Stored settings that can't be used** (edited by hand, a damaged backup, a newer release's). Configure opens whatever is stored (up to 2026.12.6 it may not). At the top of its menu it lists what it can't use and leaves out: each by its name in the forms, with why and what was stored. Its form shows the default in its place, or nothing where a value is needed. What can be read stays as it was, a number out of its range included, for you to correct, and **Save** names what it still refuses. Until all of it is put right nothing is watered, and a repair and the panel name every such setting. The rest goes on with the settings that last worked, and the mode you had comes back by itself once you save, unless you press **Leave it Off** meanwhile; a setting that is only shown or told (the figures on Home, the notices) stops no watering (**not in 2026.12.9 yet**). With none that worked, and up to 2026.12.9 always, the integration doesn't load. Nothing stored changes until you save; then what was left out is gone. A zone whose key was lost, or isn't one a form gives (lower-case letters, digits and `_`; the YAML editor of 2026.12.0 took others, like `front-lawn`), gets a new one: choose its entities again. Its history starts anew. The panel's settings can put it right too, while the integration is loaded.
 
 **An empty value stored by an earlier release.** The YAML editor used to take an empty value (`null`, or `[]`) for any setting. It is now refused where empty means nothing, for example in `budget.notify_gone`, `budget.rain_normal: []`, `zones.lawn.watch_extreme` or `tank.house_on_tank`. If your settings hold one, the integration doesn't load and a repair names it (up to 2026.12.6 it can load), and **Save** in Configure saves nothing until it is cleared. Open the form it is in: it shows the default. Send the form as it is, or set your own value, and save. In the YAML editor, take the line out. `budget.summer_months: []` is still a value: no summer months, so the winter budget all year.
 
@@ -278,12 +278,13 @@ window:
 | Setting | Meaning | Default |
 |---|---|---|
 | `start.at` / `start.sun` | A clock time, or `sunrise` / `sunset`: exactly one. `start: "22:00"` is short for `start: {at: "22:00"}`. | `at: "00:05"` |
-| `start.offset_min` | Minutes after the time or the event; negative is before. −720 to 720. | 0 |
+| `start.offset_min` | How many minutes from the time or the event it starts: 15 is 15 minutes after it, −15 is 15 minutes before. −720 to 720. | 0 |
 | `start.earliest` | A start earlier than this waits for it. | none |
 | `end.at` / `end.sun` | As for the start. | `sun: sunrise` |
-| `end.offset_min` | As for the start. | −15 |
+| `end.offset_min` | How many minutes from the time or the event it ends, with the same signs. | −15 |
 | `end.latest` | An end later than this ends here instead. | `"07:00"` |
 
+- **In YAML an edge you write is whole:** the defaults above are those of an edge you leave out. In `end: {sun: sunrise}` there is no offset and no limit: it ends at sunrise, not 15 minutes before. In the forms each field has its own default.
 - A night is named by the date its start event falls on, and it ends at the first end event *after* the start event: `sunset + 120 → sunrise − 30` waters across midnight into the next morning. By default the window opens at 00:05 and closes 15 minutes before sunrise, or at 07:00 if that is earlier.
 - The end never runs into the next night's start. A night whose end comes before its start is empty: it stops at once with "the window is empty tonight". With no sunrise or sunset that day (far north or south), an edge uses its limit alone; without one, the night stops with "no sunrise or sunset today" and the alert says so.
 - A start missed while Home Assistant was down is begun late, at the next minute, while the window is still open.
@@ -304,14 +305,15 @@ See [Soil probes](#soil-probes) below.
 
 ### `home`: the figures on the panel's Home
 
-Since 2026.12.7. In Configure, *Home page*, or the panel's settings. Which figures [the panel](panel.md#home) shows under its first card, in order. It changes nothing in the watering.
+Since 2026.12.7. In Configure, *Home page*, or the panel's settings. Which figures [the panel](panel.md#home) shows under its first card, in order, and how it writes money. It changes nothing in the watering.
 
 | Setting | Meaning | Default |
 |---|---|---|
 | `card_1`, `card_2` | The first two, side by side. | `limit`, `water` |
-| `card_3`, `card_4` | Up to two more, under them. | none |
+| `card_3`, `card_4` | Up to two more, under them. | `last_rain`, `last_watering` (none up to 2026.12.9) |
+| `decimals` | How many decimals every sum of money has on the panel, 0 to 3 (**not in 2026.12.9 yet**). Empty: as Home Assistant shows them. That is two, or, for a sum that one of the sensors shows (Month cost, 12-month cost, Budget left, Extra cost), the display precision you gave that sensor. | none |
 
-Each is one of: `limit` (what limits tonight), `water` (the water planned for tonight; during a night, what it has given), `zones` (how many water tonight), `tank` (its level), `month_cost`, `month_litres`. One chosen twice shows once, and one your garden has nothing for (no tank, free water) isn't shown.
+Each is one of: `limit` (what limits tonight), `water` (the water planned for tonight; during a night, what it has given), `zones` (how many water tonight), `tank` (its level), `month_cost`, `month_litres`, and, not in 2026.12.9 yet, `last_rain` and `last_watering`. One chosen twice shows once, and one your garden has nothing for (no tank, free water) isn't shown.
 
 ### `supply_meter`
 
@@ -463,7 +465,7 @@ One page per zone. In the forms it follows each zone's settings; in the YAML set
 | Run time | number | No | For Live: the controller's own run time for this zone, in minutes. Before each pass it is set to the pass's minutes rounded up, then the valve is switched on, so the controller's timer closes it. Without it, the night switches the valve off at the pass's end ([In Live](controller.md#in-live)). Never written outside Live. |
 | Soil probes | sensor, several | No | Soil moisture probes (%), or a water balance in mm, whose deficit is blended with the built-in balance by the probe trust ([Soil probes](#soil-probes)). Without them, or when none is usable, the balance alone. |
 
-Removing a zone from the settings removes its entities from this list too. If a zone disappears from the settings anyway (renamed, or settings restored from a backup) while a night needs it, the night goes on without it: the zone's part of tonight, its deficit, memory, pause and skip and its learned flow are dropped, and a pass of it under way isn't booked; what was booked (runs, money, past nights) stays. The trace says so (`zone_removed`). A zone given the key of one removed by an earlier save starts from zero.
+Removing a zone from the settings removes its entities from this list too. Its entities go from Home Assistant as well (**not in 2026.12.9 yet**): up to 2026.12.9 they stayed, as no longer provided, until you deleted each. Those left by earlier removals go at the first start after updating. Their statistics stay until you delete them in **Developer tools → Statistics**. What it was given stays in the books, the last night and the month's litres, as "*Zone* (removed)". If a zone disappears from the settings anyway (renamed, or settings restored from a backup) while a night needs it, the night goes on without it: the zone's part of tonight, its deficit, memory, pause and skip and its learned flow are dropped, and a pass of it under way isn't booked: its valve is closed first, and no other opens until it has; what was booked (runs, money, past nights) stays. The trace says so (`zone_removed`). A zone given the key of one removed by an earlier save starts from zero.
 
 ## Optional: a prefill file
 

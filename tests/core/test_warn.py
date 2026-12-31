@@ -43,7 +43,9 @@ def test_each_warning_names_the_settings_page_that_settles_it():
         "extreme_suggest", "uneven_weight", "meter_off", "estimate_missing"}
     assert {k for k, p in page.items() if p is None} == {
         "flow_changed", "meter_silent",                                         # nothing to set
-        "night_failed", "night_broke"}                                          # an error of ours (F-236)
+        "night_failed", "night_broke",                                          # an error of ours (F-236)
+        "settings_held", "settings_held_off", "settings_passed",                # the setting's own page is given (D-93)
+        "state_lost", "state_restarted"}
     assert page["price_lost"] == "tariff" and page["budget_gone"] == "budget"
     assert page["need_window"] == "window" and page["need_wind"] == "waits"          # one begins like the other
     assert {re.split("[/?]", p)[0] for p in page.values() if p} <= set(GROUPS)
@@ -184,3 +186,10 @@ def test_the_tanks_sensor_dismissed_warns_again_at_its_next_failure():
         assert warn.same_silence(was, holding, silent=True) == was
     assert warn.same_silence(was, failed("16:00"), silent=True) == other             # silent, then unavailable
     assert warn.same_silence(was, [], silent=False) == other
+
+
+def test_the_button_goes_to_the_page_given_else_to_the_kinds_own():
+    assert warn.Warn("settings_held", {}, page="tank").settings == "tank"
+    assert warn.Warn("settings_held", {}).settings is None
+    assert warn.Warn("budget_gone", {}, page="tank").settings == "tank"                    # the page given goes first
+    assert warn.Warn("budget_gone", {}).settings == "budget"

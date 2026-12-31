@@ -12,8 +12,11 @@
  },
  "cards": [
   "limit",
-  "water"
+  "water",
+  "last_rain",
+  "last_watering"
  ],
+ "decimals": null,
  "dismissed": [],
  "entry_id": "entry",
  "force": {
@@ -132,6 +135,16 @@
   "mode": "Off: nothing can be forced.",
   "set": null
  },
+ "last": {
+  "last_rain": {
+   "under": "none of ⟦n:1⟧ mm or more recorded",
+   "value": "—"
+  },
+  "last_watering": {
+   "under": "none recorded",
+   "value": "—"
+  }
+ },
  "last_night": null,
  "loaded": true,
  "mode": {
@@ -202,7 +215,7 @@
   "value": "off"
  },
  "money": {
-  "cap": "$ 2 550",
+  "cap": "⟦m:2550.00⟧",
   "care": {
    "choices": [
     {
@@ -222,7 +235,7 @@
       "no": null,
       "refused": null
      },
-     "says": "Usually keeps the most money for later, so it may give less water now. It counts on dry weather: to the month's end, 20% more evaporation than usual and no rain, whatever the forecast says.",
+     "says": "Usually keeps the most money for later, so it may give less water now. It counts on dry weather: to the month's end, ⟦n:20⟧% more evaporation than usual and no rain, whatever the forecast says.",
      "value": "strict"
     },
     {
@@ -242,7 +255,7 @@
       "no": null,
       "refused": null
      },
-     "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to 7 days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
+     "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to ⟦n:7⟧ days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
      "value": "normal"
     },
     {
@@ -308,15 +321,16 @@
    ],
    "label": "Balanced",
    "note": "No level is the best one: with more money kept there is less water now; with less, it may run short before the month ends. A level only sets a limit for each night: when the zones need less than it, they water the same at any level.",
-   "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to 7 days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
+   "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to ⟦n:7⟧ days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
    "value": "normal"
   },
   "days_left": 20,
+  "estimated_12": true,
   "estimated_by": [
    "house"
   ],
-  "extra": "$ 0",
-  "extra_12": "$ 0",
+  "extra": "⟦m:0.00@extra_cost⟧",
+  "extra_12": "⟦m:0.00⟧",
   "fraction": 0.0,
   "fraction_12": 0.0,
   "gone": {
@@ -324,15 +338,15 @@
    "says": "not sent this month",
    "sent": 0
   },
-  "left": "$ 2 550",
+  "left": "⟦m:2550.00@budget_left⟧",
   "limit": null,
-  "spent": "$ 0",
-  "spent_12": "$ 0",
+  "spent": "⟦m:0.00@month_cost⟧",
+  "spent_12": "⟦m:0.00@year_cost⟧",
   "spread": {
    "label": "Expected waterings",
    "says": "A nightly limit: the month's money over the waterings the weather will ask for."
   },
-  "year": "$ 15 000"
+  "year": "⟦m:15000.00⟧"
  },
  "short_night": null,
  "tank": {
@@ -351,7 +365,7 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "Only when you have seen it full: the estimate goes to 2000 L. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
+   "confirm": "Only when you have seen it full: the estimate goes to ⟦n:2000⟧ L. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
    "label": "Tank full",
    "no": null,
    "refused": null
@@ -383,7 +397,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 15,
+ "version": 16,
  "warnings": [],
  "water": {
   "estimated": false,
@@ -465,17 +479,17 @@
      "tone": "off"
     }
    ],
+   "deficit": "Deficit ⟦n:0⟧ of ⟦n:9⟧ mm",
    "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
-   "deficit_mm": 0.0,
    "due_mm": 9.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Flow about 25 L/min"
+    "says": "Flow about ⟦n:25⟧ L/min"
    },
    "fraction": 0.0,
    "key": "lawn",
-   "last_watering": null,
+   "last_watering": "Last watering: none recorded",
    "name": "Lawn",
    "pause": {
     "ask": null,
@@ -571,17 +585,17 @@
      "tone": "off"
     }
    ],
+   "deficit": "Deficit ⟦n:0⟧ of ⟦n:7⟧ mm",
    "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
-   "deficit_mm": 0.0,
    "due_mm": 7.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Flow about 25 L/min"
+    "says": "Flow about ⟦n:25⟧ L/min"
    },
    "fraction": 0.0,
    "key": "verge",
-   "last_watering": null,
+   "last_watering": "Last watering: none recorded",
    "name": "Verge",
    "pause": {
     "ask": null,

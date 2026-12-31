@@ -106,6 +106,7 @@ def test_a_lower_maximum_counts_what_was_given_and_the_pass_under_way():
     state = dataclasses.replace(state, night=dataclasses.replace(state.night, watering=w))
     got = replan(state, was, new, START + 65 * MIN).night
     assert got.watering == w and got.owed_l == {"lawn": 0.0, "verge": 350.0}
+    assert got.trace.run[-1].text.endswith("; lawn 0 still owed (was 1500), verge 350 still owed (was 2000)")
     assert got.limit["room_l"] == 1700 and "the settings changed" in got.trace.run[-1].text
 
 

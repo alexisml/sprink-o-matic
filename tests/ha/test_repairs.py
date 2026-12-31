@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sprink_o_matic import runtime
@@ -15,8 +16,9 @@ from .harness import HOURLY, World
 
 
 def raised(hass: HomeAssistant) -> set[tuple[str, str]]:
-    return {(i.translation_key, i.translation_placeholders["entity"])
-            for (domain, _), i in ir.async_get(hass).issues.items() if domain == DOMAIN}
+    """Each repair about an entity: its kind and the entity, which its own id ends in."""
+    return {(i.translation_key, issue_id.partition(f"_{i.translation_key}_")[2])
+            for (domain, issue_id), i in ir.async_get(hass).issues.items() if domain == DOMAIN}
 
 
 def with_statistics(world: World) -> None:
@@ -31,6 +33,20 @@ async def test_a_missing_entity_and_a_sensor_without_statistics_raise_repairs(ha
     issues = raised(hass)
     assert ("missing_entity", "sensor.gone") in issues
     assert ("no_statistics", "sensor.solar") in issues            # the made-up station has no state classes
+
+
+async def test_a_repair_says_what_its_entity_is_called(hass, world: World, options):
+    """The name shown, or the registry's for one with no state; the id only for one that has no name any more."""
+    options["entities"]["zones"]["lawn"]["soil"] = "sensor.gone"
+    off = er.async_get(hass).async_get_or_create("sensor", "test", "1", suggested_object_id="off",
+                                                 original_name="Soil 2", disabled_by=er.RegistryEntryDisabler.USER)
+    options["entities"]["zones"]["verge"]["soil"] = off.entity_id
+    await world.install(options)
+    hass.states.async_set("sensor.solar", "0", {"friendly_name": "Sunlight"})
+    world.rt.check_repairs()
+    said = {i.translation_key: i.translation_placeholders["entity"]
+            for (_, issue_id), i in ir.async_get(hass).issues.items() if issue_id.endswith((".solar", ".gone", ".off"))}
+    assert said == {"no_statistics": "Sunlight", "missing_entity": "sensor.gone", "disabled_entity": "Soil 2"}
 
 
 async def test_a_fixed_input_clears_its_repair_at_the_next_hour(hass, world: World, options):
@@ -53,13 +69,15 @@ async def test_unloading_removes_the_repairs(hass, world: World, options):
 
 
 async def test_at_boot_the_check_waits_for_home_assistant_to_start(hass, world: World, options):
-    """Other integrations' entities may not exist yet while Home Assistant starts: no repair until it has."""
+    """Other integrations' entities may not exist yet while Home Assistant starts, or a few minutes later."""
     hass.set_state(CoreState.not_running)
     options["entities"]["zones"]["lawn"]["soil"] = "sensor.gone"
     await world.install(options)
-    assert raised(hass) == set()
+    hass.set_state(CoreState.running)
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
-    await hass.async_block_till_done()
+    await world.minutes(4)
+    assert raised(hass) == set()                        # it may still be loading (D-91)
+    await world.minutes(2)
     assert ("missing_entity", "sensor.gone") in raised(hass)
 
 
@@ -90,19 +108,6 @@ async def test_a_disabled_entity_raises_its_own_repair(hass, world: World, optio
     world.rt.check_repairs()
     assert ("disabled_entity", entry.entity_id) in raised(hass)
     assert ("no_statistics", entry.entity_id) not in raised(hass)
-
-
-async def test_repairs_are_checked_again_a_few_minutes_after_start(hass, world: World, options):
-    """An entity whose integration loads after Home Assistant has started isn't missing for an hour."""
-    hass.set_state(CoreState.not_running)
-    options["entities"]["humidity"] = "sensor.late"
-    await world.install(options)
-    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
-    await hass.async_block_till_done()
-    assert ("missing_entity", "sensor.late") in raised(hass)
-    hass.states.async_set("sensor.late", "50", {"state_class": "measurement"})
-    await world.minutes(6)
-    assert ("missing_entity", "sensor.late") not in raised(hass)
 
 
 PROBES = ["sensor.probe_a", "sensor.probe_b"]

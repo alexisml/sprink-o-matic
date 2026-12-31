@@ -370,7 +370,7 @@ A second window doesn't earn its place yet:
 
 ### F-233 Force irrigate
 - **Want:** the owner's words: "add a force irrigate button, that just triggers it now, and a force irrigate at night (usual schedule) with a calculated value that is shown based on (if we were to irrigate now or if we were to irrigate at current schedule)".
-- **Status:** Shipped 2026.12.3 (D-55, D-56)
+- **Status:** Shipped 2026.12.3 (D-55, D-56); a now that gives up just before the window uses up that night: not in 2026.12.9 yet
 - **Decided (D-55, D-56):**
   - **Four buttons:** Force and Force full, each "now" and "tonight" (the usual window). Every user who may control entities can press them; a read-only user is refused, buttons and actions alike (D-56).
   - **Force:** skips rest nights, rain (measured and forecast) and wind. It keeps the minimum dose (a zone under it gets nothing), the tank and every safety limit.
@@ -405,7 +405,7 @@ A second window doesn't earn its place yet:
 
 ### F-236 A night that fails is never silent
 - **Want:** when a night can't start, for whatever reason, I am told that watering did not run and why.
-- **Status:** Shipped 2026.12.5.
+- **Status:** Shipped 2026.12.5; something stored that can't be used is named and the rest goes on (D-93): not in 2026.12.9 yet
 - **Before:** an empty value stored by an earlier release (`budget.summer: null`) made the start of every night fail. It was tried again each minute, about 400 lines in the log a night, and nothing else said that nothing was watered.
 - **Rules:**
   - **What is told:** the Alert (so its event, and in Live the safety message), a repair, and a line on the panel's main page: since which night, and why. In Dry run and in Live alike. In Off nothing is owed, so only the log has it.
@@ -425,7 +425,7 @@ A second window doesn't earn its place yet:
 - **A valve's close waits for nothing:** an error before it (the log, the alert, the store, telling the failure itself) doesn't stop it.
 - **Each other part of the minute stands alone:** the weekly reminder, the month's summary, the alert, the force figures. An error in one is logged once and the rest go on. A reminder that failed stopped the whole step, and with it every night: now the nights run, and only the reminder doesn't go out.
 - **The panel** can meet the same error in its figures. Then it shows the alert and the warnings alone, and to an administrator the settings, with the mode.
-- **A setup stopped by stored settings** (by F-226's one rule): a repair names every one of them, and so does the integration's line in Devices & services. Configure opens with them.
+- **A setup stopped by stored settings** (by F-226's one rule; since D-93 only when none that worked are kept, and else the rest goes on with no watering): a repair names every one of them, and so does the integration's line in Devices & services. Configure opens with them.
 - **Limits:** the alert stays until a night takes a step, which can be days if nothing is due. An error just after an opening is stored (in its event or the alert) leaves the valve never asked to open, and the night ends with "the valve didn't open", as before. With a watch that stays broken, a valve of ours is asked to close only for as long as a run of ours could last: later it may be on by hand.
 - **Writer's defaults:** the rules on when it goes; two failures in a row; that a running pass is then ended rather than left to the controller's timer; that it can't be dismissed.
 - **Rejected:**

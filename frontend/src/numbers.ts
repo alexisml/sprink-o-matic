@@ -4,6 +4,7 @@
 import {html, nothing, type TemplateResult} from "lit";
 import {ref} from "lit/directives/ref.js";
 
+import {separator, type Locale} from "./format";
 import {has, under, type Labelled} from "./ha";
 
 export const UNREADABLE = "?";                               // what isn't a number: refused as any bad value
@@ -20,14 +21,10 @@ export const written = (value: unknown, read: (text: string) => unknown, show: (
     if (el && !same(read(el.value ?? ""), value)) el.value = show(value);
   });
 
-/** The decimal sign shown: the language's, or a point where that is neither of the two `read` takes. */
-const separator = (language: string): string =>
-  new Intl.NumberFormat(language).formatToParts(1.5).some((p) => p.type === "decimal" && p.value === ",") ? "," : ".";
-
-/** A point and a comma are both the decimal sign, but the one the language doesn't write, before three digits, may be
+/** A point and a comma are both the decimal sign, but the one the format doesn't write, before three digits, may be
  * the thousands': 1,500 in English isn't read. */
-function read(text: string, language: string): Typed {
-  const t = text.trim(), other = separator(language) === "," ? "\\." : ",";
+function read(text: string, locale: Locale): Typed {
+  const t = text.trim(), other = separator(locale) === "," ? "\\." : ",";
   if (!t) return null;
   if (!/^[+-]?(\d+[.,]?\d*|[.,]\d+)(e[+-]?\d+)?$/i.test(t)) return UNREADABLE;
   const n = Number(t.replace(",", "."));                    // 1e999 is infinity, which JSON would send as none
@@ -43,9 +40,9 @@ export interface NumberOptions extends Labelled {
 
 /** The field for a number, in Home Assistant's own input; `change` gets what was typed. Not its number selector, which
  * is a `type="number"`. A phone shows its keypad, without the minus where none fits. */
-export function numeric(f: NumberOptions, value: unknown, language: string, change: (v: Typed) => void): TemplateResult {
-  const show = (v: unknown) => typeof v === "number" ? String(v).replace(".", separator(language)) : String(v ?? "");
-  return typed(f, value, (text) => read(text, language), show, change,
+export function numeric(f: NumberOptions, value: unknown, locale: Locale, change: (v: Typed) => void): TemplateResult {
+  const show = (v: unknown) => typeof v === "number" ? String(v).replace(".", separator(locale)) : String(v ?? "");
+  return typed(f, value, (text) => read(text, locale), show, change,
                {inputmode: (f.low ?? -1) < 0 ? undefined : f.whole ? "numeric" : "decimal", placeholder: show(f.placeholder), unit: f.unit});
 }
 

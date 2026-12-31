@@ -79,6 +79,7 @@ async def shown(hass: HomeAssistant) -> dict:
 
 async def test_it_stays_told_over_a_reload_and_a_night_that_starts_clears_it(hass: HomeAssistant, world: World,
                                                                              options, monkeypatch):
+    hass.states.async_set("weather.home", "sunny")        # nothing a night reads is missing: it begins at once (D-91)
     await world.install(options, at=AT)
     left = breaks(monkeypatch, "begin_night")
     await world.until(dt.time(1, 0))

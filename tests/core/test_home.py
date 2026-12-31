@@ -8,7 +8,7 @@ import json
 import pytest
 from sprink_o_matic.core import alerts, codec, failed, fine, guard, home, input_table, messages, warn
 from sprink_o_matic.core import state as S
-from sprink_o_matic.core.budget import Run
+from sprink_o_matic.core.budget import Run, extra_months
 from sprink_o_matic.core.messages import Message, Past
 from sprink_o_matic.core.model import CARDS, Home, Mode, Supply, SupplyType
 from sprink_o_matic.core.night import Phase, Stop, Summary, Wait
@@ -533,16 +533,16 @@ def test_the_rain_of_a_day_is_what_the_balance_was_given(settings, after):
 
 # ---- the figures ----
 
-def test_homes_figures_are_limit_and_water_unless_chosen(settings, live):
+def test_homes_figures_are_the_nights_and_the_last_of_each_unless_chosen(settings, live):
     state, now = live
-    assert _everyday(settings, state, now)["cards"] == ["limit", "water"]
+    assert _everyday(settings, state, now)["cards"] == ["limit", "water", "last_rain", "last_watering"]
     four = dataclasses.replace(settings, home=Home("tank", "water", "water", "month_cost"))
     assert _everyday(four, state, now)["cards"] == ["tank", "water", "month_cost"]
 
 
 def test_a_figure_this_garden_has_nothing_for_is_left_out(settings, live):
     state, now = live
-    chosen = dataclasses.replace(settings, home=Home("tank", "water"),
+    chosen = dataclasses.replace(settings, home=Home("tank", "water", None, None),
                                  supply=Supply(SupplyType.UNLIMITED))
     assert _everyday(chosen, state, now)["cards"] == ["water"]
 
@@ -561,6 +561,34 @@ def test_a_figure_that_isnt_one_is_refused():
     with pytest.raises(ValueError, match="home.card_1"):
         Home(card_1=None)
     assert all(Home(card_4=c).card_4 == c for c in CARDS)
+
+
+def test_the_panel_is_told_the_decimals_of_money_chosen_and_nothing_else_changes(settings, live):
+    """D-90: None, what every stored setting up to 2026.12.9 loads as, leaves them to Home Assistant."""
+    state, now = live
+    before = _everyday(settings, state, now)
+    assert before["decimals"] is None
+    chosen = dataclasses.replace(settings, home=Home(decimals=0))
+    assert _everyday(chosen, state, now) == before | {"decimals": 0}
+
+
+def test_each_sum_that_a_sensor_shows_says_which(settings, live):
+    state, now = live
+    money = _everyday(settings, state, now)["money"]
+    assert {k: v.value.partition("@")[2] for k, v in money.items() if getattr(v, "kind", "") == "m"} == {
+        "spent": "month_cost", "left": "budget_left", "spent_12": "year_cost", "extra": "extra_cost",
+        "cap": "", "year": "", "extra_12": ""}
+
+
+def test_the_extra_of_this_month_is_apart_from_the_twelve(settings, live):
+    state, now = live
+    before = now.replace(day=1) - dt.timedelta(days=10)
+    runs = tuple(Run(at, "lawn", 60, 2000.0, "auto", extra_l=x) for at, x in ((now, 400.0), (before, 1600.0)))
+    state = dataclasses.replace(state, runs=runs)
+    (_, this, _), (_, last, _), *_ = extra_months(runs, now.date(), settings)
+    money = _everyday(settings, state, now)["money"]
+    assert 0 < this < last
+    assert (money["extra"], money["extra_12"]) == (messages.money(this, "extra_cost"), messages.money(this + last))
 
 
 # ---- the night's timeline ----

@@ -13,6 +13,7 @@ from custom_components.sprink_o_matic.core import fields as F
 from custom_components.sprink_o_matic.core import messages
 from custom_components.sprink_o_matic.core.force import Kind, When
 from custom_components.sprink_o_matic.core.model import Care
+from tests.conftest import plain
 
 from ..recorded import recorded
 from .harness import World
@@ -355,6 +356,7 @@ async def test_what_is_so_already_is_not_asked_nor_stored(admin: Client, world: 
 async def test_the_recorded_answers_are_what_the_commands_give(hass: HomeAssistant, admin: Client, world: World,
                                                                language):
     """For the browser tests: what the page asks first, and a month run as it is and with changes."""
+    admin.marked = True
     info = await _info(admin, language=language)
     month = next(m for m in info["months"] if m["ready"])
     ask = {"type": "sprink_o_matic/simulate", "entry_id": info["entry_id"], "start": month["start"],
@@ -363,8 +365,8 @@ async def test_the_recorded_answers_are_what_the_commands_give(hass: HomeAssista
     got = {"info": info, "today": (await admin.ask(hass, **ask))["result"],
            "tried": (await admin.ask(hass, **ask, settings=tried, care="strict"))["result"]}
     assert got["today"]["totals"] != got["tried"]["totals"]
-    assert got["tried"]["money"] == {"cost": messages.money(got["tried"]["totals"]["cost"]),
-                                     "real": messages.money(got["tried"]["real"]["cost"]),
-                                     "budget.summer": "$ 1 500", "budget.winter": "$ 1 500"}
+    assert plain(got["tried"]["money"]) == {"cost": messages.money(got["tried"]["totals"]["cost"]),
+                                            "real": messages.money(got["tried"]["real"]["cost"]),
+                                            "budget.summer": "$ 1 500", "budget.winter": "$ 1 500"}
     assert set(got["today"]["money"]) == {"cost", "real"}
     recorded(f"simulator.{language}", got, fixed={"entry_id": "entry", "as_of": "2027-04-10T12:00:00-03:00"})

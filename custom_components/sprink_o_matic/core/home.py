@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import failed, fine
+from . import failed, fine, rain
 from . import state as S
+from .budget import Run
 from .fine import BAD, GOOD, OFF, WAIT, Reason
-from .messages import Join, Message, Past, about
-from .model import Mode, Settings
+from .messages import Figure, Join, Message, Past, about, clock, date, figure, mm, moment
+from .model import Mode, Settings, per_m2
 from .night import Stop, Summary, Wait, Watering, held_by
 from .planner import Why
 
 DAYS = 7
-RAINED_MM = 1.0             # a day with less isn't marked as rain (writer's default)
+RAINED_MM = rain.RAINED_MM  # a day with less isn't marked as rain
 
 
 def watering(state: S.State) -> Watering | None:
@@ -47,7 +48,7 @@ def _fine(state: S.State, zone: str, now: dt.datetime) -> dict:
         return _said(OFF, "off")
     s, paper = fine.summary(state)
     if (w := watering(state)) and w.zone == zone:
-        return _said(GOOD, "watering", paper, until=f"{w.ends.astimezone(now.tzinfo):%H:%M}")
+        return _said(GOOD, "watering", paper, until=clock(w.ends.astimezone(now.tzinfo)))
     if s is None or zone not in s.verdicts:            # after a night, a new install or a new zone: not decided yet
         return _said(GOOD, "no_plan")
     if s.verdicts[zone] != Why.WATER:
@@ -93,7 +94,8 @@ def _running(settings: Settings, state: S.State, now: dt.datetime) -> Message:
     n = state.night
     if w := n.watering:
         return Message("panel.banner.would" if n.dry_run else "event.pass_started", {
-            "zone": fine.name(settings, w.zone), "minutes": w.minutes, "end": f"{w.ends.astimezone(now.tzinfo):%H:%M}"})
+            "zone": S.zone_name(state, settings, w.zone), "minutes": w.minutes,
+            "end": clock(w.ends.astimezone(now.tzinfo))})
     if says := fine.waits(state):
         return Message("panel.banner.sentence", {"says": says})
     return Message("panel.banner.between")
@@ -103,11 +105,11 @@ def _planned(settings: Settings, state: S.State, waters: list[str], held: list[R
     plan, live = S.shown_plan(state), state.mode is Mode.LIVE
     if waters:
         start = min((p.start for p in plan.summary.passes), default=None)
-        what = {"zones": Join(tuple(fine.name(settings, k) for k in waters), "comma")}
+        what = {"zones": Join(tuple(S.zone_name(state, settings, k) for k in waters), "comma")}
         if start is None:
             return Message("panel.banner.waters" if live else "panel.banner.would_water", what)
         return Message("panel.banner.waters_from" if live else "panel.banner.would_water_from",
-                       what | {"start": f"{start.astimezone(now.tzinfo):%H:%M}"})
+                       what | {"start": clock(start.astimezone(now.tzinfo))})
     if plan and held:
         return Message("panel.banner.none_held", {"why": Join(tuple(r.says.params["says"] for r in held), "joiner")})
     return Message("panel.banner.none" if plan else "panel.banner.no_plan")
@@ -121,11 +123,11 @@ def days(state: S.State, zone: str, today: dt.date) -> list[dict]:
     nights = {s.night: s for s in state.nights}
     taken = {s.took for s in state.nights if s.took}
     last = today if today in nights or today in taken else today - dt.timedelta(days=1)
-    rain = dict(state.rain_days)
+    rained = dict(state.rain_days)
     out = []
     for i in reversed(range(DAYS)):
         day = last - dt.timedelta(days=i)
-        out.append({"day": day.isoformat(), **_day(state, zone, day, nights.get(day), rain.get(day, 0.0),
+        out.append({"day": day.isoformat(), **_day(state, zone, day, nights.get(day), rained.get(day, 0.0),
                                                        day in taken)})
     return out
 
@@ -169,9 +171,9 @@ def _day(state: S.State, zone: str, day: dt.date, night: Summary | None, rain_mm
     return mark("none" if why is None else "nothing", OFF, says)
 
 
-def rain_says(mm: float) -> Message | None:
+def rain_says(fell: float) -> Message | None:
     """A day's rain, if it was enough to tell."""
-    return Message("panel.day.rained", {"mm": f"{mm:.0f}"}) if mm >= RAINED_MM else None
+    return Message("panel.day.rained", {"mm": figure(fell)}) if fell >= RAINED_MM else None
 
 
 def lost(night: Summary | None, zone: str) -> bool:
@@ -199,15 +201,99 @@ def _ended(night: Summary) -> tuple[str, Message]:
     return tone, Message("panel.day.stopped", {"why": Message(f"stop.{night.stopped or Stop.WINDOW_CLOSED}")})
 
 
-def _given(runs: list) -> Message:
-    """What the runs gave: the litres, or the minutes of those whose litres aren't known, and what of it isn't ours."""
+def _amount(runs: list) -> Join:
+    """The runs' litres, and the minutes of those whose litres aren't known."""
     known, unknown = [r for r in runs if r.litres is not None], [r for r in runs if r.litres is None]
-    parts = [Message("panel.day.litres", {"litres": f"{sum(r.litres for r in known):.0f}",
+    parts = [Message("panel.day.litres", {"litres": figure(sum(r.litres for r in known)),
                                           "estimated": about(any(r.estimated for r in known))})] if known else []
     if unknown:
-        parts.append(Message("panel.day.minutes", {"minutes": f"{sum(r.minutes for r in unknown):.0f}"}))
+        parts.append(Message("panel.day.minutes", {"minutes": figure(sum(r.minutes for r in unknown))}))
+    return Join(tuple(parts), "and")
+
+
+def _given(runs: list) -> Message:
+    """What the runs gave, and what of it isn't ours."""
+    known = [r for r in runs if r.litres is not None]
     theirs = sum(r.litres for r in known if r.outside)
     kind = "paper" if not runs[0].real else "theirs" if all(r.outside for r in runs) \
         else "part" if theirs else "watered"
-    return Message(f"panel.day.{kind}", {"what": Join(tuple(parts), "and"), "theirs": f"{theirs:.0f}",
+    return Message(f"panel.day.{kind}", {"what": _amount(runs), "theirs": figure(theirs),
                                          "estimated": about(any(r.estimated for r in known if r.outside))})
+
+
+# ---- the last rain and the last watering (D-95) ----------------------------------------------------
+
+def _figure(value: Message | Join | str, *under: Message | str | None) -> dict:
+    return {"value": value, "under": Join(tuple(x for x in under if x), "joiner")}
+
+
+def _mm(fell: float) -> Message:
+    return Message("panel.last.mm", {"mm": mm(fell)})
+
+
+def last_rain(state: S.State, fell: rain.Now, now: dt.datetime) -> dict:
+    """How much fell and when it ended, or what has fallen so far. `fell`: what the balance hasn't counted yet. Until a
+    rain is kept (an update, D-95), the day of the last one marked."""
+    rains = rain.add(state.rains, fell.start, fell.at, fell.mm) if fell.at else state.rains
+    source = Message("panel.last.by_forecast") if fell.forecast else None
+    if fell.raining:
+        if rains and now - rains[-1][0] < rain.APART:
+            return _figure(_mm(rains[-1][1]), Message("panel.last.so_far"), source)
+        return _figure("—", Message("panel.last.raining"), source)
+    if last := rain.told(rains)[-1:]:
+        ended = Message("panel.last.ended", {"at": moment(last[0][0].astimezone(now.tzinfo))})
+    elif last := rain.told(state.rain_days)[-1:]:
+        ended = date(last[0][0])
+    else:
+        return _figure("—", Message("panel.last.no_rain", {"mm": mm(RAINED_MM)}))
+    return _figure(_mm(last[0][1]), ended, source)
+
+
+def _whose(state: S.State, run: Run) -> str | None:
+    """Someone else's run, a forced watering's or a regular night's. None: its night is no longer kept, and only part
+    of what it gave was past the month's money (`Run.extra_l`), or none."""
+    if run.outside:
+        return "theirs"
+    nights = [n for n in (state.night, *state.nights) if not n.dry_run]
+    if any(p.zone == run.zone and p.start < run.end and run.when < p.end
+           for n in nights if n.force for p in n.passes):
+        return "forced"
+    if any(n.night == run.watering_night for n in nights):
+        return "forced" if run.extra_l else "regular"
+    ours = [r for r in state.runs if r.real and not r.outside and r.watering_night == run.watering_night]
+    return "forced" if all(r.extra_l for r in ours) else None
+
+
+def _last_runs(state: S.State, zones: set[str]) -> list[Run]:
+    """The newest watering of `zones`: the runs of its night that are of its kind. A dry run's are none."""
+    runs = [r for r in state.runs if r.zone in zones and r.real and r.minutes > 0]
+    if not runs:
+        return []
+    last = max(runs, key=lambda r: r.when)
+    night, whose = last.watering_night, _whose(state, last)
+    return [r for r in runs if r.watering_night == night and _whose(state, r) == whose]
+
+
+def last_watering(settings: Settings, state: S.State, now: dt.datetime) -> dict:
+    """The garden's: the litres of every zone it watered."""
+    if not (runs := _last_runs(state, {z.key for z in settings.zones})):
+        return _figure("—", Message("panel.last.no_watering"))
+    return _figure(_amount(runs), *_when(state, runs, now))
+
+
+def zone_watering(settings: Settings, state: S.State, zone: str, now: dt.datetime) -> Message:
+    """The zone's: when, its litres with the mm they are, and whose."""
+    if not (runs := _last_runs(state, {zone})):
+        return Message("panel.last.zone", {"says": Message("panel.last.no_watering")})
+    what, litres = _amount(runs), [r.litres for r in runs]
+    if None not in litres and (deep := per_m2(sum(litres), settings.zone(zone).area_m2)) is not None:
+        what = Message("panel.last.with_mm", {"what": what, "mm": mm(deep)})
+    at, *whose = _when(state, runs, now)
+    return Message("panel.last.zone", {"says": Join((at, what, *whose), "joiner")})
+
+
+def _when(state: S.State, runs: list[Run], now: dt.datetime) -> list[Message | Figure]:
+    """When it began, and whose it was if that is known."""
+    whose = _whose(state, runs[-1])
+    return [moment(min(r.when for r in runs).astimezone(now.tzinfo)),
+            *([Message(f"panel.last.{whose}")] if whose else [])]

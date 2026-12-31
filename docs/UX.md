@@ -108,13 +108,13 @@ Home Assistant's contributor docs advise against this: it has no public library 
 ## 6. Decisions keep their context
 
 - When a page asks for a decision, then what the decision depends on is on that page, up to date, above the choice.
-- **The Tonight card** on a page that asks for a decision is one component: what the night is doing, the plan for each zone with its deficit, what limits it and the tank's litres.
+- **The Tonight card** on a page that asks for a decision is one component: what the night is doing, the plan for each zone with its deficit (once: "not needed (3 mm to spare)" has it), what limits it and the tank's litres.
 - **Home has its parts apart** (D-73), in this order, and none repeats another:
   1. **The banner,** always there: how it is, and what happens tonight.
-  2. **The figures,** up to four, chosen in the settings: what limits tonight and the water planned, unless changed.
+  2. **The figures,** up to four, chosen in the settings: what limits tonight, the water planned, the last rain and the last watering, unless changed (D-95).
   3. **The warnings,** each with its button.
   4. **Tonight,** a line for the window, each zone and the cost. Its timeline is a press away, and has only the times.
-  5. **The zones,** each with its state, its deficit and its last days, with how many they are. The chart of them all is a press away.
+  5. **The zones,** each with its state, its deficit, its last watering and its last days, with how many they are. The chart of them all is a press away.
   - *Corrected 2026-12-24 (the owner's):* until 2026.12.6 the Tonight card was the same here, with the limits and the tank in it. The tank is now a figure to choose.
 - **Home has no mode to change:** that is in Settings. In Off and Dry run the banner is the mode, by its name and in grey, always, before, during and after a night, with what the night would be. In Live it says nothing of the mode, because the plan is then what will happen.
 - **Force** says first what forcing does in the mode there is ("Dry run: forcing waters on paper only."). Then it has the card above the four ways to force, each with what it gives, what it costs and what goes past the budget. Each way's own page keeps it above "With this".
@@ -164,10 +164,11 @@ Colour never says it alone: an icon or a word does too.
 - **A pass is the watering between two rests** ("pasada", "descanso"), by one zone or several one after another: never "block", "round" or "soak", "bloque", "tanda" or "remojo". What a zone counts for on a short night is its **importance** ("importancia"): never "weight", "peso" (D-74).
 - One word for each thing, everywhere (in Spanish, money is "dinero", never "plata", and the page on it and the water is "Costos"; Home Assistant's own words where it has one, but for our settings: they are "Ajustes", and "Configuración" is only its menu): the same in the panel, Configure, the messages and the manual.
 - **What a zone's soil lacks is its deficit** ("Déficit" on screen in Spanish, "déficit hídrico" where it is explained): never "dryness", "sequedad". A zone "waters tonight" or "doesn't water tonight" ("Riega esta noche"), and what holds it is said ("Waits for the wind"): never "due", "le toca".
+- **A deficit is never a bare negative** (D-94): with water to spare it says so, "3 mm to spare", "sobran 3 mm". The words come ready from the integration (`messages.deficit`). Only the chart's scale goes under 0%, and it says what that is.
 - **What is over is told in the past** (D-75): "not needed" tonight, "wasn't needed" last night. It is one sentence in the tables with both, `[no hace falta|no hizo falta]`, and `Past` picks the second, so a reason can't have one tense without the other.
 - A setting's code (`budget.spread`) is never shown.
 - "Optional" isn't written; what is required has an asterisk, as in Home Assistant.
-- Numbers in the user's own format, with the unit, the litres in the integration's ready-made sentences too (`readable` in `frontend/src/format.ts`). Litres first, minutes after them.
+- Every number, sum of money, percentage, date and time as Home Assistant writes it for this user, with the unit, in the integration's sentences too. Only `frontend/src/format.ts` writes them (D-90). Litres first, minutes after them.
 
 ## 9. Phone first, and for everyone
 

@@ -9,12 +9,12 @@
     "choices": [
      {
       "label": "Conservador",
-      "says": "Suele ser el que más dinero guarda para después, así que puede dar menos agua ahora. Calcula como si viniera seco: hasta fin de mes, un 20% más de evaporación que lo habitual y nada de lluvia, diga lo que diga el pronóstico.",
+      "says": "Suele ser el que más dinero guarda para después, así que puede dar menos agua ahora. Calcula como si viniera seco: hasta fin de mes, un ⟦n:20⟧% más de evaporación que lo habitual y nada de lluvia, diga lo que diga el pronóstico.",
       "value": "strict"
      },
      {
       "label": "Equilibrado",
-      "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta 7 días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
+      "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta ⟦n:7⟧ días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
       "value": "normal"
      },
      {
@@ -104,7 +104,7 @@
     "advanced": false,
     "changed": true,
     "choices": null,
-    "default": 8.0,
+    "default": 8,
     "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
     "high": 100,
     "key": "due_mm",
@@ -123,7 +123,7 @@
     "advanced": false,
     "changed": true,
     "choices": null,
-    "default": 8.0,
+    "default": 8,
     "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
     "high": 100,
     "key": "due_mm",
@@ -140,13 +140,13 @@
   ],
   "first_day": "2026-03-06",
   "last_day": "2027-04-09",
-  "made_with": "c24fd15c9d6c9641",
+  "made_with": "b6eed6edc56b8d8a",
   "manual": "https://github.com/alexisml/sprink-o-matic/blob/main/docs/manual/simulator.md",
   "mid_month": "Empieza a mitad de un mes de facturación: la simulación tiene para los días que quedan el dinero del mes entero.",
   "money": {
-   "budget.summer": "$ 3 000",
-   "budget.winter": "$ 1 500",
-   "budget.year": "$ 15 000"
+   "budget.summer": "⟦m:3000.00⟧",
+   "budget.winter": "⟦m:1500.00⟧",
+   "budget.year": "⟦m:15000.00⟧"
   },
   "months": [
    {
@@ -280,8 +280,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 3000 L",
-     "Verge: regó, unos 1950 L"
+     "Lawn: regó, unos ⟦n:3000⟧ L",
+     "Verge: regó, unos ⟦n:1950⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -347,8 +347,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 2975 L",
-     "Verge: regó, unos 1950 L"
+     "Lawn: regó, unos ⟦n:2975⟧ L",
+     "Verge: regó, unos ⟦n:1950⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -382,8 +382,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 2950 L",
-     "Verge: regó, unos 1950 L"
+     "Lawn: regó, unos ⟦n:2950⟧ L",
+     "Verge: regó, unos ⟦n:1950⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -417,8 +417,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 2875 L",
-     "Verge: regó, unos 1925 L"
+     "Lawn: regó, unos ⟦n:2875⟧ L",
+     "Verge: regó, unos ⟦n:1925⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -452,8 +452,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 2825 L",
-     "Verge: regó, unos 1900 L"
+     "Lawn: regó, unos ⟦n:2825⟧ L",
+     "Verge: regó, unos ⟦n:1900⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -487,8 +487,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 2750 L",
-     "Verge: regó, unos 1850 L"
+     "Lawn: regó, unos ⟦n:2750⟧ L",
+     "Verge: regó, unos ⟦n:1850⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -522,8 +522,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 3000 L",
-     "Verge: regó, unos 2000 L"
+     "Lawn: regó, unos ⟦n:3000⟧ L",
+     "Verge: regó, unos ⟦n:2000⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -589,8 +589,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 3000 L",
-     "Verge: regó, unos 2000 L"
+     "Lawn: regó, unos ⟦n:3000⟧ L",
+     "Verge: regó, unos ⟦n:2000⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -656,8 +656,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 1075 L",
-     "Verge: regó, unos 725 L"
+     "Lawn: regó, unos ⟦n:1075⟧ L",
+     "Verge: regó, unos ⟦n:725⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -688,8 +688,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -720,8 +720,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -752,8 +752,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -784,8 +784,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -816,8 +816,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -848,8 +848,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -880,8 +880,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -912,8 +912,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -944,8 +944,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -976,8 +976,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1008,8 +1008,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1040,8 +1040,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1072,8 +1072,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1104,8 +1104,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1136,8 +1136,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1168,8 +1168,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1200,8 +1200,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1232,8 +1232,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1264,8 +1264,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 14 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 14 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:14⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1287,10 +1287,10 @@
    "rain_unknown": 0,
    "solar_missing": 0
   },
-  "made_with": "c24fd15c9d6c9641",
+  "made_with": "b6eed6edc56b8d8a",
   "money": {
-   "cost": "$ 2 549",
-   "real": "$ 0"
+   "cost": "⟦m:2549.00⟧",
+   "real": "⟦m:0.00⟧"
   },
   "note_keys": [
    "settings_now",
@@ -1302,11 +1302,11 @@
   ],
   "notes": [
    "Se aplican los ajustes y la tarifa de hoy a todos los días del período, no los de entonces.",
-   "El viento es el promedio de la hora en cada minuto: la simulación no ve un rato de viento o de calma dentro de una hora. Noches en que eso pudo cambiar la decisión (las lecturas más baja y más alta de la hora quedan a ambos lados del límite, o no se guardaron): 0.",
+   "El viento es el promedio de la hora en cada minuto: la simulación no ve un rato de viento o de calma dentro de una hora. Noches en que eso pudo cambiar la decisión (las lecturas más baja y más alta de la hora quedan a ambos lados del límite, o no se guardaron): ⟦n:0⟧.",
    "Los costos son estimados: la casa se toma con su consumo esperado del mes.",
    "Sin historial de ráfagas: el viento promedio de cada hora ocupa su lugar.",
    "Sin pronóstico: la lluvia por venir nunca frena una noche, así que la simulación riega más que con uno.",
-   "Arranca como una instalación nueva, con el balance calculado desde el 2027-01-30."
+   "Arranca como una instalación nueva, con el balance calculado desde el ⟦d:2027-01-30⟧."
   ],
   "period": [
    "2027-03-01",
@@ -1391,8 +1391,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 3000 L",
-     "Verge: regó, unos 1950 L"
+     "Lawn: regó, unos ⟦n:3000⟧ L",
+     "Verge: regó, unos ⟦n:1950⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -1490,8 +1490,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 3000 L",
-     "Verge: regó, unos 2000 L"
+     "Lawn: regó, unos ⟦n:3000⟧ L",
+     "Verge: regó, unos ⟦n:2000⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -1589,8 +1589,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 2950 L",
-     "Verge: regó, unos 1950 L"
+     "Lawn: regó, unos ⟦n:2950⟧ L",
+     "Verge: regó, unos ⟦n:1950⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -1688,8 +1688,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 3000 L",
-     "Verge: regó, unos 1950 L"
+     "Lawn: regó, unos ⟦n:3000⟧ L",
+     "Verge: regó, unos ⟦n:1950⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -1787,8 +1787,8 @@
     "rain_mm": 0.0,
     "reason": "watered",
     "says": [
-     "Lawn: regó, unos 3000 L",
-     "Verge: regó, unos 1950 L"
+     "Lawn: regó, unos ⟦n:3000⟧ L",
+     "Verge: regó, unos ⟦n:1950⟧ L"
     ],
     "stopped": null,
     "verdicts": {
@@ -1883,8 +1883,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1915,8 +1915,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1947,8 +1947,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -1979,8 +1979,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2011,8 +2011,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2043,8 +2043,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2075,8 +2075,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2107,8 +2107,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2139,8 +2139,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2171,8 +2171,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2203,8 +2203,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2235,8 +2235,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2267,8 +2267,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2299,8 +2299,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2331,8 +2331,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2363,8 +2363,8 @@
     "rain_mm": 0.0,
     "reason": "money",
     "says": [
-     "Lawn: no regó: no alcanzó el presupuesto (unos 666 de unos 3000 L)",
-     "Verge: no regó: no alcanzó el presupuesto (unos 666 de unos 2000 L)"
+     "Lawn: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:3000⟧ L)",
+     "Verge: no regó: no alcanzó el presupuesto (unos ⟦n:666⟧ de unos ⟦n:2000⟧ L)"
     ],
     "stopped": null,
     "verdicts": {
@@ -2386,12 +2386,12 @@
    "rain_unknown": 0,
    "solar_missing": 0
   },
-  "made_with": "c24fd15c9d6c9641",
+  "made_with": "b6eed6edc56b8d8a",
   "money": {
-   "budget.summer": "$ 1 500",
-   "budget.winter": "$ 1 500",
-   "cost": "$ 1 235",
-   "real": "$ 0"
+   "budget.summer": "⟦m:1500.00⟧",
+   "budget.winter": "⟦m:1500.00⟧",
+   "cost": "⟦m:1235.00⟧",
+   "real": "⟦m:0.00⟧"
   },
   "note_keys": [
    "settings_now",
@@ -2403,11 +2403,11 @@
   ],
   "notes": [
    "Se aplican los ajustes y la tarifa de hoy a todos los días del período, no los de entonces.",
-   "El viento es el promedio de la hora en cada minuto: la simulación no ve un rato de viento o de calma dentro de una hora. Noches en que eso pudo cambiar la decisión (las lecturas más baja y más alta de la hora quedan a ambos lados del límite, o no se guardaron): 0.",
+   "El viento es el promedio de la hora en cada minuto: la simulación no ve un rato de viento o de calma dentro de una hora. Noches en que eso pudo cambiar la decisión (las lecturas más baja y más alta de la hora quedan a ambos lados del límite, o no se guardaron): ⟦n:0⟧.",
    "Los costos son estimados: la casa se toma con su consumo esperado del mes.",
    "Sin historial de ráfagas: el viento promedio de cada hora ocupa su lugar.",
    "Sin pronóstico: la lluvia por venir nunca frena una noche, así que la simulación riega más que con uno.",
-   "Arranca como una instalación nueva, con el balance calculado desde el 2027-01-30."
+   "Arranca como una instalación nueva, con el balance calculado desde el ⟦d:2027-01-30⟧."
   ],
   "period": [
    "2027-03-01",

@@ -62,7 +62,7 @@ class ClosedMonth:
     total_m3: float
     irrigation_m3: float
     cost: float | None          # irrigation's extra that month; None: a price it needed was lost
-    estimated: bool = False     # the house's m3 was not metered
+    estimated: bool = False     # the house's m3 was not metered, or some litres come from an estimated flow
     metered_m3: float | None = None     # what the supply's meter counted
 
     def __post_init__(self):
@@ -200,6 +200,7 @@ class Money:
     limited_by: str             # 'month' | '12_months' | 'yolo'
     allowance_l: float          # litres still affordable: the one pool, every zone (F-202); inf: any amount
     outside_m3: float = 0.0     # what someone else watered: counted in no figure of the money
+    estimated_12: bool = False  # any of the 12 months is an estimate
 
     @property
     def estimated(self) -> bool:
@@ -211,12 +212,12 @@ class Money:
 
     @property
     def left(self) -> float | None:
-        """What is left of the cap; None under YOLO (there is none), or when what was spent isn't known."""
+        """What is left of the cap; None with care No limit (there is none), or when what was spent isn't known."""
         return None if self.yolo or self.spent is None else max(self.cap - self.spent, 0.0)
 
     @property
     def unlimited(self) -> bool:
-        """The money sets no limit: YOLO, or a tariff and a budget under which it pays any amount (F-061)."""
+        """The money sets no limit: care No limit, or a tariff and a budget under which it pays any amount (F-061)."""
         return math.isinf(self.allowance_l)
 
 
@@ -231,23 +232,24 @@ def money(settings: Settings, today: dt.date, use: MonthUse, closed: list[Closed
     previous = sorted((m for m in closed if m.start < start), key=lambda m: m.start)[-11:]
     costs = [m.priced(t) for m in previous]
     spent_12 = tariff.total((spent, *costs))
+    estimated_12 = bool(by) or any(m.estimated and cost != 0 for m, cost in zip(previous, costs, strict=True))
     ceil_ = ceiling(start, b)
     effective = ceil_ * (1 - b.margin)
     room_12 = b.year * (1 - b.margin) - sum(c or 0.0 for c in costs)          # one not known holds nothing back
     if care is Care.YOLO:
         return Money(start, days_left, ceil_, effective, house, by, irrigation_m3, spent, spent_12,
-                     math.inf, "yolo", math.inf, outside_m3)
+                     math.inf, "yolo", math.inf, outside_m3, estimated_12)
     cap, limited_by = (effective, "month") if effective <= room_12 else (max(room_12, 0.0), "12_months")
     allowance_l = tariff.m3_affordable(house, irrigation_m3, cap, t) * 1000
     return Money(start, days_left, ceil_, effective, house, by, irrigation_m3, spent, spent_12,
-                 cap, limited_by, allowance_l, outside_m3)
+                 cap, limited_by, allowance_l, outside_m3, estimated_12)
 
 
 # ---- backing off -------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Pace:
-    affordable: float           # waterings of every zone together the pool still pays (inf in YOLO)
+    affordable: float           # waterings of every zone together the pool still pays (inf: no limit)
     asked: int                  # waterings the rest of the month asks for
     threshold: float            # tonight's due mark, mm (inf: no money)
     stretched: bool

@@ -4,7 +4,7 @@ import json
 import re
 
 import pytest
-from sprink_o_matic.core import events, gone, messages, report, view, water
+from sprink_o_matic.core import events, messages, report, view, water
 from sprink_o_matic.core import night as N
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.messages import Join, render
@@ -21,6 +21,7 @@ MARK = {"en": "about ", "es": "unos "}
 A_SETTING = "a limit or a setting, as it was typed"
 READ = "a sensor's reading"
 ON_THE_PAGE = "the page puts it in with the figure (`about` in ui.ts), tested in the browser"
+STILL_OWED = "what a zone is still to get, worked out by the plan, not water that was given"
 BY_ITS_WORDS = "its own words say so: 'about', 'estimate'"
 NO_MARK = {
     "alert.night_max_reached": A_SETTING, "need.limit.night_max": A_SETTING, "panel.limit_plan_max": A_SETTING,
@@ -31,7 +32,7 @@ NO_MARK = {
     "panel.warn.tank_ignored": READ, "panel.warn.tank_ignored_flow": READ, "panel.warn.tank_ignored_held": READ,
     "panel.warn.tank_ignored_again": READ, "tank.fallback_over": READ,
     "settings.coverage.need": BY_ITS_WORDS, "panel.warn.coverage_short": BY_ITS_WORDS,
-    "panel.confirm.tank_full": BY_ITS_WORDS}
+    "panel.confirm.tank_full": BY_ITS_WORDS, "zone_litres": STILL_OWED}
 
 
 def test_every_sentence_with_litres_has_the_mark_or_says_why_not():
@@ -45,13 +46,6 @@ def test_every_sentence_with_litres_has_the_mark_or_says_why_not():
 def test_every_mark_is_none_in_a_message_kept_from_before_it():
     marks = {m for text in messages.EN.values() for m in re.findall(r"\{(\w*estimated)\}", text)}
     assert marks == set(messages.NO_MARKS)
-
-
-def test_the_spent_budgets_notice_goes_by_the_months_money():
-    for estimated in (True, False):
-        said = render(gone.message(gone.Gone(spent=1200.0, estimated=estimated, cap=1300.0), {}))
-        assert ("about $ 1 200 of $ 1 300" in said) == estimated and "$ 1 200 of" in said
-    assert gone.Gone().estimated                                    # one kept from before the flag
 
 
 def _strings(x):

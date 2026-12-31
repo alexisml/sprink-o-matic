@@ -30,7 +30,7 @@ from . import words
 from .const import DOMAIN
 from .core import coverage, input_table, messages, soil, view
 from .core import fields as F
-from .core.messages import Message, Name
+from .core.messages import Message, Name, figure
 from .core.model import Settings
 from .panel import LANGUAGE, entry_shown, language, not_loaded
 from .settings_edit import Draft, digest, home_site, window_says, zone_of
@@ -100,7 +100,7 @@ def _says(draft: Draft, page: str) -> list[Message]:
     """What a page says of its values as a whole."""
     if page == "site":
         used = F.resolve(draft.settings, home_site(draft.hass))["site"]
-        return [Message("settings.site", {k: f"{used[k]:g}" for k in ("latitude", "longitude", "elevation_m")})]
+        return [Message("settings.site", {k: figure(used[k], "g") for k in ("latitude", "longitude", "elevation_m")})]
     if page == "waits":
         return soil.says(draft.settings)
     return window_says(draft.hass, draft.settings) if page == "window" else []

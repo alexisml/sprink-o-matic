@@ -1,9 +1,9 @@
 {
  "ask": {
   "asks": [
-   "Forzar completo, 4 mm está marcado para la noche del 2026-12-17. Al guardar se cancela.",
-   "En un día promedio del mes más caluroso las zonas necesitan unos 1575 L.",
-   "El tanque se llena muy despacio: puede dar el 44%."
+   "Forzar completo, ⟦n:4⟧ mm está marcado para la noche del ⟦d:2026-12-17⟧. Al guardar se cancela.",
+   "En un día promedio del mes más caluroso las zonas necesitan unos ⟦n:1575⟧ L.",
+   "El tanque se llena muy despacio: puede dar el ⟦p:44⟧."
   ],
   "changed": true,
   "confirm": "bc8ce6f8ee6ace82",
@@ -182,7 +182,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 18.0,
+     "default": 18,
      "help": "Frenar por dinero nunca deja una zona con más déficit que esto.",
      "high": 300,
      "key": "budget_floor_mm",
@@ -199,7 +199,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 10.0,
+     "default": 10,
      "help": "El consumo propio de la casa en un mes, cuando no lo dice una factura ni un medidor.",
      "high": 1000,
      "key": "budget_expected_house_m3",
@@ -271,7 +271,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 80.0,
+     "default": 80,
      "help": "El sensor del presupuesto bueno dice cuánto costaría por mes dar a las zonas esta parte del agua que necesitan.",
      "high": 100,
      "key": "budget_good_pct",
@@ -435,7 +435,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 20.0,
+     "default": 20,
      "help": "En minutos al caudal medio de las zonas, donde pesa más la zona de más importancia.",
      "high": 600,
      "key": "night_catch_up_max_min",
@@ -452,7 +452,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 80.0,
+     "default": 80,
      "help": "En % del déficit al que se riega la zona: desde ahí se suma a una noche que abrió otra zona. 100 lo apaga.",
      "high": 100,
      "key": "night_join_pct",
@@ -469,7 +469,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 15.0,
+     "default": 15,
      "help": "El déficit hídrico desde el cual es extremo.",
      "high": 300,
      "key": "extreme_mm",
@@ -582,7 +582,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -605,7 +605,7 @@
  },
  "home": {
   "page": {
-   "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+   "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
    "fields": [
     {
      "above_low": false,
@@ -646,6 +646,16 @@
        "label": "El agua del mes",
        "says": null,
        "value": "month_litres"
+      },
+      {
+       "label": "La última lluvia",
+       "says": null,
+       "value": "last_rain"
+      },
+      {
+       "label": "El último riego",
+       "says": null,
+       "value": "last_watering"
       }
      ],
      "default": "limit",
@@ -699,6 +709,16 @@
        "label": "El agua del mes",
        "says": null,
        "value": "month_litres"
+      },
+      {
+       "label": "La última lluvia",
+       "says": null,
+       "value": "last_rain"
+      },
+      {
+       "label": "El último riego",
+       "says": null,
+       "value": "last_watering"
       }
      ],
      "default": "water",
@@ -752,9 +772,19 @@
        "label": "El agua del mes",
        "says": null,
        "value": "month_litres"
+      },
+      {
+       "label": "La última lluvia",
+       "says": null,
+       "value": "last_rain"
+      },
+      {
+       "label": "El último riego",
+       "says": null,
+       "value": "last_watering"
       }
      ],
-     "default": null,
+     "default": "last_rain",
      "help": "Una más, abajo. Vacía: ninguna.",
      "high": null,
      "key": "home_card_3",
@@ -764,7 +794,7 @@
      "nullable": true,
      "required": false,
      "unit": "",
-     "value": null
+     "value": "last_rain"
     },
     {
      "above_low": false,
@@ -805,9 +835,19 @@
        "label": "El agua del mes",
        "says": null,
        "value": "month_litres"
+      },
+      {
+       "label": "La última lluvia",
+       "says": null,
+       "value": "last_rain"
+      },
+      {
+       "label": "El último riego",
+       "says": null,
+       "value": "last_watering"
       }
      ],
-     "default": null,
+     "default": "last_watering",
      "help": "La última. Vacía: ninguna.",
      "high": null,
      "key": "home_card_4",
@@ -817,13 +857,30 @@
      "nullable": true,
      "required": false,
      "unit": "",
+     "value": "last_watering"
+    },
+    {
+     "above_low": false,
+     "advanced": false,
+     "changed": false,
+     "choices": null,
+     "default": null,
+     "help": "Con cuántos decimales va cada monto en el panel. Vacío: como los muestra Home Assistant, dos, o la precisión de visualización que le hayas puesto al sensor de ese monto.",
+     "high": 3,
+     "key": "home_decimals",
+     "kind": "integer",
+     "label": "Decimales del dinero",
+     "low": 0,
+     "nullable": true,
+     "required": false,
+     "unit": "",
      "value": null
     }
    ],
    "more": null,
    "page": "home",
    "says": [],
-   "seen": "a8cbaca908336014",
+   "seen": "7abcb4380d895255",
    "title": "Página de inicio",
    "zone": null
   },
@@ -869,7 +926,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -1165,7 +1222,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -1230,7 +1287,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -1269,11 +1326,11 @@
   "plans": {
    "changed": {
     "as_of": "2026-12-16T23:00-08:00",
-    "budget_cost": "$ 49",
-    "cost": "$ 49",
+    "budget_cost": "⟦m:49.25⟧",
+    "cost": "⟦m:49.25⟧",
     "estimated": true,
     "extra": false,
-    "extra_cost": "$ 0",
+    "extra_cost": "⟦m:0.00⟧",
     "litres": 4925,
     "minutes": 197,
     "night": "2026-12-17",
@@ -1301,11 +1358,11 @@
    },
    "now": {
     "as_of": "2026-12-16T23:00-08:00",
-    "budget_cost": "$ 49",
-    "cost": "$ 49",
+    "budget_cost": "⟦m:49.25⟧",
+    "cost": "⟦m:49.25⟧",
     "estimated": true,
     "extra": false,
-    "extra_cost": "$ 0",
+    "extra_cost": "⟦m:0.00⟧",
     "litres": 4925,
     "minutes": 197,
     "night": "2026-12-17",
@@ -1345,7 +1402,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 80.0,
+     "default": 80,
      "help": "Cuánto cuentan las sondas de suelo al lado del déficit propio de la integración. 0: solo se muestran; 100: deciden solas. Una zona puede fijar la suya.",
      "high": 100,
      "key": "probes_trust",
@@ -1407,7 +1464,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -1472,7 +1529,7 @@
      "nullable": true,
      "required": false,
      "unit": "°",
-     "value": -30.0
+     "value": -30
     },
     {
      "above_low": false,
@@ -1489,7 +1546,7 @@
      "nullable": true,
      "required": false,
      "unit": "°",
-     "value": -60.0
+     "value": -60
     },
     {
      "above_low": false,
@@ -1506,7 +1563,7 @@
      "nullable": true,
      "required": false,
      "unit": "m",
-     "value": 10.0
+     "value": 10
     },
     {
      "above_low": false,
@@ -1560,9 +1617,9 @@
    "more": null,
    "page": "site",
    "says": [
-    "En uso: -30, -60, 10 m. Lo que queda vacío acá es la ubicación de Home Assistant, de donde sale siempre el amanecer."
+    "En uso: ⟦n:-30⟧, ⟦n:-60⟧, ⟦n:10⟧ m. Lo que queda vacío acá es la ubicación de Home Assistant, de donde sale siempre el amanecer."
    ],
-   "seen": "151bee98322f0eff",
+   "seen": "30133f4f1a788515",
    "title": "Lugar",
    "zone": null
   },
@@ -1608,7 +1665,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -1688,7 +1745,7 @@
      "advanced": false,
      "changed": true,
      "choices": null,
-     "default": 0.0,
+     "default": 0,
      "help": "Al llegar a este nivel, el riego se detiene.",
      "high": 1000000,
      "key": "tank_reserve_l",
@@ -1722,7 +1779,7 @@
      "advanced": true,
      "changed": true,
      "choices": null,
-     "default": 0.0,
+     "default": 0,
      "help": "Del tanque, por hora; se supone, porque nada lo mide.",
      "high": 1000,
      "key": "tank_house_lph",
@@ -1739,7 +1796,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 12.0,
+     "default": 12,
      "help": "Una entrada de agua desde este caudal es un llenado.",
      "high": 1000,
      "key": "tank_refill_lpm",
@@ -1773,7 +1830,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 80.0,
+     "default": 80,
      "help": "Un medidor que dice más que esto se toma como error.",
      "high": 1000,
      "key": "tank_pump_max_lpm",
@@ -1978,7 +2035,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -2155,7 +2212,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -2185,7 +2242,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 12.0,
+     "default": 12,
      "help": "Viento medio por encima del cual la noche espera. Cada zona puede tener el suyo.",
      "high": 200,
      "key": "waits_wind_mean_kmh",
@@ -2202,7 +2259,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 25.0,
+     "default": 25,
      "help": "Ráfaga por encima de la cual la noche espera. Cada zona puede tener el suyo.",
      "high": 200,
      "key": "waits_gust_kmh",
@@ -2236,7 +2293,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 10.0,
+     "default": 10,
      "help": "Cuánto después de que se apaga la última entidad de 'pausar mientras' sigue el riego.",
      "high": 240,
      "key": "waits_pause_hold_min",
@@ -2253,7 +2310,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 2.0,
+     "default": 2,
      "help": "Lluvia pronosticada desde la cual una zona espera.",
      "high": 100,
      "key": "waits_forecast_skip_mm",
@@ -2304,7 +2361,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 3.0,
+     "default": 3,
      "help": "Una más corta solo arranca la bomba (0: sin mínimo).",
      "high": 60,
      "key": "waits_run_min",
@@ -2321,7 +2378,7 @@
      "advanced": false,
      "changed": true,
      "choices": null,
-     "default": 30.0,
+     "default": 30,
      "help": "Para que el agua se absorba, después de cada pasada (0: ninguno).",
      "high": 120,
      "key": "waits_soak_min",
@@ -2338,7 +2395,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 0.0,
+     "default": 0,
      "help": "El descanso es al menos esto por los minutos que regó la pasada (0: apagado).",
      "high": 10,
      "key": "waits_soak_factor",
@@ -2355,7 +2412,7 @@
      "advanced": false,
      "changed": true,
      "choices": null,
-     "default": 15.0,
+     "default": 15,
      "help": "Lo máximo de minutos de riego antes del descanso, entre las zonas que riegan una tras otra. Que sea menos que el límite del controlador. Vacío: 15 min, o la pasada más corta si es mayor.",
      "high": 120.0,
      "key": "waits_block_max_min",
@@ -2372,7 +2429,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 30.0,
+     "default": 30,
      "help": "La espera entre que cierra una válvula y abre la siguiente. Corta, la bomba sigue andando en el cambio; larga, para y arranca de nuevo.",
      "high": 600.0,
      "key": "waits_zone_gap_s",
@@ -2425,12 +2482,12 @@
    },
    "page": "waits",
    "says": [
-    "Pasadas más largas típicas antes de que el agua necesite un descanso para infiltrarse, en terreno llano, con difusores que dan unos 38 mm por hora y rotores que dan 25; más largas donde cae menos agua, más cortas en pendiente. El descanso entre ellas: de 30 a 60 minutos, al menos 60 en arcilla. Es solo una sugerencia: no cambia ningún valor.",
-    "Arcilla: unos 6–8 min con difusores, 13 min con rotores.",
-    "Franco arcilloso: unos 12 min con difusores, 19 min con rotores.",
-    "Franco: unos 15 min con difusores, 27 min con rotores.",
-    "Franco arenoso: unos 18 min con difusores, 33 min con rotores.",
-    "Arena: unos 26 min con difusores, 60 min con rotores."
+    "Pasadas más largas típicas antes de que el agua necesite un descanso para infiltrarse, en terreno llano, con difusores que dan unos ⟦n:38⟧ mm por hora y rotores que dan ⟦n:25⟧; más largas donde cae menos agua, más cortas en pendiente. El descanso entre ellas: de 30 a 60 minutos, al menos 60 en arcilla. Es solo una sugerencia: no cambia ningún valor.",
+    "Arcilla: unos 6–8 min con difusores, ⟦n:13⟧ min con rotores.",
+    "Franco arcilloso: unos ⟦n:12⟧ min con difusores, ⟦n:19⟧ min con rotores.",
+    "Franco: unos ⟦n:15⟧ min con difusores, ⟦n:27⟧ min con rotores.",
+    "Franco arenoso: unos ⟦n:18⟧ min con difusores, ⟦n:33⟧ min con rotores.",
+    "Arena: unos ⟦n:26⟧ min con difusores, ⟦n:60⟧ min con rotores."
    ],
    "seen": "c882dce68abd036a",
    "title": "Esperas",
@@ -2478,7 +2535,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -2558,8 +2615,8 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 0.0,
-     "help": "Minutos después de la hora o del sol; negativo: antes.",
+     "default": 0,
+     "help": "A cuánto de la hora o del sol empieza: 15 es 15 minutos después; -15, 15 minutos antes.",
      "high": 720,
      "key": "window_start_offset_min",
      "kind": "number",
@@ -2642,8 +2699,8 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": -15.0,
-     "help": "Minutos después de la hora o del sol; negativo: antes.",
+     "default": -15,
+     "help": "A cuánto de la hora o del sol termina: -15 es 15 minutos antes; 15, 15 minutos después.",
      "high": 720,
      "key": "window_end_offset_min",
      "kind": "number",
@@ -2726,7 +2783,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -2824,7 +2881,7 @@
      "advanced": false,
      "changed": true,
      "choices": null,
-     "default": 8.0,
+     "default": 8,
      "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
      "high": 100,
      "key": "due_mm",
@@ -2841,7 +2898,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 5.0,
+     "default": 5,
      "help": "Un riego menor que esto no vale la pena.",
      "high": 100,
      "key": "dose_min_mm",
@@ -2858,7 +2915,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 10.0,
+     "default": 10,
      "help": "Lo máximo que da una noche.",
      "high": 100,
      "key": "dose_max_mm",
@@ -2875,7 +2932,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 25.0,
+     "default": 25,
      "help": "El balance nunca pasa de este déficit.",
      "high": 300,
      "key": "cap_mm",
@@ -2892,7 +2949,7 @@
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 3.0,
+     "default": 3,
      "help": "Lo que pase de lleno por más que esto se escurre.",
      "high": 50,
      "key": "surplus_mm",
@@ -2994,7 +3051,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 1.0,
+     "default": 1,
      "help": "Cuando no alcanza para todas, las zonas con más importancia reciben más y, a igual déficit, riegan primero. Una con 2 termina con la mitad del déficit que una con 1.",
      "high": 100,
      "key": "weight",
@@ -3337,7 +3394,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },
@@ -3435,7 +3492,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 8.0,
+     "default": 8,
      "help": "La zona necesita agua cuando su déficit hídrico llega a esto.",
      "high": 100,
      "key": "due_mm",
@@ -3445,14 +3502,14 @@
      "nullable": false,
      "required": false,
      "unit": "mm",
-     "value": 8.0
+     "value": 8
     },
     {
      "above_low": false,
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 5.0,
+     "default": 5,
      "help": "Un riego menor que esto no vale la pena.",
      "high": 100,
      "key": "dose_min_mm",
@@ -3462,14 +3519,14 @@
      "nullable": false,
      "required": false,
      "unit": "mm",
-     "value": 5.0
+     "value": 5
     },
     {
      "above_low": false,
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 10.0,
+     "default": 10,
      "help": "Lo máximo que da una noche.",
      "high": 100,
      "key": "dose_max_mm",
@@ -3479,14 +3536,14 @@
      "nullable": false,
      "required": false,
      "unit": "mm",
-     "value": 10.0
+     "value": 10
     },
     {
      "above_low": false,
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 25.0,
+     "default": 25,
      "help": "El balance nunca pasa de este déficit.",
      "high": 300,
      "key": "cap_mm",
@@ -3496,14 +3553,14 @@
      "nullable": false,
      "required": false,
      "unit": "mm",
-     "value": 25.0
+     "value": 25
     },
     {
      "above_low": false,
      "advanced": true,
      "changed": false,
      "choices": null,
-     "default": 3.0,
+     "default": 3,
      "help": "Lo que pase de lleno por más que esto se escurre.",
      "high": 50,
      "key": "surplus_mm",
@@ -3513,7 +3570,7 @@
      "nullable": false,
      "required": false,
      "unit": "mm",
-     "value": 3.0
+     "value": 3
     },
     {
      "above_low": false,
@@ -3605,7 +3662,7 @@
      "advanced": false,
      "changed": false,
      "choices": null,
-     "default": 1.0,
+     "default": 1,
      "help": "Cuando no alcanza para todas, las zonas con más importancia reciben más y, a igual déficit, riegan primero. Una con 2 termina con la mitad del déficit que una con 1.",
      "high": 100,
      "key": "weight",
@@ -3615,7 +3672,7 @@
      "nullable": false,
      "required": false,
      "unit": "",
-     "value": 1.0
+     "value": 1
     },
     {
      "above_low": true,
@@ -3902,7 +3959,7 @@
    "more": null,
    "page": "zones",
    "says": [],
-   "seen": "19da4988ac7d3a41",
+   "seen": "2fc0003433a261b6",
    "title": "Zonas",
    "zone": null
   },
@@ -3948,7 +4005,7 @@
     "title": "Sondas de suelo"
    },
    {
-    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro. No cambia nada del riego.",
+    "about": "Qué cifras muestra arriba el Inicio del panel, hasta cuatro, y con cuántos decimales escribe el panel el dinero. No cambia nada del riego.",
     "page": "home",
     "title": "Página de inicio"
    },

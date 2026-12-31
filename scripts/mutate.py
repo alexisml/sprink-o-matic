@@ -6,9 +6,10 @@ A mutant that survives is a line no test holds to what it does. Kill it with a t
 Usage:
   uv run python scripts/mutate.py                    # the lines changed since origin/main, core and panel
   uv run python scripts/mutate.py panel              # the panel alone (needs `npm ci` in frontend/)
-  uv run python scripts/mutate.py panel --container  # the same in Docker, held to two processors
+  uv run python scripts/mutate.py panel --container  # the same in Docker
   uv run python scripts/mutate.py core --tests tests/core/test_home.py tests/core/test_view.py
   uv run python scripts/mutate.py panel --tests simulator.spec.ts
+  uv run python scripts/mutate.py --workers 6        # six at a time, not two
   uv run python scripts/mutate.py --whole            # all of each changed file
   uv run python scripts/mutate.py --base HEAD~1      # changed since another commit
 
@@ -35,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STRYKER = "@stryker-mutator/core@10.2.0"
 COSMIC_RAY = "cosmic-ray==8.10.0"
-CONTAINER_CPUS = 2
+WORKERS = 2                                  # processors in use at a time: the machine is somebody's
 CORE, PANEL = "custom_components/sprink_o_matic/core", "frontend/src"
 # Swaps of operators that fail on any test (`a | b` as `a ** b`), or that say what another one says already.
 NOISE = [r"core/ReplaceBinaryOperator_(?!Sub_Add|Add_Sub|Mul_Div|Div_Mul|BitOr_BitAnd|BitAnd_BitOr)",
@@ -72,7 +73,7 @@ def image(lock: str) -> str:
     return f"mcr.microsoft.com/playwright:v{version}-noble"
 
 
-def in_container(command: list[str], env: dict[str, str]) -> None:
+def in_container(command: list[str], env: dict[str, str], cpus: int) -> None:
     """Runs it on a copy of the files as they are, with node_modules of its own: the Mac's aren't Linux's."""
     with tempfile.TemporaryDirectory() as tmp:
         for name in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0"):
@@ -81,7 +82,7 @@ def in_container(command: list[str], env: dict[str, str]) -> None:
                 shutil.copy2(ROOT / name, Path(tmp) / name)
         given = [x for name, value in env.items() for x in ("-e", f"{name}={value}")]
         me = f"{os.getuid()}:{os.getgid()}"                  # what it writes is mine, to be deleted after
-        run("docker", "run", "--rm", "--init", f"--cpus={CONTAINER_CPUS}", "--user", me, "-e", "HOME=/tmp",
+        run("docker", "run", "--rm", "--init", f"--cpus={cpus}", "--user", me, "-e", "HOME=/tmp",
             *given, "-v", f"{tmp}:/repo", "-w", "/repo",
             image((ROOT / "frontend/package-lock.json").read_text()), "sh", "-c",
             'npm ci --prefix frontend --no-audit --no-fund && exec "$@"', "sh", *command)
@@ -90,25 +91,30 @@ def in_container(command: list[str], env: dict[str, str]) -> None:
         shutil.copy2(Path(tmp) / "frontend/test-results/mutation.json", results)
 
 
-def panel(files: dict[str, list[tuple[int, int]]], whole: bool, tests: list[str], container: bool) -> None:
+def panel(files: dict[str, list[tuple[int, int]]], whole: bool, tests: list[str], workers: int, container: bool
+          ) -> None:
     what = [f if whole else f"{f}:{first}-{last}" for f, stretches in files.items() for first, last in stretches]
     command = ["npx", "-y", STRYKER, "run", "frontend/stryker.config.mjs", "--mutate", ",".join(dict.fromkeys(what))]
-    env = {"SPECS": " ".join(tests)} if tests else {}
+    env = {"WORKERS": str(workers)} | ({"SPECS": " ".join(tests)} if tests else {})
     if container:
-        in_container(command, env | {"WORKERS": str(CONTAINER_CPUS)})
+        in_container(command, env, workers)
     else:
         run(*command, **env)
 
 
-def core(base: str, files: dict[str, list[tuple[int, int]]], whole: bool, tests: list[str]) -> None:
+def pytest_command(workers: int, tests: list[str]) -> str:
+    return f"{sys.executable} -m pytest -x -n {workers} -p no:cacheprovider {' '.join(tests or ['tests/core'])}"
+
+
+def core(base: str, files: dict[str, list[tuple[int, int]]], whole: bool, tests: list[str], workers: int) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         tree, tool = Path(tmp) / "tree", ("uvx", "--from", COSMIC_RAY)
         run("git", "worktree", "add", "--detach", str(tree), "HEAD")
         try:
-            test = f"{sys.executable} -m pytest -x -n auto -p no:cacheprovider {' '.join(tests or ['tests/core'])}"
             (Path(tmp) / "cr.toml").write_text("\n".join([
                 "[cosmic-ray]", f"module-path = {json.dumps(list(files))}", "timeout = 600.0", "excluded-modules = []",
-                f"test-command = {json.dumps(test)}", "[cosmic-ray.distributor]", 'name = "local"',
+                f"test-command = {json.dumps(pytest_command(workers, tests))}",
+                "[cosmic-ray.distributor]", 'name = "local"',
                 "[cosmic-ray.filters.git-filter]", f"branch = {json.dumps(base)}",
                 "[cosmic-ray.filters.operators-filter]", f"exclude-operators = {json.dumps(NOISE)}"]))
             config, session = str(Path(tmp) / "cr.toml"), str(Path(tmp) / "session.sqlite")
@@ -126,14 +132,19 @@ def core(base: str, files: dict[str, list[tuple[int, int]]], whole: bool, tests:
             run("git", "worktree", "remove", "--force", str(tree))
 
 
-def main() -> None:
+def options(given: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("part", nargs="?", choices=["core", "panel"], help="one of the two; both without it")
     p.add_argument("--base", default="origin/main")
     p.add_argument("--whole", action="store_true", help="all of each changed file, not its changed lines")
     p.add_argument("--tests", nargs="+", default=[], help="the tests to run on each mutant (default: all of its part)")
-    p.add_argument("--container", action="store_true", help="the panel's in Docker, held to two processors")
-    a = p.parse_args()
+    p.add_argument("--container", action="store_true", help="the panel's in Docker")
+    p.add_argument("--workers", type=int, default=WORKERS, help="tests at a time (default: %(default)s)")
+    return p.parse_args(given)
+
+
+def main() -> None:
+    a = options()
     base = git("merge-base", a.base, "HEAD").strip()
     files = changed(git("diff", "-U0", base, "--", f"{CORE}/*.py", f"{PANEL}/*.ts"))
     for part, under in (("core", CORE), ("panel", PANEL)):
@@ -143,9 +154,9 @@ def main() -> None:
         if not its:
             print(f"{part}: nothing changed since {a.base}")
         elif part == "core":
-            core(base, its, a.whole, a.tests)
+            core(base, its, a.whole, a.tests, a.workers)
         else:
-            panel(its, a.whole, a.tests, a.container)
+            panel(its, a.whole, a.tests, a.workers, a.container)
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ from .core import fields as F
 from .core import force as force_mod
 from .core import meter as meter_mod
 from .core import night as night_mod
-from .core.messages import Join, Message, Name
+from .core.messages import Join, Message, Name, date, figure
 from .core.model import Settings, Site, block_max_pending
 from .probes import is_rain
 from .probes import kind as probe_kind
@@ -376,7 +376,7 @@ class Draft:
         far = F.site_far(change.settings, home)
         if not far or far == F.site_far(self.settings, home):
             return None
-        return Message("settings.ask.site_far", {"km": f"{far:.0f}"})
+        return Message("settings.ask.site_far", {"km": figure(far)})
 
     def coverage_short(self, change: Change) -> coverage.Coverage | None:
         """The coverage (F-227) a change of the tank or the window leaves short: not as it was already."""
@@ -652,13 +652,13 @@ class Draft:
         if night_mod.under_way(rt.state.night) and not rt.state.night.dry_run:
             what = "watering" if rt.state.night.watering else "night"
             out.append(Message(f"settings.ask.{what}") if rt.night_goes_on(self._settings()) else
-                       Message(f"settings.ask.{what}_ends", {"night": str(rt.state.night.night)}))
+                       Message(f"settings.ask.{what}_ends", {"night": date(rt.state.night.night)}))
             if {z["key"] for z in self.zones} - {z.key for z in rt.settings.zones}:
                 out.append(Message("settings.ask.new_zone"))
             if input_table.changed(rt.entities, self.entities) & input_table.DECIDING:
                 out.append(Message("settings.ask.deciding"))
         if f := rt.state.forced:
-            out.append(Message("settings.ask.force", {"force": force_mod.label(f), "night": f.night.isoformat()}))
+            out.append(Message("settings.ask.force", {"force": force_mod.label(f), "night": date(f.night)}))
         return out
 
     def tell_runtime(self, coverage_accepted: bool) -> None:
@@ -673,7 +673,7 @@ class Draft:
         if self.tank_saved or self._tank_part() != self._tank_stored:
             rt.heed_tank_sensor()
         if self.changed and (f := rt.state.forced):
-            rt.drop_force("settings_changed", Message("force.dropped_settings", {"night": f.night.isoformat()}))
+            rt.drop_force("settings_changed", Message("force.dropped_settings", {"night": date(f.night)}))
 
     def _runtime(self):
         """The runtime of the entry edited, once it has a state."""

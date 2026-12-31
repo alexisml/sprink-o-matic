@@ -250,11 +250,11 @@
         "data_description": {
           "window_start_at": "A clock time; or leave it empty and pick the sun below.",
           "window_start_sun": "Sunrise or sunset, instead of a clock time.",
-          "window_start_offset_min": "Minutes after the time or the sun event; negative: before.",
+          "window_start_offset_min": "How far from the time or the sun event it starts: 15 is 15 minutes after it, -15 is 15 minutes before.",
           "window_start_earliest": "A start earlier than this waits for it.",
           "window_end_at": "A clock time; or leave it empty and pick the sun below.",
           "window_end_sun": "Sunrise or sunset, instead of a clock time.",
-          "window_end_offset_min": "Minutes after the time or the sun event; negative: before.",
+          "window_end_offset_min": "How far from the time or the sun event it ends: -15 is 15 minutes before it, 15 is 15 minutes after.",
           "window_end_latest": "An end later than this ends here instead."
         }
       },
@@ -340,18 +340,20 @@
       },
       "home": {
         "title": "Home page",
-        "description": "The figures at the top of the panel's Home. {error}",
+        "description": "The figures at the top of the panel's Home, and how the panel writes money. {error}",
         "data": {
           "home_card_1": "First figure",
           "home_card_2": "Second figure",
           "home_card_3": "Third figure",
-          "home_card_4": "Fourth figure"
+          "home_card_4": "Fourth figure",
+          "home_decimals": "Decimals of money"
         },
         "data_description": {
           "home_card_1": "The figure on the left.",
           "home_card_2": "The one beside it.",
           "home_card_3": "One more, under them. Empty: none.",
-          "home_card_4": "The last one. Empty: none."
+          "home_card_4": "The last one. Empty: none.",
+          "home_decimals": "How many decimals every sum of money has on the panel. Empty: as Home Assistant shows them, two, or the display precision you gave the sensor of that sum."
         }
       }
     },
@@ -646,11 +648,11 @@
         "data_description": {
           "window_start_at": "A clock time; or leave it empty and pick the sun below.",
           "window_start_sun": "Sunrise or sunset, instead of a clock time.",
-          "window_start_offset_min": "Minutes after the time or the sun event; negative: before.",
+          "window_start_offset_min": "How far from the time or the sun event it starts: 15 is 15 minutes after it, -15 is 15 minutes before.",
           "window_start_earliest": "A start earlier than this waits for it.",
           "window_end_at": "A clock time; or leave it empty and pick the sun below.",
           "window_end_sun": "Sunrise or sunset, instead of a clock time.",
-          "window_end_offset_min": "Minutes after the time or the sun event; negative: before.",
+          "window_end_offset_min": "How far from the time or the sun event it ends: -15 is 15 minutes before it, 15 is 15 minutes after.",
           "window_end_latest": "An end later than this ends here instead."
         }
       },
@@ -758,18 +760,20 @@
       },
       "home": {
         "title": "Home page",
-        "description": "The figures at the top of the panel's Home. {error}",
+        "description": "The figures at the top of the panel's Home, and how the panel writes money. {error}",
         "data": {
           "home_card_1": "First figure",
           "home_card_2": "Second figure",
           "home_card_3": "Third figure",
-          "home_card_4": "Fourth figure"
+          "home_card_4": "Fourth figure",
+          "home_decimals": "Decimals of money"
         },
         "data_description": {
           "home_card_1": "The figure on the left.",
           "home_card_2": "The one beside it.",
           "home_card_3": "One more, under them. Empty: none.",
-          "home_card_4": "The last one. Empty: none."
+          "home_card_4": "The last one. Empty: none.",
+          "home_decimals": "How many decimals every sum of money has on the panel. Empty: as Home Assistant shows them, two, or the display precision you gave the sensor of that sum."
         }
       }
     },
@@ -949,6 +953,26 @@
     "setup_failed": {
       "title": "Sprink-O-Matic couldn't start",
       "description": "Stored settings can't be used, so nothing is watered: {why}. Open Configure (Settings → Devices & services → Sprink-O-Matic): it says what it can't use and leaves it out. Set what you need there and save. If a newer release stored them, you can install that release again instead."
+    },
+    "settings_held": {
+      "title": "Sprink-O-Matic: stored settings can't be used",
+      "description": "These stored settings can't be used, so nothing is watered: {why}. The rest goes on with the last settings that worked. Open Settings in the Sprink-O-Matic panel, or Configure (Settings → Devices & services → Sprink-O-Matic): set them there and save. Then the mode you had comes back by itself."
+    },
+    "settings_held_off": {
+      "title": "Sprink-O-Matic: stored settings can't be used",
+      "description": "These stored settings can't be used, so nothing is watered: {why}. The rest goes on with the last settings that worked. Open Settings in the Sprink-O-Matic panel, or Configure (Settings → Devices & services → Sprink-O-Matic): set them there and save. The mode stays Off until you choose another."
+    },
+    "settings_passed": {
+      "title": "Sprink-O-Matic: stored settings can't be used",
+      "description": "These stored settings can't be used: {why}. The watering doesn't depend on them and goes on; the last ones that worked are used in their place. Open Settings in the Sprink-O-Matic panel, or Configure (Settings → Devices & services → Sprink-O-Matic): set them there and save."
+    },
+    "state_lost": {
+      "title": "Sprink-O-Matic: something saved couldn't be read",
+      "description": "This part of what Sprink-O-Matic had saved couldn't be read, and starts over: {parts}. Watering depends on it, so the mode is Off. Look at what the panel shows now (if it is the tank's level, press Tank full when it is full), then choose the mode again. A backup from before has the old figures."
+    },
+    "state_restarted": {
+      "title": "Sprink-O-Matic: something saved couldn't be read",
+      "description": "This part of what Sprink-O-Matic had saved couldn't be read, and starts over: {parts}. Watering goes on. There is nothing to do: ignore this once read."
     },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} is disabled",
@@ -1218,7 +1242,9 @@
         "zones": "Zones that water tonight",
         "tank": "The tank's level",
         "month_cost": "The month's cost",
-        "month_litres": "The month's water"
+        "month_litres": "The month's water",
+        "last_rain": "The last rain",
+        "last_watering": "The last watering"
       }
     },
     "home_card_2": {
@@ -1229,7 +1255,9 @@
         "zones": "Zones that water tonight",
         "tank": "The tank's level",
         "month_cost": "The month's cost",
-        "month_litres": "The month's water"
+        "month_litres": "The month's water",
+        "last_rain": "The last rain",
+        "last_watering": "The last watering"
       }
     },
     "home_card_3": {
@@ -1240,7 +1268,9 @@
         "zones": "Zones that water tonight",
         "tank": "The tank's level",
         "month_cost": "The month's cost",
-        "month_litres": "The month's water"
+        "month_litres": "The month's water",
+        "last_rain": "The last rain",
+        "last_watering": "The last watering"
       }
     },
     "home_card_4": {
@@ -1251,7 +1281,9 @@
         "zones": "Zones that water tonight",
         "tank": "The tank's level",
         "month_cost": "The month's cost",
-        "month_litres": "The month's water"
+        "month_litres": "The month's water",
+        "last_rain": "The last rain",
+        "last_watering": "The last watering"
       }
     }
   },
@@ -1288,6 +1320,9 @@
     },
     "admin_only": {
       "message": "Only an administrator can change the mode."
+    },
+    "mode_held": {
+      "message": "The stored settings can't be used, so the mode can only be Off. Set them in Settings and save first."
     },
     "force_off": {
       "message": "Force irrigate is off while the mode is Off."

@@ -91,7 +91,7 @@ Both `zones` attributes hold one row per zone, by key:
 
 ### `sensor.sprink_o_matic_zone_deficit_<zone>` (*Zone* deficit)
 
-How many millimetres of water the zone's soil is short of full ([F-002](../features/watering.md#f-002-soil-water-balance-the-deficit)). It rises with evaporation and falls with rain and watering. 0 or below means full. It moves once an hour.
+How many millimetres of water the zone's soil is short of full ([F-002](../features/watering.md#f-002-soil-water-balance-the-deficit)). It rises with evaporation and falls with rain and watering. 0 means full, and below 0 is water to spare, which the texts say in words ("3 mm to spare"; **not in 2026.12.9 yet**). It moves once an hour.
 
 | Attribute | Meaning |
 |---|---|

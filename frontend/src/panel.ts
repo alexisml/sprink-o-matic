@@ -7,7 +7,7 @@
 import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
 import {property, state} from "lit/decorators.js";
 
-import {about, day, decimal, number, readable, say, share, time, when, type Words} from "./format";
+import {ENGLISH, about, day, decimal, localeOf, number, say, share, time, when, written, type Locale, type Vars, type Words} from "./format";
 import {alert, button, card, dialog, elements, failure, frame, links, lost, more, options, spinner, tabs, type Kind, type Note} from "./ha";
 import {banner, figures, glance, row, timeline, toned, week} from "./home";
 import {PAGES} from "./icons";
@@ -85,7 +85,8 @@ export class SprinkOMaticPanel extends LitElement {
   @state() private asked: ForceChoice | null = null;       // the chosen choice's figures for the amount typed
   @state() private lost = false;                           // the websocket to Home Assistant is down
 
-  private language = "";
+  private locale: Locale = ENGLISH;
+  private started = false;                                 // with a language: Home Assistant is there
   private unsubscribe?: () => Promise<void> | void;
   private retry?: number;
   private amountTimer?: number;
@@ -132,16 +133,17 @@ export class SprinkOMaticPanel extends LitElement {
     window.addEventListener("location-changed", this.onLocation);
     this.onLocation();
     if (this.hass) this.watch(this.hass.connection);
-    if (this.hass && this.language && !this.unsubscribe) void this.start();    // back after being taken off
+    if (this.hass && this.started && !this.unsubscribe) void this.start();    // back after being taken off
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("route") && this.route) this.show(pageAt(this.route.path));
     if (changed.has("hass") && this.hass) {
       if (this.isConnected) this.watch(this.hass.connection);
-      const language = this.hass.locale?.language ?? this.hass.language ?? "en";
-      if (language !== this.language) {
-        this.language = language;
+      const locale = localeOf(this.hass, this.locale);
+      if (!this.started || locale !== this.locale) {
+        this.started = true;
+        this.locale = locale;
         this.stop();
         void this.start();
       }
@@ -171,7 +173,7 @@ export class SprinkOMaticPanel extends LitElement {
     const hass = this.hass;
     if (!hass || !this.isConnected) return;
     const run = ++this.run;                               // a later start or a stop makes this one stale
-    const language = this.language;
+    const {language} = this.locale;
     try {
       const words = await hass.callWS<Words>({type: "sprink_o_matic/words", language});
       if (run === this.run) this.words = words;
@@ -183,7 +185,8 @@ export class SprinkOMaticPanel extends LitElement {
       const unsubscribe = await hass.connection.subscribeMessage<View>(
         (view) => {
           if (run !== this.run) return;
-          this.view = readable(view, language);
+          if (view.decimals !== this.locale.decimals) this.locale = {...this.locale, decimals: view.decimals};
+          this.view = written(view, this.locale);
           if (view.loaded) {
             const has = {home: true, last_night: view.last_night !== undefined, costs: !!view.water, tank: !!view.tank,
                          settings: !!view.admin};
@@ -217,8 +220,8 @@ export class SprinkOMaticPanel extends LitElement {
 
   // ---- words and presses -------------------------------------------------------------------------------
 
-  private readonly t = (key: string, vars: Record<string, string | number> = {}): string =>
-    say(this.words, `page.${key}`, vars);
+  private readonly t = (key: string, vars: Vars = {}): string =>
+    say(this.words, `page.${key}`, vars, this.locale);
 
   /** Of a press: without an answer nobody knows whether it was done. */
   private failed(err: unknown): void {
@@ -383,8 +386,8 @@ export class SprinkOMaticPanel extends LitElement {
     this.amountTimer = window.setTimeout(async () => {
       try {
         const got = await this.hass!.callWS<ForceChoice>(
-          {type: "sprink_o_matic/force_figures", when: choice.when, amount_mm: mm, language: this.language});
-        if (ask === this.amountAsk && got.key === choice.key) this.asked = readable(got, this.language);
+          {type: "sprink_o_matic/force_figures", when: choice.when, amount_mm: mm, language: this.locale.language});
+        if (ask === this.amountAsk && got.key === choice.key) this.asked = written(got, this.locale);
       } catch (err) {
         if (ask === this.amountAsk) this.error = failure(this.t, err);
       }
@@ -485,11 +488,11 @@ export class SprinkOMaticPanel extends LitElement {
     if (!n) return html``;
     const w = n.window;
     return html`${card(this.t("tonight"), html`
-        ${w ? html`<p class="quiet">${w.problem ?? this.t("window", {start: time(w.start), end: time(w.end)})}</p>` : nothing}
+        ${w ? html`<p class="quiet">${w.problem ?? this.t("window", {start: time(w.start, this.locale), end: time(w.end, this.locale)})}</p>` : nothing}
         ${n.doing ? html`<p class="lead">${n.doing}</p>` : nothing}
         <ul class="plain">${(v.zones ?? []).map((z) => html`<li><b>${z.name}</b>${
           z.tonight ? `: ${z.tonight.says}` : ""}${z.tonight?.outside ? html` <span class="quiet">· ${z.tonight.outside}</span>` : nothing
-          } <span class="quiet">· ${this.dryness(z)}</span></li>`)}</ul>
+          }${z.tonight?.says_deficit ? nothing : html` <span class="quiet">· ${z.deficit}</span>`}</li>`)}</ul>
         ${n.cost ? html`<p class="quiet">${this.t("cost", {cost: this.about(n.cost)})}</p>` : nothing}
         ${n.limit ? this.limit(n.limit) : nothing}
         ${v.tank ? html`<p class="quiet small tank">${this.t("tank")}: ${this.tankLevel(v.tank)}</p>` : nothing}
@@ -509,33 +512,28 @@ export class SprinkOMaticPanel extends LitElement {
     const w = n.window, gives = (z: Zone) => {
       const at = z.tonight!;
       return html`${at.why === "water" && at.litres
-          ? html`${this.t("row_zone", {minutes: at.minutes, litres: this.about(number(at.litres, this.language), at.estimated)})}` : at.says}${at.outside ? ` · ${at.outside}` : nothing}`;
+          ? html`${this.t("row_zone", {minutes: at.minutes, litres: this.about(number(at.litres, this.locale), at.estimated)})}` : at.says}${at.outside ? ` · ${at.outside}` : nothing}`;
     };
     const window = w && !w.problem ? w : null;
     return card(this.t("tonight"), html`<ul class="rows">
-        ${w ? row("window", this.t("row_window"), w.problem ?? `${time(w.start)}–${time(w.end)}`) : nothing}
+        ${w ? row("window", this.t("row_window"), w.problem ?? `${time(w.start, this.locale)}–${time(w.end, this.locale)}`) : nothing}
         ${(v.zones ?? []).filter((z) => z.tonight).map((z) => row("zone", z.name, gives(z)))}
         ${n.cost ? row("cost", this.t("row_cost"), this.about(n.cost)) : nothing}</ul>
       ${n.limit?.reached ? alert("error", n.limit.reached, nothing, "reached") : nothing}
       ${n.litres === null ? nothing : more(this.t("plan_open"),
-        timeline(window, n.passes, v.zones ?? [], n.under_way ? v.at! : null, this.t), {name: "plan"})}
+        timeline(window, n.passes, v.zones ?? [], n.under_way ? v.at! : null, this.t, this.locale), {name: "plan"})}
       ${this.cut()}`, "tonight");
   }
 
-  private dryness(z: Zone): string {
-    return this.t("dry", {dryness: this.t("dryness", {deficit: number(z.deficit_mm, this.language, 1),
-                                                     due: number(z.due_mm, this.language, 1)})});
-  }
-
   private tankLevel(k: Tank): string {
-    const capacity = number(k.capacity_l, this.language);
+    const capacity = number(k.capacity_l, this.locale);
     return k.level_l === null ? this.t("tank_unknown", {capacity})
-      : this.t("tank_level", {level: this.about(number(k.level_l, this.language), k.estimated), capacity});
+      : this.t("tank_level", {level: this.about(number(k.level_l, this.locale), k.estimated), capacity});
   }
 
   /** Tonight's limit with its minutes, what set the night's room, and the absolute maximum (F-200, D-58). */
   private limit(l: NightLimit): TemplateResult {
-    const litres = (x: number) => number(x, this.language);
+    const litres = (x: number) => number(x, this.locale);
     const limit = l.off !== null ? this.t("night_no_limit", {why: l.off})
       : l.litres === null ? null
       : l.minutes === null ? this.t("night_limit", {litres: litres(l.litres)})
@@ -554,7 +552,7 @@ export class SprinkOMaticPanel extends LitElement {
   /** What a way to force waters and costs, in a line; why it can't be pressed, when it can't. */
   private gives(c: ForceChoice): TemplateResult {
     const f = c.figures;
-    return html`${f && !(c.press.refused && !f.litres) ? html`${this.t("force_total", {litres: this.about(number(f.litres, this.language), f.estimated), minutes: f.minutes})} · ${this.about(f.cost)}${
+    return html`${f && !(c.press.refused && !f.litres) ? html`${this.t("force_total", {litres: this.about(number(f.litres, this.locale), f.estimated), minutes: f.minutes})} · ${this.about(f.cost)}${
         f.extra ? html` · <span class="extra">${this.t("force_extra", {extra: this.about(f.extra_cost)})}</span>` : nothing}` : nothing}${
       c.press.refused ? html` <span class="refused-by">${c.press.refused}</span>` : nothing}`;
   }
@@ -565,17 +563,18 @@ export class SprinkOMaticPanel extends LitElement {
     const v = this.view!;
     return html`
       ${v.banner ? banner(v.banner) : nothing}
-      ${v.cards?.length ? figures(v, this.t, this.language) : nothing}
+      ${v.cards?.length ? figures(v, this.t, this.locale) : nothing}
       ${(v.warnings ?? []).map((w) => alert(w.error ? "error" : "warning", w.says, html`
         ${v.admin && w.settings ? button(this.t(`${w.settings.split(/[/?]/)[0]}_settings`),
           () => this.go({name: "under", above: "settings", key: w.settings!}), {kind: "text"}) : nothing}
+        ${w.act ? this.button(w.act, "text") : nothing}
         ${v.admin && !w.stays ? button(this.t("dismiss"), () => void this.keyed("dismiss", w.key),
           {kind: "text", disabled: this.busy || this.lost}) : nothing}`, "warning"))}
       ${this.night()}
       ${v.zones ? card(this.t("zones"), html`<p class="quiet small">${this.t("zones_hint")}</p>
           ${v.zones.map((z) => this.zone(z))}
           ${more(this.t("days_more"), this.history ? html`<sprink-o-matic-week .hass=${this.hass} .words=${this.words}
-              .language=${this.language} .zones=${v.zones} .lost=${this.lost}></sprink-o-matic-week>` : nothing,
+              .locale=${this.locale} .zones=${v.zones} .lost=${this.lost}></sprink-o-matic-week>` : nothing,
             {open: this.history, opened: (open) => { this.history = open; }, name: "history"})}
           ${v.short_night ? this.shortNight(v.short_night) : nothing}`, "zones") : nothing}
       ${v.force ? card(this.t("force_title"), html`<p class="quiet">${this.t("force_hint")}</p>
@@ -583,47 +582,40 @@ export class SprinkOMaticPanel extends LitElement {
           <ul class="plain">${v.force.choices.filter((c) => c.kind === "force").map((c) =>
             html`<li><b>${c.label}</b>: ${this.gives(c)}</li>`)}</ul>
           <div class="actions">${button(this.t("force_open"), () => this.go({name: "force"}), {kind: "main"})}</div>`, "force") : nothing}
-      ${v.dismissed?.length ? links(this.t("dismissed"), [{title: this.t("dismissed"), mark: String(v.dismissed.length),
+      ${v.dismissed?.length ? links(this.t("dismissed"), [{title: this.t("dismissed"), mark: number(v.dismissed.length, this.locale),
                                                            go: () => this.go({name: "dismissed"})}]) : nothing}`;
   }
 
   /** The last short night: what there was, and each zone's part of it by its importance (F-201). */
   private shortNight(s: ShortNight): TemplateResult {
-    const at = day(s.night, this.language);
-    const litres = number(s.litres, this.language);
+    const at = day(s.night, this.locale);
+    const litres = number(s.litres, this.locale);
     return more(s.minutes === null ? this.t("short_night", {night: at, litres})
                   : this.t("short_night_min", {night: at, litres, minutes: s.minutes}),
       html`<ul class="plain small">${s.zones.map((z) => html`<li>${z.dropped
-          ? this.t("short_night_dropped", {name: z.name, weight: decimal(z.weight, this.language)})
-          : this.t("short_night_zone", {name: z.name, weight: decimal(z.weight, this.language),
-                                        litres: number(z.litres, this.language),
-                                        left: number(z.left_mm, this.language, 1)})}</li>`)}</ul>`, {name: "short-night"});
+          ? this.t("short_night_dropped", {name: z.name, weight: decimal(z.weight, this.locale)})
+          : this.t("short_night_zone", {name: z.name, weight: decimal(z.weight, this.locale),
+                                        litres: number(z.litres, this.locale), left: z.left})}</li>`)}</ul>`, {name: "short-night"});
   }
 
   private zone(z: Zone): TemplateResult {
-    const dryness = this.dryness(z), picked = this.picked?.zone === z.key ? this.picked.day : null;
+    const picked = this.picked?.zone === z.key ? this.picked.day : null;
     return html`<div class="zone">
       <div class="zone-head"><b>${z.name}</b> ${toned(z.state.tone, z.state.says)}</div>
-      ${bar(z.fraction, `${z.name}: ${dryness}`, z.state.tone)}
-      <p class="quiet small">${dryness}</p>
-      ${week(z, picked, (day) => { this.picked = day === picked ? null : {zone: z.key, day}; }, this.t, this.language)}
+      ${bar(z.fraction, `${z.name}: ${z.deficit}`, z.state.tone)}
+      <p class="quiet small deficit">${z.deficit}</p>
+      <p class="quiet small last-watering">${z.last_watering}</p>
+      ${week(z, picked, (day) => { this.picked = day === picked ? null : {zone: z.key, day}; }, this.t, this.locale)}
       <div class="actions">${this.button(z.skip)} ${this.button(z.pause)}</div>
       ${more(this.t("zone_more", {name: z.name}), this.zoneMore(z), {name: "zone-more"})}
     </div>`;
   }
 
-  /** What few need of a zone every day: its importance, its last watering, its flow and its probes. */
+  /** What few need of a zone every day: its importance, its flow and its probes. */
   private zoneMore(z: Zone): TemplateResult {
-    return html`<p class="quiet small weight">${this.t("weight", {weight: decimal(z.weight, this.language)})}</p>
-      ${z.last_watering ? html`<p class="quiet small">${z.last_watering.litres === null
-          ? this.t("last_watering_time", {when: when(z.last_watering.at, this.language),
-                                          minutes: z.last_watering.minutes})
-          : this.t("last_watering", {when: when(z.last_watering.at, this.language), minutes: z.last_watering.minutes,
-                                     litres: this.about(number(z.last_watering.litres, this.language), z.last_watering.estimated)})}</p>` : nothing}
+    return html`<p class="quiet small weight">${this.t("weight", {weight: decimal(z.weight, this.locale)})}</p>
       ${z.flow ? html`<p class="quiet small">${z.flow.says}</p>` : nothing}
-      ${z.probes ? more(this.t("probes", {
-            probe: z.probes.probe_mm === null ? "—" : number(z.probes.probe_mm, this.language, 1),
-            model: number(z.probes.model_mm, this.language, 1)}),
+      ${z.probes ? more(z.probes.says,
           html`<ul class="plain small">${z.probes.probes.map((p) => html`<li>${this.t("probe", {name: p.name, says: p.says})}</li>`)}</ul>`,
           {name: "probes"}) : nothing}`;
   }
@@ -654,15 +646,15 @@ export class SprinkOMaticPanel extends LitElement {
       ${alert("info", this.view!.force!.mode, nothing, "in-mode")}
       ${this.now()}
       ${base.amount ? card("", html`<div class="amount">${numeric({label: this.t("amount"), help: this.t("amount_hint"), unit: "mm",
-          low: base.amount.min, placeholder: base.amount.mm}, this.amount, this.language, (v) => this.typed(base, v))}</div>`) : nothing}
+          low: base.amount.min, placeholder: base.amount.mm}, this.amount, this.locale, (v) => this.typed(base, v))}</div>`) : nothing}
       ${fig ? card(this.t("force_with"), html`
           ${fig.zones.map((z) => html`<div class="figure"><b>${z.name}</b>
-              <span>${this.t("force_zone", {mm: number(z.mm, this.language, 1),
-                  litres: this.about(number(z.litres, this.language), z.estimated), minutes: z.minutes})}</span>
+              <span>${this.t("force_zone", {mm: number(z.mm, this.locale, 1),
+                  litres: this.about(number(z.litres, this.locale), z.estimated), minutes: z.minutes})}</span>
               ${z.says ? html`<span class="quiet small">${z.says}</span>` : nothing}</div>`)}
-          <p class="lead">${this.t("force_total", {litres: this.about(number(fig.litres, this.language), fig.estimated), minutes: fig.minutes})}</p>
+          <p class="lead">${this.t("force_total", {litres: this.about(number(fig.litres, this.locale), fig.estimated), minutes: fig.minutes})}</p>
           <p>${this.t("force_cost", {cost: this.about(fig.cost), budget: this.about(fig.budget_cost), extra: this.about(fig.extra_cost)})}</p>
-          ${fig.start ? html`<p class="quiet">${this.t("force_starts", {when: when(fig.start, this.language)})}</p>` : nothing}`,
+          ${fig.start ? html`<p class="quiet">${this.t("force_starts", {when: when(fig.start, this.locale)})}</p>` : nothing}`,
         "with") : nothing}
       <div class="actions end">${button(this.t("cancel"), () => this.up(), {kind: "text"})}
         ${this.button(c.press, "main", waiting)}</div>`;
@@ -673,11 +665,11 @@ export class SprinkOMaticPanel extends LitElement {
     return html`${this.head(this.t("last_night"))}
       ${n?.dry_run ? alert("info", this.t("dry_run_night"), nothing, "dry-run") : nothing}
       ${card("", !n ? html`<p>${this.t("no_night")}</p>` : html`
-          <p class="quiet">${day(n.night, this.language)}</p>
+          <p class="quiet">${day(n.night, this.locale)}</p>
           ${n.forced ? html`<p>${this.t("forced_night")}</p>` : nothing}
           ${n.stopped ? alert("warning", this.t("stopped", {says: n.stopped}), nothing, "stopped") : nothing}
           <ul class="plain">${n.zones.map((z) => html`<li><b>${z.name}</b>: ${z.says}${z.start
-              ? html` <span class="quiet">(${time(z.start)}–${time(z.end)})</span>` : nothing}${
+              ? html` <span class="quiet">(${time(z.start, this.locale)}–${time(z.end, this.locale)})</span>` : nothing}${
               z.outside ? html` <span class="quiet">· ${z.outside}</span>` : nothing}</li>`)}</ul>
           ${n.outside ? html`<p class="outside">${n.outside}</p>` : nothing}
           ${n.waits.length ? html`<ul class="plain quiet">${n.waits.map((w) =>
@@ -695,16 +687,19 @@ export class SprinkOMaticPanel extends LitElement {
 
   private moneyCard(m: Money): TemplateResult {
     const about = (figure: string) => this.about(figure, m.estimated_by.length > 0);
-    const by = [m.spent, m.left, m.spent_12, m.extra, m.extra_12].some((x) => x && about(x) !== x) ? this.whyAbout(m) : nothing;
-    return card(this.t("money"), html`${m.cap === null || m.fraction === null       // budget care yolo: the month has no cap
+    const about_12 = (figure: string) => this.about(figure, m.estimated_12);
+    const by = [m.spent, m.left, m.extra].some((x) => x && about(x) !== x) ? this.whyAbout(m) : nothing;
+    const before = by === nothing && [m.spent_12, m.extra_12].some((x) => about_12(x) !== x)
+      ? html`<p class="quiet small by">${this.t("money_by_before")}</p>` : nothing;
+    return card(this.t("money"), html`${m.cap === null || m.fraction === null       // care No limit: the month has no cap
           ? html`<p class="lead">${this.t("money_spent_open", {spent: about(m.spent), days: m.days_left})}</p>${by}`
           : html`<p class="lead">${this.t("money_spent", {spent: about(m.spent), cap: m.cap, days: m.days_left})}</p>${by}
               ${bar(m.fraction, `${about(m.spent)} / ${m.cap}`)}`}
         ${m.left !== null ? html`<p class="starts">${this.t("money_left", {left: about(m.left)})}</p>` : nothing}
         ${m.limit ? html`<p class="quiet">${m.limit}</p>` : nothing}
-        <p>${this.t("money_year", {spent: about(m.spent_12), year: m.year})}</p>
-        ${bar(m.fraction_12, `${about(m.spent_12)} / ${m.year}`)}
-        <p class="quiet">${this.t("money_extra", {extra: about(m.extra), extra_12: about(m.extra_12)})}</p>`, "money");
+        <p>${this.t("money_year", {spent: about_12(m.spent_12), year: m.year})}</p>${before}
+        ${bar(m.fraction_12, `${about_12(m.spent_12)} / ${m.year}`)}
+        <p class="quiet">${this.t("money_extra", {extra: about(m.extra), extra_12: about_12(m.extra_12)})}</p>`, "money");
   }
 
   /** Why the sums are "about", with a way to the setting for whoever may change it. */
@@ -720,14 +715,14 @@ export class SprinkOMaticPanel extends LitElement {
   }
 
   private waterCard(w: Water, free: boolean): TemplateResult {
-    const litres = (x: number, estimated: boolean) => this.about(number(x, this.language), estimated), night = w.last_night;
+    const litres = (x: number, estimated: boolean) => this.about(number(x, this.locale), estimated), night = w.last_night;
     return card(this.t("water"), html`${w.zones.some((z) => z.litres) ? html`
           <p class="lead">${this.t("water_month", {litres: litres(w.litres, w.estimated)})}</p>
           <ul class="plain">${w.zones.map((z) => html`<li><b>${z.name}</b>: ${
             this.t("water_zone", {litres: litres(z.litres, z.estimated)})}</li>`)}</ul>`
           : html`<p class="lead">${this.t("water_none")}</p>`}
         ${night ? html`<p class="last">${this.t(night.dry_run ? "water_last_dry" : "water_last",
-            {when: day(night.night, this.language), litres: litres(night.litres, night.estimated)})}</p>` : nothing}
+            {when: day(night.night, this.locale), litres: litres(night.litres, night.estimated)})}</p>` : nothing}
         ${w.on_paper ? html`<p class="quiet">${this.t("water_paper")}</p>` : nothing}
         ${w.outside_l ? html`<p class="quiet outside starts">${this.t("water_outside", {litres: litres(w.outside_l, w.outside_estimated)})}</p>` : nothing}
         ${w.need ? html`<p class="need">${w.need}</p>` : nothing}
@@ -742,8 +737,8 @@ export class SprinkOMaticPanel extends LitElement {
                     limit ? html`<h3>${this.t("tonight")}</h3>${this.limit(limit)}` : nothing)}
       ${card(this.t("spread"), html`<p class="spread"><b>${m.spread.label}.</b> ${m.spread.says}</p>
         <p class="gone quiet">${this.t("gone", {says: m.gone.says})}${!m.gone.at ? ""
-          : m.gone.sent > 1 ? ` · ${this.t("gone_first", {when: when(m.gone.at, this.language)})}`
-          : ` · ${when(m.gone.at, this.language)}`}</p>`)}`;
+          : m.gone.sent > 1 ? ` · ${this.t("gone_first", {when: when(m.gone.at, this.locale)})}`
+          : ` · ${when(m.gone.at, this.locale)}`}</p>`)}`;
   }
 
   private tankPage(): TemplateResult {
@@ -751,9 +746,9 @@ export class SprinkOMaticPanel extends LitElement {
     return html`${this.head(this.t("tank"))}
       ${card("", html`<p class="lead">${level}${k.filling ? html` <span class="quiet">· ${this.t("tank_filling")}</span>` : nothing}</p>
         ${k.level_l === null ? html`<p>${this.t("tank_unknown_means")}</p>` : html`${bar(k.fraction, level)}
-        <p class="starts">${this.t("tank_available", {available: this.about(number(k.available_l, this.language), k.estimated),
-                                       reserve: number(k.reserve_l, this.language)})}</p>`}
-        ${k.full_at ? html`<p class="quiet">${this.t("tank_full_at", {when: when(k.full_at, this.language)})}</p>` : nothing}`)}
+        <p class="starts">${this.t("tank_available", {available: this.about(number(k.available_l, this.locale), k.estimated),
+                                       reserve: number(k.reserve_l, this.locale)})}</p>`}
+        ${k.full_at ? html`<p class="quiet">${this.t("tank_full_at", {when: when(k.full_at, this.locale)})}</p>` : nothing}`)}
       ${card(k.full.label, html`<p class="quiet">${this.t("tank_full_hint")}</p>
         <div class="actions">${this.button(k.full)}</div>`)}`;
   }
@@ -788,7 +783,7 @@ export class SprinkOMaticPanel extends LitElement {
   private debugPage(): TemplateResult {
     const v = this.view!;
     return html`${this.head(this.t("debug"))}
-      <sprink-o-matic-debug .hass=${this.hass} .lost=${this.lost} .words=${this.words} .language=${this.language}
+      <sprink-o-matic-debug .hass=${this.hass} .lost=${this.lost} .words=${this.words} .locale=${this.locale}
         .names=${Object.fromEntries((v.zones ?? []).map((z) => [z.key, z.name]))}></sprink-o-matic-debug>`;
   }
 
@@ -797,7 +792,7 @@ export class SprinkOMaticPanel extends LitElement {
     const inner = ["settings", "simulator"].map((key) => ({key, label: this.t(key)}));
     return html`${page === null ? html`<div class="middle">${tabs(inner, inner[Number(simulator)].key, this.t("settings"),
         (to) => { if (to === "simulator") this.go({name: to}); else this.up(); })}</div>` : nothing}
-      ${simulator ? html`<sprink-o-matic-simulator .hass=${this.hass} .words=${this.words} .language=${this.language}
+      ${simulator ? html`<sprink-o-matic-simulator .hass=${this.hass} .words=${this.words} .locale=${this.locale}
         .loaded=${!!this.view?.loaded} .lost=${this.lost} .narrow=${this.narrow} .care=${this.view?.money?.care.value} .kept=${simulated} .ask=${this.ask}
         @simulator-inputs=${() => this.go({name: "under", above: "settings", key: "inputs"})}></sprink-o-matic-simulator>`
         : this.settings(page)}`;
@@ -810,7 +805,7 @@ export class SprinkOMaticPanel extends LitElement {
                      v.force?.set && this.t("settings_forced", {label: v.force.set.label})].filter(Boolean) as string[];
     return html`${list ? html`${this.head(this.t("settings"))}
         ${mode ? this.choice("mode", this.t("mode"), this.t("mode_hint"), mode) : nothing}` : nothing}
-      <sprink-o-matic-settings .hass=${this.hass} .words=${this.words} .language=${this.language} .tonight=${tonight}
+      <sprink-o-matic-settings .hass=${this.hass} .words=${this.words} .locale=${this.locale} .tonight=${tonight}
       .loaded=${!!this.view?.loaded} .lost=${this.lost} .page=${page} .show=${this.named} .drafts=${drafts} .ask=${this.ask}
       @settings-page=${({detail}: CustomEvent<{page: string; replace: boolean}>) =>
         this.go({name: "under", above: "settings", key: detail.page}, detail.replace)}
@@ -845,6 +840,7 @@ export class SprinkOMaticPanel extends LitElement {
     .zone { padding: 12px 0; border-top: 1px solid var(--divider-color); }
     .zone:first-of-type { border-top: none; }
     .zone-head { display: flex; justify-content: space-between; gap: 2px 12px; flex-wrap: wrap; margin-bottom: 6px; }
+    .zone .deficit::first-letter { text-transform: uppercase; }
     .zone .actions { margin-bottom: 12px; }
     .bar { height: 8px; border-radius: 4px; background: var(--secondary-background-color); overflow: hidden; margin: 6px 0; }
     .bar > span { display: block; height: 100%; background: var(--tone, var(--primary-color)); }

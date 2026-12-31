@@ -303,6 +303,9 @@ def test_a_zone_maximum_caps_that_zone_when_set(settings):
     s = settings.with_zone("lawn", max_night_l=1000)
     v, _ = decide(s, {"lawn": 12.0, "verge": 10.0})
     assert v["lawn"].litres == 1000 and v["lawn"].limit == "zone_max" and v["verge"].litres == 2000
+    assert [st.text for st in v["lawn"].trace if st.check == "part"] == [
+        "its own maximum for the night, water 1000 of a need of 3000"]
+    assert not [st for st in v["verge"].trace if st.check == "part"]
 
 
 def test_no_brakes_has_no_calculated_limit_but_keeps_the_month(settings):
@@ -351,4 +354,4 @@ def test_the_trace_shows_the_level_and_what_bound_each_zone(settings):
     allot_step = planner.inputs(s, t, v)[2]
     assert allot_step.check == "allot" and allot_step.inputs["level"] > 0
     assert {r["bound"] for r in allot_step.inputs["zones"].values()} == {"level"}
-    assert allot_step.text.startswith("short night: 4,000 L (about 160 min) shared at level ")
+    assert allot_step.text.startswith("short night: water 4000 (time about 160) shared at level ")

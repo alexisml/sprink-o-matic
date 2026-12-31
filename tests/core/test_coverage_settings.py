@@ -74,6 +74,10 @@ def test_the_rule_goes_by_the_whole_percents_shown(dismissed, now, back):
     assert (C.follow(_at(now), _entry(dismissed)) is None) is back
 
 
+def test_a_window_with_room_to_spare_is_shown_as_whole():
+    assert C.warn(_at(180.0, tank=50.0)).params["window_pct"] == "100%"
+
+
 @pytest.mark.parametrize("pct, shown", [(99.6, "99%"), (99.999, "99%"), (100.0, "100%"), (69.99, "69%"), (70.0, "70%")])
 def test_a_shown_figure_is_rounded_down(pct, shown):
     c = _at(pct, tank=pct)

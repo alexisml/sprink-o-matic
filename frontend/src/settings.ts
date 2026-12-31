@@ -8,7 +8,7 @@ import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult
 import {property, state} from "lit/decorators.js";
 
 import {control, type Around, type Field} from "./controls";
-import {about, number, readable, say, when, type Words} from "./format";
+import {ENGLISH, about, number, say, when, written, type Locale, type Vars, type Words} from "./format";
 import {alert, button, card, elements, failure, links, lost, more, spinner, toast, toggle, type Link, type Note} from "./ha";
 import {plain, same} from "./numbers";
 import {shared} from "./styles";
@@ -72,7 +72,7 @@ const CHECK_WAIT_MS = 600;                            // a change is checked onc
 export class SprinkOMaticSettings extends LitElement {
   @property({attribute: false}) hass?: Hass;
   @property({attribute: false}) words: Words = {};
-  @property() language = "en";
+  @property({attribute: false}) locale: Locale = ENGLISH;
   @property({type: Boolean}) loaded = false;          // the integration is: a save reloads it
   @property({type: Boolean}) lost = false;            // the connection is: nothing can be sent
   @property() page: string | null = null;             // its address; null: the list of pages
@@ -114,7 +114,7 @@ export class SprinkOMaticSettings extends LitElement {
     this.dispatchEvent(new Event("settings-drawn"));             // the drafts may have changed: the panel marks them
     // Loaded again, the page is read again too: it may have been changed elsewhere. A save reads its own page
     // itself; another one opened meanwhile is read after it.
-    const read = ["page", "language", "loaded", "lost"].some((k) => changed.has(k)) || changed.has("busy") && !this.got;
+    const read = ["page", "locale", "loaded", "lost"].some((k) => changed.has(k)) || changed.has("busy") && !this.got;
     if (read && this.loaded && !this.lost && !this.busy) void this.load();
     else if (changed.has("show")) void this.reveal(this.show);
   }
@@ -125,14 +125,21 @@ export class SprinkOMaticSettings extends LitElement {
     return this.drafts.get(this.page ?? "")?.values ?? {};
   }
 
-  private readonly t = (key: string, vars: Record<string, string | number> = {}): string => say(this.words, `page.${key}`, vars);
+  private readonly t = (key: string, vars: Vars = {}): string => say(this.words, `page.${key}`, vars, this.locale);
 
-  private call<T>(command: string, msg: Record<string, unknown>): Promise<T> {
-    return this.hass!.callWS<T>({type: `sprink_o_matic/settings/${command}`, language: this.language, ...msg});
+  private async call<T>(command: string, msg: Record<string, unknown>): Promise<T> {
+    const {language} = this.locale;
+    return written(await this.hass!.callWS<T>({type: `sprink_o_matic/settings/${command}`, language, ...msg}), this.locale);
   }
 
   /** `unknown`: what isn't known with no answer to a save. Of a read there is nothing to say once another works. */
-  private failed(err: unknown, unknown = ""): void {
+  private failed(err: unknown, unknown = "", page = this.page ?? ""): void {
+    if (named(page).zone && (err as {code?: string})?.code === "not_found") {       // removed meanwhile, elsewhere
+      this.drafts.delete(page);
+      toast(this, this.t("settings_zone_gone"));
+      if (page === this.page) this.go(ZONES, true);
+      return;
+    }
     this.note = {...failure(this.t, err, "failed", unknown), passing: !unknown && lost(err)};
   }
 
@@ -169,9 +176,7 @@ export class SprinkOMaticSettings extends LitElement {
       if (first && this.show) void this.reveal(this.show);
       return true;
     } catch (err) {
-      if (ask !== this.asked) return false;
-      if (named(this.page ?? "").zone && (err as {code?: string})?.code === "not_found") this.go(ZONES, true);    // removed
-      else this.failed(err);
+      if (ask === this.asked) this.failed(err);
       return false;
     }
   }
@@ -251,7 +256,7 @@ export class SprinkOMaticSettings extends LitElement {
       if (ask !== this.checked) return;
       this.problems = got.problems;
       this.says = got.says;
-      this.plans = readable(got.plans ?? null, this.language);
+      this.plans = got.plans ?? null;
       this.noPlan = got.note ?? null;
       if (command === "preview" && got.problems.length) this.refused("settings_unplanned");
     } catch (err) {
@@ -304,7 +309,7 @@ export class SprinkOMaticSettings extends LitElement {
     } catch (err) {
       const draft = this.drafts.get(page);
       if (draft && lost(err)) draft.unsure = true;
-      this.failed(err, this.t("lost_done"));
+      this.failed(err, this.t("lost_done"), page);
     } finally {
       this.busy = false;
     }
@@ -393,7 +398,7 @@ export class SprinkOMaticSettings extends LitElement {
   private field(f: Field): TemplateResult {
     const problems = this.problems.filter((p) => p.key === f.key).map((p) => p.says);
     const typed = f.key in this.typed;
-    const around: Around = {hass: this.hass, language: this.language, busy: this.busy, error: problems.join(" ") || null,
+    const around: Around = {hass: this.hass, locale: this.locale, busy: this.busy, error: problems.join(" ") || null,
                             t: (key, vars) => this.t(key, vars), set: (value) => this.type(f, value)};
     return html`<div class="setting${problems.length ? " bad" : ""}${typed ? " typed" : ""}${f.key === this.show ? " shown" : ""}"
         data-key=${f.key} role="group" aria-label=${f.label}>
@@ -403,14 +408,14 @@ export class SprinkOMaticSettings extends LitElement {
 
   private preview(plans: Plans): TemplateResult {
     const marked = (figure: string, estimated = true) => about((key, vars) => this.t(key, vars), figure, estimated);
-    const litres = (x: number, estimated: boolean) => marked(number(x, this.language), estimated);
+    const litres = (x: number, estimated: boolean) => marked(number(x, this.locale), estimated);
     return html`<div role="status">${card("", html`<div class="preview">${([[this.t("settings_plan_now"), plans.now], [this.t("settings_plan_changed"), plans.changed]] as const).map(([title, p]) => html`
         <div><h2>${title}</h2>
           <p>${this.t("force_total", {litres: litres(p.litres, p.estimated), minutes: p.minutes})}</p>
           <p class="quiet">${this.t("cost", {cost: marked(p.cost)})}</p>
-          ${p.start ? html`<p class="quiet">${this.t("force_starts", {when: when(p.start, this.language)})}</p>` : nothing}
+          ${p.start ? html`<p class="quiet">${this.t("force_starts", {when: when(p.start, this.locale)})}</p>` : nothing}
           ${p.zones.map((z) => html`<p class="small"><b>${z.name}</b> ${this.t("force_zone",
-            {mm: number(z.mm, this.language, 1), litres: litres(z.litres, z.estimated), minutes: z.minutes})}
+            {mm: number(z.mm, this.locale, 1), litres: litres(z.litres, z.estimated), minutes: z.minutes})}
             <span class="quiet">${z.says}</span></p>`)}</div>`)}</div>`)}</div>`;
   }
 

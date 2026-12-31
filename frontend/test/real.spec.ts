@@ -4,8 +4,9 @@
 // or presses it undoes, but use a test one all the same.
 import {expect, test, type Page} from "@playwright/test";
 
+import {decimal, localeOf, money, percent, time, written} from "../src/format";
 import {RELIED} from "./elements";
-import {DESKTOP, PANEL, PHONE, alerts, asks, dialog, link, opener, scene, tab, tabs, words} from "./harness";
+import {DESKTOP, PANEL, PHONE, alerts, asks, dialog, link, opener, scene, tab, tabs, text, words} from "./harness";
 
 const {HA_URL = "", HA_TOKEN = ""} = process.env;
 const W = words("en");
@@ -49,6 +50,7 @@ for (const [where, size] of [["phone", PHONE], ["desktop", {width: 1280, height:
       await expect(tab(page, name)).toHaveAttribute("aria-current", "page");
       await expect(tab(page, name)).toBeInViewport({ratio: 0.99});
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), name).toBeLessThanOrEqual(0);
+      expect(await text(page), name).not.toMatch(/[⟦⟧]/);
     }
     for (const path of ["force", "settings/zones", "settings/window", "settings/budget", "settings/tariff", "settings/inputs", "simulator", "debug"]) {
       await page.evaluate((to) => {
@@ -57,6 +59,7 @@ for (const [where, size] of [["phone", PHONE], ["desktop", {width: 1280, height:
       }, `${PANEL}/${path}`);
       await expect(page.locator("sprink-o-matic-panel h2.page")).toBeVisible();
       await expect(page.locator("sprink-o-matic-panel .loading")).toHaveCount(0);
+      expect(await text(page), path).not.toMatch(/[⟦⟧]/);
     }
     expect(said).toEqual([]);
   });
@@ -281,7 +284,7 @@ test("the simulator replays days with another deficit, or says that it has no hi
       const titles = Object.keys(w).filter((k) => k.startsWith("ask.")).flatMap((k) =>
         k === "ask.mode" ? named.mode.map((c: any) => w[k].replace("{mode}", c.action.label))
           : k === "ask.budget_care" ? named.care.map((c: any) => w[k].replace("{care}", c.action.label)) : [w[k]]);
-      expect(titles.length, titles.join()).toBe(12);                                   // 3 modes, 5 levels, 4 of their own
+      expect(titles.length, titles.join()).toBe(13);                                   // 3 modes, 5 levels, 5 of their own
       for (const title of [...titles, w["page.sim_apply_ask"].replace("{name}", w["page.sim_try"].replace("{n}", "10")), w["page.sim_back_ask"]]) {
         await asked.first().evaluate((e: any, to) => { e.headerTitle = to; }, title);
         await expect(asked.first().getByText(title, {exact: true})).toBeVisible();
@@ -347,4 +350,69 @@ test("the debug view asked for as the connection drops says so, and is read once
   await expect(debug.getByText(W["page.lost_answer"])).toBeVisible();
   await expect(debug.locator("h3").first()).toBeVisible({timeout: 20_000});
   await expect(debug.getByText(W["page.lost_answer"])).toHaveCount(0);
+});
+
+test.describe("the profile's formats", () => {
+  test.use({timezoneId: "UTC"});                                                         // a test Home Assistant's own
+
+  /** The profile's choice, as its page sends it, once it is in use. */
+  async function choose(page: Page, what: "number" | "time", chosen: string): Promise<void> {
+    await page.evaluate(([event, detail]) => document.querySelector("home-assistant")!.dispatchEvent(new CustomEvent(event, {detail})),
+                        [`hass-${what}-format-select`, chosen]);
+    await page.waitForFunction(([key, is]) => (document.querySelector("home-assistant") as any).hass.locale[key] === is, [`${what}_format`, chosen]);
+  }
+
+  test("numbers, money and hours are as Home Assistant's own formatter has them, and the open page follows", async ({page}) => {
+    await real(page);
+    const seen = async (numbers: string, hours: string) => {
+      await choose(page, "number", numbers);
+      await choose(page, "time", hours);
+      const at = "2026-03-06T17:05:00+00:00";
+      const {hass, its} = await page.evaluate((at) => {
+        const {locale, config, formatEntityState} = (document.querySelector("home-assistant") as any).hass;
+        const as = (state: string, attributes: object) =>
+          formatEntityState({entity_id: "sensor.invented", state, attributes, last_changed: at, last_updated: at, context: {}});
+        return {hass: {locale, config: {currency: config.currency}, language: locale.language}, its: {
+          litres: as("12345.5", {unit_of_measurement: "L"}), few: as("1234", {unit_of_measurement: "L"}),
+          share: as("12", {unit_of_measurement: "%"}),
+          cost: as("1240", {device_class: "monetary", unit_of_measurement: config.currency}), at: as(at, {device_class: "timestamp"})}};
+      }, at);
+      const l = localeOf(hass as any, {language: "en"}), same = (s: string) => s.replace(/\s/g, " ").replaceAll("’", "'");
+      const ours = {litres: `${decimal(12345.5, l)} L`, few: `${decimal(1234, l)} L`, cost: money(1240, l), share: percent(12, l)};
+      for (const [k, s] of Object.entries(ours)) expect(same(s), `${k}, ${numbers}`).toBe(same(its[k as keyof typeof ours]));
+      expect(same(its.at)).toContain(same(time(at, l)));
+      const spent = await page.locator("sprink-o-matic-panel").evaluate((e: any) => e.view.money.spent);
+      await expect(page.locator("sprink-o-matic-panel main")).toContainText(written(spent, l));
+    };
+    try {
+      for (const numbers of ["comma_decimal", "decimal_comma", "space_comma", "quote_decimal", "none", "system"]) await seen(numbers, "12");
+      await seen("language", "24");
+    } finally {
+      await choose(page, "number", "language");
+      await choose(page, "time", "language");
+    }
+  });
+
+  test("a sum that a sensor shows has the decimals Home Assistant gives it, as they are changed there (D-90)", async ({page}) => {
+    await real(page);
+    await tab(page, "costs").click();
+    const its = () => page.evaluate(() => {
+      const {hass} = document.querySelector("home-assistant") as any;
+      const [id] = Object.entries<any>(hass.entities).find(([, e]) => e.platform === "sprink_o_matic" && e.translation_key === "month_cost")!;
+      return {id, says: hass.formatEntityState(hass.states[id]) as string};
+    });
+    const set = async (display_precision: number | null) => page.evaluate(async ([entity_id, display_precision]) =>
+      (document.querySelector("home-assistant") as any).hass.callWS({type: "config/entity_registry/update", entity_id,
+        options_domain: "sensor", options: display_precision === null ? null : {display_precision}}), [(await its()).id, display_precision] as const);
+    const decimals = (says: string) => says.replace(/[^\d.]/g, "").split(".")[1]?.length ?? 0;
+    try {
+      for (const [chosen, shown] of [[null, 2], [0, 0], [3, 3]] as const) {
+        await set(chosen);
+        await expect.poll(async () => decimals((await its()).says)).toBe(shown);
+        await expect(page.locator("sprink-o-matic-panel main .lead").first()).toContainText((await its()).says);
+      }
+    } finally {
+      await set(null);
+    }
+  });
 });

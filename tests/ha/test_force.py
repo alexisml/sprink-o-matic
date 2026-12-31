@@ -547,6 +547,8 @@ async def test_live_a_now_s_run_booked_after_its_end_is_its_night_s_too(hass: Ho
 
 
 async def _cut(world: World, zone: str) -> None:
+    """Twice, as an impatient finger does: the second finds the night that the forced one used up, not one to begin."""
+    await world.press(BUTTON("cut"))
     await world.press(BUTTON("cut"))
 
 

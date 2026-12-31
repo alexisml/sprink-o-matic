@@ -4,15 +4,18 @@
  "at": "2026-01-12T20:00:00-03:00",
  "banner": {
   "says": [
-   "Riego de esta noche, desde las 00:05: Lawn."
+   "Riego de esta noche, desde las ⟦t:00:05⟧: Lawn."
   ],
   "title": "Todo en orden",
   "tone": "good"
  },
  "cards": [
   "limit",
-  "water"
+  "water",
+  "last_rain",
+  "last_watering"
  ],
+ "decimals": null,
  "dismissed": [],
  "entry_id": "entry",
  "force": {
@@ -21,11 +24,11 @@
     "amount": null,
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 24",
-     "cost": "$ 24",
+     "budget_cost": "⟦m:24.50⟧",
+     "cost": "⟦m:24.50⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
+     "extra_cost": "⟦m:0.00⟧",
      "litres": 2450,
      "minutes": 98,
      "start": "2026-01-12T20:00-03:00",
@@ -46,7 +49,7 @@
        "minutes": 0,
        "mm": 0.0,
        "name": "Verge",
-       "says": "por debajo de la dosis mínima (1 de 5 mm)"
+       "says": "por debajo de la dosis mínima (⟦n:1⟧ de ⟦n:5⟧ mm)"
       }
      ]
     },
@@ -76,11 +79,11 @@
     "amount": null,
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 30",
-     "cost": "$ 30",
+     "budget_cost": "⟦m:30.00⟧",
+     "cost": "⟦m:30.00⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
+     "extra_cost": "⟦m:0.00⟧",
      "litres": 3000,
      "minutes": 120,
      "start": "2026-01-13T00:05-03:00",
@@ -101,7 +104,7 @@
        "minutes": 0,
        "mm": 0.0,
        "name": "Verge",
-       "says": "por debajo de la dosis mínima (1 de 5 mm)"
+       "says": "por debajo de la dosis mínima (⟦n:1⟧ de ⟦n:5⟧ mm)"
       }
      ]
     },
@@ -136,11 +139,11 @@
     },
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 26",
-     "cost": "$ 26",
+     "budget_cost": "⟦m:26.50⟧",
+     "cost": "⟦m:26.50⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
+     "extra_cost": "⟦m:0.00⟧",
      "litres": 2650,
      "minutes": 106,
      "start": "2026-01-12T20:00-03:00",
@@ -196,11 +199,11 @@
     },
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 32",
-     "cost": "$ 32",
+     "budget_cost": "⟦m:31.50⟧",
+     "cost": "⟦m:31.50⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
+     "extra_cost": "⟦m:0.00⟧",
      "litres": 3150,
      "minutes": 126,
      "start": "2026-01-13T00:05-03:00",
@@ -251,6 +254,16 @@
   "mode": "Real: forzar abre las válvulas.",
   "set": null
  },
+ "last": {
+  "last_rain": {
+   "under": "⟦d:2026-01-10⟧",
+   "value": "⟦n:6⟧ mm"
+  },
+  "last_watering": {
+   "under": "⟦w:2026-01-12T01:00⟧ · noche normal",
+   "value": "⟦n:500⟧ L"
+  }
+ },
  "last_night": {
   "dry_run": false,
   "estimated": false,
@@ -280,7 +293,7 @@
     "mm": 0.0,
     "name": "Verge",
     "outside": null,
-    "says": "no hizo falta (1 de 10 mm)",
+    "says": "no hizo falta (⟦n:1⟧ de ⟦n:10⟧ mm)",
     "short_l": 0,
     "start": null
    }
@@ -355,7 +368,7 @@
   "value": "live"
  },
  "money": {
-  "cap": "$ 2 550",
+  "cap": "⟦m:2550.00⟧",
   "care": {
    "choices": [
     {
@@ -375,7 +388,7 @@
       "no": null,
       "refused": null
      },
-     "says": "Suele ser el que más dinero guarda para después, así que puede dar menos agua ahora. Calcula como si viniera seco: hasta fin de mes, un 20% más de evaporación que lo habitual y nada de lluvia, diga lo que diga el pronóstico.",
+     "says": "Suele ser el que más dinero guarda para después, así que puede dar menos agua ahora. Calcula como si viniera seco: hasta fin de mes, un ⟦n:20⟧% más de evaporación que lo habitual y nada de lluvia, diga lo que diga el pronóstico.",
      "value": "strict"
     },
     {
@@ -395,7 +408,7 @@
       "no": null,
       "refused": null
      },
-     "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta 7 días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
+     "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta ⟦n:7⟧ días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
      "value": "normal"
     },
     {
@@ -461,15 +474,16 @@
    ],
    "label": "Equilibrado",
    "note": "Ningún nivel es el mejor: con más dinero guardado hay menos agua ahora; con menos, puede faltar antes de fin de mes. Un nivel solo pone un límite por noche: si las zonas necesitan menos, riegan lo mismo con cualquiera.",
-   "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta 7 días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
+   "says": "Guarda el dinero que hace falta según el pronóstico. Toma del pronóstico la lluvia y la evaporación de hasta ⟦n:7⟧ días; después, hasta fin de mes, la evaporación habitual y nada de lluvia.",
    "value": "normal"
   },
   "days_left": 20,
+  "estimated_12": true,
   "estimated_by": [
    "house"
   ],
-  "extra": "$ 0",
-  "extra_12": "$ 0",
+  "extra": "⟦m:0.00@extra_cost⟧",
+  "extra_12": "⟦m:0.00⟧",
   "fraction": 0.0,
   "fraction_12": 0.0,
   "gone": {
@@ -477,15 +491,15 @@
    "says": "no se envió este mes",
    "sent": 0
   },
-  "left": "$ 2 545",
+  "left": "⟦m:2545.00@budget_left⟧",
   "limit": null,
-  "spent": "$ 5",
-  "spent_12": "$ 5",
+  "spent": "⟦m:5.00@month_cost⟧",
+  "spent_12": "⟦m:5.00@year_cost⟧",
   "spread": {
    "label": "Riegos esperados",
    "says": "Un límite por noche: el dinero del mes entre los riegos que va a pedir el clima."
   },
-  "year": "$ 15 000"
+  "year": "⟦m:15000.00⟧"
  },
  "short_night": null,
  "tank": {
@@ -504,7 +518,7 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "Solo si lo viste lleno: la estimación pasa a 2000 L. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes los ajustes del tanque.",
+   "confirm": "Solo si lo viste lleno: la estimación pasa a ⟦n:2000⟧ L. Si el sensor de nivel sigue leyendo mucho menos, después se ignora, hasta que guardes los ajustes del tanque.",
    "label": "Tanque lleno",
    "no": null,
    "refused": null
@@ -515,7 +529,7 @@
  },
  "tonight": {
   "as_of": "2026-01-12T20:00-03:00",
-  "cost": "$ 90",
+  "cost": "⟦m:90.00⟧",
   "cut": null,
   "doing": null,
   "dry_run": false,
@@ -600,7 +614,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 15,
+ "version": 16,
  "warnings": [],
  "water": {
   "estimated": false,
@@ -669,7 +683,7 @@
      "at": null,
      "day": "2026-01-10",
      "kind": "rained",
-     "says": "llovió 6 mm",
+     "says": "llovió ⟦n:6⟧ mm",
      "tone": "good"
     },
     {
@@ -683,26 +697,21 @@
      "at": "2026-01-12T01:00:00-03:00",
      "day": "2026-01-12",
      "kind": "watered",
-     "says": "regó, 500 L",
+     "says": "regó, ⟦n:500⟧ L",
      "tone": "good"
     }
    ],
+   "deficit": "Déficit ⟦n:25⟧ de ⟦n:9⟧ mm",
    "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
-   "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal: unos 25 L/min"
+    "says": "Caudal: unos ⟦n:25⟧ L/min"
    },
    "fraction": 1.0,
    "key": "lawn",
-   "last_watering": {
-    "at": "2026-01-12T01:00-03:00",
-    "estimated": false,
-    "litres": 500,
-    "minutes": 20
-   },
+   "last_watering": "Último riego: ⟦w:2026-01-12T01:00⟧ · ⟦n:500⟧ L (⟦n:1.7⟧ mm) · noche normal",
    "name": "Lawn",
    "pause": {
     "ask": null,
@@ -748,7 +757,8 @@
     "minutes": 120,
     "outside": null,
     "owed_l": null,
-    "says": "riega unos 3000 L (10 mm)",
+    "says": "riega unos ⟦n:3000⟧ L (⟦n:10⟧ mm)",
+    "says_deficit": false,
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
@@ -783,14 +793,14 @@
      "at": "2026-01-09T01:00:00-03:00",
      "day": "2026-01-09",
      "kind": "watered",
-     "says": "regó otro, 200 L",
+     "says": "regó otro, ⟦n:200⟧ L",
      "tone": "good"
     },
     {
      "at": null,
      "day": "2026-01-10",
      "kind": "rained",
-     "says": "llovió 6 mm",
+     "says": "llovió ⟦n:6⟧ mm",
      "tone": "good"
     },
     {
@@ -808,22 +818,17 @@
      "tone": "off"
     }
    ],
+   "deficit": "Déficit ⟦n:1⟧ de ⟦n:7⟧ mm",
    "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
-   "deficit_mm": 1.0,
    "due_mm": 7.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Caudal: unos 25 L/min"
+    "says": "Caudal: unos ⟦n:25⟧ L/min"
    },
    "fraction": 0.14,
    "key": "verge",
-   "last_watering": {
-    "at": "2026-01-09T01:00-03:00",
-    "estimated": false,
-    "litres": 200,
-    "minutes": 20
-   },
+   "last_watering": "Último riego: ⟦w:2026-01-09T01:00⟧ · ⟦n:200⟧ L (⟦n:1⟧ mm) · de alguien más",
    "name": "Verge",
    "pause": {
     "ask": null,
@@ -869,7 +874,8 @@
     "minutes": 0,
     "outside": null,
     "owed_l": null,
-    "says": "no hace falta (1 de 7 mm)",
+    "says": "no hace falta (⟦n:1⟧ de ⟦n:7⟧ mm)",
+    "says_deficit": true,
     "start": null,
     "why": "not_due"
    },

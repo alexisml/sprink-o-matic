@@ -465,7 +465,7 @@ Each is open to the owner.
   - Quiet in Off (nothing is watered or spent), on a forced night (money was just added), and in No limit (no money limit).
   - `budget_gone_at` is the window's start of the night it first fired this billing month.
 - **What it says (proposed wording, built as a writer's default):**
-  - "This month's irrigation budget is used up: $spent of $cap, with N days left." `cap` is what irrigation may cost this month (the ceiling less the margin, or the 12 months' room), as the panel's money page shows it.
+  - "This month's irrigation budget is used up, with N days left." No sum of money (D-90; up to 2026.12.9 it said them): the event's data has `spent` and `cap`, which is what irrigation may cost this month (the ceiling less the margin, or the 12 months' room), as the panel's money page shows it.
   - Each zone: its dryness against its due mark, and how dry it would be at the month's end without water, at the month's normal ET0.
   - **Its button (D-56):** the event's `url` is the panel's Force irrigate page, with its four choices, `/sprink-o-matic?page=force` (the panel opens that page when asked so), for the blueprint's notification action. The top-up view it opened before (D-46) is dropped with the top-up.
 - **Settings:** `budget.notify_gone` on (in the Budget form).
@@ -487,10 +487,10 @@ Each is open to the owner.
 
 ### F-234 Summary notification of what happened
 - **Want:** the owner's words: "a month end or half month+end of month notification resumee of what happened would be amazing, this one configurable".
-- **Status:** Shipped 2026.12.5 (D-60, with F-228's Q-75).
+- **Status:** Shipped 2026.12.5 (D-60, with F-228's Q-75); with no sum of money: not in 2026.12.9 yet
 - **Rules:**
   - **Configurable:** off, at the month's end, or mid-month and at the month's end. **Writer's default:** on, at the month's end.
-  - **What it says:** the waterings (each zone's nights and litres, forced ones too), what someone else watered (F-213, D-66) apart, the money spent against the month's budget and what forced waterings cost past it, the coverage (F-228), and anything unusual: the nights stopped before a normal end and why, the alerts, the day the month's money ran out (with `budget.notify_gone` off too). "Nothing unusual" when there is none of that.
+  - **What it says:** the waterings (each zone's nights and litres, forced ones too), what someone else watered (F-213, D-66) apart, the coverage (F-228), and anything unusual: the nights stopped before a normal end and why, the alerts, the day the month's money ran out (with `budget.notify_gone` off too). "Nothing unusual" when there is none of that. No sum of money (D-90; up to 2026.12.9 it said the cost and the extra): the event's data has them, and the panel.
   - **How it is sent (writer's default):** an event on the bus (F-212, D-51), which the shipped blueprint or the user's own automation sends, like F-230, and a line in the logbook. Not the built-in safety message (D-52).
   - The month is the billing month (F-060); mid-month is its middle day (the 16th of a calendar month of 30 or 31 days, the 15th of February).
 - **Writer's defaults:**
@@ -499,12 +499,12 @@ Each is open to the owner.
   - **Part of a month:** with Sprink-O-Matic installed inside the month, it says from which day. No mid-month summary in a month begun past its middle. Updated inside a month, the waterings and the money are the whole month's; the nights stopped and the alerts count from the update.
   - **Dry run:** the waterings and the money are what Live would have watered and cost, "on paper": the very waterings the coverage was last worked out from (F-228), kept with it, so the two can't contradict each other. Whether a month is on paper goes with the coverage too, so by the mode when it was last worked out; what someone else waters meanwhile is told apart, as in Live. A month switched from Live to Dry run has its real nights up to the switch in it, and still says "on paper". When the month couldn't be replayed (no rain gauge, too many hours missing) it says so and gives no figures. *Rejected: adding up the nights on paper* (built first): the dryness never falls in a dry run, so the same zones water again every night, and the litres and the cost passed what the budget allows.
   - **Someone else's water** (by hand, another automation, the controller's own program) is one figure, the litres in all: in no zone's figure, nor in the cost, as it isn't ours to pay for (D-66). *Rejected: each zone's,* as in the night's summary: too long for a month.
-  - **A lost price of the tariff** (F-061): the waterings and the coverage are told, and the cost as not known, with where to type the price again.
+  - **A lost price of the tariff** (F-061): the waterings and the coverage are told, and `spent` and `extra` are none in the data.
   - **In Off** it goes only when something happened that month.
   - **A night belongs to the month of its date;** an alert counts each time it is announced (`alert_on`; one still on over a restart isn't announced again), except a stopped night's own, which is already the stopped night.
   - **An alert or a stop without a name** (one a newer release counted, before going back) is said by its key's own words, and logged once: it never costs the summary.
   - **The coverage** is the last one worked out before the month ended, to the month's end; left out while unknown.
-  - **The budget shown** is the month's money, less the margin, as in F-230's notice; "no money limit" when the budget care is No limit at the time it goes.
+  - **The budget in the data** (`cap`) is the month's money, less the margin, as in F-230's; none when the budget care is No limit at the time it goes.
 - **Rejected:** counting from the event history of Home Assistant's recorder, which can be off or purged; a sensor with the last summary's text, since the event and the logbook have it.
 - **Settings:** `notices.summary` (`off` / `month_end` / `mid_and_month_end`, default `month_end`), in the Budget form. Proposed as `notify.summary`; it sits with the other notices.
 - **Shows in:** the event `summary` in `sprink_o_matic_event` (`period`, `start`, `end`, `on_paper`, `zones`, `outside_l`, `spent`, `cap`, `extra`, `coverage_pct`, `budget_gone_on`, `nights_stopped`, `alerts`, `text`); the blueprint's defaults; the logbook; messages `recap.*`.

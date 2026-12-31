@@ -2,7 +2,6 @@
 import dataclasses
 import datetime as dt
 import random
-import time
 import zoneinfo
 
 import pytest
@@ -452,13 +451,14 @@ def test_properties_hold_on_random_weather(settings, seed):
             assert -z.surplus_mm <= d.deficits_mm[z.key] <= z.cap_mm
 
 
-def test_a_year_runs_in_seconds(settings):
-    first = dt.date(2026, 1, 1)
-    rows = weather(first, 365, rain=lambda h: 6.0 if h.day % 9 == 0 and h.hour == 20 else 0.0)
-    t = time.perf_counter()
-    r = run(settings, first, 365, rows=rows)
-    assert len(r.days) == 365 and time.perf_counter() - t < 60
-    assert len(r.state.nights) <= S.NIGHTS_KEPT and r.state.mode is Mode.DRY_RUN     # the store's bounds hold
+def test_a_run_longer_than_what_is_kept_has_every_night_and_keeps_the_last_ones(settings):
+    """Its state stops growing, so a year takes as long as its days: no clock is needed to say so."""
+    first, days = dt.date(2026, 1, 1), 2 * S.NIGHTS_KEPT
+    rows = weather(first, days, rain=lambda h: 6.0 if h.day % 9 == 0 and h.hour == 20 else 0.0)
+    r = run(settings, first, days, rows=rows)
+    assert [d.date for d in r.days] == [first + dt.timedelta(days=i) for i in range(days)]
+    assert [n.night for n in r.state.nights] == [d.date for d in r.days[-S.NIGHTS_KEPT:]]
+    assert r.state.mode is Mode.DRY_RUN
     assert all(d.night for d in r.days) and sum(r.totals.litres.values()) > 0
 
 

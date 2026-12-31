@@ -3,7 +3,7 @@
 
 import type {TemplateResult} from "lit";
 
-export const PANEL_VERSION = 15;
+export const PANEL_VERSION = 16;
 
 export interface Call {
   domain: string;
@@ -62,7 +62,7 @@ export interface Banner {
   says: string[];
 }
 
-export type Card = "limit" | "water" | "zones" | "tank" | "month_cost" | "month_litres";
+export type Card = "limit" | "water" | "zones" | "tank" | "month_cost" | "month_litres" | "last_rain" | "last_watering";
 
 /** One watering of the night, for its timeline. */
 export interface Pass {
@@ -117,7 +117,7 @@ export interface ShortNight {
   night: string;
   litres: number;
   minutes: number | null;
-  zones: {key: string; name: string; weight: number; litres: number; left_mm: number; dropped: boolean}[];
+  zones: {key: string; name: string; weight: number; litres: number; left: string; dropped: boolean}[];
 }
 
 export interface Probe {
@@ -128,8 +128,7 @@ export interface Probe {
 }
 
 export interface Probes {
-  model_mm: number;
-  probe_mm: number | null;
+  says: string;                  // the zone's deficit by them and by the balance
   trust: number;
   trust_used: number;
   probes: Probe[];
@@ -139,7 +138,7 @@ export interface Zone {
   key: string;
   name: string;
   weight: number;
-  deficit_mm: number;
+  deficit: string;               // or what it has to spare (D-94)
   due_mm: number;
   fraction: number;
   water_l: number;
@@ -149,9 +148,9 @@ export interface Zone {
   state: {tone: Tone; says: string};
   days: Day[];                   // the last ones (core/home.py, DAYS), the oldest first
   deficit_id: string | null;     // its sensor; null when it is disabled
-  last_watering: {at: string; minutes: number; litres: number | null; estimated: boolean} | null;
+  last_watering: string;         // when, how much and whose, or that there is none (D-95)
   flow: {lpm: number; estimated: boolean; says: string} | null;     // null: no flow known
-  tonight: {why: string; says: string; start: string | null; end: string | null; minutes: number; litres: number;
+  tonight: {why: string; says: string; says_deficit: boolean; start: string | null; end: string | null; minutes: number; litres: number;
             estimated: boolean;           // its own litres; `flow` says of the flow
             owed_l: number | null; outside: string | null} | null;
   probes: Probes | null;
@@ -232,6 +231,7 @@ export interface Money {
   extra_12: string;
   /** What makes the sums an estimate; none: they aren't one. The house's usual month, some litres by their flow. */
   estimated_by: ("house" | "flow")[];
+  estimated_12: boolean;         // any of the 12 months is one
   limit: string | null;
   care: Picker & {note: string};         // what the levels only do, said once by their list
   spread: {label: string; says: string};
@@ -260,6 +260,8 @@ export interface Warning {
   stays: boolean;
   /** The address of the settings page that settles it (`tank`, `zones/lawn`, `tank?show=<setting>`), when there is one. */
   settings?: string | null;
+  /** What else can be done about it, by an administrator. */
+  act?: Action | null;
 }
 
 /** An entry of the dismissed list (D-62): administrators only. */
@@ -280,6 +282,8 @@ export interface View {
   alert?: {kind: string; text: string} | null;
   banner?: Banner;
   cards?: Card[];
+  decimals?: number | null;     // of money, as set; null: as Home Assistant shows it (D-90)
+  last?: Record<"last_rain" | "last_watering", {value: string; under: string}>;      // said (core/home.py)
   warnings?: Warning[];
   dismissed?: Dismissed[] | null;
   short_night?: ShortNight | null;
@@ -315,8 +319,9 @@ export interface Hass {
   states: Record<string, EntityState>;
   services?: Record<string, Record<string, unknown>>;         // the actions, by domain and name
   formatEntityState(state: EntityState): string;
-  locale?: {language: string; first_weekday?: string};       // a day's English name, or "language"
-  config?: {time_zone: string};
+  locale?: {language: string; number_format?: string; time_format?: string; first_weekday?: string};     // the user's profile
+  config?: {time_zone: string; currency?: string};
+  entities?: Record<string, {platform?: string; translation_key?: string; display_precision?: number | null}>;
   connection: {
     subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>):
       Promise<() => Promise<void> | void>;

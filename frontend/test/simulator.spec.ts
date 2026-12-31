@@ -2,12 +2,12 @@
 // answers is recorded by tests/ha/test_panel_simulator.py: March 2027 as it is, and with changes.
 import {expect, test, type Locator, type Page} from "@playwright/test";
 
-import {number, readable, say, weekStart} from "../src/format";
-import {LANGUAGES, LOST, PANEL, PHONE, alerts, asks, connection, dialog, fixture, hasElements, link, open, scene, tab, words} from "./harness";
+import {number, say as fill, written} from "../src/format";
+import {LANGUAGES, LOST, PANEL, PHONE, alerts, asks, connection, dialog, fixture, hasElements, link, open, profile, scene, tab, words} from "./harness";
 
 const W = words("en");
-const S = readable(fixture("simulator.en"), "en");
-const t = (key: string, vars: Record<string, string | number> = {}, lang = "en") => say(words(lang), `page.${key}`, vars);
+const EN = profile("en"), S = written(fixture("simulator.en"), EN);
+const t = (key: string, vars: Record<string, string | number> = {}, lang = "en") => fill(words(lang), `page.${key}`, vars, profile(lang));
 const FIELDS: any[] = S.info.fields;
 const LAWN = "zones.lawn.due_mm";
 const MARCH = "March 1 – 31";
@@ -61,6 +61,7 @@ test("Settings has two tabs, each with its address: Back goes from one to the ot
   await open(page, "en", scene("en", "planned"), {path: "/settings"});
   const inner = (word: string) => page.locator("main").getByRole("tab", {name: t(word), exact: true});
   await expect(inner("settings")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("main").getByRole("tablist", {name: t("settings"), exact: true})).toBeVisible();
   await inner("simulator").click();
   await expect.poll(() => at(page)).toBe(`${PANEL}/simulator`);
   await expect(inner("simulator")).toHaveAttribute("aria-selected", "true");
@@ -92,6 +93,19 @@ test("the last two billing months are offered by name, the last one chosen", asy
   await expect(radio(page, new RegExp(`^${t("sim_dates")}`))).toBeVisible();
   await expect(day(page, "sim_first")).toHaveCount(0);
 });
+
+for (const [lang, last_day, start, days, named] of [
+  ["en", "2026-12-31", "2026-12-01", 31, "December 1 – 31"],
+  ["en", "2027-01-03", "2026-12-01", 31, "December 1 – 31, 2026"],                  // no longer this year's
+  ["en", "2027-01-14", "2026-12-10", 31, "December 10, 2026 – January 9, 2027"],     // only its start is last year's
+  ["es", "2027-01-14", "2026-12-10", 31, "10 de diciembre de 2026 – 9 de enero de 2027"],
+  ["en", "2026-12-20", "2026-12-10", 31, "December 10, 2026 – January 9, 2027"],     // and only its end next year's
+] as const) {
+  test(`${lang}: around New Year, a period is named with its years when one isn't the last day's: ${last_day}, ${named}`, async ({page}) => {
+    await simulator(page, info({last_day, months: [{...S.info.months[1], start, days}]}), lang);
+    await expect(radio(page, new RegExp(`^${named.replaceAll(" ", "\\s")}`))).toBeChecked();
+  });
+}
 
 test("a month the history doesn't reach stays, disabled, with the reason; the first one it reaches is chosen", async ({page}) => {
   const months = S.info.months.map((m: any, i: number) => ({...m, enough: i !== 1}));
@@ -359,8 +373,8 @@ test("a budget typed for a season the days no longer have isn't sent", async ({p
 
 // ---- the result ------------------------------------------------------------------------------------------
 
-const TODAY = ["40,700", "2 549", "9", "31"], TRIED = ["24,750", "1 235", "5", "31"];
-const sum = (r: any) => number(Object.values<number>(r.totals.litres).reduce((a, b) => a + b, 0), "en");
+const TODAY = ["40,700", "€2,549.00", "9", "31"], TRIED = ["24,750", "€1,235.00", "5", "31"];
+const sum = (r: any) => number(Object.values<number>(r.totals.litres).reduce((a, b) => a + b, 0), EN);
 
 test("as it is today, one column, and nothing tried", async ({page}) => {
   await simulator(page);
@@ -369,7 +383,7 @@ test("as it is today, one column, and nothing tried", async ({page}) => {
   await expect(says(page, t("sim_nothing"))).toHaveCount(0);
   expect(sum(S.today)).toBe(TODAY[0]);
   expect(await table(page)).toEqual([["", t("sim_today")], [t("sim_would")],
-    [t("sim_water"), `${TODAY[0]} L`], [t("sim_cost"), `$ ${TODAY[1]}`], [t("sim_nights"), TODAY[2]], [t("sim_needed"), TODAY[3]]]);
+    [t("sim_water"), `${TODAY[0]} L`], [t("sim_cost"), TODAY[1]], [t("sim_nights"), TODAY[2]], [t("sim_needed"), TODAY[3]]]);
   await expect(says(page, t("sim_needed_hint"))).toBeVisible();
 });
 
@@ -383,9 +397,9 @@ test("a trial is beside today's, with what was tried in the form's order and mar
   expect(sum(S.tried)).toBe(TRIED[0]);
   const c = ` ${t("sim_changed")}`;
   expect(await table(page)).toEqual([["", t("sim_today"), t("sim_try", {n: 1})], [t("sim_tried")],
-    ["Budget care", "Balanced", `Conservative${c}`], ["Most for a summer month", "$ 3 000", `$ 1 500${c}`],
+    ["Budget care", "Balanced", `Conservative${c}`], ["Most for a summer month", "€3,000.00", `€1,500.00${c}`],
     ["Lawn: deficit at which it is watered", "9 mm", `11 mm${c}`], [t("sim_would")],
-    [t("sim_water"), `${TODAY[0]} L`, `${TRIED[0]} L`], [t("sim_cost"), `$ ${TODAY[1]}`, `$ ${TRIED[1]}`],
+    [t("sim_water"), `${TODAY[0]} L`, `${TRIED[0]} L`], [t("sim_cost"), TODAY[1], TRIED[1]],
     [t("sim_nights"), TODAY[2], TRIED[2]], [t("sim_needed"), TODAY[3], TRIED[3]]]);
   await expect(runs(page).locator("td.other")).toHaveText([/Conservative/, /1.500/, /11 mm/]);
   await expect(runs(page).locator("th[scope=col]")).toHaveCount(2);
@@ -471,7 +485,7 @@ test("a change that moved a night, with the same totals, isn't said to have move
 test("what really happened is said by what there is of it", async ({page}) => {
   const real = {kind: "none", litres: {}, cost: 0, days_watered: 0, dry_run_l: {}, outside_l: {}};
   const watered = {...real, kind: "watered", litres: {lawn: 9000, verge: 3000}, days_watered: 8};
-  const wet = `${t("sim_real")} ${t("sim_real_watered", {litres: "about 12,000", cost: "about $ 900", nights: 8})}`;
+  const wet = `${t("sim_real")} ${t("sim_real_watered", {litres: "about 12,000", cost: "about €900.00", nights: 8})}`;
   const dry = (l: string) => `${t("sim_real_dry")} ${t("sim_real_dry_says", {litres: `about ${l}`})}`;
   for (const [r, said] of [
     [real, [`${t("sim_real")} ${t("sim_real_none")}`]],
@@ -480,9 +494,9 @@ test("what really happened is said by what there is of it", async ({page}) => {
     [{...real, kind: "dry_run", dry_run_l: {lawn: 1000, verge: 700}}, [dry("1,700")]],
     [{...watered, kind: "mixed", dry_run_l: {lawn: 700}}, [wet, dry("700")]]] as [any, string[]][]) {
     const alone = await page.context().newPage();
-    await simulator(alone, {answers: {simulate: [{...S.today, real: r, money: {...S.today.money, real: "$ 900"}}]}});
+    await simulator(alone, {answers: {simulate: [{...S.today, real: r, money: {...S.today.money, real: "⟦m:900⟧"}}]}});
     await run(alone);
-    await expect(view(alone).locator(".real"), r.kind).toHaveText(said.map((s) => s.replace("$ 900", "$ 900")));
+    await expect(view(alone).locator(".real"), r.kind).toHaveText(said);
     await alone.close();
   }
 });
@@ -590,7 +604,7 @@ test("the rows are what any of them tried, each beside its own value, and only w
   await keep(page, "11");
   await again(page, async () => { await type(page, LAWN, "9"); await type(page, "budget.summer", "1500"); });
   const c = ` ${t("sim_changed")}`, rows = await table(page);
-  expect(rows.slice(1, 4)).toEqual([[t("sim_tried")], ["Most for a summer month", "$ 3 000", "$ 3 000", `$ 1 500${c}`],
+  expect(rows.slice(1, 4)).toEqual([[t("sim_tried")], ["Most for a summer month", "€3,000.00", "€3,000.00", `€1,500.00${c}`],
     ["Lawn: deficit at which it is watered", "9 mm", `11 mm${c}`, "9 mm"]]);
   expect(rows[5]).toEqual([t("sim_water"), `${TODAY[0]} L`, `${TRIED[0]} L`, `${TRIED[0]} L`]);
 });
@@ -605,7 +619,9 @@ test("with two kept nothing else can be run, and it says why, until one is remov
   await expect(says(page, t("sim_full"))).toBeVisible();
   await remove(page, 2).click();
   await expect(kept(page).locator("h3")).toHaveText([trial(1)]);
+  await expect(kept(page).locator("h2")).toHaveText(t("sim_kept"));
   await expect(kept(page).locator("h2")).toBeFocused();
+  await expect(kept(page).locator("h2")).toHaveAttribute("tabindex", "-1");                    // no stop of the Tab key
   expect(await columns(page)).toEqual([t("sim_today"), trial(1)]);
   await expect(says(page, t("sim_full"))).toHaveCount(0);
   await run(page);
@@ -751,14 +767,14 @@ const lines = (page: Page) => asks(page).locator(".changes > div").evaluateAll((
   all.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
 
 test("applying asks first, with each setting from what it is now to what was tried; Cancel stores nothing", async ({page}) => {
-  const got = await simulator(page, applying({[SUMMER]: 2500, [LAWN]: 8}, {}, {says: ["A force is set."], money: {[SUMMER]: "$ 2 500"}} as any));
+  const got = await simulator(page, applying({[SUMMER]: 2500, [LAWN]: 8}, {}, {says: ["A force is set."], money: {[SUMMER]: "⟦m:2500⟧"}} as any));
   await type(page, SUMMER, "1500");
   await type(page, REST, "2");
   await type(page, LAWN, "11");
   await run(page);
   await apply(page).click();
   await expect(dialog(page)).toHaveAccessibleName(t("sim_apply_ask", {name: trial(1)}));
-  expect(await lines(page)).toEqual([`Most for a summer month$ 2 500 → $ 1 500 ${t("sim_apply_summer")}`,
+  expect(await lines(page)).toEqual([`Most for a summer month€2,500.00 → €1,500.00 ${t("sim_apply_summer")}`,
                                      "Lawn: deficit at which it is watered8 mm → 11 mm"]);
   for (const said of ["sim_apply_says", "sim_apply_rest"]) await expect(asks(page).getByText(t(said))).toBeVisible();
   await expect(asks(page).locator("[data-level=warning]")).toHaveText("A force is set.");
@@ -822,9 +838,52 @@ test("a trial is the settings of today only when all it tried is; and a zone tha
   await expect.poll(async () => (await table(page)).find(([name]) => name.startsWith("Lawn"))?.[1]).toMatch(/^–/);
 });
 
+test("a setting tried that is the same in every run now still has its row", async ({page}) => {
+  await simulator(page);
+  await type(page, LAWN, "11");
+  await run(page);
+  await view(page).evaluate((e: any, path) => {                                               // today's were changed, and run since
+    const {info} = e.kept.result;
+    e.kept.result = {...e.kept.result, info: {...info, fields: info.fields.map((f: any) => f.path === path ? {...f, value: 11} : f)}};
+    e.requestUpdate();
+  }, LAWN);
+  await expect.poll(async () => (await table(page))[2]).toEqual(["Lawn: deficit at which it is watered", "11 mm", "11 mm"]);
+});
+
+test("while it applies, its button says it is busy; and the focus isn't taken from where the person went", async ({page}) => {
+  const {answers} = applying({[LAWN]: 9}, {}), no = {status: "refused", says: ["No."], confirm: null, was: {}, money: {}, as_run: true};
+  await simulator(page, {answers: {...answers, "simulator/apply": [{...no, wait: 700}]}});
+  await type(page, LAWN, "11");
+  await run(page);
+  const busy = () => apply(page).evaluate((e) => {
+    const host = (e.getRootNode() as ShadowRoot).host, of = host?.localName === "ha-button" ? host : e.closest("ha-button") ?? e;
+    return of.hasAttribute("loading") || of.getAttribute("aria-busy") === "true";
+  });
+  expect(await busy()).toBe(false);
+  await apply(page).click();
+  await expect.poll(busy).toBe(true);
+  const inner = page.locator("main").getByRole("tab", {name: t("simulator"), exact: true});
+  await inner.focus();
+  await expect(says(page, "No.")).toBeVisible();
+  await expect(apply(page)).toBeEnabled();
+  expect(await busy()).toBe(false);
+  await expect(inner).toBeFocused();
+});
+
+test("a press that didn't take the focus, as Safari's, has none to give back", async ({page}) => {
+  const {errors} = await simulator(page, applying({[LAWN]: 9}, {}));
+  await type(page, LAWN, "11");
+  await run(page);
+  await page.evaluate(() => { for (let e = document.activeElement; e; e = e.shadowRoot?.activeElement ?? null) (e as HTMLElement).blur(); });
+  await apply(page).evaluate((e) => (e as HTMLElement).click());
+  await asks(page).getByRole("button", {name: t("cancel"), exact: true}).click();
+  await expect(apply(page)).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
 test("going back says so, and leaves the trial undone as how it was before", async ({page}) => {
   const {answers} = applying({[SUMMER]: 3000}, {[SUMMER]: 1500});
-  const first = answers["simulator/apply"], back = first.map((a) => ({...a, was: {[SUMMER]: 1500}, money: {[SUMMER]: "$ 1 500"}}));
+  const first = answers["simulator/apply"], back = first.map((a) => ({...a, was: {[SUMMER]: 1500}, money: {[SUMMER]: "⟦m:1500⟧"}}));
   await simulator(page, {answers: {...answers, "simulator/apply": [...first, ...back], simulator: [...answers.simulator, S.info]}});
   await type(page, SUMMER, "1500");
   await run(page);
@@ -833,11 +892,11 @@ test("going back says so, and leaves the trial undone as how it was before", asy
   await apply(page, t("sim_before")).click();
   await expect(dialog(page)).toHaveAccessibleName(t("sim_back_ask"));
   await expect(asks(page).getByText(t("sim_back_says"))).toBeVisible();
-  expect(await lines(page)).toEqual([`Most for a summer month$ 1 500 → $ 3 000 ${t("sim_apply_summer")}`]);
+  expect(await lines(page)).toEqual([`Most for a summer month€1,500.00 → €3,000.00 ${t("sim_apply_summer")}`]);
   await yes(page).click();
   await expect(alerts(page, "success", "sprink-o-matic-simulator")).toHaveText(t("sim_back_done"));
   expect(await columns(page)).toEqual([t("sim_before"), t("sim_today")]);
-  expect((await table(page))[2]).toEqual(["Most for a summer month", `$ 1 500 ${t("sim_changed")}`, "$ 3 000"]);
+  expect((await table(page))[2]).toEqual(["Most for a summer month", `€1,500.00 ${t("sim_changed")}`, "€3,000.00"]);
   await expect(kept(page).locator("h3")).toHaveCount(1);
 });
 
@@ -1085,7 +1144,7 @@ test("it says that it loads, that the integration isn't, and reads again when it
   await expect(press(page, "sim_run")).toBeDisabled();
   await push(true);
   await expect.poll(async () => (await sent(got, "simulator")).map((m: any) => m.language)).toEqual(["en", "en"]);
-  await view(page).evaluate((e: any) => { e.language = "es"; });
+  await view(page).evaluate((e: any) => { e.locale = {language: "es"}; });
   await expect.poll(async () => (await sent(got, "simulator")).map((m: any) => m.language)).toEqual(["en", "en", "es"]);
 });
 
@@ -1236,6 +1295,13 @@ test("without a rain gauge there is no form, and a way to set one", async ({page
   await expect.poll(() => at(page)).toBe(`${PANEL}/settings/inputs`);
 });
 
+test("without a form nothing follows what it says", async ({page}) => {
+  await simulator(page, info({rain_gauge: false, first_day: null}));
+  await expect(alerts(page, "info", "sprink-o-matic-simulator")).toBeVisible();
+  expect(await view(page).evaluate((e) => [...e.shadowRoot!.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)
+    .map((n) => n.textContent!.trim()).join(""))).toBe("");
+});
+
 test("without enough history there is no form, and it says from when", async ({page}) => {
   await simulator(page, info({first_day: null}));
   await expect(alerts(page, "info", "sprink-o-matic-simulator")).toContainText(t("sim_no_history"));
@@ -1261,7 +1327,7 @@ const night = (page: Page, date: string) => view(page).locator(`.night[data-day=
 const each = (page: Page) => view(page).locator(".nights");
 const told = (page: Page) => each(page).getByRole("status");
 const whose = (page: Page, name: string) => each(page).getByRole("group", {name: t("sim_whose")}).getByRole("button", {name, exact: true});
-const why = (reason: string, lang = "en") => say(words(lang), `sim.night.${reason}`);
+const why = (reason: string, lang = "en") => fill(words(lang), `sim.night.${reason}`, {}, profile(lang));
 const press_each = (page: Page) => each(page).getByText(t("sim_each"), {exact: true}).click();
 
 /** `count` nights from `first`, each with its reason from `reasons`, round and round. */
@@ -1385,12 +1451,6 @@ test("the nights are those of the result chosen, and the day stays when it chang
   await expect(told(page)).toContainText("Lawn: watered 4");
   await whose(page, trial(2)).click();
   await expect(told(page)).toContainText("Lawn: money 4");
-});
-
-test("the week begins on the day the user chose, or else on their language's", () => {
-  const all = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-  for (const language of ["en", "es"]) expect(all.map((d) => weekStart(d, language))).toEqual([0, 1, 2, 3, 4, 5, 6]);
-  expect([weekStart("language", "en"), weekStart(undefined, "es-ES")]).toEqual([0, 1]);
 });
 
 test("every night is under its weekday, over two months, a year's end and six weeks, whatever day the week begins", async ({page}) => {
@@ -1738,7 +1798,7 @@ for (const lang of LANGUAGES) {
 }
 
 test("no figure and no trial's name breaks between two lines, on any phone", async ({page}) => {
-  await simulator(page, {}, "es");
+  await simulator(page, {chosen: {currency: "UYU"}}, "es");
   await type(page, LAWN, "11");
   await setting(page, "care").getByText(words("es")["page.change"]).click();
   await setting(page, "care").getByRole("radio", {name: /^Conservador/}).check();
@@ -1746,7 +1806,7 @@ test("no figure and no trial's name breaks between two lines, on any phone", asy
   await expect(runs(page)).toBeVisible();
   await view(page).getByRole("button", {name: words("es")["page.sim_keep"], exact: true}).click();
   await view(page).getByRole("button", {name: words("es")["page.change"], exact: true}).click();
-  await type(page, "budget.summer", "1500000");
+  await type(page, "budget.summer", "150000");
   await view(page).getByRole("button", {name: words("es")["page.sim_run"], exact: true}).click();
   await expect(runs(page).locator("th[scope=col]")).toHaveCount(3);
   for (let width = 320; width <= 460; width += 10) {

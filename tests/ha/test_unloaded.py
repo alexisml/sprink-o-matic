@@ -172,6 +172,7 @@ async def test_an_open_under_way_never_ends_with_the_valve_on(hass: HomeAssistan
 
 async def test_a_night_being_begun_is_dropped(hass: HomeAssistant, world: World, options):
     """The forecast answers after the unload: no night on the old state, nothing said; the next runtime begins it."""
+    hass.states.async_set("weather.home", "sunny")        # nothing a night reads is missing: it begins at once (D-91)
     await world.install(options, at=AT)
     await world.until(dt.time(0, 4))
     old, outlook = world.rt, asyncio.Event()

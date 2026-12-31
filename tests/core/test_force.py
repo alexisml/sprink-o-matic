@@ -322,10 +322,10 @@ def test_a_night_whose_window_closed_with_nobody_there_isn_t_the_force_s_doing(s
 OPENS = dt.datetime.combine(NIGHT, dt.time(0, 5), TZ)
 
 
-@pytest.mark.parametrize("stop", night.Stop)
+@pytest.mark.parametrize("stop", [s for s in night.Stop if s != night.Stop.FORCE_GAVE_UP])
 @pytest.mark.parametrize("after,uses", [(-1, False), (0, True), (25, True)])
 def test_a_now_stopped_once_the_window_is_open_uses_up_that_night(settings, stop, after, uses):
-    """Whatever stopped it (D-89): what ends it says that nothing more is watered tonight."""
+    """Whatever stopped it (D-89): what ends it says that nothing more is watered tonight. Giving up: below."""
     at = OPENS + after * MINUTE
     st = F.press_tonight(pressed(settings), FORCE, NIGHT)
     st, _ = run(st, settings, LATE, at)
@@ -427,6 +427,25 @@ def test_a_pass_that_no_longer_fits_the_six_hours_is_giving_up_too(settings):
     st, _ = run(st, settings, at, at + dt.timedelta(minutes=2))
     assert st.nights[0].stopped == "force_gave_up" and not st.nights[0].passes
     assert st.nights[0].trace.run[-1].inputs["room_min"] == 1                       # 3 min, less the margin of 2
+
+
+@pytest.mark.parametrize("over,uses", [(-3, False), (-2, True), (-1, True), (0, True), (4, True)])
+def test_giving_up_just_before_the_window_uses_up_that_night_and_its_alert_stays(settings, over, uses):
+    """`over`: when its 6 hours end, in minutes from the window's opening. That night, beginning a minute later, would
+    take the alert away."""
+    at = OPENS + over * MINUTE - dt.timedelta(hours=F.GIVES_UP_H)
+    st, began = run(pressed(settings, at=at), settings, at, OPENS + dt.timedelta(minutes=30), tank=0.0)
+    assert st.nights[0].stopped == "force_gave_up" and list(began) == [NIGHT]
+    assert (st.nights[0].took == NIGHT) is uses
+    said = alerts.current(st, settings)
+    assert (said is not None and said.key == "alert.force_gave_up") is uses
+
+
+def test_giving_up_minutes_before_its_6_hours_end_counts_as_at_their_end(settings):
+    """No pass fits any more: it stops there, before the window opens, though its hours end after."""
+    st = pressed(settings, at=OPENS + MINUTE - dt.timedelta(hours=F.GIVES_UP_H))
+    st, _ = run(st, settings, OPENS - 3 * MINUTE, OPENS + 30 * MINUTE)
+    assert st.night.ended == OPENS - 3 * MINUTE and st.night.stopped == "force_gave_up" and st.night.took == NIGHT
 
 
 def test_a_forced_tonight_keeps_the_window_s_end(settings):

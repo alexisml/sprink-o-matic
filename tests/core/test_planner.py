@@ -4,6 +4,7 @@ import datetime as dt
 import pytest
 from sprink_o_matic.core import allot, budget, planner, report
 from sprink_o_matic.core.budget import MonthUse
+from sprink_o_matic.core.force import Force, Kind
 from sprink_o_matic.core.messages import render
 from sprink_o_matic.core.model import Care, Spread
 from sprink_o_matic.core.planner import Tonight, Why, ZoneMemory
@@ -128,6 +129,9 @@ def test_backing_off_spaces_waterings(settings):
     v, _ = decide(s, {"lawn": 9.0, "verge": 0.0}, used={"lawn": allowance(s) - 5000})
     assert v["lawn"].why is Why.SPACED_OUT
     assert v["lawn"].pace.affordable == 1 and v["lawn"].threshold == 18
+    assert "deficit 9 under the paced mark 18" in " ".join(s.text for s in v["lawn"].trace)
+    v, _ = decide(s, {"lawn": 18.0, "verge": 0.0}, used={"lawn": allowance(s) - 5000})
+    assert "deficit 18 reached the paced mark 18" in " ".join(s.text for s in v["lawn"].trace)
 
 
 def test_pacing_does_nothing_under_the_nightly_limit(settings):
@@ -184,14 +188,14 @@ def test_every_check_is_shown_and_the_deciding_one_marked(settings):
     verge = dict(checks(v["verge"]))
     assert verge["due"] == "decided" and verge["flow"] == "would_pass" and verge["if_watered"] == "would_info"
     due = next(s for s in v["verge"].trace if s.check == "due")
-    assert due.text == ("decides: deficit 3 of 7 mm: 4 mm to go, about 1.4 days at 2.9 mm/day "
+    assert due.text == ("decides: deficit 3 of 7: 4 to go, about 1.4 days at 2.9 a day "
                         "(the month's normal ET x kc)")
     would = next(s for s in v["verge"].trace if s.check == "if_watered")
-    assert would.text.startswith("would be: 1,000 L in 3 passes (14 + 14 + 12 min), about 40 min of night")
+    assert would.text.startswith("would be: water 1000 in 3 passes of 14 + 14 + 12, about 40 of night")
     v2, _ = decide(settings, {"lawn": 12.0, "verge": 5.35}, forecast_rain_mm=1.0)
     would = next(s for s in v2["verge"].trace if s.check == "if_watered")
-    assert would.text.startswith("would be: 1,050 L in 3 passes (14 + 14 + 14 min), about 42 min of night")
-    assert "the last 20 L is under a 3-min pass and is dropped" in would.text
+    assert would.text.startswith("would be: water 1050 in 3 passes of 14 + 14 + 14, about 42 of night")
+    assert "the last 20 is under a pass of 3 and is dropped" in would.text
     lawn = checks(v["lawn"])
     assert "decided" not in {o for _, o in lawn} and ("dose", "adjust") in lawn      # 12 mm clamped to 10
     assert all(s.text for s in v["lawn"].trace)                                       # each says it in words
@@ -225,10 +229,52 @@ def test_the_night_opens_with_objectives_the_limit_and_the_split(settings):
                                                    "area_m2": 200, "kc": 0.7, "weight": 1.0}
     assert limit.check == "limit" and limit.inputs["spread"] == "expected" and limit.inputs["limit_l"] > 0
     assert limit.inputs["limit_min"] == pytest.approx(limit.inputs["limit_l"] / 25, abs=1)    # minutes beside
-    assert limit.text.startswith("even night ")
+    assert limit.text.startswith("even night, water ")
     assert split.inputs["enough"] and split.inputs["zones"]["lawn"]["litres_l"] == 3000
     assert "verge" not in split.inputs["zones"]
     assert weather.inputs["forecast_mm"] == 1.0
+
+
+FULL, SOME = Force(Kind.FULL), Force(Kind.FULL, amount_mm=4.0)
+SPENT = {"used": {"lawn": 60_000}}                                        # more than the month's money pays
+OVER = "dose 10 (deficit 12 clamped to 5-10) on an area of 300: water 3000"
+
+
+@pytest.mark.parametrize(("mm", "kw", "check", "said", "effect"), [
+    (9, {}, "due", "passes: deficit 9 reached the due 9", ""),
+    (9, {}, "dose", "dose 9 on an area of 300: water 2700", ""),
+    (12, {}, "dose", OVER, "dose 10"),
+    (12, {}, "size", "water 3000, set by dose_max", ""),
+    (9, {"used": {"lawn": 40_000}}, "size", "would be: water 714, set by money (cut to the money left)",
+     "cut to 714 by money"),
+    (12, {"forecast_rain_mm": 3}, "rain_forecast", "passes: forecast 3: under half the deficit (6)", ""),
+    (12, {"forecast_rain_mm": 6}, "rain_forecast", "decides: forecast 6: enough to wait for it", ""),
+    (12, {"soil": {"lawn": 40}}, "soil", "passes: soil 40 under the wet mark 50", ""),
+    (12, {"soil": {"lawn": 50}}, "soil", "decides: soil 50 at or over the wet mark 50", ""),
+    (12, {}, "flow", "passes: flow 25 (measured)", ""),
+    (12, {"flows": {"lawn": Flow(25, Source.ESTIMATE)}}, "flow", "passes: flow about 25", ""),
+    (12, {"force": Force(Kind.FORCE)}, "short", "passes: deficit 12, minimum 5", ""),
+    (12, {"force": Force(Kind.FORCE), "done_mm": {"lawn": 3}}, "short",
+     "passes: deficit 12, minimum 5, 3 already tonight", ""),
+    (12, {"force": FULL, "done_mm": {"lawn": 3}}, "short", "passes: deficit 12, 3 already tonight", ""),
+    (12, {"force": SOME}, "short", "passes: amount 4", ""),
+    (12, {"force": FULL}, "dose", "dose 10 (capped at 10) on an area of 300: water 3000", ""),
+    (9, {"force": FULL}, "dose", "dose 9 on an area of 300: water 2700", ""),
+    (9, {"force": FULL}, "size", "water 2700: 2700 from the month's money", ""),
+    (9, {"force": FULL, **SPENT}, "size", "water 2700: 0 from the month's money, 2700 past it, booked as extra", ""),
+])
+def test_what_a_check_says_when(settings, mm, kw, check, said, effect):
+    v, _ = decide(settings.with_zone("lawn", wet_mark=50), {"lawn": float(mm), "verge": 0.0}, **kw)
+    (step,) = [s for s in v["lawn"].trace if s.check == check]
+    assert (step.text, step.effect) == (said, effect)
+
+
+def test_the_objectives_name_the_12_months_only_when_they_hold_the_month_down(settings):
+    t = tonight(settings, {"lawn": 12.0, "verge": 5.0})
+    held = dataclasses.replace(t, money=dataclasses.replace(t.money, limited_by="12_months"))
+    for asked, named in ((t, False), (held, True)):
+        text = planner.inputs(settings, asked, planner.decide(settings, asked, {})[0])[0].text
+        assert "less 15 in 100" in text and ("held down by the 12-month cap" in text) is named
 
 
 def test_a_forecast_that_cant_be_read_is_named_not_taken_for_none(settings):

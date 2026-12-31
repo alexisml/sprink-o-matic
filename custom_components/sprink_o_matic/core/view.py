@@ -18,15 +18,16 @@ from . import budget, codec, fine, home, input_table, limit, messages, report, t
 from . import force as force_mod
 from . import gone as gone_mod
 from . import need as need_mod
+from . import rain as rain_mod
 from . import state as S
 from . import warn as warn_mod
 from .dryness import Dryness
-from .messages import Join, Message, Name, Past
+from .messages import Join, Message, Name, Past, clock, figure
 from .model import Care, Mode, Settings
 from .night import NightWindow, Pass, by_estimate, mode_ends, under_way
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 15          # the shape below; the page checks it
+PANEL_VERSION = 16          # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -63,6 +64,7 @@ class Read:
     lacks: tuple[input_table.Lack, ...] = ()   # the inputs that can't be read, and the repairs about one
     starting: bool = False                     # Home Assistant has just started: its entities may still be loading
     plan_failed: bool = False                  # the last try to make the plan failed
+    rain: rain_mod.Now = rain_mod.Now()        # what fell since the last hour the balance counted (D-95)
     night_after: bool = False                  # ending the night under way leaves the next be (`S.regular_after`)
 
     @property
@@ -87,6 +89,9 @@ def everyday(settings: Settings, state: S.State, now: dt.datetime, read: Read) -
         **outline(state, now, read),
         "banner": home.banner(settings, state, now, why),
         "cards": _cards(settings, money),
+        "decimals": settings.home.decimals,
+        "last": {"last_rain": home.last_rain(state, read.rain, now),
+                 "last_watering": home.last_watering(settings, state, now)},
         "tonight": _tonight(settings, state, now, read),
         "zones": zones,
         "short_night": _short_night(settings, state),
@@ -111,7 +116,8 @@ def outline(state: S.State, now: dt.datetime, read: Read) -> dict:
         "admin": read.admin,
         "alert": read.alert and {"kind": read.alert.key.removeprefix("alert."), "text": read.alert},
         "warnings": [{"key": w.key, "says": Message(f"panel.warn.{w.kind}", w.params), "error": w.error,
-                      "stays": w.stays, "settings": w.settings}
+                      "stays": w.stays, "settings": w.settings,
+                      "act": _keep_off(read) if w.kind == "settings_held" and read.admin else None}
                      for w in read.warnings],
         "dismissed": _dismissed(state, read),
         "mode": _mode(state, read),
@@ -128,7 +134,7 @@ def _cards(settings: Settings, money: dict | None) -> list[str]:
 # ---- what a person may press ------------------------------------------------------------------
 
 # Owner's rule: every press asks first, except these. A force choice's own page, with its figures, is its
-# question. A budget care is explained where it is chosen, and applied by Save: only YOLO asks besides (D-71).
+# question. A budget care is explained where it is chosen, and applied by Save: only No limit asks besides (D-71).
 # Anything new asks, or it is named here.
 AT_ONCE = frozenset({"skip", "pause", "budget_care.saved"})
 ON_ITS_PAGE = frozenset({"force"})
@@ -188,6 +194,13 @@ def _mode(state: S.State, read: Read) -> dict:
             "says": Message(f"panel.mode.{state.mode.value}"),
             "choices": _choices(read, "mode", "mode", [(m.value, Message(f"panel.mode.{m.value}"), ask(m))
                                                        for m in Mode]) if read.admin else None}
+
+
+def _keep_off(read: Read) -> dict:
+    """While the settings hold the watering (D-93) the mode is Off already, and the one it was comes back after: the
+    list of modes has nothing to choose for whoever wants it to stay Off."""
+    return _on_entity(read, "mode", "mode", Message("panel.keep_off"), "select", "select_option",
+                      ask=Message("panel.ask.keep_off"), confirm=Message("panel.confirm.keep_off"), option="off")
 
 
 # ---- the pages ----------------------------------------------------------------------------------
@@ -261,7 +274,7 @@ def _limit(lim: dict | None, *, planned: bool = False, off: bool = False) -> dic
     reached = None
     if lim.get("reached_max") and not off:
         reached = fine.over_max(lim) if planned else Message(
-            "alert.night_max_reached", {"max_l": f"{lim.get('absolute_l') or 0:.0f}"})
+            "alert.night_max_reached", {"max_l": figure(lim.get('absolute_l') or 0)})
     return {"litres": lim.get("limit_l"), "minutes": lim.get("limit_min"),
             "off": Message(f"panel.limit_off.{lim['limit_off']}") if lim.get("limit_off") else None,
             "room_l": lim.get("room_l"), "room_min": lim.get("room_min"),
@@ -284,41 +297,33 @@ def _doing(settings: Settings, state: S.State, now: dt.datetime) -> Message | No
         return Message("panel.mode_changed", {"mode": Name(f"entity.select.mode.state.{state.mode.value}")})
     if w := home.watering(state):
         return Message("panel.doing.dry_run" if n.dry_run else "event.pass_started", {
-            "zone": _zone_name(settings, w.zone), "minutes": w.minutes,
-            "end": f"{w.ends.astimezone(now.tzinfo):%H:%M}"})
+            "zone": S.zone_name(state, settings, w.zone), "minutes": w.minutes,
+            "end": clock(w.ends.astimezone(now.tzinfo))})
     why = f"stop.{n.stopped}" if n.stopped else f"wait.{n.reason}"
     says = Message(why) if why in messages.EN else None
     return _on_paper(says) if n.dry_run else says
-
-
-def _zone_name(settings: Settings, key: str) -> str:
-    """The zone's name; its key if the zone left the settings while its night runs (an options change)."""
-    return next((z.name for z in settings.zones if z.key == key), key)
 
 
 def _zone(settings: Settings, state: S.State, now: dt.datetime, read: Read, z, why: list[fine.Reason]) -> dict:
     used = S.used(state, settings, z.key)
     paused, skipped = z.key in state.paused, z.key in state.skip
     ours = state.ours.get(z.key)
-    last = next((r for r in reversed(state.runs) if r.zone == z.key and r.real), None)
     flow = water.flow(settings, z, state.learned)
 
     def toggle(kind: str, entity: str, on: bool, undo: str) -> dict:
         return _on_entity(read, f"{entity}.{z.key}", kind, Message(f"panel.{undo if on else kind}"), "switch",
                           "turn_off" if on else "turn_on")
-    return {"key": z.key, "name": z.name, "weight": z.weight, "deficit_mm": round(used, 1), "due_mm": z.due_mm,
+    return {"key": z.key, "name": z.name, "weight": z.weight, "due_mm": z.due_mm,
+            "deficit": messages.deficit(used, "deficit.card", due=messages.mm(z.due_mm)),
             "fraction": _fraction(used, z.due_mm), "paused": paused, "skipped": skipped,
             "state": home.zone_state(state, z.key, now, why), "days": home.days(state, z.key, now.date()),
             "deficit_id": read.ids.get(f"zone_deficit.{z.key}"),         # its sensor, for the chart of the last days
             "tonight": _zone_tonight(state, z.key),
             "valve_open": ours is not None and ours.seen_on,           # one we opened, as last read
             "water_l": round(state.water_l.get(z.key, 0.0)),
-            "last_watering": last and {"at": last.when.astimezone(now.tzinfo).isoformat(timespec="minutes"),
-                                       "minutes": round(last.minutes),
-                                       "litres": None if last.litres is None else round(last.litres),
-                                       "estimated": last.estimated},
+            "last_watering": home.zone_watering(settings, state, z.key, now),
             "flow": flow and {"lpm": round(flow.lpm, 1), "estimated": flow.estimated,       # measured, or not (F-214)
-                              "says": Message(f"panel.flow.{flow.source}", {"lpm": f"{flow.lpm:.3g}"})},
+                              "says": Message(f"panel.flow.{flow.source}", {"lpm": figure(flow.lpm, ".3g")})},
             "probes": _probes(settings, state, read, z.key),
             "skip": toggle("skip", "zone_skip_tonight", skipped, "unskip"),
             "pause": toggle("pause", "zone_paused", paused, "resume")}
@@ -331,7 +336,9 @@ def _zone_tonight(state: S.State, zone: str) -> dict | None:
     if zone not in s.verdicts:
         return None
     passes, says = [p for p in s.passes if p.zone == zone], s.reasons.get(zone)
-    return {"why": s.verdicts[zone], "says": Past(says) if says and not plan and not under_way(n) else says,
+    over = not plan and not under_way(n)
+    return {"why": s.verdicts[zone], "says": Past(says) if says and over else says,
+            "says_deficit": not over and says is not None and "deficit" in says.params,     # as it is now: said once
             "litres": round(s.delivered_l.get(zone, 0.0)),               # planned, or delivered so far
             "estimated": by_estimate(s, zone),
             "owed_l": round(n.owed_l[zone]) if not plan and zone in n.owed_l else None,
@@ -365,7 +372,9 @@ def _short_night(settings: Settings, state: S.State) -> dict | None:
         if not parts:
             return None
         return {"night": s.night.isoformat(), "litres": s.limit.get("room_l"), "minutes": s.limit.get("room_min"),
-                "zones": [{"key": z.key, "name": z.name, **parts[z.key]} for z in settings.zones if z.key in parts]}
+                "zones": [{"key": k, "name": name, **parts[k],
+                           "left": Past(messages.deficit(parts[k]["left_mm"], "deficit.left"))}
+                          for k, name in S.zone_names(state, settings).items() if k in parts]}
     return None
 
 
@@ -386,7 +395,9 @@ def _probes(settings: Settings, state: S.State, read: Read, zone: str) -> dict |
     if (d := read.dryness.get(zone)) is None:
         return None
     mm, trust = state.probe_now.get(zone), settings.zone_setting(zone, "trust")
-    return {"model_mm": round(state.deficits.get(zone, 0.0), 1), "probe_mm": None if mm is None else round(mm, 1),
+    says = {"probe": "—" if mm is None else messages.deficit(mm, "deficit.alone"),
+            "model": messages.deficit(state.deficits.get(zone, 0.0), "deficit.alone")}
+    return {"says": Message("panel.probes", says),
             "trust": trust, "trust_used": trust if mm is not None else 0,
             "probes": [r | {"name": read.names.get(p.entity, p.entity), "learned": p.learned,
                             "says": Message(f"panel.probe.{p.status}")}
@@ -415,7 +426,7 @@ def figures(settings: Settings, plan: S.Plan) -> dict:
     return {k: rows[k] for k in ("start", "as_of", "minutes", "litres")} | {
         "cost": messages.money(plan.cost),
         "budget_cost": messages.money(plan.budget_cost), "extra_cost": messages.money(plan.extra_cost),
-        "extra": round(plan.extra_cost or 0) > 0, "estimated": by_estimate(s),
+        "extra": bool(messages.cents(plan.extra_cost)), "estimated": by_estimate(s),
         "zones": [{"key": z.key, "name": z.name, "says": report.held(s, z.key), "estimated": by_estimate(s, z.key),
                    **{k: rows["zones"][z.key][k] for k in ("mm", "litres", "minutes")}} for z in settings.zones]}
 
@@ -440,14 +451,15 @@ def _last_night(settings: Settings, state: S.State) -> dict | None:
     if not state.nights:
         return None
     s = state.nights[-1]
-    rows = report.zone_rows(settings, s)
+    rows, names = report.zone_rows(settings, s), S.zone_names(state, settings)
     return {"night": s.night.isoformat(), "dry_run": s.dry_run, "estimated": by_estimate(s), "forced": bool(s.force),
             "stopped": s.stopped and Past(Message(f"stop.{s.stopped}")),
             "waits": [{"says": Past(Message(f"wait.{k}")), "minutes": v} for k, v in sorted(s.waits_min.items())],
             "outside": report.in_all(s),
-            "zones": [{"key": z.key, "name": z.name, "says": report.did(s, z.key), "outside": report.outside(s, z.key),
-                       **{k: rows[z.key][k] for k in ("litres", "mm", "minutes", "start", "end", "short_l")}}
-                      for z in settings.zones]}
+            "zones": [{"key": key, "name": names.get(key, key), "says": report.did(s, key),
+                       "outside": report.outside(s, key),
+                       **{k: row[k] for k in ("litres", "mm", "minutes", "start", "end", "short_l")}}
+                      for key, row in rows.items()]}
 
 
 def _water(settings: Settings, state: S.State, now: dt.datetime, read: Read, last_night: dict | None) -> dict:
@@ -455,8 +467,8 @@ def _water(settings: Settings, state: S.State, now: dt.datetime, read: Read, las
     gave is told apart (D-66), and a dry run's is in no figure. The last night's is as its own page has it."""
     use = S.month_use(state, settings, now.date())
     start, end = budget.billing_month(now.date(), settings.budget.reading_day)
-    names = {k: k for k in use.ours_l} | {z.key: z.name for z in settings.zones}
-    zones = [{"key": k, "name": names[k], "litres": round(use.ours_l.get(k, 0.0)), "estimated": k in use.by_flow}
+    names = S.zone_names(state, settings)
+    zones = [{"key": k, "name": names.get(k, k), "litres": round(use.ours_l.get(k, 0.0)), "estimated": k in use.by_flow}
              for k in dict.fromkeys((*(z.key for z in settings.zones), *use.ours_l))]
     return {"month": Message(f"month.{start.month}"), "month_start": start.isoformat(),
             "litres": sum(z["litres"] for z in zones), "estimated": bool(use.by_flow), "zones": zones,
@@ -485,13 +497,15 @@ def _money(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> 
                      if g.at and settings.budget.notify_gone else None,
                      "says": Message(f"panel.gone.{min(g.sent, gone_mod.MAX_A_MONTH)}" if settings.budget.notify_gone
                                      else "panel.gone.off")},
-            "spent": messages.money(m.spent), "cap": None if m.yolo else messages.money(m.cap),
-            "left": None if m.yolo else messages.money(m.left),
+            "spent": messages.money(m.spent, "month_cost"), "cap": None if m.yolo else messages.money(m.cap),
+            "left": None if m.yolo else messages.money(m.left, "budget_left"),
             "fraction": None if m.yolo else _fraction(m.spent, m.cap),
             "limit": Message("panel.limit.12_months") if m.limited_by == "12_months" else None,
-            "spent_12": messages.money(m.spent_12), "year": messages.money(year),
+            "spent_12": messages.money(m.spent_12, "year_cost"), "year": messages.money(year),
             "fraction_12": _fraction(m.spent_12, year), "estimated_by": list(m.estimated_by),
-            "extra": messages.money(extra[0][1]), "extra_12": messages.money(tariff.total(c for _, c, _ in extra)),
+            "estimated_12": m.estimated_12,
+            "extra": messages.money(extra[0][1], "extra_cost"),
+            "extra_12": messages.money(tariff.total(c for _, c, _ in extra)),
             "care": {"value": state.care.value, "label": Name(f"entity.select.budget_care.state.{state.care.value}"),
                      "says": care_says(settings, state.care),
                      "note": Message(f"panel.care_note.{'pacing' if settings.budget.spread == 'pacing' else 'limit'}"),
@@ -513,9 +527,9 @@ def care_says(settings: Settings, care: Care) -> Message:
         return Message("panel.care.calendar")
     if care is Care.RELAXED and not b.rain_normal:
         return Message("panel.care.relaxed.no_rain")
-    return Message(f"panel.care.{care.value}.{b.spread}", {"more": f"{(budget.DRY_SPELL - 1) * 100:.0f}"}
+    return Message(f"panel.care.{care.value}.{b.spread}", {"more": figure((budget.DRY_SPELL - 1) * 100)}
                    if care is Care.STRICT else
-                   {"days": str(budget.RAIN_AHEAD_DAYS if b.spread == "pacing" else limit.AHEAD_DAYS_MOST)})
+                   {"days": budget.RAIN_AHEAD_DAYS if b.spread == "pacing" else limit.AHEAD_DAYS_MOST})
 
 
 def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> dict | None:
@@ -531,7 +545,7 @@ def _tank(settings: Settings, state: S.State, now: dt.datetime, read: Read) -> d
             "full_at": t.full_at.astimezone(now.tzinfo).isoformat(timespec="minutes") if t.full_at else None,
             "full": _on_entity(read, "tank_full", "tank_full", Name("entity.button.tank_full.name"), "button",
                                "press", ask=Message("panel.ask.tank_full"),
-                               confirm=Message("panel.confirm.tank_full", {"litres": f"{ts.capacity_l:.0f}"}))}
+                               confirm=Message("panel.confirm.tank_full", {"litres": figure(ts.capacity_l)}))}
 
 
 def _fraction(part: float | None, whole: float) -> float:
@@ -592,9 +606,11 @@ def ledger(state: S.State, *, offset: int = 0, limit: int = 100) -> dict:
 
 
 def _raw(state: S.State) -> dict:
-    """The stored state without the runs and without the traces (each is in the view once already)."""
+    """The stored state without the runs and without the traces (each is in the view once already), nor the settings
+    that last worked, which are the settings."""
     raw = codec.dump(state)
     raw.pop("runs", None)
+    raw.pop("options", None)
     if raw.get("night"):
         raw["night"]["trace"] = None
     if raw.get("plan"):
@@ -616,9 +632,9 @@ def words(table: dict[str, str]) -> dict[str, str]:
 
 
 def render(obj: Any, table: dict[str, str] | None) -> Any:
-    """`obj` with every message rendered in the language of `table` (None: English)."""
-    if isinstance(obj, (Message, Join, Name, Past)):
-        return messages.render(obj, table)
+    """`obj` for the panel: every message in the language of `table` (None: English), its figures marked."""
+    if isinstance(obj, (Message, Join, Name, Past, messages.Figure)):
+        return messages.render(obj, table, write=messages.marked)
     if isinstance(obj, dict):
         return {k: render(v, table) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):

@@ -7,8 +7,8 @@ const TABS = ["tonight", "last_night", "inputs", "gaps", "runs", "state"];
 const debugTab = (page: any, name: string, lang = "en") => page.locator("sprink-o-matic-debug")
   .getByRole("tab", {name: words(lang)[`page.debug_${name}`], exact: true});
 
-async function debugPage(page: any, lang: string, narrow = false) {
-  const got = await open(page, lang, scene(lang, "planned"), {narrow, path: "/settings"});
+async function debugPage(page: any, lang: string, narrow = false, more = {}) {
+  const got = await open(page, lang, scene(lang, "planned"), {narrow, path: "/settings", ...more});
   await link(page, words(lang)["page.debug"]).click();
   await expect(debugTab(page, "tonight", lang)).toBeVisible();
   return got;
@@ -134,10 +134,30 @@ test("a step says its outcome to a screen reader, not by its mark alone", async 
   await expect(first).toContainText(`${debug.tonight.trace.inputs[0].outcome}:`);
 });
 
+test("its times are in the user's format: when it was read, a step's, and the hours with no data", async ({page}) => {
+  const w = words("en"), debug = fixture("debug"), hour = (h: string) => `2026-12-05T${h}:00:00-03:00`;
+  const step = {...debug.tonight.trace.inputs[0], at: hour("19")};
+  const of = (gaps: object) => ({...debug, at: hour("21"), last_hour: hour("20"), gaps,
+    tonight: {...debug.tonight, trace: {...debug.tonight.trace, inputs: [step]}}});
+  await debugPage(page, "en", false, {chosen: {time_format: "12"}, answers: {debug: [
+    {...of({filled_hours: [hour("13")], rain_gaps: [], missing: [[hour("15"), "wind"]]}), wait: 300},
+    of({filled_hours: [], rain_gaps: [], missing: []})]}});
+  const view = page.locator("sprink-o-matic-debug"), nothing = view.getByText(w["page.debug_none"], {exact: true});
+  await expect(view.locator(".head")).toContainText(w["page.debug_hint"]);                        // until it is read
+  await expect(view.locator(".head")).toContainText("As of Sat, Dec 5 9:00 PM");
+  await expect(view.locator(".step .at").first()).toHaveText("7:00 PM");
+  await debugTab(page, "gaps").click();
+  await expect(view).toContainText("Last hour counted: Sat, Dec 5 8:00 PM");
+  await expect(view.locator("li")).toHaveText(["Sat, Dec 5 1:00 PM", "Sat, Dec 5 3:00 PM: wind"]);
+  await expect(nothing).toHaveCount(1);
+  await page.getByRole("button", {name: w["page.debug_refresh"]}).click();
+  await expect(nothing).toHaveCount(3);
+});
+
 test("the debug view is read again in the user's new language", async ({page}) => {
   const {asked} = await debugPage(page, "en");
   await page.evaluate(() => { (document.querySelector("sprink-o-matic-panel") as any).shadowRoot
-    .querySelector("sprink-o-matic-debug").language = "es"; });
+    .querySelector("sprink-o-matic-debug").locale = {language: "es"}; });
   await expect.poll(async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/debug")
     .map((m: any) => m.language)).toEqual(["en", "es"]);
 });

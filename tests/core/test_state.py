@@ -8,7 +8,7 @@ import pytest
 from sprink_o_matic.core import budget, codec, meter, planner, report, tariff, water
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.force import Force, Kind
-from sprink_o_matic.core.messages import render
+from sprink_o_matic.core.messages import Message, render
 from sprink_o_matic.core.model import Care, Mode, Spread, SupplyType, Tariff
 from sprink_o_matic.core.night import Stop, Sun
 from sprink_o_matic.core.water import Learned, Measured, Rate
@@ -442,6 +442,11 @@ def test_the_month_closes_with_the_supply_meters_total(settings):
     s = S.book(s, settings, "lawn", dt.datetime(2027, 1, 1, 0, 5, tzinfo=TZ), 20, "auto", measured=Measured(500))
     c = s.closed[-1]
     assert (c.total_m3, c.irrigation_m3, c.estimated) == (16, 1.5, False)
+    # a run that its meter didn't measure makes its month one, though the house's was metered
+    for by_flow in (False, True):
+        run = budget.Run(dt.datetime(2027, 1, 9, 1, tzinfo=TZ), "lawn", 20, 500, "auto", estimated=by_flow)
+        month = S.new_day(dataclasses.replace(s, runs=(run,)), settings, dt.date(2027, 2, 1)).closed[-1]
+        assert month.estimated is by_flow
 
 
 def test_a_low_outlier_never_makes_the_tank_look_fuller(settings):
@@ -523,3 +528,14 @@ def test_a_night_the_houses_assumed_use_still_holds_counts(settings, hours, coun
     after = S.begin_night(before, s, night, NOW + 5 * H, S.Outlook(),
                              window=S.night_mod.NightWindow(night, NOW, NOW + 5 * H))
     assert after.tank.refused == counted
+
+
+def test_a_removed_zones_name_is_kept(settings):
+    """D-92: the last it had, and said to be removed; one that comes back is itself again."""
+    first = S.with_names(S.new(settings, NOW), settings)
+    fewer = dataclasses.replace(settings, zones=tuple(
+        dataclasses.replace(z, name="Front") for z in settings.zones if z.key == "lawn"))
+    then = S.with_names(first, fewer)
+    assert then.names == {"lawn": "Front", "verge": "Verge"}
+    assert S.zone_names(then, fewer) == {"lawn": "Front", "verge": Message("zone.removed", {"zone": "Verge"})}
+    assert list(S.zone_names(then, settings).values()) == ["Lawn", "Verge"]

@@ -5,7 +5,7 @@ import {LitElement, css, html, type PropertyValues, type TemplateResult} from "l
 import {property, state} from "lit/decorators.js";
 
 import {deficitStyle, drawn, legend, look, share, spare, type Line, type Point} from "./deficit";
-import {say, type Words} from "./format";
+import {ENGLISH, say, type Locale, type Vars, type Words} from "./format";
 import {alert, elements, failure, spinner} from "./ha";
 import {shared} from "./styles";
 import type {Hass, Zone} from "./types";
@@ -19,14 +19,14 @@ export class SprinkOMaticWeek extends LitElement {
   @property({attribute: false}) hass?: Hass;
   @property({attribute: false}) words: Words = {};
   @property({attribute: false}) zones: Zone[] = [];
-  @property() language = "en";
+  @property({attribute: false}) locale: Locale = ENGLISH;
   @property({type: Boolean}) lost = false;
 
   @state() private rows: Record<string, Row[]> | null = null;
   @state() private error: string | null = null;              // why there are no figures
   private from = 0;
 
-  private readonly t = (key: string, vars: Record<string, string | number> = {}): string => say(this.words, `page.${key}`, vars);
+  private readonly t = (key: string, vars: Vars = {}): string => say(this.words, `page.${key}`, vars, this.locale);
 
   protected firstUpdated(): void {
     void this.load();
@@ -71,7 +71,7 @@ export class SprinkOMaticWeek extends LitElement {
     const to = Date.now();
     return html`<p class="quiet small">${this.t("days_chart", {days: this.days})}${spare(this.t, lines)}</p>
       ${drawn(this, this.t, lines, {limits: [this.from, to], xAxis: {type: "time", min: new Date(this.from), max: new Date(to)},
-        key: legend(this.t, lines), days: this.most(lines), language: this.language})}`;
+        key: legend(this.t, lines), days: this.most(lines), locale: this.locale})}`;
   }
 
   /** Each day's first watering, on the zone's line at its hour. */

@@ -4,7 +4,7 @@
 import {html, noChange, nothing, type TemplateResult} from "lit";
 import {live} from "lit/directives/live.js";
 
-import {decimal} from "./format";
+import {decimal, month, time as hours, type Locale, type Vars} from "./format";
 import {button, clear, has, more, options, selector, toggle, under, type Labelled} from "./ha";
 import {UNREADABLE, numeric, same, typed, written, type Typed} from "./numbers";
 import type {Hass} from "./types";
@@ -32,10 +32,10 @@ export interface Field {
 /** What a control needs of the view it is in. */
 export interface Around {
   hass?: Hass;
-  language: string;
+  locale: Locale;
   busy: boolean;
   error: string | null;                   // what is wrong with what was typed
-  t: (key: string, vars?: Record<string, string | number>) => string;
+  t: (key: string, vars?: Vars) => string;
   set: (value: unknown) => void;
 }
 
@@ -44,15 +44,12 @@ type Row = [Typed, Typed];           // up to how much, and its price
 const NO_LIMIT = "inf";                               // the last row's, as it is stored and typed in Configure
 const MONTHS = [...Array(12).keys()];
 
-const month = (i: number, language: string, style: "short" | "long" = "long") =>
-  new Intl.DateTimeFormat(language, {month: style, timeZone: "UTC"}).format(new Date(Date.UTC(2026, i, 1)));
-
 export function control(f: Field, value: unknown, a: Around): TemplateResult {
   const l: Labelled = {label: f.label, help: helped(f, a), error: a.error, required: f.required, disabled: a.busy};
   switch (f.kind) {
     case "number":
     case "integer":
-      return numeric({...l, whole: f.kind === "integer", low: f.low, unit: f.unit}, value, a.language, a.set);
+      return numeric({...l, whole: f.kind === "integer", low: f.low, unit: f.unit}, value, a.locale, a.set);
     case "text": return typed(l, value, String, (v) => String(v ?? ""), a.set);
     case "action": return action(l, value, a);
     case "boolean": return toggle(l, value === true, a.set);
@@ -80,11 +77,11 @@ function helped(f: Field, a: Around): string {
 /** A value in words, as the help says a default or a limit. */
 export function said(v: unknown, f: Field, a: Around): string {
   if (Array.isArray(v)) {
-    return v.map((x) => f.kind === "months" ? month(Number(x) - 1, a.language, "short") : said(x, {...f, unit: ""}, a)).join(", ");
+    return v.map((x) => f.kind === "months" ? month(Number(x) - 1, a.locale, "short") : said(x, {...f, unit: ""}, a)).join(", ");
   }
-  return typeof v === "number" ? `${decimal(v, a.language, 4)} ${f.unit ?? ""}`.trim()
+  return typeof v === "number" ? `${decimal(v, a.locale, 4)} ${f.unit ?? ""}`.trim()
     : typeof v === "boolean" ? a.t(v ? "settings_on" : "settings_off")
-    : f.kind === "time" ? String(v).slice(0, 5)
+    : f.kind === "time" ? hours(String(v), a.locale)
     : f.choices?.find((c) => c.value === v)?.label ?? String(v);
 }
 
@@ -145,12 +142,12 @@ function months(l: Labelled, value: unknown, a: Around): TemplateResult {
   const set = (now: number[]) => a.set(now.sort((x, y) => x - y));
   if (has("ha-selector")) {
     return selector(l, a.hass, {select: {mode: "list", multiple: true, options: MONTHS.map((i) => (
-      {value: String(i + 1), label: month(i, a.language)}))}}, [...chosen].map(String), (v) => set(((v ?? []) as string[]).map(Number)));
+      {value: String(i + 1), label: month(i, a.locale)}))}}, [...chosen].map(String), (v) => set(((v ?? []) as string[]).map(Number)));
   }
   return html`<fieldset class="options"><legend>${l.label}</legend>${under(l)}<div class="months">${MONTHS.map((i) => html`<label
       class="check"><input type="checkbox" .checked=${chosen.has(i + 1)} ?disabled=${a.busy}
         @change=${(e: Event) => set((e.target as HTMLInputElement).checked ? [...chosen, i + 1] : [...chosen].filter((n) => n !== i + 1))}>
-      ${month(i, a.language)}</label>`)}</div></fieldset>`;
+      ${month(i, a.locale)}</label>`)}</div></fieldset>`;
 }
 
 /** Several inputs under one label: no field of Home Assistant's takes them, so what is ours is only how they are laid. */
@@ -163,8 +160,8 @@ function monthly(f: Field, l: Labelled, value: unknown, a: Around): TemplateResu
     const now = all.map((x, i) => i === at ? v : x);
     a.set(now.every((x) => x === null) ? null : now);
   };
-  return several(l, html`<div class="months">${MONTHS.map((i) => numeric({label: month(i, a.language), low: f.low, unit: f.unit,
-    disabled: a.busy}, all[i], a.language, (v) => change(i, v)))}</div>`);
+  return several(l, html`<div class="months">${MONTHS.map((i) => numeric({label: month(i, a.locale), low: f.low, unit: f.unit,
+    disabled: a.busy}, all[i], a.locale, (v) => change(i, v)))}</div>`);
 }
 
 /** Rows of two numbers, rising. Only the last may have no limit: there an empty one means so. */
@@ -181,8 +178,8 @@ function rows(f: Field, l: Labelled, value: unknown, a: Around): TemplateResult 
   const upto = a.t("settings_row_upto", {unit: f.unit ?? ""}), price = a.t("settings_row_price");
   return several(l, html`${all.map((r, i) => html`<div class="tariff" role="group" aria-label="${f.label}, ${i + 1}">
       ${numeric({label: upto, low: 0, placeholder: i === all.length - 1 ? a.t("settings_row_open") : "", disabled: a.busy},
-                r[0] === NO_LIMIT ? null : r[0], a.language, (v) => put(i, 0, v))}
-      ${numeric({label: price, low: 0, disabled: a.busy}, r[1], a.language, (v) => put(i, 1, v))}
+                r[0] === NO_LIMIT ? null : r[0], a.locale, (v) => put(i, 0, v))}
+      ${numeric({label: price, low: 0, disabled: a.busy}, r[1], a.locale, (v) => put(i, 1, v))}
       ${clear(`${f.label}: ${a.t("settings_row_remove", {row: i + 1})}`, () => change(all.filter((_, k) => k !== i)), a.busy)}</div>`)}
     ${button(a.t("settings_row_add"), add, {kind: "text", disabled: a.busy})}`);
 }

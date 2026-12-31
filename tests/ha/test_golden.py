@@ -182,6 +182,7 @@ async def test_an_evening_window_across_midnight_gives_the_same_nights_in_both(h
     """F-220: a window from sunset + 120 to sunrise − 30, across midnight. Installed at 23:00, inside the
     window: Home Assistant begins that night late. From midnight, with that night under way, the simulator
     carries on: both finish it and the next night alike, minute for minute, and name each by its start's date."""
+    hass.states.async_set("weather.home", "sunny")        # nothing a night reads is missing: it begins at once (D-91)
     options["settings"]["window"] = {"start": {"sun": "sunset", "offset_min": 120},
                                      "end": {"sun": "sunrise", "offset_min": -30}}
     await world.install(options, at=AT)

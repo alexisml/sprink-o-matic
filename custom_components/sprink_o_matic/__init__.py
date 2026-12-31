@@ -11,7 +11,7 @@ tests work without Home Assistant installed.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -51,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from homeassistant.loader import async_get_integration
 
     from .const import DOMAIN
+    from .entity import forget_removed_zones
     from .runtime import Runtime
     from .settings_edit import unusable
 
@@ -64,9 +65,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     runtime = None
     try:
-        if odd := unusable(entry.options):
+        options = dict(entry.options)
+        if (odd := unusable(options)) and (options := await _last_usable(hass, entry.entry_id)) is None:
             raise await _setup_failed(hass, entry, odd)
-        runtime = Runtime(hass, entry.entry_id, dict(entry.options), version=str(integration.version))
+        runtime = Runtime(hass, entry.entry_id, options, version=str(integration.version), unusable=odd)
         await runtime.async_start()
         entry.runtime_data = runtime
         await panel.async_register(hass, str(integration.version))
@@ -76,6 +78,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if runtime is not None:
             await runtime.async_stop()
         raise
+    forget_removed_zones(hass, entry.entry_id, runtime)
     ir.async_delete_issue(hass, DOMAIN, f"{entry.entry_id}_setup_failed")
     return True
 
@@ -94,9 +97,23 @@ async def _forget_kept_report(hass: HomeAssistant, entry_id: str) -> None:
         _LOGGER.warning("the last report of an older release, %s, can't be deleted: %s", old.key, err)
 
 
+async def _last_usable(hass: HomeAssistant, entry_id: str) -> dict[str, Any] | None:
+    """The settings and inputs that last worked, as the state keeps them (D-93); None when it has none that still do."""
+    from homeassistant.helpers.storage import Store
+
+    from .const import DOMAIN
+    from .runtime import STORE_VERSION
+    from .settings_edit import unusable
+
+    kept = await Store(hass, STORE_VERSION, f"{DOMAIN}.{entry_id}").async_load()
+    got = kept.get("options") if isinstance(kept, dict) else None
+    return got if isinstance(got, dict) and {"settings", "entities"} <= got.keys() and not unusable(got) else None
+
+
 async def _setup_failed(hass: HomeAssistant, entry: ConfigEntry, problems: list[Problem]) -> ConfigEntryError:
-    """Stored settings or inputs nothing can use stop the setup (F-236): a repair says which, all of them at once, and
-    so does Home Assistant's own line on the integration (the error returned)."""
+    """Stored settings or inputs nothing can use stop the setup (F-236) when none that worked are kept (D-93): a
+    repair says which, all of them at once, and so does Home Assistant's own line on the integration (the error
+    returned)."""
     from homeassistant.exceptions import ConfigEntryError
     from homeassistant.helpers import issue_registry as ir
 

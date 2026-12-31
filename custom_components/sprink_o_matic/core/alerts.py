@@ -5,9 +5,9 @@ from __future__ import annotations
 import datetime as dt
 
 from . import failed as failed_mod
-from . import guard, input_table, rain
+from . import guard, input_table, rain, stored
 from . import state as S
-from .messages import Message
+from .messages import Figure, Join, Message, deficit, figure, moment
 from .model import Mode, Settings
 from .night import Stop
 from .state import State
@@ -38,15 +38,15 @@ def names(entities: dict, friendly: dict[str, str]) -> dict[str, str]:
 def tank_warnings(state: State, settings: Settings, tz: dt.tzinfo | None) -> list[tuple[str, dict[str, str]]]:
     """What holds of the tank's sensors, with its figures: one failed (`S.tank_failure`), one is ignored
     (`S.tank_ignored`)."""
-    def at(when: dt.datetime) -> str:
-        return f"{when.astimezone(tz):%Y-%m-%d %H:%M}"
+    def at(when: dt.datetime) -> Figure:
+        return moment(when.astimezone(tz))
 
     out = []
     if failed := S.tank_failure(state, settings):
-        low = {"read": f"{state.tank.level_heard.value:.0f}"} if failed[0] == "tank_held_low" else {}
+        low = {"read": figure(state.tank.level_heard.value)} if failed[0] == "tank_held_low" else {}
         out.append((failed[0], {"since": at(failed[1]), **low}))
     if kind := S.tank_ignored(state, settings):
-        out.append((kind, {"since": at(state.tank.ignored.since), "read": f"{state.tank.ignored.read_l:.0f}"}))
+        out.append((kind, {"since": at(state.tank.ignored.since), "read": figure(state.tank.ignored.read_l)}))
     return out
 
 
@@ -58,10 +58,11 @@ def tank(state: State, settings: Settings, tz: dt.tzinfo | None) -> Message | No
 
 def current(state: State, settings: Settings, controller_limit_min: float | None = None,
             block_max_pending: bool = False, names: dict[str, str] | None = None,
-            tz: dt.tzinfo | None = None) -> Message | None:
+            tz: dt.tzinfo | None = None, unusable: Join | None = None) -> Message | None:
     """The first alert that applies, or None. `block_max_pending`: an updated install still waiting for
     its run maximum (runtime's update step); the controller-limit alert waits for it. `names`: what each
-    input is called (see names()); an input without one shows its key."""
+    input is called (see names()); an input without one shows its key.
+    `unusable`: the stored settings that hold the watering, as they can't be used, in words (`fields.refusal`)."""
     names = names or {}
 
     def called(keys) -> str:
@@ -70,8 +71,12 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
     left = [z for z in guard.unclosed(state.ours)        # a valve of ours we couldn't close: first of all,
             if state.night.stopped != Stop.VALVE_DID_NOT_CLOSE]   # unless tonight's stop already says so
     if left:
-        return Message("alert.valve_left_open", {"zones": ", ".join(
-            settings.zone(z).name if any(x.key == z for x in settings.zones) else z for z in left)})
+        zones = S.zone_names(state, settings)
+        return Message("alert.valve_left_open", {"zones": Join(tuple(zones.get(z, z) for z in left), "comma")})
+    if stored.holds(state.lost):                                   # D-93: until the mode is chosen again
+        return Message("alert.state_lost", {"parts": stored.parts(state.lost)})
+    if unusable is not None:                                       # ... until the settings can be used
+        return Message(f"alert.{stored.held(state)}", {"why": unusable})
     if state.failed is not None and state.mode is not Mode.OFF:     # F-236: until a night works
         return failed_mod.message(state.failed)
     if (stopped := state.night.stopped) in CONTROLLER_STOPS:
@@ -82,15 +87,16 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
         return Message("alert.night_stopped", {"reason": Message(f"stop.{stopped}")})
     if stopped == Stop.FORCE_GAVE_UP:             # D-89: until the next night begins
         left = state.nights[-1].short_l
-        return Message("alert.force_gave_up", {"left": ", ".join(
-            f"{z.name} {left[z.key]:.0f} L" for z in settings.zones if z.key in left)})
+        return Message("alert.force_gave_up", {"left": Join(tuple(
+            Message("zone_litres", {"zone": z.name, "litres": figure(left[z.key])})
+            for z in settings.zones if z.key in left), "comma")})
     if state.night.ended_early and state.mode is not Mode.OFF:     # Q-96: a run closed early; until the next night
         zone, ran, minutes = state.night.ended_early[-1]
-        name = next((z.name for z in settings.zones if z.key == zone), zone)
-        return Message("alert.run_ended_early", {"zone": name, "ran": f"{ran:.0f}", "minutes": minutes})
+        name = S.zone_name(state, settings, zone)
+        return Message("alert.run_ended_early", {"zone": name, "ran": figure(ran), "minutes": minutes})
     # D-58: a wrong setting or a bug; until the next night begins
     if state.night.limit.get("reached_max") and state.mode is not Mode.OFF:
-        return Message("alert.night_max_reached", {"max_l": f"{state.night.limit.get('absolute_l') or 0:.0f}"})
+        return Message("alert.night_max_reached", {"max_l": figure(state.night.limit.get('absolute_l') or 0)})
     if not state.rain_known:
         source = names.get("rain") or Message("alert.no_rain_input")
         held = S.rain_held(state, settings)
@@ -111,10 +117,11 @@ def current(state: State, settings: Settings, controller_limit_min: float | None
         return Message("alert.probes_lost", {"zones": ", ".join(lost)})
     if apart := [z for z, w in state.probe_watch.items() if w.apart and z in keys and z in state.probe_now]:
         z = apart[0]
-        return Message("alert.probe_disagrees", {"zone": keys[z], "probe_mm": f"{state.probe_now[z]:.0f}",
-                                                 "model_mm": f"{state.deficits.get(z, 0.0):.0f}"})
+        return Message("alert.probe_disagrees", {
+            "zone": keys[z], "probe": deficit(figure(state.probe_now[z]), "deficit.alone"),
+            "model": deficit(figure(state.deficits.get(z, 0.0)), "deficit.alone")})
     w = settings.waits
     if not block_max_pending and w.cut_short_by(controller_limit_min):
-        return Message("alert.controller_limit", {"limit": f"{controller_limit_min:g}",
-                                                  "block_max": f"{w.block_max_min:g}"})
+        return Message("alert.controller_limit", {"limit": figure(controller_limit_min, "g"),
+                                                  "block_max": figure(w.block_max_min, "g")})
     return None

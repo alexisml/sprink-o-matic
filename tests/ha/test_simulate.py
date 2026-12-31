@@ -146,7 +146,9 @@ async def test_an_update_removes_them_even_when_the_setup_then_stops(hass: HomeA
     bad = copy.deepcopy(dict(entry.options))
     bad["settings"]["budget"]["summer"] = "lots"
     hass.config_entries.async_update_entry(entry, options=bad)
-    await hass.config_entries.async_reload(entry.entry_id)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    del hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["options"]             # that release kept none that worked
+    assert not await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert _kept_report(entry.entry_id) not in hass_storage

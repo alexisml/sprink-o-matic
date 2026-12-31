@@ -44,7 +44,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - Passes are whole minutes, so a minimum pass is never under 1 minute, whatever `run_min` says.
 - **Status:** Shipped ≤ 0.3.0. The 1-minute floor 2026.12.1: before it, `run_min` below 1 could make the pass sizing loop forever.
 - **Settings:** `waits.run_min` 3 (not validated: a stored value below 1, 0 included, still loads and works as 1)
-- **Shows in:** trace `remainder`, `if_watered` ("the last N L is under a 3-min pass and is dropped"); message `night.drop_remainder`
+- **Shows in:** trace `remainder`, `if_watered` ("the last N is under a pass of 3 and is dropped"); message `night.drop_remainder`
 - **Tests:**
   - `core/test_planner.py::test_every_check_is_shown_and_the_deciding_one_marked`
   - `core/test_state.py::test_if_watered_says_what_the_night_then_does`

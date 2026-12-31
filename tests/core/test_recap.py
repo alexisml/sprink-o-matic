@@ -172,18 +172,17 @@ def test_someone_elses_water_is_neither_ours_nor_paid(settings, on_paper):
 
 
 def test_what_is_estimated_is_marked_and_the_rest_is_not(settings):
-    """D-74: each zone's litres, someone else's and the money, each by its own."""
+    """D-74: each zone's litres and someone else's, each by its own."""
     r = built(settings, run(3, estimated=True), run(9, "verge", 200), run(20, "verge", 700, "manual", estimated=True))
     assert "Lawn on 1 night, about 500 L" in said(r) and "Verge on 1 night, 200 L" in said(r)
-    assert "Someone else watered about 700 L" in said(r) and "Cost: about $ " in said(r)
-    assert "Costo: unos $ " in said(r, ES) and "unos 500 L" in said(r, ES)
+    assert "Someone else watered about 700 L" in said(r) and "unos 500 L" in said(r, ES)
     assert "about" not in said(built(settings, run(3), run(20, "verge", 700, "manual"), metered=9.0, which="mid"))
 
 
 def test_a_month_only_someone_else_watered(settings):
     r = built(settings, run(20, "verge", 700, "manual"))
     assert not r.empty and not r.on_paper and r.zones == ()
-    assert "Sprink-O-Matic watered no zone. Cost: $ 0 of" in said(r) and "Someone else watered 700 L" in said(r)
+    assert "Sprink-O-Matic watered no zone." in said(r) and "Someone else watered 700 L" in said(r)
     paper = built(settings, run(3, source="dry_run"), run(20, "verge", 700, "manual"))      # not known: still on paper
     assert paper.on_paper and paper.spent is None and "Someone else watered 700 L" in said(paper)
 
@@ -201,7 +200,7 @@ def test_a_dry_run_is_told_by_the_replay_its_coverage_comes_from(settings):
     assert paper.on_paper and paper.extra == 0 and paper.zones == real.zones
     assert paper.spent == pytest.approx(real.spent) and real.spent > 0
     assert "On paper (dry run), it would have watered: Lawn on 1 night, 500 L; Verge on 1 night, 200 L." in said(paper)
-    assert "It would have cost" in said(paper) and "Cost:" in said(real) and "About 60% of what" in said(paper)
+    assert "About 60% of what" in said(paper)
 
 
 @pytest.mark.parametrize(("which", "paper", "rate", "said_so"), [
@@ -241,7 +240,7 @@ def test_a_dry_run_that_could_not_be_replayed_gives_no_figures(settings):
     assert r.on_paper and r.zones == () and r.spent is None and R.event(r, NAMES).data["spent"] is None
     assert "what Live would have watered isn't known" in said(r) and "cost" not in said(r).lower()
     off = built(settings, run(3, source="dry_run"), tally=R.Tally(JAN, JAN, pct=0))       # the coverage's was real
-    assert not off.on_paper and "No zone was watered. Cost: $ 0 of" in said(off)
+    assert not off.on_paper and "No zone was watered." in said(off)
 
 
 @pytest.mark.parametrize("summer", [1600, 800])
@@ -273,16 +272,14 @@ def test_a_partial_month_says_from_when(settings, tally, runs, first):
 
 def test_a_quiet_month(settings):
     r = built(settings)
-    assert r.empty and re.fullmatch(
-        r"Irrigation from January 1 to January 31\. No zone was watered\. Cost: \$ 0 of \$ [\d ]+\. "
-        r"Nothing unusual\.", said(r))
+    assert r.empty and said(r) == "Irrigation from January 1 to January 31. No zone was watered. Nothing unusual."
 
 
 def test_a_full_month_says_everything(settings):
     tally = R.Tally(JAN, JAN, {"cut": 2, "device_unreachable": 1}, {"alert.station_gaps": 1}, 71,
                     gone_at=dt.date(2027, 1, 28))
     text = said(built(settings, run(3), run(5, extra_l=200.0), tally=tally))
-    for part in ("Lawn on 2 nights, 1000 L.", "Forced waterings past the budget: ", "About 71% of what",
+    for part in ("Lawn on 2 nights, 1000 L.", "About 71% of what",
                  "ran out on January 28.", " (2); ", "Alerts: weather data missing."):
         assert part in text, (part, text)
     assert "Nothing unusual" not in text and "device_unreachable" not in text
@@ -295,13 +292,23 @@ def test_the_middle_speaks_of_a_month_under_way(settings):
 
 
 def test_yolo_has_no_budget_to_measure_against(settings):
-    r = built(settings, run(3), care=Care.YOLO)
-    assert r.cap is None and "with no money limit." in said(r)
+    assert built(settings, run(3), care=Care.YOLO).cap is None
+
+
+@pytest.mark.parametrize("table", [None, ES])
+@pytest.mark.parametrize("care", [Care.NORMAL, Care.YOLO])
+@pytest.mark.parametrize("paper", [None, PAPER])
+def test_the_summary_says_no_sum_of_money(settings, table, care, paper):
+    """D-90: it is sent to people with no format of theirs to write one in. Its data has them all."""
+    r = built(settings, run(3, extra_l=200.0), care=care, tally=R.Tally(JAN, JAN, pct=60, paper=paper))
+    e = R.event(r, NAMES)
+    assert e.data["spent"] > 0 and (e.data["cap"] is None) == (care is Care.YOLO)
+    assert not re.search(r"\$|[Cc]ost|dinero|money", said(r, table))
 
 
 @pytest.mark.parametrize(("care", "paper"), [(Care.NORMAL, False), (Care.YOLO, False), (Care.NORMAL, True)])
 @pytest.mark.parametrize("table", [None, ES])
-def test_a_lost_price_leaves_only_the_cost_unknown(settings, care, paper, table):
+def test_a_lost_price_leaves_out_only_the_cost(settings, care, paper, table):
     """F-061: the waterings are told, a real month isn't taken for a dry run's, and the event is still plain data."""
     lost = dataclasses.replace(settings, tariff=dataclasses.replace(settings.tariff, fixed=None))
     runs = (run(3, extra_l=200.0),)
@@ -309,13 +316,7 @@ def test_a_lost_price_leaves_only_the_cost_unknown(settings, care, paper, table)
               tally=R.Tally(JAN, JAN, pct=71, paper=runs if paper else None))
     text, data = said(r, table), json.loads(json.dumps(R.event(r, NAMES).data))
     assert r.on_paper is paper and "Lawn" in text and "71" in text and "$" not in text and "None" not in text
-    assert messages.render(messages.Message("recap.cost_unknown"), table) in text
     assert (data["spent"], data["extra"], data["zones"]["lawn"]["litres"]) == (None, None, 500.0)
-
-
-def test_an_unknown_extra_is_marked_beside_a_known_cost(settings):
-    r = dataclasses.replace(built(settings, run(3)), extra=None)
-    assert "Cost: about $ " in said(r) and "Forced waterings past the budget: $ ? more." in said(r)
 
 
 def test_the_event_is_plain_data(settings):

@@ -273,3 +273,16 @@ def test_without_the_watch_every_valve_of_ours_closes_while_a_run_of_ours_can_la
     until = T0 + dt.timedelta(minutes=15) + G.LATE_MARGIN
     assert len(G.unwatched(ours, closed_valves=frozenset(), now=until - dt.timedelta(seconds=1))) == 2
     assert G.unwatched(ours, closed_valves=frozenset(), now=until) == []
+
+
+def test_a_valve_of_a_zone_gone_from_the_settings_holds_the_others_while_it_may_water():
+    """D-92: until it closes; one that can't be read, only for as long as its run could last."""
+    ours = G.opened(G.opened({}, "lawn", 1, T0, minutes=10), "verge", 2, T0, minutes=10)
+    until, hour = ours["lawn"].until, dt.timedelta(hours=1)
+    held = lambda now=T0, on=(), off=(), zones=("verge",): G.orphans(  # noqa: E731
+        ours, {*zones}, open_valves=frozenset(on), closed_valves=frozenset(off), now=now)
+    assert held(on=[1, 2]) == {1} and held(until, on=[1]) == {1}
+    assert held(off=[1]) == frozenset() == held(on=[1], zones=("lawn", "verge"))
+    assert held() == {1} == held(until - dt.timedelta(seconds=1)) and held(until) == held(until + hour) == frozenset()
+    old = {"lawn": G.Ours(1, T0)}                                       # with no end known, it holds only while on
+    assert G.orphans(old, set(), open_valves=frozenset(), closed_valves=frozenset(), now=T0) == frozenset()

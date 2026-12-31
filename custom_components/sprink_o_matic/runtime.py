@@ -11,7 +11,7 @@ import dataclasses
 import datetime as dt
 import logging
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Sequence
 from typing import Any, NamedTuple
 
 from homeassistant.const import (
@@ -21,7 +21,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
-from homeassistant.core import Event, EventStateChangedData, HassJob, HomeAssistant, callback
+from homeassistant.core import CoreState, Event, EventStateChangedData, HassJob, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -32,6 +32,7 @@ from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
     async_track_state_change_event,
     async_track_time_change,
+    async_track_utc_time_change,
 )
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -66,7 +67,7 @@ from .core import recap as recap_mod
 from .core import state as S
 from .core import tank as tank_mod
 from .core import warn as warn_mod
-from .core.messages import Message
+from .core.messages import Join, Message
 from .core.model import (
     BLOCK_MAX_MOST_MIN,
     Mode,
@@ -76,7 +77,7 @@ from .core.model import (
     block_max_pending,
     block_max_to_store,
 )
-from .inputs import Inputs
+from .inputs import Inputs, named
 from .settings_edit import home_site
 
 _LOGGER = logging.getLogger(__name__)
@@ -86,7 +87,6 @@ SAVE_DELAY_S = 10
 STOP_WAIT_S = 10             # an unload waits this long for a call to a valve under way, then drops it
 LAST_RUN_WAIT_S = 5          # the controller's 'last run minutes' updates just after the valve closes
 BLOCK_MAX_WAIT_S = 15 * 60   # how long an updated install waits for the controller's limit to report
-REPAIRS_RECHECK_S = 5 * 60   # repairs checked again after the start (late-loading integrations)
 NEED_WAIT_S = 2 * 60         # budget versus need (F-228): worked out this long after a start or a settings change
 NEED_AT = dt.time(12)        # ... and once a day at midday, besides after each night
 NEED_DEADLINE_S = 10 * 60    # a run past this is given up until the next
@@ -97,11 +97,13 @@ NEED_LIMITS_S = 3 * 60       # no replay to rank the limits after this long: ran
 
 
 class Runtime:
-    def __init__(self, hass: HomeAssistant, entry_id: str, options: dict, version: str | None = None) -> None:
+    def __init__(self, hass: HomeAssistant, entry_id: str, options: dict, version: str | None = None,
+                 unusable: Sequence[fields.Problem] = ()) -> None:
         self.hass = hass
         self.entry_id = entry_id
         self._block_max_pending = False        # an updated install waiting for the controller's limit
         self.version = version                 # manifest.json's, shown on the device
+        self.unusable = list(unusable)         # the stored settings that can't be used: `options` last could (D-93)
         self.settings = Settings.from_dict(fields.resolve(options["settings"], self.home()))  # F-222
         self.entities: dict[str, Any] = options["entities"]
         self.tz = dt_util.get_time_zone(hass.config.time_zone)
@@ -113,9 +115,13 @@ class Runtime:
         self._daily: dict[str, Callable[[], None]] = {}       # the next of each daily step
         self._issues: set[str] = set()          # the repair issues raised now (F-224)
         self._input_issues: dict[str, input_table.Issue] = {}       # ... those about an input
-        self._told_lacks: object = None         # what `lacks` said when the panel was last told
+        self._told: object = None               # what `lacks` and `rain_now` said when the panel was last told
         self.plan_failed = False                # the last try to make the plan failed: the panel says so (D-73)
         self._on_started: Callable[[], None] | None = None
+        self.zoned: set[str] = set()            # what the unique ids of the entities per zone begin with (entity.py)
+        self._waits_since: dt.datetime | None = None    # what a night reads may still be loading (D-91); see _settle
+        self._cold = False                      # ... as Home Assistant itself was starting, not only this entry
+        self._behind = False                    # the recorder hasn't compiled the last hours yet
         self.sun = sun.table(hass)              # Home Assistant's sunrise and sunset (F-220)
         self._beginning: dt.date | None = None  # a night being begun (its outlook awaited)
         self._open_unsub: Callable[[], None] | None = None  # the timer at the next window's start (F-220)
@@ -160,12 +166,10 @@ class Runtime:
                             "Until then the money pays for no water that needs it", ", ".join(lost))
         saved = await self.store.async_load()
         now = dt_util.now(self.tz)
-        if saved:
-            self.state = stored.load(saved)
-        else:
-            fresh = S.new(self.settings, now, fill_sensor=bool(meter_mod.fill_inputs(self.settings, self.entities)))
-            self.state = S.new_day(fresh, self.settings, now.date())
-        self.state = S.without_removed_zones(self.state, self.settings)     # removed or renamed since
+        fresh = S.new_day(S.new(self.settings, now, fill_sensor=bool(meter_mod.fill_inputs(
+            self.settings, self.entities))), self.settings, now.date())
+        self.state = self._usable(*stored.load(saved, fresh)) if saved is not None else fresh
+        self.state = S.with_names(S.without_removed_zones(self.state, self.settings), self.settings)
         self.state = dataclasses.replace(self.state, ours=guard_mod.loaded(self.state.ours, dt_util.utcnow()))
         if self.state.mode not in const.AVAILABLE_MODES:
             _LOGGER.warning("mode %s is not in this build; back to off", self.state.mode)
@@ -187,14 +191,20 @@ class Runtime:
         self.state = dataclasses.replace(self.state, meters=self._meters)
         if ids := [e for pair in meter_mod.entities_of(self.entities).values() for e in pair if e]:
             self._unsub.append(async_track_state_change_event(self.hass, ids, self._meter_reported))
+        self._behind = self._cold = self.hass.state is not CoreState.running
+        if self._cold or self.inputs.silent():
+            self._waits_since = dt_util.utcnow()
+        if not self.unusable:                                # what to go on with if they ever can't be used (D-93)
+            kept = self.hass.config_entries.async_get_entry(self.entry_id).options
+            self.state = dataclasses.replace(self.state, options={k: kept[k] for k in ("settings", "entities")})
         await self.async_hourly()
-        await self.async_refresh_plan()
-        await self.async_refresh_force()
+        await self._figures()
         self._unsub += [
             self.hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, self._repair_changed),
             self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._entity_renamed),
             async_track_time_change(self.hass, self._hourly, minute=clock.HOURLY_AT_MINUTE, second=0),
             async_track_time_change(self.hass, self._minute, second=clock.MINUTE_AT_SECOND),
+            async_track_utc_time_change(self.hass, self._on_the_hour, minute=0, second=0),      # as the balance's hours
         ]
         self._every_day("new_day", clock.NEW_DAY_AT, self._new_day)
         self._every_day("need", NEED_AT, self._need_due)
@@ -205,10 +215,36 @@ class Runtime:
         self._watched(self._guard)                           # a valve of ours left on while it was down
         self._arm_gap()                                      # a gap under way when it stopped
         self._arm_window(dt_util.utcnow())
-        if self.hass.is_running:
-            self.check_repairs()
-        else:                                                # other integrations' entities load first
+        if self._cold:                                       # other integrations' entities load first
             self._on_started = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, self._started)
+        else:
+            self.check_repairs()
+
+    def _usable(self, state: S.State, lost: tuple[str, ...]) -> S.State:
+        """D-93: the state as kept, with the mode Off while a part of it, or of the stored settings, that watering rests
+        on can't be used."""
+        if lost:
+            _LOGGER.error("a part of what was saved can't be read and starts over: %s", ", ".join(lost))
+        state = stored.after(state, lost)
+        if fields.bears_on_watering(self.unusable):
+            return state if state.mode is Mode.OFF else dataclasses.replace(state, mode=Mode.OFF, held=state.mode)
+        return state if state.held is None else dataclasses.replace(state, mode=state.held, held=None)
+
+    async def _refresh(self) -> None:
+        """The balance, the plan and the force buttons' figures, as things are now."""
+        await self._balance()
+        await self._figures()
+
+    async def _balance(self) -> None:
+        """The hours due, once started: a read that fails, as when the recorder closes, is told and stops nothing."""
+        try:
+            await self.async_hourly()
+        except Exception as err:                             # noqa: BLE001 - retried next hour
+            self._log_once("hourly balance failed; it catches up next hour", err)
+
+    async def _figures(self) -> None:
+        await self.async_refresh_plan()
+        await self.async_refresh_force()
 
     def _spawn(self, coro: Coroutine[Any, Any, None]) -> None:
         """A refresh in the background, owned by this entry: async_stop cancels it, and none starts after."""
@@ -323,7 +359,12 @@ class Runtime:
 
     def set(self, **changes) -> None:
         """A choice from an entity (mode, care, a pause or skip switch); the plan follows it. Leaving Live with
-        a night under way cuts it first, while still in Live, so our valve is closed (L1, F-054)."""
+        a night under way cuts it first, while still in Live, so our valve is closed (L1, F-054). Choosing the mode
+        says that what couldn't be read of the state has been seen (D-93), and that none is to come back by itself."""
+        if "mode" in changes:
+            if fields.bears_on_watering(self.unusable) and changes["mode"] is not Mode.OFF:
+                raise ServiceValidationError(translation_domain=const.DOMAIN, translation_key="mode_held")
+            changes |= {"lost": (), "held": None}
         n = self.state.night
         if self.state.mode is Mode.LIVE and changes.get("mode", Mode.LIVE) is not Mode.LIVE \
                 and n.night is not None and not n.dry_run and n.phase not in (night_mod.Phase.IDLE,
@@ -338,7 +379,7 @@ class Runtime:
         self.update(dataclasses.replace(self.state, **changes), now=True)
         if dropped is not None:
             self._force_cancelled(dropped, "mode_changed", Message("force.dropped_mode",
-                                                                     {"night": dropped.night.isoformat()}))
+                                                                     {"night": messages.date(dropped.night)}))
         if "mode" in changes and self._on_started is None:     # once Home Assistant has started
             self.check_repairs()
         self._spawn(self.async_refresh_plan())
@@ -367,7 +408,7 @@ class Runtime:
                 if isinstance(a, night_mod.Log):
                     self.log(a.message)
                 elif isinstance(a, night_mod.Finished):
-                    self.log(report.last_night(self.settings, a.summary))
+                    self.log(report.last_night(self.settings, a.summary, S.zone_names(new, self.settings)))
             self.update(new, now=True, actions=actions)
         except Exception:                                    # a valve closes whatever else fails (F-236)
             for a in actions:
@@ -421,17 +462,17 @@ class Runtime:
                 continue                                 # not on yet, or said already
             zone = next((z for z, ent in zones.items() if ent.get("valve") == v), None)
             self.log(Message("night.late_open", {
-                "zone": next((z.name for z in self.settings.zones if z.key == zone), v),
-                "minutes": f"{(now - x.opened).total_seconds() / 60:.0f}"}))
+                "zone": S.zone_name(self.state, self.settings, zone) if zone else v,
+                "minutes": messages.figure((now - x.opened).total_seconds() / 60)}))
         said = []
         for c in closes:
             o = before[c.zone]
             if o.closing_since is None and (why := guard_mod.why_closed(o)) not in o.told:      # the first of its asks
                 ours[c.zone] = dataclasses.replace(ours[c.zone], told=(*o.told, why))
                 until = o.until.astimezone(self.tz) if o.until else None
-                name = next((z.name for z in self.settings.zones if z.key == c.zone), c.zone)
                 msg = Message(f"event.valve_switched_off.{why}", {
-                    "zone": name, "until": f"{until:%H:%M}" if until else ""})
+                    "zone": S.zone_name(self.state, self.settings, c.zone),
+                    "until": messages.clock(until) if until else ""})
                 self.log(msg)                               # never silent: the logbook, and the event
                 said.append(events_mod.Event("valve_switched_off", {
                     "zone": c.zone, "valve": ours[c.zone].entity or self.entities.get("zones", {}).get(
@@ -543,10 +584,6 @@ class Runtime:
                                                    "domain": const.DOMAIN})
 
     @callback
-    def _recheck_repairs(self, _now: dt.datetime) -> None:
-        self.check_repairs()
-
-    @callback
     def _started(self, _event: Event) -> None:
         self._on_started = None
         if self.state.mode is Mode.LIVE:       # a real start in Live (not a reload): notify actions exist now (L4)
@@ -554,9 +591,32 @@ class Runtime:
             if said:
                 self.log(said)
             self._announce([events_mod.Event("live_restart", {}, said)])
+        self._waits_since = dt_util.utcnow()            # from here: how long the start itself takes isn't theirs
         self.check_repairs()
-        # an integration that finishes loading after the start shouldn't look gone until the next hour
-        self._unsub.append(async_call_later(self.hass, REPAIRS_RECHECK_S, self._recheck_repairs))
+        self._spawn(self._catch_up())
+
+    async def _catch_up(self) -> None:
+        await history.caught_up(self.hass)
+        self._behind = False
+        await self._balance()
+        self._settle(dt_util.utcnow())
+
+    def _settle(self, now: dt.datetime) -> None:
+        """After a start (D-91): the wait for what a night reads is over once all of it has a value and the recorder
+        has the last hours, at the latest START_GRACE_MIN after Home Assistant has started. Then what was made
+        without them is made again. Only a night that begins waits and, when Home Assistant itself started, the
+        balance's hours and the repairs about an input. Never a force, a night under way, the tank or our valves."""
+        if self._waits_since is None or self._on_started is not None:
+            return
+        late = now - self._waits_since >= dt.timedelta(minutes=night_mod.START_GRACE_MIN)
+        if not late and (self._behind or self.inputs.silent()):
+            return
+        self._waits_since = None                        # first, so that nothing after it can make a night wait on
+        if late and (names := self.inputs.silent()):
+            self.log(Message("restart.without", {"min": messages.figure(night_mod.START_GRACE_MIN),
+                                                 "names": Join(names, "comma")}))
+        self.check_repairs()
+        self._spawn(self._refresh())
 
     @callback
     def check_repairs(self) -> None:
@@ -573,8 +633,9 @@ class Runtime:
                      and not rain.offers_hourly(st.attributes.get("supported_features"))}
         stateless = {e for e in present if self.hass.states.get(e) is None}
         disabled = {e for e in stateless if (r := reg.async_get(e)) is not None and r.disabled_by is not None}
-        for issue in input_table.issues(self.entities, present, stats, no_hourly,
-                                        stateless=stateless, disabled=disabled):
+        loading = self._waits_since is not None and self._cold               # one not loaded yet isn't gone
+        for issue in () if loading else input_table.issues(self.entities, present, stats, no_hourly,
+                                                           stateless=stateless, disabled=disabled):
             now[f"{self.entry_id}_{issue.kind}_{issue.entity}"] = issue
         if self.state is not None and self.state.mode is Mode.LIVE:     # only Home Assistant closes it (C-90)
             for z in self.settings.zones:
@@ -585,10 +646,12 @@ class Runtime:
         own = self._own_issues()
         for issue_id in self._issues - now.keys() - own.keys():
             ir.async_delete_issue(self.hass, const.DOMAIN, issue_id)
+        names = named(self.hass, {i.entity for i in now.values()})
         for issue_id, issue in now.items():
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
                                   severity=ir.IssueSeverity.WARNING, translation_key=issue.kind,
-                                  translation_placeholders={"entity": issue.entity, "input": issue.key})
+                                  translation_placeholders={"entity": names.get(issue.entity, issue.entity),
+                                                            "input": issue.key})
         for issue_id, w in own.items():
             ir.async_create_issue(self.hass, const.DOMAIN, issue_id, is_fixable=False,
                                   severity=ir.IssueSeverity.ERROR if w.error else ir.IssueSeverity.WARNING,
@@ -603,7 +666,12 @@ class Runtime:
         reg, now = ir.async_get(self.hass), dt_util.utcnow()
         ignored = frozenset(i.entity for issue_id, i in self._input_issues.items()
                             if (got := reg.async_get_issue(const.DOMAIN, issue_id)) and got.dismissed_version)
-        return self.inputs.lacks(now, tuple(self._input_issues.values()), ignored), self.inputs.starting(now)
+        return (self.inputs.lacks(now, tuple(self._input_issues.values()), ignored),
+                self._waits_since is not None or self.inputs.starting(now))
+
+    def rain_now(self) -> rain.Now:
+        """What fell since the last hour the balance counted, for the panel (D-95)."""
+        return self.inputs.rain_now(self.state, dt_util.utcnow())
 
     def holding(self) -> list[warn_mod.Warn]:
         """The dismissable warnings that hold now (D-62): the absolute maximum's warnings and its error (D-58),
@@ -612,8 +680,16 @@ class Runtime:
         sensor failed (F-227) or is ignored (F-071), what keeps the need out of reach (F-228) and the zones' split
         (F-067); first of all, a night that failed (F-236). Never changes a setting itself."""
         out = []
+        if self.unusable:
+            held = fields.bears_on_watering(self.unusable)
+            out.append(warn_mod.Warn(stored.held(self.state) if held else "settings_passed", {
+                "why": fields.refusal(self.unusable)}, error=held, stays=True, page=fields.page_of(self.unusable[0])))
+        if lost := self.state.lost:
+            stays = stored.holds(lost)
+            out.append(warn_mod.Warn("state_lost" if stays else warn_mod.RESTARTED, {"parts": stored.parts(lost)},
+                                     error=stays, stays=stays))
         if (f := self.state.failed) is not None and self.state.mode is not Mode.OFF:
-            out.append(warn_mod.Warn(f.kind, {"night": f.night.isoformat(), "why": f.why}, error=True, stays=True))
+            out.append(warn_mod.Warn(f.kind, {"night": messages.date(f.night), "why": f.why}, error=True, stays=True))
         self._part("the warnings", lambda: out.extend(self._others()))
         return out
 
@@ -623,22 +699,24 @@ class Runtime:
         flows = {k: u.lpm for k, f in water.flows(self.settings, self.state.learned).items() if (u := water.usable(f))}
         window_min = self.shown_window().minutes or None
         for w in limit.warnings(self.settings, window_min, flows):
-            out.append(warn_mod.Warn(f"night_max_{w.kind}", {"max_l": f"{w.max_l:.0f}", "than_l": f"{w.than_l:.0f}"}))
+            out.append(warn_mod.Warn(f"night_max_{w.kind}", {
+                "max_l": messages.figure(w.max_l), "than_l": messages.figure(w.than_l)}))
         lim = self.state.night.limit
         if lim.get("reached_max") and self.state.night.night is not None and self.state.mode is not Mode.OFF:
-            out.append(warn_mod.Warn(warn_mod.REACHED, {"max_l": f"{lim.get('absolute_l') or 0:.0f}",
-                                                        "night": self.state.night.night.isoformat()},
+            out.append(warn_mod.Warn(warn_mod.REACHED, {"max_l": messages.figure(lim.get('absolute_l') or 0),
+                                                        "night": messages.date(self.state.night.night)},
                                      night=self.state.night.night, error=True))
         ex = self.state.extreme
         if ex.on and ex.since is not None and self.settings.zones:
             z = next((z for z in self.settings.zones if z.watch_extreme), self.settings.zones[0])
-            out.append(warn_mod.Warn("extreme_suggest", {"zone": z.name, "mm": f"{self.settings.extreme.mm:g}",
-                                                         "since": ex.since.isoformat()}, zone=z.key))
+            out.append(warn_mod.Warn("extreme_suggest", {
+                "zone": z.name, "mm": messages.figure(self.settings.extreme.mm, "g"), "since": messages.date(ex.since)},
+                zone=z.key))
         g = self.state.gone
         if g.now and g.month == self.state.month_start:
-            spent = "?" if g.now_spent is None else f"{g.now_spent:.2f}"
             out.append(warn_mod.Warn("budget_gone", {
-                "spent": spent, "estimated": messages.about(g.now_estimated, g.now_spent), "cap": f"{g.now_cap:.2f}"}))
+                "spent": messages.exact(g.now_spent), "estimated": messages.about(g.now_estimated, g.now_spent),
+                "cap": messages.exact(g.now_cap)}))
         if lost := self.settings.tariff.lost:
             out.append(warn_mod.Warn(warn_mod.PRICE_LOST, {"prices": ", ".join(lost)}))
         settled = c.causes if (c := sun.coverage(self.hass, self.settings)) is not None else ()
@@ -706,8 +784,8 @@ class Runtime:
         w = next((w for w in self._active.values() if w.key == key), None)
         if w is None or w.stays or self._stopped:
             return False
-        self.state = dataclasses.replace(self.state, dismissed=warn_mod.dismiss(
-            self.state.dismissed, w, dt_util.now(self.tz)))
+        self.state = dataclasses.replace(self.state, lost=()) if w.kind == warn_mod.RESTARTED else \
+            dataclasses.replace(self.state, dismissed=warn_mod.dismiss(self.state.dismissed, w, dt_util.now(self.tz)))
         self.check_repairs()                        # the warnings first, so the view that follows shows them
         self.hass.async_create_task(self.store.async_save(stored.dump(self.state)))
         async_dispatcher_send(self.hass, self.signal)
@@ -743,12 +821,7 @@ class Runtime:
     async def _hourly(self, _now: dt.datetime) -> None:
         self._keep_meters()
         self.check_repairs()
-        try:
-            await self.async_hourly()
-        except Exception as err:                             # noqa: BLE001 - retried next hour
-            self._log_once("hourly balance failed; it catches up next hour", err)
-        await self.async_refresh_plan()
-        await self.async_refresh_force()
+        await self._refresh()
 
     async def async_hourly(self) -> None:
         """Every hour (and at start): apply the station's complete hours since the last one, then the soil
@@ -760,13 +833,15 @@ class Runtime:
             self._probes_step(dt_util.utcnow(), rows)
 
     async def _apply_hours(self) -> list[S.Hour] | None:
+        if self._behind:                                    # read now, they would be missing for good
+            return None
         now = dt_util.utcnow()
         if rain.source(self.entities) is rain.Source.FORECAST:
             await self._record_forecast(now.replace(minute=0, second=0, microsecond=0))
         if (due := S.hours_due(self.state.last_hour, now)) is None:
             return None
         older, (start, last) = due
-        rows = await self._hours(start, last)
+        rows = [dataclasses.replace(r, rained=self.inputs.rained(r.start)) for r in await self._hours(start, last)]
         self.update(S.hours(self.state, self.settings, older + rows, self.tz))
         return older + rows
 
@@ -798,7 +873,8 @@ class Runtime:
             return self.state, [], {}
         readings = self.probes.readings(now)
         return *S.probes(self.state, settings or self.settings, readings, now,
-                         rain=[(r.start, r.rain_mm) for r in rows or ()], learn=rows is not None), readings
+                         rain=[(r.start, r.rain_mm) for r in rows or ()], learn=rows is not None,
+                         names=named(self.hass, self.probes.all)), readings
 
     async def _record_forecast(self, this_hour: dt.datetime) -> None:
         """Rain from the forecast (F-223): keep its figure for this hour and the next, so one missed hour
@@ -815,12 +891,18 @@ class Runtime:
                                  forecast_mm=lambda h: S.forecast_rain(self.state, h))
 
     @callback
+    def _on_the_hour(self, now: dt.datetime) -> None:
+        if not self._stopped:
+            self._part("the rain on the hour", lambda: self.inputs.sample_hour(now))
+
+    @callback
     def _minute(self, now: dt.datetime) -> None:
         """Every minute: the tank's assumed refill, and a step of tonight's night."""
         if self._stopped:
             return
         for what, step in (
-                ("the rain now", lambda: self.inputs.sample_rain(now)),     # all day: the last hour, at a night's start
+                ("the wait after a start", lambda: self._settle(now)),
+                ("the rain now", lambda: self.inputs.sample_rain(now)),     # all day: known at a night's start
                 ("the weekly reminder", lambda: self._weekly(now)),
                 ("the month's summary", lambda: self._recap(now)),
                 ("the alert", self._tell_alert),        # what an input says, not the state (D-51, D-73)
@@ -845,10 +927,10 @@ class Runtime:
         self._logged.add(key)
 
     def _tell_alert(self) -> None:
-        alert, lacks = self._alert, self._told_lacks
+        alert, was = self._alert, self._told
         self._announce_alert()
-        self._told_lacks = self.lacks()
-        self._update_or_tell(self.state, self._alert != alert or self._told_lacks != lacks)
+        self._told = self.lacks(), self.rain_now()
+        self._update_or_tell(self.state, self._alert != alert or self._told != was)
 
     def _night_minute(self, now: dt.datetime) -> None:
         """The minute's step of the watch on our valves, their water's count, the tank and the night."""
@@ -970,7 +1052,7 @@ class Runtime:
                     now=True)
         if self.state.tank.ignored and not was:
             self._tank_fallback = False
-            self.log(Message("tank.ignored", {"read": f"{self.state.tank.ignored.read_l:.0f}"}))
+            self.log(Message("tank.ignored", {"read": messages.figure(self.state.tank.ignored.read_l)}))
         if self._on_started is None:                    # else the check waits for Home Assistant to start
             self.check_repairs()
 
@@ -1001,7 +1083,7 @@ class Runtime:
             self.log(alerts.tank(state, self.settings, self.tz))
         elif self._tank_fallback and state.tank.silence.since is None:
             self._tank_fallback = False
-            was, is_now = (f"{tank_mod.level_l(t, now, self.settings.tank):.0f}" for t in (before, state.tank))
+            was, is_now = (messages.figure(tank_mod.level_l(t, now, self.settings.tank)) for t in (before, state.tank))
             self.log(Message("tank.fallback_over", {"now": is_now, "was": was,
                                                     "estimated": messages.about(True, float(was))}))
 
@@ -1012,7 +1094,12 @@ class Runtime:
         flows = water.flows(self.settings, state.learned)
         drawn = sum(water.litres(m, flows.get(z)) or 0.0 for z, m in (
             (z, run.minutes) for (z, _), run in self._unbooked.items()))
+        read = self._ours_read().items()
+        gone = guard_mod.orphans(state.ours, {z.key for z in self.settings.zones}, now=now,
+                                 open_valves=frozenset(v for v, s in read if s == STATE_ON),
+                                 closed_valves=frozenset(v for v, s in read if s == STATE_OFF))
         return dataclasses.replace(snap, tank_available_l=max(snap.tank_available_l - drawn, 0.0),
+                                   open_valves=snap.open_valves | gone,
                                    unbooked=any(not run.tonights for run in self._unbooked.values()))
 
     @callback
@@ -1073,7 +1160,7 @@ class Runtime:
         if odd := [k for k in recap_mod.unnamed(r.tally) if k not in self._recap_odd]:
             self._recap_odd.update(odd)
             _LOGGER.warning("the month's summary has no name for: %s", ", ".join(odd))
-        return recap_mod.event(r, {z.key: z.name for z in self.settings.zones})
+        return recap_mod.event(r, S.zone_names(st, self.settings))
 
     def _every_day(self, key: str, at: dt.time, action: Callable) -> None:
         """`action` once a day at `at` by the wall clock, at core/clock.py's instant: a time the clock skips
@@ -1124,6 +1211,8 @@ class Runtime:
             self.update(S.take(self.state, due.night), now=True)
             self._spawn(self.async_refresh_plan())
             return
+        if self._waits_since is not None and due.end is not None and now + dt.timedelta(minutes=1) < due.end:
+            return                                      # the minute's step begins it once it is settled (_settle)
         self._beginning = due.night
         self.hass.async_create_task(self._begin(due, now.astimezone(self.tz), step=step), eager_start=False)
 
@@ -1136,11 +1225,7 @@ class Runtime:
             outlook = await self.async_outlook(due.start or now, now)
             if self._stopped:                   # unloaded meanwhile: the next runtime begins it
                 return
-            new = S.begin_night(self.state, self.settings, due.night, due.end, outlook, window=due, tz=self.tz)
-            for z in self.settings.zones:
-                if z.key in new.night.reasons:
-                    self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
-            self.update(new, now=True)
+            self._open_night(due, outlook)
         except Exception as err:                       # noqa: BLE001 - told, and tried again every minute
             last = due.end is not None and now + dt.timedelta(minutes=1) >= due.end     # no other try comes
             if self._fails(failed_mod.START, err, step) or last:
@@ -1150,6 +1235,22 @@ class Runtime:
             self._beginning = None
         self._row = ("", 0)
         self.check_repairs()                           # the absolute maximum reached tonight (D-58)
+
+    def _open_night(self, due: night_mod.NightWindow, outlook: S.Outlook) -> None:
+        new = S.begin_night(self.state, self.settings, due.night, due.end, outlook, window=due, tz=self.tz)
+        for z in self.settings.zones:
+            if z.key in new.night.reasons:
+                self.log(messages.Message("verdict", {"zone": z.name, "why": new.night.reasons[z.key]}))
+        self.update(new, now=True)
+
+    def cut(self) -> None:
+        """Cut: nothing more is owed tonight. Inside the window with the night not begun yet, as while it waits for the
+        sensors (D-91), it begins to be cut, so that it doesn't open a valve minutes after."""
+        now = dt_util.now(self.tz)
+        due = S.night_due(self.state, self.settings, now, self.tz, self.sun)
+        if due is not None and not due.taken:
+            self._open_night(due, S.Outlook())
+        self.apply_night(*night_mod.cut(self.state.night, now))
 
     def home(self) -> Site:
         """Home Assistant's own location: each site value left out of the settings (F-222)."""
@@ -1353,7 +1454,7 @@ class Runtime:
         if when is force_mod.When.TONIGHT:
             w = S.next_night(now, self.settings, self.tz, self.sun, self.state)
             self.update(force_mod.press_tonight(self.state, force, w.night), now=True)
-            self.log(Message("force.pressed_tonight", {"force": said, "night": w.night.isoformat()}))
+            self.log(Message("force.pressed_tonight", {"force": said, "night": messages.date(w.night)}))
         else:
             w = S.now_window(self.state, self.settings, now, self.tz, self.sun)
             self._probes_step(dt_util.utcnow())
@@ -1493,9 +1594,10 @@ class Runtime:
 
     def alert_message(self) -> Message | None:
         """The one alert, by priority (core/alerts.py), as a message."""
-        friendly = {e: st.name for _, _, e in input_table.chosen(self.entities) if (st := self.hass.states.get(e))}
+        friendly = named(self.hass, {e for _, _, e in input_table.chosen(self.entities)})
         return alerts.current(self.state, self.settings, self.inputs.number("device_limit"), self._block_max_pending,
-                              alerts.names(self.entities, friendly), self.tz)
+                              alerts.names(self.entities, friendly), self.tz,
+                              fields.refusal(self.unusable) if fields.bears_on_watering(self.unusable) else None)
 
     # ---- an install made before the run maximum (D-42, Q-95) ------------------------------------
 
@@ -1524,7 +1626,7 @@ class Runtime:
     @callback
     def _settle_block_max(self, final: bool = False) -> bool:
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        if entry.minor_version >= const.ENTRY_MINOR_VERSION:
+        if entry.minor_version >= const.ENTRY_MINOR_VERSION or self.unusable:
             return True
         settings = dict(entry.options["settings"])
         waits = dict(settings.get("waits") or {})

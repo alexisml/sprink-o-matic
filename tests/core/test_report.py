@@ -7,6 +7,7 @@ from sprink_o_matic.core import codec, messages, report
 from sprink_o_matic.core.messages import EN, Join, Message, placeholders, render
 from sprink_o_matic.core.model import Mode
 from sprink_o_matic.core.night import Pass, Summary, by_estimate
+from sprink_o_matic.core.state import Plan
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "sprink_o_matic"
 ES = json.loads((PACKAGE / "messages" / "es.json").read_text())
@@ -15,6 +16,14 @@ ES = json.loads((PACKAGE / "messages" / "es.json").read_text())
 def test_money_and_mm():
     assert messages.money(1240.4) == "$ 1 240"
     assert messages.money(15000) == "$ 15 000"
+
+
+def test_the_panel_gets_money_to_the_cent_with_the_sensor_that_shows_it():
+    """D-90: its decimals are Home Assistant's, or that sensor's own."""
+    sums = ((1240.456,), (1240.4, "month_cost"), (None,), (None, "extra_cost"))
+    assert [messages.marked(messages.money(*x)) for x in sums] == [
+        "⟦m:1240.46⟧", "⟦m:1240.40@month_cost⟧", "⟦m:⟧", "⟦m:@extra_cost⟧"]
+    assert (messages.exact(12.5), messages.exact(None)) == ("12.50", "?")
     assert messages.mm(6.0) == "6" and messages.mm(9.14) == "9.1"
 
 
@@ -39,6 +48,22 @@ def test_last_night_dry_run_stopped_and_estimated(settings):
         "Dry run. Lawn: didn't water; Verge: was paused. Stopped: the controller was offline."
     s = _summary(estimated=True, waits_min={})
     assert render(report.last_night(settings, s)).startswith("Lawn about 1725 L (about 15 L short); ")
+
+
+def test_the_plan_says_each_zone_from_its_first_pass_to_its_last(settings):
+    at = dt.datetime(2026, 12, 17, 0, 5, tzinfo=dt.timezone(dt.timedelta(hours=-3)))
+    passes = tuple(Pass("lawn", at + dt.timedelta(minutes=m), 10, 250.0) for m in (0, 30, 60, 90))
+    plan = Plan(at, _summary(passes=passes, delivered_l={"lawn": 1000.0}), cost=30.0)
+    text = render(report.plan(settings, plan, off=False))
+    assert "Lawn 40 min in 4 passes, 00:05-01:45, 1000 L" in text
+
+
+def test_a_zone_that_only_someone_else_watered_says_why_not_and_by_whom(settings):
+    s = _summary(delivered_l={}, short_l={}, waits_min={}, outside_l={"verge": 60.0})
+    text = render(report.last_night(settings, s))
+    assert "Lawn: didn't water" in text and "Verge: wasn't needed (6 of 10 mm), and 60 L by someone else" in text
+    both = _summary(delivered_l={"lawn": 60.0}, outside_l={"lawn": 60.0}, by_flow=frozenset({"lawn"}))
+    assert "In all about 120 L: about 60 L ours and 60 L by someone else" in render(report.last_night(settings, both))
 
 
 def test_what_a_finished_night_did_for_a_zone_is_what_it_gave(settings):
@@ -124,3 +149,27 @@ def test_every_message_key_used_exists():
     import re
     used = set(re.findall(r'Message\("([a-z_.0-9]+)"', src))
     assert used <= set(EN), used - set(EN)
+
+
+def test_a_zone_removed_since_is_named_with_the_water_it_got(settings):
+    """D-92: or the litres told wouldn't add up. One that got none isn't there."""
+    s = _summary(delivered_l={"lawn": 100.0, "old": 40.0, "dry": 0.0})
+    assert report.zones(settings, s) == ("lawn", "verge", "old")
+    gone = Message("zone.removed", {"zone": "Beds"})
+    assert "Beds (removed)" in render(report.last_night(settings, s, {"old": gone}))
+    assert "old" in render(report.last_night(settings, s)) and "dry" not in render(report.last_night(settings, s))
+
+
+def test_a_zones_night_in_figures(settings):
+    """From its first pass to its last; what held it back is the night's when it was left short, else the plan's."""
+    at = dt.datetime(2026, 12, 17, 0, 5, tzinfo=dt.timezone(dt.timedelta(hours=-3)))
+    of = lambda zone, start, minutes: Pass(zone, at + dt.timedelta(minutes=start), minutes, minutes * 30.0)  # noqa: E731
+    s = _summary(passes=(of("lawn", 0, 10), of("verge", 12, 5), of("lawn", 20, 8), of("lawn", 40, 4), of("old", 50, 2)),
+                 delivered_l={"lawn": 660.0, "verge": 150.0, "old": 60.0}, limits={"lawn": "budget", "verge": "cap"},
+                 outside_l={"verge": 12.0})
+    rows = report.zone_rows(settings, s)
+    assert rows["lawn"] == {"why": "water", "limited_by": "wind", "passes": 3, "minutes": 22, "litres": 660, "mm": 2.2,
+                            "start": "2026-12-17T00:05-03:00", "end": "2026-12-17T00:49-03:00", "short_l": 15,
+                            "outside_l": 0}
+    assert (rows["verge"]["limited_by"], rows["verge"]["outside_l"]) == ("cap", 12)
+    assert (rows["old"]["litres"], rows["old"]["mm"]) == (60, None)           # removed since: its area is gone

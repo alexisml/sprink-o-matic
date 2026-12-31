@@ -17,6 +17,7 @@ import dataclasses
 import datetime as dt
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 from . import balance, budget, et0, planner, rain, tariff, water
 from . import dryness as dryness_mod
@@ -31,7 +32,7 @@ from . import recap as recap_mod
 from . import tank as tank_mod
 from . import warn as warn_mod
 from .budget import ClosedMonth, ExtremeState, Run
-from .messages import Message
+from .messages import Message, figure
 from .model import Care, Mode, Settings, Supply, SupplyType, shortest_pass
 from .night import NightState, Summary
 from .planner import ZoneMemory
@@ -61,6 +62,7 @@ class Hour:
     solar_wm2: float | None = None
     p_kpa: float | None = None
     rain_mm: float | None = None        # None = unknown
+    rained: tuple[dt.datetime, dt.datetime] | None = None   # when in it the gauge first and last rose, if it was read
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,8 @@ class State:
     station_days: tuple[tuple[dt.date, float, float, float, int], ...] = ()
     # the rain the balance was given, by local day (mm), for the panel's last days (D-73)
     rain_days: tuple[tuple[dt.date, float], ...] = ()
+    # the last rains the balance was given: when each ended, and its mm (`rain.add`, D-95)
+    rains: tuple[tuple[dt.datetime, float], ...] = ()
     # the month's money gone (F-230): this billing month's notices
     gone: gone_mod.Gone = field(default_factory=gone_mod.Gone)
     # the dismissed warnings (D-62), by key, and when the weekly reminder last went (None: not started)
@@ -130,6 +134,12 @@ class State:
     opened: MonthOpen | None = None
     dry_from: MonthOpen | None = None   # the same, as Dry run was chosen: what is real ends there (`dry_from`)
     need_said: dt.date | None = None
+    names: dict[str, str] = field(default_factory=dict)     # every zone's name, kept once it is removed (D-92)
+    # the mode to go back to once the stored settings can be used again (D-93), and the settings and inputs that last
+    # could; and the parts of this state that couldn't be read (core/stored.py), until the person has seen it
+    held: Mode | None = None
+    options: dict[str, Any] = field(default_factory=dict)
+    lost: tuple[str, ...] = ()
     failed: failed_mod.Failure | None = None    # what stops the nights (F-236), until one works
     # what the summary of the month says and nothing else keeps (F-234)
     recap: recap_mod.Tallies = field(default_factory=recap_mod.Tallies)
@@ -187,6 +197,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     deficits, last = dict(state.deficits), state.last_hour
     filled, gaps, lacks = list(state.filled_hours), list(state.rain_gaps), list(state.gaps)
     days, rained = {d[0]: list(d) for d in state.station_days}, dict(state.rain_days)
+    rains = state.rains
     for h in sorted(rows, key=lambda r: r.start):
         if last is not None and h.start <= last:
             continue
@@ -204,6 +215,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
         elif h.rain_mm > 0:
             local = h.start.astimezone(tz).date()
             rained[local] = rained.get(local, 0.0) + h.rain_mm
+            rains = rain.add(rains, *(h.rained or (h.start, h.start + dt.timedelta(hours=1))), h.rain_mm)
         lacks += [(h.start, key) for key in missing(settings, h, tz)]
         for z in settings.zones:
             deficits[z.key] = balance.hour(deficits.get(z.key, 0.0), z, et0_mm=e,
@@ -215,7 +227,7 @@ def hours(state: State, settings: Settings, rows: list[Hour], tz: dt.tzinfo) -> 
     kept = tuple(tuple(d) for _, d in sorted(days.items())[-STATION_DAYS_KEPT:])
     oldest = last.astimezone(tz).date() - dt.timedelta(days=RAIN_DAYS_KEPT - 1)
     return dataclasses.replace(state, deficits=deficits, last_hour=last, station_days=kept,
-                               rain_days=tuple(d for d in sorted(rained.items()) if d[0] >= oldest),
+                               rain_days=tuple(d for d in sorted(rained.items()) if d[0] >= oldest), rains=rains,
                                forecast_rain=tuple((t, mm) for t, mm in state.forecast_rain if t > last),
                                filled_hours=tuple(x for x in filled if x >= since),
                                rain_gaps=tuple(x for x in gaps if x >= since),
@@ -536,10 +548,25 @@ def tank_full(state: State, settings: Settings, now: dt.datetime, *, level: tupl
 
 # ---- days and months ---------------------------------------------------------------------------
 
+def with_names(state: State, settings: Settings) -> State:
+    """The zones' names as they are now, and those of the zones removed as they last were."""
+    return dataclasses.replace(state, names=state.names | {z.key: z.name for z in settings.zones})
+
+
+def zone_names(state: State, settings: Settings) -> dict[str, str | Message]:
+    """What to call each zone by key: those in the settings, in their order, then the removed ones, said to be so."""
+    here = {z.key: z.name for z in settings.zones}
+    return here | {k: Message("zone.removed", {"zone": name}) for k, name in state.names.items() if k not in here}
+
+
+def zone_name(state: State, settings: Settings, key: str) -> str | Message:
+    return zone_names(state, settings).get(key, key)
+
+
 def without_removed_zones(state: State, settings: Settings) -> State:
     """The state with zones that are no longer in the settings (removed, or their key renamed) taken out,
-    so nothing looks one up. Dropped: tonight's part of each (what it still owes, its verdict, a pass of
-    it under way: in Live the controller's timed run closes the valve itself), its dryness, memory,
+    so nothing looks one up (D-92). Dropped: tonight's part of each (what it still owes, its verdict, a pass of
+    it under way: `ours` still has its valve, which the guard closes), its dryness, memory,
     pause and skip, its meter and its learned flow. Kept: what happened (tonight's delivered litres, the booked
     runs and the money, last nights' summaries, the all-time litres). The same state when there are none."""
     keys = {z.key for z in settings.zones}
@@ -627,7 +654,7 @@ def _close(state: State, settings: Settings, start: dt.date, end: dt.date, meter
     irr = sum(use.irrigation_l.values()) / 1000
     house = budget.house_m3(use, settings.budget)
     return ClosedMonth(start, house + irr, irr, tariff.extra(house + irr, irr, settings.tariff),
-                       estimated=metered_m3 is None, metered_m3=metered_m3)
+                       estimated=metered_m3 is None or use.estimated, metered_m3=metered_m3)
 
 
 def shown_plan(state: State) -> Plan | None:
@@ -691,10 +718,12 @@ def used_all(state: State, settings: Settings) -> dict[str, float]:
 
 
 def probes(state: State, settings: Settings, readings: dict[str, list[dryness_mod.Reading]], now: dt.datetime,
-           rain: list[tuple[dt.datetime, float | None]], learn: bool = True) -> tuple[State, list[Message]]:
+           rain: list[tuple[dt.datetime, float | None]], learn: bool = True, names: dict[str, str] | None = None
+           ) -> tuple[State, list[Message]]:
     """The soil probes' step: hourly with `learn` (after the balance's hours, `rain` the hours just applied),
     and with `learn` off when tonight or the plan is decided (the probes' value now, nothing remembered).
-    `readings`: each zone with probes set, its probes. A zone without probes is left alone."""
+    `readings`: each zone with probes set, its probes. A zone without probes is left alone. `names`: the
+    probes' own, by entity."""
     readings = {z: r for z, r in readings.items() if z in state.deficits and r}
     if not readings:                    # no zone has probes (any more): nothing of them stays in the blend (P1)
         if not (state.probe_now or state.probe_watch):
@@ -724,8 +753,8 @@ def probes(state: State, settings: Settings, readings: dict[str, list[dryness_mo
         watches[z] = w
         if d.probe_mm is not None:
             now_mm[z] = d.probe_mm
-        out += [Message("log.probe_point_learned", {"zone": settings.zone(z).name, "probe": e,
-                                                    "point": Message(f"probe_point.{point}"), "value": f"{v:g}"})
+        out += [Message("log.probe_point_learned", {"zone": settings.zone(z).name, "probe": (names or {}).get(e, e),
+                                                    "point": Message(f"probe_point.{point}"), "value": figure(v, "g")})
                 for e, point, v in learned]
     return dataclasses.replace(state, probe_memory=memory, probe_watch=watches, probe_now=now_mm,
                                probe_rain=kept), out
@@ -964,9 +993,14 @@ def night_due(state: State, settings: Settings, now: dt.datetime, tz: dt.tzinfo,
 
 def uses_up(n: NightState, w: night_mod.NightWindow) -> bool:
     """The forced 'now' that is over used up the night of window `w`, which had opened meanwhile (D-89): it was stopped,
-    whatever stopped it, for no stop lets another night water a minute later; or it left no time for a pass."""
-    return n.pressed and n.ended is not None and n.ended >= w.start and (
-        n.stopped is not None or w.end - n.ended < dt.timedelta(minutes=night_mod.WINDOW_MARGIN_MIN + 1))
+    whatever stopped it, for no stop lets another night water a minute later; or it left no time for a pass. One that
+    gave up is over when its 6 hours are, and a margin: the night would take its alert away before anyone sees it."""
+    if not n.pressed or n.ended is None:
+        return False
+    margin = dt.timedelta(minutes=night_mod.WINDOW_MARGIN_MIN)
+    if n.stopped == night_mod.Stop.FORCE_GAVE_UP:
+        return n.window_end + margin >= w.start
+    return n.ended >= w.start and (n.stopped is not None or w.end - n.ended < margin + dt.timedelta(minutes=1))
 
 
 def take(state: State, night: dt.date) -> State:

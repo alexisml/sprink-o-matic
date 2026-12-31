@@ -4,7 +4,7 @@
 
 import {css, html, type nothing, type TemplateResult} from "lit";
 
-import {day, number} from "./format";
+import {day, percent, type Locale, type Vars} from "./format";
 import {chart} from "./ha";
 
 const LINES = ["solid", "dashed", "dotted"], DOTS = ["circle", "rect", "triangle", "diamond"];     // never by colour alone
@@ -26,7 +26,7 @@ export interface Line {
   waterings: Point[];
 }
 
-type T = (key: string, vars?: Record<string, string | number>) => string;
+type T = (key: string, vars?: Vars) => string;
 
 const themed = (host: Element, name: string, or: string) => getComputedStyle(host).getPropertyValue(name).trim() || or;
 
@@ -85,17 +85,17 @@ const series = (host: Element, t: T, lines: Line[], [from, to]: [number, number]
     .filter((s) => s.data.length)];
 
 /** `limits`: where the line at 100% begins and ends. `days`: the table's rows, each with a value a line, if it has one. */
-export const drawn = (host: Element, t: T, lines: Line[], {limits, alone = false, xAxis, dots = {}, key, days, language}: {
+export const drawn = (host: Element, t: T, lines: Line[], {limits, alone = false, xAxis, dots = {}, key, days, locale}: {
   limits: [number, number]; alone?: boolean; xAxis: object; dots?: object; key: TemplateResult | typeof nothing; days: [date: string, values: (number | undefined)[]][];
-  language: string}): TemplateResult =>
+  locale: Locale}): TemplateResult =>
   chart(() => series(host, t, lines, limits, alone, dots),
-    () => ({xAxis, yAxis: {type: "value", axisLabel: {formatter: "{value}%"}, ...SCALE},
+    () => ({xAxis, yAxis: {type: "value", axisLabel: {formatter: (v: number) => percent(v, locale)}, ...SCALE},
             grid: {top: 12, left: 4, right: 12, bottom: 4, containLabel: true},
-            tooltip: {trigger: "axis", valueFormatter: (v: number) => `${v}%`}, legend: {show: false}}),
+            tooltip: {trigger: "axis", valueFormatter: (v: number) => percent(v, locale)}, legend: {show: false}}),
     () => key,
     html`<table class="shares"><thead><tr><th scope="col">${t("days_day")}</th>${lines.map((l) => html`<th scope="col">${l.name}</th>`)}</tr></thead>
-      <tbody>${days.map(([date, values]) => html`<tr><th scope="row">${day(date, language)}</th>${values.map((v) => html`<td>${
-        v === undefined ? "—" : `${number(v, language)}%`}</td>`)}</tr>`)}</tbody></table>`);
+      <tbody>${days.map(([date, values]) => html`<tr><th scope="row">${day(date, locale)}</th>${values.map((v) => html`<td>${
+        v === undefined ? "—" : percent(v, locale)}</td>`)}</tr>`)}</tbody></table>`);
 
 export const deficitStyle = css`
   .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; padding: 0; font-size: 13px; }

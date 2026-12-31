@@ -37,6 +37,7 @@ from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATE
 from .core import force as force_mod
 from .core import state as S
 from .core import view
+from .inputs import named
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -133,10 +134,10 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
         entry_id=rt.entry_id, admin=user.is_admin, acts=len(denied) < len(entries), denied=denied,
         alert=rt.alert_message(), window=rt.shown_window(), dryness=rt.dryness,
         ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
-        names={e: st.name for e in probes if (st := hass.states.get(e))}, force=rt.force_plans,
+        names=named(hass, probes), force=rt.force_plans,
         refused={w: why for w in force_mod.When if (why := rt.force_refused(w))},
         need=rt.need, warnings=rt.active_warnings(), lacks=lacks, starting=starting, plan_failed=rt.plan_failed,
-        night_after=S.regular_after(rt.state, rt.settings, dt_util.now(rt.tz), rt.tz, rt.sun))
+        rain=rt.rain_now(), night_after=S.regular_after(rt.state, rt.settings, dt_util.now(rt.tz), rt.tz, rt.sun))
 
 
 def everyday(hass: HomeAssistant, rt, table: dict[str, str], user: User) -> dict:

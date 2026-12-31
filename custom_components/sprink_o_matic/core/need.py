@@ -1,7 +1,7 @@
 """Budget versus need (F-228, D-34, D-60, D-61): how much of the water the zones need the budget covers, and
 the budgets that would meet all of it (the full budget) or a set part of it (the good budget).
 
-**The need** is the integration's own rules with money off: the simulator (core/sim.py) with budget care YOLO.
+**The need** is the integration's own rules with money off: the simulator (core/sim.py) with budget care No limit.
 The due marks, the dose band, the holds, the rest nights, the window, the tank and the absolute maximum stay;
 the controller's own limits are not counted. The care selected doesn't change it. **Covered** is what was
 delivered and what the money left will pay, by the same rules with the money on and the care selected.
@@ -39,7 +39,7 @@ from typing import Callable, Iterable
 from . import budget, coverage, events, sim, tariff, water
 from . import night as night_mod
 from . import state as S
-from .messages import Join, Message, cents, money
+from .messages import Join, Message, cents, figure, money
 from .model import Care, Mode, Settings, Supply, SupplyType, Window, WindowEnd
 from .warn import Warn
 
@@ -145,7 +145,7 @@ class Need:
     paper: tuple[budget.Run, ...] | None = None         # those waterings, to the month's end: one a zone and night
     limits: tuple[Limit, ...] = ()                      # what cuts the month's coverage, the most first (`limits`)
     care: Care = Care.NORMAL                            # the care the month was worked out with
-    unlimited: bool = False                             # money sets no limit: it pays any amount, or care is YOLO
+    unlimited: bool = False                             # money sets no limit: it pays any amount, or care is No limit
     tank_left_out: bool = False                         # there is a tank, not counted in the month (S.replayed)
     days: tuple[DayNeed, ...] = field(default=())       # the month, day by day (diagnostics)
 
@@ -585,7 +585,7 @@ def statement(settings: Settings, n: Need) -> Message | None:
     full, good = n.full.season(n.summer), n.good.season(n.summer)
     if n.limited_by[:1] != ("budget",) or full is None or good is None or full <= budget.ceiling(n.month, b):
         return Message("need.on_course", {"pct": pct})
-    return Message("need.by_design", {"pct": pct, "full": money(full), "good_pct": f"{b.good_pct:g}",
+    return Message("need.by_design", {"pct": pct, "full": money(full), "good_pct": figure(b.good_pct, "g"),
                                       "good": money(good)})
 
 
@@ -598,7 +598,7 @@ def hint(settings: Settings, n: Need) -> Message | None:
     first, *others = n.limited_by
     said = Message(f"need.limit.{n.problem or first}", {
         "budget": money(budget.ceiling(n.month, settings.budget)), "year": money(settings.budget.year),
-        "care": Message(f"care.{n.care.value}"), "max_l": f"{settings.night_max_l:.0f}", "hours": n.missing_hours})
+        "care": Message(f"care.{n.care.value}"), "max_l": figure(settings.night_max_l), "hours": n.missing_hours})
     if others:
         said = Message("need.limit_and", {
             "first": said, "others": Join(tuple(Message(f"need.limit_name.{k}") for k in others), "comma")})

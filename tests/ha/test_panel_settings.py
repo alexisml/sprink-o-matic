@@ -643,6 +643,7 @@ async def test_a_page_goes_out_as_json_of_a_modest_size(admin: Client):
 @pytest.mark.parametrize("language", ["en", "es"])
 async def test_the_recorded_settings_are_what_the_commands_give(admin: Client, world: World, language):
     """The pages drawn and each kind of answer, for the browser tests: UPDATE_PANEL_FIXTURES=1 writes them again."""
+    admin.marked = True
     said = {"language": language}
     got = {"list": await _ask(admin, "get", **said),                      # `zones` is a new zone's page, `zone` one's
            **{p: await _ask(admin, "get", page=p, **said) for p in F.PAGES},

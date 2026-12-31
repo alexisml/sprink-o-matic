@@ -29,16 +29,17 @@ NO_TROUBLE = {
     S.State: {
         **dict.fromkeys((
             "installed", "last_hour", "runs", "learned", "meters", "extreme", "memory", "nights", "basis", "dry_tank",
-            "forecast_rain", "forecast_since", "station_days", "rain_days", "filled_hours", "gaps", "rain_gaps",
-            "water_l", "closed", "month_start", "gone", "opened", "dry_from", "need_said", "recap", "weekly_last",
-            "probe_memory", "probe_watch", "probe_rain", "late", "tank", "care"), BOOKS),
+            "forecast_rain", "forecast_since", "station_days", "rain_days", "rains", "filled_hours", "gaps",
+            "rain_gaps", "water_l", "closed", "month_start", "gone", "opened", "dry_from", "need_said", "recap",
+            "weekly_last", "probe_memory", "probe_watch", "probe_rain", "late", "tank", "care"), BOOKS),
+        **dict.fromkeys(("held", "options", "lost"), "what couldn't be used of what was stored: told by its warning"),
         "dismissed": "the person chose not to be told again",
         "forced": "a press for tonight, which the plan has in it"},
     view.Read: {
         **dict.fromkeys(("entry_id", "admin", "acts", "denied", "ids", "names"), SETUP),
         "dryness": "the probes' figures: the state has what they come to (`probe_now`)",
         "force": "what a press would do", "refused": "why a press is refused, said beside its button",
-        "starting": "how bad an input that can't be read is, not a trouble of its own",
+        "rain": "what falls, told in the last rain's figure",
         "night_after": "what a stop would leave, said in its question",
         "need": "what the month covers: what keeps it short is a warning"}}
 

@@ -3,7 +3,7 @@ import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {expect, test, type Page} from "@playwright/test";
 
-import {readable} from "../src/format";
+import {written, type Locale} from "../src/format";
 import {RELIED, define} from "./elements";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -13,7 +13,7 @@ export const ORIGIN = "http://panel.test";
 export const PANEL = "/sprink-o-matic";
 
 export const SCENES = ["alert", "closing", "dry_run", "ended_early", "forced", "fresh", "held", "no_window", "off",
-                       "outside", "over_budget", "paused", "planned", "probes", "read_only", "short_night", "user", "waiting",
+                       "outside", "over_budget", "paused", "planned", "probes", "rained", "read_only", "short_night", "user", "waiting",
                        "watering", "week", "wont_water"];
 export const LANGUAGES = ["en", "es"] as const;
 export const PHONE = {width: 375, height: 812};
@@ -22,9 +22,13 @@ export const DESKTOP = {width: 1280, height: 900};
 /** The language of the words that the integration answers with: es-419 has those of es, and one it lacks, English. */
 const spoken = (lang: string): string => LANGUAGES.find((l) => l === lang.split("-")[0]) ?? "en";
 
-/** A recorded view, its sentences as the page shows them: their litres in the language's own format. */
-export function scene(lang: string, name: string): any {
-  return readable(JSON.parse(readFileSync(join(FIXTURES, spoken(lang), `${name}.json`), "utf-8")), lang);
+/** The profile of a user who chose the language and a clock of 24 hours, in a garden that pays in euros; `chosen` says otherwise. */
+export const profile = (lang: string, chosen: Partial<Locale> = {}): Locale =>
+  ({language: lang, number_format: "language", time_format: "24", first_weekday: "language", currency: "EUR", ...chosen});
+
+/** A recorded view, its sentences as the page shows them to that user. */
+export function scene(lang: string, name: string, chosen: Partial<Locale> = {}): any {
+  return written(JSON.parse(readFileSync(join(FIXTURES, spoken(lang), `${name}.json`), "utf-8")), profile(lang, chosen));
 }
 
 export function fixture(name: string): any {
@@ -49,7 +53,7 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
  * where the panel's stand-ins take their place: every test runs on both. */
 export async function open(page: Page, lang: string, view: any,
                            opts: {narrow?: boolean; figures?: any; path?: string; after?: string; reload?: boolean;
-                                  answers?: Record<string, any[]>; statistics?: any} = {}) {
+                                  answers?: Record<string, any[]>; statistics?: any; chosen?: Partial<Locale>} = {}) {
   const errors: string[] = [], mutant = process.env.__STRYKER_ACTIVE_MUTANT__;            // CONTRIBUTING.md, Mutation testing
   if (mutant) await page.addInitScript((activeMutant) => { (window as any).__stryker__ = {activeMutant}; }, mutant);
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -65,7 +69,7 @@ export async function open(page: Page, lang: string, view: any,
   if (hasElements()) await page.evaluate(define, RELIED);
   await page.addScriptTag({url: `${ORIGIN}/panel.js`, type: "module"});
   const has = spoken(lang);                                                          // as the integration answers
-  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers, statistics, simulator}) => {
+  await page.evaluate(({lang, view, words, narrow, figures, debug, ledger, prefix, path, settings, answers, statistics, simulator, profile: {currency, ...locale}}) => {
     const w = window as any;
     w.calls = [];
     w.ledgerTotal = ledger.total;
@@ -97,8 +101,8 @@ export async function open(page: Page, lang: string, view: any,
                                   entity("switch.pump", "off")]),
       formatEntityState: (s: any) => `${s.state} ${s.attributes.unit_of_measurement}`.trim(),
       services: {notify: {notify: {}}, script: {tell: {}}, light: {turn_on: {}}},
-      locale: {language: lang},
-      config: {time_zone: "America/Sao_Paulo"},
+      locale,
+      config: {time_zone: "America/Sao_Paulo", currency},
       connection: {
         addEventListener: (event: string, f: () => void) => { (listeners[event] ??= []).push(f); },
         removeEventListener: (event: string, f: () => void) => {
@@ -170,7 +174,7 @@ export async function open(page: Page, lang: string, view: any,
   }, {lang, view, words: words(has), narrow: !!opts.narrow, figures: opts.figures ?? null,
       debug: fixture("debug"), ledger: fixture("ledger"), prefix: PANEL, path: opts.after ? path : null,
       settings: fixture(`settings.${has}`), answers: opts.answers ?? {}, statistics: opts.statistics ?? {},
-      simulator: fixture(`simulator.${has}`)});
+      simulator: fixture(`simulator.${has}`), profile: profile(lang, opts.chosen)});
   await expect(page.locator("sprink-o-matic-panel main")).not.toContainText(/^…$/);
   return {errors, calls: () => page.evaluate(() => (window as any).calls),
           asked: () => page.evaluate(() => (window as any).asked),

@@ -109,7 +109,7 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - `core/test_view.py::test_each_budget_care_says_what_it_does_with_these_settings`, `::test_a_budget_care_says_how_many_days_of_forecast_it_counts_on`
   - `test_words.py::test_a_budget_care_has_one_name_everywhere`
 
-### F-065 YOLO
+### F-065 No limit
 - **Want:** I want to be able to switch every money limit off.
 - **Rules:**
   - When care is No limit, then no money check, no spacing and no nightly limit (F-200) apply.
