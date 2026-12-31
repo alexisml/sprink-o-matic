@@ -97,7 +97,8 @@ async def async_register(hass: HomeAssistant, version: str) -> None:
     async_unregister(hass)
     await panel_custom.async_register_panel(
         hass, frontend_url_path=URL_PATH, webcomponent_name=ELEMENT, sidebar_title=title,
-        sidebar_icon="mdi:sprinkler-variant", module_url=shown[1], require_admin=False, config={})
+        sidebar_icon="mdi:sprinkler-variant", module_url=shown[1], require_admin=False, config={},
+        handle_safe_area=True)                       # the page's own frame leaves room for a phone's bars
     hass.data[_SHOWN] = shown
 
 

@@ -76,6 +76,7 @@ async def test_the_panel_is_in_the_sidebar_for_everyone_and_goes_with_the_entry(
     p = hass.data[DATA_PANELS][panel.URL_PATH]
     assert p.require_admin is False and p.sidebar_title == "Irrigation" and p.sidebar_icon == "mdi:sprinkler-variant"
     assert p.config["_panel_custom"]["name"] == panel.ELEMENT
+    assert p.config["_panel_custom"]["handle_safe_area"]           # else a phone's own bars are left room for twice
     url = p.config["_panel_custom"]["module_url"]
     assert url.startswith(f"{panel.STATIC}/{panel.BUILT}?v=") and str(int((built / panel.BUILT).stat().st_mtime)) in url
     assert await hass.config_entries.async_remove(world.entry.entry_id)

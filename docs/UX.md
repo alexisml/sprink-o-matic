@@ -23,7 +23,7 @@ The rules every page of [the panel](manual/panel.md) follows (D-71). A change to
 
 | Job | Element |
 |---|---|
-| The page's frame: title, menu, arrow and the main tabs | `hass-tabs-subpage`, the frame of Home Assistant's own settings |
+| The page's frame: title, menu, arrow and the main tabs | `hass-tabs-subpage`, the frame of Home Assistant's own settings. It leaves room for a phone's own bars, so the panel is registered with `handle_safe_area`: else Home Assistant leaves it too |
 | Tabs inside a page (Debug), or of a tab with two pages (Settings and Simulator) | `ha-tab-group`, `ha-tab-group-tab` |
 | Card | `ha-card` |
 | List of pages | `ha-list-base`, `ha-list-item-button` |

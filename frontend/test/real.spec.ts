@@ -65,6 +65,34 @@ for (const [where, size] of [["phone", PHONE], ["desktop", {width: 1280, height:
   });
 }
 
+/** Where the bar begins, the middle of its title, and the end of the tabs' bar, in Home Assistant's frame. */
+const framed = (page: Page) => page.locator("hass-tabs-subpage").evaluate((e) => {
+  const box = (part: string) => e.shadowRoot!.querySelector(part)!.getBoundingClientRect();
+  const bar = box(".toolbar"), title = box(".main-title");
+  return {top: bar.top, title: Math.round(title.top + title.height / 2), end: Math.round(box("#tabbar").bottom)};
+});
+
+for (const width of [320, 375]) {
+  test(`at ${width} px the bars are where Home Assistant's settings have theirs, also under a phone's own bars`, async ({page}) => {
+    await page.setViewportSize({width, height: 812});
+    await real(page);
+    for (const inset of [0, 40]) {
+      const inApp = () => page.evaluate((px) => {                              // as Home Assistant's app says it
+        for (const side of ["top", "bottom"]) document.documentElement.style.setProperty(`--app-safe-area-inset-${side}`, `${px}px`);
+      }, inset);
+      await page.goto(`${HA_URL}/config/integrations/dashboard`);
+      await expect(page.locator("hass-tabs-subpage .main-title")).toBeVisible();
+      await inApp();
+      const theirs = await framed(page);
+      expect(theirs).toMatchObject({top: 0, end: 812});
+      await page.goto(`${HA_URL}${PANEL}`);
+      await expect(page.locator("sprink-o-matic-panel h2").first()).toBeVisible();
+      await inApp();
+      expect(await framed(page), `${inset} px`).toEqual(theirs);
+    }
+  });
+}
+
 test("Home says how it is, and its parts open: the last days' chart, or that there is no history yet", async ({page}) => {
   await real(page);
   await expect(page.locator(".banner h2")).not.toBeEmpty();
