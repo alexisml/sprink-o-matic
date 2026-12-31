@@ -1,7 +1,7 @@
-import {expect, test, type Page} from "@playwright/test";
+import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import {written} from "../src/format";
-import {DESKTOP, LANGUAGES, LOST, PANEL, PHONE, asks, connection, dialog, fixture, hasElements, link, links, open, scene, tab, text, words, profile} from "./harness";
+import {DESKTOP, LANGUAGES, LOST, PANEL, PHONE, asks, connection, dialog, fixture, hasElements, link, links, open, scene, tab, text, words, profile, room} from "./harness";
 
 const W = words("en");
 /** The recorded answers as the page is to show them: the integration marks its figures, the page writes them. */
@@ -790,6 +790,24 @@ test("what was typed is kept while the panel is open, marked where it is, until 
   await button(page, "back").click();
   await expect(tankLink(page)).not.toContainText(W["page.settings_unsaved"]);
 });
+
+for (const [width, height] of [[390, 812], [932, 430], [1280, 800]]) {
+  test(`at ${width} px the bar with Save keeps clear of a phone's own bar, as Home Assistant's do`, async ({page}) => {
+    await page.setViewportSize({width, height});
+    await tank(page, {narrow: true});
+    await type(page, "tank_reserve_l", "77");
+    const bar = page.locator("sprink-o-matic-settings .save.pending");
+    const ends = async (of: Locator) => { const b = (await of.boundingBox())!; return b.y + b.height; };
+    await page.locator("sprink-o-matic-settings h2.page").evaluate((e) => e.scrollIntoView());          // far from the page's end
+    const end = await ends(bar), under = await ends(button(page, "settings_save"));
+    await room(page, {top: 0, bottom: 48, left: 0, right: 0});
+    expect(await ends(button(page, "settings_save"))).toBeLessThanOrEqual(height - 48);
+    // Home Assistant's own tabs, at the bottom, leave that room themselves: the bar needs no more over them.
+    const tabs = hasElements() && width < 870;
+    expect(await ends(bar)).toBe(tabs ? end - 48 : height);
+    expect(await ends(bar) - await ends(button(page, "settings_save"))).toBe(end - under + (tabs ? 0 : 48));
+  });
+}
 
 test("what was typed is still there after leaving the panel, by Back or for another page, and marked", async ({page}) => {
   const got = await tank(page, {after: "/lovelace/home"});

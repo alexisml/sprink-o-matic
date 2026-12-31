@@ -16,10 +16,11 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - A window may run across midnight since 2026.12.1 (F-220). In 2026.12.0, start and end fell on the same date, and a window across midnight, or starting after sunrise, never watered.
   - **Since 2026.12.1 (F-220's daylight-saving rule, D-40):** the window's start and the new day (00:00:10) are scheduled by instant (`core/clock.py`). On the day clocks go forward, a start the clock skips moves forward by the change (00:05 on a 00:00 → 01:00 day opens at 01:05); before, that day had no night and no new day. On the day clocks go back, a start in the repeated hour comes once.
   - **Since 2026.12.1:** a night is its date: a second start for the night already begun changes nothing (`state.begin_night`). Before, the window's start in the repeated hour fired twice and the second reset what was owed, so a zone got its water twice. The next date's start is a new night. A start missed (Home Assistant was down) is begun late, inside the window (F-220).
-- **Status:** Shipped ≤ 0.3.0; the window of my choice (F-220) 2026.12.1
+  - **Not in 2026.12.11 yet:** what a night keeps and counts from (a pass's start, its waits, the window's end) has its offset fixed (`clock.local`). Python takes two times of one zone from each other by their wall clocks, so before, a pass running as the clocks went back stayed open an hour longer in Live unless the controller closed it, and one running as they went forward was cut short. The readings of rain and wind are kept in UTC for the same reason, and the tank's count takes the house's use by the hours that went by.
+- **Status:** Shipped ≤ 0.3.0; the window of my choice (F-220) 2026.12.1; a pass keeps its minutes as the clocks change: not in 2026.12.11 yet
 - **Settings:** `window.start` {at: "00:05"}; `window.end` {sun: sunrise, offset_min: -15, latest: "07:00"} (F-220)
 - **Shows in:** trace `window`, `end`; messages `stop.no_time`, `stop.window_closed`
-- **Tests (daylight saving):** `core/test_clock.py`, `core/test_state.py::test_a_second_start_of_the_same_night_is_ignored`, `core/test_sim.py::test_a_skipped_midnight_moves_the_window_forward_by_the_change`, `::test_a_window_start_in_the_repeated_hour_opens_once`, `ha/test_clock.py`
+- **Tests (daylight saving):** `core/test_clock.py`, `core/test_state.py::test_a_second_start_of_the_same_night_is_ignored`, `core/test_sim.py::test_a_skipped_midnight_moves_the_window_forward_by_the_change`, `::test_a_window_start_in_the_repeated_hour_opens_once`, `::test_a_pass_across_a_clock_change_has_its_own_minutes`, `ha/test_clock.py`
 - **Tests:**
   - `core/test_night.py::test_doesnt_fit_before_sunrise`
   - `::test_window_end_shortens_the_last_watering`

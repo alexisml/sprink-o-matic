@@ -192,7 +192,7 @@ class Inputs:
     def sample_rain(self, now: dt.datetime) -> None:
         """Read the daily total, every minute whether or not a night runs (the rules are the core's)."""
         if entity := self.entities.get("rain_daily"):
-            self._rain_total[entity] = rain.sample(self._rain_total.get(entity, []), now,
+            self._rain_total[entity] = rain.sample(self._rain_total.get(entity, []), now.astimezone(dt.UTC),
                                                    self.number("rain_daily", now=now))
 
     def sample_hour(self, now: dt.datetime) -> None:
@@ -235,7 +235,7 @@ class Inputs:
 
     def _wind_mean(self, now: dt.datetime) -> float | None:
         if (v := self.number("wind", now=now)) is not None:
-            self._wind.append((now, v))
+            self._wind.append((now.astimezone(dt.UTC), v))
         self._wind = collections.deque(night_mod.wind_window(self._wind, now))
         return night_mod.wind_mean(self._wind)
 

@@ -3,9 +3,10 @@ import datetime as dt
 import json
 import random
 import time
+import zoneinfo
 
 import pytest
-from sprink_o_matic.core import budget, codec, meter, planner, report, tariff, water
+from sprink_o_matic.core import budget, codec, meter, night, planner, report, tariff, water
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.force import Force, Kind
 from sprink_o_matic.core.messages import Message, render
@@ -260,6 +261,31 @@ def test_a_second_start_of_the_same_night_is_ignored(settings):
 
 
 # ---- settings the form now refuses still load, and the core is safe with them -----------------------------
+
+@pytest.mark.parametrize(("change", "ends"), [(dt.datetime(2026, 10, 25, 1, tzinfo=dt.UTC), "03:40"),
+                                              (dt.datetime(2027, 3, 28, 1, tzinfo=dt.UTC), "04:40")],
+                         ids=["back", "forward"])
+def test_a_plans_times_are_the_clocks_own_after_they_change(settings, change, ends):
+    """Berlin's clocks change in Verge's pass, and Border follows it after the gap between zones: every later pass is
+    shown when the clocks will say so, and none after the window's end."""
+    tz = zoneinfo.ZoneInfo("Europe/Berlin")
+    lawn, verge = settings.zones
+    s = dataclasses.replace(
+        settings, supply=dataclasses.replace(settings.supply, type=SupplyType.UNLIMITED),
+        waits=dataclasses.replace(settings.waits, zone_gap_s=50),
+        zones=(dataclasses.replace(lawn, area_m2=10), dataclasses.replace(verge, area_m2=10),
+               dataclasses.replace(lawn, key="border", name="Border", valve=3)))
+    window = night.NightWindow(change.date(), change - dt.timedelta(minutes=6), change + dt.timedelta(minutes=100))
+    state = dataclasses.replace(S.new(s, change - 6 * H), mode=Mode.DRY_RUN, deficits={z.key: 40.0 for z in s.zones})
+    p = S.plan(state, s, change - 6 * H, window, S.Outlook(), tz=tz)
+    passes = p.summary.passes
+    assert [(x.zone, x.minutes) for x in passes[:3]] == [("lawn", 4), ("verge", 4), ("border", 6)] and len(passes) > 5
+    assert passes[1].start < change < passes[1].end and passes[2].start - passes[1].end == dt.timedelta(seconds=50)
+    assert [x.start.isoformat() for x in passes] == [x.start.astimezone(tz).isoformat() for x in passes]
+    assert passes[-1].end <= window.end and f"{passes[-1].end:%H:%M}" <= ends
+    says = render(report.plan(s, p, off=False)).split("Border")[1]
+    assert f"{passes[2].start.astimezone(tz):%H:%M}" in says and f"{passes[-1].end.astimezone(tz):%H:%M}" in says
+
 
 def _all_steps(settings):
     s = dataclasses.replace(S.new(settings, NOW), mode=Mode.DRY_RUN)

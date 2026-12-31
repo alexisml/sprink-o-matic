@@ -430,7 +430,7 @@ export class SprinkOMaticSettings extends LitElement {
     .preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
     .save { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
     .save .quiet { margin-inline-end: auto; }
-    .save.pending { position: sticky; bottom: 0; z-index: 1; padding: 8px 12px; background: var(--card-background-color);
+    .save.pending { position: sticky; bottom: 0; z-index: 1; padding: 8px 12px calc(8px + var(--under, 0px)); background: var(--card-background-color);
                     border-top: 1px solid var(--divider-color); }
   `];
 }

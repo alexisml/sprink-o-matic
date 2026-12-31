@@ -405,6 +405,23 @@ def test_a_repeated_hour_runs_twice_and_nothing_breaks(settings):
     assert [d.date for d in r.days] == [first + dt.timedelta(days=i) for i in range(3)]
 
 
+@pytest.mark.parametrize("day", [dt.date(2026, 10, 25), dt.date(2026, 3, 29)], ids=["back", "forward"])
+def test_a_pass_across_a_clock_change_has_its_own_minutes(settings, day):
+    """Berlin's clocks change at 01:00 UTC, inside the night's first pass: the next one comes when its minutes are
+    over, not an hour later nor at once."""
+    tz = zoneinfo.ZoneInfo("Europe/Berlin")
+    at = dt.time(2, 50) if day.month == 10 else dt.time(1, 50)
+    s = dataclasses.replace(settings, supply=model.Supply(),
+                            window=model.Window(start=model.WindowStart(at=at), end=model.WindowEnd(at=dt.time(7))))
+    r = run(s, day, 1, rows=weather(day, 1, tz), tz=tz, state=dataclasses.replace(
+        sim.start(s, day, tz), deficits={"lawn": 40.0, "verge": 40.0}))
+    night = r.days[0].night
+    assert night.passes[0].minutes == 14 and max(p.minutes for p in night.passes) == 14
+    starts = [p.start.astimezone(dt.UTC) for p in night.passes]
+    waits = [b - a - dt.timedelta(minutes=p.minutes) for a, b, p in zip(starts, starts[1:], night.passes)]
+    assert dt.timedelta(0) <= min(waits) and max(waits) <= dt.timedelta(minutes=1)          # only the gap between zones
+
+
 def test_the_year_turns(settings):
     first = dt.date(2026, 12, 25)
     r = run(settings, first, 12)

@@ -311,7 +311,7 @@ def run(settings: Settings, inputs: Inputs, *, first: dt.date, days: int, tz: dt
                 st = dataclasses.replace(st, dry_tank=None)         # booked as real: the real tank
 
         for t, kind in events(a, b, starts):
-            now = t.astimezone(tz)
+            now = clock.local(t, tz)
             while theirs and theirs[-1].end <= now:
                 st = S.replay_outside(st, settings, theirs.pop())
             if kind is Event.HOURLY:

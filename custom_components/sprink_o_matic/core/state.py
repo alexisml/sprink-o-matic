@@ -19,7 +19,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import balance, budget, et0, planner, rain, tariff, water
+from . import balance, budget, clock, et0, planner, rain, tariff, water
 from . import dryness as dryness_mod
 from . import failed as failed_mod
 from . import force as force_mod
@@ -886,7 +886,7 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
         memory = state.memory            # a preview teaches the planner nothing
     end = window_end if window_end is not None else (window.end or window.start) if window else None
     if end is not None and tz is not None:
-        end = end.astimezone(tz)                       # kept as local time, as before F-220
+        end = clock.local(end, tz)                      # kept as local time, as before F-220
     window = local_window(window, tz)                  # and so shown in the trace
     ns = night_mod.begin(night, end, verdicts, state.mode, planner.inputs(settings, t, verdicts),
                          flows=water.flows(settings, state.learned), waits=settings.waits,
@@ -915,7 +915,7 @@ def replanned_end(state: State, was: Settings, settings: Settings, now: dt.datet
     n, b = state.night, state.basis
     if b is None or b.pressed or settings.window == was.window:
         return n.window_end
-    return next((w.end.astimezone(tz) for i in (-1, 0, 1) if not (
+    return next((clock.local(w.end, tz) for i in (-1, 0, 1) if not (
         w := night_mod.window(n.night + dt.timedelta(days=i), settings.window, tz, sun)).problem
         and w.start <= now < w.end), None)
 
@@ -928,7 +928,7 @@ def replan(state: State, was: Settings, settings: Settings, now: dt.datetime, tz
     n, b = state.night, state.basis
     if b is None or not night_mod.under_way(n) or n.no_window:
         return state
-    end = replanned_end(state, was, settings, now, tz, sun) or now.astimezone(tz)
+    end = replanned_end(state, was, settings, now, tz, sun) or clock.local(now, tz)
 
     def decided(s: Settings) -> dict[str, planner.Verdict]:
         began = dataclasses.replace(           # its zones are these settings': one may be gone since, or new
@@ -936,7 +936,7 @@ def replan(state: State, was: Settings, settings: Settings, now: dt.datetime, tz
             skip=b.skip, runs=tuple(r for r in state.runs if r.end <= b.at))
         return planner.decide(s, tonight(began, s, n.night, b.outlook, b.force), b.memory)[0]
     old, new = decided(was), decided(settings)
-    night = night_mod.replanned(n, old, new, end, now.astimezone(tz), {z.key: z.weight for z in settings.zones})
+    night = night_mod.replanned(n, old, new, end, clock.local(now, tz), {z.key: z.weight for z in settings.zones})
     return state if night is n else dataclasses.replace(state, night=night)
 
 
@@ -944,7 +944,7 @@ def local_window(w: night_mod.NightWindow | None, tz: dt.tzinfo | None) -> night
     """A resolved window's instants in local time (they resolve in UTC), as a night and a plan show them."""
     if w is None or tz is None:
         return w
-    return dataclasses.replace(w, start=w.start and w.start.astimezone(tz), end=w.end and w.end.astimezone(tz))
+    return dataclasses.replace(w, start=w.start and clock.local(w.start, tz), end=w.end and clock.local(w.end, tz))
 
 
 def _last_begun(state: State) -> dt.date | None:
@@ -1085,6 +1085,9 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
                          weights_of={z.key: z.weight for z in settings.zones})
     now, summary = start or dt.datetime.combine(night, dt.time(), tz or dt.UTC), None
 
+    def shown(t: dt.datetime) -> dt.datetime:              # by the clocks as they are then, if they change meanwhile
+        return clock.local(t, tz) if tz is not None else t
+
     def apply(acts) -> None:
         nonlocal tank, summary
         for a in acts:
@@ -1104,9 +1107,9 @@ def simulate(settings: Settings, verdicts: dict[str, planner.Verdict], *, start:
         apply(acts)
         if (gap := night_mod.wake_at(ns)) is not None and now < gap < now + dt.timedelta(minutes=1):
             ns, acts = night_mod.gap_end(ns, dataclasses.replace(
-                snap, now=gap, tank_available_l=tank_now(settings, tank, gap)[0]), settings, Mode.DRY_RUN, flows)
+                snap, now=shown(gap), tank_available_l=tank_now(settings, tank, gap)[0]), settings, Mode.DRY_RUN, flows)
             apply(acts)
-        now += dt.timedelta(minutes=1)
+        now = shown(now + dt.timedelta(minutes=1))
     return summary, now - dt.timedelta(minutes=1)
 
 

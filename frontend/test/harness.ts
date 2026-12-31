@@ -223,3 +223,8 @@ export async function choose(page: Page, name: "mode" | "care", option: string, 
 }
 export const opener = (page: Page, name: "mode" | "care", lang = "en") => page.locator(`.choice.${name}`)
   .locator("summary").or(page.locator(`.choice.${name}`).getByRole("button", {name: words(lang)["page.change"]}));
+
+/** The room a phone's own bars take, as its app tells the page. */
+export const room = (page: Page, sides: Record<"top" | "bottom" | "left" | "right", number>) => page.evaluate((all) => {
+  for (const [side, px] of Object.entries(all)) document.documentElement.style.setProperty(`--safe-area-inset-${side}`, `${px}px`);
+}, sides);
