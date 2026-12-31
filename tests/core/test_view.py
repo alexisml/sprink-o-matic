@@ -34,11 +34,13 @@ from sprink_o_matic.core import (
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.budget import ClosedMonth, Run
-from sprink_o_matic.core.messages import Join, Message
+from sprink_o_matic.core.messages import Join, Message, date, figure
 from sprink_o_matic.core.model import CARDS, Care, Mode, Settings, Spread, Tariff
 from sprink_o_matic.core.night import NightWindow, Phase, Sun, Watering
+from sprink_o_matic.core.planner import Verdict, Why
 
 from tests import recorded as recordings
+from tests.conftest import plain
 from tests.core.test_fields import ABSURD, NUMBERS, _with_number
 from tests.core.test_sim import FIRST, TZ, run
 from tests.core.test_sim import settings as _sim_settings  # noqa: F401 - the fixture
@@ -58,8 +60,8 @@ INPUTS = {
                     "fresh": True}],
 }
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (15, "bda772d89146")                   # the shape's version, and a digest of its keys
-SHORT_MAX_L = 1800.0                           # an absolute maximum under what the two zones need
+SHAPE = (16, "3dfdbd70d7f5")                   # the shape's version, and a digest of its keys
+SHORT_MAX_L = 1600.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
 
@@ -73,6 +75,11 @@ def after(settings):
 def _flat(d: dict, path: str = "") -> dict[str, str]:
     return {k: v for key, x in d.items() for k, v in (
         _flat(x, f"{path}{key}.") if isinstance(x, dict) else {path + key: x}).items()}
+
+
+def _rendered(got, table):
+    """What the panel gets, its figures as text."""
+    return plain(view.render(got, table))
 
 
 def _table(lang):
@@ -182,7 +189,10 @@ def scenes(settings, after) -> dict:
     blind = settings.with_zone("lawn", estimate_lpm=None)
     return {
         "week": E(settings, week, now),
-        "held": E(settings, held_back, now),
+        "rained": E(settings, _planned(settings, dataclasses.replace(
+            dry_verge, deficits=dict(zip(live.deficits, (5.0, -3.0), strict=True)), runs=week.runs, nights=week.nights,
+            rains=((now - dt.timedelta(hours=7), 12.4),)), now), now),
+        "held": E(settings, held_back, now, rain=rain.Now(raining=True, mm=2.6, start=now, at=now)),
         "wont_water": E(blind, _planned(blind, dataclasses.replace(week, learned={}), now), now),
         "planned": E(settings, plan, now, need=_need(settings, plan, now)),
         "user": E(settings, plan, now, admin=False),
@@ -238,8 +248,10 @@ def _need(settings, state, now):
                                limits=(need.Limit("budget", 9000.0), need.Limit("window", 400.0)))
 
 
-DRY_SPELL = warn.Warn("extreme_suggest", {"zone": "Lawn", "mm": "15", "since": "2026-01-10"}, zone="lawn")
-UNEVEN = warn.Warn("uneven_weight", {"zone": "Verge", "weight": "2", "suggested": "3", "nights": "6", "of": "10"},
+DRY_SPELL = warn.Warn("extreme_suggest", {
+    "zone": "Lawn", "mm": figure(15), "since": date(dt.date(2026, 1, 10))}, zone="lawn")
+UNEVEN = warn.Warn("uneven_weight", {
+    "zone": "Verge", "weight": figure(2), "suggested": figure(3), "nights": figure(6), "of": figure(10)},
                    zone="verge")
 
 
@@ -381,7 +393,8 @@ def test_each_zone_in_order_with_what_it_needs(settings, after):
     v = _everyday(settings, state, now)
     assert [z["key"] for z in v["zones"]] == ["lawn", "verge"]
     lawn = v["zones"][0]
-    assert lawn["name"] == "Lawn" and lawn["deficit_mm"] == round(state.deficits["lawn"], 1)
+    assert lawn["name"] == "Lawn" and lawn["deficit"] == messages.deficit(
+        state.deficits["lawn"], "deficit.card", due=messages.mm(lawn["due_mm"]))
     assert lawn["due_mm"] == 9 and lawn["paused"] is False and lawn["skipped"] is False
     assert lawn["fraction"] == 1.0 and lawn["water_l"] == round(state.water_l.get("lawn", 0.0))
     assert v["mode"]["value"] == state.mode.value and v["last_night"]["night"] == state.nights[-1].night.isoformat()
@@ -523,7 +536,7 @@ def test_tonight_and_forcing_say_the_mode_themselves(settings, after, mode, plan
 
 
 def _in(v, lang) -> dict:
-    return view.render(v, _table(lang))
+    return _rendered(v, _table(lang))
 
 
 def _any_night(settings, state, now):
@@ -655,10 +668,10 @@ def test_a_mode_change_says_what_it_ends_and_drops(settings, after):
 
 def test_no_limit_says_which_budget_care_it_leaves(settings, after):
     choice = next(c for c in scenes(settings, after)["planned"]["money"]["care"]["choices"] if c["value"] == "yolo")
-    asked = [(view.render(choice["action"]["ask"], t), view.render(choice["action"]["confirm"], t))
+    asked = [(_rendered(choice["action"]["ask"], t), _rendered(choice["action"]["confirm"], t))
              for t in (_table("en"), _table("es"))]
     assert [a for a, _ in asked] == ["Change to No limit?", "¿Cambiar a Sin límite?"]
-    says = [view.render(choice["says"], t) for t in (_table("en"), _table("es"))]
+    says = [_rendered(choice["says"], t) for t in (_table("en"), _table("es"))]
     assert [c for _, c in asked] == [f"Budget care goes from Balanced to No limit. {says[0]}",
                                      f"El cuidado del presupuesto pasa de Equilibrado a Sin límite. {says[1]}"]
 
@@ -667,11 +680,11 @@ def test_where_cancel_could_mean_the_watering_the_other_button_goes_back(setting
     """D-88: 'Cancel' under 'Cancel the forced watering?' would say both things."""
     got = scenes(settings, after)
     cancel = got["forced"]["force"]["set"]["cancel"]
-    assert [view.render(cancel[k], _table("en")) for k in ("ask", "confirm", "label", "no")] == [
+    assert [_rendered(cancel[k], _table("en")) for k in ("ask", "confirm", "label", "no")] == [
         "Cancel the forced watering?",
         "The forced watering set for tonight is cancelled. Tonight is then watered as planned.",
         "Cancel the watering", "Go back"]
-    assert [view.render(cancel[k], _table("es")) for k in ("ask", "confirm", "label", "no")] == [
+    assert [_rendered(cancel[k], _table("es")) for k in ("ask", "confirm", "label", "no")] == [
         "¿Cancelar el riego forzado?",
         "Se cancela el riego forzado de esta noche. Se riega entonces según el plan.",
         "Cancelar el riego", "Volver"]
@@ -719,10 +732,10 @@ def test_an_amount_is_the_same_choice_with_its_own_figures_and_press(settings, a
 def test_a_force_press_that_would_be_refused_says_why(settings, after):
     got = scenes(settings, after)
     en = _table("en")
-    off = [view.render(c["press"]["refused"], en) for c in got["off"]["force"]["choices"]]
+    off = [_rendered(c["press"]["refused"], en) for c in got["off"]["force"]["choices"]]
     assert all("Off" in why for why in off) and got["off"]["force"]["choices"][0]["figures"] is None
     now, tonight = got["watering"]["force"]["choices"][:2]
-    assert "under way" in view.render(now["press"]["refused"], en) and tonight["press"]["refused"] is None
+    assert "under way" in _rendered(now["press"]["refused"], en) and tonight["press"]["refused"] is None
 
 
 def test_what_is_set_for_tonight_can_be_cancelled(settings, after):
@@ -739,12 +752,13 @@ def test_what_is_set_for_tonight_can_be_cancelled(settings, after):
 def test_the_probes_beside_the_balance(settings, after):
     got = scenes(settings, after)
     p = got["probes"]["zones"][0]["probes"]
-    assert p["probe_mm"] == 9.0 and [x["name"] for x in p["probes"]] == ["Probe A", "sensor.probe_b", "sensor.probe_c"]
+    assert messages.render(p["says"]).startswith("Soil probes: 9 mm by the probes, ") and [
+        x["name"] for x in p["probes"]] == ["Probe A", "sensor.probe_b", "sensor.probe_c"]
     assert [x["learned"] for x in p["probes"]] == [True, False, False]
     assert p["trust_used"] == p["trust"] == settings.zone_setting("lawn", "trust") > 0
     state, now = after                                                        # none has a reading: no trust used
     p = _everyday(settings, state, now, dryness=_probed(settings, now))["zones"][0]["probes"]
-    assert p["probe_mm"] is None and p["trust_used"] == 0 and p["trust"] > 0
+    assert messages.render(p["says"]).startswith("Soil probes: — by") and p["trust_used"] == 0 and p["trust"] > 0
     assert got["probes"]["zones"][1]["probes"] is None and got["planned"]["zones"][0]["probes"] is None
 
 
@@ -766,6 +780,23 @@ def test_each_zone_has_its_weight(settings, after):
     assert [z["weight"] for z in scenes(settings, after)["planned"]["zones"]] == [1.0, 1.0]
 
 
+def test_a_zones_tonight_tells_whether_it_has_the_deficit(settings, after):
+    """So a page that shows both says it once. A night that is over has the deficit it had then, not the one now."""
+    dry = dataclasses.replace(after[0], mode=Mode.DRY_RUN)
+    plan = _planned(settings, dry, after[1]).plan
+
+    def told(why, key="lawn", **kw):
+        summary = dataclasses.replace(plan.summary, reasons={} if why is None else {key: Verdict(key, why, **kw).text})
+        state = dataclasses.replace(dry, plan=dataclasses.replace(plan, summary=summary))
+        return view._zone_tonight(state, key)["says_deficit"]
+    assert told(Why.NOT_DUE, deficit=-3.0, due_mm=8.0) and told(Why.UNDER_MINIMUM, deficit=1.0, threshold=2.0)
+    assert not told(Why.PAUSED) and not told(None)
+    over = dataclasses.replace(dry, plan=None, night=dataclasses.replace(
+        dry.night, phase=Phase.DONE, verdicts={"lawn": Why.NOT_DUE},
+        reasons={"lawn": Verdict("lawn", Why.NOT_DUE, deficit=5.0, due_mm=8.0).text}))
+    assert view._zone_tonight(over, "lawn")["says_deficit"] is False
+
+
 def test_the_last_short_night_is_its_split_by_weight(settings, after):
     """From the newest night kept that was short: what there was, and each zone's part (F-201, D-58)."""
     s, state = _short(settings)
@@ -777,6 +808,24 @@ def test_the_last_short_night_is_its_split_by_weight(settings, after):
     assert {z["key"]: (z["weight"], z["litres"], z["dropped"]) for z in got["zones"]} == {
         k: (r["weight"], round(r["litres_l"]), r["bound"] == "dropped") for k, r in allot.inputs["zones"].items()}
     assert sum(z["litres"] for z in got["zones"]) <= SHORT_MAX_L
+
+
+def test_no_deficit_on_the_page_is_a_bare_negative(settings, after):
+    """A zone's own, by its probes and the balance, and what a short night left (D-94)."""
+    state, now = after
+    wet = dataclasses.replace(state, deficits=dict.fromkeys(state.deficits, -3.0), probe_now={})
+    lawn = _everyday(settings, wet, now, dryness=_probed(settings, now))["zones"][0]
+    assert messages.render(lawn["deficit"]) == "3 mm to spare"
+    assert messages.render(lawn["probes"]["says"]) == "Soil probes: — by the probes, 3 mm to spare by the balance"
+    dry = dataclasses.replace(wet, deficits=dict.fromkeys(state.deficits, 2.0))
+    assert messages.render(_everyday(settings, dry, now)["zones"][0]["deficit"]).startswith("Deficit 2 of ")
+    s, short = _short(settings)
+    last = short.nights[-1]
+    parts = {k: p | {"left_mm": left} for (k, p), left in zip(last.limit["parts"].items(), (-9.0, 4.0), strict=True)}
+    night = dataclasses.replace(last, limit=last.limit | {"parts": parts})
+    got = view._short_night(s, dataclasses.replace(short, nights=(*short.nights[:-1], night)))
+    assert [messages.render(z["left"]) for z in got["zones"]] == ["9 mm to spare", "left 4 mm short"]
+    assert messages.render(got["zones"][0]["left"], _table("es")) == "sobraban 9 mm"
 
 
 def test_no_short_night_kept_is_none(settings, after):
@@ -819,7 +868,7 @@ def test_a_short_night_still_shows_after_a_normal_one(settings, after):
 def test_tonights_limit_its_minutes_what_set_it_and_the_maximums_error(settings, after):
     """Litres with minutes beside them (D-58); what set the night's room; the absolute maximum's error when
     the night reached it. None with no plan and no night under way."""
-    v = {k: view.render(x, _table("en")) for k, x in scenes(settings, after).items()}
+    v = {k: _rendered(x, _table("en")) for k, x in scenes(settings, after).items()}
     planned = v["planned"]["tonight"]["limit"]
     assert planned["litres"] > 0 and planned["minutes"] > 0 and planned["by"] == "tonight's limit"
     assert planned["reached"] is None and planned["max_l"] == round(settings.night_max_l)
@@ -854,14 +903,27 @@ def test_the_warnings_are_for_everyone_and_the_dismissed_list_for_administrators
     state, now = after
     state = _dismissed_one(state, now)
     for admin in (True, False):
-        v = view.render(_everyday(settings, state, now, warnings=(DRY_SPELL,), admin=admin), None)
+        v = _rendered(_everyday(settings, state, now, warnings=(DRY_SPELL,), admin=admin), None)
         assert v["warnings"] == [{"key": "extreme_suggest_lawn", "error": False, "stays": False,
-                                  "settings": "zones/lawn",
+                                  "settings": "zones/lawn", "act": None,
                                   "says": messages.render(Message("panel.warn.extreme_suggest", DRY_SPELL.params))}]
         assert (v["dismissed"] is None) != admin
-    got = view.render(_everyday(settings, state, now), None)["dismissed"]
+    got = _rendered(_everyday(settings, state, now), None)["dismissed"]
     assert got == [{"key": "uneven_weight_verge", "holds": False, "at": now.date().isoformat(),
                     "says": messages.render(Message("panel.warn.uneven_weight", UNEVEN.params))}]
+
+
+def test_only_settings_that_give_the_mode_back_offer_to_leave_it_off(settings, after):
+    """D-93: the mode shows Off already, so a list has nothing to choose. An administrator's, as the mode is (D-47)."""
+    state, now = after
+
+    def act(kind, admin=True):
+        warning = warn.Warn(kind, {"why": ""}, error=True, stays=True, page="tank")
+        return _everyday(settings, state, now, warnings=(warning,), admin=admin)["warnings"][0]["act"]
+    got = act("settings_held")
+    assert got["call"]["service"] == "select_option" and got["call"]["data"]["option"] == "off"
+    assert got["asks"] == "question" and got["label"] == Message("panel.keep_off")
+    assert act("settings_held", admin=False) is act("settings_held_off") is act("settings_passed") is None
 
 
 def test_every_dismissable_warning_has_words_in_every_language():
@@ -875,7 +937,7 @@ def test_every_dismissable_warning_has_words_in_every_language():
 @pytest.mark.parametrize("room_by", ["budget", "money", "absolute_max", "none"])
 @pytest.mark.parametrize("off", ["", "pacing", "no_brakes", "yolo", "force", "unlimited"])
 def test_every_limit_has_words(room_by, off):
-    got = view.render(view._limit({"limit_l": 100, "limit_min": None, "limit_off": off, "room_l": None,
+    got = _rendered(view._limit({"limit_l": 100, "limit_min": None, "limit_off": off, "room_l": None,
                                    "room_min": None, "room_by": room_by, "absolute_l": 600}), _table("es"))
     assert got["by"] and (got["off"] is None) == (not off) and got["minutes"] is None
     assert not re.search(r"panel\.", f"{got['by']} {got['off']}")
@@ -886,7 +948,7 @@ def test_the_money_says_the_spread_in_use(settings, after, spread):
     state, now = after
     s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, spread=spread))
     for lang in ("en", "es"):
-        got = view.render(_everyday(s, state, now), _table(lang))["money"]["spread"]
+        got = _rendered(_everyday(s, state, now), _table(lang))["money"]["spread"]
         assert got == {"label": _table(lang)[f"selector.budget_spread.options.{spread}"],
                        "says": _table(lang)[f"settings.option.budget_spread.{spread}"]}
 
@@ -895,24 +957,24 @@ def test_the_money_says_the_spread_in_use(settings, after, spread):
 def test_the_money_says_whether_this_months_notice_went(settings, after, sent):
     """F-230: not yet, once or twice this billing month, with when the first went; last month's don't count."""
     state, now = after
-    got = view.render(_everyday(settings, _gone(state, settings, now, sent), now), _table("en"))["money"]["gone"]
+    got = _rendered(_everyday(settings, _gone(state, settings, now, sent), now), _table("en"))["money"]["gone"]
     assert got["sent"] == sent and got["says"] == messages.EN[f"panel.gone.{sent}"]
     assert (got["at"] is not None) == bool(sent)
     last = dataclasses.replace(_gone(state, settings, now, 2), gone=dataclasses.replace(
         _gone(state, settings, now, 2).gone, month=dt.date(2000, 1, 1)))
-    assert view.render(_everyday(settings, last, now), None)["money"]["gone"]["sent"] == 0
+    assert _rendered(_everyday(settings, last, now), None)["money"]["gone"]["sent"] == 0
 
 
 def test_the_notice_turned_off_says_so(settings, after):
     state, now = after
     s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, notify_gone=False))
-    got = view.render(_everyday(s, _gone(state, s, now, 1), now), None)["money"]["gone"]
+    got = _rendered(_everyday(s, _gone(state, s, now, 1), now), None)["money"]["gone"]
     assert got["says"] == messages.EN["panel.gone.off"] and got["at"] is None       # off: no time beside it
 
 
 def test_a_run_closed_early_is_the_alert_the_page_shows(settings, after):
     """Q-96 is one of the alerts (core/alerts.py): the page shows whichever is first."""
-    shown = view.render(scenes(settings, after)["ended_early"], None)["alert"]
+    shown = _rendered(scenes(settings, after)["ended_early"], None)["alert"]
     assert shown["kind"] == "run_ended_early" and "Lawn" in shown["text"]
 
 
@@ -945,7 +1007,7 @@ def test_every_name_the_view_takes_from_the_translations_is_there(settings, afte
         table = _table(lang) if lang != "es-419" else _table("es") | _flat(
             json.loads((ROOT / "translations" / "es-419.json").read_text()))
         for name, v in scenes(settings, after).items():
-            said = json.dumps(view.render(v, table))
+            said = json.dumps(_rendered(v, table))
             assert '"entity.' not in said and "entity.select" not in said and "exceptions." not in said, (lang, name)
 
 
@@ -965,7 +1027,7 @@ def test_debug_has_the_whole_trace_the_gaps_the_inputs_and_the_state(settings, a
 def test_render_puts_words_in_place_of_messages_anywhere():
     data = {"a": Message("why.resting"), "b": [Join((Message("why.resting"), Message("why.resting")), "joiner")],
             "c": {"d": None, "e": 1.5}}
-    out = view.render(data, None)
+    out = _rendered(data, None)
     assert out["a"] == messages.render(Message("why.resting")) and isinstance(out["b"][0], str)
     assert out["c"] == {"d": None, "e": 1.5}
     json.dumps(out)
@@ -978,7 +1040,7 @@ def test_the_recorded_fixtures_are_what_the_backend_gives(settings, after, lang)
     got = {f"{lang}/{k}": view.render(v, _table(lang)) for k, v in scenes(settings, after).items()}
     if lang == "en":
         state = dataclasses.replace(state, mode=Mode.DRY_RUN)
-        got["debug"] = view.render(view.debug(settings, state, now, inputs=INPUTS), None)
+        got["debug"] = _rendered(view.debug(settings, state, now, inputs=INPUTS), None)
         got["ledger"] = view.ledger(state, offset=0, limit=5)          # the debug view's runs, a page of them
     if not os.environ.get("UPDATE_PANEL_FIXTURES"):                       # none left over from a scene gone
         assert {p.stem for p in (recordings.FIXTURES / lang).glob("*.json")} == set(scenes(settings, after))
@@ -1005,13 +1067,19 @@ def test_each_budget_care_says_what_it_does_with_these_settings(settings, spread
     assert all(k in messages.EN for k in got)
 
 
+def test_the_strictest_care_says_how_much_more_evaporation_it_counts_on(settings):
+    budget = dataclasses.replace(settings.budget, spread="expected")
+    assert "20% more evaporation" in messages.render(
+        view.care_says(dataclasses.replace(settings, budget=budget), Care.STRICT))
+
+
 @pytest.mark.parametrize("lang", ["en", "es"])
 @pytest.mark.parametrize("spread, days", [("expected", limit.AHEAD_DAYS_MOST), ("pacing", budget.RAIN_AHEAD_DAYS)])
 def test_a_budget_care_says_how_many_days_of_forecast_it_counts_on(settings, spread, days, lang):
     """The days and the dry weather's part are the code's own, so the sentence follows them."""
     b = dataclasses.replace(settings.budget, spread=spread, rain_normal=(30.0,) * 12)
     s, first = dataclasses.replace(settings, budget=b), (Care.STRICT, Care.NORMAL, Care.RELAXED)
-    said = [re.findall(r"\d+", view.render(view.care_says(s, c), _table(lang))) for c in first]
+    said = [re.findall(r"\d+", _rendered(view.care_says(s, c), _table(lang))) for c in first]
     assert said == [[f"{budget.DRY_SPELL * 100 - 100:.0f}"], [str(days)], [str(days)]]
 
 
@@ -1041,7 +1109,7 @@ def test_a_stored_number_stops_the_setup_or_the_page_can_be_drawn(settings, afte
             except (OverflowError, TypeError, ValueError):
                 continue                                        # the setup stops, and says why (F-236)
             for mode in (Mode.DRY_RUN, Mode.OFF):
-                view.render(_everyday(s, dataclasses.replace(state, mode=mode), now), None)
+                _rendered(_everyday(s, dataclasses.replace(state, mode=mode), now), None)
     assert not fields.unusable(codec.dump(settings))
 
 
@@ -1049,7 +1117,7 @@ def test_each_zones_flow_says_measured_or_estimated(settings, after):
     """F-214: the flow in use, and where it is from."""
     state, now = after
     state = dataclasses.replace(state, learned={"lawn": water.Learned((water.Rate(30.0),))})
-    lawn, verge = view.render(view.everyday(settings, state, now, view.Read()), None)["zones"]
+    lawn, verge = _rendered(view.everyday(settings, state, now, view.Read()), None)["zones"]
     assert lawn["flow"] == {"lpm": 30.0, "estimated": False, "says": "Flow 30 L/min, measured"}
     assert verge["flow"] == {"lpm": 25, "estimated": True, "says": "Flow about 25 L/min"}
     none = settings.with_zone("verge", estimate_lpm=None)
@@ -1063,7 +1131,7 @@ def test_debug_leaves_out_the_runs_and_the_traces_it_already_shows(settings, aft
     d = view.debug(settings, state, now, inputs=INPUTS)
     assert "runs" not in d["state"] and d["runs_count"] == len(state.runs) > 0
     assert d["state"]["night"]["trace"] is None and all(s["trace"] is None for s in d["state"]["nights"])
-    assert len(json.dumps(view.render(d, None))) < 60_000
+    assert len(json.dumps(_rendered(d, None))) < 60_000
 
 
 def test_the_ledger_is_paged_newest_first(settings, after):
@@ -1077,7 +1145,9 @@ def test_the_ledger_is_paged_newest_first(settings, after):
 
 
 def test_the_everyday_view_is_small(settings, after):
-    assert max(len(json.dumps(view.render(v, _table("es")))) for v in scenes(settings, after).values()) < 17_500
+    sent = (json.dumps(view.render(v, _table("es")), ensure_ascii=False).encode()
+            for v in scenes(settings, after).values())
+    assert max(map(len, sent)) < 18_000
 
 
 def test_a_push_waits_for_a_change_worth_showing(settings, after):

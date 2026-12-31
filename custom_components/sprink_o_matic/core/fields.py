@@ -20,7 +20,7 @@ import typing
 from dataclasses import dataclass
 
 from . import messages, model
-from .messages import Join, Message, Name, render
+from .messages import Join, Message, Name, figure, render
 from .model import Settings, Site
 
 GROUPS = ("site", "tariff", "zones", "budget", "tank", "waits", "window", "probes", "home")
@@ -193,8 +193,9 @@ FIELDS: tuple[Field, ...] = (
     Field("window.end.latest", "window", "time", nullable=True, advanced=True),
     # soil probes (F-221, D-41): one trust; a zone may override it (D-50)
     _n("probes.trust", "probes", 0, 100, "%", zone_override=True),
-    # the figures at the top of the panel's Home (D-73)
+    # the figures at the top of the panel's Home (D-73), and how it writes money (D-90)
     *(Field(f"home.card_{i}", "home", "choice", nullable=i > 2, choices=model.CARDS) for i in range(1, 5)),
+    _i("home.decimals", "home", 0, 3, nullable=True),
 )
 
 # A window edge is whole (F-220): one given in the settings replaces the default edge, and what it leaves out
@@ -286,7 +287,7 @@ def default(f: Field):
         return sorted(value)
     if isinstance(value, dt.time):
         return value.isoformat()
-    return value
+    return _as_typed(value)
 
 
 # --- one value -------------------------------------------------------------------------------------
@@ -337,7 +338,7 @@ def refusal(problems: list[Problem]) -> Join:
 
 def _outside(low: float | None, high: float | None, unit: str | None, above_low: bool = False) -> Message:
     return Message("problem.out_of_range_above" if above_low else "problem.out_of_range", {
-        "low": "−∞" if low is None else f"{low:g}", "high": "∞" if high is None else f"{high:g}",
+        "low": "−∞" if low is None else figure(low, "g"), "high": "∞" if high is None else figure(high, "g"),
         "unit": f" {unit}" if unit else ""})
 
 
@@ -391,7 +392,17 @@ def _time(raw) -> dt.time:
 NEXT_TO_ZERO = 1e-9
 
 
-def _number(raw, *, endless: bool = False) -> float:
+def _as_typed(value):
+    """Plain data with each whole number whole, as it was typed: 8, not the 8.0 that Home Assistant's forms send. One
+    too long for a page to be sent stays as it is."""
+    if isinstance(value, dict):
+        return {k: _as_typed(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_as_typed(v) for v in value]
+    return int(value) if isinstance(value, float) and value.is_integer() and abs(value) <= model.PRICE_MAX else value
+
+
+def _number(raw, *, endless: bool = False) -> int | float:
     """A finite number: infinity means something only in the price steps, whose last has no end (`endless`). One nearer
     zero than any figure here is 0: what is divided by it would have no end."""
     try:
@@ -399,14 +410,14 @@ def _number(raw, *, endless: bool = False) -> float:
             raise Unread("number")
     except (TypeError, ValueError, OverflowError):
         raise Unread("number") from None
-    return v if abs(v) >= NEXT_TO_ZERO else 0.0
+    return _as_typed(v) if abs(v) >= NEXT_TO_ZERO else 0
 
 
 def _whole(raw) -> int | float:
     v = _number(raw)
-    if not v.is_integer():
+    if not float(v).is_integer():
         raise Unread("whole_number")
-    return int(v) if abs(v) <= model.PRICE_MAX else v         # its range refuses a longer one: no page could be sent it
+    return v
 
 
 def _rows(raw) -> list[list]:
@@ -470,7 +481,7 @@ def check_value(f: Field, value, path: str | None = None) -> Problem | None:
         if any(v < 0 for _, v in value) or any(u < 0 for u in uppers):
             return Problem(path, "bad_rows", Message("problem.rows_negative"))
         if any(v > model.PRICE_MAX for _, v in value):
-            return Problem(path, "bad_rows", Message("problem.rows_price", {"max": f"{model.PRICE_MAX:g}"}))
+            return Problem(path, "bad_rows", Message("problem.rows_price", {"max": figure(model.PRICE_MAX, "g")}))
         if any(u > f.high for u in uppers if u != math.inf):
             return Problem(path, "bad_rows", _outside(f.low, f.high, f.unit))
     return None
@@ -540,7 +551,7 @@ def _old_shape(data: dict) -> None:
         if latest != default(field("window.end.latest")):
             window["latest_end"] = latest
         if before != -model.Window().end.offset_min:
-            window["before_sunrise_min"] = int(before) if before.is_integer() else before
+            window["before_sunrise_min"] = before
 
 
 def _prune(data: dict, path: str) -> None:
@@ -781,6 +792,19 @@ def unusable(data) -> list[Problem]:
     return [p for p in check(data) if not p.loads]
 
 
+def bears_on_watering(problems: list[Problem]) -> bool:
+    """Whether any of the settings refused is one that a watering rests on (D-93): what is only shown or told isn't."""
+    return any(p.place[0] not in ("home", "notices") for p in problems)
+
+
+def page_of(p: Problem) -> str | None:
+    """The page of the settings that has it; None for one no page shows."""
+    if p.place[0] == "entities":
+        return INPUTS
+    return next((f.group for f in FIELDS if all(a in ("*", b) for a, b in zip(f.path.split("."), p.place))),
+                None)
+
+
 def usable(data, used: int) -> tuple[dict, int, list[Problem]]:
     """Stored settings as the forms can show them, whatever is stored (edited by hand, a damaged backup, a newer
     release's): what no field can show is left out, and named with what was stored. A zone whose key can't be used, or
@@ -978,7 +1002,7 @@ def minimal(data: dict) -> dict:
                 del node[f.name]
                 if not node and zone is None and "." in f.path:
                     out.pop(f.path.split(".")[0], None)
-    return out
+    return _as_typed(out)
 
 
 # --- the site (F-222) ------------------------------------------------------------------------------

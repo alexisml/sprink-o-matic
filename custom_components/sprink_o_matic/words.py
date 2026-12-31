@@ -57,6 +57,7 @@ async def async_table(hass: HomeAssistant, language: str, parts: tuple[str, ...]
 
 
 def error(err: HomeAssistantError, table: Mapping[str, str]) -> str:
-    """An error of ours in the table's language; any other as it says itself."""
+    """An error of ours for the panel, in the table's language and its figures marked; any other as it says itself."""
     text = table.get(f"exceptions.{err.translation_key}.message") if err.translation_domain == DOMAIN else None
-    return text.format(**(err.translation_placeholders or {})) if text else str(err)
+    figures = {k: messages.marked(v) for k, v in (err.translation_placeholders or {}).items()}
+    return text.format(**figures) if text else str(err)

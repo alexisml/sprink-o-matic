@@ -7,7 +7,7 @@ import {property, state} from "lit/decorators.js";
 
 import {control, dated, said, type Around, type Field} from "./controls";
 import {deficitStyle, drawn, legend, look, share, spare, type Line, type Point} from "./deficit";
-import {about, number, readable, say, weekStart, type Words} from "./format";
+import {ENGLISH, about, day, number, say, span, weekStart, written, type Locale, type Vars, type Words} from "./format";
 import {alert, button, card, elements, failure, has, lost, more, options, spinner, type Content, type Note} from "./ha";
 import {glance} from "./home";
 import {MARKS, svg} from "./icons";
@@ -19,6 +19,8 @@ const CARE = "care";                      // a run takes it by its own name, and
 const DATES = "dates";                    // in a month's place: two dates to choose
 const DAY_MS = 86_400_000;
 const KEPT_MOST = 2;                      // the table has room for them and today's
+const DATE: Intl.DateTimeFormatOptions = {day: "numeric", month: "long"};
+const LONG: Intl.DateTimeFormatOptions = {...DATE, weekday: "long"}, SHORT: Intl.DateTimeFormatOptions = {...DATE, month: "short"};
 const WEEK = 7, CROWDED = {zones: 2, days: 14};      // with more of both, the charts have one zone at a time
 /** From a night of the calendar to another, by the keyboard. */
 const STEPS: Record<string, number> = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -WEEK, ArrowDown: WEEK, Home: -Infinity, End: Infinity};
@@ -130,7 +132,7 @@ const above = (table: CSSResult): CSSResult => css`
 export class SprinkOMaticSimulator extends LitElement {
   @property({attribute: false}) hass?: Hass;
   @property({attribute: false}) words: Words = {};
-  @property() language = "en";
+  @property({attribute: false}) locale: Locale = ENGLISH;
   @property({type: Boolean}) loaded = false;
   @property({type: Boolean}) lost = false;
   @property({type: Boolean}) narrow = false;
@@ -146,22 +148,22 @@ export class SprinkOMaticSimulator extends LitElement {
   }
 
   protected updated(changed: PropertyValues): void {
-    if (this.loaded && !this.lost && ["loaded", "lost", "language", "care"].some((key) => changed.has(key))) {
+    if (this.loaded && !this.lost && ["loaded", "lost", "locale", "care"].some((key) => changed.has(key))) {
       this.read().catch((err: unknown) => { if (!lost(err)) this.failed(err); });       // if it was, again when it's back
     }
   }
 
-  private readonly t = (key: string, vars: Record<string, string | number> = {}): string =>
-    say(this.words, `page.${key}`, vars);
+  private readonly t = (key: string, vars: Vars = {}): string =>
+    say(this.words, `page.${key}`, vars, this.locale);
 
   private async call<T>(command: string, msg: Record<string, unknown> = {}): Promise<T> {
-    return readable(await this.hass!.callWS<T>({type: `sprink_o_matic/${command}`, ...msg}), this.language);
+    return written(await this.hass!.callWS<T>({type: `sprink_o_matic/${command}`, ...msg}), this.locale);
   }
 
   /** The integration's own reasons are whole sentences; anything else is a failure. With no answer nobody knows whether
    * the trial it was applying is stored. */
   private failed(err: unknown, trial?: Trial): void {
-    const {code, message = ""} = err as {code?: string; message?: string};
+    const {code, message: said = ""} = err as {code?: string; message?: string}, message = written(said, this.locale);
     this.kept.note = String(code).startsWith("sim_")
       ? {level: code === "sim_stopped" ? "info" : "error",
          says: code === "sim_too_long" ? `${message} ${this.t("sim_shorter")}` : message}
@@ -172,7 +174,7 @@ export class SprinkOMaticSimulator extends LitElement {
   /** What can be tried now. The days are the last month's until others are chosen, and then they stay: those of a month
    * that is no longer offered, as dates. */
   private async read(): Promise<Info> {
-    const info = this.info = await this.call<Info>("simulator", {language: this.language}), {kept} = this;
+    const info = this.info = await this.call<Info>("simulator", {language: this.locale.language}), {kept} = this;
     const months = info.months.filter((m) => m.ready && m.enough);
     const since = plus(info.last_day, 1 - info.days_max);
     if (!kept.first) this.choose(months[0]?.start ?? (info.first_day && info.first_day > since ? info.first_day : since));
@@ -240,7 +242,7 @@ export class SprinkOMaticSimulator extends LitElement {
     const clock = window.setInterval(() => kept.drawn(), 1000);
     try {
       const info = await this.read(), {changes} = this, tries = Object.keys(changes).length > 0;
-      const ask = {entry_id: info.entry_id, start: first, days: count(first, last), language: this.language};
+      const ask = {entry_id: info.entry_id, start: first, days: count(first, last), language: this.locale.language};
       const known = tries && together(running, kept.today) && kept.today!.report.made_with === info.made_with
         ? kept.today!.report : null;
       running.of = Number(!known) + Number(tries);
@@ -315,7 +317,7 @@ export class SprinkOMaticSimulator extends LitElement {
   /** What the trial changed becomes the settings, once the question is answered yes: each time what it asks changed. */
   private async apply(trial: Trial): Promise<void> {
     const {kept} = this, {[CARE]: care, ...settings} = trial.changes, count = Object.keys(trial.changes).length;
-    const what = {settings, ...(care ? {care} : {}), made_with: trial.report.made_with, language: this.language};
+    const what = {settings, ...(care ? {care} : {}), made_with: trial.report.made_with, language: this.locale.language};
     const pressed = (this.renderRoot as ShadowRoot).activeElement as HTMLElement | null;
     this.set({applying: trial});
     try {
@@ -390,18 +392,14 @@ export class SprinkOMaticSimulator extends LitElement {
 
   // ---- drawing -----------------------------------------------------------------------------------------
 
-  private dates(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-    return new Intl.DateTimeFormat(this.language, {day: "numeric", month: "long", timeZone: "UTC", ...options});
-  }
-
-  private day(day: string): string {
-    return this.dates({year: "numeric"}).format(Date.parse(day));
+  private day(date: string): string {
+    return day(date, this.locale, {...DATE, year: "numeric"});
   }
 
   /** "March 1 – 31", with its year when it isn't the last day's. */
   private span(first: string, last: string): string {
     const year = [first, last].some((d) => d.slice(0, 4) !== this.info!.last_day.slice(0, 4));
-    return this.dates(year ? {year: "numeric"} : {}).formatRange(Date.parse(first), Date.parse(last));
+    return span(first, last, this.locale, year ? {...DATE, year: "numeric"} : DATE);
   }
 
   protected render(): TemplateResult {
@@ -461,7 +459,7 @@ export class SprinkOMaticSimulator extends LitElement {
   }
 
   private around(f?: Tried): Around {
-    return {hass: this.hass, language: this.language, busy: !!this.kept.running, t: this.t,
+    return {hass: this.hass, locale: this.locale, busy: !!this.kept.running, t: this.t,
             error: f ? this.refused(f) : null,
             set: (value) => this.set({typed: {...this.kept.typed, [f!.path]: value}})};
   }
@@ -548,10 +546,10 @@ export class SprinkOMaticSimulator extends LitElement {
           : this.t(i === now ? "sim_today" : "sim_before")}</th>`)}</tr></thead>
       ${trials.length ? html`<tbody role="rowgroup">${part(this.t("sim_tried"))}${tried.map(({name, values}) => row(name, values, true))}</tbody>` : nothing}
       <tbody role="rowgroup">${part(this.t("sim_would"))}
-        ${row(this.t("sim_water"), runs.map((r) => `${number(total(r.totals.litres), this.language)} L`))}
+        ${row(this.t("sim_water"), runs.map((r) => `${number(total(r.totals.litres), this.locale)} L`))}
         ${row(this.t("sim_cost"), runs.map((r) => r.money.cost))}
-        ${row(this.t("sim_nights"), runs.map((r) => String(r.totals.nights_watered)))}
-        ${row(this.t("sim_needed"), runs.map((r) => String(r.days.filter((d) => d.past_due.length).length)))}</tbody></table>`;
+        ${row(this.t("sim_nights"), runs.map((r) => number(r.totals.nights_watered, this.locale)))}
+        ${row(this.t("sim_needed"), runs.map((r) => number(r.days.filter((d) => d.past_due.length).length, this.locale)))}</tbody></table>`;
   }
 
   /** One of several to look at: each a button, the one shown pressed. */
@@ -564,16 +562,15 @@ export class SprinkOMaticSimulator extends LitElement {
   private nights(info: Info, today: Report, trials: Trial[]): TemplateResult {
     const {kept} = this, sections = kept.sections!, trial = trials.find((s) => s.n === kept.nightsOf);
     const {days} = trial?.report ?? today, picked = days.find((d) => d.date === kept.night);
-    const start = weekStart(this.hass?.locale?.first_weekday, this.language);
-    const weekday = this.dates({weekday: "narrow", day: undefined, month: undefined}), long = this.dates({weekday: "long"});
-    const first = this.dates({month: "short"}), stop = (days.find((d) => d.date === this.at) ?? picked ?? days[0]).date;
+    const start = weekStart(this.locale);
+    const stop = (days.find((d) => d.date === this.at) ?? picked ?? days[0]).date;
     const mark = (d: Report["days"][number], i: number) => {
       const {date, reason} = d, [kind, tone] = NIGHTS[reason ?? ""] ?? ["none", "off"], at = Date.parse(date);
       return html`<button class="day night ${tone}" data-day=${date} data-kind=${kind} aria-pressed=${date === kept.night ? "true" : "false"}
         tabindex=${date === stop ? 0 : -1} style=${i ? nothing : `grid-column-start: ${(new Date(at).getUTCDay() - start + WEEK) % WEEK + 1}`}
-        aria-label=${this.t("day", {day: long.format(at), says: this.did(d)})}
+        aria-label=${this.t("day", {day: day(date, this.locale, LONG), says: this.did(d)})}
         @click=${() => { kept.night = date === kept.night ? undefined : date; kept.drawn(); }}>${svg(MARKS[kind], "", 20)}
-        <span aria-hidden="true">${!i || date.endsWith("-01") ? first.format(at) : Number(date.slice(8))}</span></button>`;
+        <span aria-hidden="true">${!i || date.endsWith("-01") ? day(date, this.locale, SHORT) : Number(date.slice(8))}</span></button>`;
     };
     return more(this.t("sim_each"), !sections.nights ? nothing : html`<p class="quiet">${this.t("sim_each_hint")}</p>
       ${trials.length ? this.chips("sim_whose", [[undefined, this.t("sim_today")], ...trials.map((s) => [s.n, this.called(s)] as const)],
@@ -581,8 +578,8 @@ export class SprinkOMaticSimulator extends LitElement {
       ${trial ? html`<ul class="plain quiet small">${this.tried(trial, info)}</ul>` : nothing}
       <div class="calendar" role="group" aria-label=${this.t("sim_each")} @keydown=${this.walk}
         @focusin=${(e: Event) => { this.at = (e.target as HTMLElement).dataset.day; }}>${[...Array(WEEK).keys()].map((i) => html`<span class="weekday quiet small" aria-hidden="true">${
-        weekday.format(Date.UTC(2023, 0, 1 + start + i))}</span>`)}${days.map(mark)}</div>
-      <div role="status">${picked ? html`<p><b>${long.format(Date.parse(picked.date))}</b></p>
+        day(plus("2023-01-01", start + i), this.locale, {weekday: "narrow"})}</span>`)}${days.map(mark)}</div>
+      <div role="status">${picked ? html`<p><b>${day(picked.date, this.locale, LONG)}</b></p>
         ${picked.says.length ? html`<ul class="plain">${picked.says.map((s) => html`<li>${s}</li>`)}</ul>` : this.did(picked)}` : nothing}</div>
       <ul class="key small">${Object.entries(NIGHTS).filter(([reason]) => days.some((d) => d.reason === reason)).map(([reason, [kind, tone]]) =>
         html`<li class=${tone}>${svg(MARKS[kind], "", 20)}${this.why(reason)}</li>`)}</ul>`,
@@ -590,7 +587,7 @@ export class SprinkOMaticSimulator extends LitElement {
   }
 
   private why(reason: string): string {
-    return say(this.words, `sim.night.${reason}`);
+    return say(this.words, `sim.night.${reason}`, {}, this.locale);
   }
 
   /** The last night can have given water and still go on when the days end. */
@@ -628,8 +625,8 @@ export class SprinkOMaticSimulator extends LitElement {
   }
 
   private drawn(runs: {name: string; lines: Line[]}[], dates: string[]): TemplateResult {
-    const short = this.dates({month: "short"}), alone = dates.length === 1;
-    const names = [...dates.map((d) => short.format(Date.parse(d))), ...(alone ? [""] : [])];        // or the limit would be a point too
+    const alone = dates.length === 1;
+    const names = [...dates.map((d) => day(d, this.locale, SHORT)), ...(alone ? [""] : [])];        // or the limit would be a point too
     const label = (name: string, i: number) => !i || !name || Number(dates[i].slice(8)) <= WEEK ? name : String(Number(dates[i].slice(8)));
     const xAxis = {type: "category", boundaryGap: false, data: names,
                    axisLabel: {interval: (i: number) => i % WEEK === 0, formatter: label}};
@@ -643,7 +640,7 @@ export class SprinkOMaticSimulator extends LitElement {
       ${apart ? this.chips("zones", zones.map((z) => [z.key, z.name] as const), zone.key, (key) => { this.kept.zone = key; }) : nothing}
       ${has("ha-chart-base") ? legend(this.t, once(shown)) : nothing}
       ${each.map(({name, lines}) => html`<h3>${name}</h3>${drawn(this, this.t, lines, {limits: [0, names.length - 1], alone, xAxis, dots,
-        key: nothing, days: dates.map((d, i) => [d, lines.map((l) => l.points[i][1])]), language: this.language})}`)}`;
+        key: nothing, days: dates.map((d, i) => [d, lines.map((l) => l.points[i][1])]), locale: this.locale})}`)}`;
   }
 
   /** What a trial tried, each beside today's. */
@@ -654,7 +651,7 @@ export class SprinkOMaticSimulator extends LitElement {
 
   /** What the integration noted of those days: water given, and apart from it what a dry run had on paper. */
   private real({real, money}: Report): TemplateResult {
-    const litres = (of: Record<string, number>) => about(this.t, number(total(of), this.language));
+    const litres = (of: Record<string, number>) => about(this.t, number(total(of), this.locale));
     const line = (title: string, ...says: string[]) => html`<p class="real"><b>${this.t(title)}</b> ${says.join(" ")}</p>`;
     if (!real || real.kind === "none") return line("sim_real", this.t("sim_real_none"));
     return html`${real.kind === "dry_run" ? nothing : line("sim_real",

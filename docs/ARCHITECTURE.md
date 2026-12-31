@@ -60,7 +60,7 @@ flowchart LR
 | `fields.py` | Every setting as data: path, form group, kind, range, unit, required, whether a zone may override it (D-50). The Configure forms, their checks and dotted overrides come from it (F-226, D-45); `read` is the one rule for what a setting may be, whoever asks: `unusable` is what of it stops the setup, `usable` what of it no form can show; the site's default from Home Assistant's location (F-222). |
 | `input_table.py` | Every input as data: entity domains, required or optional, how it is read (hourly statistic or current state), its age limit, its fallback. The form, the hourly statistics and the age checks come from it. |
 | `codec.py` | Dataclasses to and from JSON by type hints, for both settings and stored state. Settings load strictly; state loads leniently (unknown old keys dropped, new fields defaulted). |
-| `stored.py` | The state as it is saved: a way of stopping that an older release doesn't know is kept as the nearest one it does, with its own name beside it, so that going back never breaks the panel. |
+| `stored.py` | The state as it is saved: a way of stopping that an older release doesn't know is kept as the nearest one it does, with its own name beside it, so that going back never breaks the panel. Read back part by part (`PARTS`): one that can't be read starts over and is named (D-93). |
 | `et0.py` | Hourly reference evapotranspiration (FAO-56 Penman-Monteith, ASCE coefficients by default). |
 | `balance.py` | The per-zone deficit: hourly ET × kc − rain, clamped; credits for watering, to the watered zone alone (overspray removed, D-60). |
 | `water.py` | A zone's flow (the median of its measured runs, bounded by its estimate; else the estimate), what a run is credited, the outliers, and the meters' warnings (F-214). |
@@ -85,12 +85,12 @@ flowchart LR
 | `night.py` | The night as a state machine: one `step` per minute returns a new state and actions (`Open`, `Close`, `Book`, `Log`, `Finished`). Also the per-minute readings' rules: which controller inputs say it can't be reached, the wind mean, a valve run's minutes. |
 | `alerts.py` | The one alert, by priority, from the state, the settings and what is read now. |
 | `failed.py` | A night that failed (F-236): which cause it is, its words, and when it is over. |
-| `rain.py` | Where the rain that fell comes from (a gauge, or the forecast kept hour by hour), a gauge's hour, the forecast's hour, and how much of a rain counts (`effective`). |
+| `rain.py` | Where the rain that fell comes from (a gauge, or the forecast kept hour by hour), a gauge's hour, the forecast's hour, how much of a rain counts (`effective`), and the last rains and the one that falls now (`add`, `now`, D-95). |
 | `hourly.py` | The station's hourly rows from the recorder's statistics: irradiance converted, the rain by its source. One builder for the runtime and the simulator. |
 | `blocks.py` | Blocks of continuous watering (F-204): the night's zone order (Q-52, accepted as built, D-60) and `lay`, which cuts the zones' minutes into runs and blocks. The night and the planner both size with it. |
 | `view.py` | The panel's data (D-45, D-57): the everyday view (the banner, tonight, zones, force irrigate, last night, the month's water and money, tank, alert), with each thing a person may press as an action that carries its label, its service call, what stands before it (nothing, a question, or a page of its own with the figures) and why it can't be pressed now; the debug view (whole traces, gaps, each input as read, the raw state without the runs or repeated traces) and the runs ledger, paged; `render` puts the words in. The page decides nothing. |
 | `fine.py` | Every reason why tonight, or a zone, isn't fine (D-73), each with its tone (good, wait, bad, off), its sentence and the zones it is about, the worst first. The banner is green only when there is none. What a later release adds and isn't named here as fine counts as not fine. |
-| `home.py` | What the panel's Home says at a glance (D-73): each zone's state as a tone with its words, the banner, and a zone's last seven days, read from the nights, the runs and the rain that the state keeps. |
+| `home.py` | What the panel's Home says at a glance (D-73): each zone's state as a tone with its words, the banner, a zone's last seven days, and the last rain and waterings (D-95), read from the nights, the runs and the rain that the state keeps. |
 | `state.py` | Everything kept between restarts (`State`) and the pure steps that change it: hours, book, tank minute, new day, begin night, plan, simulate, and what a night's actions change (`apply_night`). |
 | `sim.py` | The simulator (F-217): the same steps over many days, in Home Assistant's order of the day, on given weather; one result per day. Reached from Home Assistant through the simulate action (`simulate.py`). |
 | `sim_report.py` | The simulator's rules around a run: the request and its limits, the hours it reads (`history_span`), that only a rain gauge can be replayed, its inputs from what the recorder gave. Then the run as a report (plain JSON): totals (nights by verdict, by stop, and what was assumed inside an hour), the live ledger's bookings in the same days beside it, gaps per day, notes, one row per day, with what its night did in Home's sentences (`home.dry`). `simulate.py` only fetches and maps. |
@@ -229,8 +229,12 @@ The `trace` attribute is excluded from the recorder (`_unrecorded_attributes`) a
 | The plan fails | Logged ("tried again next hour"). Everything else keeps running. |
 | No forecast (none set, or too short) | Counts as "no forecast"; the forecast check passes. |
 | The forecast call fails | "forecast unavailable" in the trace and its `fallback` step; the forecast check passes (F-224). |
-| An input entity is gone, or an hourly sensor has no state class | A Home Assistant repair issue names it (`input_table.issues`); checked once Home Assistant has started, again 5 minutes later, and hourly; a disabled entity is named as such (F-224). |
+| An input entity is gone, or an hourly sensor has no state class | A Home Assistant repair issue names it (`input_table.issues`); checked once the wait after a start is over (D-91), and hourly; a disabled entity is named as such (F-224). |
 | A zone valve can't be read during a night | Counts as the controller not being reachable: the night waits up to 15 minutes, once, then stops; the alert names it (F-224, D-42). |
+| What a night reads has no value after a start | A night that would begin waits, 5 minutes at most (`runtime._settle`, D-91). |
+| A stored setting can't be used | The last settings that worked (`State.options`) run, with the mode Off when watering rests on it; a repair names it (D-93). With none, the setup stops. |
+| A part of the stored state can't be read | It starts over, the rest stays (`stored.load`), and a repair names it; the mode is Off when watering rests on it (D-93). |
+| A zone is gone from the settings | Its part of the state and its entities go; its water stays in the books under its name (D-92). |
 | Restart, including mid-night | State reloads. The night continues from its stored `NightState` on the next minute. The mode stays as it was, unless this build doesn't offer it (then Off). |
 | The controller can't be reached | The night waits up to 15 minutes, once a night, then stops (F-050). |
 | Valve stuck, daily limit reached | The night stops with that reason; our valve is asked to close. |

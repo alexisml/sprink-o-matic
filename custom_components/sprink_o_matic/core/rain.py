@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from dataclasses import dataclass
 from enum import StrEnum
 
 from . import units
+from .clock import HOURLY_AT_MINUTE
 
 
 class Source(StrEnum):
@@ -91,22 +93,18 @@ def offers_hourly(features: int | None) -> bool:
 # A gauge measures nothing between its steps: a 0.2 mm tipping bucket at 0.4 mm/h tips first after 30
 # minutes, and until then the flag is ignored and the night may water.
 
-RISE_WINDOW_MIN = 60          # the daily total's readings are kept for the last hour
 RISE_WINDOWS_MIN = (15, 30, 60)   # the trailing windows its rise is taken over; the largest rate counts
+# the readings kept: an hour is counted only minutes after its end, and until then its rain is told from them (D-95)
+KEPT_MIN = 60 + HOURLY_AT_MINUTE + 3
 RISE_MIN_SPAN_MIN = 15        # a window with less than this of readings tells nothing (just started)
 HOLD_MIN = 15                 # rain measured stays measured this long
 RATE_TOLERANCE = 1e-9         # a rate at the minimum counts, whatever unit it was converted from
 
 
-def rise_window(samples, now: dt.datetime) -> list[tuple[dt.datetime, float]]:
-    """The daily-total readings still inside the last hour."""
-    start = now - dt.timedelta(minutes=RISE_WINDOW_MIN)
-    return [(t, v) for t, v in samples if t >= start]
-
-
 def sample(samples, now: dt.datetime, value: float | None) -> list[tuple[dt.datetime, float]]:
-    """The readings with this minute's added (an unknown one is skipped), kept for the last hour only."""
-    return rise_window([*samples, (now, value)] if value is not None else list(samples), now)
+    """The readings with this minute's added (an unknown one is skipped), kept for KEPT_MIN only."""
+    start = now - dt.timedelta(minutes=KEPT_MIN)
+    return [(t, v) for t, v in (*samples, *([(now, value)] if value is not None else [])) if t >= start]
 
 
 def rise(samples, now: dt.datetime | None = None,
@@ -135,13 +133,18 @@ def rise(samples, now: dt.datetime | None = None,
 def _risen(samples) -> float:
     """mm the daily total rose, from its running maximum: a drop and its return (5.3, 5.2, 5.3) add
     nothing. A drop to under half the maximum is the midnight reset, and its new total counts."""
-    mm, top = 0.0, samples[0][1]
-    for _, v in samples[1:]:
+    return sum(mm for _, mm in _rises(samples))
+
+
+def _rises(samples) -> list[tuple[dt.datetime, float]]:
+    """Each rise of the daily total, and when it was read (see `_risen`)."""
+    out, top = [], samples[0][1] if samples else 0.0
+    for t, v in samples[1:]:
         if v < top / 2:
-            mm, top = mm + v, v
+            out, top = [*out, (t, v)], v
         elif v > top:
-            mm, top = mm + v - top, v
-    return mm
+            out, top = [*out, (t, v - top)], v
+    return out
 
 
 def held(measured_now: bool | None, measured_at: dt.datetime | None, now: dt.datetime) -> bool | None:
@@ -187,3 +190,55 @@ def raining_now(flag_set: bool, flag: bool | None, measured_now: bool | None,
     if measured_now:                                    # Q-76 (D-60): measured rain waits by itself
         return True, "raining: rain measured (no rain flag set)"
     return False, "not raining now"
+
+
+# ---- the last rain, for the panel (D-95) -----------------------------------------------------------
+
+RAINED_MM = 1.0                     # less isn't told as rain: a few drops, dew (writer's default, D-73)
+APART = dt.timedelta(hours=6)       # this long without rain ends one: the next is another (writer's default)
+STILL_MIN = 30                      # a daily total that rose this lately is rain that goes on (writer's default)
+
+Rains = tuple[tuple[dt.datetime, float], ...]       # when each ended, and its mm
+
+
+@dataclass(frozen=True)
+class Now:
+    """What the balance hasn't counted yet: whether it rains, and the daily total's rise since the last hour counted
+    with when it first and last rose. A forecast's rain has no figure of its own until its hour is over."""
+
+    raining: bool = False
+    mm: float = 0.0
+    start: dt.datetime | None = None
+    at: dt.datetime | None = None
+    forecast: bool = False
+
+
+def add(rains: Rains, start: dt.datetime, end: dt.datetime, mm: float) -> Rains:
+    """The rains kept, with what fell from `start` to `end`: more of the last one, or another. The one before the last
+    is kept while the last may turn out to be a few drops."""
+    if rains and start - rains[-1][0] < APART:
+        return (*rains[:-1], (end, rains[-1][1] + mm))
+    return (*told(rains)[-1:], (end, mm))
+
+
+def told(rains: Rains) -> Rains:
+    """Those that were rain and not a few drops."""
+    return tuple(r for r in rains if r[1] >= RAINED_MM)
+
+
+def now(samples, since: dt.datetime, at: dt.datetime, *, min_mmh: float, rate_mmh: float | None,
+        rose: tuple[float, float] | None) -> Now:
+    """The rain at `at` by the gauge, `since` the last hour counted. Without a rate, the rise over the last hour says
+    that it rained enough, and its last step that it still does."""
+    rises = _rises(samples)
+    still = bool(rises) and at - rises[-1][0] <= dt.timedelta(minutes=STILL_MIN)
+    raining = bool(measured(min_mmh, rate_mmh, rose)) and (still if rate_mmh is None else rate_mmh > 0)
+    fell = sum(mm for t, mm in rises if t > since)
+    return Now(raining, fell, *(span(samples, since, at) or (None, None)))
+
+
+def span(samples, since: dt.datetime, until: dt.datetime) -> tuple[dt.datetime, dt.datetime] | None:
+    """When the daily total first and last rose after `since`, up to `until`; None when it didn't. What it reads on
+    the hour fell in the hour before, as in the recorder's hours."""
+    rose = [t for t, _ in _rises(samples) if since < t <= until]
+    return (rose[0], rose[-1]) if rose else None

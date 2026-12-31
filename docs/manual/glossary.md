@@ -1,6 +1,6 @@
 # Glossary
 
-**Balance.** The running count, per zone, of the water the soil has lost and gained. Its result is the deficit.
+**Balance.** The running count, per zone, of the water the soil has lost and gained. Its result is the deficit, or, after rain, what the zone has to spare.
 
 **Billing month.** The month your water is billed for. It starts on `budget.reading_day`.
 
@@ -44,6 +44,10 @@
 
 **Night.** One run of the watering window. A night is named by the date its window starts.
 
+**No limit.** The budget care that lifts every money limit (`yolo`).
+
+**No reserve.** The budget care that keeps no money for later (`no_brakes`): no nightly limit and no waterings made to wait, while the month's money and the 12 months' still hold. It isn't about the tank, whose *reserve* is the water that watering leaves in it.
+
 **Off.** The mode that keeps the books and shows verdicts, but never runs a night.
 
 **Pass.** The watering between two rests, by one zone or several one after another with a short gap (`waits.zone_gap_s`) between them, up to the longest pass (`waits.block_max_min`) in watering minutes. Each zone waters once in a pass ([Passes and rests](blocks.md)).
@@ -69,7 +73,5 @@
 **Zone importance.** How much a zone counts when a night is too short for every zone (`weight`, 1 by default). See [How a short night is split](short-nights.md).
 
 **Window.** The hours the night may water: from `window.start` to `window.end`, each a clock time or a sunrise or sunset with an offset and a clock limit. The night is named by its start's date.
-
-**No limit.** The budget care that lifts every money limit (`yolo`).
 
 **Zone.** A part of the garden watered by one valve.

@@ -125,8 +125,9 @@ def test_what_held_or_ended_a_finished_night_is_in_the_past(lang, key):
 
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_only_a_reason_has_two_tenses_and_none_shows_its_brackets(lang):
-    """The page's own words go to the panel as they are written, so none of them may have two."""
+    """And what a reason says of the deficit. The page's own words go to the panel as they are written, so none of them
+    may have two."""
     two = {k for k, v in _texts(lang).items() if messages.TENSES.search(v)}
-    assert {k.split(".")[0] for k in two} == {"why", "stop"} | ({"wait"} if lang[:2] == "es" else set())
+    assert {k.split(".")[0] for k in two} == {"why", "stop"} | ({"wait", "deficit"} if lang[:2] == "es" else set())
     assert not [k for k, v in _table(lang).items() for past in (False, True)
                 if re.search(r"[][|]", render(Past(_filled(k)) if past else _filled(k), {**_table(lang), k: v}))]

@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
-from homeassistant.util import dt as dt_util
 
 from .core import force as force_mod
-from .core import night as night_mod
 from .core.model import Mode
 from .entity import SprinkEntity
 
@@ -41,8 +39,7 @@ class CutButton(SprinkEntity, ButtonEntity):
     platform_domain = "button"
 
     async def async_press(self) -> None:
-        rt = self.runtime
-        rt.apply_night(*night_mod.cut(rt.state.night, dt_util.now(rt.tz)))
+        self.runtime.cut()
 
 
 class TankFullButton(SprinkEntity, ButtonEntity):

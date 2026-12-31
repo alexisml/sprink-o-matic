@@ -72,7 +72,10 @@ def _window_edge_attrs(rt: Runtime, _z) -> dict:
 
 
 def _last_night(rt: Runtime, _z) -> str | None:
-    return rt.text(report.last_night(rt.settings, rt.state.nights[-1]))[:MAX_STATE] if rt.state.nights else None
+    if not rt.state.nights:
+        return None
+    return rt.text(report.last_night(rt.settings, rt.state.nights[-1],
+                                     S.zone_names(rt.state, rt.settings)))[:MAX_STATE]
 
 
 def _summary_attrs(rt: Runtime, _z) -> dict:
@@ -270,10 +273,9 @@ SPECS: dict[str, Spec] = {
                          unit=UnitOfLength.MILLIMETERS, state_class=SensorStateClass.MEASUREMENT, per_zone=True,
                          precision=1),
     "month_cost": Spec(lambda rt, z: cents(rt.money().spent), _money_attrs,
-                       device_class=SensorDeviceClass.MONETARY, precision=0),
-    "year_cost": Spec(lambda rt, z: cents(rt.money().spent_12), device_class=SensorDeviceClass.MONETARY,
-                      precision=0),
-    "budget_left": Spec(_left, _left_attrs, device_class=SensorDeviceClass.MONETARY, precision=0),
+                       device_class=SensorDeviceClass.MONETARY),
+    "year_cost": Spec(lambda rt, z: cents(rt.money().spent_12), device_class=SensorDeviceClass.MONETARY),
+    "budget_left": Spec(_left, _left_attrs, device_class=SensorDeviceClass.MONETARY),
     "zone_water": Spec(lambda rt, z: round(rt.state.water_l.get(z, 0.0), 1), _water_attrs,
                        unit=UnitOfVolume.LITERS, device_class=SensorDeviceClass.WATER,
                        state_class=SensorStateClass.TOTAL_INCREASING, per_zone=True, precision=0),
@@ -283,15 +285,12 @@ SPECS: dict[str, Spec] = {
     "window_start": Spec(_window_edge("start"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
     "window_end": Spec(_window_edge("end"), _window_edge_attrs, device_class=SensorDeviceClass.TIMESTAMP),
     # D-49, F-233: what forced nights cost past the month's money, this billing month; never in the ceilings
-    "extra_cost": Spec(lambda rt, z: cents(_extra(rt)[0][1]), _extra_attrs, device_class=SensorDeviceClass.MONETARY,
-                       precision=0),
+    "extra_cost": Spec(lambda rt, z: cents(_extra(rt)[0][1]), _extra_attrs, device_class=SensorDeviceClass.MONETARY),
     # F-228: how much of the need the budget covers, and the budgets that would meet all or a good part of it
     "budget_coverage": Spec(_coverage, _coverage_attrs, unit=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
                             precision=0),
-    "budget_full": Spec(_ceiling("full"), _ceiling_attrs("full"), device_class=SensorDeviceClass.MONETARY,
-                        precision=0),
-    "budget_good": Spec(_ceiling("good"), _ceiling_attrs("good"), device_class=SensorDeviceClass.MONETARY,
-                        precision=0),
+    "budget_full": Spec(_ceiling("full"), _ceiling_attrs("full"), device_class=SensorDeviceClass.MONETARY),
+    "budget_good": Spec(_ceiling("good"), _ceiling_attrs("good"), device_class=SensorDeviceClass.MONETARY),
     **{key: Spec(_force_value(key), _force_attrs(key), unit=UnitOfVolume.LITERS, precision=0)
        for *_, key in force_mod.BUTTONS},
 }

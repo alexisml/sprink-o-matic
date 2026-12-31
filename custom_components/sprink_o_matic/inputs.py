@@ -8,10 +8,12 @@ from __future__ import annotations
 import collections
 import datetime as dt
 import math
+from collections.abc import Iterable
 from typing import Any
 
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .core import input_table, limit, meter, rain, units
@@ -22,11 +24,22 @@ from .core.model import Settings
 RAIN_SAMPLES = "sprink_o_matic_rain_samples"     # hass.data: the daily totals read, per entity
 
 
+def named(hass: HomeAssistant, ids: Iterable[str]) -> dict[str, str]:
+    """What Home Assistant calls each of these entities; one with no state has the registry's name, or else none."""
+    reg = er.async_get(hass)
+
+    def name(e: str) -> str | None:
+        if (st := hass.states.get(e)) is not None:
+            return st.name
+        return None if (known := reg.async_get(e)) is None else known.name or known.original_name
+    return {e: said for e in ids if (said := name(e))}
+
+
 class Inputs:
     def __init__(self, hass: HomeAssistant, settings: Settings, entities: dict[str, Any]) -> None:
         self.hass, self.settings, self.entities = hass, settings, entities
         self._wind: collections.deque[tuple[dt.datetime, float]] = collections.deque()
-        # the daily total over the last hour (D-35), per entity; kept across a reload, not a restart
+        # the daily total's last readings (D-35, `rain.KEPT_MIN`), per entity; kept across a reload, not a restart
         self._rain_total: dict[str, list] = hass.data.setdefault(RAIN_SAMPLES, {})
         self.started_at = dt_util.now()          # the night's start-up grace counts from here
         self.forecast_failed = False             # the last forecast call failed (F-224)
@@ -137,8 +150,15 @@ class Inputs:
         known = {e: st for e in ids if (st := self.hass.states.get(e)) is not None}
         seen = {e: (st.state, st.last_reported) for e, st in known.items() if st.state != STATE_UNAVAILABLE}
         return input_table.lacks(
-            self.entities, seen, {e: st.name for e, st in known.items()}, now, down=self.controller_down(),
+            self.entities, seen, named(self.hass, ids), now, down=self.controller_down(),
             issues=issues, ignored=ignored)
+
+    def silent(self) -> tuple[str, ...]:
+        """The entities a night reads (`input_table.AWAITED`) that have no value, by name: not loaded yet, or gone."""
+        ids = [e for _, spec, e in input_table.chosen(self.entities)
+               if spec.key in input_table.AWAITED and self._state(e) is None]
+        names = named(self.hass, ids)
+        return tuple(names.get(e, e) for e in dict.fromkeys(ids))
 
     def starting(self, now: dt.datetime) -> bool:
         """Home Assistant has just started: its entities may still be unknown, as the night allows for too."""
@@ -175,11 +195,34 @@ class Inputs:
             self._rain_total[entity] = rain.sample(self._rain_total.get(entity, []), now,
                                                    self.number("rain_daily", now=now))
 
+    def sample_hour(self, now: dt.datetime) -> None:
+        """The reading on the hour: what falls after it is the next hour's, as in the recorder's hours."""
+        self.sample_rain(now.replace(second=0, microsecond=0))
+
+    def rained(self, hour: dt.datetime) -> tuple[dt.datetime, dt.datetime] | None:
+        """When in the hour the gauge first and last rose, as read; None when it didn't, or wasn't read then."""
+        return rain.span(self._rain_samples(), hour, hour + dt.timedelta(hours=1))
+
     def _rain_rise(self, now: dt.datetime) -> tuple[float, float] | None:
         """The daily total's rise over the last hour (mm, minutes covered); None when it can't be told."""
+        return rain.rise(self._rain_samples(), now, input_table.spec("rain_daily").max_age_min)
+
+    def _rain_samples(self) -> list[tuple[dt.datetime, float]]:
         entity = self.entities.get("rain_daily")
-        age = input_table.spec("rain_daily").max_age_min
-        return rain.rise(self._rain_total.get(entity, []), now, age) if entity else None
+        return self._rain_total.get(entity, []) if entity else []
+
+    def rain_now(self, state: S.State, now: dt.datetime) -> rain.Now:
+        """The rain the balance hasn't counted yet, from where it takes it (D-95): the gauge as it reads now, or the
+        forecast's figure for this hour."""
+        least = self.settings.waits.rain_min_mmh
+        if rain.source(self.entities) is rain.Source.FORECAST:
+            this_hour = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0)
+            fell = S.forecast_rain(state, this_hour) or 0.0
+            return rain.Now(raining=fell > 0 and bool(rain.measured(least, fell, None)), forecast=True)
+        since = state.last_hour + dt.timedelta(hours=1) if state.last_hour else now
+        return rain.now(self._rain_samples(), since, now,
+                        min_mmh=least, rate_mmh=self.number("rain_rate", now=now),
+                        rose=self._rain_rise(now))
 
     def _rain_silent(self, now: dt.datetime) -> float | None:
         """Minutes since the daily total last reported, when past its age limit; None otherwise."""

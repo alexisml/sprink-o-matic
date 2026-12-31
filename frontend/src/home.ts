@@ -3,12 +3,12 @@
 
 import {css, html, nothing, type TemplateResult} from "lit";
 
-import {about, day, number, time} from "./format";
+import {about, day, hour, number, time, type Locale, type Vars} from "./format";
 import {card, told} from "./ha";
 import {MARKS, ROWS, TONES, svg} from "./icons";
 import type {Banner, Card, Day, Pass, Tone, View, Zone} from "./types";
 
-export type T = (key: string, vars?: Record<string, string | number>) => string;
+export type T = (key: string, vars?: Vars) => string;
 
 export const banner = (b: Banner): TemplateResult => card("", html`
   <span class="disc">${svg(TONES[b.tone])}</span>
@@ -20,8 +20,8 @@ export const toned = (tone: Tone, says: string) => html`<span class="state ${ton
 // ---- the figures -------------------------------------------------------------------------------------------
 
 /** What a figure shows: the figure itself, and the line under it. */
-function figure(which: Card, v: View, t: T, language: string): [string, string] {
-  const n = v.tonight, litres = (x: number) => t("figure_litres", {litres: number(x, language)});
+function figure(which: Card, v: View, t: T, locale: Locale): [string, string] {
+  const n = v.tonight, litres = (x: number) => t("figure_litres", {litres: number(x, locale)});
   const none: [string, string] = ["—", t("figure_no_plan")];
   switch (which) {
     case "limit": {
@@ -35,7 +35,7 @@ function figure(which: Card, v: View, t: T, language: string): [string, string] 
         : [about(t, litres(n.litres), n.estimated), n.under_way ? t("figure_so_far") : t("figure_minutes", {minutes: n.minutes ?? 0})];
     case "zones":
       return !n || n.litres === null ? none
-        : [String(v.zones!.filter((z) => z.tonight?.why === "water").length), t("figure_of", {total: v.zones!.length})];
+        : [number(v.zones!.filter((z) => z.tonight?.why === "water").length, locale), t("figure_of", {total: v.zones!.length})];
     case "tank":
       return v.tank!.level_l === null ? ["—", t("figure_no_level")]
         : [about(t, litres(v.tank!.level_l), v.tank!.estimated), t("figure_of", {total: litres(v.tank!.capacity_l)})];
@@ -43,12 +43,15 @@ function figure(which: Card, v: View, t: T, language: string): [string, string] 
       return [about(t, v.money!.spent, v.money!.estimated_by.length > 0), v.money!.cap === null ? t("figure_spent") : t("figure_of", {total: v.money!.cap})];
     case "month_litres":
       return [about(t, litres(v.water!.litres), v.water!.estimated), v.water!.month];
+    case "last_rain":
+    case "last_watering":
+      return [v.last![which].value, v.last![which].under];
   }
 }
 
-export const figures = (v: View, t: T, language: string): TemplateResult => html`<div class="figures">${
+export const figures = (v: View, t: T, locale: Locale): TemplateResult => html`<div class="figures">${
   (v.cards ?? []).map((which) => {
-    const [value, under] = figure(which, v, t, language);
+    const [value, under] = figure(which, v, t, locale);
     const name = which === "water" && v.tonight?.under_way ? t("figure_water_given") : t(`figure.${which}`);
     return card("", html`<p class="quiet small">${name}</p><p class="value starts">${value}</p>
       <p class="quiet small">${under}</p>`, `kpi ${which}`);
@@ -71,7 +74,7 @@ const joined = (passes: Pass[]): Pass[] => passes.reduce<Pass[]>((all, p) => {
 
 /** When each zone waters: the window as a bar, a lane a zone, a block a watering. No litres and no cost: the lines above
  * have them. `now`: the night runs, and this is its time. */
-export function timeline(window: {start: string; end: string} | null, passes: Pass[], zones: Zone[], now: string | null, t: T): TemplateResult {
+export function timeline(window: {start: string; end: string} | null, passes: Pass[], zones: Zone[], now: string | null, t: T, locale: Locale): TemplateResult {
   if (!passes.length && !now) return html`<p class="quiet">${t("plan_none")}</p>`;
   const spans = [...passes, ...(window ? [window] : [])];
   if (!spans.length) return html`<p class="quiet">${t("plan_none")}</p>`;
@@ -91,16 +94,16 @@ export function timeline(window: {start: string; end: string} | null, passes: Pa
   const mark = now ? html`<i class="now-line" style="inset-inline-start:${at(Date.parse(now))}"></i>` : nothing;
   const known = [...new Set(passes.map((p) => p.zone))].map((key) => ({key, name: zones.find((z) => z.key === key)?.name ?? key}));
   return html`<div class="timeline">
-    ${window ? html`<p class="small">${t("row_window")} <span class="quiet">${time(window.start)}–${time(window.end)}</span></p>
+    ${window ? html`<p class="small">${t("row_window")} <span class="quiet">${time(window.start, locale)}–${time(window.end, locale)}</span></p>
       <div class="lane" aria-hidden="true">${lines}${block(window.start, window.end, "window")}${mark}</div>` : nothing}
     ${known.map((z) => {
       const its = passes.filter((p) => p.zone === z.key);
       return html`<p class="small"><b>${z.name}</b> <span class="quiet">${joined(its).map((p) =>
-          `${time(p.start)}–${time(p.end)}${p.now ? ` (${t("plan_now")})` : ""}`).join(", ")}</span></p>
+          `${time(p.start, locale)}–${time(p.end, locale)}${p.now ? ` (${t("plan_now")})` : ""}`).join(", ")}</span></p>
         <div class="lane" aria-hidden="true">${lines}${its.map((p) => block(p.start, p.end, p.now ? "running good" : ""))}${mark}</div>`;
     })}
     <div class="hours quiet" aria-hidden="true">${hours.map((h) => html`<span
-      style="inset-inline-start:${at(from + (h * 60 - minutes) * 60_000)}">${h % 24}</span>`)}</div>
+      style="inset-inline-start:${at(from + (h * 60 - minutes) * 60_000)}">${hour(h % 24, locale)}</span>`)}</div>
     ${now ? html`<p class="quiet small">${t("plan_so_far")}</p>` : nothing}</div>`;
 }
 
@@ -108,15 +111,14 @@ export function timeline(window: {start: string; end: string} | null, passes: Pa
 
 /** How many days they are, then one mark a day; the one pressed is said under them (there is no hover on a phone), and
  * a pointer or the keyboard's focus on one says the same beside it. */
-export function week(z: Zone, picked: string | null, pick: (day: string) => void, t: T, language: string): TemplateResult {
-  const said = (d: Day) => t("day", {day: day(d.day, language), says: d.says});
-  const letter = new Intl.DateTimeFormat(language, {weekday: "narrow", timeZone: "UTC"});
+export function week(z: Zone, picked: string | null, pick: (day: string) => void, t: T, locale: Locale): TemplateResult {
+  const said = (d: Day) => t("day", {day: day(d.day, locale), says: d.says});
   const its = z.days.find((d) => d.day === picked), last = t("days", {days: z.days.length});
   return html`<p class="quiet small">${last}</p>
     <div class="week" role="group" aria-label="${z.name}: ${last}">${z.days.map((d) => told(`day-${z.key}-${d.day}`, said(d), html`<button
       class="day ${d.tone}" data-kind=${d.kind} aria-label=${said(d)} aria-pressed=${d.day === picked ? "true" : "false"}
       @click=${() => pick(d.day)}>${svg(MARKS[d.kind], "", 20)}<span aria-hidden="true">${
-        letter.format(new Date(`${d.day}T12:00:00Z`))}</span></button>`))}</div>
+        day(d.day, locale, {weekday: "narrow"})}</span></button>`))}</div>
     ${its ? html`<p class="small picked" role="status">${said(its)}</p>` : nothing}`;
 }
 
@@ -134,10 +136,10 @@ export const glance = css`
           background: color-mix(in srgb, var(--tone) 12%, transparent); }
   .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
   .figures ha-card { margin: 0; min-width: 0; }
-  .figures .card-content { padding: 12px; }
+  .figures .card-content { padding: 12px; container-type: inline-size; }
   .figures p { margin: 0; overflow-wrap: anywhere; }
   .figures p::first-letter { text-transform: uppercase; }
-  .value { font-size: var(--ha-font-size-2xl, 24px); line-height: 1.3; }
+  .value { font-size: clamp(16px, 14cqi, var(--ha-font-size-2xl, 24px)); line-height: 1.3; }   /* a sum with its cents, whole */
   .state { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 500; }
   .state::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tone); }
   ul.rows { list-style: none; margin: 0 0 8px; padding: 0; }

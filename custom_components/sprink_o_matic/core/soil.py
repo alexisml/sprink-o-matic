@@ -9,11 +9,11 @@ RATE = {"spray": 38, "rotor": 25}
 # Typical longest runs in minutes, on flat ground. Links, and where the sources differ: F-235 in
 # docs/features/planned-inputs.md.
 LONGEST_RUN = {
-    "clay": {"spray": "6–8", "rotor": "13"},            # 6: the city's page, for its clay; 8 and 13: the guide
-    "clay_loam": {"spray": "12", "rotor": "19"},        # the guide
-    "loam": {"spray": "15", "rotor": "27"},             # the guide
-    "sandy_loam": {"spray": "18", "rotor": "33"},       # the guide
-    "sand": {"spray": "26", "rotor": "60"},             # the guide
+    "clay": {"spray": "6–8", "rotor": 13},            # 6: the city's page, for its clay; 8 and 13: the guide
+    "clay_loam": {"spray": 12, "rotor": 19},        # the guide
+    "loam": {"spray": 15, "rotor": 27},             # the guide
+    "sandy_loam": {"spray": 18, "rotor": 33},       # the guide
+    "sand": {"spray": 26, "rotor": 60},             # the guide
 }
 
 

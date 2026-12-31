@@ -1,9 +1,12 @@
 import {expect, test, type Page} from "@playwright/test";
 
-import {DESKTOP, LANGUAGES, LOST, PANEL, PHONE, asks, connection, dialog, fixture, hasElements, link, links, open, scene, tab, text, words} from "./harness";
+import {written} from "../src/format";
+import {DESKTOP, LANGUAGES, LOST, PANEL, PHONE, asks, connection, dialog, fixture, hasElements, link, links, open, scene, tab, text, words, profile} from "./harness";
 
 const W = words("en");
-const S = fixture("settings.en");
+/** The recorded answers as the page is to show them: the integration marks its figures, the page writes them. */
+const recordedIn = (lang: string) => written(fixture(`settings.${lang}`), profile(lang));
+const S = recordedIn("en");
 const TANK = `${PANEL}/settings/tank`;
 const FIELDS: any[] = S.tank.page.fields;
 const field = (key: string) => FIELDS.find((f) => f.key === key);
@@ -90,7 +93,7 @@ for (const lang of LANGUAGES) {
     test(`every page draws in ${lang} on a ${width}, and says what it is for and what each setting does`, async ({page}) => {
       test.slow();
       await page.setViewportSize(size);
-      const recorded = fixture(`settings.${lang}`);
+      const recorded = recordedIn(lang);
       for (const [path, name] of PAGES) {
         const {errors} = await open(page, lang, scene(lang, "planned"), {narrow: width === "phone", path: `/settings/${path}`});
         const settings = recorded[name].page;
@@ -101,7 +104,7 @@ for (const lang of LANGUAGES) {
         const said = await text(page);
         for (const f of settings.fields) for (const what of [f.label, f.help]) expect(said).toContain(what);
         for (const says of settings.says) expect(said).toContain(says);
-        expect(said, path).not.toMatch(/page\.[a-z_]+|\{[a-z_]+\}|undefined|NaN|null|\[object/);
+        expect(said, path).not.toMatch(/[⟦⟧]|page\.[a-z_]+|\{[a-z_]+\}|undefined|NaN|null|\[object/);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
         const wrong = await page.locator("sprink-o-matic-settings").evaluate((el) =>
           [...el.shadowRoot!.querySelectorAll("button, select, label, textarea, input:not([type=checkbox], [type=radio])")].filter((b) => {
@@ -292,16 +295,16 @@ test("a change is checked once typing stops, its problem under its field, and go
 test("what is wrong stays marked after a question answered no, and is marked again on a page come back to",
      async ({page}) => {
   const {got} = await on(page, "zones/verge", {answers: {check: [{...S.refused,
-    problems: [{key: "name", says: "Taken"}]}], save: [S.remove]}});
+    problems: [{key: "name", says: "Taken."}, {key: "name", says: "Too long."}]}], save: [S.remove]}});
   const wrong = setting(page, "name").locator(PROBLEM);
   await setting(page, "name").getByRole("textbox").fill("Lawn");
-  await expect(wrong).toHaveText("Taken");
+  await expect(wrong).toHaveText("Taken. Too long.");
   await button(page, "settings_zone_remove").click();
   await button(page, "cancel").click();
-  await expect(wrong).toHaveText("Taken");
+  await expect(wrong).toHaveText("Taken. Too long.");
   await button(page, "back").click();
   await link(page, "Verge").click();
-  await expect(wrong).toHaveText("Taken");
+  await expect(wrong).toHaveText("Taken. Too long.");
   expect((await sent(got, "check")).map((m) => m.values)).toEqual(Array(3).fill({name: "Lawn"}));
 });
 
@@ -439,8 +442,10 @@ test("a page left while it was being saved says nothing on the one shown", async
   await expect(link).not.toContainText(W["page.settings_unsaved"]);
 });
 
-test("a zone removed, or refused, after its page was left doesn't take anyone off the page they moved to", async ({page}) => {
-  for (const late of [{...S.ask, status: "saved"}, S.refused]) {
+const GONE = {code: "not_found", message: "No such zone"};
+
+test("a zone removed, refused, or gone after its page was left doesn't take anyone off the page they moved to", async ({page}) => {
+  for (const late of [{...S.ask, status: "saved"}, S.refused, GONE]) {
     const got = await open(page, "en", scene("en", "planned"), {path: "/settings/zones/verge",
       answers: {get: [S.zone, S.tank], save: [S.remove, {...late, wait: 400}]}});
     await button(page, "settings_zone_remove").click();
@@ -535,12 +540,38 @@ test("the twelve numbers: each its month's; one left out stays out, all of them 
   await expect(setting(page, "budget_rain_normal")).not.toHaveClass(/typed/);
 });
 
+test("what is said of the values typed has its figures written: what is wrong, its notes, a question, a refusal", async ({page}) => {
+  const wrong = {...S.refused, problems: [{key: "tank_reserve_l", says: "out of range (from ⟦n:0⟧ to ⟦n:1200⟧ L)"}], says: ["It can give ⟦p:44⟧ of it."]};
+  await tank(page, {answers: {check: [wrong], save: [{...S.ask, asks: ["⟦n:4.5⟧ mm is set."]},
+                                                     {code: "home_assistant_error", message: "Not before ⟦t:06:30⟧."}]}});
+  await type(page, "tank_reserve_l", "7777");
+  await expect(setting(page, "tank_reserve_l").locator(PROBLEM)).toHaveText("out of range (from 0 to 1,200 L)");
+  await expect(page.locator("main")).toContainText("It can give 44% of it.");
+  await button(page, "settings_save").click();
+  await expect(asks(page)).toContainText("4.5 mm is set.");
+  await asks(page).getByRole("button", {name: W["page.settings_anyway"], exact: true}).click();
+  await expect(banner(page)).toContainText("Not before 06:30.");
+});
+
+test("a default is said as its field shows it: months, a time, a list", async ({page}) => {
+  const said = {budget_summer_months: "Default: Jan, Feb, Mar, Nov, Dec", notices_weekly_at: "Empty: 9:00 AM",
+                budget_et0_normal: "Empty: 1.5, 2"};
+  const fields = S.budget.page.fields.map((f: any) => f.key === "budget_et0_normal" ? {...f, default: [1.5, 2]} : f);
+  for (const [key, text] of Object.entries(said)) {
+    await open(page, "en", scene("en", "planned"), {path: `/settings/budget?show=${key}`, chosen: {time_format: "12"},
+                                                    answers: {get: [{...S.budget, page: {...S.budget.page, fields}}]}});
+    await expect(setting(page, key)).toContainText(`${text}.`);
+  }
+});
+
 test("the tariff's rows: only the last may have no limit; a new row goes before it", async ({page}) => {
   const {save} = await on(page, "tariff");
   const blocks = setting(page, "tariff_blocks"), was = fieldOf("tariff", "tariff_blocks").value;
   const cell = (row: number, side: 0 | 1) => blocks.locator("input").nth(2 * row + side);
   await expect(blocks.locator("input")).toHaveCount(2 * was.length);
   await expect(cell(5, 0)).toHaveAttribute("placeholder", W["page.settings_row_open"]);
+  await expect(cell(5, 0)).toHaveValue("");
+  await expect(blocks.getByRole("textbox", {name: W["page.settings_row_price"]})).toHaveCount(6);
   await expect(cell(0, 0)).toHaveAttribute("placeholder", "");
   await blocks.getByRole("button", {name: "Remove row 1"}).click();
   await expect(cell(0, 0)).toHaveValue("20");
@@ -812,6 +843,7 @@ test("tonight's plan with the changes is shown when asked, beside the one as it 
   for (const [i, plan] of [now, changed].entries()) {
     for (const z of plan.zones) await expect(page.locator(".preview > div").nth(i)).toContainText(`${z.minutes} min`);
     await expect(page.locator(".preview > div").nth(i).locator("p.small")).toContainText([/[^t] 150 L/, /about 151 L/]);
+    await expect(page.locator(".preview > div").nth(i)).toContainText(/Starts .*\b00:05/);
   }
   expect((await sent(got, "preview")).map((m) => [m.page, m.values])).toEqual([["tank", {tank_reserve_l: 77}]]);
   await setting(page, "entities.tank_level").getByRole("combobox").selectOption("sensor.tank");
@@ -825,7 +857,7 @@ test("tonight's plan with the changes is shown when asked, beside the one as it 
 
 for (const lang of LANGUAGES) {
   test(`the probes' trust is a field like the others, saved past the same question, in ${lang}`, async ({page}) => {
-    const s = fixture(`settings.${lang}`);
+    const s = recordedIn(lang);
     const got = await open(page, lang, scene(lang, "planned"), {path: "/settings/probes", answers: {save: [s.ask]}});
     await expect(page.locator("h2.page")).toHaveText(s.probes.page.title);
     const trust = s.probes.page.fields.find((f: any) => f.key === "probes_trust");
@@ -936,8 +968,36 @@ test("what a page answers after it was left is dropped, a failure too; until the
 
 test("in another language the page is read again", async ({page}) => {
   const got = await tank(page);
-  await page.locator("sprink-o-matic-settings").evaluate((e: any) => { e.language = "es"; });
+  await page.locator("sprink-o-matic-settings").evaluate((e: any) => { e.locale = {language: "es"}; });
   await expect.poll(async () => (await sent(got, "get")).map((m) => m.language)).toEqual(["en", "es"]);
+});
+
+for (const [what, press] of [["checked", null], ["planned", "settings_preview"], ["saved", "settings_save"]] as const) {
+  test(`a zone removed elsewhere while it is typed on, then ${what}: the list, and it is said`, async ({page}) => {
+    const one = {...S.list, zones: S.list.zones.slice(0, 1)};
+    const got = await open(page, "en", scene("en", "planned"), {path: "/settings/zones/verge", answers: {
+      get: [{...S.zone, page: {...S.zone.page, zone: "verge"}}, one], check: [press ? {problems: [], says: []} : GONE], preview: [GONE], save: [GONE]}});
+    await type(page, "name", "Verge 2");
+    await expect.poll(async () => (await sent(got, "check")).length).toBe(1);
+    if (press) await button(page, press).click();
+    await expect.poll(() => at(page)).toBe(ZONES);
+    await expect.poll(() => page.evaluate(() => (window as any).toasts)).toEqual([W["page.settings_zone_gone"]]);
+    await expect(links(page, "sprink-o-matic-settings")).toHaveText(["Lawn", W["page.settings_zone_add"]]);
+    await expect(banner(page)).toHaveCount(0);
+    await expect(dot(page)).toHaveCount(0);                                              // nothing typed is left to save
+  });
+}
+
+test("a zone found gone by a save after its page was left leaves nothing to save either", async ({page}) => {
+  await open(page, "en", scene("en", "planned"), {path: "/settings/zones/verge",
+                                                  answers: {get: [S.zone, S.tank], save: [{...GONE, wait: 400}]}});
+  await type(page, "name", "Verge 2");
+  await expect(dot(page)).toHaveCount(1);
+  await button(page, "settings_save").click();
+  await page.evaluate((to) => (window as any).navigate(to), TANK);
+  await expect(setting(page, "tank_reserve_l")).toBeVisible();
+  await expect(dot(page)).toHaveCount(0);
+  expect(await at(page)).toBe(TANK);
 });
 
 test("a page that isn't found and is no zone's still says why", async ({page}) => {

@@ -29,7 +29,7 @@ A dry-run night is meant to show what a real night would do. Some differences fo
 
 ### Budget care
 
-The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's Configuration list) sets how much of the month's money is kept for the nights left, by the weather it counts on ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care), [F-065](../features/money-and-tank.md#f-065-yolo)):
+The **Budget care** select (`select.sprink_o_matic_budget_care`, on the device's Configuration list) sets how much of the month's money is kept for the nights left, by the weather it counts on ([F-064](../features/money-and-tank.md#f-064-spacing-out-when-money-is-tight-care), [F-065](../features/money-and-tank.md#f-065-no-limit)):
 
 | Level (its value) | What it does | The weather it counts on, to the month's end |
 |---|---|---|
@@ -74,6 +74,11 @@ The plan assumes a calm night: wind, rain and pause entities only show up in the
 ### Restarts
 
 The night is saved every step, so a restart during a night carries on from where it was, at the next minute ([F-056](../features/passes-and-safety.md#f-056-restart-safe)). Station hours missed while Home Assistant was down are caught up from the recorder, at most 30 days back ([F-003](../features/watering.md#f-003-missing-station-hours)).
+
+**After a start, the sensors get up to 5 minutes to answer** (**not in 2026.12.9 yet**). **Cut** pressed meanwhile ends that night, though it hasn't begun. Many integrations load late, and until then their entities have no value. A night that would begin waits for the ones it reads (the station, the rain, the soil probes, the wind, the forecast, the tank's sensors), counted from the moment Home Assistant has started, and begins as soon as all of them answer. After 5 minutes it begins without them, as it did at once before, and the logbook names them. A window about to close isn't waited past. Nothing else waits: a night already under way, a forced watering, **Cut**, the tank, the controller's limits and the watch on the valves act from the first second. The same goes for a reload, when an entity has no value then.
+
+- **The repairs about an entity that doesn't exist, or keeps no statistics,** wait those 5 minutes too, and the panel says "Just started" instead of a problem.
+- **The hours Home Assistant was off for** are counted once the recorder has them, a moment after the start. Up to 2026.12.9 the hour of a restart was counted at once, before the recorder had it: with a normal month's evaporation and no rain.
 
 **If Home Assistant isn't running when the window starts, the night begins late:** at the first minute it is back, while the window is still open. If the window has closed by then, that night doesn't run, and the next one starts as usual.
 

@@ -20,7 +20,7 @@ from homeassistant.helpers import selector
 from .const import DEFAULTS_FILE, DOMAIN, ENTRY_MINOR_VERSION, NAME
 from .core import coverage, input_table, soil
 from .core import fields as F
-from .core.messages import Message, Name, render
+from .core.messages import Message, Name, figure, render
 from .core.model import upgrade
 from .settings_edit import Draft, coverage_warning, home_site, window_says, zone_of
 from .words import EDITED, async_table
@@ -192,7 +192,7 @@ class _Steps:
         used = F.resolve(self.draft.settings, home_site(self.hass))["site"]
         src = F.site_source(self.draft.settings)
         return {"site": self._text([Message(f"settings.site.{where}", {
-            "name": Name(f"options.step.site.data.site_{k}"), "value": f"{used[k]:g}"})
+            "name": Name(f"options.step.site.data.site_{k}"), "value": figure(used[k], "g")})
             for k, where in src.items()], ", ")}
 
     async def async_step_site(self, user_input: dict | None = None) -> ConfigFlowResult:

@@ -17,6 +17,7 @@ calls: its valves obey, or disobey as told.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -31,7 +32,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.sprink_o_matic import inputs, probes, sun
 from custom_components.sprink_o_matic.const import DOMAIN
-from custom_components.sprink_o_matic.core import sim
+from custom_components.sprink_o_matic.core import sim, stored
 from custom_components.sprink_o_matic.core import state as S
 
 Value = float | str | None | Callable[[dt.datetime], Any]
@@ -81,6 +82,7 @@ class World:
         self.entry: MockConfigEntry | None = None
         self.statistics_calls = 0
         self.units: dict[str, str] = {}             # a sensor's unit, when it reports one
+        self.compiled: dt.datetime | None = None    # the recorder's hours end here (None: it has them all)
         self.whole = False                          # every input chosen is there, with nothing that raises a repair
         self.driven: list[tuple[str, str, dt.datetime]] = []   # Live: (Open/Close, zone, when) asked of a valve
         self.disobeys: dict[str, tuple[str, ...]] = {}         # Live: zone -> what its valve ignores
@@ -105,7 +107,7 @@ class World:
             rows, h = [], start
             while h < end:
                 v = _at(self.hourly.get(entity), h)
-                if v is not None:
+                if v is not None and (self.compiled is None or h < self.compiled):
                     rows.append({"start": h.timestamp()} | {kind: float(v) for kind in types})
                 h += dt.timedelta(hours=1)
             if rows:
@@ -187,7 +189,8 @@ class World:
                       states_kept: bool = True, late: dict[str, str | None] | None = None) -> None:
         """Home Assistant restarts: the entry unloads (saving its state), `down_min` minutes pass with the
         station still reporting, and it sets up again while Home Assistant is starting; then Home Assistant
-        has started. `before_started`: what happens in between (another integration loading late).
+        has started, and the recorder has compiled the hours it was down (and the one it stopped in) only then, as
+        Home Assistant's does. `before_started`: what happens in between (another integration loading late).
         `states_kept` False: as a real restart, the valves report again only once it has set up, so how long
         they have been on isn't known; True, as here a reload would, their states stay. `late`:
         entities of integrations that load after ours, and what each says at our set-up ("unavailable", as Home
@@ -208,6 +211,8 @@ class World:
                 self.hass.states.async_remove(e)
                 if said is not None:
                     self.hass.states.async_set(e, said, {"restored": True})
+        now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        self.compiled = now - dt.timedelta(hours=1 + down_min // 60)
         self.hass.set_state(CoreState.not_running)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.hass.async_block_till_done()
@@ -215,6 +220,7 @@ class World:
             self.set(v, state)
         if before_started:
             before_started()
+        self.compiled = None
         self.hass.set_state(CoreState.running)
         self.hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
         await self.hass.async_block_till_done()
@@ -317,9 +323,10 @@ class World:
             zone = next((k for k, z in zones.items() if z.get("valve") == entity), None)
             if d["domain"] != "switch" or d["service"] not in ("turn_on", "turn_off"):
                 continue
-            if zone is None:                        # a valve no zone has (any more): it just obeys
+            if zone is None:                        # a valve no zone has (any more): `disobeys` has it by entity
                 self.driven.append(("Open" if d["service"] == "turn_on" else "Close", entity, dt_util.now(self.tz)))
-                self.set(entity, "on" if d["service"] == "turn_on" else "off")
+                if "close" not in self.disobeys.get(entity, ()):
+                    self.set(entity, "on" if d["service"] == "turn_on" else "off")
                 continue
             ignores = self.disobeys.get(zone, ())
             on = d["service"] == "turn_on"
@@ -351,6 +358,9 @@ class World:
             raise HomeAssistantError("the controller refused")
 
     def stop(self) -> None:
+        rt = getattr(self.entry, "runtime_data", None)
+        if rt is not None:                          # whatever a test did, its state is read back whole (D-93)
+            assert stored.load(json.loads(json.dumps(stored.dump(rt.state))), rt.state)[1] == ()
         for p in self._patches:
             p.stop()
         self._patches.clear()

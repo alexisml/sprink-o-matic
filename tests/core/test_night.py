@@ -355,12 +355,16 @@ def test_the_trace_follows_the_night(settings):
                   tank=lambda i: 200 if 40 <= i < 70 else 5000, tank_filling=lambda i: 40 <= i < 70)
     run_ = summary(acts).trace.run
     assert [(s.at.strftime("%H:%M"), s.check, s.outcome, s.effect) for s in run_] == [
-        ("00:05", "pass", "run", "lawn 14 min, 350 L (set by block_max)"),
+        ("00:05", "pass", "run", "lawn time 14, water 350 (set by block_max)"),
         ("00:19", "wind", "wait", ""),                                   # one step per stretch, not per minute
         ("00:45", "tank", "wait", ""),
-        ("01:15", "pass", "run", "lawn 14 min, 350 L (set by block_max)"),
-        ("01:29", "pass", "run", "lawn 12 min, 300 L (set by owed)"),
+        ("01:15", "pass", "run", "lawn time 14, water 350 (set by block_max)"),
+        ("01:29", "pass", "run", "lawn time 12, water 300 (set by owed)"),
         ("01:41", "end", "pass", "done")]
+    assert [s.text for s in run_[:3]] == [
+        "Lawn: time 14, water 350, flow 25, set by block_max (owed 1000, tank 5000, window left 309)",
+        "waits: wind 3 (limit 12), gust 30 (limit 25)",
+        "waits: the tank has 200 above its reserve, the pass needs 350 and it is refilling"]
     assert run_[1].inputs == {"wind_kmh": 3.0, "wind_limit_kmh": 12.0, "gust_kmh": 30.0, "gust_limit_kmh": 25.0}
     assert run_[2].inputs == {"need_l": 350.0, "min_pass_l": 75.0, "tank_l": 200, "filling": True}
     assert run_[0].inputs["source"] == "meter" and run_[0].inputs["block_max_min"] == 14
@@ -390,7 +394,8 @@ def test_every_block_is_followed_by_the_soak(settings):
     soak = next(x for x in s.trace.run if x.check == "soak")
     assert soak.outcome == "wait" and soak.inputs == {"until": "2026-12-17T00:49-03:00", "soak_min": 30,
                                                       "soak_factor": 0.0}
-    assert soak.text == "waits: resting until 00:49 (set by the 30-min minimum)"
+    assert soak.text == "waits: resting until 00:49 (set by the minimum, 30)"
+    assert "(in a pass, 6 of 14 used; owed 300," in " ".join(x.text for x in s.trace.run)
 
 
 def test_the_pause_grows_with_the_pass_it_follows(settings):
@@ -399,8 +404,8 @@ def test_the_pause_grows_with_the_pass_it_follows(settings):
     sm = summary(acts)
     assert [(p.start.strftime("%H:%M"), p.minutes) for p in sm.passes] == [("00:05", 14), ("00:54", 6)]
     assert sm.waits_min == {"soak": 35}                                  # 2.5 x 14 beats the 10-min minimum
-    assert next(x for x in sm.trace.run if x.check == "soak").text.endswith("(set by 2.5 x the 14-min pass)")
-    assert s.waits.pause_after(3) == (10, "the 10-min minimum")
+    assert next(x for x in sm.trace.run if x.check == "soak").text.endswith("(set by 2.5 x the pass, 14)")
+    assert s.waits.pause_after(3) == (10, "the minimum, 10")
 
 
 def test_the_soak_and_the_tank_overlap_rather_than_add(settings):
@@ -431,7 +436,7 @@ def test_each_pass_is_bounded_by_our_own_maximum_not_the_controllers(settings):
     s = dataclasses.replace(settings, waits=dataclasses.replace(settings.waits, block_max_min=10))
     _, acts = run(s, begin({"lawn": 1000}), limit=40)
     assert [a.minutes for a in of(acts, Open)][:3] == [10, 10, 10]
-    assert summary(acts).trace.run[0].effect == "lawn 10 min, 250 L (set by block_max)"
+    assert summary(acts).trace.run[0].effect == "lawn time 10, water 250 (set by block_max)"
 
 
 def test_with_no_shortest_run_no_pass_is_under_a_minute(settings):
@@ -454,6 +459,7 @@ def test_an_unreachable_controller_before_a_run_waits_and_resumes(settings):
     _, acts = run(settings, begin({"lawn": 300}), controller_down=down((0, 10)))
     s = summary(acts)
     assert s.waits_min == {"unreachable": 10} and s.delivered_l == {"lawn": 300} and s.stopped is None
+    assert "the controller is back after 10" in [x.text for x in s.trace.run]
     assert [(i, a.minutes) for i, a in acts if isinstance(a, Open)] == [(10, 12)]
 
 
@@ -723,7 +729,8 @@ def test_the_driest_zone_goes_first_and_the_order_is_in_the_trace(settings):
     state, _ = run(_blocks(settings), _both(5, 5, lawn_dry=6.0, verge_dry=9.0), minutes=30)
     assert [p.zone for p in state.passes] == ["verge", "lawn"]
     (step,) = [s for s in state.trace.inputs if s.check == "order"]
-    assert list(step.inputs["order"]) == ["verge", "lawn"] and "driest first" in step.text
+    assert list(step.inputs["order"]) == ["verge", "lawn"]
+    assert step.text == "zone order tonight, the driest first: verge 9, lawn 6"
 
 
 def test_a_wait_at_the_zone_change_ends_the_block_and_the_soak_counts_from_the_last_close(settings):
@@ -840,7 +847,7 @@ def test_the_soak_after_a_block_counts_its_watering_minutes(settings):
     state, _ = run(_blocks(settings, soak_min=0, soak_factor=2), _both(10, 5), minutes=30)
     assert _passes(state) == [("lawn", 10, "00:05:00"), ("verge", 5, "00:15:30")]
     assert state.soak_until == START + 45 * MIN + dt.timedelta(seconds=30)
-    assert state.soak_by == "2 x the 15-min pass"
+    assert state.soak_by == "2 x the pass, 15"
 
 
 def test_a_restart_in_the_gap_goes_on_where_it_was(settings):

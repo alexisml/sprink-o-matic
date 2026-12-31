@@ -266,6 +266,22 @@ def test_the_money_says_what_makes_it_an_estimate(settings, metered, by_flow, by
         assert m.estimated_by == by and m.estimated == bool(by)
 
 
+@pytest.mark.parametrize("this, before, cost, is_", [
+    (False, False, 900, False), (True, False, 900, True), (False, True, 900, True),
+    (False, True, 0, False)])                                              # an estimate of nothing is nothing, exactly
+def test_the_12_months_are_an_estimate_when_any_of_them_is(settings, this, before, cost, is_):
+    use = MonthUse({"lawn": 250.0}, 3.0, estimated=this)
+    closed = [ClosedMonth(D(2026, 10, 1), 30, 20, cost, estimated=before), ClosedMonth(D(2026, 11, 1), 30, 20, 900)]
+    m = budget.money(settings, D(2026, 12, 6), use, closed, care=Care.NORMAL)
+    assert (m.estimated, m.estimated_12) == (this, is_)
+
+
+def test_a_month_that_no_longer_counts_makes_no_estimate(settings):
+    closed = [ClosedMonth(D(2025, 12, 1), 30, 20, 900, estimated=True),
+              *(ClosedMonth(D(2026, m, 1), 30, 20, 900) for m in range(1, 12))]
+    assert not budget.money(settings, D(2026, 12, 6), MonthUse({}, 3.0), closed, care=Care.YOLO).estimated_12
+
+
 def test_estimated_litres_flag_the_month(settings):
     runs = [budget.Run(dt.datetime(2026, 12, 5, 1), "lawn", 10, 250, "auto", estimated=True)]
     use = budget.month_use(runs, D(2026, 12, 1), D(2027, 1, 1), metered_total_m3=3.0)
@@ -390,8 +406,9 @@ def test_gone_quiet_in_off_on_a_forced_night_in_yolo_or_with_the_setting_off(set
 
 def test_gone_says_what_it_found(settings):
     from sprink_o_matic.core import gone, messages
+    """With no sum of money: it is sent to people with no format of theirs to write one in (D-90)."""
     text = messages.render(gone.message(_gone(settings), {"lawn": "Lawn", "verge": "Verge"}))
-    assert text == ("This month's irrigation budget is used up: about $ 2 000 of $ 2 550, with 10 days left. "
+    assert text == ("This month's irrigation budget is used up, with 10 days left. "
                     "Lawn: 5 of 9 mm now, 34.4 mm by the month's end without water · "
                     "Verge: 3 of 7 mm now, 32.4 mm by the month's end without water")
 

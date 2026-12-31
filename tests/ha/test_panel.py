@@ -14,6 +14,7 @@ from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.const import EVENT_PANELS_UPDATED
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.json import json_bytes
@@ -24,12 +25,16 @@ from custom_components.sprink_o_matic import panel, words
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import messages, view
 from custom_components.sprink_o_matic.core import state as S
+from tests.conftest import plain
 
 from .harness import World
 
 
 class Client:
-    """A websocket connection as `user`, recording what it is sent (as JSON, the way it goes out)."""
+    """A websocket connection as `user`, recording what it is sent (as JSON, the way it goes out), its figures as text
+    unless `marked`."""
+
+    marked = False
 
     def __init__(self, hass: HomeAssistant, user):
         self.got: list[dict] = []
@@ -38,7 +43,7 @@ class Client:
 
     def _send(self, m):
         raw = m if isinstance(m, (bytes, str)) else json_bytes(m)
-        self.got.append(json.loads(raw))
+        self.got.append(json.loads(raw) if self.marked else plain(json.loads(raw)))
 
     async def ask(self, hass: HomeAssistant, **msg) -> dict:
         self.id += 1
@@ -518,6 +523,42 @@ async def test_the_costs_have_a_real_nights_water_and_what_it_cost(hass: HomeAss
     assert v["money"]["spent"] == messages.money(float(hass.states.get("sensor.sprink_o_matic_month_cost").state))
 
 
+async def test_home_says_the_last_watering_and_whose_it_was(hass: HomeAssistant, world: World, options):
+    """D-95: a dry run's night is none; then a forced watering, a Live night and someone else's run."""
+    from .test_force import dry, force, forced_night
+    await world.install(options)
+    _, user = await _users(hass)
+
+    async def said() -> tuple[list[str], list[str]]:
+        v = await _view(hass, user)
+        return [plain(v["last"]["last_watering"][k]) for k in ("value", "under")], [
+            plain(z["last_watering"]) for z in v["zones"]]
+    none = (["—", "none recorded"], ["Last watering: none recorded"] * 2)
+    assert await said() == none
+    await world.until(dt.time(7))
+    assert world.rt.state.nights[-1].dry_run and any(r.source == "dry_run" for r in world.rt.state.runs)
+    assert await said() == none
+    await world.go_live()
+    await force(hass, world, "now", full=True, amount=5)
+    assert (await forced_night(world)).force
+    (_, under), zones = await said()
+    assert all(x.endswith(" · forced watering") for x in (under, *zones))
+    for _ in range(2):                                      # one rests the night after it watered, the other the next
+        dry(world, lawn=12.0, verge=12.0)
+        await world.until(dt.time(7))
+    (value, under), zones = await said()
+    assert value.startswith("about ") and under.endswith(" · regular night")
+    for zone, line in zip(("lawn", "verge"), zones, strict=True):
+        runs = [r for r in world.rt.state.runs if r.zone == zone]
+        litres = sum(r.litres for r in runs if r.night == runs[-1].night)
+        assert litres and f"about {round(litres)} L (" in line and line.endswith(" mm) · regular night")
+    await world.water("switch.valve_1", 10)
+    await world.minutes(2)
+    (_, under), (lawn, verge) = await said()
+    assert under.endswith(" · by someone else") and lawn.endswith(" · by someone else")
+    assert verge == zones[1]                                                             # each zone has its own
+
+
 async def test_home_says_how_it_is_with_the_figures_chosen(hass: HomeAssistant, world: World, options):
     """D-73: the banner, each zone's state and last days, through a Live night; the figures are a setting."""
     await world.install(options)
@@ -535,12 +576,29 @@ async def test_home_says_how_it_is_with_the_figures_chosen(hass: HomeAssistant, 
     for z in v["zones"]:
         assert (z["days"][-1]["kind"] == "watered") == (z["key"] in ran) and len(z["days"]) == 7
         assert hass.states.get(z["deficit_id"]).attributes["state_class"] == "measurement"    # so it has statistics
-    assert v["cards"] == ["limit", "water"]
-    seen = (await admin.ask(hass, type="sprink_o_matic/settings/get", page="home"))["result"]["page"]["seen"]
-    saved = await admin.ask(hass, type="sprink_o_matic/settings/save", page="home", seen=seen,
-                            values={"home_card_1": "month_litres", "home_card_3": "zones"})
-    assert saved["result"]["status"] == "saved"
-    assert (await _view(hass, user))["cards"] == ["month_litres", "water", "zones"]
+    assert v["cards"] == ["limit", "water", "last_rain", "last_watering"]
+    assert v["decimals"] is None
+    for values, kept in (({"home_card_1": "month_litres", "home_card_3": "zones"}, set()),
+                         ({"home_decimals": 0}, {"decimals"}), ({"home_decimals": None}, set())):
+        seen = (await admin.ask(hass, type="sprink_o_matic/settings/get", page="home"))["result"]["page"]["seen"]
+        saved = await admin.ask(hass, type="sprink_o_matic/settings/save", page="home", seen=seen, values=values)
+        assert saved["result"]["status"] == "saved"
+        v = await _view(hass, user)
+        assert v["cards"] == ["month_litres", "water", "zones", "last_watering"]
+        assert v["decimals"] == values.get("home_decimals")
+        # an empty one isn't stored: 2026.12.9 refuses the setting, whatever its value
+        stored = hass.config_entries.async_get_entry(world.rt.entry_id).options["settings"]["home"]
+        assert set(stored) - {"card_1", "card_2", "card_3", "card_4"} == kept
+
+
+async def test_the_sensors_of_money_leave_their_decimals_to_home_assistant(hass: HomeAssistant, world: World, options):
+    """D-90: a precision of ours would stand for the user's own on the panel."""
+    await world.install(options, whole=True)
+    money = [e for e in er.async_get(hass).entities.values() if e.platform == DOMAIN
+             and e.original_device_class == "monetary"]
+    assert {e.translation_key for e in money} == {"month_cost", "year_cost", "budget_left", "extra_cost", "budget_full",
+                                                  "budget_good"}
+    assert not any(e.options.get("sensor") for e in money)
 
 
 def _home(v: dict) -> tuple[str, str]:

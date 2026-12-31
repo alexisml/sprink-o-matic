@@ -19,7 +19,7 @@ import datetime as dt
 import json
 import threading
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Callable
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
@@ -30,7 +30,7 @@ from homeassistant.util import dt as dt_util
 
 from . import history, sun, words
 from .const import DOMAIN
-from .core import codec, messages, rain, sim, sim_report
+from .core import codec, messages, rain, sim, sim_report, view
 from .core import fields as F
 from .core import state as S
 from .core.model import Care, Settings
@@ -59,14 +59,19 @@ def simulations(hass: HomeAssistant) -> Simulations:
 
 # ---- a run ------------------------------------------------------------------------------------
 
+def _texts(placeholders: dict[str, Any]) -> dict[str, str]:
+    """As Home Assistant takes them; a figure stays one, for the panel (`words.error`)."""
+    return {k: v if isinstance(v, str) else str(v) for k, v in placeholders.items()}
+
+
 def _invalid(key: str, **placeholders: Any) -> ServiceValidationError:
     return ServiceValidationError(translation_domain=DOMAIN, translation_key=key,
-                                  translation_placeholders={k: str(v) for k, v in placeholders.items()})
+                                  translation_placeholders=_texts(placeholders))
 
 
 def _failed(key: str, **placeholders: Any) -> HomeAssistantError:
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=key,
-                              translation_placeholders={k: str(v) for k, v in placeholders.items()})
+                              translation_placeholders=_texts(placeholders))
 
 
 def entry_for(hass: HomeAssistant, entry_id: str) -> ConfigEntry:
@@ -130,7 +135,8 @@ async def async_simulate(hass: HomeAssistant, entry_id: str, data: dict) -> sim_
             if entry.state is not ConfigEntryState.LOADED:    # unloaded or removed after the last day
                 raise sim.Stopped
         except sim.Stopped:
-            raise _failed("sim_too_long", seconds=int(DEADLINE_S)) if late else _failed("sim_stopped") from None
+            raise (_failed("sim_too_long", seconds=messages.figure(DEADLINE_S)) if late
+                   else _failed("sim_stopped")) from None
         finally:
             cancel()
             sims.running.pop(entry_id, None)
@@ -143,7 +149,7 @@ async def _inputs(hass: HomeAssistant, entities: dict, req: sim_report.Request,
     first, last = sim_report.history_span(req, tz)
     got = await history.values(hass, entities, first, last)
     if not any(got.values()):
-        raise _invalid("sim_no_statistics", start=req.start)
+        raise _invalid("sim_no_statistics", start=messages.date(req.start))
     rows = history.hour_rows(got, first, last, source=rain.source(entities), forecast_mm=None)
     gusts, winds = await history.extremes(hass, entities, first, last)
     table = sun.days(hass, req.start - dt.timedelta(days=2), req.start + dt.timedelta(days=req.days + 2))
@@ -161,10 +167,11 @@ def _run(settings: Settings, own: Settings, inputs: sim.Inputs, req: sim_report.
 
 # ---- what is shown ----------------------------------------------------------------------------
 
-def shown(report: sim_report.Report, table: dict[str, str]) -> dict:
-    """The report as the action and the websocket answer it: its notes and its nights in words, and the notes' keys."""
+def shown(report: sim_report.Report, table: dict[str, str], write: Callable[[Any], str] = str) -> dict:
+    """The report as the action and the websocket answer it: its notes and its nights in words, and the notes' keys.
+    `write`: how the figures in them are written (`messages.render`)."""
     def words(all_of: Iterable) -> list[str]:
-        return [messages.render(m, table) for m in all_of]
+        return [messages.render(m, table, write=write) for m in all_of]
     dumped = codec.dump(report)
     return dumped | {"notes": words(sim_report.note_messages(report)), "note_keys": list(report.notes),
                      "days": [row | {"says": words(d.says)}
@@ -221,7 +228,8 @@ async def async_setup(hass: HomeAssistant) -> None:
         except HomeAssistantError as err:
             connection.send_error(msg["id"], err.translation_key or "simulation_failed", words.error(err, said))
             return
-        connection.send_result(msg["id"], shown(report, said) | {"money": sim_report.money_said(report)})
+        connection.send_result(msg["id"], shown(report, said, messages.marked)
+                               | view.render({"money": sim_report.money_said(report)}, said))
 
     @websocket_api.require_admin
     @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/simulate_stop", vol.Required("entry_id"): str})

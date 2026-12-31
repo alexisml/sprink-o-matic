@@ -250,11 +250,11 @@
         "data_description": {
           "window_start_at": "Una hora; o dejala vacía y elegí el sol abajo.",
           "window_start_sun": "Amanecer o atardecer, en lugar de una hora.",
-          "window_start_offset_min": "Minutos después de la hora o del sol; negativo: antes.",
+          "window_start_offset_min": "A cuánto de la hora o del sol empieza: 15 es 15 minutos después; -15, 15 minutos antes.",
           "window_start_earliest": "Un inicio más temprano que esto lo espera.",
           "window_end_at": "Una hora; o dejala vacía y elegí el sol abajo.",
           "window_end_sun": "Amanecer o atardecer, en lugar de una hora.",
-          "window_end_offset_min": "Minutos después de la hora o del sol; negativo: antes.",
+          "window_end_offset_min": "A cuánto de la hora o del sol termina: -15 es 15 minutos antes; 15, 15 minutos después.",
           "window_end_latest": "Un fin más tarde que esto termina acá."
         }
       },
@@ -340,18 +340,20 @@
       },
       "home": {
         "title": "Página de inicio",
-        "description": "Las cifras de arriba en el Inicio del panel. {error}",
+        "description": "Las cifras de arriba en el Inicio del panel, y cómo escribe el panel el dinero. {error}",
         "data": {
           "home_card_1": "Primera cifra",
           "home_card_2": "Segunda cifra",
           "home_card_3": "Tercera cifra",
-          "home_card_4": "Cuarta cifra"
+          "home_card_4": "Cuarta cifra",
+          "home_decimals": "Decimales del dinero"
         },
         "data_description": {
           "home_card_1": "La cifra de la izquierda.",
           "home_card_2": "La que va al lado.",
           "home_card_3": "Una más, abajo. Vacía: ninguna.",
-          "home_card_4": "La última. Vacía: ninguna."
+          "home_card_4": "La última. Vacía: ninguna.",
+          "home_decimals": "Con cuántos decimales va cada monto en el panel. Vacío: como los muestra Home Assistant, dos, o la precisión de visualización que le hayas puesto al sensor de ese monto."
         }
       }
     },
@@ -646,11 +648,11 @@
         "data_description": {
           "window_start_at": "Una hora; o dejala vacía y elegí el sol abajo.",
           "window_start_sun": "Amanecer o atardecer, en lugar de una hora.",
-          "window_start_offset_min": "Minutos después de la hora o del sol; negativo: antes.",
+          "window_start_offset_min": "A cuánto de la hora o del sol empieza: 15 es 15 minutos después; -15, 15 minutos antes.",
           "window_start_earliest": "Un inicio más temprano que esto lo espera.",
           "window_end_at": "Una hora; o dejala vacía y elegí el sol abajo.",
           "window_end_sun": "Amanecer o atardecer, en lugar de una hora.",
-          "window_end_offset_min": "Minutos después de la hora o del sol; negativo: antes.",
+          "window_end_offset_min": "A cuánto de la hora o del sol termina: -15 es 15 minutos antes; 15, 15 minutos después.",
           "window_end_latest": "Un fin más tarde que esto termina acá."
         }
       },
@@ -758,18 +760,20 @@
       },
       "home": {
         "title": "Página de inicio",
-        "description": "Las cifras de arriba en el Inicio del panel. {error}",
+        "description": "Las cifras de arriba en el Inicio del panel, y cómo escribe el panel el dinero. {error}",
         "data": {
           "home_card_1": "Primera cifra",
           "home_card_2": "Segunda cifra",
           "home_card_3": "Tercera cifra",
-          "home_card_4": "Cuarta cifra"
+          "home_card_4": "Cuarta cifra",
+          "home_decimals": "Decimales del dinero"
         },
         "data_description": {
           "home_card_1": "La cifra de la izquierda.",
           "home_card_2": "La que va al lado.",
           "home_card_3": "Una más, abajo. Vacía: ninguna.",
-          "home_card_4": "La última. Vacía: ninguna."
+          "home_card_4": "La última. Vacía: ninguna.",
+          "home_decimals": "Con cuántos decimales va cada monto en el panel. Vacío: como los muestra Home Assistant, dos, o la precisión de visualización que le hayas puesto al sensor de ese monto."
         }
       }
     },
@@ -949,6 +953,26 @@
     "setup_failed": {
       "title": "Sprink-O-Matic no pudo iniciar",
       "description": "Hay ajustes guardados que no se pueden usar, así que no se riega nada: {why}. Abre Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic): dice qué no puede usar y lo deja afuera. Pon ahí lo que haga falta y guarda. Si los guardó una versión más nueva, también puedes volver a instalar esa versión."
+    },
+    "settings_held": {
+      "title": "Sprink-O-Matic: hay ajustes guardados que no se pueden usar",
+      "description": "Estos ajustes guardados no se pueden usar, así que no se riega nada: {why}. Lo demás sigue con los últimos ajustes que funcionaron. Abre Ajustes en el panel de Sprink-O-Matic, o Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic): ponlos ahí y guarda. Después vuelve solo el modo que tenías."
+    },
+    "settings_held_off": {
+      "title": "Sprink-O-Matic: hay ajustes guardados que no se pueden usar",
+      "description": "Estos ajustes guardados no se pueden usar, así que no se riega nada: {why}. Lo demás sigue con los últimos ajustes que funcionaron. Abre Ajustes en el panel de Sprink-O-Matic, o Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic): ponlos ahí y guarda. El modo sigue en Apagado hasta que elijas otro."
+    },
+    "settings_passed": {
+      "title": "Sprink-O-Matic: hay ajustes guardados que no se pueden usar",
+      "description": "Estos ajustes guardados no se pueden usar: {why}. El riego no depende de ellos y sigue; en su lugar se usan los últimos que funcionaron. Abre Ajustes en el panel de Sprink-O-Matic, o Configurar (Configuración → Dispositivos y servicios → Sprink-O-Matic): ponlos ahí y guarda."
+    },
+    "state_lost": {
+      "title": "Sprink-O-Matic: algo guardado no se pudo leer",
+      "description": "Esta parte de lo que Sprink-O-Matic tenía guardado no se pudo leer y empieza de nuevo: {parts}. El riego depende de ella, así que el modo quedó en Apagado. Revisa lo que muestra ahora el panel (si es el nivel del tanque, toca Tanque lleno cuando esté lleno) y vuelve a elegir el modo. Una copia de seguridad anterior tiene los datos viejos."
+    },
+    "state_restarted": {
+      "title": "Sprink-O-Matic: algo guardado no se pudo leer",
+      "description": "Esta parte de lo que Sprink-O-Matic tenía guardado no se pudo leer y empieza de nuevo: {parts}. El riego sigue. No hay nada que hacer: ignora este aviso una vez leído."
     },
     "disabled_entity": {
       "title": "Sprink-O-Matic: {entity} está deshabilitada",
@@ -1218,7 +1242,9 @@
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
-        "month_litres": "El agua del mes"
+        "month_litres": "El agua del mes",
+        "last_rain": "La última lluvia",
+        "last_watering": "El último riego"
       }
     },
     "home_card_2": {
@@ -1229,7 +1255,9 @@
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
-        "month_litres": "El agua del mes"
+        "month_litres": "El agua del mes",
+        "last_rain": "La última lluvia",
+        "last_watering": "El último riego"
       }
     },
     "home_card_3": {
@@ -1240,7 +1268,9 @@
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
-        "month_litres": "El agua del mes"
+        "month_litres": "El agua del mes",
+        "last_rain": "La última lluvia",
+        "last_watering": "El último riego"
       }
     },
     "home_card_4": {
@@ -1251,7 +1281,9 @@
         "zones": "Zonas que riegan esta noche",
         "tank": "El nivel del tanque",
         "month_cost": "El costo del mes",
-        "month_litres": "El agua del mes"
+        "month_litres": "El agua del mes",
+        "last_rain": "La última lluvia",
+        "last_watering": "El último riego"
       }
     }
   },
@@ -1288,6 +1320,9 @@
     },
     "admin_only": {
       "message": "Solo un administrador puede cambiar el modo."
+    },
+    "mode_held": {
+      "message": "Los ajustes guardados no se pueden usar, así que el modo solo puede estar en Apagado. Ponlos primero en Ajustes y guarda."
     },
     "force_off": {
       "message": "Forzar el riego no está disponible con el modo Apagado."

@@ -1,6 +1,9 @@
+import {readFileSync} from "node:fs";
+import {join} from "node:path";
 import {expect, test, type Page} from "@playwright/test";
 
-import {LANGUAGES, LOST, PHONE, alerts, connection, hasElements, open, scene, text, words} from "./harness";
+import {money, number, time, written, type Locale} from "../src/format";
+import {FIXTURES, LANGUAGES, LOST, PHONE, alerts, connection, hasElements, open, profile, scene, text, words} from "./harness";
 
 // Home at a glance (D-73): the banner, the figures, the night's lines and timeline, and each zone's last days.
 
@@ -47,9 +50,9 @@ test("the banner is the first thing on Home, in every scene", async ({page}) => 
 });
 
 test("the figures are the ones chosen, in their order", async ({page}) => {
-  const view = scene("en", "week"), n = (x: number) => new Intl.NumberFormat("en").format(x);
+  const view = scene("en", "week"), n = (x: number) => number(x, profile("en"));
   await open(page, "en", view);
-  await expect(page.locator(".kpi")).toHaveCount(2);
+  await expect(page.locator(".kpi")).toHaveCount(4);
   await expect(page.locator(".kpi.limit .value")).toHaveText(`${n(view.tonight.limit.room_l)} L`);
   await expect(page.locator(".kpi.limit")).toContainText(view.tonight.limit.by);
   await expect(page.locator(".kpi.water .value")).toHaveText(`about ${n(view.tonight.litres)} L`);
@@ -62,6 +65,20 @@ test("the figures are the ones chosen, in their order", async ({page}) => {
 });
 
 for (const lang of LANGUAGES) {
+  test(`the last rain and the last watering are figures, and each zone has its own, in ${lang}`, async ({page}) => {
+    const w = words(lang);
+    for (const name of ["rained", "held", "fresh"]) {
+      const view = scene(lang, name);
+      await open(page, lang, view);
+      for (const which of ["last_rain", "last_watering"] as const) {
+        const lines = page.locator(`.kpi.${which} p`), {value, under} = view.last[which];
+        await expect(lines).toHaveText([w[`page.figure.${which}`], value, under]);
+      }
+      await expect(page.locator(".zone .last-watering")).toHaveText(view.zones.map((z: any) => z.last_watering));
+      await expect(page.locator(".zone .last-watering").first()).toBeVisible();                   // not folded away
+    }
+  });
+
   test(`the water is called planned only while it is a plan, in ${lang}`, async ({page}) => {
     const w = words(lang), kpi = page.locator(".kpi.water"), name = kpi.locator("p").first();
     await open(page, lang, scene(lang, "week"));
@@ -96,36 +113,50 @@ for (const lang of LANGUAGES) {
 test("a figure worked out from an estimate says so, and a sum of money stays on one line", async ({page}) => {
   const view = scene("en", "week");
   view.cards = ["water", "tank", "month_cost", "month_litres"];
-  view.money.spent = "$ 1 240";
+  view.money.spent = money(1240, profile("es"));
   const mark = (is: boolean) => { view.tonight.estimated = view.tank.estimated = view.water.estimated = is; view.money.estimated_by = is ? ["house"] : []; };
   mark(true);
   await open(page, "en", view);
   const said = await page.locator(".kpi .value").allTextContents();
   expect(said.every((s) => s.startsWith("about "))).toBe(true);
-  expect(await page.locator(".kpi.month_cost .value").textContent()).toBe("about $\u00a01\u00a0240");
+  expect(await page.locator(".kpi.month_cost .value").textContent()).toBe("about 1240,00\u00a0€");
   mark(false);
   await open(page, "en", view);
   expect((await page.locator(".kpi .value").allTextContents()).some((s) => s.includes("about"))).toBe(false);
   mark(true);
-  view.money.spent = "$ 0";                                                  // nothing is no estimate
+  view.money.spent = "€0.00";                                                 // nothing is no estimate
   await open(page, "en", view);
-  await expect(page.locator(".kpi.month_cost .value")).toHaveText("$\u00a00");
+  await expect(page.locator(".kpi.month_cost .value")).toHaveText("€0.00");
 });
 
 for (const lang of LANGUAGES) {
   test(`on the narrowest phone a marked figure is whole, in ${lang}`, async ({page}) => {
     await page.setViewportSize({width: 320, height: 640});
     const view = scene(lang, "week");
+    const sum = money(12345, profile(lang, {currency: "UYU"}));
     view.cards = ["limit", "water", "month_cost", "month_litres"];
-    Object.assign(view.money, {spent: "$ 12 345", estimated_by: ["house"]});
+    Object.assign(view.money, {spent: sum, estimated_by: ["house"]});
     Object.assign(view.water, {litres: 123456, estimated: true});
     Object.assign(view.tonight, {litres: 12345, estimated: true});
     await open(page, lang, view, {narrow: true});
-    for (const value of await page.locator(".kpi .value").all()) {
+    const wide = scene(lang, "held"), also = page.locator(".kpi .value");
+    const fits = async () => { for (const value of await also.all()) {
       expect(await value.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
       const [box, card] = [await value.boundingBox(), await value.locator("xpath=ancestor::*[contains(@class, 'kpi')][1]").boundingBox()];
       expect(box!.x + box!.width).toBeLessThanOrEqual(card!.x + card!.width);
-    }
+    } };
+    await fits();
+    const lines = await page.locator(".kpi.month_cost .value").evaluate((e, of) => {
+      const text = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), range = document.createRange();
+      while (text.nextNode() && !text.currentNode.textContent!.includes(of));
+      const from = text.currentNode.textContent!.indexOf(of);
+      range.setStart(text.currentNode, from);
+      range.setEnd(text.currentNode, from + of.length);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    }, sum);
+    expect(lines, "the sum on one line, its currency too").toBe(1);
+    await open(page, lang, wide, {narrow: true});
+    await fits();
   });
 }
 
@@ -176,7 +207,7 @@ for (const lang of LANGUAGES) {
     await open(page, lang, view, {narrow: true});
     const rows = page.locator(".tonight .row");
     await expect(rows).toHaveCount(2 + view.zones.length);
-    await expect(rows.first()).toContainText("00:05–06:30");
+    await expect(rows.first()).toContainText(["00:05", "06:30"].map((at) => time(at, profile(lang))).join("–"));
     await expect(rows.last()).toContainText(view.tonight.cost);
     await expect(rows.nth(1)).toContainText(`${view.zones[0].tonight.minutes} min · `);
     await expect(rows.nth(1)).toContainText(` min · ${w["page.about"].replace("{figure}", "")}`);
@@ -184,7 +215,7 @@ for (const lang of LANGUAGES) {
     await opened(page, "plan");
     const plan = page.locator(".timeline");
     await expect(plan.locator(".block:not(.window)")).toHaveCount(view.tonight.passes.length);
-    await expect(plan).toContainText(view.tonight.passes[0].start.slice(11, 16));
+    await expect(plan).toContainText(time(view.tonight.passes[0].start, profile(lang)));
     await expect(plan).not.toContainText(/\d L\b/);
     await expect(plan).not.toContainText(view.tonight.cost);
     const [window, first] = [await plan.locator(".block.window").boundingBox(), await plan.locator(".block:not(.window)").first().boundingBox()];
@@ -296,6 +327,17 @@ for (const lang of LANGUAGES) {
   });
 }
 
+for (const [lang, says] of [["en", "3 mm to spare"], ["es", "Sobran 3 mm"]] as const) {
+  test(`a zone with more water than it needs says how much it has to spare, with no minus, in ${lang}`, async ({page}) => {
+    await open(page, lang, scene(lang, "rained"));
+    const [short, spare] = await page.locator(".zone .deficit").all();
+    await expect(short).toHaveText(lang === "en" ? "Deficit 5 of 9 mm" : "Déficit 5 de 9 mm");
+    expect(await spare.innerText()).toBe(says);                                            // as read: it opens a line
+    await expect(page.locator(".zone").nth(1).getByRole("meter")).toHaveAccessibleName(`Verge: ${says[0].toLowerCase()}${says.slice(1)}`);
+    await expect(page.locator("main")).not.toContainText(/[-−]\s?\d+([.,]\d+)? mm/);
+  });
+}
+
 test("a day's sentence shows beside its mark by a pointer and by the keyboard's focus, and a press goes on as before", async ({page}) => {
   const view = scene("es", "week"), {errors} = await open(page, "es", view);
   const days = page.locator(".zone").first().locator(".day"), beside = page.locator("ha-tooltip[open]");
@@ -323,10 +365,10 @@ test("a day's sentence shows beside its mark by a pointer and by the keyboard's 
 test("one number format: the litres in the integration's sentences are as the page's own", async ({page}) => {
   const view = scene("en", "watering");
   const [lawn, verge] = view.zones.map((z: any) => z.tonight), [mark] = view.zones[0].days.slice(-1);
-  lawn.says = "water about 2850 L (10 mm)";
-  verge.says = "the budget doesn't reach (1200 of 13000 L)";
-  mark.says = "watered, 1450 L";
-  view.zones[1].name = "Bed 2026";                                          // no litres: left alone
+  lawn.says = "water about ⟦n:2850⟧ L (⟦n:10⟧ mm)";                         // as the integration sends them
+  verge.says = "the budget doesn't reach (⟦n:1200⟧ of ⟦n:13000⟧ L)";
+  mark.says = "watered, ⟦n:1450⟧ L";
+  view.zones[1].name = "Bed 2026";                                          // no figure: left alone
   await open(page, "en", view);
   await page.locator(".zone").first().locator(".day").last().click();
   await expect(page.locator(".picked")).toContainText("watered, 1,450 L");
@@ -335,6 +377,32 @@ test("one number format: the litres in the integration's sentences are as the pa
   expect(said).toContain("(1,200 of 13,000 L)");
   expect(said).toContain("Bed 2026");
   expect(said).not.toMatch(/\d{4,} L/);
+});
+
+test("numbers, money and hours are as the user's profile has them, and change with it on an open page", async ({page}) => {
+  const view = JSON.parse(readFileSync(join(FIXTURES, "es", "planned.json"), "utf-8"));       // as the integration sends it
+  view.cards = ["water", "month_cost"];
+  view.tonight.litres = 12345;
+  const said = async (chosen: Partial<Locale>) => {
+    const l = profile("es", chosen), at = (iso: string) => time(iso, l), {window} = view.tonight;
+    await expect(page.locator(".kpi.water .value")).toContainText(`${number(12345, l)} L`);
+    await expect(page.locator(".kpi.month_cost .value")).toContainText(written(view.money.spent, l));
+    await expect(page.locator(".tonight .row").first()).toContainText(`${at(window.start)}–${at(window.end)}`);
+    expect(await text(page)).not.toMatch(/[⟦⟧]/);
+  };
+  const euros = {number_format: "comma_decimal", time_format: "12"}, pesos = {number_format: "decimal_comma", time_format: "24", currency: "UYU"};
+  const {asked} = await open(page, "es", view, {chosen: euros});
+  await said(euros);
+  await expect(page.locator(".kpi.water .value")).toContainText("12,345 L");
+  await page.evaluate(({currency, ...chosen}) => { const p = document.querySelector("sprink-o-matic-panel") as any;
+    p.hass = {...p.hass, locale: {...p.hass.locale, ...chosen}, config: {...p.hass.config, currency}}; }, pesos);
+  await said(pesos);
+  await expect(page.locator(".kpi.water .value")).toContainText("12.345 L");
+  const subscribed = async () => (await asked()).filter((m: any) => m.type === "sprink_o_matic/subscribe").length;
+  expect(await subscribed()).toBe(2);
+  await page.evaluate(() => { const p = document.querySelector("sprink-o-matic-panel") as any; p.hass = {...p.hass, locale: {...p.hass.locale}}; });
+  await said(pesos);
+  expect(await subscribed()).toBe(2);                                                    // the same profile: nothing is asked again
 });
 
 test("what a person opened stays open while the figures change under it", async ({page}) => {
@@ -518,7 +586,7 @@ test.describe("the chart's parts", () => {
       await opened(page, "history");
       const chart = page.locator("sprink-o-matic-week ha-chart-base");
       await expect(chart).toBeAttached();
-      return chart.evaluate((e: any) => ({data: e.data, options: {...e.options, tip: e.options.tooltip.valueFormatter(12)}, now: Date.now(),
+      return chart.evaluate((e: any) => ({data: e.data, options: {...e.options, tip: e.options.tooltip.valueFormatter(12), tick: e.options.yAxis.axisLabel.formatter(50)}, now: Date.now(),
         span: [Number(e.options.xAxis.min), Number(e.options.xAxis.max)]}));
     };
     const {data, options, span, now} = await read("#123456", "#abcdef");
@@ -538,7 +606,7 @@ test.describe("the chart's parts", () => {
       {type: "line", id: "limit", name: "Needs water", showSymbol: false, color: "#123456", lineStyle: {width: 1.5}, data: [[span[0], 100], [expect.any(Number), 100]]},
     ]);
     expect(options).toMatchObject({
-      xAxis: {type: "time"}, yAxis: {type: "value", axisLabel: {formatter: "{value}%"}, min: -100, max: 200, interval: 100}, tooltip: {trigger: "axis"}, tip: "12%",
+      xAxis: {type: "time"}, yAxis: {type: "value", min: -100, max: 200, interval: 100}, tooltip: {trigger: "axis"}, tip: "12%", tick: "50%",
       grid: {top: 12, left: 4, right: 12, bottom: 4, containLabel: true}});
     expect(Math.abs(now - span[1])).toBeLessThan(60_000);
     expect((span[1] - span[0]) / (24 * HOUR)).toBeCloseTo(view.zones[0].days.length, 2);

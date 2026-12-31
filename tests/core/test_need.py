@@ -161,7 +161,7 @@ def test_need_is_the_rules_with_money_off():
     assert rich.projected.need_l == poor.projected.need_l == yolo.projected.need_l
     assert rich.so_far.covered_l == {"lawn": 3000, "verge": 0} and poor.so_far.covered == 0
     assert poor.projected.covered < rich.projected.covered
-    assert yolo.projected.covered > poor.projected.covered       # YOLO: the days left are covered
+    assert yolo.projected.covered > poor.projected.covered       # No limit: the days left are covered
     assert rich.since == SINCE and 0 < rich.so_far.need < rich.projected.need
     assert sum(d.need_l for d in rich.days) == pytest.approx(rich.projected.need, abs=1)
 
@@ -546,7 +546,7 @@ SHUT = {"end": {"at": "00:45"}}
     ({"budget": AMPLE}, range(16, 24), Care.YOLO, ("lost_nights",)),
     ({"budget": AMPLE | {"summer": 400}, "window": SHUT}, (), Care.NORMAL, ("budget", "window")),
     ({"budget": AMPLE, "window": SHUT}, (), Care.NORMAL, ("window",)),
-], ids=["none", "budget", "budget after lost nights", "year", "lost nights", "lost nights in YOLO", "budget and window",
+], ids=["none", "budget", "budget after lost nights", "year", "lost nights", "lost, no limit", "budget and window",
         "window"])
 def test_the_month_names_its_own_limit(over, off, care, found):
     n = need.work_out(lived(made(**over), off, care=care))

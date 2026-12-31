@@ -29,6 +29,7 @@ import math
 import statistics
 from dataclasses import dataclass
 
+from .messages import figure
 from .model import Settings, Zone
 from .warn import Warn
 
@@ -209,14 +210,14 @@ def warnings(settings: Settings, learned: dict[str, Learned], metered: set[str])
     for z in settings.zones:
         got = learned.get(z.key, Learned())
         if got.changed is not None:
-            out.append(Warn("flow_changed", {"zone": z.name, "was": f"{got.changed.was:.3g}",
-                                             "now": f"{got.changed.now:.3g}"}, zone=z.key))
+            out.append(Warn("flow_changed", {"zone": z.name, "was": figure(got.changed.was, ".3g"),
+                                             "now": figure(got.changed.now, ".3g")}, zone=z.key))
         if z.key in metered and not (z.estimate_lpm and z.estimate_lpm > 0):
             out.append(Warn("estimate_missing", {"zone": z.name}, zone=z.key))
         b = bounds(settings, z)
         if got.normal is not None and not b.least <= got.normal <= b.high:
-            out.append(Warn("meter_off", {"zone": z.name, "measured": f"{got.normal:.3g}", "least": f"{b.least:.3g}",
-                                          "most": f"{b.high:.3g}"}, zone=z.key))
+            out.append(Warn("meter_off", {"zone": z.name, "measured": figure(got.normal, ".3g"),
+                                          "least": figure(b.least, ".3g"), "most": figure(b.high, ".3g")}, zone=z.key))
         if got.silent >= SILENT_RUNS:
             out.append(Warn("meter_silent", {"zone": z.name, "runs": f"{got.silent}"}, zone=z.key))
     return out

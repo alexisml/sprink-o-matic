@@ -36,13 +36,14 @@ def step(check: str, outcome: str, rule: str = "", effect: str = "", at: dt.date
     return Step(check, outcome, rule, {k: plain(v) for k, v in inputs.items()}, effect, at, text)
 
 
-def num(x, unit: str = "") -> str:
-    """A number for a sentence: one decimal at most, 'inf' as 'unlimited'."""
+def num(x) -> str:
+    """A number for a sentence: one decimal at most, 'inf' as 'unlimited'. Bare, with no unit and no currency (D-90):
+    the sentence says of what it is, and the step's inputs have the unit in their names."""
     if x is None:
         return "unknown"
     if isinstance(x, float) and math.isinf(x):
         return "unlimited"
-    return f"{x:,.1f}".rstrip("0").rstrip(".") + unit
+    return f"{x:.1f}".rstrip("0").rstrip(".")
 
 
 def plain(v):

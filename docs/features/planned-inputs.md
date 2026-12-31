@@ -213,7 +213,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 
 ### F-224 Clear, safe fallbacks when an input is missing, unavailable or stale
 - **Want:** I want each input to have one clear fallback for when it isn't set, is unavailable or has stopped reporting, and to be told when a fallback is in use.
-- **Status:** Shipped 2026.12.1 (D-42); the soil probes' false `missing_entity` repair fixed in 2026.12.3
+- **Status:** Shipped 2026.12.1 (D-42); the soil probes' false `missing_entity` repair fixed in 2026.12.3; the repairs name the entity: not in 2026.12.9 yet; a night waits up to 5 minutes for the sensors after a start (D-91): not in 2026.12.9 yet
 - **Before (2026.12.0),** read from `config_flow.py`, `const.py`, `inputs.py`, `runtime.py`, `core/state.py`, `core/night.py` and `core/planner.py`. Nothing checked an input's age except "Last run" (within 2 minutes of the own count). A cell in **bold** is silent or surprising.
 
 | Input | Required? | If not provided | If unavailable or unknown | Where you are told |
@@ -261,7 +261,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 
 ### F-225 Every setting can be changed after adding the integration
 - **Want:** I want to change, add and remove any setting or input after the integration is set up, without deleting and re-adding it.
-- **Status:** Shipped 2026.12.1 (D-60); the zone keys by number and the names 2026.12.3
+- **Status:** Shipped 2026.12.1 (D-60); the zone keys by number and the names 2026.12.3; a removed zone's entities go and its name stays in the books (D-92): not in 2026.12.9 yet
 - **Decided (D-60):** on zone keys, "B" (a key change is refused in the YAML editor too), and "lets call the internal key by zone number or something like that, then the key needs a zone name".
 - **Before (2026.12.0):**
   - **Configure** (the options flow) opened the same three steps, prefilled with every setting, those left at their defaults included. Saving reloads the integration. So every setting can already be edited after creation.
@@ -295,7 +295,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
 
 ### F-226 Every setting has a form field
 - **Want:** I want to set everything through normal form fields, not by writing YAML.
-- **Status:** Shipped 2026.12.1 (D-42); Configure opens on any stored settings, and plainer names (D-74): 2026.12.7
+- **Status:** Shipped 2026.12.1 (D-42); Configure opens on any stored settings, and plainer names (D-74): 2026.12.7; whole numbers stored as typed: not in 2026.12.9 yet
 - **Before (2026.12.0):** the settings were one YAML object (`ObjectSelector`); only the inputs were form fields. A typo was caught only as "unknown settings", and a time typed without quotes failed (X-13).
 - **Rules:**
   - When Configure opens, then a menu shows the groups:
@@ -328,7 +328,7 @@ The probes themselves are picked with the zone's inputs, one or more moisture or
   - **What a field can show stays,** though refused: out of range, empty, a price lost. Save names it, as before. So does it name what is missing.
   - **A number is finite and has a range with two ends,** at every setting (`fields.FIELDS`; a budget goes to 1e12, a volume to 1e9 m³). Infinity and "not a number" are a wrong kind of value but in the last price step, whose end it is, so they are left out and named. A number out of its range stays in its field and Save names it. An area starts at 0.01 m² (writer's default): when every zone's is next to nothing, the number of waterings the budget pays has no end. A number nearer zero than 10^-9, at any setting, is read as 0, for the same reason.
   - **What a page tells of the settings as a whole** (the window over the year, the coverage, the plan before and after a change) isn't told while one of them is refused: it never keeps a page from opening.
-  - **All that is refused stops the setup** (`fields.unusable`), every fault named at once by F-236's repair: a value of another kind, one out of its range, one that is empty, or must be given and isn't, two that contradict each other, a name nobody knows, a part of another shape, two zones with one key, an input that isn't an entity. Many of them used to load, and then broke a plan, the panel (which stayed on "Loading…") or a night, some with nothing named. What is inside a part of another shape can't be read, so that part is named and not what it lacks.
+  - **All that is refused holds the watering** (`fields.unusable`; up to 2026.12.9, and when no settings that worked are kept, it stops the setup; D-93), every fault named at once by a repair: a value of another kind, one out of its range, one that is empty, or must be given and isn't, two that contradict each other, a name nobody knows, a part of another shape, two zones with one key, an input that isn't an entity. Many of them used to load, and then broke a plan, the panel (which stayed on "Loading…") or a night, some with nothing named. What is inside a part of another shape can't be read, so that part is named and not what it lacks.
     - **Three of the settings' own values are refused and load all the same** (`Problem.loads`), because an earlier release's forms stored them and they work: a price lost (F-061), a flow estimate under the minimum that came later (down to 0.00005 L/min), and two zones with one name. Save names them.
     - **What takes more than the settings to tell loads too,** though the forms refuse it, as they did before: a tank with nothing to count it or a meter without its place or its zone's estimate (they need the inputs), a window that is empty all year or runs into the next night (the calendar), and two zone names that make one entity id (Home Assistant).
     - Whatever is accepted loads, however it is written: text for the tariff's rows, a month alone, a number in quotes.

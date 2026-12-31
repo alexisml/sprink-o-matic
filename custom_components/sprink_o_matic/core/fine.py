@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from . import failed, input_table
 from . import state as S
 from .events import NORMAL_ENDS
-from .messages import Join, Message, Past
+from .messages import Join, Message, Past, figure
 from .model import Mode, Settings
 from .night import HOLDS, Phase, Stop, Summary, mode_ends, under_way
 from .planner import Why
@@ -81,7 +81,7 @@ def valve_held(state: S.State, zone: str) -> Message | None:
 
 def over_max(lim: dict) -> Message | None:
     """The plan whose limit this is is held at the absolute maximum per night (D-58)."""
-    return Message("panel.limit_plan_max", {"max_l": f"{lim.get('absolute_l') or 0:.0f}"}) \
+    return Message("panel.limit_plan_max", {"max_l": figure(lim.get('absolute_l') or 0)}) \
         if lim.get("reached_max") else None
 
 
@@ -90,11 +90,6 @@ def last_stopped(state: S.State) -> Past | None:
     n = state.night
     return Past(Message(f"panel.last_stopped.{'dry_run' if n.dry_run else 'live'}",
                         {"says": Message(f"stop.{n.stopped}")})) if n.stopped else None
-
-
-def name(settings: Settings, key: str) -> str:
-    """The zone's name; its key if the zone left the settings while its night runs (an options change)."""
-    return next((z.name for z in settings.zones if z.key == key), key)
 
 
 def summary(state: S.State) -> tuple[Summary | None, bool]:
@@ -109,7 +104,7 @@ def reasons(settings: Settings, state: S.State, read: Read) -> list[Reason]:
     """Why it isn't fine, the worst first; empty: all is in order. In Off nothing is due, so only what a person must
     know or did themself is left."""
     out = [Reason(BAD, "problem", read.alert, always=True)] if read.alert else []
-    out += [Reason(BAD, "problem", _about(settings, z.key, held), (z.key,), held, always=True)
+    out += [Reason(BAD, "problem", _about(settings, state, z.key, held), (z.key,), held, always=True)
             for z in settings.zones if (held := valve_held(state, z.key))]
     if state.mode is not Mode.OFF:
         out += _night(settings, state, read) + _inputs(settings, state, read)
@@ -120,8 +115,9 @@ def reasons(settings: Settings, state: S.State, read: Read) -> list[Reason]:
     return sorted(out, key=lambda r: WORST_FIRST.index(r.tone))
 
 
-def _about(settings: Settings, zone: str, why: Message) -> Message:
-    return Message("panel.banner.sentence", {"says": Message("verdict", {"zone": name(settings, zone), "why": why})})
+def _about(settings: Settings, state: S.State, zone: str, why: Message) -> Message:
+    return Message("panel.banner.sentence", {"says": Message("verdict", {
+        "zone": S.zone_name(state, settings, zone), "why": why})})
 
 
 def _night(settings: Settings, state: S.State, read: Read) -> list[Reason]:
@@ -158,6 +154,8 @@ def _inputs(settings: Settings, state: S.State, read: Read) -> list[Reason]:
                               _owed(settings, state), _wont_water(state, Message(f"panel.why.{kind}")),
                               instead=not running(state)))
     others = [x for x in read.lacks if x not in (*down, *wind)]
+    if read.starting and others:                 # one still loading isn't a fault yet (D-91)
+        return [*out, Reason(WAIT, "waiting", Message("panel.lack.starting", {"names": names(others)}))]
     return out + [Reason(WAIT, "warned", Message(f"panel.lack.{kind}", {
         "names": names(x for x in others if x.kind == kind)})) for kind in dict.fromkeys(x.kind for x in others)]
 
@@ -200,7 +198,7 @@ def _zones(settings: Settings, state: S.State) -> list[Reason]:
         k, why = z.key, s.verdicts.get(z.key) if s else None
 
         def about(tone: str, title: str, says: Message, state_: Message, zone: str = k) -> Reason:
-            return Reason(tone, title, _about(settings, zone, says), (zone,), state_, verdict=True)
+            return Reason(tone, title, _about(settings, state, zone, says), (zone,), state_, verdict=True)
 
         hand = None if on else _by_hand(state, k)
         if hand or why in BY_HAND:

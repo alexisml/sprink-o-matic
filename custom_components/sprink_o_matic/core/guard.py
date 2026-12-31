@@ -129,6 +129,14 @@ def step(ours: dict[str, Ours], *, open_valves: frozenset, closed_valves: frozen
     return out, closes
 
 
+def orphans(ours: dict[str, Ours], zones: set[str], *, open_valves: frozenset, closed_valves: frozenset,
+            now: dt.datetime) -> frozenset[int]:
+    """The valves of ours whose zone is gone from the settings and that may still water, so that no other opens yet
+    (D-92): on, or unreadable for as long as its run could last. Its entity may be gone with the zone, for good."""
+    return frozenset(o.valve for zone, o in ours.items() if zone not in zones and (
+        key(o) in open_valves or key(o) not in closed_valves and o.until is not None and now < o.until))
+
+
 def unwatched(ours: dict[str, Ours], *, closed_valves: frozenset, now: dt.datetime) -> list[Close]:
     """What closes when the watch itself, or the count of the water, fails (F-236): every valve of ours that doesn't
     read off, whoever tends it, at every try. Only while a run of ours can last: with no watch nothing lets go of a

@@ -15,6 +15,13 @@ def test_the_container_has_the_browsers_of_the_panels_own_playwright():
     assert mutate.image(other).endswith(":v9.8.7-noble")
 
 
+def test_it_takes_two_workers_unless_told_otherwise():
+    """On every part: a machine in use is slowed by more, and one with many cores can be given them."""
+    assert mutate.options([]).workers == 2 and mutate.options(["core", "--workers", "6"]).workers == 6
+    assert " -n 6 " in mutate.pytest_command(6, []) and mutate.pytest_command(6, []).endswith(" tests/core")
+    assert mutate.pytest_command(2, ["tests/a.py", "tests/b.py"]).endswith(" tests/a.py tests/b.py")
+
+
 def test_the_lines_changed_are_the_new_ones_by_file():
     """One line, several, and lines only taken out, which leave nothing to break; a file taken out has none."""
     assert mutate.changed("""\

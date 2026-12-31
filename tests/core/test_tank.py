@@ -2,6 +2,7 @@ import dataclasses
 import datetime as dt
 
 import pytest
+from sprink_o_matic.core import alerts
 from sprink_o_matic.core import tank as T
 from sprink_o_matic.core.model import Mode
 from sprink_o_matic.core.tank import CycleCheck
@@ -870,6 +871,8 @@ def test_a_tank_last_seen_low_is_held_not_assumed(settings, level, band, full_si
     for i in range(2, 60):
         st = S.tank_minute(st, s, NOW + i * M, level_set=True, down=True)
     assert S.tank_failure(st, s)[0] == kind and (st.tank.estimate_l == count or kind == "tank_assumed")
+    assert dict(alerts.tank_warnings(st, s, None))[kind].get("read") == (
+        f"{level}" if kind == "tank_held_low" else None)
     got = S.plan(st, s, NOW + H, (NOW + H, NOW + 9 * H), S.Outlook()).summary.delivered_l
     assert (sum(got.values()) <= max(count - 500, 0)) is (kind == "tank_held_low")
 

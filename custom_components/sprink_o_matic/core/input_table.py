@@ -127,6 +127,9 @@ DECIDING = frozenset({"temperature", "humidity", "wind", "solar", "pressure", "r
 # ... and what a plan reads besides: one just changed has said nothing yet
 PLANNED = DECIDING | {"tank_level", "tank_fill", "supply_total", "supply_flow", "meter_total", "meter_flow"}
 
+# ... and what a night waits for after a start (D-91): the wind and the rain now too. The controller has its own wait
+AWAITED = PLANNED | {"gust", "raining"}
+
 
 def changed(before: dict, after: dict) -> set[str]:
     """The inputs, by key, whose entities differ between two entity maps."""

@@ -65,7 +65,7 @@ The same sentence goes to the logbook when the night ends ([F-091](../features/m
 | *Zone*: no flow known, not watered | The zone was due but has no flow: it is dropped for tonight. |
 | *Zone*: *L* L left, less than the shortest pass | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). |
 | night stopped: *reason* | The night stopped early (below). |
-| Soil probe *entity* in *Zone*: soaked (or dry) point learned, *N* %. | A probe learned a reference point (any hour, not only at night). |
+| Soil probe *name* in *Zone*: soaked (or dry) point learned, *N* %. | A probe learned a reference point (any hour, not only at night). |
 | *the last-night sentence* | The night ended. |
 
 Waits are not logged one by one. They show in the Phase sensor while they last, and as totals in the last-night sentence.
@@ -80,7 +80,7 @@ These are the verdicts, as they are told before and during a night; once it is o
 | skipped tonight | Its "skip tonight" switch was on. | Nothing: the switch turned itself off. |
 | no deficit calculated yet | The zone has no balance yet. | A newly added zone gets one at the next hourly update. |
 | no rain data | More than 2 of the last 24 hours had no rain figure ([F-008](../features/watering.md#f-008-rain-totals-unknown)). In a zone with soil probes, also that they don't say it is due. | Check the rain sensor and its statistics; see [Troubleshooting](troubleshooting.md#no-rain-data). |
-| not needed (*D* of *due* mm) | The deficit hasn't reached the due mark ([F-004](../features/watering.md#f-004-due-mark)). | Nothing. The trace says roughly how many days are left. |
+| not needed (*D* of *due* mm) | The deficit hasn't reached the due mark ([F-004](../features/watering.md#f-004-due-mark)). After rain it can say "(*N* mm to spare)": the soil has more than it needs (**not in 2026.12.9 yet:** there it is a negative *D*). | Nothing. The trace says roughly how many days are left. |
 | watered last night | It got at least a minimum dose the night before from real runs ([F-005](../features/watering.md#f-005-not-two-nights-running)). | Nothing. |
 | resting after a watering | It was watered on an earlier night, within its rest nights (`rest_nights`). | Nothing. |
 | the soil is still wet | Its soil sensor reads at or above `wet_mark` ([F-006](../features/watering.md#f-006-soil-still-wet)). | Nothing; check `wet_mark` if it happens too often. |
@@ -156,6 +156,8 @@ The Alert sensor shows the first that applies:
 | Alert | Meaning | What to do |
 |---|---|---|
 | *Zone*: a valve Sprink-O-Matic opened is still on after 2 minutes of switching it off. … | Only after Live opened a valve that won't close ([In Live](controller.md#in-live)). | Check the valve now: it may still be watering. Close it at the controller. |
+| Nothing is watered: these stored settings can't be used. *Setting*: *why*. … | A stored setting that watering rests on is empty, missing or can't be read ([Setup](setup.md#changing-anything-later)). The mode is Off until it is put right. **Not in 2026.12.9 yet.** | Set it in **Settings** or Configure, and save. The alert says what comes after: the mode you had comes back by itself, or it stays Off because you chose Off. |
+| Nothing is watered: a part of what was saved couldn't be read, and starts over: *parts*. … | What Sprink-O-Matic keeps between restarts was damaged. The mode is Off. **Not in 2026.12.9 yet.** | Look at what it names, then choose the mode again. |
 | Watering has not run since the night of *date*: *why*. | The night can't start, and is tried again every minute of its window ([F-236](../features/planned-night.md#f-236-a-night-that-fails-is-never-silent)). *Why* says that the cause isn't known and the log has the error; until 2026.12.6 it can name a stored setting instead. Not in Off. | Set the setting, if it names one. Otherwise open the log, filtered on `sprink_o_matic`, and report the error. It goes when a night runs its first step; one with nothing due doesn't. |
 | The night of *date* started but couldn't go on: *why*. | The same, but the night had begun. Told at the second failure in a row; with water running, its valve is then closed and the night ends. If what fails is the watch on the valves or the reading of the meters, the valve closes at the first. With no water running the night's steps are tried again, and if they work it goes on and waters, with this alert still up. | As above. It goes when a night has watered and ended without it. |
 | Tonight's watering stopped: *reason*. | The controller stopped the night: it couldn't be reached, a valve didn't close, a valve didn't open (Live only), or a daily limit was reached; or there was no sunrise or sunset to set the window by. Shown until the next night begins. When it couldn't be reached, the alert names what couldn't be read instead: "Tonight's watering stopped: *Controller online, Lawn valve* couldn't be read for 15 minutes, or dropped out twice." | See the stop reasons above and [Your controller's limits](controller.md). |
@@ -170,12 +172,14 @@ The Alert sensor shows the first that applies:
 | No rain data from *your rain sensor or forecast* for more than 2 of the last 24 hours: no automatic watering tonight. | Rain totals are unknown ([F-008](../features/watering.md#f-008-rain-totals-unknown)). Without a source set, it says "no rain sensor or forecast set". With soil probes that count, it names the zones held ("…in *zones*. The other zones go by their soil probes: they water only if those say they are due."), or says that all the zones go by their probes. | See [Troubleshooting](troubleshooting.md#no-rain-data). |
 | The weather station is missing data: *N* of the last 24 hours use the month's normal (missing: *sensor names*). | More than 6 of the last 24 hours had no temperature, humidity, wind or daytime solar statistic ([F-003](../features/watering.md#f-003-missing-station-hours)). | Check the station. The balance carries on with `budget.et0_normal`. |
 | No soil probe has given a usable reading for a day (*zones*): the own balance alone. | A zone's probes have all been missing, stale, stuck or on a low battery for 24 hours. | Check the probes. Watering carries on with the balance. |
-| Soil probes and the balance disagree in *zone*: probes *P* mm, balance *B* mm, for 3 days. … | More than 8 mm apart for 3 days. Nothing stops. | Check the probes (their points, where they sit), or lower the probe trust. |
+| Soil probes and the balance disagree in *zone*: probes *P* mm, balance *B* mm (or *N* mm to spare), for 3 days. … | More than 8 mm apart for 3 days. Nothing stops. | Check the probes (their points, where they sit), or lower the probe trust. |
 | The controller stops a run after *N* min, too soon for passes of up to *M* min … | The controller's own run limit isn't at least a minute above `waits.block_max_min`. | Raise the controller's limit, or lower `waits.block_max_min` ([Troubleshooting](troubleshooting.md)). |
 
 ## Repairs
 
 **Settings → System → Repairs** lists a Sprink-O-Matic issue for each input that can't work ([F-224](../features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale)):
+
+*entity* is its name, or its id when it has none, as one that doesn't exist (**not in 2026.12.9 yet:** there it is always the id).
 
 | Repair | Meaning | What to do |
 |---|---|---|
@@ -191,7 +195,9 @@ A setup or a night that failed ([F-236](../features/planned-night.md#f-236-a-nig
 |---|---|---|
 | Sprink-O-Matic: watering doesn't run | The night can't start. It says since which night, and why, as the alert does. | As for the alert. It goes when a night runs its first step. |
 | Sprink-O-Matic: a night couldn't go on | A night started, and then its steps failed. | The same. It goes when a night has watered and ended without it. |
-| Sprink-O-Matic couldn't start | Stored settings that can't be used stop the integration, so nothing is watered. It names every one. The integration's own line in **Devices & services** says which too. | Open Configure: it names what it can't use and leaves it out. Set what you need, and save (up to 2026.12.6 Configure doesn't open on them: restore a backup from before). If a newer release stored them, you can install that release again instead. |
+| Sprink-O-Matic: stored settings can't be used | It names each. When watering rests on one, nothing is watered, and the rest goes on with the settings that last worked; when none does, watering goes on. **Not in 2026.12.9 yet.** | Set them in **Settings** or Configure, and save. The mode you had comes back by itself. To have it stay Off instead, press **Leave it Off** beside the warning on the panel, or choose Off with `select.select_option`; the repair then says so. |
+| Sprink-O-Matic: something saved couldn't be read | It names the part that was empty or damaged, and starts over: the mode, how dry each zone is (worked out again from the station's last 30 days), when each zone was last watered, the water and the money used, the tank's level, the last nights, the valves it had opened, the pauses and skips. Watering rests on these, so the mode is Off. For the rest (what the meters and the soil probes taught, the last days' weather, the notices), watering goes on. **Not in 2026.12.9 yet.** | Look at what the panel shows now, press **Tank full** when the tank is full, and choose the mode again. When watering goes on, there is nothing to do: ignore it. A backup from before has the old figures. |
+| Sprink-O-Matic couldn't start | Stored settings that can't be used, with none kept that worked, stop the integration, so nothing is watered. It names every one. The integration's own line in **Devices & services** says which too. | Open Configure: it names what it can't use and leaves it out. Set what you need, and save (up to 2026.12.6 Configure doesn't open on them: restore a backup from before). If a newer release stored them, you can install that release again instead. |
 
 These warnings are repairs too. Each can be ignored. They are also lines on the panel's main page, and dismissing one, with Home Assistant's **Ignore** or the panel's **Dismiss**, is for good: it moves to the panel's **Dismissed warnings**, where its entry keeps the latest figures and **Restore** brings it back. The exceptions: "a night reached the absolute maximum" asks again each night, the settings' coverage can come back (below), and the tank's sensor comes back at its next failure ([D-62](../DESIGN.md#d-62-dismissed-warnings-dismissed-for-good-one-list-with-restore-a-weekly-reminder)).
 

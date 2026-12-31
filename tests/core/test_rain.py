@@ -184,8 +184,11 @@ def test_a_midnight_reset_of_the_daily_total_is_not_a_fall():
 def test_a_rise_needs_a_quarter_hour_of_readings():
     assert rain.rise(_samples([3.0, 3.5, 4.0])) is None                   # 10 min
     assert rain.rise(_samples([3.0])) is None
-    window = rain.rise_window(_samples([1, 2, 3, 4], every_min=30), T0 + dt.timedelta(minutes=90))
-    assert [v for _, v in window] == [2, 3, 4]
+
+
+def test_a_rise_is_the_last_hours_whatever_else_is_kept():
+    kept = [(T0 + dt.timedelta(minutes=5 * i), min(i, 3) / 2) for i in range(16)]     # all of it over an hour ago
+    assert rain.rise(kept) == rain.rise(kept[3:]) == (0.0, 60.0)
 
 
 def test_the_rate_wins_over_the_rise_when_it_can_be_read():
@@ -252,12 +255,13 @@ def test_a_small_drop_is_jitter_not_a_reset():
     assert rain.rise([(t0, 0.3), (t0 + m, 0.0), (t0 + 2 * m, 0.0)]) == (0.0, 20.0)   # a quiet midnight reset
 
 
-def test_samples_are_kept_for_the_last_hour_only():
+def test_samples_are_kept_until_their_hour_is_counted():
     t0 = dt.datetime(2026, 12, 17, 22, 0, tzinfo=dt.UTC)
     s: list = []
     for i in range(180):
-        s = rain.sample(s, t0 + dt.timedelta(minutes=i), None if i == 100 else float(i) / 100)
-    assert len(s) == 61 and s[0][0] == t0 + dt.timedelta(minutes=119) and all(v is not None for _, v in s)
+        s = rain.sample(s, t0 + dt.timedelta(minutes=i), None if i == 120 else float(i) / 100)
+    first = t0 + dt.timedelta(minutes=179 - rain.KEPT_MIN)
+    assert len(s) == rain.KEPT_MIN and s[0][0] == first and all(v is not None for _, v in s)
 
 
 def test_a_gauge_set_but_not_known_yet_says_so_and_the_flag_counts_alone():

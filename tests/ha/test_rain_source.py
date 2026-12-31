@@ -142,3 +142,74 @@ async def test_solar_statistics_in_btu_are_converted(world: World, options):
     h = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=2)
     (row,) = await world.rt._hours(h, h)
     assert row.solar_wm2 == pytest.approx(315.459)
+
+
+# ---- the last rain on the panel's Home (D-95) ----
+
+async def _last_rain(hass: HomeAssistant, world: World) -> tuple[str, str]:
+    from tests.conftest import plain
+
+    from .test_panel import _users, _view
+    if not hasattr(world, "page"):
+        _, world.page = await _users(hass)
+        await _view(hass, world.page)
+    got = plain(world.page.events(world.page.id)[-1]["last"]["last_rain"])          # what the open page was sent last
+    return got["value"], got["under"]
+
+
+async def test_home_follows_a_rain_as_it_falls_and_says_when_it_ended(hass: HomeAssistant, world: World, options):
+    """From 10:20 to 10:50 the gauge goes up 0.2 mm every 3 minutes; the balance has that hour at 11:12."""
+    def total(now):
+        since = (now - now.replace(hour=10, minute=20, second=0)).total_seconds() / 60
+        return round(0.2 * min(max(since, 0) // 3, 10), 1)
+    world.sensors["sensor.rain_today"] = total
+    hour = dt.datetime(2026, 12, 16, 10, tzinfo=world.tz)
+    world.hourly["sensor.rain_today"] = lambda h: 2.0 if h == hour else 0.0
+    await world.install(options, at=MORNING)
+    assert await _last_rain(hass, world) == ("—", "none of 1 mm or more recorded")
+    await world.until(dt.time(10, 43))
+    assert await _last_rain(hass, world) == ("1.4 mm", "raining now, so far")
+    await world.until(dt.time(11, 5))
+    assert await _last_rain(hass, world) == ("2 mm", "raining now, so far")
+    await world.until(dt.time(11, 25))
+    assert await _last_rain(hass, world) == ("2 mm", "ended 2026-12-16 10:50")
+    await world.restart()
+    del world.page
+    assert await _last_rain(hass, world) == ("2 mm", "ended 2026-12-16 10:50")
+
+
+async def test_the_last_rain_never_goes_back_as_its_hours_are_counted(hass: HomeAssistant, world: World, options):
+    """0.1 mm a minute from 10:20 to 13:10. Each hour is counted at :12, and nothing of it is told twice."""
+    begins = dt.datetime(2026, 12, 16, 10, 20, tzinfo=world.tz)
+
+    def total(at):
+        return round(0.1 * min(max((at - begins) // dt.timedelta(minutes=1), 0), 170), 1)
+    world.sensors["sensor.rain_today"] = total
+    world.hourly["sensor.rain_today"] = lambda h: round(total(h + dt.timedelta(hours=1)) - total(h), 1)
+    await world.install(options, at=MORNING)
+    await _last_rain(hass, world)
+    seen = []
+    while dt_util.now(world.tz).time() < dt.time(14, 30):
+        await world.minutes(1)
+        now = dt_util.now(world.tz)
+        if total(now) >= 1:
+            value, under = await _last_rain(hass, world)
+            seen.append((now.time(), float(value.split()[0]), under, total(now)))
+    assert [x for x in seen if abs(x[1] - x[3]) > 0.11] == []     # a page is a minute behind
+    assert [b for a, b in zip(seen, seen[1:], strict=False) if b[1] < a[1]] == []
+    ended = [x[2] for x in seen if x[2].startswith("ended")]
+    assert set(ended) == {"ended 2026-12-16 13:10"} and len(ended) > 40 and seen[-1][1] == 17.0
+
+
+async def test_a_rain_by_the_forecast_says_so(hass: HomeAssistant, world: World, options):
+    by_hour = {10: 0.1, 11: 3.0, 12: 3.0}                                                 # at 10, under rain_min_mmh
+    world.forecast_mm = lambda h: by_hour.get(h.astimezone(world.tz).hour, 0.0)
+    await world.install(_forecast_only(options), at=MORNING)
+    await world.until(dt.time(10, 20))
+    assert await _last_rain(hass, world) == ("—", "none of 1 mm or more recorded")
+    await world.until(dt.time(11, 20))
+    assert await _last_rain(hass, world) == ("0.1 mm", "raining now, so far · by the forecast")
+    await world.until(dt.time(12, 20))
+    assert await _last_rain(hass, world) == ("3.1 mm", "raining now, so far · by the forecast")
+    await world.until(dt.time(13, 20))
+    assert await _last_rain(hass, world) == ("6.1 mm", "ended 2026-12-16 13:00 · by the forecast")

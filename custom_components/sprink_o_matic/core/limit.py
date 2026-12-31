@@ -96,7 +96,7 @@ def asked(z: Zone, dryness_mm: float, *, settings: Settings, care: Care, month: 
 def tonight(settings: Settings, *, care: Care, pool_l: float, days_left: int, month: int,
             dryness: dict[str, float | None], flows: dict[str, float | None], paused: frozenset[str] = frozenset(),
             ahead: Ahead = Ahead(), forecast_rain_mm: float | None = None, forced: bool = False) -> Limit:
-    """Tonight's calculated limit (F-200). `pool_l`: the litres the month's money still pays (inf in YOLO, and
+    """Tonight's calculated limit (F-200). `pool_l`: the litres the month's money still pays (inf with no limit, and
     where it pays any amount)."""
     spread = settings.budget.spread
     q = mean_lpm(settings, flows, paused)

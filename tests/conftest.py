@@ -1,5 +1,8 @@
 """Shared fixtures: one made-up site, used by every test."""
+import re
+
 import pytest
+from sprink_o_matic.core import messages, trace
 from sprink_o_matic.core.model import Settings
 
 GENERIC = {
@@ -45,6 +48,49 @@ def pytest_collection_modifyitems(config, items):
         kept = shard(items, part)
         config.hook.pytest_deselected(items=[i for i in items if i not in set(kept)])
         items[:] = kept
+
+
+# a figure put in a sentence as text: a number, money, a clock, a date, alone or before its unit
+BARE = re.compile(r"[\d.,: -]*\d|\d{4}-\d\d-\d\d.*|.*(\$ ?[\d?]|\d ?(L|mm|min|%)(?!\w)).*")
+
+
+@pytest.fixture(autouse=True)
+def no_bare_figure_reaches_the_panel(monkeypatch):
+    """Every test that asks what the panel gets also holds this: a figure in a sentence says what it is, or the panel
+    couldn't write it as its user's profile says (D-90)."""
+    marked = messages.marked
+
+    def checked(x):
+        said = marked(x)
+        assert isinstance(x, messages.Figure) or said is not x or not BARE.fullmatch(x), f"a bare figure: {x!r}"
+        return said
+    monkeypatch.setattr(messages, "marked", checked)
+
+
+UNIT = re.compile(r"\$|\d[ -]?(mm|L|min|m2|m²|km/h|%)(?!\w)")
+
+
+@pytest.fixture(autouse=True)
+def the_traces_have_bare_numbers(monkeypatch):
+    """Every test that decides or waters a night also holds this: what a check found has no unit and no currency; the
+    names of its inputs do (D-90)."""
+    made = trace.Step.__init__
+
+    def checked(self, *a, **kw):
+        made(self, *a, **kw)
+        assert not UNIT.search(f"{self.text} {self.effect}"), f"not bare: {self}"
+    monkeypatch.setattr(trace.Step, "__init__", checked)
+
+
+def plain(got):
+    """What the panel gets with its marked figures as the plain text has them, for a test of what is said."""
+    if isinstance(got, dict):
+        return {k: plain(v) for k, v in got.items()}
+    if isinstance(got, (list, tuple)):
+        return [plain(v) for v in got]
+    kinds = {"m": lambda v: str(messages.money(float(x) if (x := v.split("@")[0]) else None)), "p": "{}%".format,
+             "w": lambda v: v.replace("T", " ")}
+    return re.sub(r"⟦(\w):([^⟧]*)⟧", lambda m: kinds.get(m[1], str)(m[2]), got) if isinstance(got, str) else got
 
 
 @pytest.fixture

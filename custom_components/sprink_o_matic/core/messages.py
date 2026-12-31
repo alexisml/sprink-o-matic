@@ -8,10 +8,11 @@ falls back to English.
 """
 from __future__ import annotations
 
+import datetime as dt
 import re
 import string
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 # how a level sensor ignored is put right (F-071)
 _TANK_AGAIN = ("In the panel's Settings → Tank and meters, remove the level sensor, or fix it and save to use it "
@@ -19,6 +20,7 @@ _TANK_AGAIN = ("In the panel's Settings → Tank and meters, remove the level se
 
 EN: dict[str, str] = {
     # verdicts at the window's start: "{zone}: {why}"
+    "zone_litres": "{zone} {litres} L",
     "verdict": "{zone}: {why}",
     "why.water": "[water|was to water] {estimated}{litres} L ({mm} mm)",
     "why.outside": "{why}: {estimated}{litres} L by someone else since [last night|the night before]",
@@ -26,21 +28,27 @@ EN: dict[str, str] = {
     "why.skipped": "[skipped tonight|was skipped]",
     "why.no_deficit": "no deficit [calculated yet|had been calculated yet]",
     "why.rain_unknown": "[no|there was no] rain data",
-    "why.not_due": "[not needed|wasn't needed] ({deficit} of {due} mm)",
+    "why.not_due": "[not needed|wasn't needed] ({deficit})",
     "why.watered_last_night": "[watered last night|had watered the night before]",
     "why.resting": "[resting|was resting] after a watering",
     "why.soil_wet": "the soil [is|was] still wet",
     "why.rain_forecast": "rain [expected|was expected]",
     "why.no_budget": "the budget [doesn't|didn't] reach ({left_estimated}{left} of {estimated}{litres} L)",
-    "why.spaced_out": "[spaced|was spaced] out ({deficit} of {threshold} mm)",
+    "why.spaced_out": "[spaced|was spaced] out ({deficit})",
     "why.no_flow": ("[no flow known: give the zone an estimated flow (would need|its flow wasn't known (it needed] "
                     "{estimated}{litres} L)"),
-    "why.under_minimum": "[under|was under] the minimum dose ({deficit} of {minimum} mm)",
+    "why.under_minimum": "[under|was under] the minimum dose ({deficit})",
     "why.nothing_short": "nothing [short|was short]",
     "why.night_max": "[already had|had already had] its maximum dose that night",
     "why.too_small": "its part of a short night was too small to count ({estimated}{litres} L)",
     "force.kind.force": "Force",
     "force.kind.full": "Force full",
+    "deficit.of": "{mm} of {due} mm",
+    "deficit.card": "Deficit {mm} of {due} mm",
+    "deficit.alone": "{mm} mm",
+    "deficit.left": "left {mm} mm short",
+    "deficit.over": "{mm} mm to spare",
+    "deficit.over_one": "{mm} mm to spare",
     "force.kind.amount": "Force full, {mm} mm",
     "force.pressed_now": "{force}: a forced watering begins now",
     "force.pressed_tonight": "{force}: the night of {night} will water by the force rules",
@@ -181,8 +189,8 @@ EN: dict[str, str] = {
                            "(missing: {inputs})."),
     # soil probes (F-221)
     "alert.probes_lost": "No soil probe has given a usable reading for a day ({zones}): the own balance alone.",
-    "alert.probe_disagrees": ("Soil probes and the balance disagree in {zone}: probes {probe_mm} mm, balance "
-                              "{model_mm} mm, for 3 days. Nothing stops; check the probes or lower the trust."),
+    "alert.probe_disagrees": ("Soil probes and the balance disagree in {zone}: probes {probe}, balance {model}, "
+                              "for 3 days. Nothing stops; check the probes or lower the trust."),
     "log.probe_point_learned": "Soil probe {probe} in {zone}: {point} point learned, {value} %.",
     "probe_point.soaked": "soaked",
     "probe_point.dry": "dry",
@@ -190,9 +198,8 @@ EN: dict[str, str] = {
     "event.night_started": "Tonight's watering begins.",
     "event.night_done": "Tonight's watering is done.",
     # the month's money gone (F-230): proposed wording, a writer's default
-    "notify.budget_gone": ("This month's irrigation budget is used up: {estimated}{spent} of {cap}, with {days} "
-                           "days left. {zones}"),
-    "notify.budget_gone.zone": "{zone}: {dryness} of {due} mm now, {month_end} mm by the month's end without water",
+    "notify.budget_gone": "This month's irrigation budget is used up, with {days} days left. {zones}",
+    "notify.budget_gone.zone": "{zone}: {now} now, {month_end} by the month's end without water",
     "event.pass_started": "{zone}: watering {minutes} min, until {end}.",
     "event.pass_ended": "{zone}: watered {minutes} min, {estimated}{litres} L.",
     "event.alert_off": "Cleared: {alert}",
@@ -205,6 +212,27 @@ EN: dict[str, str] = {
                                          "was taken for ours and switched off. Turned on by hand, it is left alone "
                                          "once it has been off for a full minute."),
     # restart
+    "zone.removed": "{zone} (removed)",
+    "alert.settings_held": "Nothing is watered: these stored settings can't be used. {why}. Set them in Settings "
+                           "and save: then the mode you had comes back.",
+    "alert.settings_held_off": "Nothing is watered: these stored settings can't be used. {why}. Set them in Settings "
+                               "and save. The mode stays Off.",
+    "alert.state_lost": "Nothing is watered: a part of what was saved couldn't be read, and starts over: {parts}. "
+                        "Look at it, then choose the mode again.",
+    "stored.mode": "the mode",
+    "stored.dryness": "how dry each zone is",
+    "stored.watered": "when each zone was last watered",
+    "stored.books": "the water and the money used",
+    "stored.tank": "the tank's level",
+    "stored.night": "the last nights",
+    "stored.valves": "the valves it had opened",
+    "stored.choices": "the pauses, the skips and the budget's care",
+    "stored.flows": "the meters' counts and the flows learned",
+    "stored.probes": "what the soil probes had learned",
+    "stored.weather": "the last days' weather",
+    "stored.notices": "the notices and the dismissed warnings",
+    "stored.all": "everything",
+    "restart.without": "{min} minutes after the start these had no value yet: {names}. Watering goes on without them.",
     "restart.live": "Sprink-O-Matic restarted in Live mode: tonight's watering will run as planned.",
     # names
     # budget versus need (F-228): a statement, not an alert
@@ -466,6 +494,7 @@ EN: dict[str, str] = {
     "panel.why.unreachable": "the controller can't be reached",
     "panel.lack.no_wind": "{names} can't be read: no zone waters without knowing the wind.",
     "panel.lack.unreachable": "The controller can't be reached ({names}): no zone waters until it can.",
+    "panel.lack.starting": "Just started. These have no value yet: {names}.",
     "panel.lack.unread": "Can't be read: {names}.",
     "panel.lack.missing_entity": "Doesn't exist: {names}.",
     "panel.lack.disabled_entity": "Disabled: {names}.",
@@ -551,6 +580,20 @@ EN: dict[str, str] = {
     "panel.page.row_window": "Watering window",
     "panel.page.row_cost": "Cost",
     "panel.page.row_zone": "{minutes} min · {litres} L",
+    "panel.last.mm": "{mm} mm",
+    "panel.last.ended": "ended {at}",
+    "panel.last.raining": "raining now",
+    "panel.last.so_far": "raining now, so far",
+    "panel.last.by_forecast": "by the forecast",
+    "panel.last.no_rain": "none of {mm} mm or more recorded",
+    "panel.last.no_watering": "none recorded",
+    "panel.last.zone": "Last watering: {says}",
+    "panel.last.with_mm": "{what} ({mm} mm)",
+    "panel.last.regular": "regular night",
+    "panel.last.forced": "forced watering",
+    "panel.last.theirs": "by someone else",
+    "panel.page.figure.last_rain": "Last rain",
+    "panel.page.figure.last_watering": "Last watering",
     "panel.page.figure.limit": "What limits tonight",
     "panel.page.figure.water": "Water planned for tonight",
     "panel.page.figure.zones": "Zones tonight",
@@ -566,8 +609,8 @@ EN: dict[str, str] = {
     "panel.page.figure_no_level": "level not known yet",
     "panel.page.figure_spent": "spent, with no limit",
     "settings.about.home": (
-        "Which figures the panel's Home shows at its top, up to four of them. It changes nothing in the "
-        "watering."),
+        "Which figures the panel's Home shows at its top, up to four of them, and with how many decimals the panel "
+        "writes money. It changes nothing in the watering."),
     "panel.page.title": "Irrigation",
     "panel.page.loading": "Loading…",
     "panel.page.unloaded": "Sprink-O-Matic isn't loaded. This page comes back by itself once it is.",
@@ -582,9 +625,6 @@ EN: dict[str, str] = {
     "panel.page.window": "Watering window: {start} – {end}",
     "panel.page.cost": "Cost: {cost}",
     "panel.page.zones": "Zones",
-    "panel.page.dryness": "{deficit} of {due} mm",
-    "panel.page.last_watering": "Last watered {when}: {minutes} min, {litres} L",
-    "panel.page.last_watering_time": "Last watered {when}: {minutes} min",
     "panel.page.about": "about {figure}",
     "panel.page.force_open": "Force…",
     "panel.page.force_title": "Force irrigate",
@@ -620,6 +660,7 @@ EN: dict[str, str] = {
     "panel.page.money_by_house_flow": (
         "Worked out from the house's use you set in the {budget}, and the flow and the minutes watered. The bill may "
         "differ."),
+    "panel.page.money_by_before": "Some of those months were worked out. Their bills may differ.",
     "panel.page.money_by_budget": "budget",
     "panel.page.care": "Budget care",
     "panel.page.tank": "Tank",
@@ -661,6 +702,7 @@ EN: dict[str, str] = {
     "panel.page.settings_saved": "Saved.",
     "panel.page.settings_refused": "Not saved: see what is marked.",
     "panel.page.settings_unplanned": "No plan with these values: see what is marked.",
+    "panel.page.settings_zone_gone": "This zone isn't in your settings any more.",
     "panel.page.settings_stale": "This page was changed elsewhere meanwhile. It shows the new values. What you typed "
                                  "is kept but not saved: check it, then save.",
     "panel.page.settings_plan_now": "Tonight as it is",
@@ -802,7 +844,7 @@ EN: dict[str, str] = {
     "panel.page.menu": "Menu",
     "panel.page.home": "Home",
     "panel.page.waited": "Waited {minutes} min: {says}",
-    "panel.page.probes": "Soil probes: {probe} mm by the probes, {model} mm by the balance",
+    "panel.probes": "Soil probes: {probe} by the probes, {model} by the balance",
     "panel.page.probe": "{name}: {says}",
     "panel.page.stopped": "Stopped early: {says}",
     "panel.page.forced_night": "A forced watering.",
@@ -827,7 +869,7 @@ EN: dict[str, str] = {
     "panel.page.short_night": "Last short night, {night}: {litres} L shared by zone importance",
     "panel.page.short_night_min": ("Last short night, {night}: {litres} L (about {minutes} min) shared by zone "
                                    "importance"),
-    "panel.page.short_night_zone": "{name}, importance {weight}: {litres} L, left {left} mm short",
+    "panel.page.short_night_zone": "{name}, importance {weight}: {litres} L, {left}",
     "panel.page.short_night_dropped": "{name}, importance {weight}: nothing, its part was under its minimum dose",
     "panel.page.night_limit": "Nightly limit {litres} L",
     "panel.page.night_limit_min": "Nightly limit {litres} L (about {minutes} min)",
@@ -839,6 +881,22 @@ EN: dict[str, str] = {
     "panel.page.spread": "Making the money last",
     "panel.page.gone": "Money-gone notice: {says}",
     "panel.page.gone_first": "the first {when}",
+    "panel.warn.settings_held": ("These stored settings can't be used, so nothing is watered: {why}. The rest goes "
+                                 "on with the last ones that worked. Set them here and save: then the mode you had "
+                                 "comes back by itself."),
+    "panel.warn.settings_held_off": ("These stored settings can't be used, so nothing is watered: {why}. The rest goes "
+                                     "on with the last ones that worked. Set them here and save. The mode stays Off "
+                                     "until you choose another."),
+    "panel.keep_off": "Leave it Off",
+    "panel.ask.keep_off": "Leave the mode Off?",
+    "panel.confirm.keep_off": "It stays Off after the settings are put right, until you choose another.",
+    "panel.warn.settings_passed": ("These stored settings can't be used: {why}. The watering doesn't depend on them "
+                                   "and goes on. Set them here and save."),
+    "panel.warn.state_lost": ("This part of what was saved couldn't be read, and starts over: {parts}. Watering "
+                              "depends on it, so the mode is Off. Look at what is shown now (press Tank full when "
+                              "the tank is full), then choose the mode again."),
+    "panel.warn.state_restarted": ("This part of what was saved couldn't be read, and starts over: {parts}. Watering "
+                                   "goes on, and there is nothing to do."),
     "panel.warn.night_max_under_doses": ("The absolute maximum per night, {max_l} L, is under the sum of "
         "the zones' minimum doses, {than_l} L."),
     "panel.warn.night_max_under_largest_dose": ("The absolute maximum per night, {max_l} L, is under the "
@@ -915,6 +973,8 @@ EN: dict[str, str] = {
     "panel.page.budget_settings": "Budget settings",
     "panel.page.tariff_settings": "Tariff settings",
     "panel.page.zones_settings": "Zone settings",
+    "panel.page.home_settings": "Home settings",
+    "panel.page.inputs_settings": "Inputs",
     "panel.page.restore": "Restore",
     "panel.page.dismissed": "Dismissed warnings",
     "panel.page.dismissed_none": "No dismissed warnings.",
@@ -933,13 +993,6 @@ EN: dict[str, str] = {
     "recap.none": "No zone was watered.",
     "recap.none_ours": "Sprink-O-Matic watered no zone.",
     "recap.outside": "Someone else watered {estimated}{litres} L, which isn't in these figures.",
-    "recap.cost": "Cost: {estimated}{spent} of {cap}.",
-    "recap.cost_paper": "It would have cost {estimated}{spent} of {cap}.",
-    "recap.cost_yolo": "Cost: {estimated}{spent}, with no money limit.",
-    "recap.cost_yolo_paper": "It would have cost {estimated}{spent}, with no money limit.",
-    "recap.cost_unknown": ("The cost isn't known: a price of the water tariff is lost. Type it again in Configure → "
-                           "Tariff, where it shows as ?."),
-    "recap.extra": "Forced waterings past the budget: {estimated}{extra} more.",
     "recap.covered_end": "About {pct}% of what the zones needed was covered.",
     "recap.covered_mid": "This month is on course to cover about {pct}% of what the zones need.",
     "recap.gone": "The month's money ran out on {day}.",
@@ -955,6 +1008,9 @@ EN: dict[str, str] = {
     "recap.alert.night_failed": "nights that didn't start",
     "recap.alert.night_broke": "nights that couldn't go on",
     "recap.alert.valve_left_open": "a valve left open",
+    "recap.alert.state_lost": "something saved that couldn't be read",
+    "recap.alert.settings_held": "stored settings that couldn't be used",
+    "recap.alert.settings_held_off": "stored settings that couldn't be used",
     "recap.alert.controller_limit": "the controller's run limit too short",
     "recap.alert.station_gaps_unnamed": "weather data missing",
     "recap.alert.station_gaps": "weather data missing",
@@ -1083,7 +1139,6 @@ EN: dict[str, str] = {
     "panel.page.zones_hint": (
         "Each bar is the zone's water deficit, what its soil lacks: full, it needs water. Skip tonight is for one "
         "night; Pause lasts until you resume it."),
-    "panel.page.dry": "Deficit {dryness}",
     "panel.page.cut_hint": "Cut ends tonight's watering; what is still owed waits for the next night.",
     "panel.page.force_hint": (
         "Waters even on a rest night, with rain or wind, or past the month's budget. You see what it gives and "
@@ -1149,19 +1204,30 @@ TENSES = re.compile(r"\[([^][|]*)\|([^][|]*)\]")
 NO_MARKS = dict.fromkeys(("estimated", "left_estimated", "ours_estimated", "theirs_estimated"), "")
 
 
-def render(msg: Any, table: dict[str, str] | None = None, *, past: bool = False) -> str:
-    """Text of a message in a template table (English by default); `past`: of a night that is over (`Past`)."""
+def _said(params: dict[str, Any]) -> dict[str, Any]:
+    """A reason's parts with its deficit in words. Reasons are stored with the figures, and the words are chosen here:
+    2026.12.9 has no words for one under 0, and reads what a later release stored (D-94)."""
+    due = next((params[k] for k in ("due", "threshold", "minimum") if k in params), None)
+    if due is None or "deficit" not in params:
+        return params
+    return params | {"deficit": deficit(params["deficit"], due=due)}
+
+
+def render(msg: Any, table: dict[str, str] | None = None, *, past: bool = False,
+           write: Callable[[Any], str] = str) -> str:
+    """Text of a message in a template table (English by default); `past`: of a night that is over (`Past`); `write`:
+    how what it says is written, plain or `marked`."""
     table = table or EN
     if isinstance(msg, Past):
-        return render(msg.says, table, past=True)
+        return render(msg.says, table, past=True, write=write)
     if isinstance(msg, Name):
         return table.get(msg.path, msg.path)
     if isinstance(msg, Message):
-        params = NO_MARKS | {k: render(v, table, past=past) for k, v in msg.params.items()}
+        params = NO_MARKS | {k: render(v, table, past=past, write=write) for k, v in _said(msg.params).items()}
         return TENSES.sub(r"\2" if past else r"\1", table.get(msg.key, EN[msg.key])).format(**params)
     if isinstance(msg, Join):
-        return table.get(msg.sep, EN[msg.sep]).join(render(x, table, past=past) for x in msg.items)
-    return str(msg)
+        return table.get(msg.sep, EN[msg.sep]).join(render(x, table, past=past, write=write) for x in msg.items)
+    return write(msg)
 
 
 def choose(tables: dict[str, dict[str, str]], language: str) -> dict[str, str]:
@@ -1174,9 +1240,64 @@ def about(estimated: bool, figure: float | None = 1.0) -> Message | str:
     return Message("estimated") if estimated and round(figure or 0.0) else ""
 
 
-def mm(v: float) -> str:
+class Figure(str):
+    """A figure in a message: its plain text, as every text without a user has it (the logbook's, a notification's), and
+    what it says, for the panel to write it as its user's profile does (D-90). `kind`: n number, p share of 100, m
+    money, t clock, d date, w date and clock."""
+
+    kind: str
+    value: str
+
+    def __new__(cls, plain: str, kind: str, value: str | None = None) -> Figure:
+        self = super().__new__(cls, plain)
+        self.kind, self.value = kind, plain if value is None else value
+        return self
+
+    def __getnewargs__(self) -> tuple[str, str, str]:           # what a copy is made with
+        return str(self), self.kind, self.value
+
+
+def marked(x: Any) -> str:
+    """A figure as the panel gets it: "⟦n:1240⟧", which `frontend/src/format.ts` writes. Anything else is its text."""
+    if isinstance(x, Figure):
+        return f"⟦{x.kind}:{x.value}⟧"
+    return f"⟦n:{x}⟧" if isinstance(x, (int, float)) and not isinstance(x, bool) else str(x)
+
+
+def figure(v: float, spec: str = ".0f") -> Figure:
+    """A number, with the decimals that `spec` gives it."""
+    return Figure(f"{v:{spec}}", "n")
+
+
+def percent(v: int) -> Figure:
+    return Figure(f"{v}%", "p", str(v))
+
+
+def clock(at: dt.datetime | dt.time) -> Figure:
+    return Figure(f"{at:%H:%M}", "t")
+
+
+def date(day: dt.date) -> Figure:
+    return Figure(day.isoformat(), "d")
+
+
+def moment(at: dt.datetime) -> Figure:
+    return Figure(f"{at:%Y-%m-%d %H:%M}", "w", f"{at:%Y-%m-%dT%H:%M}")
+
+
+def mm(v: float) -> Figure:
     """mm with at most one decimal."""
-    return f"{v:.0f}" if abs(v - round(v)) < 0.05 else f"{v:.1f}"
+    return figure(v, ".0f" if abs(v - round(v)) < 0.05 else ".1f")
+
+
+def deficit(v: float | str, key: str = "deficit.of", **beside: Any) -> Message:
+    """A zone's deficit in words, in the one place that chooses them (D-94): what it is short of, as `key` says it with
+    what goes `beside` it, or, under 0, what it has to spare. Never a bare negative."""
+    said = str(v if isinstance(v, str) else mm(v))
+    size = Figure(said.lstrip("-"), "n")
+    if said == size or not size.strip("0."):                                     # "-0" is neither
+        return Message(key, {"mm": size, **beside})
+    return Message("deficit.over_one" if size == "1" else "deficit.over", {"mm": size})
 
 
 def cents(v: float | None) -> float | None:
@@ -1184,11 +1305,16 @@ def cents(v: float | None) -> float | None:
     return None if v is None else round(v, 2)
 
 
-def money(v: float | None) -> str:
-    """'$ 1 240': no decimals, a space between thousands; '$ ?' when it isn't known, as the form shows a lost price."""
-    if v is None:
-        return "$ ?"
-    return "$ " + f"{round(v):,}".replace(",", " ")
+def money(v: float | None, sensor: str = "") -> Figure:
+    """'$ 1 240': no decimals, a space between thousands; '$ ?' when it isn't known, as the form shows a lost price.
+    The panel gets the cents, and the `sensor` that shows the same sum, whose decimals it follows (D-90)."""
+    plain, value = ("?", "") if v is None else (f"{round(v):,}".replace(",", " "), f"{v:.2f}")
+    return Figure(f"$ {plain}", "m", f"{value}@{sensor}" if sensor else value)
+
+
+def exact(v: float | None) -> Figure:
+    """An amount to the cent, without its sign: a repair's text has its own."""
+    return Figure("?", "m", "") if v is None else Figure(f"{v:.2f}", "m")
 
 
 def placeholders(template: str) -> set[str]:

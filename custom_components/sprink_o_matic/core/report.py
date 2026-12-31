@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .dryness import Dryness
-from .messages import Join, Message, Past, about, cents, money
+from .messages import Join, Message, Past, about, cents, clock, figure, money
 from .model import Mode, Settings, per_m2
 from .night import NightState, NightWindow, Summary, Wait, by_estimate, held_min
 from .planner import Verdict, Why
@@ -30,7 +30,7 @@ def _why(s: Summary, zone: str) -> Message | None:
 
 def _short(s: Summary, zone: str) -> Message | str:
     litres = s.short_l.get(zone)
-    return Message("last_night.short", {"litres": f"{litres:.0f}", "estimated": about(
+    return Message("last_night.short", {"litres": figure(litres), "estimated": about(
         by_estimate(s, zone, theirs=True), litres)}) if litres else ""
 
 
@@ -38,24 +38,32 @@ def did(s: Summary, zone: str) -> Past:
     """What a finished night did for the zone: the water it gave, not what it was going to, or why none."""
     if (got := s.delivered_l.get(zone, 0.0)) > 0:
         return Past(Message("last_night.paper" if s.dry_run else "last_night.watered", {
-            "litres": f"{got:.0f}", "estimated": about(by_estimate(s, zone), got), "short": _short(s, zone)}))
+            "litres": figure(got), "estimated": about(by_estimate(s, zone), got), "short": _short(s, zone)}))
     return Past(_why(s, zone) or Message("last_night.didnt_water"))
 
 
-def last_night(settings: Settings, s: Summary) -> Past:
-    parts = []
-    for z in settings.zones:
-        got, theirs = s.delivered_l.get(z.key, 0.0), outside(s, z.key)
+def zones(settings: Settings, s: Summary) -> tuple[str, ...]:
+    """The zones a night's account names: those in the settings, then any removed since that got water in it (D-92),
+    or its litres wouldn't add up."""
+    return tuple(dict.fromkeys((*(z.key for z in settings.zones),
+                                *(k for got in (s.delivered_l, s.outside_l) for k, litres in got.items() if litres))))
+
+
+def last_night(settings: Settings, s: Summary, names: dict[str, str | Message] | None = None) -> Past:
+    """`names`: what each zone is called (`state.zone_names`), for one removed since."""
+    names, parts = {z.key: z.name for z in settings.zones} | (names or {}), []
+    for key in zones(settings, s):
+        name, got, theirs = names.get(key, key), s.delivered_l.get(key, 0.0), outside(s, key)
         if got > 0:
             parts.append(Message("last_night.zone", {
-                "zone": z.name, "litres": f"{got:.0f}", "estimated": about(by_estimate(s, z.key), got),
-                "short": _short(s, z.key),
+                "zone": name, "litres": figure(got), "estimated": about(by_estimate(s, key), got),
+                "short": _short(s, key),
                 "outside": Message("last_night.outside", {"outside": theirs}) if theirs else ""}))
         else:
-            if (reason := _why(s, z.key)) and theirs:
+            if (reason := _why(s, key)) and theirs:
                 reason = Message("last_night.only_theirs", {"why": reason, "outside": theirs})
             reason = reason or theirs or Message("last_night.didnt_water")
-            parts.append(Message("verdict", {"zone": z.name, "why": reason}))
+            parts.append(Message("verdict", {"zone": name, "why": reason}))
     waits = Join(tuple(Message("last_night.wait", {"wait": Message(f"wait.{k}"), "minutes": v})
                        for k, v in sorted(s.waits_min.items())), "comma")
     return Past(Message("last_night.text", {
@@ -71,7 +79,7 @@ def last_night(settings: Settings, s: Summary) -> Past:
 def outside(s: Summary | NightState, zone: str) -> Message | None:
     """What someone else gave the zone during the night (F-213), in words; None for nothing."""
     litres = s.outside_l.get(zone, 0.0)
-    return Message("outside", {"litres": f"{litres:.0f}", "estimated": about(
+    return Message("outside", {"litres": figure(litres), "estimated": about(
         by_estimate(s, zone, ours=False, theirs=True), litres)}) if litres else None
 
 
@@ -80,9 +88,9 @@ def in_all(s: Summary | NightState) -> Message | None:
     count (D-66). None for a night that is all ours."""
     ours, theirs = sum(s.delivered_l.values()), sum(s.outside_l.values())
     return Message("outside.all", {
-        "total": f"{ours + theirs:.0f}", "estimated": about(by_estimate(s, theirs=True), ours + theirs),
-        "ours": f"{ours:.0f}", "ours_estimated": about(by_estimate(s), ours),
-        "theirs": f"{theirs:.0f}", "theirs_estimated": about(by_estimate(s, ours=False, theirs=True), theirs),
+        "total": figure(ours + theirs), "estimated": about(by_estimate(s, theirs=True), ours + theirs),
+        "ours": figure(ours), "ours_estimated": about(by_estimate(s), ours),
+        "theirs": figure(theirs), "theirs_estimated": about(by_estimate(s, ours=False, theirs=True), theirs),
     }) if theirs else None
 
 
@@ -92,17 +100,17 @@ def zone_rows(settings: Settings, s: Summary) -> dict[str, dict]:
     longest wait); otherwise by what the planner said."""
     waits = held_min(s.waits_min)
     held = s.stopped or max(waits, key=waits.get, default=None)
-    rows = {}
-    for z in settings.zones:
-        ps = [p for p in s.passes if p.zone == z.key]
+    rows, areas = {}, {z.key: z.area_m2 for z in settings.zones}
+    for key in zones(settings, s):
+        ps = [p for p in s.passes if p.zone == key]
         litres = sum(p.litres for p in ps)
-        rows[z.key] = {
-            "why": s.verdicts.get(z.key), "limited_by": held if s.short_l.get(z.key) else s.limits.get(z.key),
+        rows[key] = {
+            "why": s.verdicts.get(key), "limited_by": held if s.short_l.get(key) else s.limits.get(key),
             "passes": len(ps), "minutes": round(sum(p.minutes for p in ps)), "litres": round(litres),
-            "mm": None if (got := per_m2(litres, z.area_m2)) is None else round(got, 1),
+            "mm": None if (got := per_m2(litres, areas.get(key, 0.0))) is None else round(got, 1),
             "start": ps[0].start.isoformat(timespec="minutes") if ps else None,
             "end": ps[-1].end.isoformat(timespec="minutes") if ps else None,
-            "short_l": round(s.short_l.get(z.key, 0)), "outside_l": round(s.outside_l.get(z.key, 0.0))}
+            "short_l": round(s.short_l.get(key, 0)), "outside_l": round(s.outside_l.get(key, 0.0))}
     return rows
 
 
@@ -158,12 +166,12 @@ def plan(settings: Settings, p: Plan, *, off: bool) -> Message:
         if ps:
             litres = sum(x.litres for x in ps)
             parts.append(Message("plan.zone", {
-                "zone": z.name, "minutes": f"{sum(x.minutes for x in ps):.0f}", "passes": len(ps),
-                "start": f"{ps[0].start:%H:%M}", "end": f"{ps[-1].end:%H:%M}",
-                "litres": f"{litres:.0f}", "estimated": about(by_estimate(s, z.key), litres)}))
+                "zone": z.name, "minutes": figure(sum(x.minutes for x in ps)), "passes": len(ps),
+                "start": clock(ps[0].start), "end": clock(ps[-1].end),
+                "litres": figure(litres), "estimated": about(by_estimate(s, z.key), litres)}))
         elif z.key in s.reasons:
             parts.append(Message("verdict", {"zone": z.name, "why": s.reasons[z.key]}))
-    return Message("plan.text", {"off": Message("plan.off") if off else "", "at": f"{p.at:%H:%M}",
+    return Message("plan.text", {"off": Message("plan.off") if off else "", "at": clock(p.at),
                                  "forced": Message("plan.forced") if s.force else "",
                                  "zones": Join(tuple(parts), "joiner"),
                                  "cost": Message("plan.cost", {"cost": money(p.cost), "estimated": about(True, p.cost)})

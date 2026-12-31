@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 import statistics
 
+from .messages import figure
 from .model import Settings
 from .warn import Warn
 
@@ -61,6 +62,6 @@ def advice(settings: Settings, nights) -> list[Warn]:
         weight = math.ceil(statistics.median(got) * 2 - 1e-9) / 2   # up: a low weight still gets a step
         if weight <= z.weight:
             continue                                    # the weight now is that high already: taken
-        out.append(Warn(KIND, {"zone": z.name, "weight": f"{z.weight:g}", "suggested": f"{weight:g}",
-                               "nights": str(len(got)), "of": str(len(short))}, zone=z.key))
+        out.append(Warn(KIND, {"zone": z.name, "weight": figure(z.weight, "g"), "suggested": figure(weight, "g"),
+                               "nights": figure(len(got)), "of": figure(len(short))}, zone=z.key))
     return out

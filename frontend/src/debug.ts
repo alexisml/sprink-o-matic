@@ -7,7 +7,7 @@
 import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from "lit";
 import {property, state} from "lit/decorators.js";
 
-import {say, when} from "./format";
+import {ENGLISH, say, time, when, type Locale, type Vars} from "./format";
 import {alert, button, card, elements, failure, spinner, tabs, type Note} from "./ha";
 import type {Hass} from "./types";
 
@@ -72,7 +72,7 @@ export class SprinkOMaticDebug extends LitElement {
   @property({type: Boolean}) lost = false;                // the connection is: nothing can be asked
   @property({attribute: false}) words: Words = {};
   @property({attribute: false}) names: Record<string, string> = {};    // zone key → name, from the view
-  @property() language = "en";
+  @property({attribute: false}) locale: Locale = ENGLISH;
 
   @state() private data?: Debug;
   @state() private ledger?: Ledger;
@@ -91,12 +91,12 @@ export class SprinkOMaticDebug extends LitElement {
     // The phase and the headings follow the user's language; and hass may come after the element is placed.
     const lateHass = changed.has("hass") && !this.data && !this.loading && !this.error;
     const back = changed.get("lost") && this.error;                                // what it couldn't read is asked again
-    if ((changed.has("language") && changed.get("language") !== undefined) || lateHass || back) {
+    if ((changed.has("locale") && changed.get("locale") !== undefined) || lateHass || back) {
       void this.load();
     }
   }
 
-  private readonly t = (key: string, vars: Record<string, string | number> = {}): string => say(this.words, `page.${key}`, vars);
+  private readonly t = (key: string, vars: Vars = {}): string => say(this.words, `page.${key}`, vars, this.locale);
 
   /** The debug view again, and the first page of runs. */
   async load(): Promise<void> {
@@ -105,7 +105,7 @@ export class SprinkOMaticDebug extends LitElement {
     this.loading = true;
     try {
       const [data, ledger] = await Promise.all([
-        this.hass.callWS<Debug>({type: "sprink_o_matic/debug", language: this.language}),
+        this.hass.callWS<Debug>({type: "sprink_o_matic/debug", language: this.locale.language}),
         this.hass.callWS<Ledger>({type: "sprink_o_matic/ledger", offset: 0, limit: PAGE}),
       ]);
       if (ask !== this.ask) return;
@@ -140,7 +140,7 @@ export class SprinkOMaticDebug extends LitElement {
     const d = this.data;
     return html`
       <div class="head">
-        <p class="quiet">${d ? this.t("debug_as_of", {when: when(d.at, this.language)}) : this.t("debug_hint")}</p>
+        <p class="quiet">${d ? this.t("debug_as_of", {when: when(d.at, this.locale)}) : this.t("debug_hint")}</p>
         ${button(this.t("debug_refresh"), () => void this.load(), {disabled: this.loading || this.lost})}
       </div>
       ${this.error ? alert(this.error.level, this.error.says) : nothing}
@@ -189,7 +189,7 @@ export class SprinkOMaticDebug extends LitElement {
           <summary><span class="mark" aria-hidden="true">${MARKS[outcome] ?? "•"}</span>
             <span class="sr">${s.outcome}:</span>
             <span class="check">${s.check}</span><span class="text">${s.text || s.outcome}</span>
-            ${s.at ? html`<span class="quiet small at">${s.at.slice(11, 16)}</span>` : nothing}</summary>
+            ${s.at ? html`<span class="quiet small at">${time(s.at, this.locale)}</span>` : nothing}</summary>
           <dl>
             <dt>outcome</dt><dd>${s.outcome}</dd>
             ${s.rule ? html`<dt>${this.t("debug_rule")}</dt><dd>${s.rule}</dd>` : nothing}
@@ -220,15 +220,15 @@ export class SprinkOMaticDebug extends LitElement {
 
   private gaps(d: Debug): TemplateResult {
     const list = (hours: string[]) => hours.length
-      ? html`<ul class="plain small">${hours.map((h) => html`<li>${when(h, this.language)}</li>`)}</ul>`
+      ? html`<ul class="plain small">${hours.map((h) => html`<li>${when(h, this.locale)}</li>`)}</ul>`
       : html`<p class="quiet">${this.t("debug_none")}</p>`;
     return html`
-      ${d.last_hour ? html`<p>${this.t("debug_last_hour", {when: when(d.last_hour, this.language)})}</p>` : nothing}
+      ${d.last_hour ? html`<p>${this.t("debug_last_hour", {when: when(d.last_hour, this.locale)})}</p>` : nothing}
       <h4>${this.t("debug_filled")}</h4>${list(d.gaps.filled_hours)}
       <h4>${this.t("debug_rain_gaps")}</h4>${list(d.gaps.rain_gaps)}
       <h4>${this.t("debug_missing")}</h4>
       ${d.gaps.missing.length ? html`<ul class="plain small">${d.gaps.missing.map(([h, key]) =>
-          html`<li>${when(h, this.language)}: ${key}</li>`)}</ul>` : html`<p class="quiet">${this.t("debug_none")}</p>`}`;
+          html`<li>${when(h, this.locale)}: ${key}</li>`)}</ul>` : html`<p class="quiet">${this.t("debug_none")}</p>`}`;
   }
 
   private runs(): TemplateResult {

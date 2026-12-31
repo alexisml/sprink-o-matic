@@ -87,6 +87,7 @@ def test_between_our_passes_and_after_the_last(settings):
     assert st.night.owed_l == {"lawn": 2650} and st.night.watering is None
     st, _ = theirs(st, settings, "lawn", 26, START + 45 * MIN)
     assert st.night.owed_l == {"lawn": 2000}
+    assert "2000 still owed of 2650" in st.night.trace.run[-1].text
     st = ours(st, settings, START + 46 * MIN)
     assert given(st, "lawn") == 3000
     after, acts = theirs(st, settings, "lawn", 10, END)                                # the night is done

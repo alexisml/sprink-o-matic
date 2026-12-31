@@ -4,6 +4,7 @@ import datetime as dt
 
 import pytest
 from sprink_o_matic.core import dryness as D
+from sprink_o_matic.core import messages
 from sprink_o_matic.core import state as S
 from sprink_o_matic.core.model import Settings
 
@@ -125,9 +126,9 @@ def test_trust_zero_observes_only():
 
 # ---- the hourly step: learning and telling --------------------------------------------------------------
 
-def step(state, s, values, now, rain=(), learn=True):
+def step(state, s, values, now, rain=(), learn=True, **names):
     readings = {"lawn": [reading(e, v, now) for e, v in values.items()]}
-    return S.probes(state, s, readings, now, rain=list(rain), learn=learn)
+    return S.probes(state, s, readings, now, rain=list(rain), learn=learn, **names)
 
 
 def fresh(s, now=T0):
@@ -145,13 +146,15 @@ def test_the_two_points_are_learned_from_a_soaking_and_the_dry_days_after():
     st, msgs = step(st, s, {A: 41}, T0 + 11 * H)
     assert not st.probe_memory[A].soaked                           # not settled yet
     st, msgs = step(st, s, {A: 40}, T0 + 12 * H)
-    assert st.probe_memory[A].soaked == (40,) and [m.key for m in msgs] == ["log.probe_point_learned"]
+    assert st.probe_memory[A].soaked == (40,)
+    assert [messages.render(m) for m in msgs] == [f"Soil probe {A} in Lawn: soaked point learned, 40 %."]
     st = dataclasses.replace(st, deficits={"lawn": 8.0, "verge": 0.0})
     st, msgs = step(st, s, {A: 25}, T0 + 60 * H)
     assert st.probe_memory[A].dry is None
     st = dataclasses.replace(st, deficits={"lawn": 9.0, "verge": 0.0})
-    st, msgs = step(st, s, {A: 22}, T0 + 72 * H)
-    assert st.probe_memory[A].dry == 22 and [m.key for m in msgs] == ["log.probe_point_learned"]
+    st, msgs = step(st, s, {A: 22}, T0 + 72 * H, names={A: "Bed probe"})
+    assert st.probe_memory[A].dry == 22
+    assert [messages.render(m) for m in msgs] == ["Soil probe Bed probe in Lawn: dry point learned, 22 %."]
     assert st.probe_now["lawn"] == pytest.approx(9.0)                # 22 = dry = the due mark
     assert S.used(st, s, "lawn") == pytest.approx(9.0)
 
@@ -260,7 +263,7 @@ def test_tonight_decides_on_the_dryness_used_and_the_trace_shows_the_blend():
     assert t.deficits["lawn"] == pytest.approx(9.0) and t.deficits["verge"] == 2.0
     verdicts, _ = S.planner.decide(s, t, st.memory)
     steps = {x.check: x for x in verdicts["lawn"].trace}
-    assert "dryness" in steps and "balance 2 mm" in steps["dryness"].text and "probes 9 mm" in steps["dryness"].text
+    assert "dryness" in steps and "balance 2," in steps["dryness"].text and "probes 9," in steps["dryness"].text
     assert steps["dryness"].inputs["used_mm"] == pytest.approx(9.0)
     assert "dryness" not in {x.check for x in verdicts["verge"].trace}      # no probes there: as before
 
@@ -274,19 +277,20 @@ def test_the_dry_spell_count_reads_the_dryness_used():
 
 
 def test_the_alerts_say_probes_lost_and_probes_apart():
-    from sprink_o_matic.core import alerts
+    from sprink_o_matic.core import alerts, messages
     s = settings(soaked_pct=40, dry_pct=22)
     st = fresh(s)
     lost = dataclasses.replace(st, probe_watch={"lawn": D.Watch(lost=True)})
     assert alerts.current(lost, s) == S.Message("alert.probes_lost", {"zones": "Lawn"})
     apart = dataclasses.replace(st, deficits={"lawn": 12.0, "verge": 0.0}, probe_now={"lawn": 0.0},
                                 probe_watch={"lawn": D.Watch(apart=True)})
-    assert alerts.current(apart, s) == S.Message("alert.probe_disagrees",
-                                                 {"zone": "Lawn", "probe_mm": "0", "model_mm": "12"})
+    assert messages.render(alerts.current(apart, s)).startswith(
+        "Soil probes and the balance disagree in Lawn: probes 0 mm, balance 12 mm, for 3 days.")
+    wet = dataclasses.replace(apart, deficits={"lawn": -3.0}, probe_now={"lawn": 9.0})
+    assert "probes 9 mm, balance 3 mm to spare, for 3 days." in messages.render(alerts.current(wet, s))
 
 
 def test_the_new_sentences_exist_in_every_table():
-    from sprink_o_matic.core import messages
     for key in ("log.probe_point_learned", "probe_point.soaked", "probe_point.dry", "alert.probes_lost",
                 "alert.probe_disagrees"):
         assert key in messages.EN
@@ -428,7 +432,7 @@ def test_without_rain_figures_the_zone_with_probes_waters_and_the_other_is_held(
     assert v["lawn"].why.value == "water" and v["verge"].why.value == "rain_unknown"
     assert v["lawn"].deficit == pytest.approx(0.8 * 10 + 0.2 * 12)          # the blend still sets the amount
     assert v["lawn"].dose_mm <= s.zone("lawn").dose_max_mm
-    assert gate(v["lawn"]).inputs["probes_alone_mm"] == 10 and "alone say 10 of 9 mm, due" in gate(v["lawn"]).text
+    assert gate(v["lawn"]).inputs["probes_alone_mm"] == 10 and "alone say 10 of 9, due" in gate(v["lawn"]).text
 
 
 @pytest.mark.parametrize("trust", [1, 10, 50, 70, 100])

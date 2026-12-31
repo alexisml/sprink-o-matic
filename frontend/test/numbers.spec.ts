@@ -157,3 +157,25 @@ test("Force full's amount is typed key by key too, with a point or a comma", asy
       .map((m: any) => m.amount_mm)).toEqual([want]);
   }
 });
+
+test("the decimal sign shown and typed is the profile's number format's, not the language's", async ({page}) => {
+  for (const [lang, number_format, shown, typed, thousands] of [["es", "comma_decimal", "1.5", "2.25", "1,500"], ["en", "decimal_comma", "1,5", "2,25", "1.500"]] as const) {
+    const got = await open(page, lang, scene(lang, "planned"), {path: "/settings/tank", chosen: {number_format},
+      answers: {get: [stored("tank", "tank_reserve_l", 1.5)]}});
+    const field = input(page, "tank_reserve_l");
+    await expect(field).toHaveValue(shown);
+    await field.fill(thousands);                                                         // the other sign before three digits: maybe thousands
+    await expect(page.getByRole("button", {name: words(lang)["page.settings_save"], exact: true})).toBeVisible();
+    await field.fill(typed);
+    expect(await saved(page, got, lang)).toEqual({tank_reserve_l: 2.25});
+  }
+});
+
+test("a number with nothing stored is an empty field, and one refused as typed stays as typed", async ({page}) => {
+  await open(page, "en", scene("en", "planned"), {path: "/settings/tank", answers: {get: [stored("tank", "tank_reserve_l", null)]}});
+  const field = input(page, "tank_reserve_l");
+  await expect(field).toHaveValue("");
+  await expect(page.locator('.setting[data-key="tank_reserve_l"] input')).toHaveAttribute("placeholder", "");
+  await keys(page, field, "7x");
+  await expect(field).toHaveValue("7x");
+});

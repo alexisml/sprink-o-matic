@@ -12,7 +12,7 @@ from typing import Any
 
 from . import failed
 from . import gone as gone_mod
-from .messages import Message, about
+from .messages import Message, about, clock, figure
 from .night import Finished, NightState, Phase, Stop
 
 TYPES = ("night_started", "pass_started", "pass_ended", "night_ended", "alert_on", "alert_off", "live_restart",
@@ -73,15 +73,15 @@ def night(old: NightState, new: NightState, actions: list, names: dict[str, str]
         out.append(Event("pass_ended", {"zone": w0.zone, "valve": w0.valve, "start": _t(w0.start),
                                         "minutes": round(ran, 2), "litres": round(litres, 1),
                                         "dry_run": new.dry_run, "night": _t(new.night), "mode": mode},
-                         Message("event.pass_ended", {"zone": name(w0.zone, w0.zone), "minutes": f"{ran:.0f}",
-                                                      "litres": f"{litres:.0f}",
+                         Message("event.pass_ended", {"zone": name(w0.zone, w0.zone), "minutes": figure(ran),
+                                                      "litres": figure(litres),
                                                       "estimated": about(w0.estimated, litres)})))
     if w1 is not None and (w0 is None or (w1.zone, w1.start) != (w0.zone, w0.start)):
         out.append(Event("pass_started", {"zone": w1.zone, "valve": w1.valve, "minutes": w1.minutes,
                                           "start": _t(w1.start), "end": _t(w1.ends), "dry_run": new.dry_run,
                                           "night": _t(new.night), "mode": mode},
                          Message("event.pass_started", {"zone": name(w1.zone, w1.zone), "minutes": w1.minutes,
-                                                        "end": f"{w1.ends:%H:%M}"})))
+                                                        "end": clock(w1.ends)})))
     if new.phase is Phase.DONE and old.phase is not Phase.DONE and new.night is not None:
         summary = next((a.summary for a in actions if isinstance(a, Finished)), None)
         delivered = summary.delivered_l if summary else new.delivered_l

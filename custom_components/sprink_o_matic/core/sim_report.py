@@ -17,7 +17,7 @@ from . import fields as F
 from . import night as night_mod
 from . import state as S
 from .budget import Run
-from .messages import Join, Message, Past, about, money
+from .messages import Join, Message, Past, about, date, figure, money
 from .model import Budget, Settings
 from .need import MISSING_MAX
 from .planner import Why
@@ -33,7 +33,7 @@ class Refused(ValueError):
 
     def __init__(self, key: str, **placeholders: typing.Any) -> None:
         super().__init__(key)
-        self.key, self.placeholders = key, {k: str(v) for k, v in placeholders.items()}
+        self.key, self.placeholders = key, placeholders
 
 
 @dataclass(frozen=True)
@@ -131,9 +131,9 @@ def request(data: typing.Mapping[str, typing.Any], today: dt.date, care: str) ->
     if isinstance(start, str):
         start = dt.date.fromisoformat(start)
     if not 1 <= days <= DAYS_MAX:
-        raise Refused("sim_days", max=DAYS_MAX)
+        raise Refused("sim_days", max=figure(DAYS_MAX))
     if (last := start + dt.timedelta(days=days - 1)) >= today:
-        raise Refused("sim_future", last=last, today=today)
+        raise Refused("sim_future", last=date(last), today=date(today))
     return Request(start=start, days=days, settings=F.copy(dict(data.get("settings") or {})),
                    care=data.get("care") or care, accounting=sim.Accounting(data.get("accounting", "as_if_watered")),
                    forecast=data.get("forecast", "none"))
@@ -283,7 +283,7 @@ def night_says(d: sim.Day, settings: Settings, *, on_paper: bool) -> tuple[Past,
         if not (litres := night.delivered_l.get(zone)):
             return home.dry(night, zone)
         gave = Message("panel.day.paper" if on_paper else "panel.day.watered", {
-            "what": Message("panel.day.litres", {"litres": f"{litres:.0f}", "estimated": about(True, litres)})})
+            "what": Message("panel.day.litres", {"litres": figure(litres), "estimated": about(True, litres)})})
         return Join((gave, home.dry(night, zone)), "comma") if home.lost(night, zone) else gave
 
     rained = home.rain_says(d.rain_mm)
@@ -402,6 +402,6 @@ def money_said(report: Report) -> dict[str, str]:
 def note_messages(report: Report) -> tuple[Message, ...]:
     """The notes as sentences (messages `sim.note.<key>`), for who asked."""
     guessed = report.totals.nights_assumed
-    params = {"start_fresh": {"spin_up_from": str(report.spin_up_from)},
+    params = {"start_fresh": {"spin_up_from": date(report.spin_up_from)},
               "wind_hour_mean": {"nights": guessed.get("wind", 0)}, "rain_in_hour": {"nights": guessed.get("rain", 0)}}
     return tuple(Message(f"sim.note.{k}", params.get(k, {})) for k in report.notes)

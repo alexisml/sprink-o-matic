@@ -21,7 +21,7 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
-from .messages import Message
+from .messages import Message, figure, percent
 from .model import Settings
 from .night import WINDOW_MARGIN_MIN
 from .warn import COVERAGE, Dismissed, Warn
@@ -112,8 +112,8 @@ def follow(c: Coverage | None, d: Dismissed | None) -> Dismissed | None:
 
 def warn(c: Coverage) -> Warn:
     """The repair, and the panel's line (D-62)."""
-    return Warn(COVERAGE, {"need_l": f"{c.need_l:.0f}", "window_pct": f"{whole(min(c.window_pct, 100))}%",
-                           "tank_pct": "—" if c.tank_pct is None else f"{whole(c.tank_pct)}%"})
+    return Warn(COVERAGE, {"need_l": figure(c.need_l), "window_pct": percent(whole(min(c.window_pct, 100))),
+                           "tank_pct": "—" if c.tank_pct is None else percent(whole(c.tank_pct))})
 
 
 def says(c: Coverage) -> list[Message]:

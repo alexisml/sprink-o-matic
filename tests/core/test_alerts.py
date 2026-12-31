@@ -5,7 +5,8 @@ import datetime as dt
 import pytest
 from sprink_o_matic.core import alerts
 from sprink_o_matic.core import state as S
-from sprink_o_matic.core.messages import render
+from sprink_o_matic.core.messages import Join, Message, render
+from sprink_o_matic.core.model import Mode
 
 NOW = dt.datetime(2026, 12, 16, 14, 7, tzinfo=dt.timezone(dt.timedelta(hours=-3)))
 HOUR = dt.timedelta(hours=1)
@@ -131,3 +132,25 @@ def test_a_tank_whose_sensor_failed_is_told_after_the_rain(quiet, settings, sour
     rainless = dataclasses.replace(s, rain_gaps=tuple(NOW - i * HOUR for i in range(5)))
     assert text(rainless, settings, tz=NOW.tzinfo).startswith("No rain data")
     assert "tank" not in text(dataclasses.replace(s, mode=Mode.OFF), settings)
+
+
+def test_something_stored_that_cant_be_used_comes_before_a_night_that_failed(quiet, settings):
+    """D-93: what holds the watering is told first, the state before the settings."""
+    held = dataclasses.replace(quiet, held=Mode.LIVE)
+    why = Join((Message("stored.tank"),), "comma")
+    assert text(held, settings, unusable=why).endswith("and save: then the mode you had comes back.")
+    chosen = dataclasses.replace(quiet, mode=Mode.OFF)
+    assert text(chosen, settings, unusable=why).endswith("Set them in Settings and save. The mode stays Off.")
+    lost = dataclasses.replace(held, lost=("night", "tank"))
+    got = text(lost, settings, unusable=why)
+    assert got.startswith("Nothing is watered: a part of what was saved") and "the last nights" in got
+
+
+def test_a_part_no_watering_rests_on_raises_no_alert(quiet, settings):
+    assert text(dataclasses.replace(quiet, lost=("weather", "notices")), settings) is None
+
+
+def test_the_nights_maximum_reached_says_its_figure(quiet, settings):
+    night = dataclasses.replace(quiet.night, limit={"reached_max": True, "absolute_l": 1240.0})
+    said = alerts.current(dataclasses.replace(quiet, night=night, mode=Mode.LIVE), settings)
+    assert said and said.key == "alert.night_max_reached" and "1240 L" in render(said)

@@ -16,7 +16,7 @@ import datetime as dt
 from dataclasses import dataclass
 from typing import Any
 
-from .messages import Message
+from .messages import Message, date
 from .night import NightState, Phase
 
 START, GO_ON = "night_failed", "night_broke"         # what failed: a warning's kind, and its alert's key
@@ -79,4 +79,4 @@ def covers(f: Failure | None, night: dt.date) -> bool:
 
 
 def message(f: Failure) -> Message:
-    return Message(f"alert.{f.kind}", {"night": f.night.isoformat(), "why": f.why})
+    return Message(f"alert.{f.kind}", {"night": date(f.night), "why": f.why})

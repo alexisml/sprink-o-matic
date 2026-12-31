@@ -5,23 +5,26 @@
  "banner": {
   "says": [
    "No valve opens.",
-   "The plan is held at the absolute maximum per night (1800 L): check the settings.",
-   "Tonight would water, from 00:05: Verge.",
-   "Lawn: its part of a short night was too small to count (about 299 L)."
+   "The plan is held at the absolute maximum per night (⟦n:1600⟧ L): check the settings.",
+   "Tonight would water, from ⟦t:00:05⟧: Verge.",
+   "Lawn: its part of a short night was too small to count (⟦n:0⟧ L)."
   ],
   "title": "Dry run",
   "tone": "off"
  },
  "cards": [
   "limit",
-  "water"
+  "water",
+  "last_rain",
+  "last_watering"
  ],
+ "decimals": null,
  "dismissed": [
   {
    "at": "2026-01-12",
    "holds": false,
    "key": "uneven_weight_verge",
-   "says": "Verge was left drier than the other zones on 6 of the last 10 short nights: an importance of 3 (now 2) would have evened them."
+   "says": "Verge was left drier than the other zones on ⟦n:6⟧ of the last ⟦n:10⟧ short nights: an importance of ⟦n:3⟧ (now ⟦n:2⟧) would have evened them."
   }
  ],
  "entry_id": "entry",
@@ -31,30 +34,30 @@
     "amount": null,
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 22",
-     "cost": "$ 22",
+     "budget_cost": "⟦m:16.00⟧",
+     "cost": "⟦m:16.00⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
-     "litres": 1750,
-     "minutes": 70,
+     "extra_cost": "⟦m:0.00⟧",
+     "litres": 1600,
+     "minutes": 64,
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
-       "estimated": true,
+       "estimated": false,
        "key": "lawn",
-       "litres": 250,
-       "minutes": 10,
-       "mm": 0.8,
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
        "name": "Lawn",
-       "says": null
+       "says": "its part of a short night was too small to count (⟦n:0⟧ L)"
       },
       {
        "estimated": true,
        "key": "verge",
-       "litres": 1500,
-       "minutes": 60,
-       "mm": 7.5,
+       "litres": 1600,
+       "minutes": 64,
+       "mm": 8.0,
        "name": "Verge",
        "says": null
       }
@@ -86,30 +89,30 @@
     "amount": null,
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 22",
-     "cost": "$ 22",
+     "budget_cost": "⟦m:16.00⟧",
+     "cost": "⟦m:16.00⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
-     "litres": 1750,
-     "minutes": 70,
+     "extra_cost": "⟦m:0.00⟧",
+     "litres": 1600,
+     "minutes": 64,
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
-       "estimated": true,
+       "estimated": false,
        "key": "lawn",
-       "litres": 250,
-       "minutes": 10,
-       "mm": 0.8,
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
        "name": "Lawn",
-       "says": null
+       "says": "its part of a short night was too small to count (⟦n:0⟧ L)"
       },
       {
        "estimated": true,
        "key": "verge",
-       "litres": 1500,
-       "minutes": 60,
-       "mm": 7.5,
+       "litres": 1600,
+       "minutes": 64,
+       "mm": 8.0,
        "name": "Verge",
        "says": null
       }
@@ -146,30 +149,30 @@
     },
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 22",
-     "cost": "$ 22",
+     "budget_cost": "⟦m:16.00⟧",
+     "cost": "⟦m:16.00⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
-     "litres": 1750,
-     "minutes": 70,
+     "extra_cost": "⟦m:0.00⟧",
+     "litres": 1600,
+     "minutes": 64,
      "start": "2026-01-12T20:00-03:00",
      "zones": [
       {
-       "estimated": true,
+       "estimated": false,
        "key": "lawn",
-       "litres": 250,
-       "minutes": 10,
-       "mm": 0.8,
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
        "name": "Lawn",
-       "says": null
+       "says": "its part of a short night was too small to count (⟦n:0⟧ L)"
       },
       {
        "estimated": true,
        "key": "verge",
-       "litres": 1500,
-       "minutes": 60,
-       "mm": 7.5,
+       "litres": 1600,
+       "minutes": 64,
+       "mm": 8.0,
        "name": "Verge",
        "says": null
       }
@@ -206,30 +209,30 @@
     },
     "figures": {
      "as_of": "2026-01-12T20:00-03:00",
-     "budget_cost": "$ 22",
-     "cost": "$ 22",
+     "budget_cost": "⟦m:16.00⟧",
+     "cost": "⟦m:16.00⟧",
      "estimated": true,
      "extra": false,
-     "extra_cost": "$ 0",
-     "litres": 1750,
-     "minutes": 70,
+     "extra_cost": "⟦m:0.00⟧",
+     "litres": 1600,
+     "minutes": 64,
      "start": "2026-01-13T00:05-03:00",
      "zones": [
       {
-       "estimated": true,
+       "estimated": false,
        "key": "lawn",
-       "litres": 250,
-       "minutes": 10,
-       "mm": 0.8,
+       "litres": 0,
+       "minutes": 0,
+       "mm": 0.0,
        "name": "Lawn",
-       "says": null
+       "says": "its part of a short night was too small to count (⟦n:0⟧ L)"
       },
       {
        "estimated": true,
        "key": "verge",
-       "litres": 1500,
-       "minutes": 60,
-       "mm": 7.5,
+       "litres": 1600,
+       "minutes": 64,
+       "mm": 8.0,
        "name": "Verge",
        "says": null
       }
@@ -261,6 +264,16 @@
   "mode": "Dry run: forcing waters on paper only. No valve opens and nothing is spent.",
   "set": null
  },
+ "last": {
+  "last_rain": {
+   "under": "none of ⟦n:1⟧ mm or more recorded",
+   "value": "—"
+  },
+  "last_watering": {
+   "under": "⟦w:2026-01-11T00:05⟧",
+   "value": "about ⟦n:1600⟧ L"
+  }
+ },
  "last_night": {
   "dry_run": true,
   "estimated": true,
@@ -278,19 +291,19 @@
     "mm": 0.0,
     "name": "Lawn",
     "outside": null,
-    "says": "its part of a short night was too small to count (0 L)",
+    "says": "its part of a short night was too small to count (⟦n:0⟧ L)",
     "short_l": 0,
     "start": null
    },
    {
-    "end": "2026-01-11T01:15-03:00",
+    "end": "2026-01-11T01:09-03:00",
     "key": "verge",
-    "litres": 1750,
-    "minutes": 70,
-    "mm": 8.8,
+    "litres": 1600,
+    "minutes": 64,
+    "mm": 8.0,
     "name": "Verge",
     "outside": null,
-    "says": "would have watered about 1750 L",
+    "says": "would have watered about ⟦n:1600⟧ L",
     "short_l": 0,
     "start": "2026-01-11T00:05-03:00"
    }
@@ -365,7 +378,7 @@
   "value": "dry_run"
  },
  "money": {
-  "cap": "$ 2 550",
+  "cap": "⟦m:2550.00⟧",
   "care": {
    "choices": [
     {
@@ -385,7 +398,7 @@
       "no": null,
       "refused": null
      },
-     "says": "Usually keeps the most money for later, so it may give less water now. It counts on dry weather: to the month's end, 20% more evaporation than usual and no rain, whatever the forecast says.",
+     "says": "Usually keeps the most money for later, so it may give less water now. It counts on dry weather: to the month's end, ⟦n:20⟧% more evaporation than usual and no rain, whatever the forecast says.",
      "value": "strict"
     },
     {
@@ -405,7 +418,7 @@
       "no": null,
       "refused": null
      },
-     "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to 7 days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
+     "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to ⟦n:7⟧ days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
      "value": "normal"
     },
     {
@@ -471,16 +484,17 @@
    ],
    "label": "Balanced",
    "note": "No level is the best one: with more money kept there is less water now; with less, it may run short before the month ends. A level only sets a limit for each night: when the zones need less than it, they water the same at any level.",
-   "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to 7 days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
+   "says": "Keeps the money the forecast calls for. It takes the rain and the evaporation of up to ⟦n:7⟧ days from the forecast; after them, to the month's end, the usual evaporation and no rain.",
    "value": "normal"
   },
   "days_left": 20,
+  "estimated_12": true,
   "estimated_by": [
    "house",
    "flow"
   ],
-  "extra": "$ 0",
-  "extra_12": "$ 0",
+  "extra": "⟦m:0.00@extra_cost⟧",
+  "extra_12": "⟦m:0.00⟧",
   "fraction": 0.01,
   "fraction_12": 0.0,
   "gone": {
@@ -488,24 +502,25 @@
    "says": "sent once this month",
    "sent": 1
   },
-  "left": "$ 2 515",
+  "left": "⟦m:2518.00@budget_left⟧",
   "limit": null,
-  "spent": "$ 35",
-  "spent_12": "$ 35",
+  "spent": "⟦m:32.00@month_cost⟧",
+  "spent_12": "⟦m:32.00@year_cost⟧",
   "spread": {
    "label": "Expected waterings",
    "says": "A nightly limit: the month's money over the waterings the weather will ask for."
   },
-  "year": "$ 15 000"
+  "year": "⟦m:15000.00⟧"
  },
  "short_night": {
-  "litres": 1800,
-  "minutes": 72,
+  "litres": 1600,
+  "minutes": 64,
   "night": "2026-01-11",
   "zones": [
    {
     "dropped": true,
     "key": "lawn",
+    "left": "left ⟦n:25⟧ mm short",
     "left_mm": 25.0,
     "litres": 0,
     "name": "Lawn",
@@ -514,15 +529,16 @@
    {
     "dropped": false,
     "key": "verge",
-    "left_mm": 13.2,
-    "litres": 1800,
+    "left": "left ⟦n:15⟧ mm short",
+    "left_mm": 15.0,
+    "litres": 1600,
     "name": "Verge",
     "weight": 2.0
    }
   ]
  },
  "tank": {
-  "available_l": 400,
+  "available_l": 397,
   "capacity_l": 2000,
   "estimated": true,
   "filling": false,
@@ -537,18 +553,18 @@
     "domain": "button",
     "service": "press"
    },
-   "confirm": "Only when you have seen it full: the estimate goes to 2000 L. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
+   "confirm": "Only when you have seen it full: the estimate goes to ⟦n:2000⟧ L. A level sensor that still reads far less is then ignored, until you save the tank's settings.",
    "label": "Tank full",
    "no": null,
    "refused": null
   },
-  "full_at": "2026-01-11T14:00-03:00",
-  "level_l": 1400,
+  "full_at": "2026-01-11T13:51-03:00",
+  "level_l": 1397,
   "reserve_l": 1000
  },
  "tonight": {
   "as_of": "2026-01-12T20:00-03:00",
-  "cost": "$ 22",
+  "cost": "⟦m:16.00⟧",
   "cut": null,
   "doing": "Dry run: no valve opens. This is what tonight would be.",
   "dry_run": true,
@@ -556,16 +572,16 @@
   "forced": false,
   "limit": {
    "by": "the absolute maximum",
-   "litres": 4635,
-   "max_l": 1800,
-   "minutes": 185,
+   "litres": 4668,
+   "max_l": 1600,
+   "minutes": 187,
    "off": null,
-   "reached": "The plan is held at the absolute maximum per night (1800 L): check the settings.",
-   "room_l": 1800,
-   "room_min": 72
+   "reached": "The plan is held at the absolute maximum per night (⟦n:1600⟧ L): check the settings.",
+   "room_l": 1600,
+   "room_min": 64
   },
-  "litres": 1750,
-  "minutes": 70,
+  "litres": 1600,
+  "minutes": 64,
   "night": "2026-01-13",
   "passes": [
    {
@@ -593,7 +609,7 @@
     "zone": "verge"
    },
    {
-    "end": "2026-01-13T01:15-03:00",
+    "end": "2026-01-13T01:09-03:00",
     "now": false,
     "start": "2026-01-13T01:01-03:00",
     "zone": "verge"
@@ -609,12 +625,13 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 15,
+ "version": 16,
  "warnings": [
   {
+   "act": null,
    "error": false,
    "key": "extreme_suggest_lawn",
-   "says": "Lawn has been at or past the extreme deficit (15 mm) since 2026-01-10: Force full, or more importance for it, may help.",
+   "says": "Lawn has been at or past the extreme deficit (⟦n:15⟧ mm) since ⟦d:2026-01-10⟧: Force full, or more importance for it, may help.",
    "settings": "zones/lawn",
    "stays": false
   }
@@ -624,10 +641,10 @@
   "last_night": {
    "dry_run": true,
    "estimated": true,
-   "litres": 1750,
+   "litres": 1600,
    "night": "2026-01-11"
   },
-  "litres": 3500,
+  "litres": 3200,
   "month": "January",
   "month_start": "2026-01-01",
   "need": null,
@@ -646,7 +663,7 @@
    {
     "estimated": true,
     "key": "verge",
-    "litres": 3500,
+    "litres": 3200,
     "name": "Verge"
    }
   ]
@@ -693,28 +710,28 @@
      "at": null,
      "day": "2026-01-10",
      "kind": "waited",
-     "says": "waited: its part of a short night was too small to count (0 L)",
+     "says": "waited: its part of a short night was too small to count (⟦n:0⟧ L)",
      "tone": "wait"
     },
     {
      "at": null,
      "day": "2026-01-11",
      "kind": "waited",
-     "says": "waited: its part of a short night was too small to count (0 L)",
+     "says": "waited: its part of a short night was too small to count (⟦n:0⟧ L)",
      "tone": "wait"
     }
    ],
+   "deficit": "Deficit ⟦n:25⟧ of ⟦n:9⟧ mm",
    "deficit_id": "sensor.sprink_o_matic_zone_deficit_lawn",
-   "deficit_mm": 25.0,
    "due_mm": 9.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Flow about 25 L/min"
+    "says": "Flow about ⟦n:25⟧ L/min"
    },
    "fraction": 1.0,
    "key": "lawn",
-   "last_watering": null,
+   "last_watering": "Last watering: none recorded",
    "name": "Lawn",
    "pause": {
     "ask": null,
@@ -750,7 +767,7 @@
    },
    "skipped": false,
    "state": {
-    "says": "Waits: its part of a short night was too small to count (about 299 L) (dry run)",
+    "says": "Waits: its part of a short night was too small to count (⟦n:0⟧ L) (dry run)",
     "tone": "wait"
    },
    "tonight": {
@@ -760,7 +777,8 @@
     "minutes": 0,
     "outside": null,
     "owed_l": null,
-    "says": "its part of a short night was too small to count (about 299 L)",
+    "says": "its part of a short night was too small to count (⟦n:0⟧ L)",
+    "says_deficit": false,
     "start": null,
     "why": "too_small"
    },
@@ -809,33 +827,28 @@
      "at": "2026-01-10T00:05:30-03:00",
      "day": "2026-01-10",
      "kind": "watered",
-     "says": "watered, about 1750 L",
+     "says": "watered, about ⟦n:1600⟧ L",
      "tone": "good"
     },
     {
      "at": "2026-01-11T00:05:30-03:00",
      "day": "2026-01-11",
      "kind": "watered",
-     "says": "watered, about 1750 L",
+     "says": "watered, about ⟦n:1600⟧ L",
      "tone": "good"
     }
    ],
+   "deficit": "Deficit ⟦n:21⟧ of ⟦n:7⟧ mm",
    "deficit_id": "sensor.sprink_o_matic_zone_deficit_verge",
-   "deficit_mm": 19.5,
    "due_mm": 7.0,
    "flow": {
     "estimated": true,
     "lpm": 25.0,
-    "says": "Flow about 25 L/min"
+    "says": "Flow about ⟦n:25⟧ L/min"
    },
    "fraction": 1.0,
    "key": "verge",
-   "last_watering": {
-    "at": "2026-01-11T01:01-03:00",
-    "estimated": true,
-    "litres": 350,
-    "minutes": 14
-   },
+   "last_watering": "Last watering: ⟦w:2026-01-11T00:05⟧ · about ⟦n:1600⟧ L (⟦n:8⟧ mm)",
    "name": "Verge",
    "pause": {
     "ask": null,
@@ -875,18 +888,19 @@
     "tone": "wait"
    },
    "tonight": {
-    "end": "2026-01-13T01:15-03:00",
+    "end": "2026-01-13T01:09-03:00",
     "estimated": true,
-    "litres": 1750,
-    "minutes": 70,
+    "litres": 1600,
+    "minutes": 64,
     "outside": null,
     "owed_l": null,
-    "says": "water about 1800 L (10 mm)",
+    "says": "water about ⟦n:1600⟧ L (⟦n:10⟧ mm)",
+    "says_deficit": false,
     "start": "2026-01-13T00:05-03:00",
     "why": "water"
    },
    "valve_open": false,
-   "water_l": 3500,
+   "water_l": 3200,
    "weight": 2.0
   }
  ]

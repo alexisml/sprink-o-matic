@@ -136,7 +136,7 @@ class Budget:
     winter: float
     year: float                  # 12 months, counted from install
     et0_normal: tuple[float, ...]    # 12 numbers, mm/day, Jan..Dec
-    rain_normal: tuple[float, ...] | None = None  # 12 numbers, mm/month; RELAXED needs it
+    rain_normal: tuple[float, ...] | None = None  # 12 numbers, mm/month; care Flexible needs it
     margin: float = 0.15         # plan to (1 - margin) of every ceiling
     summer_months: frozenset[int] = frozenset({11, 12, 1, 2, 3})
     reading_day: int = 1         # first day of the billing month
@@ -186,18 +186,20 @@ class Notices:
     summary: str = "month_end"      # when the summary of what happened goes (F-234): SUMMARIES
 
 
-CARDS = ("limit", "water", "zones", "tank", "month_cost", "month_litres")
+CARDS = ("limit", "water", "zones", "tank", "month_cost", "month_litres", "last_rain", "last_watering")
 
 
 @dataclass(frozen=True)
 class Home:
-    """The figures at the top of the panel's Home, in order (D-73): what limits tonight and the water planned, and
-    up to two more."""
+    """How the panel looks: the figures at the top of its Home, in order (D-73): what limits tonight and the water
+    planned, and up to two more: the last rain and the last watering, unless others or none are chosen (D-95); and
+    its money."""
 
     card_1: str = "limit"
     card_2: str = "water"
-    card_3: str | None = None
-    card_4: str | None = None
+    card_3: str | None = "last_rain"
+    card_4: str | None = "last_watering"
+    decimals: int | None = None     # of every sum of money on the panel; None: as Home Assistant shows them (D-90)
 
     def __post_init__(self):
         for name in ("card_1", "card_2", "card_3", "card_4"):
@@ -313,8 +315,8 @@ class Waits:
         """The long wait after a block of `minutes` of watering (Q-60), and what set it."""
         prop = self.soak_factor * minutes
         if prop > self.soak_min:
-            return prop, f"{self.soak_factor:g} x the {minutes:g}-min pass"
-        return self.soak_min, f"the {self.soak_min:g}-min minimum"
+            return prop, f"{self.soak_factor:g} x the pass, {minutes:g}"
+        return self.soak_min, f"the minimum, {self.soak_min:g}"
 
 
 @dataclass(frozen=True)

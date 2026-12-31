@@ -15,7 +15,7 @@ import datetime as dt
 from dataclasses import dataclass
 
 from .budget import Money, normal_dose_mm
-from .messages import Join, Message, about, cents, mm, money
+from .messages import Join, Message, cents, deficit, mm
 from .model import Care, Mode, Settings
 
 MAX_A_MONTH = 2             # Q-83: "allow twice a month"
@@ -47,7 +47,6 @@ class Gone:
     extra_l: float = 0.0                # the month's litres past the budget (F-233) when the last went: litres,
                                         # since their cost rises with any later watering (the tariff's steps)
     spent: float | None = 0.0           # None: not known, a price of the tariff is lost (F-061)
-    estimated: bool = True              # it is worked out, in part at least (`Money.estimated`)
     days_left: int = 0
     zones: tuple[ZoneEnd, ...] = ()
     # D-62: the money seen gone at the last window's start, whatever the notices: the repair stands while it is
@@ -89,9 +88,9 @@ def ends(settings: Settings, dryness: dict[str, float | None], zones: list[str],
 def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | None, mode: Mode, care: Care, m: Money,
           dryness: dict[str, float | None], paused: frozenset[str], extra_l: float, forced: bool) -> Gone:
     """At a window's start: this month's notices, one more when tonight sends one. Nothing in Off (nothing
-    is watered, nor spent), on a forced night (money was just added), with the setting off, or in YOLO. `at`:
+    is watered, nor spent), on a forced night (money was just added), with the setting off, or with no limit. `at`:
     the window's start, kept as when the month's money was first seen gone. Whether the money is gone now is
-    kept apart, notices or not, for the repair (D-62): not in Off or YOLO, nor on a forced night."""
+    kept apart, notices or not, for the repair (D-62): not in Off or with care No limit, nor on a forced night."""
     g = _seen(settings, gone.this_month(m.start), mode=mode, care=care, m=m, paused=paused, forced=forced)
     if mode is Mode.OFF or forced or care is Care.YOLO or not settings.budget.notify_gone:
         return g
@@ -106,7 +105,7 @@ def check(settings: Settings, gone: Gone, *, night: dt.date, at: dt.datetime | N
     if not any(z.month_end_mm >= z.due_mm for z in zs):
         return g                                        # nothing is due, nor will be this month: quiet
     return dataclasses.replace(g, sent=g.sent + 1, at=g.at or at, cap=m.cap, extra_l=extra_l, spent=m.spent,
-                               estimated=m.estimated, days_left=m.days_left, zones=zs)
+                               days_left=m.days_left, zones=zs)
 
 
 def _seen(settings: Settings, g: Gone, *, mode: Mode, care: Care, m: Money, paused: frozenset[str],
@@ -120,12 +119,12 @@ def _seen(settings: Settings, g: Gone, *, mode: Mode, care: Care, m: Money, paus
 
 
 def message(g: Gone, names: dict[str, str]) -> Message:
-    """What the notice says (proposed wording, a writer's default)."""
+    """What the notice says (proposed wording, a writer's default): no sum of money, as the summary (D-90)."""
     return Message("notify.budget_gone", {
-        "spent": money(g.spent), "estimated": about(g.estimated, g.spent), "cap": money(g.cap), "days": g.days_left,
+        "days": g.days_left,
         "zones": Join(tuple(Message("notify.budget_gone.zone", {
-            "zone": names.get(z.zone, z.zone), "dryness": mm(z.dryness_mm), "due": mm(z.due_mm),
-            "month_end": mm(z.month_end_mm)}) for z in g.zones), "joiner")})
+            "zone": names.get(z.zone, z.zone), "now": deficit(z.dryness_mm, due=mm(z.due_mm)),
+            "month_end": deficit(z.month_end_mm, "deficit.alone")}) for z in g.zones), "joiner")})
 
 
 def data(g: Gone, url: str) -> dict:

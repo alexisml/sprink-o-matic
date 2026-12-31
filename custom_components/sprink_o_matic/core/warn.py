@@ -19,6 +19,8 @@ Home Assistant shows each as a repair while it holds; the panel shows the ones n
 - **The tank's sensor's entry** isn't either: it leaves the list once a sensor counts again, and when the failure is
   another one, since another time (`same_silence`).
 - **The tank's sensor ignored** (F-071) can't be dismissed (`Warn.stays`): it goes when the tank's settings are saved.
+- **Stored settings that can't be used** (D-93) can't: they go when they are put right. **A part of the state that
+  couldn't be read** can't either while watering rests on it; another one isn't listed: dismissed, it is over.
 - **A night that failed** (F-236) can't either: it goes when a night works again.
 - **The weekly reminder:** once a week, at the day and time set, when any warning is not dismissed, one
   notification points to the panel. The week's slot is used up whether or not anything was up (`due`).
@@ -37,6 +39,7 @@ REACHED = "night_max_reached"       # the one kind keyed by its night
 REACHED_KEPT = 5
 COVERAGE = "coverage_short"
 PRICE_LOST = "price_lost"
+RESTARTED = "state_restarted"       # not on the list: once dismissed, what it told is over (D-93)
 TANK_SENSOR = ("tank_assumed", "tank_held", "tank_held_low")
 # The settings' page that settles a warning, by how its kind begins: the first that fits (panel_settings.py). A flow
 # that changed and a meter that went silent have none: there is nothing to set. `show` names an advanced setting, so
@@ -55,10 +58,13 @@ class Warn:
     night: dt.date | None = None                # REACHED only: the night it is about
     error: bool = False                         # an error, not a warning (REACHED)
     stays: bool = False                         # can't be dismissed: it is how the install stands, not an event
+    page: str | None = None                     # the settings' page that settles it, when its kind doesn't say
 
     @property
     def settings(self) -> str | None:
         """The address of the settings' page that settles it, for the panel's button: a zone's is its own."""
+        if self.page is not None:
+            return self.page
         if self.kind == COVERAGE and self.params["window_pct"] == "100%":           # the tank alone falls short
             return "tank"
         page = next((p for k, p in SETTLED_ON.items() if self.kind.startswith(k)), None)

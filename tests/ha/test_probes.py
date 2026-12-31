@@ -253,7 +253,7 @@ async def test_without_rain_figures_the_zone_with_a_probe_waters_and_the_other_w
     assert world.attrs(DEFICIT)["rain_known"] is False
     assert n.verdicts["lawn"] == "water" and n.verdicts["verge"] == "rain_unknown"
     gate = next(s for s in n.trace.zones["lawn"] if s.check == "rain_known")
-    assert "the soil probes alone say 10 of 9 mm, due" in gate.text
+    assert "the soil probes alone say 10 of 9, due" in gate.text
     says = hass.states.get("binary_sensor.sprink_o_matic_alert").attributes["text"]
     assert "no automatic watering tonight in Verge" in says and "by their soil probes" in says
 

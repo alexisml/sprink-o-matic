@@ -14,9 +14,17 @@ from homeassistant.core import HomeAssistant
 from .core import hourly, input_table, rain
 from .core.hourly import Values, hour_rows
 
-__all__ = ["Values", "extremes", "hour_rows", "rain_since", "values"]
+__all__ = ["Values", "caught_up", "extremes", "hour_rows", "rain_since", "values"]
 
 SPEED_UNITS = {"speed": "km/h"}
+
+
+async def caught_up(hass: HomeAssistant) -> None:
+    """Once the recorder has the hours up to now. It compiles those that Home Assistant was off for, and the one it
+    stopped in, only after Home Assistant has started: until then they read as if the station had said nothing."""
+    recorder = get_instance(hass)
+    await recorder.async_recorder_ready.wait()
+    await recorder.async_block_till_done()
 
 
 async def values(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime) -> Values:

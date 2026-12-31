@@ -314,6 +314,39 @@ def test_a_number_no_bill_or_zone_has_is_refused(path, value, says):
     assert says in messages.render(F.reason(F.check_value(F.field(path), value)))
 
 
+def _numbers(value, as_):
+    """The same settings with each number through `as_`."""
+    if isinstance(value, dict):
+        return {k: _numbers(v, as_) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_numbers(v, as_) for v in value]
+    return as_(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else value
+
+
+@pytest.mark.parametrize("raw, stored", [(8, "8"), (8.0, "8"), ("8", "8"), ("8.0", "8"), (8.5, "8.5"), (0.0, "0"),
+                                         (-0.0, "0"), (-15.0, "-15"), (2.0 ** 60, "1.152921504606847e+18")])
+def test_a_whole_number_is_stored_as_it_was_typed(raw, stored):
+    """Home Assistant's forms send 8.0 for 8. One too long for a page stays as it is, to be refused by its range."""
+    assert json.dumps(F.parse(F.field("waits.gust_kmh"), raw)) == stored
+
+
+def test_whole_numbers_are_whole_in_lists_rows_and_defaults_too():
+    assert json.dumps(F.parse(F.field("tariff.blocks"), [[15.0, 10.5], ["inf", 60.0]])) == '[[15, 10.5], ["inf", 60]]'
+    assert json.dumps(F.parse(F.field("budget.et0_normal"), [1.0] * 11 + [2.5])) == json.dumps([1] * 11 + [2.5])
+    assert json.dumps(F.default(F.field("window.end.offset_min"))) == "-15"
+
+
+def test_settings_stored_with_decimals_load_the_same_and_are_stored_whole():
+    """What earlier releases stored: every number a decimal one."""
+    old = {**_numbers(GENERIC, float), "site": GENERIC["site"]}
+    assert "due_mm" in str(old) and old != str(GENERIC)
+    before, after = F.resolve(old, HOME), F.resolve(GENERIC, HOME)
+    assert json.dumps(before) == json.dumps(after)
+    assert Settings.from_dict(before) == Settings.from_dict(old) == Settings.from_dict(GENERIC)
+    assert json.dumps(F.minimal(old)) == json.dumps(F.minimal(GENERIC))              # a save, whichever part it changes
+    assert not re.search(r"\.0\b", json.dumps(F.minimal(old)))
+
+
 @pytest.mark.parametrize("raw", [5e-324, -1e-10, "1e-300"])
 def test_a_number_next_to_zero_is_zero(raw):
     """A real garden has none, and a need divided by one is infinite."""
@@ -740,6 +773,12 @@ def test_a_flow_stored_under_the_later_minimum_loads_and_no_other_out_of_range(f
     assert (not F.unusable(data)) is loads and [p.path for p in F.check(data)] == [path] * (flow != F.FLOW_MIN_LPM)
 
 
+@pytest.mark.parametrize(("decimals", "fine"), [(-1, False), (0, True), (3, True), (4, False), (None, True)])
+def test_money_has_no_decimals_to_three(decimals, fine):
+    data, path = _pasted(F.field("home.decimals"), decimals)
+    assert [p.path for p in F.check(data)] == ([] if fine else [path])
+
+
 def test_every_number_has_a_range_with_two_ends():
     assert [f.path for f in NUMBERS if f.low is None or f.high is None] == []
 
@@ -818,3 +857,16 @@ def test_what_is_taken_is_kept_as_it_was_read():
     assert not problems and data == before
     assert s.zones[0].valve == 3 and s.budget.summer_months == {10, 11, 12} and len(s.tariff.blocks) == 2
     assert (s.window.start.at.isoformat(), s.window.end.at.isoformat()) == ("01:30:00", "06:00:00")
+
+
+@pytest.mark.parametrize(("place", "page", "bears"), [
+    (("budget", "summer"), "budget", True), (("zones", 0, "area_m2"), "zones", True),
+    (("tank", "reserve_l"), "tank", True), (("waits", "gust_kmh"), "waits", True),
+    (("home", "card_1"), "home", False), (("entities", "gust"), "inputs", True),
+    (("notices", "summary"), "budget", False), (("nobody", "knows"), None, True)])
+def test_a_problem_knows_its_page_and_whether_watering_rests_on_it(place, page, bears):
+    p = F.Problem(".".join(map(str, place)), "required", at=place)
+    assert F.page_of(p) == page
+    assert F.bears_on_watering([p]) is bears
+    harmless = F.Problem("home.card_1", "required", at=("home", "card_1"))
+    assert F.bears_on_watering([harmless, p]) is bears and not F.bears_on_watering([])
