@@ -199,6 +199,42 @@ for (const lang of LANGUAGES) {
   });
 }
 
+/** The room a phone's own bars and its camera take, by the names Home Assistant gives them. */
+const room = (page: Page, sides: Record<"top" | "bottom" | "left" | "right", number>) => page.evaluate((all) => {
+  for (const [side, px] of Object.entries(all)) document.documentElement.style.setProperty(`--safe-area-inset-${side}`, `${px}px`);
+}, sides);
+
+for (const width of [320, 375]) {
+  test(`at ${width} px the bar begins at the top of the screen, with its title below a phone's own bar`, async ({page}) => {
+    await page.setViewportSize({width, height: 812});
+    await open(page, "en", planned, {narrow: true});
+    for (const inset of [0, 40]) {
+      await room(page, {top: inset, bottom: inset, left: 0, right: 0});
+      expect((await page.locator("#bar, header").boundingBox())!.y).toBe(0);
+      const title = (await page.locator("[slot=header], header h1").boundingBox())!;
+      expect(Math.abs(title.y + title.height / 2 - inset - 28), `${inset} px`).toBeLessThanOrEqual(1);
+      await page.mouse.move(width / 2, 400);
+      await page.mouse.wheel(0, 10_000);
+      await expect.poll(async () => { const b = (await page.locator("main").boundingBox())!; return b.y + b.height; },
+                        {message: "the page's end, over the phone's own bar"}).toBeLessThan(813 - inset);
+    }
+  });
+}
+
+for (const [width, height, side] of [[812, 375, 12], [932, 430, 24]]) {                    // the tabs at the bottom, and at the top
+  test(`on its side, at ${width} px, the page keeps clear of a phone's camera and its own bar`, async ({page}) => {
+    await page.setViewportSize({width, height});
+    await open(page, "en", planned, {narrow: true});
+    await room(page, {top: 0, bottom: 48, left: 59, right: 30});
+    if (!hasElements()) expect(await page.locator("header .toolbar").boundingBox()).toMatchObject({x: 59, width: width - 89});
+    const last = page.locator("main > :last-child");
+    expect(await last.boundingBox()).toMatchObject({x: 59 + side, width: width - 89 - 2 * side});
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.wheel(0, 10_000);
+    await expect.poll(async () => { const b = (await last.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(height - 48);
+  });
+}
+
 test("the tabs stay in view, and a page opened from far down starts at its top", async ({page}) => {
   await page.setViewportSize(PHONE);
   await open(page, "en", planned, {narrow: true});

@@ -114,12 +114,12 @@ function goes(e: MouseEvent, link: HTMLAnchorElement, {tabs, open}: Framed): voi
   open(tab.key);
 }
 
-const plainFrame = (f: Framed, content: Content) => html`<header>
+const plainFrame = (f: Framed, content: Content) => html`<div class="frame"><header>
     <div class="toolbar">${f.up ? iconButton(ARROW, f.up.label, f.up.go)
       : f.narrow ? iconButton(BURGER, f.menu.label, f.menu.open) : nothing}<h1>${f.title}</h1></div>
     ${f.tabs.length > 1 ? html`<nav class="tabs" aria-label=${f.title}>${f.tabs.map((t) => html`<a href=${t.to}
       aria-current=${t.key === f.current ? "page" : nothing} @click=${(e: MouseEvent) => goes(e, e.currentTarget as HTMLAnchorElement, f)}>${
-      says(t)}</a>`)}</nav>` : nothing}</header>${content}`;
+      says(t)}</a>`)}</nav>` : nothing}</header>${content}</div>`;
 
 export interface Link {
   title: string;
@@ -300,6 +300,10 @@ export const elements = css`
   ha-alert, .alert { display: block; margin-bottom: 12px; }
   ha-settings-row { padding: 0; --settings-row-content-display: contents; }      /* the text has the width left */
   hass-tabs-subpage { height: 100vh; height: 100dvh; }     /* what scrolls is in it, between its bars */
+  hass-tabs-subpage:not([narrow]) > main {                 /* with its tabs at the top, its pages leave this room themselves */
+    padding-bottom: calc(var(--side) + var(--safe-area-inset-bottom, 0px));
+    padding-left: calc(var(--side) + var(--safe-area-content-inset-left, var(--safe-area-inset-left, 0px)));
+  }
   @media (max-width: 359px) {                              /* five names in its bottom bar, whole: its own size is for four */
     hass-tabs-subpage { --ha-font-size-s: 11px; letter-spacing: -.2px; }
     hass-tabs-subpage > main { --ha-font-size-s: var(--as-it-was); letter-spacing: normal; }
@@ -324,7 +328,10 @@ export const elements = css`
   button.press.danger { border-color: var(--error-color); }
   button.icon { width: 48px; height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .frame { padding: 0 var(--safe-area-content-inset-right, var(--safe-area-inset-right)) var(--safe-area-inset-bottom)
+                    var(--safe-area-content-inset-left, var(--safe-area-inset-left)); }       /* the phone's own bars */
   header { background: var(--app-header-background-color, var(--primary-color)); position: sticky; top: 0; z-index: 2;
+           padding-top: var(--safe-area-inset-top);
            color: var(--app-header-text-color, var(--text-primary-color)); border-bottom: var(--app-header-border-bottom, none); }
   .toolbar { display: flex; align-items: center; gap: 8px; height: var(--header-height, 56px); padding: 0 12px; box-sizing: border-box; }
   .toolbar h1 { flex: 1; margin: 0 0 0 4px; font-size: var(--ha-font-size-xl, 20px); font-weight: 400; white-space: nowrap;

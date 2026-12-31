@@ -100,20 +100,22 @@ export function define(relied: Record<string, string[]>): void {
   };
   make("ha-button", pressable(false));
   make("ha-icon-button", pressable(true));
-  // Home Assistant's settings frame: on a phone the tabs are at the bottom. A press of a tab nobody prevented replaces the page.
+  // Home Assistant's settings frame: on a phone the tabs are at the bottom. It leaves room for the
+  // phone's own bars itself, but with the tabs at the top not at the left or the bottom. A press of a tab nobody prevented replaces the page.
   customElements.define("ha-icon-button-arrow-prev", class extends HTMLElement {});
   make("hass-tabs-subpage", (e, r) => {
     const narrow = matchMedia("(max-width: 870px)").matches, tabs = e.tabs ?? [], shown = tabs.length > 1;
     const at = `${e.route?.prefix}${e.route?.path}`, active = tabs.find((t: any) => at === t.path || at.startsWith(`${t.path}/`));
-    if (built(r, `<style>:host{display:flex!important;flex-direction:column} #bar{display:flex;height:56px;flex:none;align-items:center}
+    if (built(r, `<style>:host{display:flex!important;flex-direction:column} #bar{display:flex;height:56px;flex:none;align-items:center;padding-top:var(--safe-area-inset-top)}
         #tabbar{display:flex;flex:1;justify-content:space-around;height:56px;overflow:hidden} #tabbar a{overflow:hidden;flex:0 1 auto;min-width:0;text-align:center;font-size:12px}
-        #content{flex:1;overflow:auto;position:relative} #tabbar.bottom{flex:none}</style>
+        #content{flex:1;overflow:auto;position:relative;padding-right:var(--safe-area-inset-right)} :host([narrow]) #content{padding-left:var(--safe-area-inset-left)} #tabbar.bottom{flex:none;padding-bottom:var(--safe-area-inset-bottom)}</style>
         <div id="bar"><button id="menu" aria-label="Sidebar toggle">=</button><ha-icon-button-arrow-prev><a><button aria-label="Back">&lt;</button></a></ha-icon-button-arrow-prev>
         <slot name="header"></slot></div><div id="content"><slot></slot></div><nav id="tabbar"></nav>`)) {
       $(r, "#menu").onclick = () => say(e, "hass-toggle-menu", undefined);
       $(r, "ha-icon-button-arrow-prev").onclick = (ev: MouseEvent) => { ev.preventDefault(); e.backCallback(); };
       $(r, "#tabbar").onclick = (ev: MouseEvent) => { if (!ev.defaultPrevented && !ev.metaKey) throw new Error("a tab pressed past the panel"); };
     }
+    e.toggleAttribute("narrow", narrow);
     $(r, "#menu").hidden = !e.mainPage || !narrow;
     $(r, "ha-icon-button-arrow-prev").hidden = !!e.mainPage;
     $(r, "slot[name=header]").hidden = shown && !narrow;
