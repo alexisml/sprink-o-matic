@@ -113,7 +113,8 @@ test("a zone's soil probes say where each is, and how it is worked out", async (
   const box = zone.locator(".probes"), how = box.locator(".how");
   await zone.locator(".zone-more").locator("[role=button]").first().click();
   await box.locator("[role=button]").first().click();
-  const point = (by: string) => W[`probe.point.${by}`].replace("{value}", "[\\d.,]+").replace(/[()]/g, "\\$&");
+  const point = (by: string) => W[`probe.point.${by}`].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace("\\{value\\}", "[\\d.,]+");
   const one = `(${["typed", "learned", "none"].map(point).join("|")})`;
   await expect(box.locator("li .points").first()).toBeVisible();
   await expect(box.locator("li .points").first()).toHaveText(new RegExp(`^Soaked: ${one} · Dry: ${one}$`));
