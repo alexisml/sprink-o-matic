@@ -7,7 +7,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Callable
 
-from . import input_table, rain, units
+from . import clock, input_table, rain, units
 from .state import Hour
 
 Values = dict[str, dict[float, float]]          # input key -> {hour start timestamp: value}
@@ -29,10 +29,10 @@ def values(raw: dict[str, list[tuple[float, float | None]]], unit_of: dict[str, 
 
 def hour_rows(v: Values, first: dt.datetime, last: dt.datetime, *, source: rain.Source | None,
               forecast_mm: Callable[[dt.datetime], float | None] | None) -> list[Hour]:
-    """One row per hour from `first` to `last` (inclusive); missing values are None. The rain by its source
-    (`rain.source`): a gauge's hour (`rain.gauge_hour`), the forecast's record for that hour (`forecast_mm`;
-    None: none kept, unknown), or with no source unknown."""
-    rows, h = [], first
+    """One row per hour from that of `first` to `last` (inclusive), the recorder's hours (`clock.hour`); missing values
+    are None. The rain by its source (`rain.source`): a gauge's hour (`rain.gauge_hour`), the forecast's record for
+    that hour (`forecast_mm`; None: none kept, unknown), or with no source unknown."""
+    rows, h = [], clock.hour(first)
     while h <= last:
         ts = h.timestamp()
 

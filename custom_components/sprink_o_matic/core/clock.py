@@ -30,6 +30,12 @@ def local(t: dt.datetime, tz: dt.tzinfo) -> dt.datetime:
     return t.replace(tzinfo=dt.timezone(t.utcoffset()))
 
 
+def hour(t: dt.datetime) -> dt.datetime:
+    """The start of the hour `t` is in, as the recorder keeps its hourly statistics: UTC's. A local hour isn't one where
+    the clocks are a half or a quarter of an hour off, as in India, Nepal or South Australia."""
+    return t.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0)
+
+
 def next_at(now: dt.datetime, time: dt.time, tz: dt.tzinfo) -> dt.datetime:
     """The first instant of `time` strictly after `now`."""
     day = now.astimezone(tz).date() - dt.timedelta(days=1)

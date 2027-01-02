@@ -33,3 +33,16 @@ async def test_values_read_once_per_set_of_units_and_convert_irradiance(hass: Ho
                                                                        "sensor.rain"}
     rows = history.hour_rows(v, T0, T0, source=rain.Source.GAUGE, forecast_mm=None)
     assert rows[0].solar_wm2 == 315.459 and rows[0].rain_mm == 1.0
+
+
+async def test_a_probe_s_hour_without_a_lowest_or_a_highest_is_left_out(hass: HomeAssistant):
+    """A statistic can come without them: the hour can't be told to be off the ends of the scale."""
+    rows = [{"start": T0.timestamp() + i * 3600, "mean": 30.0, "min": 29.0, "max": 31.0} | gone for i, gone in
+            enumerate(({}, {"min": None}, {"max": None}, {"mean": None}))]
+    with patch("custom_components.sprink_o_matic.history.statistics_during_period", return_value={"sensor.p": rows}), \
+            patch("custom_components.sprink_o_matic.history.get_instance") as rec:
+        async def run(f, *a):
+            return f(*a)
+        rec.return_value.async_add_executor_job = run
+        got = await history.probes(hass, {"sensor.p"}, T0, T0 + dt.timedelta(hours=3))
+    assert got == {"sensor.p": {T0: (30.0, 29.0, 31.0)}}

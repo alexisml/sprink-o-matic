@@ -887,3 +887,12 @@ def test_the_record_opens_with_the_billing_month_and_holds_through_it(settings):
     assert need.opened(none, dt.date(2027, 2, 9), 1).day == dt.date(2027, 2, 9)
     assert need.opened(turned, dt.date(2027, 3, 1), 1).day == dt.date(2027, 3, 1)       # last month's isn't used
     assert budget.billing_month(dt.date(2027, 2, 9), 1)[0] == turned.opened.day
+
+
+def test_a_replay_s_first_hour_is_the_one_after_the_record_s_as_the_recorder_keeps_them():
+    """2026.12.11 left a balance between two hours where the clocks are part of an hour off UTC's."""
+    st = S.new(made(), NOW)
+    last = dt.datetime(2027, 1, 4, 10, tzinfo=dt.UTC)
+    for kept in (last, last + dt.timedelta(minutes=30)):
+        got = need.first_hour(dataclasses.replace(st, opened=S.MonthOpen(NOW.date(), {}, kept, {})), NOW, 1)
+        assert got == last + H

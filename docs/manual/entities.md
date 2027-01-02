@@ -106,9 +106,9 @@ In a zone with soil probes, the state is the deficit used: the balance blended w
 | Attribute | Meaning |
 |---|---|
 | `model_mm` | The built-in balance. |
-| `probe_mm` | What the probes say, in mm; empty when none counts (missing, stale, stuck, on a low battery, or still learning). |
-| `trust`, `trust_used` | The probe trust set, and the trust used now (0 when no probe counts). |
-| `probes` | Each probe: its reading, age in minutes, mm, its two points and its status (`used`, `learning`, `no_reading`, `stale`, `stuck`, `spike`, `battery`). Its `kind`, `moisture` or `balance`; a balance has no points. |
+| `probe_mm` | What the probes say, in mm; empty when none counts (missing, stale, stuck, on a low battery, still learning, or one that can't tell). |
+| `trust`, `trust_used` | The probe trust set, and the trust used now: 0 when no probe counts, a part of it on a first calibration (not in 2026.12.11 yet). |
+| `probes` | Each probe: its reading, age in minutes, mm, its reading with the soil soaked and at the due mark, typed or worked out, and its status (`used`, `learning`, `flat` and `unsteady` (not in 2026.12.11 yet), `no_reading`, `stale`, `stuck`, `spike`, `battery`). Its `kind`, `moisture` or `balance`; a balance has neither of those readings. |
 
 ### `sensor.sprink_o_matic_zone_water_<zone>` (*Zone* water)
 

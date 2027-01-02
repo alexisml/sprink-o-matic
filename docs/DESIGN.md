@@ -1317,6 +1317,44 @@ Contents:
 - **Status:** Shipped 2026.12.10: nothing changed in what they say.
 - **Features:** F-068, F-228, F-230.
 
+### D-97 The panel says what a learning soil probe waits for
+- **Asked 2027-01-01 by the owner:** "The front should say when waiting." A probe said "used; still learning its soaked and dry readings", with no word on why, on what it waits for or for how long. It was also untrue: a probe that lacks a point counts for nothing. The rest is the writer's:
+  - **A short line on the zone's card while it is closed** ("Soil probes: drying, 6 of 9 mm"), and the whole of it beside the probes. *Rejected:* only beside the probes, two presses deep, where nobody would look for it.
+  - **A wait is said once for the probes that share it,** since a zone soaks and dries as one; with their names only where a zone's probes differ. *Rejected:* the same sentences under each probe.
+  - **About when it gets there** goes by the evaporation the plan last read for the days ahead, and by the month's normal without one. It is a day, never an hour, and none past 30 days. *Rejected:* a forecast asked for this alone.
+  - **Points the wrong way round are their own case:** waiting never solves them, so it says what to do.
+  - **Each probe's points are in view there always,** typed or learned, also once it counts.
+  - **The button to type them is for administrators,** as every way to the settings.
+- **Changed by D-98:** the stages, as a probe learns a line now and no longer two points. What ended a dry-down isn't kept or told any more, as nothing is lost when one ends.
+- **Status:** Built, not released.
+- **Features:** F-221, F-232.
+
+### D-98 A soil probe learns a line as the soil dries, and no longer two points
+
+- **Asked 2027-01-01 by the owner:** "Do what is best. Maybe you can do an initial guess then recalibrate.", then "Or maybe you can use more data to calibrate." The rest is the writer's.
+- **Why:** the two points of F-221 failed twice over. Soil that drains fast still reads far above its level 12 hours after heavy rain, so full soil was later read as dry. And the dry point needs a whole dry-down to the due mark with nothing wet in between, which where it rains every few days doesn't come for weeks.
+- **Decided:** reading = full − slope × balance, fitted over every hour in which the soil only dries; a first line early, with a part of the trust, and all of it once there is enough drying behind it; from the recorder's past at once where there is one. F-221 has the rules.
+- **Measured** on made-up soils, 20 seasons of 120 days in each of 16 cases (a soil that drains hard, a slow one, a balance or a gauge that is off, a noisy, a flat and a moved probe), at trust 80 %. Water wasted (mm) plus thirst (mm-days more than 2 mm past the due mark), all cases added: no probe 347, 2026.12.11 440, two points with both their faults mended 296, the line 230. With rain every day and a half, a probe counts by the tenth day in 92 % of seasons, against 20 % in 2026.12.11.
+- **One case is worse than 2026.12.11:** with a balance 25 % low the lawn's thirst is 72 mm-days against 57. Two points learned too soon made a probe read dry, which happened to help there. Without a probe it is 143.
+- **Its limit, told on the panel and in the manual:** the line is fitted to our own balance, so it can't tell that the balance's own scale is off: a wrong `kc` stays wrong. It puts right a part of the rain that the gauge missed (wasted water 9 mm against 17 without a probe, with a gauge that reads 70 %). It saves nothing where someone waters by hand without our knowing (47 against 45 mm, every ten days): that water comes in the middle of a dry-down and bends it. *Not tried:* ending a dry-down when the reading jumps up with no water known.
+- **Rain that went unknown** stops the learning until a soaking, or for a week (`ADRIFT_FOR`): about what a zone takes to dry from full to its cap in summer. Until a soaking alone, one gap could block a probe for months, as a dry run waters nothing and heavy rain is rare; and the past has every gap of four months in it, and the time before a young gauge's first figure. The price, when a storm did fall in the gap, is water wasted in the season, in mm, against waiting for the soaking: 15.4 against 8.1 in a summer with rain every 6 days, 26.5 against 13.1 in a dry one, 2.4 against 2.0 with rain every 3 days, and 28.1 against 7.8 on paper in a cool season's dry run, where a zone takes longer than a week to dry. With no probe: 16.4, 23.5, 6.8 and 63.4. Not waiting at all: 18.5, 27.8, 6.7 and 48.0.
+- **A probe in two zones** has a line in each. *Rejected:* refusing the setup, which 2026.12.11 takes.
+- **Rejected:**
+  - *After missing rain, a settled line waits for the soaking and only a younger one for a week:* better while the probe stays where it is (148 mm wasted over 14 cases, against 257), but a probe moved after the gap keeps its old line until a soaking, which may not come: the zone is watered too late for the balance to get back to full. Where it then reads 4 mm too wet the lawn's thirst is 10.7 mm-days against 5.5, and at 10 mm 44 against 6.6 (48 against 7.0 with light rains only). Ending the wait after 30 days leaves 26 at 10 mm; ending it when probe and balance are far apart leaves 8.6, but still 10.2 at 4 mm, and keeps a third of the gain. Water wasted after a storm that no gauge saw is the smaller harm.
+  - Two points with the soaked one taken later: no single hour suits both a fast and a slow soil, and the dry point still doesn't come.
+  - Leaving it as it was.
+  - *Draining told from drying* by how the reading falls against evaporation (a plateau, a drift in time): at most 0.3 mm better than 24 hours flat, and less steady when a reading swings with the day's temperature. 12 hours is too short, and 48 loses most of the data. In a soil that drains for days 24 hours is still a little early, which leaves it about as good as two points there.
+  - Hours with the balance at 0 or more alone, with no day's wait: after a small rain the soil drains with the balance already above 0.
+  - Trust lowered by how far the readings scatter: it left good probes half heard, and a lawn with a low balance thirstier (114 against 72 mm-days). Scatter only leaves a probe out, past 4 mm.
+  - A cap on how far under the balance a first line, or any, may pull the deficit used: no help with a balance that reads low, and more water wasted with one that reads high (83 against 71 mm).
+  - Older drying never fading: a little better while nothing changes, nearly four times the waste after a probe is moved.
+  - Our deficit sensor's own past as the balance: the probes are already in it.
+  - The old points as a first guess: both are wrong to the same side, and a first line takes days.
+  - The past from before the install: waterings then aren't known.
+- **The confidence that D-41 found cumbersome** is back inside, as a part of the trust that grows by itself: there is nothing to set.
+- **Status:** Built, not released.
+- **Features:** F-221, F-232.
+
 ## Open questions
 
 None are open: D-71 settled the last ones. A new question takes the next id, Q-129, and is for the owner unless marked.
@@ -1485,3 +1523,6 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2026-12-31 | D-96, the owner's: the plan's cost and the budget against the need keep their sums with "$" outside the panel, and the repair for the month's money stays as it is (F-068, F-228, F-230). |
 | 2026-12-31 | Release 2026.12.10: everything merged since 2026.12.9 (#97, and D-96's note), which the rows above call not released: the panel's figures as Home Assistant writes them, with the decimals of money a setting, and none in notifications (D-90, D-96), the wait for the sensors after a start (D-91), a removed zone gone from everywhere but the books (D-92), what is stored and can't be used named, with the rest going on (D-93), water to spare said in words (D-94), and the last rain and the last watering on Home (D-95). |
 | 2026-12-31 | Release 2026.12.11: everything merged since 2026.12.10 (#100): in Home Assistant's phone app the panel's bars are where its own pages have theirs, with the room for the phone's bars left once instead of twice, also on its side and on a wide screen (F-232). |
+| 2027-01-01 | D-97, asked by the owner, built, not released: the panel says what a soil probe that is still learning waits for, how far it is and about when it gets there, and shows its readings when soaked and when dry (F-221, F-232). |
+| 2027-01-01 | D-98, asked by the owner, built, not released: a soil probe learns a line from every hour the soil dries, and from the recorder's past, instead of a soaked and a dry point; a first line has a part of the trust, and a flat probe is left out (F-221, F-232). |
+| 2027-01-01 | Fixed, not released: where the clocks are a half or a quarter of an hour off UTC's (India, Nepal, South Australia, Newfoundland and others), no station figure was ever read, as every hour was asked for from a local hour and the recorder keeps UTC's. The balance ran on the month's normal with the rain unknown, and so did the simulator; budget against need gave nothing. An hour is the recorder's now everywhere (`clock.hour`), and a balance left between two is put on one at its next hour. The test harness gave its figures at whatever hour was asked for, which hid it; it keeps UTC's hours now (F-003, F-217, F-228). |

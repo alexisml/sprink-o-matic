@@ -133,6 +133,7 @@ class Runtime:
         self.inputs = Inputs(hass, self.settings, self.entities)
         self.probes = probes_mod.ProbeReader(hass, self.entities)          # soil probes (F-221)
         self.dryness: dict[str, dryness_mod.Dryness] = {}                  # each zone's, for its sensor
+        self.ahead: tuple[limit.Ahead, dt.date | None] = (limit.Ahead(), None)     # as last read, and its first day
         self._meters: meter_mod.Meters = {}     # the water meters' counters as last read (F-214); see _keep_meters
         self._spans: meter_mod.Spans = {}       # the valves' runs under way, or not booked yet, as they saw them
         self._unbooked: dict[tuple[str, dt.datetime], Unbooked] = {}    # by zone and when it opened (F-213)
@@ -834,14 +835,35 @@ class Runtime:
             if self.closed:
                 return
             rows = await self._apply_hours()
+            if not self._behind:
+                await self._probes_past()
             self._probes_step(dt_util.utcnow(), rows)
+
+    async def _probes_past(self) -> None:
+        """A soil probe's first line, from what the recorder kept of it (D-98): once for each, and again when its zone's
+        crop coefficient changes. Without a rain gauge there is no past: the forecast's own isn't kept."""
+        if not (unread := S.unread(self.state, self.settings, self.probes.zones)):
+            return
+        rows, past = [], {}
+        try:                                                # nothing here may keep the integration from starting
+            start = S.probes_past_from(self.state, self._now())
+            last = self.state.last_hour - dt.timedelta(hours=1)     # the last one is the step's own
+            if rain.source(self.entities) is rain.Source.GAUGE and start <= last:
+                rows = await self._hours(start - dt.timedelta(days=S.SPIN_UP_DAYS), last)
+                past = await history.probes(self.hass, {e for ids in unread.values() for e in ids}, start, last)
+            got = await self.hass.async_add_executor_job(
+                S.probes_past, self.state, self.settings, unread, rows, past, start, self.tz)
+        except Exception as err:                            # noqa: BLE001 - retried next hour
+            self._log_once("the soil probes' past can't be read; tried again next hour", err)
+            return
+        self.update(dataclasses.replace(self.state, probe_memory=got.probe_memory, probe_watch=got.probe_watch))
 
     async def _apply_hours(self) -> list[S.Hour] | None:
         if self._behind:                                    # read now, they would be missing for good
             return None
         now = dt_util.utcnow()
         if rain.source(self.entities) is rain.Source.FORECAST:
-            await self._record_forecast(now.replace(minute=0, second=0, microsecond=0))
+            await self._record_forecast(clock.hour(now))
         if (due := S.hours_due(self.state.last_hour, now)) is None:
             return None
         older, (start, last) = due
@@ -1384,7 +1406,7 @@ class Runtime:
         hours, minute = None, None
         if rain.source(self.entities) is rain.Source.GAUGE:      # only a gauge keeps the past rain (C-9)
             first = need_mod.first_hour(state, now, day)
-            last = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=1)
+            last = clock.hour(now) - dt.timedelta(hours=1)
             rows = await self._hours(first, last) if first <= last else []
             gusts, winds = await history.extremes(self.hass, self.entities, first, last) if rows else ({}, {})
             hours, minute = tuple(rows), sim.minutes_from_hours(rows, gusts, winds)
@@ -1502,7 +1524,7 @@ class Runtime:
     async def async_outlook(self, start: dt.datetime, now: dt.datetime, settings: Settings | None = None) -> S.Outlook:
         """The forecast's 48 h from the night's `start`, and the soil as it is `now` (its age counts
         from now, not from a night that hasn't begun), for the settings in use or for `settings`."""
-        settings = settings or self.settings
+        trial, settings = settings is not None, settings or self.settings
         soil = {z.key: self.inputs.number("soil", z.key, now=now) for z in settings.zones}
         src = rain.source(self.entities)
         ahead = await self.inputs.rain_ahead(start)
@@ -1511,6 +1533,8 @@ class Runtime:
         days = await self.inputs.daily_forecast() if settings.budget.spread is Spread.EXPECTED else []
         evap = limit.make_ahead(night, settings.site.latitude, days, self.inputs.et0_days(),
                                 S.station_record(self.state, night))
+        if not trial:
+            self.ahead = evap, night
         return S.Outlook(forecast_rain_mm=ahead, soil=soil, rain_source=src, forecast_failed=failed, ahead=evap,
                          rain_record_short=src is rain.Source.FORECAST and S.forecast_record_short(self.state, now))
 

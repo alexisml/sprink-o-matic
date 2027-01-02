@@ -1,22 +1,32 @@
 """Soil probes in Home Assistant (F-221): the probes' readings, the dryness used, its sensor and the trust."""
+import dataclasses
 import datetime as dt
+import json
 
 import pytest
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, MockUser
 
+from custom_components.sprink_o_matic import history, panel
 from custom_components.sprink_o_matic.const import DOMAIN
 from custom_components.sprink_o_matic.core import dryness as D
+from custom_components.sprink_o_matic.core import limit, messages
+from custom_components.sprink_o_matic.core import line as L
+from custom_components.sprink_o_matic.core import state as S
 from custom_components.sprink_o_matic.probes import kind as probe_kind
 
+from .harness import START as NOW
 from .harness import World
 from .test_force import force
 
 PROBE = "sensor.probe_lawn"
+KEY = f"lawn/{PROBE}"                 # what its memory goes by
 DEFICIT = "sensor.sprink_o_matic_zone_deficit_lawn"
 
 
@@ -356,3 +366,296 @@ async def test_a_night_begun_before_the_probe_is_back_goes_without_it(hass: Home
     hass.states.async_set(PROBE, "40.0", {"unit_of_measurement": "%"})
     await world.minutes(5)
     assert world.rt.state.night.verdicts["lawn"] == verdict
+
+
+async def test_the_panel_says_what_a_probe_waits_for_by_the_plans_own_forecast(hass: HomeAssistant, world: World,
+                                                                               options):
+    """A probe with nothing typed: the panel waits for the soil to drain, then counts its drying by the evaporation the
+    plan reads for the days ahead. Settings only tried read their own, which don't stay."""
+    with_probe(world, options, trust=80)
+    for k in ("soaked_pct", "dry_pct"):
+        del options["settings"]["zones"][0][k]
+    options["entities"]["et0_forecast"] = "sensor.et0"
+    world.sensors["sensor.et0"] = 4.0
+    await world.install(options)
+    rt = world.rt
+
+    def waits():
+        user = MockUser(is_owner=True).add_to_hass(hass)
+        shown = panel.everyday(hass, rt, messages.EN, user)["zones"][0]["probes"]
+        assert shown["until"] and shown["probes"][0]["status"] == "learning"
+        return shown["waits"][0]
+    assert waits()["stage"] == "draining" and "Hours left: ⟦n:24⟧." in waits()["says"]
+    down = L.add(L.add(None, rt.state.last_hour, 1.0, 40.0, None), rt.state.last_hour, 2.0, 39.0, 1.0)
+    rt.update(dataclasses.replace(rt.state, deficits=rt.state.deficits | {"lawn": 2.0},
+                                  probe_memory={KEY: D.Memory(now=down)},
+                                  probe_watch={"lawn": D.Watch(wet_at=dt_util.utcnow() - dt.timedelta(hours=30))}))
+    await rt.async_refresh_plan()
+    night = rt.shown_window().night
+    assert rt.ahead == (limit.Ahead((4.0,), rt.ahead[0].rain_mm, "entity"), night)
+    got = waits()
+    assert got["stage"] == "drying" and "⟦n:1⟧ of ⟦n:2.2⟧ mm" in got["says"]
+    assert "gets there about ⟦d:2026-12-" in got["says"]
+    hass.states.async_set("sensor.et0", "9.0")
+    kept = rt.ahead
+    await rt.async_preview(rt.settings)
+    assert rt.ahead == kept
+
+
+# ---- a first line from the recorder's past (D-98) ----------------------------------------------------------
+
+STORM = dt.datetime(2026, 12, 15, 0, 0)        # local: 30 mm in an hour, two days before the install's end
+
+
+def untyped(world: World, options) -> None:
+    """A probe in Lawn with nothing typed, that the recorder has known for months: 60 % after the storm, then a point
+    less every hour."""
+    with_probe(world, options, trust=80, reading=14.0)
+    for k in ("soaked_pct", "dry_pct"):
+        del options["settings"]["zones"][0][k]
+    storm = STORM.replace(tzinfo=world.tz)
+    world.hourly[PROBE] = lambda h: max(60.0 - (h - storm) / dt.timedelta(hours=1), 5.0) if h >= storm else 20.0
+    world.hourly["sensor.rain_today"] = lambda h: 30.0 if storm <= h < storm + dt.timedelta(hours=1) else 0.0
+
+
+async def updated(world: World):
+    """As after the update: installed two months ago, with nothing learned the new way. Then an hour goes by."""
+    rt = world.rt
+    rt.update(dataclasses.replace(rt.state, installed=dt.date(2026, 10, 1), probe_memory={}))
+    world.freezer.tick(dt.timedelta(hours=1))
+    world.report()
+    await rt.async_hourly()
+    return rt
+
+
+async def test_a_probe_s_first_line_comes_from_what_the_recorder_kept(hass: HomeAssistant, world: World, options,
+                                                                      monkeypatch):
+    untyped(world, options)
+    await world.install(options)
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "learning"        # a new install: no past to go by
+    assert world.rt.state.probe_memory[KEY].past_kc is not None
+    rt = await updated(world)
+    shown = world.attrs(DEFICIT)["probes"][0]
+    assert shown["status"] == "used" and shown["soaked"] > shown["dry"] and world.attrs(DEFICIT)["trust_used"] == 80
+    assert any("Soil probe" in x and "calibrated" in x for x in world.log)
+    monkeypatch.setattr(history, "probes", None)                            # read once: no more from here on
+    world.freezer.tick(dt.timedelta(hours=1))
+    world.report()
+    await rt.async_hourly()
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "used" and history.probes is None
+
+
+@pytest.mark.parametrize("kept", [True, False])
+async def test_learned_points_from_2026_12_11_load_and_the_probe_calibrates_anew(hass: HomeAssistant, world: World,
+                                                                                options, hass_storage, kept):
+    """The store as that release wrote it, a soaked point learned: nothing of it is called unreadable, and the point is
+    gone. With the recorder's past (`kept`) the probe is calibrated as Home Assistant starts; without, it waits."""
+    untyped(world, options)
+    if not kept:
+        del world.hourly[PROBE]
+    await world.install(options)
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    await hass.async_block_till_done()
+    data = hass_storage[f"{DOMAIN}.{world.entry.entry_id}"]["data"]
+    data["installed"] = "2026-10-01"
+    data["probe_memory"] = {PROBE: {"soaked": [52.0, 49.0], "dry": None, "steady": 14.0, "steady_since": None,
+                                    "steady_mm": None}}
+    data["probe_watch"]["lawn"] = {"wet_at": "2026-12-15T04:00:00+00:00", "soak_mm": -2.0, "drying": True,
+                                   "soaking": None, "cut": None}
+    del data["probe_sure"]
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    rt = world.entry.runtime_data
+    shown = world.attrs(DEFICIT)["probes"][0]
+    assert not rt.state.lost and shown["status"] == ("used" if kept else "learning")
+    assert shown["soaked"] == (54.0 if kept else None)
+    waits = panel.everyday(hass, rt, messages.EN, MockUser(is_owner=True).add_to_hass(hass))["zones"][0]["probes"]
+    assert [w["stage"] for w in waits["waits"]] == ([] if kept else ["drying"])
+
+
+async def test_a_probe_just_added_has_its_line_as_the_settings_are_saved(hass: HomeAssistant, world: World, options):
+    """Inside the hour: it doesn't wait for the next one."""
+    untyped(world, options)
+    await world.install(options)
+    rt = world.rt
+    rt.update(dataclasses.replace(rt.state, installed=dt.date(2026, 10, 1), probe_memory={}))
+    hours = rt.state.last_hour
+    await rt.async_hourly()
+    assert rt.state.last_hour == hours and world.attrs(DEFICIT)["probes"][0]["status"] == "used"
+
+
+async def test_the_past_waits_for_a_recorder_that_fails_and_stops_nothing(hass: HomeAssistant, world: World, options,
+                                                                          monkeypatch):
+    untyped(world, options)
+    await world.install(options)
+    real = history.probes
+
+    async def broken(*_a):
+        raise OSError("closed")
+    monkeypatch.setattr(history, "probes", broken)
+    rt = await updated(world)
+    assert rt.state.probe_memory[KEY].past_kc is None and world.attrs(DEFICIT)["probes"][0]["status"] == "learning"
+    monkeypatch.setattr(history, "probes", real)
+    world.freezer.tick(dt.timedelta(hours=1))
+    world.report()
+    await rt.async_hourly()
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "used"
+
+
+async def test_the_past_is_read_once_the_recorder_has_the_hours_up_to_now(hass: HomeAssistant, world: World, options,
+                                                                          monkeypatch):
+    """Before, those that Home Assistant was off for read as rain unknown, and the calibration would wait a week."""
+    untyped(world, options)
+    await world.install(options)
+    world.rt.update(dataclasses.replace(world.rt.state, installed=dt.date(2026, 10, 1), probe_memory={}))
+    real, asked = history.probes, []
+
+    async def spy(*a):
+        asked.append(world.compiled)
+        return await real(*a)
+    monkeypatch.setattr(history, "probes", spy)
+    await world.restart(down_min=300, before_started=lambda: asked.append("starting"))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert asked == ["starting", None]
+    assert world.rt.state.probe_watch["lawn"].unknown_at is None
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "used"
+
+
+@pytest.mark.parametrize("hours, kind, part", [(7, L.Kind.FIRST, True), (45, L.Kind.SETTLED, False)])
+async def test_a_calibration_outlives_restarts_and_updates(hass: HomeAssistant, world: World, options, hass_storage,
+                                                           monkeypatch, hours, kind, part):
+    """A provisional line and a settled one: kept as they are, with the data they come from, when Home Assistant
+    starts again with another version of the integration. Nothing of the past is read again,
+    and the next dry hour adds to it."""
+    untyped(world, options)
+    del world.hourly[PROBE]
+    await world.install(options)
+    rt = world.rt
+    down = None
+    for i in range(hours):
+        down = L.add(down, rt.state.last_hour, i * 0.5, 14.0 + hours - i, 1.0, True)
+    rt.update(dataclasses.replace(
+        rt.state, deficits=rt.state.deficits | {"lawn": hours * 0.5},
+        probe_memory={KEY: dataclasses.replace(rt.state.probe_memory[KEY], now=down, told=(kind,))},
+        probe_watch={"lawn": D.Watch(wet_at=dt_util.utcnow() - dt.timedelta(days=5))}))
+    rt._probes_step(dt_util.utcnow())
+    was, trust = rt.state, world.attrs(DEFICIT)["trust_used"]
+    line = D.learned_line(was.probe_memory[KEY], rt.settings.zone("lawn"))
+    assert line.kind is kind and (0 < trust < 80) is part
+    monkeypatch.setattr(history, "probes", None)                    # any read of the past would fail, and be told
+    ours = await async_get_integration(hass, DOMAIN)
+    monkeypatch.setattr(ours, "manifest", ours.manifest | {"version": "2099.1.0"})
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    await hass.async_block_till_done()
+    key = f"{DOMAIN}.{world.entry.entry_id}"
+    hass_storage[key]["data"] = json.loads(json.dumps(hass_storage[key]["data"]))       # as read from the disk
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    rt = world.rt
+    assert rt.state.probe_memory[KEY].downs == was.probe_memory[KEY].downs == ()
+    assert rt.state.probe_memory[KEY] == was.probe_memory[KEY]
+    assert D.learned_line(rt.state.probe_memory[KEY], rt.settings.zone("lawn")) == line
+    assert rt.state.probe_sure == was.probe_sure and world.attrs(DEFICIT)["trust_used"] == trust
+    assert not [x for x in world.log if "calibrated" in x]
+    world.freezer.tick(dt.timedelta(hours=1))
+    world.report()
+    await rt.async_hourly()
+    assert rt.state.probe_memory[KEY].now.n == down.n + 1
+
+
+async def test_a_sum_over_the_past_that_fails_keeps_nothing_from_starting(hass: HomeAssistant, world: World, options,
+                                                                          monkeypatch):
+    untyped(world, options)
+    await world.install(options)
+    world.rt.update(dataclasses.replace(world.rt.state, installed=dt.date(2026, 10, 1), probe_memory={}))
+    real = S.probes_past
+
+    def broken(*_a):
+        raise ZeroDivisionError
+    monkeypatch.setattr(S, "probes_past", broken)
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    await hass.async_block_till_done()
+    assert world.entry.state is ConfigEntryState.LOADED
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "learning"
+    monkeypatch.setattr(S, "probes_past", real)
+    world.freezer.tick(dt.timedelta(hours=1))
+    world.report()
+    await world.rt.async_hourly()
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "used"
+
+
+@pytest.mark.parametrize("unknown", [lambda ago: ago > 20, lambda ago: 70 < ago < 70 + 5 / 24])
+async def test_an_old_gap_in_the_rain_doesn_t_stop_a_probe_from_calibrating(hass: HomeAssistant, world: World, options,
+                                                                            unknown):
+    """A gauge with three weeks of statistics, and Home Assistant off for five hours some months ago; no soaking since
+    and a dry run, so nothing but time puts it right. The probe has no statistics: it calibrates hour by hour."""
+    untyped(world, options)
+    del world.hourly[PROBE]
+    storm = STORM.replace(tzinfo=world.tz)
+    now = NOW.replace(tzinfo=world.tz)
+    world.hourly["sensor.rain_today"] = lambda h: None if unknown((now - h) / dt.timedelta(days=1)) else (
+        6.0 if h == storm else 0.0)
+    await world.install(options)
+    await updated(world)
+    assert world.rt.state.probe_watch["lawn"].unknown_at is None
+    world.rt.update(dataclasses.replace(world.rt.state, deficits=world.rt.state.deficits | {"lawn": 0.5}))
+    for i in range(12):
+        world.freezer.tick(dt.timedelta(hours=1))
+        world.sensors[PROBE] = 60.0 - i
+        world.report()
+        await world.rt.async_hourly()
+    assert world.rt.state.probe_memory[KEY].now.n == 12
+
+
+async def test_a_probe_in_two_zones_is_read_once_for_each(hass: HomeAssistant, world: World, options, monkeypatch):
+    """With a crop coefficient each: it isn't a change to read the past again for, hour after hour."""
+    untyped(world, options)
+    options["settings"]["zones"][1]["kc"] = 0.5
+    options["entities"]["zones"]["verge"]["probes"] = [PROBE]
+    await world.install(options)
+    await updated(world)
+    lawn, verge = (D.learned_line(m, world.rt.settings.zone(z)) for z in ("lawn", "verge")
+                   for m in S.probe_memories(world.rt.state, z).values())
+    assert lawn.counts and verge.counts and lawn.slope != verge.slope
+    assert len([x for x in world.log if "calibrated" in x]) == 2
+    monkeypatch.setattr(history, "probes", None)
+    for _ in range(3):
+        world.freezer.tick(dt.timedelta(hours=1))
+        world.report()
+        await world.rt.async_hourly()
+    assert len([x for x in world.log if "calibrated" in x]) == 2
+
+
+async def test_without_a_rain_gauge_there_is_no_past_to_learn_from(hass: HomeAssistant, world: World, options):
+    """What the forecast said of hours long gone isn't kept: the balance can't be worked out again."""
+    untyped(world, options)
+    for k in ("rain_daily", "rain_rate"):
+        options["entities"].pop(k, None)
+    await world.install(options)
+    rt = await updated(world)
+    m = rt.state.probe_memory[KEY]
+    assert m.past_kc is not None and m.downs == () and m.now is None
+
+
+async def test_a_probe_without_statistics_learns_from_now_on(hass: HomeAssistant, world: World, options):
+    untyped(world, options)
+    del world.hourly[PROBE]
+    await world.install(options)
+    rt = await updated(world)
+    assert rt.state.probe_memory[KEY].past_kc is not None and rt.state.probe_memory[KEY].downs == ()
+    assert world.attrs(DEFICIT)["probes"][0]["status"] == "learning"
+
+
+async def test_a_new_crop_coefficient_calibrates_the_probes_again(hass: HomeAssistant, world: World, options):
+    untyped(world, options)
+    await world.install(options)
+    rt = await updated(world)
+    kc = rt.settings.zone("lawn").kc
+    was = D.learned_line(rt.state.probe_memory[KEY], rt.settings.zone("lawn"))
+    rt.settings = rt.settings.with_zone("lawn", kc=kc * 1.25)
+    world.freezer.tick(dt.timedelta(hours=1))
+    world.report()
+    await rt.async_hourly()
+    now = D.learned_line(rt.state.probe_memory[KEY], rt.settings.zone("lawn"))
+    assert rt.state.probe_memory[KEY].past_kc == kc * 1.25
+    assert now.slope == pytest.approx(was.slope / 1.25, rel=0.05)

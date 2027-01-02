@@ -652,7 +652,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 16,
+ "version": 18,
  "warnings": [],
  "water": {
   "estimated": true,
@@ -768,6 +768,7 @@
    },
    "paused": false,
    "probes": {
+    "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
     "probes": [
      {
       "age_min": 4.0,
@@ -776,9 +777,11 @@
       "learned": true,
       "mm": 9.0,
       "name": "Probe A",
+      "points": "Empapado: ⟦n:38⟧% (calculado) · Seco: ⟦n:18⟧% (calculado)",
       "reading": 31.0,
       "says": "en uso",
       "soaked": 38.0,
+      "stage": null,
       "status": "used"
      },
      {
@@ -786,11 +789,13 @@
       "dry": null,
       "entity": "sensor.probe_b",
       "learned": false,
-      "mm": 9.4,
+      "mm": null,
       "name": "sensor.probe_b",
+      "points": "Empapado: todavía no · Seco: todavía no",
       "reading": 27.5,
-      "says": "en uso; todavía aprende sus lecturas de suelo empapado y seco",
-      "soaked": 38.0,
+      "says": "todavía no cuenta, se está calibrando",
+      "soaked": null,
+      "stage": "draining",
       "status": "learning"
      },
      {
@@ -800,15 +805,31 @@
       "learned": false,
       "mm": null,
       "name": "sensor.probe_c",
+      "points": "Empapado: todavía no · Seco: todavía no",
       "reading": null,
       "says": "sin lectura",
       "soaked": null,
+      "stage": "draining",
       "status": "no_reading"
      }
     ],
     "says": "Sondas de suelo: ⟦n:9⟧ mm según las sondas, ⟦n:25⟧ mm según el balance",
+    "settings": "zones/lawn?show=soaked_pct",
+    "short": "Sondas de suelo: esperan que el suelo escurra",
+    "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
     "trust": 80.0,
-    "trust_used": 80.0
+    "trust_used": 80.0,
+    "until": "Mientras tanto la zona se guía por sus otras sondas y el balance.",
+    "waits": [
+     {
+      "names": [
+       "sensor.probe_b",
+       "sensor.probe_c"
+      ],
+      "says": "Las lecturas cuentan cuando el suelo ya escurrió, ⟦n:24⟧ horas después de la última lluvia o riego. Horas que faltan: ⟦n:24⟧. La primera calibración llega cuando la zona se seca ⟦n:2.2⟧ mm desde ahí.",
+      "stage": "draining"
+     }
+    ]
    },
    "skip": {
     "ask": null,

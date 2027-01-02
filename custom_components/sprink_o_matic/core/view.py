@@ -14,7 +14,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import budget, codec, fine, home, input_table, limit, messages, report, tank, tariff, water
+from . import budget, codec, dryness, fine, home, input_table, limit, messages, report, tank, tariff, water
 from . import force as force_mod
 from . import gone as gone_mod
 from . import need as need_mod
@@ -23,11 +23,11 @@ from . import state as S
 from . import warn as warn_mod
 from .dryness import Dryness
 from .messages import Join, Message, Name, Past, clock, figure
-from .model import Care, Mode, Settings
+from .model import Care, Mode, Settings, Zone
 from .night import NightWindow, Pass, by_estimate, mode_ends, under_way
 from .trace import NightTrace, Step
 
-PANEL_VERSION = 16          # the shape below; the page checks it
+PANEL_VERSION = 18          # the shape below; the page checks it
 AMOUNT_STEP_MM = 0.5        # Force full's "this much instead"
 
 
@@ -57,6 +57,8 @@ class Read:
     alert: Message | None = None
     window: NightWindow | None = None                              # tonight's, or the next night's
     dryness: dict[str, Dryness] = field(default_factory=dict)      # the zones with soil probes
+    ahead: limit.Ahead = limit.Ahead()                             # the evaporation ahead, as the plan last read it
+    ahead_from: dt.date | None = None                              # ... and its first day
     force: dict[str, S.Plan] = field(default_factory=dict)         # each force button's plan, by its key
     refused: dict[force_mod.When, str] = field(default_factory=dict)     # why a force press is refused now
     need: need_mod.Need | None = None          # budget versus need (F-228), as last worked out
@@ -324,7 +326,7 @@ def _zone(settings: Settings, state: S.State, now: dt.datetime, read: Read, z, w
             "last_watering": home.zone_watering(settings, state, z.key, now),
             "flow": flow and {"lpm": round(flow.lpm, 1), "estimated": flow.estimated,       # measured, or not (F-214)
                               "says": Message(f"panel.flow.{flow.source}", {"lpm": figure(flow.lpm, ".3g")})},
-            "probes": _probes(settings, state, read, z.key),
+            "probes": _probes(settings, state, now, read, z),
             "skip": toggle("skip", "zone_skip_tonight", skipped, "unskip"),
             "pause": toggle("pause", "zone_paused", paused, "resume")}
 
@@ -390,18 +392,100 @@ def _traced_parts(s) -> dict:
                 "dropped": k in dropped or r["bound"] == "dropped"} for k, r in rows.items()}
 
 
-def _probes(settings: Settings, state: S.State, read: Read, zone: str) -> dict | None:
-    """The soil probes' side of the zone's dryness (F-221), beside the balance's; None without probes."""
-    if (d := read.dryness.get(zone)) is None:
+def _probes(settings: Settings, state: S.State, now: dt.datetime, read: Read, zone: Zone) -> dict | None:
+    """The soil probes' side of the zone's dryness (F-221), beside the balance's; None without probes. `waits`: what
+    those that don't count in full wait for, or why, said once for the probes that share it; `short`: one of them in a
+    few words; `how`: how it is worked out; `settings`: the page where the readings are typed, for who may."""
+    if (d := read.dryness.get(zone.key)) is None:
         return None
-    mm, trust = state.probe_now.get(zone), settings.zone_setting(zone, "trust")
+    mm, trust = state.probe_now.get(zone.key), settings.zone_setting(zone.key, "trust")
+    model = state.deficits.get(zone.key, 0.0)
     says = {"probe": "—" if mm is None else messages.deficit(mm, "deficit.alone"),
-            "model": messages.deficit(state.deficits.get(zone, 0.0), "deficit.alone")}
+            "model": messages.deficit(model, "deficit.alone")}
+    watch = state.probe_watch.get(zone.key, dryness.Watch())
+
+    def loss(day: dt.date) -> float:
+        return zone.kc * limit.day_et0(settings, read.ahead, read.ahead_from, day)
+    memory = S.probe_memories(state, zone.key)
+    waits = [dryness.wait(zone, p.line, memory.get(p.entity), watch, model, now, loss)
+             if p.kind is dryness.Kind.MOISTURE else None for p in d.probes]
+    Stage, Status = dryness.Stage, dryness.Status
+    rows, groups = [], {}
+    for r, p, w in zip(report.probe_rows(d), d.probes, waits):
+        name, status = read.names.get(p.entity, p.entity), p.status
+        if w is not None and (status, w.stage) in ((Status.LEARNING, Stage.ORDER), (Status.USED, Stage.FIRST)):
+            status = w.stage
+        rows.append(r | {"name": name, "learned": p.learned, "says": Message(f"panel.probe.{status}"),
+                         "points": _points(zone, p), "stage": w and w.stage.value})
+        if w is not None:
+            groups.setdefault(w, []).append(name)
+    first = min((w for w in waits if w), key=lambda w: FIRST_SAID.index(w.stage), default=None)
+    by_probes = mm is not None and trust > 0
     return {"says": Message("panel.probes", says),
-            "trust": trust, "trust_used": trust if mm is not None else 0,
-            "probes": [r | {"name": read.names.get(p.entity, p.entity), "learned": p.learned,
-                            "says": Message(f"panel.probe.{p.status}")}
-                       for r, p in zip(report.probe_rows(d), d.probes)]}
+            "trust": trust, "trust_used": round(S.trust_used(state, settings, zone.key), 1),
+            "probes": rows,
+            "short": first and Message(f"panel.probes.short.{first.stage}", _figures(first, zone)),
+            "waits": [{"stage": w.stage.value, "names": names if len(names) < len(rows) else [],
+                       "says": _wait(w, zone, state.mode)} for w, names in groups.items()],
+            "until": Message(f"panel.probes.until.{'others' if by_probes else 'balance'}") if any(
+                w.stage is not Stage.FIRST for w in groups) else None,
+            "how": Join((Message("panel.probes.how", {"drained": _hours(dryness.DRAINED)}),
+                         Message("panel.probes.how.limit")), "space") if not dryness.typed(zone) and any(
+                p.kind is dryness.Kind.MOISTURE for p in d.probes) else None,
+            "skip_wait": Message("panel.probes.skip_wait") if read.admin and any(
+                w.stage not in (Stage.ORDER, Stage.FLAT) for w in groups) else None,
+            "settings": f"zones/{zone.key}?show=soaked_pct" if read.admin and groups else None}
+
+
+# of a zone's probes, the one the closed card speaks for: what the user can solve, then what is further from counting
+FIRST_SAID = tuple(dryness.Stage(x) for x in (
+    "order", "flat", "unsteady", "soaking", "cap", "draining", "drying", "unclear", "first"))
+
+
+def _points(zone: Zone, p: dryness.Probe) -> Message | None:
+    """A probe's two readings, soaked and dry, each typed or by its line; None for a water balance, which has none."""
+    if p.kind is not dryness.Kind.MOISTURE:
+        return None
+
+    def point(v: float | None, typed: float | None) -> Message:
+        if v is None:
+            return Message("panel.probe.point.none")
+        by = "learned" if typed is None else "typed"
+        return Message(f"panel.probe.point.{by}", {"value": messages.mm(round(v, 1))})
+    return Message("panel.probe.points", {"soaked": point(p.soaked, zone.soaked_pct),
+                                          "dry": point(p.dry, zone.dry_pct)})
+
+
+def _hours(d: dt.timedelta) -> Any:
+    return figure(d / dt.timedelta(hours=1))
+
+
+def _figures(w: dryness.Wait, zone: Zone) -> dict:
+    """The figures of a stage's sentences, those it has."""
+    got = {"dried": w.dried_mm, "of": w.of_mm, "off": w.off_mm, "step": w.step_mm,
+           "cap": zone.cap_mm if w.stage is dryness.Stage.CAP else None}
+    return {k: messages.mm(v) for k, v in got.items() if v is not None} | (
+        {} if w.sure is None else {"part": figure(round(100 * w.sure))})
+
+
+def _wait(w: dryness.Wait, zone: Zone, mode: Mode) -> Join:
+    """What a probe waits for, or why it doesn't count, in sentences."""
+    Stage = dryness.Stage
+
+    def say(key: str, **params: Any) -> Message:
+        return Message(f"panel.probes.wait.{key}", params)
+    said = [say(w.stage.value, **_figures(w, zone))]
+    if w.stage is Stage.SOAKING:
+        said = [say("soaking", rain=figure(dryness.SOAK_RAIN_MM), date=messages.date(w.by)),
+                *([say("dry_run")] if mode is Mode.DRY_RUN else [])]
+    elif w.stage is Stage.DRAINING:
+        said = [say("draining", drained=_hours(dryness.DRAINED), hours=figure(w.hours)),
+                say("first_after", of=messages.mm(w.of_mm))]
+    elif w.stage is Stage.DRYING and w.by:
+        said.append(say("by", date=messages.date(w.by)))
+    elif w.stage is Stage.FLAT:
+        said = [say("flat", **_figures(w, zone)) if w.step_mm is not None else say("flat.none"), say("flat.do")]
+    return Join(tuple(said), "space")
 
 
 def _force(settings: Settings, state: S.State, read: Read) -> dict:

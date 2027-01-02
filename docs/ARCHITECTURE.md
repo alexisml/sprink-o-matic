@@ -71,7 +71,8 @@ flowchart LR
 | `limit.py` | Tonight's limit (F-200): the even night, the catch-up room, the absolute maximum. |
 | `allot.py` | The split of a night between the zones (F-201, F-203, F-206): who joins, the water-filling, the minimum part, the rounding. |
 | `force.py` | Forced waterings (F-233): what a press would water and cost, and the mark for tonight. |
-| `dryness.py` | Soil probes (F-221): which readings count, the two points and learning them, the blend with the balance. |
+| `dryness.py` | Soil probes (F-221): which readings count, which hours a probe learns from, what it still waits for, the blend with the balance. |
+| `line.py` | The line a soil probe learns (D-98): kept as sums for each dry-down, the fit, how sure it is, a flat probe. |
 | `events.py` | The events on the bus and what goes in the safety message (F-212). |
 | `guard.py` | A valve of ours until it has closed (off for a minute): when to switch it off again, and when it stops being ours (F-052). |
 | `coverage.py` | Whether the window and the tank can water an average day of the hottest month (D-61). |

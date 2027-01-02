@@ -36,7 +36,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-from . import budget, coverage, events, sim, tariff, water
+from . import budget, clock, coverage, events, sim, tariff, water
 from . import night as night_mod
 from . import state as S
 from .messages import Join, Message, cents, figure, money
@@ -247,16 +247,12 @@ def _year(ask: Ask) -> tuple[Cover, Ceilings, Ceilings]:
 
 # ---- the month: the replay with money off, and the days left with it on ---------------------------------
 
-def _this_hour(now: dt.datetime) -> dt.datetime:
-    return now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0)
-
-
 def _to_come(ask: Ask, end: dt.datetime) -> list[S.Hour]:
     """The hours from this one to `end`: no reading, so the balance takes the month's normal ET0 (F-003); the
     forecast's rain, weighted by its probability, or the normal rain spread evenly."""
     b = ask.settings.budget
     ahead = {t.astimezone(dt.UTC): (mm or 0.0) * (100.0 if p is None else p) / 100 for t, mm, p in ask.forecast}
-    out, h = [], _this_hour(ask.now)
+    out, h = [], clock.hour(ask.now)
     while h < end:
         day = h.astimezone(ask.tz).date()
         month_days = ((day.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - day.replace(day=1)).days
@@ -277,7 +273,7 @@ def opened(state: S.State, today: dt.date, reading_day: int) -> S.MonthOpen:
 def first_hour(state: S.State, now: dt.datetime, reading_day: int) -> dt.datetime:
     """The first hour a replay needs recorded: the one after the month's record."""
     o = opened(state, now.date(), reading_day)
-    return o.last_hour + HOUR if o.last_hour is not None else _this_hour(now)
+    return clock.hour(o.last_hour) + HOUR if o.last_hour is not None else clock.hour(now)
 
 
 def _began(rec: S.MonthOpen, tz: dt.tzinfo) -> dt.datetime:
@@ -292,7 +288,7 @@ def _began(rec: S.MonthOpen, tz: dt.tzinfo) -> dt.datetime:
 def _lacking(ask: Ask, since: dt.datetime) -> tuple[int, int]:
     """(hours without every value, hours) from `since` until now."""
     by = {h.start.astimezone(dt.UTC): h for h in ask.hours or ()}
-    h, last = since.astimezone(dt.UTC), _this_hour(ask.now)
+    h, last = clock.hour(since), clock.hour(ask.now)
     lacks = n = 0
     while h < last:
         n += 1
@@ -327,7 +323,7 @@ def _month(ask: Ask, stop: Callable[[], bool], spare: Callable[[], bool]) -> dic
         ask.settings, budget=dataclasses.replace(ask.settings.budget, expected_house_m3=house - now_.outside_m3)))
     zones = {z.key for z in s.zones}                        # a run may be on one removed since
     midnight = dt.datetime.combine(end, dt.time(), tz)
-    edge = _this_hour(now)
+    edge = clock.hour(now)
     rows = [h for h in ask.hours if h.start < edge] + _to_come(ask, midnight.astimezone(dt.UTC) + HOUR)
     inputs = sim.Inputs(tuple(rows), lambda t: ask.minute(t) if t < edge else CALM, sim.no_forecast, ask.sun,
                         raining_set=ask.raining_set)

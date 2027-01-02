@@ -32,7 +32,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | **When to water** | | |
 | [F-001](features/watering.md#f-001-night-window) | Water only at night, finished before sunrise | Shipped ≤ 0.3.0; a pass keeps its minutes as the clocks change: not in 2026.12.11 yet |
 | [F-002](features/watering.md#f-002-soil-water-balance-the-deficit) | Know how dry each zone is, hour by hour | Shipped ≤ 0.3.0; rain from the forecast without a gauge 2026.12.1; "to spare" (D-94): 2026.12.10 |
-| [F-003](features/watering.md#f-003-missing-station-hours) | Keep counting when the weather station misses hours | Shipped ≤ 0.3.0; the hour of a restart is counted once the recorder has it (D-91): 2026.12.10 |
+| [F-003](features/watering.md#f-003-missing-station-hours) | Keep counting when the weather station misses hours | Shipped ≤ 0.3.0; the hour of a restart is counted once the recorder has it (D-91): 2026.12.10; where the clocks are part of an hour off UTC's: not in 2026.12.11 yet |
 | [F-004](features/watering.md#f-004-due-mark) | Water a zone only once it is dry enough | Shipped ≤ 0.3.0 |
 | [F-005](features/watering.md#f-005-not-two-nights-running) | Never water the same zone two nights running | Shipped ≤ 0.3.0; rest nights a setting 2026.12.1 |
 | [F-006](features/watering.md#f-006-soil-still-wet) | Skip a zone whose soil sensor says it is still wet | Shipped ≤ 0.3.0 |
@@ -121,7 +121,7 @@ The statuses were checked against the code at each release's tag, up to 2026.12.
 | [F-218](features/planned-budget.md#f-218-other-dose-policies) | Other dose policies | Parked |
 | [F-219](features/planned-night.md#f-219-daily-limits-in-the-dry-run-and-the-plan) | The dry run and the plan respect the controller's daily limits | Dropped (D-60): the integration's own absolute maximum binds on paper and in Live |
 | [F-220](features/planned-night.md#f-220-the-irrigation-window-of-my-choice) | The irrigation window of my choice | Shipped 2026.12.1; a start or an end by the sun once its time is emptied in the form: 2026.12.7 |
-| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes) | Dryness from soil probes | Shipped 2026.12.1; a water-balance sensor as a probe (Q-37) and probes over missing rain (Q-90) 2026.12.4 |
+| [F-221](features/planned-inputs.md#f-221-dryness-from-soil-probes) | Dryness from soil probes | Shipped 2026.12.1; a water-balance sensor as a probe (Q-37) and probes over missing rain (Q-90) 2026.12.4; a line learned as the soil dries (D-98), and what a probe still waits for, on the panel (D-97): not in 2026.12.11 yet |
 | [F-222](features/planned-inputs.md#f-222-the-site-defaults-to-home-assistants-home-location) | The site defaults to Home Assistant's home location | Shipped 2026.12.1 |
 | [F-223](features/planned-inputs.md#f-223-every-input-says-whether-it-is-needed-and-what-happens-without-it) | Every input says whether it is needed, and what happens without it | Shipped 2026.12.1 |
 | [F-224](features/planned-inputs.md#f-224-clear-safe-fallbacks-when-an-input-is-missing-unavailable-or-stale) | Clear, safe fallbacks when an input is missing, unavailable or stale | Shipped 2026.12.1; the repairs name the entity: 2026.12.10; a night waits up to 5 minutes for the sensors after a start (D-91): 2026.12.10 |

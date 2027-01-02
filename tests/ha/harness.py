@@ -100,11 +100,12 @@ class World:
 
     def statistics(self, _hass, start, end, ids, _period, _units, types):
         """The recorder's hourly statistics: one row per hour from the world's hourly values, for each
-        entity asked (an entity without them is left out, as the recorder does), every type the value."""
+        entity asked (an entity without them is left out, as the recorder does), every type the value. Its hours are
+        UTC's, the first one not before `start`: where the clocks are half an hour off, none begins at a local hour."""
         self.statistics_calls += 1
         out = {}
         for entity in ids:
-            rows, h = [], start
+            rows, h = [], start + dt.timedelta(seconds=-start.timestamp() % 3600)
             while h < end:
                 v = _at(self.hourly.get(entity), h)
                 if v is not None and (self.compiled is None or h < self.compiled):
@@ -211,7 +212,7 @@ class World:
                 self.hass.states.async_remove(e)
                 if said is not None:
                     self.hass.states.async_set(e, said, {"restored": True})
-        now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)            # as the recorder's
         self.compiled = now - dt.timedelta(hours=1 + down_min // 60)
         self.hass.set_state(CoreState.not_running)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)

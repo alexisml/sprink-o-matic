@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from .core import hourly, input_table, rain
 from .core.hourly import Values, hour_rows
 
-__all__ = ["Values", "caught_up", "extremes", "hour_rows", "rain_since", "values"]
+__all__ = ["Values", "caught_up", "extremes", "hour_rows", "probes", "rain_since", "values"]
 
 SPEED_UNITS = {"speed": "km/h"}
 
@@ -51,6 +51,16 @@ async def rain_since(hass: HomeAssistant, entities: dict, first: dt.datetime, la
     """The first hour from `first` to `last` that the gauge has; None: none."""
     got = await values(hass, {k: entities.get(k) for k in rain.GAUGES}, first, last)
     return min((dt.datetime.fromtimestamp(min(v), dt.UTC) for v in got.values() if v), default=None)
+
+
+async def probes(hass: HomeAssistant, ids: set[str], first: dt.datetime, last: dt.datetime
+                 ) -> dict[str, dict[dt.datetime, tuple[float, float, float]]]:
+    """Each soil probe's hourly (mean, lowest, highest) reading from `first` to `last` (inclusive), by the hour's start,
+    as its sensor gives it. Only what the recorder keeps: nothing for a probe without a state class."""
+    got = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, first, last + dt.timedelta(hours=1), ids, "hour", None, {"mean", "min", "max"})
+    return {e: {dt.datetime.fromtimestamp(r["start"], dt.UTC): (r["mean"], r["min"], r["max"]) for r in rows
+                if None not in (r.get("mean"), r.get("min"), r.get("max"))} for e, rows in got.items()}
 
 
 async def extremes(hass: HomeAssistant, entities: dict, first: dt.datetime, last: dt.datetime

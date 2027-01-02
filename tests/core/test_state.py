@@ -391,6 +391,7 @@ def test_the_hours_due_and_the_catch_up_cap():
     top = now.replace(minute=0)
     assert S.hours_due(top - H, now) is None                                     # 13:00 is not complete
     assert S.hours_due(top - 2 * H, now) == ([], (top - H, top - H))
+    assert S.hours_due(top - 1.5 * H, now) == ([], (top - H, top - H))             # one left between two hours
     long_ago = top - dt.timedelta(days=40)
     older, (first, last) = S.hours_due(long_ago, now)
     assert last == top - H and last - first == dt.timedelta(days=30)                    # CATCH_UP_DAYS, pinned

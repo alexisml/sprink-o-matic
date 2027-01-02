@@ -12,7 +12,7 @@ import enum
 import typing
 from dataclasses import dataclass, field, fields
 
-from . import budget, fine, home, rain, sim, tariff
+from . import budget, clock, fine, home, rain, sim, tariff
 from . import fields as F
 from . import night as night_mod
 from . import state as S
@@ -202,7 +202,7 @@ def history_span(request: Request, tz: dt.tzinfo) -> tuple[dt.datetime, dt.datet
     """The station hours a run reads, as instants: from midnight SPIN_UP_DAYS + 1 days before its start (the
     balance's spin-up, and the hour before it) to the midnight after its last day."""
     def midnight(d: dt.date) -> dt.datetime:
-        return dt.datetime.combine(d, dt.time(), tz).astimezone(dt.UTC)
+        return clock.hour(dt.datetime.combine(d, dt.time(), tz))
     return (midnight(request.start - dt.timedelta(days=S.SPIN_UP_DAYS + 1)),
             midnight(request.start + dt.timedelta(days=request.days)))
 

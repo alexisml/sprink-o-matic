@@ -1,6 +1,7 @@
 """Tonight's limit from the budget (F-200, D-28, D-36, D-39, D-58), on the shared made-up settings: two
 zones at 25 L/min, so the minutes shown are litres / 25."""
 import dataclasses
+import datetime as dt
 import math
 
 import pytest
@@ -118,3 +119,14 @@ def test_hargreaves_and_its_scale_to_the_station():
 def test_an_et0_forecast_that_is_no_number_is_unknown(bad):
     assert limit.et0_entity_days(str(bad), {"forecast": [4.0]}) == []
     assert limit.et0_entity_days("5", {"forecast": [4.0, {"et0": bad}, 3.0]}) == [5.0, 4.0]
+
+
+def test_a_day_s_evaporation_is_the_forecast_s_then_its_month_s_normal(settings):
+    """The forecast's days begin at the night's date: today, before it, has the normal, as has every day after them."""
+    normal = tuple(float(m) for m in range(1, 13))
+    s = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, et0_normal=normal))
+    day = lambda n: dt.date(2026, 1, 30) + dt.timedelta(days=n)                       # noqa: E731
+    got = [limit.day_et0(s, Ahead((7.5, 8.5), (), "entity"), day(1), day(n)) for n in range(4)]
+    assert got == [1.0, 7.5, 8.5, 2.0]
+    assert limit.day_et0(s, Ahead((7.5, 8.5), (), "entity"), day(1), day(9)) == 2.0
+    assert limit.day_et0(s, Ahead((7.5, 8.5), (), "entity"), None, day(0)) == 1.0

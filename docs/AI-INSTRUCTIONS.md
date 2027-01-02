@@ -135,7 +135,7 @@ data:
 **Hardware and site.** These are worth saying even without a run:
 
 - **A rain gauge versus the forecast:** a gauge measures the rain that fell in the garden; the forecast only estimates it, and the simulator can't replay forecast rain. A gauge that reports a daily total (`entities.rain_daily`) is the most useful.
-- **Soil probes:** they correct the calculated deficit with what the soil says; `probes.trust` sets how much. Each probe learns its soaked and dry readings first (`zones.<zone>.soaked_pct`, `zones.<zone>.dry_pct`).
+- **Soil probes:** they correct the calculated deficit with what the soil says; `probes.trust` sets how much. Each probe calibrates itself first, against the calculated deficit as the soil dries, unless its readings are typed (`zones.<zone>.soaked_pct`, `zones.<zone>.dry_pct`): so a wrong crop coefficient gives wrong probes too. In 2026.12.11 and before it learns a soaked and a dry reading instead.
 - **The panel's Home** (in releases after 2026.12.6) shows up to four figures of the user's choice (`home.card_1` to `home.card_4`): a matter of taste, which changes nothing in the watering. So is `home.decimals`, the decimals of money on the panel (in releases after 2026.12.9).
 - **The controller's own run limit,** and a run-time number per zone (`entities.zones.<zone>.run_time`): the only protection while Home Assistant is down.
 - **The flow figures:** a flow measured once (a meter read before and after a timed run, into `zones.<zone>.estimate_lpm`) beats a rated one; flows decide every litre and every cost.

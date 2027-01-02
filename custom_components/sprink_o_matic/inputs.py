@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .core import input_table, limit, meter, rain, units
+from .core import clock, input_table, limit, meter, rain, units
 from .core import night as night_mod
 from .core import state as S
 from .core.model import Settings
@@ -216,7 +216,7 @@ class Inputs:
         forecast's figure for this hour."""
         least = self.settings.waits.rain_min_mmh
         if rain.source(self.entities) is rain.Source.FORECAST:
-            this_hour = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0)
+            this_hour = clock.hour(now)
             fell = S.forecast_rain(state, this_hour) or 0.0
             return rain.Now(raining=fell > 0 and bool(rain.measured(least, fell, None)), forecast=True)
         since = state.last_hour + dt.timedelta(hours=1) if state.last_hour else now

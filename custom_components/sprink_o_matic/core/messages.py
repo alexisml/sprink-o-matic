@@ -191,9 +191,16 @@ EN: dict[str, str] = {
     "alert.probes_lost": "No soil probe has given a usable reading for a day ({zones}): the own balance alone.",
     "alert.probe_disagrees": ("Soil probes and the balance disagree in {zone}: probes {probe}, balance {model}, "
                               "for 3 days. Nothing stops; check the probes or lower the trust."),
-    "log.probe_point_learned": "Soil probe {probe} in {zone}: {point} point learned, {value} %.",
-    "probe_point.soaked": "soaked",
-    "probe_point.dry": "dry",
+    "log.probe_line.first": (
+        "Soil probe {probe} in {zone}: first calibration, {soaked}% with the soil soaked and {dry}% when it is "
+        "time to water. It counts for part of the trust."),
+    "log.probe_line.settled": (
+        "Soil probe {probe} in {zone}: calibrated, {soaked}% with the soil soaked and {dry}% when it is time to "
+        "water."),
+    "log.probe_line.flat": (
+        "Soil probe {probe} in {zone}: its reading hardly changes as the soil dries, so it doesn't count."),
+    "log.probe_line.unsteady": (
+        "Soil probe {probe} in {zone}: its readings don't follow the balance, so it doesn't count."),
     # events (D-51): the `text` of each
     "event.night_started": "Tonight's watering begins.",
     "event.night_done": "Tonight's watering is done.",
@@ -228,7 +235,7 @@ EN: dict[str, str] = {
     "stored.valves": "the valves it had opened",
     "stored.choices": "the pauses, the skips and the budget's care",
     "stored.flows": "the meters' counts and the flows learned",
-    "stored.probes": "what the soil probes had learned",
+    "stored.probes": "the soil probes' calibration",
     "stored.weather": "the last days' weather",
     "stored.notices": "the notices and the dismissed warnings",
     "stored.all": "everything",
@@ -466,12 +473,71 @@ EN: dict[str, str] = {
     "panel.valve.closing": "its valve is being switched off",
     "panel.valve.left_open": "its valve is still on",
     "panel.probe.used": "used",
-    "panel.probe.learning": "used; still learning its soaked and dry readings",
+    "panel.probe.first": "used in part, on a first calibration",
+    "panel.probe.learning": "doesn't count yet, still calibrating",
+    "panel.probe.flat": "doesn't count, its reading hardly changes as the soil dries",
+    "panel.probe.unsteady": "doesn't count, its readings don't follow the balance",
+    "panel.probe.order": "doesn't count, its soaked and dry readings don't fit together",
     "panel.probe.no_reading": "no reading",
     "panel.probe.stale": "its last reading is too old",
     "panel.probe.stuck": "its reading never moves",
     "panel.probe.spike": "its reading jumped",
     "panel.probe.battery": "its battery is low",
+    # its two readings, and what it waits for to count in full (`dryness.Wait`), by its stage
+    "panel.probe.points": "Soaked: {soaked} · Dry: {dry}",
+    "panel.probe.point.typed": "{value}% (typed)",
+    "panel.probe.point.learned": "{value}% (worked out)",
+    "panel.probe.point.none": "not yet",
+    "panel.probes.short.soaking": "Soil probes: waiting for a soaking",
+    "panel.probes.short.draining": "Soil probes: waiting for the soil to drain",
+    "panel.probes.short.drying": "Soil probes: calibrating, {dried} of {of} mm",
+    "panel.probes.short.cap": "Soil probes: waiting for rain or a watering",
+    "panel.probes.short.unclear": "Soil probes: calibrating, {dried} of {of} mm",
+    "panel.probes.short.first": "Soil probes: first calibration, {part}% of their trust",
+    "panel.probes.short.flat": "Soil probes: one can't tell how dry the soil is",
+    "panel.probes.short.unsteady": "Soil probes: one doesn't follow the balance",
+    "panel.probes.short.order": "Soil probes: readings to correct",
+    "panel.probes.wait.soaking": (
+        "Rain figures went missing, so the balance may be off. Calibrating goes on after a soaking: at least "
+        "{rain} mm of rain in 24 hours, or a real watering, that leaves no deficit. Without one, about {date}."),
+    "panel.probes.wait.dry_run": "A dry run's waterings don't count.",
+    "panel.probes.wait.draining": (
+        "Readings count once the soil has drained, {drained} hours after the last rain or watering. Hours left: "
+        "{hours}."),
+    "panel.probes.wait.first_after": "The first calibration comes once the zone has then dried {of} mm.",
+    "panel.probes.wait.drying": "Calibrating as the soil dries: {dried} of {of} mm for a first calibration.",
+    "panel.probes.wait.by": "With no rain or watering, it gets there about {date}.",
+    "panel.probes.wait.cap": (
+        "The balance is at its driest, {cap} mm, and can't follow the soil any further. Calibrating goes on after "
+        "rain or a watering."),
+    "panel.probes.wait.unclear": (
+        "The soil has dried {dried} mm and the reading hasn't clearly fallen with it. At {of} mm it will be known "
+        "whether the probe can tell."),
+    "panel.probes.wait.first": (
+        "First calibration, from {dried} mm of drying. It counts for {part}% of the trust set for the probes, and "
+        "for all of it at {of} mm, in one dry spell or several."),
+    "panel.probes.wait.flat": (
+        "One step of its reading is worth {step} mm of deficit, too much to tell how dry the soil is."),
+    "panel.probes.wait.flat.none": (
+        "Its reading doesn't fall as the soil dries, so it can't tell how dry the soil is."),
+    "panel.probes.wait.flat.do": (
+        "Nothing stops for it. Check that it is well in the soil, or move it to another spot."),
+    "panel.probes.wait.unsteady": (
+        "Its readings are {off} mm away from the balance on average, too far to use. If the probe was moved, it "
+        "calibrates itself again as the soil dries."),
+    "panel.probes.wait.order": (
+        "The soaked reading must be higher than the dry one, and it isn't. Waiting doesn't solve it: check that "
+        "the probe is well in the soil, and type both readings in the zone's settings."),
+    "panel.probes.until.balance": "Meanwhile the zone goes by the balance alone.",
+    "panel.probes.until.others": "Meanwhile the zone goes by its other probes and the balance.",
+    "panel.probes.skip_wait": "To skip the wait, type both readings in the zone's settings.",
+    "panel.probes.how": (
+        "From {drained} hours after the last rain or watering, each hour's reading is set against the balance, "
+        "which is this integration's own count of how dry the soil is. That tells what a point of the reading is "
+        "worth. More drying makes it surer, and the latest counts most, so a probe that was moved corrects itself."),
+    "panel.probes.how.limit": (
+        "A probe is calibrated against the balance, so a wrong balance gives wrong probes. If the plants look "
+        "thirsty or the soil stays wet, correct the zone's crop coefficient in its settings."),
     # the page itself (F-232, D-57): its headings, lines and buttons
     # Home at a glance (D-73, core/home.py): a zone's state, the banner, a day's mark, and the page's own
     "panel.state.watering": "Watering until {until}",
@@ -846,6 +912,8 @@ EN: dict[str, str] = {
     "panel.page.waited": "Waited {minutes} min: {says}",
     "panel.probes": "Soil probes: {probe} by the probes, {model} by the balance",
     "panel.page.probe": "{name}: {says}",
+    "panel.page.probes_how": "How this is worked out",
+    "panel.page.probe_readings": "Type the readings",
     "panel.page.stopped": "Stopped early: {says}",
     "panel.page.forced_night": "A forced watering.",
     "panel.limit_off.pacing": "pacing spreads the waterings instead",
