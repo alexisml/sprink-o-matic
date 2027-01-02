@@ -3,7 +3,7 @@
 
 import type {TemplateResult} from "lit";
 
-export const PANEL_VERSION = 16;
+export const PANEL_VERSION = 18;
 
 export interface Call {
   domain: string;
@@ -125,6 +125,7 @@ export interface Probe {
   entity: string;
   status: string;
   says: string;
+  points: string | null;         // its soaked and dry readings; null for a water balance, which has none
 }
 
 export interface Probes {
@@ -132,6 +133,12 @@ export interface Probes {
   trust: number;
   trust_used: number;
   probes: Probe[];
+  short: string | null;          // in a few words, one of those that don't count in full yet; null: none
+  waits: {stage: string; names: string[]; says: string}[];      // in full, once for those that share it; no names: all
+  until: string | null;          // what the zone goes by meanwhile
+  how: string | null;            // how a probe's reading comes to mean something; null: all of it typed
+  skip_wait: string | null;
+  settings: string | null;       // the page where the readings are typed, for an administrator
 }
 
 export interface Zone {

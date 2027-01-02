@@ -145,7 +145,9 @@ def held(s: Summary, zone: str) -> Message | None:
 def probe_rows(d: Dryness) -> list[dict]:
     """A zone's soil probes (F-221), each with its reading and whether it was used."""
     return [{"entity": p.entity, "reading": p.value, "age_min": p.age_min,
-             "mm": None if p.mm is None else round(p.mm, 1), "soaked": p.soaked, "dry": p.dry,
+             "mm": None if p.mm is None else round(p.mm, 1),
+             "soaked": None if p.soaked is None else round(p.soaked, 1),
+             "dry": None if p.dry is None else round(p.dry, 1),
              "status": p.status.value} for p in d.probes]
 
 

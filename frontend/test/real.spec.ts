@@ -106,6 +106,26 @@ test("Home says how it is, and its parts open: the last days' chart, or that the
   await expect(week.locator("canvas").or(week.getByText(W["page.days_none"])).first()).toBeVisible();
 });
 
+test("a zone's soil probes say where each is, and how it is worked out", async ({page}) => {
+  const said = await real(page);
+  const zone = page.locator(".zone").filter({has: page.locator(".probes")}).first();
+  test.skip(!await zone.count(), "no zone here has a soil probe");
+  const box = zone.locator(".probes"), how = box.locator(".how");
+  await zone.locator(".zone-more").locator("[role=button]").first().click();
+  await box.locator("[role=button]").first().click();
+  const point = (by: string) => W[`probe.point.${by}`].replace("{value}", "[\\d.,]+").replace(/[()]/g, "\\$&");
+  const one = `(${["typed", "learned", "none"].map(point).join("|")})`;
+  await expect(box.locator("li .points").first()).toBeVisible();
+  await expect(box.locator("li .points").first()).toHaveText(new RegExp(`^Soaked: ${one} · Dry: ${one}$`));
+  if (await how.count()) {                                                       // none where every reading is typed
+    await how.locator("[role=button]").first().click();
+    await expect(how).toContainText("a wrong balance gives wrong probes");
+    await expect(how.locator("p")).toBeVisible();
+  }
+  await expect(box).not.toContainText(/⟦|undefined|null|panel\./);
+  expect(said).toEqual([]);
+});
+
 test("the chart is whole: its lines, axes, marks and legend inside the card, past both ends of its scale too", async ({page}) => {
   for (const width of [320, 412, 1280]) {
     await page.setViewportSize({width, height: 800});

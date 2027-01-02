@@ -29,7 +29,7 @@ PARTS = {
     "valves": ("ours", "late"),
     "choices": ("paused", "skip", "care", "forced"),
     "flows": ("meters", "learned"),
-    "probes": ("probe_memory", "probe_watch", "probe_now", "probe_rain"),
+    "probes": ("probe_memory", "probe_watch", "probe_now", "probe_sure", "probe_rain"),
     "weather": ("forecast_rain", "forecast_since", "station_days", "rain_days", "rains"),
     "notices": ("gone", "dismissed", "weekly_last", "need_said", "failed", "recap", "names", "lost", "options"),
 }

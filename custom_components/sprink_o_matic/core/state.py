@@ -47,6 +47,7 @@ LEDGER_DAYS = 400           # runs kept: 13 months
 NIGHTS_KEPT = 30
 LONGEST_NIGHT = dt.timedelta(days=2)    # a plan steps no further, minute by minute, whatever its window's end
 FORECAST_RECORD_SHORT_H = 24    # a forecast record younger than this: the trace says it is short
+PAST_DAYS = 90              # a soil probe learns from this many days of its past
 SPIN_UP_DAYS = 30           # a new install runs the balance over this many days of history
 CATCH_UP_DAYS = 30          # hours missed longer ago than this fill from the monthly normal
 
@@ -107,10 +108,12 @@ class State:
     forecast_rain: tuple[tuple[dt.datetime, float], ...] = ()
     forecast_since: dt.datetime | None = None   # the first hour recorded; earlier hours aren't counted
     # soil probes (F-221): each probe's memory by entity, each zone's watch, the probes' dryness now (mm, by
-    # zone, only while usable and calibrated) and the last 24 h of rain they learn soakings from
+    # zone, only while usable and calibrated), the part of the trust it has (by zone; not there: all of it) and the
+    # last 24 h of rain they know a soaking by
     probe_memory: dict[str, dryness_mod.Memory] = field(default_factory=dict)
     probe_watch: dict[str, dryness_mod.Watch] = field(default_factory=dict)
     probe_now: dict[str, float] = field(default_factory=dict)
+    probe_sure: dict[str, float] = field(default_factory=dict)
     probe_rain: tuple[tuple[dt.datetime, float], ...] = ()
     # Live: each valve we opened, by zone, until it has closed (core/guard.py)
     ours: dict[str, guard_mod.Ours] = field(default_factory=dict)
@@ -170,7 +173,7 @@ def new(settings: Settings, now: dt.datetime, fill_sensor: bool = False) -> Stat
     With a tank refilled by its float, a fixed fill rate or a fill flow sensor (`fill_sensor`), the tank
     starts full too: the float keeps it so between waterings, and the flow says nothing until the next refill.
     With a level sensor, its first report sets it."""
-    start = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(days=SPIN_UP_DAYS, hours=1)
+    start = clock.hour(now) - dt.timedelta(days=SPIN_UP_DAYS, hours=1)
     tank = tank_mod.full(tank_mod.Tank(), now, settings.tank) if starts_full(settings, fill_sensor) \
         else tank_mod.Tank()
     return State(installed=now.date(), deficits={z.key: 0.0 for z in settings.zones}, last_hour=start, tank=tank)
@@ -286,10 +289,10 @@ def _solar(settings: Settings, h: Hour, tz: dt.tzinfo) -> float | None:
 
 def hours_due(last_hour: dt.datetime, now: dt.datetime) -> tuple[list[Hour], tuple[dt.datetime, dt.datetime]] | None:
     """The station hours due at `now` after `last_hour`: those older than CATCH_UP_DAYS come empty (the
-    month's normal fills them), the rest as a range (first, last, in UTC, inclusive) to read. None: none due."""
+    month's normal fills them), the rest as a range (first, last, in UTC, inclusive) to read. None: none due.
+    Up to 2026.12.11 `last_hour` could be between two of the recorder's hours, where no figure is: it is put on one."""
     hour = dt.timedelta(hours=1)
-    last = now.astimezone(dt.UTC).replace(minute=0, second=0, microsecond=0) - hour
-    first = last_hour.astimezone(dt.UTC) + hour
+    last, first = clock.hour(now) - hour, clock.hour(last_hour) + hour
     if first > last:
         return None
     start = max(first, last - dt.timedelta(days=CATCH_UP_DAYS))
@@ -571,7 +574,7 @@ def without_removed_zones(state: State, settings: Settings) -> State:
     runs and the money, last nights' summaries, the all-time litres). The same state when there are none."""
     keys = {z.key for z in settings.zones}
     zoned = (state.deficits, state.memory, state.learned, state.night.owed_l, state.night.verdicts,
-             state.night.reasons, state.probe_now, state.probe_watch, state.meters)
+             state.night.reasons, state.probe_now, state.probe_sure, state.probe_watch, state.meters)
     gone = ({k for d in zoned for k in d} | state.paused | state.skip) - keys - {meter_mod.SUPPLY}
     if state.night.watering and state.night.watering.zone not in keys:
         gone.add(state.night.watering.zone)
@@ -590,20 +593,33 @@ def without_removed_zones(state: State, settings: Settings) -> State:
                                learned=keep(state.learned),
                                meters={k: m for k, m in state.meters.items() if k in keys | {meter_mod.SUPPLY}},
                                paused=state.paused & keys, skip=state.skip & keys,
-                               probe_now=keep(state.probe_now), probe_watch=keep(state.probe_watch), night=night)
+                               probe_now=keep(state.probe_now), probe_sure=keep(state.probe_sure),
+                               probe_watch=keep(state.probe_watch), night=night)
+
+
+def probe_key(zone: str, entity: str) -> str:
+    """What a probe's memory goes by: its line is fitted to its zone's balance, so in two zones it has two."""
+    return f"{zone}/{entity}"
+
+
+def probe_memories(state: State, zone: str) -> dict[str, dryness_mod.Memory]:
+    """The memory of each of the zone's probes, by entity."""
+    at = probe_key(zone, "")
+    return {k.removeprefix(at): m for k, m in state.probe_memory.items() if k.startswith(at)}
 
 
 def without_unused_probes(state: State, probes: dict[str, list[str]]) -> State:
     """The probes' state kept only for what is still set (P1): `probes` is each zone's probe entities. A zone
-    without probes has no probe value or watch; a probe taken off forgets its points. The same state when
+    without probes has no probe value or watch; a probe taken off forgets its line. The same state when
     nothing is to go."""
-    entities = {e for ids in probes.values() for e in ids}
     now = {z: v for z, v in state.probe_now.items() if probes.get(z)}
+    sure = {z: v for z, v in state.probe_sure.items() if probes.get(z)}
     watch = {z: w for z, w in state.probe_watch.items() if probes.get(z)}
-    memory = {e: m for e, m in state.probe_memory.items() if e in entities}
-    if (now, watch, memory) == (state.probe_now, state.probe_watch, state.probe_memory):
+    had = state.probe_memory                    # up to 2026.12.11 by the probe alone
+    memory = {k: m for z, ids in probes.items() for e in ids if (m := had.get(k := probe_key(z, e), had.get(e)))}
+    if (now, sure, watch, memory) == (state.probe_now, state.probe_sure, state.probe_watch, state.probe_memory):
         return state
-    return dataclasses.replace(state, probe_now=now, probe_watch=watch, probe_memory=memory)
+    return dataclasses.replace(state, probe_now=now, probe_sure=sure, probe_watch=watch, probe_memory=memory)
 
 
 def new_day(state: State, settings: Settings, today: dt.date) -> State:
@@ -686,15 +702,21 @@ def money(state: State, settings: Settings, today: dt.date) -> budget.Money:
 
 def used(state: State, settings: Settings, zone: str) -> float:
     """The dryness used for `zone` (D-41): the own balance, blended with the probes' value by the trust when
-    the probes have one. Made where it is read, so the balance stays the probes' independent check."""
-    trust = settings.zone_setting(zone, "trust") / 100
-    return dryness_mod.blend(state.deficits.get(zone, 0.0), state.probe_now.get(zone), trust)
+    the probes have one. Made where it is read, so the balance never takes their word for its own."""
+    return dryness_mod.blend(state.deficits.get(zone, 0.0), state.probe_now.get(zone),
+                             trust_used(state, settings, zone) / 100)
+
+
+def trust_used(state: State, settings: Settings, zone: str) -> float:
+    """The trust the zone's probes have now (%): the setting, and a part of it while their lines are young (D-98)."""
+    return settings.zone_setting(zone, "trust") * state.probe_sure.get(zone, 1.0) if zone in state.probe_now else 0.0
 
 
 def carried(state: State, settings: Settings) -> dict[str, float]:
     """The zones whose probes carry them through missing rain figures (Q-90), and what those probes say (mm):
-    not at trust 0, where they only observe."""
-    return {z: mm for z, mm in state.probe_now.items() if settings.zone_setting(z, "trust") > 0}
+    not at trust 0, where they only observe, nor with a line still young: here they decide alone."""
+    return {z: mm for z, mm in state.probe_now.items()
+            if settings.zone_setting(z, "trust") > 0 and state.probe_sure.get(z, 1.0) >= 1}
 
 
 def rain_held(state: State, settings: Settings) -> list[str]:
@@ -708,7 +730,7 @@ def rain_held(state: State, settings: Settings) -> list[str]:
 def dryness(state: State, settings: Settings, readings: dict[str, list[dryness_mod.Reading]],
             now: dt.datetime) -> dict[str, dryness_mod.Dryness]:
     """Each zone's probes as shown (its sensor): the balance, the probes, the trust, and each probe."""
-    return {z: dryness_mod.assess(settings.zone(z), settings.zone_setting(z, "trust"), rs, state.probe_memory,
+    return {z: dryness_mod.assess(settings.zone(z), settings.zone_setting(z, "trust"), rs, probe_memories(state, z),
                                   state.probe_watch.get(z, dryness_mod.Watch()), state.deficits[z], now)
             for z, rs in readings.items() if z in state.deficits}
 
@@ -728,15 +750,16 @@ def probes(state: State, settings: Settings, readings: dict[str, list[dryness_mo
     if not readings:                    # no zone has probes (any more): nothing of them stays in the blend (P1)
         if not (state.probe_now or state.probe_watch):
             return state, []
-        return dataclasses.replace(state, probe_now={}, probe_watch={}), []
+        return dataclasses.replace(state, probe_now={}, probe_sure={}, probe_watch={}), []
     now_mm: dict[str, float] = {}       # only the zones with probes now have a probe value (P1)
+    sure: dict[str, float] = {}
     if not learn:
         for z, rs in readings.items():
-            d = dryness_mod.assess(settings.zone(z), settings.zone_setting(z, "trust"), rs, state.probe_memory,
+            d = dryness_mod.assess(settings.zone(z), settings.zone_setting(z, "trust"), rs, probe_memories(state, z),
                                    state.probe_watch.get(z, dryness_mod.Watch()), state.deficits[z], now)
             if d.probe_mm is not None:
-                now_mm[z] = d.probe_mm
-        return dataclasses.replace(state, probe_now=now_mm), []
+                now_mm[z], sure[z] = d.probe_mm, d.sure
+        return dataclasses.replace(state, probe_now=now_mm, probe_sure=sure), []
     since = now - dt.timedelta(hours=24)
     fell = [(t, mm or 0.0) for t, mm in rain]
     kept = tuple(x for x in (*state.probe_rain, *fell) if x[0] > since)
@@ -746,18 +769,80 @@ def probes(state: State, settings: Settings, readings: dict[str, list[dryness_mo
         w = watches.get(z, dryness_mod.Watch())
         after = w.stepped_at or now - dt.timedelta(hours=1)
         ended = [r for r in state.runs if r.zone == z and after < r.end <= now]
-        d, memory, w, learned = dryness_mod.learn(
-            settings.zone(z), settings.zone_setting(z, "trust"), rs, memory, w, state.deficits[z], now,
-            rain_mm=sum(mm for _, mm in fell), rain_24_mm=rain_24, real_run=any(r.real for r in ended),
-            any_run=bool(ended), rain_known=state.rain_known)
+        d, mine, w, news = dryness_mod.learn(
+            settings.zone(z), settings.zone_setting(z, "trust"), rs, probe_memories(state, z), w, state.deficits[z],
+            now, rain_mm=sum(mm for _, mm in fell), rain_24_mm=rain_24, watered=any(r.real for r in ended),
+            rain_known=state.rain_known)
         watches[z] = w
+        memory |= {probe_key(z, e): m for e, m in mine.items()}
         if d.probe_mm is not None:
-            now_mm[z] = d.probe_mm
-        out += [Message("log.probe_point_learned", {"zone": settings.zone(z).name, "probe": (names or {}).get(e, e),
-                                                    "point": Message(f"probe_point.{point}"), "value": figure(v, "g")})
-                for e, point, v in learned]
-    return dataclasses.replace(state, probe_memory=memory, probe_watch=watches, probe_now=now_mm,
+            now_mm[z], sure[z] = d.probe_mm, d.sure
+        out += [Message(f"log.probe_line.{p.line.kind}", {
+            "zone": settings.zone(z).name, "probe": (names or {}).get(p.entity, p.entity),
+            **({"soaked": figure(round(p.soaked, 1), "g"), "dry": figure(round(p.dry, 1), "g")}
+               if p.line.counts else {})}) for p in news]
+    return dataclasses.replace(state, probe_memory=memory, probe_watch=watches, probe_now=now_mm, probe_sure=sure,
                                probe_rain=kept), out
+
+
+def unread(state: State, settings: Settings, probes: dict[str, list[str]]) -> dict[str, list[str]]:
+    """The probes whose past is still to be read (`probes_past`), by zone: a new one, one from before its past was
+    read at all, and each of a zone whose crop coefficient has changed, as that changes what the past says."""
+    return {z: new for z, ids in probes.items() if z in state.deficits and (new := [
+        e for e in ids if (m := state.probe_memory.get(probe_key(z, e))) is None or m.past_kc != settings.zone(z).kc])}
+
+
+def probes_past_from(state: State, now: dt.datetime) -> dt.datetime:
+    """The first hour the probes' past is learned from: PAST_DAYS ago, and none that begins before the day after the
+    install, as what watered the zones then isn't known."""
+    installed = dt.datetime.combine(state.installed + dt.timedelta(days=1), dt.time(), now.tzinfo)
+    begins = clock.hour(installed)
+    return max(clock.hour(now) - dt.timedelta(days=PAST_DAYS),
+               begins if begins == installed else begins + dt.timedelta(hours=1))
+
+
+def probes_past(state: State, settings: Settings, unread: dict[str, list[str]], rows: list[Hour],
+                past: dict[str, dict[dt.datetime, tuple[float, float, float]]], start: dt.datetime, tz: dt.tzinfo
+                ) -> State:
+    """The state with the lines of the `unread` probes learned from what the recorder kept: `rows`, the station's
+    hours from SPIN_UP_DAYS before `start`, and `past`, each probe's hourly (mean, lowest, highest) reading. The
+    balance is worked out again from the weather and the real waterings: its own sensor's past has the probes in it.
+    What was learned of them before goes: the past has those days too. No `rows`: no past to learn from."""
+    memory, watches, rows = dict(state.probe_memory), dict(state.probe_watch), sorted(rows, key=lambda h: h.start)
+    hourly = [(h, et0.normal_hour(settings.budget.et0_normal, h.start.astimezone(tz).month) if e is None else e)
+              for h in rows for e in (_et0(settings, h, tz),)]
+    for z, ids in unread.items():
+        zone, deficit, w = settings.zone(z), 0.0, dryness_mod.Watch(watched_since=start)
+        runs = sorted((r for r in state.runs if r.zone == z and r.real), key=lambda r: r.end)
+        new, seen = {e: dryness_mod.Memory() for e in ids}, {}
+        last_24: list[float | None] = []
+        for h, e in hourly:
+            end = h.start + dt.timedelta(hours=1)
+            deficit = balance.hour(deficit, zone, et0_mm=e, rain_mm=rain.effective(h.rain_mm or 0.0, et0_mm=e))
+            ran = [r for r in runs if h.start < r.end <= end]
+            for r in ran:
+                deficit = balance.credit({z: deficit}, settings, z, r.litres or 0.0)[z]
+            last_24 = [*last_24, h.rain_mm][-24:]
+            w = dryness_mod.soil(w, deficit, end, rain_mm=h.rain_mm or 0.0, rain_24_mm=sum(x or 0.0 for x in last_24),
+                                 watered=bool(ran), rain_known=last_24.count(None) <= RAIN_GAP_HOURS)
+            for entity in ids:
+                got = past.get(entity, {}).get(h.start) if h.start >= start else None
+                step = None
+                if got is not None:
+                    mean, low, high = got
+                    was = seen.get(entity)
+                    moves = (high - low, *(() if was is None else (abs(low - was[1]), abs(high - was[2]))))
+                    step = min((x for x in moves if x), default=None)
+                    seen[entity] = got
+                good = got is not None and 0 < got[1] and got[2] < 100
+                new[entity] = dryness_mod.take(new[entity], zone, w, deficit, end, got[0] if good else None, step)
+        for entity, m in new.items():
+            had = memory.get(key := probe_key(z, entity), dryness_mod.Memory())
+            memory[key] = dataclasses.replace(had, now=m.now, downs=m.downs, past_kc=zone.kc, told=())
+        if rows:
+            watches[z] = dataclasses.replace(watches.get(z, dryness_mod.Watch()), wet_at=w.wet_at or start, full=w.full,
+                                             unknown_at=w.unknown_at)
+    return dataclasses.replace(state, probe_memory=memory, probe_watch=watches)
 
 
 # ---- tonight -----------------------------------------------------------------------------------
@@ -786,6 +871,7 @@ class Basis:
     skip: frozenset[str] = frozenset()
     force: force_mod.Force | None = None
     pressed: bool = False               # begun by 'now' (F-233), not by its window
+    probe_sure: dict[str, float] = field(default_factory=dict)
 
 
 def station_record(state: State, before: dt.date) -> list[tuple[dt.date, float, float, float]]:
@@ -843,7 +929,7 @@ def tonight(state: State, settings: Settings, night: dt.date, outlook: Outlook,
                            fallbacks=fallbacks(state, outlook), skip=state.skip, paused=state.paused,
                            flows=water.flows(settings, state.learned), extreme=state.extreme.on,
                            probes={z: (state.deficits.get(z, 0.0), state.probe_now.get(z),
-                                       settings.zone_setting(z, "trust")) for z in state.probe_watch | state.probe_now},
+                                       trust_used(state, settings, z)) for z in state.probe_watch | state.probe_now},
                            carried=carried(state, settings),
                            force=force, done_mm=done_mm(state, settings, night) if force else {},
                            ahead=outlook.ahead, outside_l=theirs, outside_estimated=estimated,
@@ -903,7 +989,8 @@ def _begin(state: State, settings: Settings, night: dt.date, window_end: dt.date
     at = window.start if window else end
     empty = at is not None and tank_mod.available_l(state.tank, at, settings.tank) <= 0
     basis = Basis(window.start, outlook, state.deficits, state.probe_now, state.memory, state.skip, force,
-                  pressed=force is not None and state.forced is not force) if window and window.start else None
+                  pressed=force is not None and state.forced is not force, probe_sure=state.probe_sure
+                  ) if window and window.start else None
     return dataclasses.replace(state, night=ns, basis=basis, memory=memory, skip=skip, dry_tank=dry, plan=None,
                                forced=_unspent(state.forced, night), gone=gone,
                                tank=tank_mod.new_night(state.tank, waited, empty))
@@ -933,7 +1020,7 @@ def replan(state: State, was: Settings, settings: Settings, now: dt.datetime, tz
     def decided(s: Settings) -> dict[str, planner.Verdict]:
         began = dataclasses.replace(           # its zones are these settings': one may be gone since, or new
             state, deficits={z.key: b.deficits.get(z.key, 0.0) for z in s.zones}, probe_now=b.probe_now,
-            skip=b.skip, runs=tuple(r for r in state.runs if r.end <= b.at))
+            probe_sure=b.probe_sure, skip=b.skip, runs=tuple(r for r in state.runs if r.end <= b.at))
         return planner.decide(s, tonight(began, s, n.night, b.outlook, b.force), b.memory)[0]
     old, new = decided(was), decided(settings)
     night = night_mod.replanned(n, old, new, end, clock.local(now, tz), {z.key: z.weight for z in settings.zones})

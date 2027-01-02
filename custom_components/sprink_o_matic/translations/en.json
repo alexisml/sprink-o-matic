@@ -298,8 +298,8 @@
           "surplus_mm": "Wetter than full by more than this drains away.",
           "estimate_lpm": "The zone's flow, until a meter measures it. Empty: the zone is never watered by itself.",
           "wet_mark": "Soil moisture at or above which the zone is still wet. Empty: the soil probe doesn't hold the zone.",
-          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
-          "dry_pct": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: learned from the dry days after a soaking.",
+          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: the probe calibrates itself as the soil dries.",
+          "dry_pct": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: the probe calibrates itself as the soil dries.",
           "balance_negative_dry": "Only for a water-balance sensor (mm) picked as a probe. Set wrong, the zone waters when it is wet, or never.",
           "watch_extreme": "On: this zone's deficit decides whether it is extreme.",
           "wind_mean_kmh": "Mean wind above which this zone waits. Empty: the general limit, in Waits.",
@@ -330,7 +330,7 @@
       },
       "probes": {
         "title": "Soil probes",
-        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their readings when soaked and when dry, and the zone's own trust, in its settings. {error}",
         "data": {
           "probes_trust": "Probe trust"
         },
@@ -696,8 +696,8 @@
           "surplus_mm": "Wetter than full by more than this drains away.",
           "estimate_lpm": "The zone's flow, until a meter measures it. Empty: the zone is never watered by itself.",
           "wet_mark": "Soil moisture at or above which the zone is still wet. Empty: the soil probe doesn't hold the zone.",
-          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: learned from the first soaking.",
-          "dry_pct": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: learned from the dry days after a soaking.",
+          "soaked_pct": "The probes' reading when this zone's soil is full, a day after a soaking: 0 mm of deficit. Above the reading when due. Empty: the probe calibrates itself as the soil dries.",
+          "dry_pct": "The probes' reading when this zone has dried to the deficit at which it is watered. Empty: the probe calibrates itself as the soil dries.",
           "balance_negative_dry": "Only for a water-balance sensor (mm) picked as a probe. Set wrong, the zone waters when it is wet, or never.",
           "watch_extreme": "On: this zone's deficit decides whether it is extreme.",
           "wind_mean_kmh": "Mean wind above which this zone waits. Empty: the general limit, in Waits.",
@@ -750,7 +750,7 @@
       },
       "probes": {
         "title": "Soil probes",
-        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their two reference points, and the zone's own trust, in its settings. {error}",
+        "description": "How far the water deficit from the soil probes is trusted over the own balance. A zone's probes are set in its inputs; their readings when soaked and when dry, and the zone's own trust, in its settings. {error}",
         "data": {
           "probes_trust": "Probe trust"
         },

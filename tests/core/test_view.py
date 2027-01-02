@@ -4,6 +4,7 @@ The recorded fixtures in tests/fixtures/panel are made here, so the frontend's t
 really gives: set UPDATE_PANEL_FIXTURES=1 to write them again after a deliberate change."""
 import dataclasses
 import datetime as dt
+import functools
 import hashlib
 import json
 import math
@@ -22,6 +23,7 @@ from sprink_o_matic.core import (
     gone,
     guard,
     limit,
+    line,
     messages,
     need,
     rain,
@@ -60,7 +62,7 @@ INPUTS = {
                     "fresh": True}],
 }
 ROOT = pathlib.Path(__file__).parents[2] / "custom_components" / "sprink_o_matic"
-SHAPE = (16, "3dfdbd70d7f5")                   # the shape's version, and a digest of its keys
+SHAPE = (18, "a791967bf950")                   # the shape's version, and a digest of its keys
 SHORT_MAX_L = 1600.0                           # an absolute maximum under what the two zones need
 settings = _sim_settings
 
@@ -144,8 +146,9 @@ def _probed(settings, now):
     """One probe in use, one still learning, one silent."""
     P = dryness.Probe
     return {"lawn": dryness.Dryness(12.0, 9.0, 0.5, 0.5, 10.5, (
-        P("sensor.probe_a", 31.0, 4.0, 9.0, 38.0, 18.0, dryness.Status.USED),
-        P("sensor.probe_b", 27.5, 6.0, 9.4, 38.0, None, dryness.Status.LEARNING),
+        P("sensor.probe_a", 31.0, 4.0, 9.0, 38.0, 18.0, dryness.Status.USED, sure=1.0,
+          line=line.Line(line.Kind.SETTLED, 38.0, 2.0, 1.0, 9.0, 0.5, 0.5)),
+        P("sensor.probe_b", 27.5, 6.0, None, None, None, dryness.Status.LEARNING),
         P("sensor.probe_c", None, None, None, None, None, dryness.Status.NO_READING)))}
 
 
@@ -762,6 +765,221 @@ def test_the_probes_beside_the_balance(settings, after):
     assert got["probes"]["zones"][1]["probes"] is None and got["planned"]["zones"][0]["probes"] is None
 
 
+# ---- what the soil probes wait for --------------------------------------------------------------------------
+
+A, B, C = "sensor.probe_a", "sensor.probe_b", "sensor.probe_c"
+H = dt.timedelta(hours=1)
+
+
+def _dried(to, slope=2.0, full=40.0, step=1.0, off=0.0):
+    """A probe's memory once the zone has dried to `to` mm, its reading falling by `slope` points a mm."""
+    down = None
+    for i in range(41):
+        mm = to * i / 40
+        at = dt.datetime(2026, 3, 1, tzinfo=dt.UTC) + i * H
+        down = line.add(down, at, mm, full - slope * mm + off * (-1) ** i, step, True)
+    return dryness.Memory(now=down)
+
+
+def _learning(settings, after, watch, *memories, trust=80, mode=Mode.DRY_RUN, zone=None, model_mm=5.0, others=(), **kw):
+    """Lawn's `probes`, with a probe for each of `memories` (None: nothing learned) reading 31 %, by the step itself;
+    `others`: more readings. `watch`: what the zone's soil has been doing."""
+    state, now = after
+    s = settings.with_zone("lawn", trust=trust, **(zone or {}))
+    watch = dataclasses.replace(watch, wet_at=watch.wet_at or now - 30 * H)
+    names = {A: "Probe A", B: "Probe B", C: "Probe C"}
+    at = now - dt.timedelta(minutes=4)
+    reads = [dryness.Reading(e, ((at, 31.0),), at) for e, _ in zip(names, memories)] + list(others)
+    st = dataclasses.replace(state, mode=mode, deficits=state.deficits | {"lawn": model_mm},
+                             probe_watch={"lawn": watch},
+                             probe_memory={S.probe_key("lawn", e): m for e, m in zip(names, memories) if m})
+    st, _ = S.probes(st, s, {"lawn": reads}, now, [], learn=False)
+    return _everyday(s, st, now, **{"dryness": S.dryness(st, s, {"lawn": reads}, now), "names": names} | kw)[
+        "zones"][0]["probes"]
+
+
+def _stages(settings, after) -> dict:
+    """Lawn's probes at each stage, as the page's own tests draw them."""
+    now, W = after[1], dryness.Watch
+    due = settings.zone("lawn").due_mm
+    get = functools.partial(_learning, settings, after)
+    settled = _dried(due)
+    return {
+        "soaking": get(W(unknown_at=now - 48 * H), None, None),
+        "draining": get(W(wet_at=now - 7.5 * H), None, None),
+        "drying": get(W(), _dried(0.15 * due), _dried(0.15 * due), model_mm=0.15 * due,
+                      ahead=limit.Ahead((2.0,) * 7, (), "entity"), ahead_from=now.date()),
+        "cap": get(W(), None, None, model_mm=settings.zone("lawn").cap_mm),
+        "unclear": get(W(), _dried(0.5 * due, slope=0.3)),
+        "first": get(W(), _dried(0.375 * due)),
+        "flat": get(W(), _dried(due, slope=0.4)),
+        "still": get(W(), _dried(due, slope=0.0)),
+        "unsteady": get(W(), _dried(due, off=12.0)),
+        "order": get(W(), None, zone={"soaked_pct": 20.0, "dry_pct": 30.0}),
+        "mixed": get(W(), settled, _dried(0.375 * due), _dried(due, slope=0.4)),
+        "settled": get(W(), settled),
+        "typed": get(W(), None, zone={"soaked_pct": 40.0, "dry_pct": 22.0}),
+        "user": get(W(), None, admin=False),
+    }
+
+
+def _said(p, lang="en"):
+    got = _rendered(p, _table(lang))
+    return got["short"], [w["says"] for w in got["waits"]], got["until"], got["skip_wait"]
+
+
+UNTIL = "Meanwhile the zone goes by the balance alone."
+SKIP = "To skip the wait, type both readings in the zone's settings."
+PAPER = "A dry run's waterings don't count."
+
+
+def test_each_stage_says_what_it_waits_for(settings, after):
+    got, zone = _stages(settings, after), settings.zone("lawn")
+    mm = lambda part: messages.mm(part * zone.due_mm)                                # noqa: E731
+    week = messages.render(got["soaking"]["waits"][0]["says"].items[0].params["date"], messages.EN)
+    assert _said(got["soaking"]) == ("Soil probes: waiting for a soaking", [
+        "Rain figures went missing, so the balance may be off. Calibrating goes on after a soaking: at least 20 mm of "
+        f"rain in 24 hours, or a real watering, that leaves no deficit. Without one, about {week}. "
+        f"{PAPER}"], UNTIL, SKIP)
+    assert _said(got["draining"]) == ("Soil probes: waiting for the soil to drain", [
+        "Readings count once the soil has drained, 24 hours after the last rain or watering. Hours left: 17. "
+        f"The first calibration comes once the zone has then dried {mm(.25)} mm."], UNTIL, SKIP)
+    by = got["drying"]["waits"][0]["says"].items[1].params["date"]
+    assert _said(got["drying"]) == (f"Soil probes: calibrating, {mm(.15)} of {mm(.25)} mm", [
+        f"Calibrating as the soil dries: {mm(.15)} of {mm(.25)} mm for a first calibration. "
+        f"With no rain or watering, it gets there about {by}."], UNTIL, SKIP)
+    assert _said(got["cap"]) == ("Soil probes: waiting for rain or a watering", [
+        f"The balance is at its driest, {messages.mm(zone.cap_mm)} mm, and can't follow the soil any further. "
+        "Calibrating goes on after rain or a watering."], UNTIL, SKIP)
+    assert _said(got["unclear"]) == (f"Soil probes: calibrating, {mm(.5)} of {mm(.75)} mm", [
+        f"The soil has dried {mm(.5)} mm and the reading hasn't clearly fallen with it. At {mm(.75)} mm it will be "
+        "known whether the probe can tell."], UNTIL, SKIP)
+    assert _said(got["first"]) == ("Soil probes: first calibration, 50% of their trust", [
+        f"First calibration, from {mm(.375)} mm of drying. It counts for 50% of the trust set for the probes, and for "
+        f"all of it at {mm(.75)} mm, in one dry spell or several."], None, SKIP)
+    short, (says,), until, skip = _said(got["order"])
+    assert short == "Soil probes: readings to correct" and says.startswith("The soaked reading must be higher")
+    assert until == UNTIL and skip is None and got["order"]["settings"] == "zones/lawn?show=soaked_pct"
+
+
+def test_a_probe_that_can_t_tell_says_why_and_what_to_do(settings, after):
+    got = _stages(settings, after)
+    do = "Nothing stops for it. Check that it is well in the soil, or move it to another spot."
+    assert _said(got["flat"]) == ("Soil probes: one can't tell how dry the soil is", [
+        f"One step of its reading is worth 2.5 mm of deficit, too much to tell how dry the soil is. {do}"], UNTIL, None)
+    assert _said(got["still"])[1] == [
+        f"Its reading doesn't fall as the soil dries, so it can't tell how dry the soil is. {do}"]
+    short, (says,), *_ = _said(got["unsteady"])
+    assert short == "Soil probes: one doesn't follow the balance" and " mm away from the balance on average" in says
+
+
+@pytest.mark.parametrize("stage, status", [
+    ("soaking", "doesn't count yet, still calibrating"), ("first", "used in part, on a first calibration"),
+    ("flat", "doesn't count, its reading hardly changes as the soil dries"), ("settled", "used"), ("typed", "used"),
+    ("unsteady", "doesn't count, its readings don't follow the balance"),
+    ("order", "doesn't count, its soaked and dry readings don't fit together")])
+def test_each_probe_says_whether_it_counts(settings, after, stage, status):
+    assert _rendered(_stages(settings, after)[stage]["probes"][0]["says"], _table("en")) == status
+
+
+def test_the_trust_used_is_the_part_it_has(settings, after):
+    got = _stages(settings, after)
+    assert [got[k]["trust_used"] for k in ("drying", "first", "settled", "flat", "typed")] == [0, 40, 80, 0, 80]
+    assert {p["trust"] for p in got.values()} == {80}
+
+
+def test_probes_at_different_stages_are_named_and_the_short_line_has_the_one_to_solve(settings, after):
+    got = _stages(settings, after)
+    assert [w["names"] for w in got["soaking"]["waits"]] == [[]]                     # both wait for the same: once
+    mixed = got["mixed"]
+    assert [(w["names"], w["stage"]) for w in mixed["waits"]] == [(["Probe B"], "first"), (["Probe C"], "flat")]
+    assert [p["stage"] for p in mixed["probes"]] == [None, "first", "flat"]
+    assert mixed["short"].key == "panel.probes.short.flat" and _said(mixed)[2].endswith("other probes and the balance.")
+    assert mixed["skip_wait"] is not None
+
+
+@pytest.mark.parametrize("dried, trust, part", [(5.4, 64, "80"), (5.5, 65.2, "81")])
+def test_a_first_calibration_s_part_is_shown_rounded(settings, after, dried, trust, part):
+    got = _learning(settings, after, dryness.Watch(), _dried(dried))
+    assert got["trust_used"] == trust and f"for {part}% of the trust" in str(_said(got))
+
+
+def test_every_stage_has_its_place_and_its_sentences():
+    assert sorted(view.FIRST_SAID) == sorted(dryness.Stage)
+    for stage in dryness.Stage:
+        assert {f"panel.probes.short.{stage}", f"panel.probes.wait.{stage}"} <= set(messages.EN)
+    for status in dryness.Status:
+        assert f"panel.probe.{status}" in messages.EN
+
+
+def test_at_no_trust_the_zone_goes_by_the_balance_whatever_the_other_probes_say(settings, after):
+    for trust, by in ((0, "balance"), (1, "others")):
+        got = _learning(settings, after, dryness.Watch(), None, _dried(9.0), trust=trust)
+        assert got["until"].key == f"panel.probes.until.{by}"
+
+
+def test_each_reading_says_if_it_was_typed_or_learned(settings, after):
+    due = settings.zone("lawn").due_mm
+    said = lambda *p, **zone: [_rendered(r["points"], _table("en")) for r in _learning(      # noqa: E731
+        settings, after, dryness.Watch(), *p, zone=zone)["probes"]]
+    assert said(_dried(due, full=38.52), None) == [
+        f"Soaked: 38.5% (worked out) · Dry: {messages.mm(38.5 - 2 * due)}% (worked out)",
+        "Soaked: not yet · Dry: not yet"]
+    assert said(_dried(due), dry_pct=18.0) == [f"Soaked: {messages.mm(18 + 2 * due)}% (worked out) · Dry: 18% (typed)"]
+    balance = dryness.Reading(C, ((after[1], 4.0),), after[1], kind=dryness.Kind.BALANCE)
+    got = _learning(settings, after, dryness.Watch(), others=[balance])
+    assert got["probes"][0]["points"] is None and got["probes"][0]["stage"] is None and got["waits"] == []
+    assert got["how"] is None
+
+
+@pytest.mark.parametrize("stage", ["settled", "typed"])
+def test_probes_that_count_wait_for_nothing_and_still_show_their_readings(settings, after, stage):
+    got = _stages(settings, after)[stage]
+    assert [got[k] for k in ("short", "waits", "until", "skip_wait", "settings")] == [None, [], None, None, None]
+    assert got["probes"][0]["points"] is not None
+
+
+def test_how_it_is_worked_out_says_that_a_wrong_balance_gives_wrong_probes(settings, after):
+    got = _stages(settings, after)
+    how = _rendered(got["settled"]["how"], _table("en"))
+    assert how.startswith("From 24 hours after the last rain or watering, ")
+    assert "calibrated against the balance, so a wrong balance gives wrong probes." in how
+    assert got["typed"]["how"] is None and got["order"]["how"] is None
+
+
+def test_who_cant_change_the_settings_is_not_sent_there(settings, after):
+    got = _stages(settings, after)["user"]
+    assert got["skip_wait"] is None and got["settings"] is None and got["until"] is not None
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_only_a_dry_run_says_that_its_waterings_dont_count(settings, after, mode):
+    (says,) = _said(_learning(settings, after, dryness.Watch(unknown_at=after[1]), None, mode=mode))[1]
+    assert (PAPER in says) == (mode is Mode.DRY_RUN)
+
+
+def test_the_day_it_gets_there_goes_by_the_zones_evaporation_ahead(settings, after):
+    """The forecast's, by the zone's factor; with none, the month's normal; with no evaporation, no day is said."""
+    now, lawn = after[1], settings.zone("lawn")
+    need = 0.25 * lawn.due_mm
+
+    def by(s=settings, **kw):
+        got = _learning(s, after, dryness.Watch(), None, model_mm=1.0, **kw)["waits"][0]["says"]
+        return next((m.params["date"] for m in got.items if "date" in m.params), None)
+    days = (0.0, 0.0, 0.0, (need + 0.01) / lawn.kc)
+    assert by(ahead=limit.Ahead(days, (), "entity"), ahead_from=now.date()) == date(now.date() + dt.timedelta(days=3))
+    assert by(zone={"kc": lawn.kc / 2}, ahead=limit.Ahead((0.0, *(1.5 * need / lawn.kc,) * 2), (), "entity"),
+              ahead_from=now.date()) == date(now.date() + dt.timedelta(days=2))
+    assert by() == date(dryness.dry_on(need, now, lambda d: lawn.kc * settings.budget.et0_normal[d.month - 1]))
+    dark = dataclasses.replace(settings, budget=dataclasses.replace(settings.budget, et0_normal=(0.0,) * 12))
+    assert by(dark) is None
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_recorded_stages_are_what_the_backend_gives(settings, after, lang):
+    recordings.recorded(f"probes.{lang}", view.render(_stages(settings, after), _table(lang)))
+
+
 @pytest.mark.parametrize("status", list(dryness.Status))
 def test_every_probe_status_has_words(status):
     assert f"panel.probe.{status.value}" in messages.EN
@@ -1147,7 +1365,7 @@ def test_the_ledger_is_paged_newest_first(settings, after):
 def test_the_everyday_view_is_small(settings, after):
     sent = (json.dumps(view.render(v, _table("es")), ensure_ascii=False).encode()
             for v in scenes(settings, after).values())
-    assert max(map(len, sent)) < 18_000
+    assert max(map(len, sent)) < 20_000              # about 19 kB with soil probes calibrating, 17 kB without
 
 
 def test_a_push_waits_for_a_change_worth_showing(settings, after):

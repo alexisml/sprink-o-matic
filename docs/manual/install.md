@@ -64,7 +64,15 @@ HACS shows an update when a new release is out. Before updating, read the releas
 
 > **Warning, if you water from a tank and update from 2026.12.3 or earlier.** Settings saved by those releases don't say what the water supply is, and every later release takes it as **unlimited**: no tank count, no reserve and no wait for the tank, and no message says so. **Your pump could run the tank dry.** In Live, select Dry run before you update. After updating, open **Configure**, set the water supply to **Tank**, check its size and how it is counted, and only then go back to Live ([Setup](setup.md#tank-the-tank-the-water-comes-from)).
 
-**Updating from 2026.12.9 or earlier:**
+> **Warning, if your clocks are a half or a quarter of an hour off UTC's** (India, Nepal, South Australia, Newfoundland and others) **and you update from 2026.12.11 or earlier.** Those releases read no station figure there, so the rain was never known and nothing was watered automatically, even in Live: only a zone whose soil probes said it was due could water, or one marked to water in a long dry spell. Later releases read the figures. **An install left in Live starts to water by itself about a day after the update.** If you don't want that yet, select Dry run or Off before you update. The balance had counted no rain, so the deficits can stand far too high, and the first waterings can then be more than the garden needs until rain or a watering has brought them back to zero. Look at each zone's deficit and at **Tonight** before you go back to Live.
+
+**Updating from 2026.12.11 or earlier:**
+
+- **Soil probes calibrate again from the start.** What they had learned was taken too soon and is dropped; readings you typed stay. With a rain gauge, and where the probe's past is kept, it is done within the first hour. Otherwise a probe counts again after some days without rain or watering, and **one that counted before may stop counting until then**: its zone goes by the balance alone ([Soil probes](setup.md#soil-probes)).
+- **The deficit sensor's `trust_used` is the trust really applied,** so it can be lower than the one you set, and a probe's `status` can also be `flat` or `unsteady`. Check an automation that reads them.
+- **Reload a panel page that was open during the update,** as after any update.
+
+**Updating from 2026.12.9 or earlier,** also:
 
 - **The month's summary and the notice that the month's money is gone say no sum of money.** The panel has the sums, and so has the event's data ([Events](events.md)).
 - **Some displayed texts changed.** Check an automation or a card that looks for the words of a sensor or a message: a negative deficit, "(-3 of 9 mm)", is "(3 mm to spare)", and an entity goes by its name instead of its id. Each zone's deficit sensor keeps its number.
@@ -120,7 +128,8 @@ Your settings, the mode and everything it has learned are kept. A setting that i
 
 | Going back to | It refuses, or loses |
 |---|---|
-| 2026.12.10 | Nothing: what it saves is the same. In Home Assistant's phone app, the gap above the panel's title comes back. Reload a panel page that was open. |
+| 2026.12.11 | No setting. Soil probes lose their calibration and learn again in that release's way; readings you typed stay. Reload a panel page that was open. |
+| 2026.12.10 | The soil probes' calibration, as above. Nothing else: what it saves is the same. In Home Assistant's phone app, the gap above the panel's title comes back. Reload a panel page that was open. |
 | 2026.12.9 | `home.decimals`, if you set how many decimals money has on the panel: empty it first (Settings → Home page) and save. `home`, if you chose the last rain or the last watering in a place other than their own (the third and the fourth): choose something else there first. If you have already gone back, open its Configure and press **Save**, as above. A repair about a stored setting that can't be used: put it right first. Nothing else is refused. Its Home shows the first two figures, and it forgets when the last rain ended. Reload a panel page that was open. |
 | 2026.12.8 | `home` and `home.decimals`, as above. Nothing else: what it saves is the same, and a trial you applied in the simulator stays applied. The panel has no simulator. `sensor.sprink_o_matic_simulation` comes back, with no value until the action runs again. A forced watering that gave up reads as one whose window closed. If you go back during the window in which a forced watering was stopped, the regular night can water after all. Reload a panel page that was open. |
 | 2026.12.7 | `home` and `home.decimals`, as above. Nothing else: what it saves is the same. The texts are as they were: budget care's old names, and a night that is over told as if it were still to come. Reload a panel page that was open. |

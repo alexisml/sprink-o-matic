@@ -57,10 +57,12 @@ Part of [the feature list](../FEATURES.md), which has the index of every feature
   - When an hour has no rain figure, then it counts as no rain and is marked as a gap.
   - When more than 6 of the last 24 hours used the normal, then an alert says the station is missing data.
   - When hours were missed (a restart), then they are caught up from the recorder, at most 30 days back. Older ones use the normal.
-- **Status:** Shipped ≤ 0.3.0; the hour of a restart is counted once the recorder has it (D-91): 2026.12.10
+  - An hour is the recorder's, which begins on UTC's hour, whatever the clocks say (`clock.hour`). In 2026.12.11 and before it was the local one, so nothing was read where the two differ by part of an hour.
+- **Status:** Shipped ≤ 0.3.0; the hour of a restart is counted once the recorder has it (D-91): 2026.12.10; where the clocks are part of an hour off UTC's: not in 2026.12.11 yet
 - **Settings:** `budget.et0_normal` (12 values, no default)
 - **Shows in:** `binary_sensor.sprink_o_matic_alert` (text `alert.station_gaps`); deficit attribute `filled_hours`
 - **Tests:**
+  - `ha/test_part_hour_zones.py`
   - `core/test_state.py::test_gaps_fill_and_flag`, `::test_a_missing_solar_reading_fills_the_hour_from_the_normal`
   - `core/test_et0.py::test_normal_hour`
   - `ha/test_fallbacks.py::test_station_gaps_name_the_sensor`

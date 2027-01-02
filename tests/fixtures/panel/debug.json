@@ -655,6 +655,7 @@
    },
    "pressed": false,
    "probe_now": {},
+   "probe_sure": {},
    "skip": []
   },
   "care": "normal",
@@ -1063,6 +1064,7 @@
   "probe_memory": {},
   "probe_now": {},
   "probe_rain": [],
+  "probe_sure": {},
   "probe_watch": {},
   "rain_days": [],
   "rain_gaps": [],
@@ -1910,5 +1912,5 @@
    }
   }
  },
- "version": 16
+ "version": 18
 }

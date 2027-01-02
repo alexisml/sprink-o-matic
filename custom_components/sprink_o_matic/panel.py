@@ -134,6 +134,7 @@ def _read(hass: HomeAssistant, rt, user: User) -> view.Read:
     return view.Read(
         entry_id=rt.entry_id, admin=user.is_admin, acts=len(denied) < len(entries), denied=denied,
         alert=rt.alert_message(), window=rt.shown_window(), dryness=rt.dryness,
+        ahead=rt.ahead[0], ahead_from=rt.ahead[1],
         ids={k: ids[u] for k, key in keys.items() if (u := f"{rt.entry_id}_{key}") in ids},
         names=named(hass, probes), force=rt.force_plans,
         refused={w: why for w in force_mod.When if (why := rt.force_refused(w))},

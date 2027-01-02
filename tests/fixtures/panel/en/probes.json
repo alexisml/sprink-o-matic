@@ -652,7 +652,7 @@
    "start": "2026-01-13T00:05-03:00"
   }
  },
- "version": 16,
+ "version": 18,
  "warnings": [],
  "water": {
   "estimated": true,
@@ -768,6 +768,7 @@
    },
    "paused": false,
    "probes": {
+    "how": "From ⟦n:24⟧ hours after the last rain or watering, each hour's reading is set against the balance, which is this integration's own count of how dry the soil is. That tells what a point of the reading is worth. More drying makes it surer, and the latest counts most, so a probe that was moved corrects itself. A probe is calibrated against the balance, so a wrong balance gives wrong probes. If the plants look thirsty or the soil stays wet, correct the zone's crop coefficient in its settings.",
     "probes": [
      {
       "age_min": 4.0,
@@ -776,9 +777,11 @@
       "learned": true,
       "mm": 9.0,
       "name": "Probe A",
+      "points": "Soaked: ⟦n:38⟧% (worked out) · Dry: ⟦n:18⟧% (worked out)",
       "reading": 31.0,
       "says": "used",
       "soaked": 38.0,
+      "stage": null,
       "status": "used"
      },
      {
@@ -786,11 +789,13 @@
       "dry": null,
       "entity": "sensor.probe_b",
       "learned": false,
-      "mm": 9.4,
+      "mm": null,
       "name": "sensor.probe_b",
+      "points": "Soaked: not yet · Dry: not yet",
       "reading": 27.5,
-      "says": "used; still learning its soaked and dry readings",
-      "soaked": 38.0,
+      "says": "doesn't count yet, still calibrating",
+      "soaked": null,
+      "stage": "draining",
       "status": "learning"
      },
      {
@@ -800,15 +805,31 @@
       "learned": false,
       "mm": null,
       "name": "sensor.probe_c",
+      "points": "Soaked: not yet · Dry: not yet",
       "reading": null,
       "says": "no reading",
       "soaked": null,
+      "stage": "draining",
       "status": "no_reading"
      }
     ],
     "says": "Soil probes: ⟦n:9⟧ mm by the probes, ⟦n:25⟧ mm by the balance",
+    "settings": "zones/lawn?show=soaked_pct",
+    "short": "Soil probes: waiting for the soil to drain",
+    "skip_wait": "To skip the wait, type both readings in the zone's settings.",
     "trust": 80.0,
-    "trust_used": 80.0
+    "trust_used": 80.0,
+    "until": "Meanwhile the zone goes by its other probes and the balance.",
+    "waits": [
+     {
+      "names": [
+       "sensor.probe_b",
+       "sensor.probe_c"
+      ],
+      "says": "Readings count once the soil has drained, ⟦n:24⟧ hours after the last rain or watering. Hours left: ⟦n:24⟧. The first calibration comes once the zone has then dried ⟦n:2.2⟧ mm.",
+      "stage": "draining"
+     }
+    ]
    },
    "skip": {
     "ask": null,

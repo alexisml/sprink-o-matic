@@ -155,6 +155,12 @@ def warnings(settings: Settings, window_min: float | None = None,
 
 # ---- the evaporation ahead (D-58, Q-79, Q-80) -----------------------------------------------------
 
+def day_et0(settings: Settings, ahead: Ahead, first: dt.date | None, day: dt.date) -> float:
+    """One day's ET0, mm: the forecast's, whose days begin at `first`, else its month's normal."""
+    at = (day - first).days if first is not None else -1
+    return ahead.et0_mm[at] if 0 <= at < len(ahead.et0_mm) else settings.budget.et0_normal[day.month - 1]
+
+
 def hargreaves(t_max: float, t_min: float, ra_mm: float) -> float:
     """Hargreaves-Samani daily ET0, mm: 0.0023 × Ra × (Tmean + 17.8) × √(Tmax − Tmin), Ra in mm/day."""
     spread = max(t_max - t_min, 0.0)

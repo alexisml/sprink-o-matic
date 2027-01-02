@@ -51,3 +51,11 @@ def test_the_minutes_between_two_moments_are_real_ones_across_a_change(change, s
     before, after = clock.local(change - ten, BERLIN), clock.local(change, BERLIN)
     assert after - before == ten and before + ten == after and before + ten <= after
     assert (f"{after:%H:%M}", after.isoformat()) == (shown, change.astimezone(BERLIN).isoformat())
+
+
+@pytest.mark.parametrize("zone, at, hour", [
+    ("UTC", "12:59", "12:00"), ("Asia/Kolkata", "12:10", "11:30"), ("Asia/Kathmandu", "12:50", "12:45"),
+    ("Australia/Adelaide", "00:10", "23:30")])
+def test_an_hour_is_the_recorder_s_whatever_the_clocks_are_off_by(zone, at, hour):
+    got = clock.hour(dt.datetime.combine(dt.date(2026, 7, 2), dt.time.fromisoformat(at), zoneinfo.ZoneInfo(zone)))
+    assert got.tzinfo is dt.UTC and got.minute == 0 and f"{got.astimezone(zoneinfo.ZoneInfo(zone)):%H:%M}" == hour

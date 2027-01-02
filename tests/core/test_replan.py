@@ -8,6 +8,7 @@ from sprink_o_matic.core import fields as F
 from sprink_o_matic.core import force as force_mod
 from sprink_o_matic.core import night as night_mod
 from sprink_o_matic.core import state as S
+from sprink_o_matic.core.budget import Run
 from sprink_o_matic.core.model import Mode, Settings
 from sprink_o_matic.core.planner import ZoneMemory
 from sprink_o_matic.core.rain import Source
@@ -63,6 +64,16 @@ CHANGES = [{"night__max_l": 2000}, {"zones__lawn__dose_max_mm": 4}, {"zones__ver
            {"budget__summer": 1, "budget__winter": 1, "budget__year": 1}, {"zones__verge__due_mm": 15},
            {"zones__lawn__max_night_l": 700}, {"zones__verge__weight": 3, "night__max_l": 2500},
            {"window__end": {"at": "02:00"}}]
+
+
+def test_a_night_replanned_trusts_the_probes_as_it_began():
+    """A young calibration had a part of the trust then; it isn't taken for a whole one, nor for what it has now."""
+    was, new = made(probes__trust=80), made(probes__trust=80, zones__lawn__dose_max_mm=9)
+    young = {"deficits": {"lawn": 12.0, "verge": 0.0}, "probe_now": {"lawn": 6.0}, "probe_sure": {"lawn": 0.5}}
+    state = dataclasses.replace(begun(was, **young), probe_sure={"lawn": 1.0})
+    got = replan(state, was, new, START + MIN).night
+    assert got.owed_l["lawn"] == begun(new, **young).night.owed_l["lawn"] > 0
+    assert begun(new, **young | {"probe_sure": {}}).night.owed_l.get("lawn", 0) != got.owed_l["lawn"]
 
 
 @pytest.mark.parametrize("change", CHANGES, ids=str)
@@ -149,6 +160,23 @@ def test_the_night_ends_with_the_window_open_now(window, end):
         snap = night_mod.Snapshot(now=end, tank_available_l=float("inf"), wind_mean_kmh=0, gust_kmh=0)
         done, _ = night_mod.step(got, snap, new, Mode.LIVE, {})
         assert done.stopped == night_mod.Stop.WINDOW_CLOSED
+
+
+def test_a_force_kept_for_another_night_isn_t_this_one_s():
+    """This night began by its window, so a new window moves its end."""
+    was, new = made(), made(window__end={"at": "02:00"})
+    other = force_mod.Force(force_mod.Kind.FORCE, night=NIGHT + dt.timedelta(days=1), mode=Mode.LIVE)
+    state = begun(was, forced=other)
+    assert state.forced == other and not state.basis.pressed
+    assert replan(state, was, new).night.window_end == begun(new).night.window_end
+
+
+def test_the_money_spent_before_the_night_still_counts_as_it_is_replanned():
+    spent = Run(START - 2 * dt.timedelta(days=1), "verge", 300.0, 14000.0, "auto", night=NIGHT - dt.timedelta(days=2))
+    was, new = made(), made(zones__lawn__dose_max_mm=4)
+    got, whole = replan(begun(was, runs=(spent,)), was, new).night, begun(new, runs=(spent,)).night
+    assert {k: v for k, v in got.owed_l.items() if v} == {k: v for k, v in whole.owed_l.items() if v}
+    assert whole.owed_l != begun(new).night.owed_l
 
 
 def test_a_forced_night_keeps_its_force_and_its_own_end():

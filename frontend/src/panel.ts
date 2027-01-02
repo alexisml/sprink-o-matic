@@ -16,7 +16,7 @@ import {SETTINGS_PAGES, type Draft} from "./settings";
 import {nothingKept} from "./simulator";
 import {shared} from "./styles";
 import {PANEL_VERSION, type Action, type ForceChoice, type Hass, type Host, type Money,
-  type NightLimit, type Picker, type Question, type Route, type ShortNight, type Tank, type Tone, type View, type Water,
+  type NightLimit, type Picker, type Probes, type Question, type Route, type ShortNight, type Tank, type Tone, type View, type Water,
   type Zone} from "./types";
 import "./debug";
 import "./week";
@@ -607,7 +607,7 @@ export class SprinkOMaticPanel extends LitElement {
       <p class="quiet small last-watering">${z.last_watering}</p>
       ${week(z, picked, (day) => { this.picked = day === picked ? null : {zone: z.key, day}; }, this.t, this.locale)}
       <div class="actions">${this.button(z.skip)} ${this.button(z.pause)}</div>
-      ${more(this.t("zone_more", {name: z.name}), this.zoneMore(z), {name: "zone-more"})}
+      ${more(this.t("zone_more", {name: z.name}), this.zoneMore(z), {name: "zone-more", secondary: z.probes?.short ?? ""})}
     </div>`;
   }
 
@@ -615,9 +615,19 @@ export class SprinkOMaticPanel extends LitElement {
   private zoneMore(z: Zone): TemplateResult {
     return html`<p class="quiet small weight">${this.t("weight", {weight: decimal(z.weight, this.locale)})}</p>
       ${z.flow ? html`<p class="quiet small">${z.flow.says}</p>` : nothing}
-      ${z.probes ? more(z.probes.says,
-          html`<ul class="plain small">${z.probes.probes.map((p) => html`<li>${this.t("probe", {name: p.name, says: p.says})}</li>`)}</ul>`,
-          {name: "probes"}) : nothing}`;
+      ${z.probes ? more(z.probes.says, this.probes(z.probes), {name: "probes"}) : nothing}`;
+  }
+
+  /** A zone's soil probes: what each has, what those that don't count in full wait for, and how it is worked out. */
+  private probes(s: Probes): TemplateResult {
+    return html`<ul class="plain small">${s.probes.map((p) => html`<li>${this.t("probe", {name: p.name, says: p.says})}${
+          p.points ? html`<br><span class="quiet points">${p.points}</span>` : nothing}</li>`)}</ul>
+      ${s.waits.map((w) => html`<p class="small wait">${w.names.length
+          ? this.t("probe", {name: w.names.join(", "), says: w.says}) : w.says}</p>`)}
+      ${s.until ? html`<p class="small until">${s.until} ${s.skip_wait}</p>` : s.skip_wait ? html`<p class="small until">${s.skip_wait}</p>` : nothing}
+      ${s.how ? more(this.t("probes_how"), html`<p class="small">${s.how}</p>`, {name: "how"}) : nothing}
+      ${s.settings ? html`<div class="actions">${button(this.t("probe_readings"),
+          () => this.go({name: "under", above: "settings", key: s.settings!}), {kind: "text"})}</div>` : nothing}`;
   }
 
   private forcePage(): TemplateResult {

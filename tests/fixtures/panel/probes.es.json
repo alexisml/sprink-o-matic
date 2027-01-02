@@ -1,0 +1,545 @@
+{
+ "cap": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "cap",
+    "status": "learning"
+   },
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_b",
+    "learned": false,
+    "mm": null,
+    "name": "Probe B",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "cap",
+    "status": "learning"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:25⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: esperan lluvia o un riego",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "El balance está en su punto más seco, ⟦n:25⟧ mm, y no puede seguir más al suelo. La calibración sigue después de una lluvia o un riego.",
+    "stage": "cap"
+   }
+  ]
+ },
+ "draining": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "draining",
+    "status": "learning"
+   },
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_b",
+    "learned": false,
+    "mm": null,
+    "name": "Probe B",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "draining",
+    "status": "learning"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: esperan que el suelo escurra",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "Las lecturas cuentan cuando el suelo ya escurrió, ⟦n:24⟧ horas después de la última lluvia o riego. Horas que faltan: ⟦n:17⟧. La primera calibración llega cuando la zona se seca ⟦n:2.2⟧ mm desde ahí.",
+    "stage": "draining"
+   }
+  ]
+ },
+ "drying": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "drying",
+    "status": "learning"
+   },
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_b",
+    "learned": false,
+    "mm": null,
+    "name": "Probe B",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "drying",
+    "status": "learning"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:1.3⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: calibrándose, ⟦n:1.3⟧ de ⟦n:2.2⟧ mm",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "Calibrándose mientras el suelo se seca: ⟦n:1.3⟧ de ⟦n:2.2⟧ mm para la primera calibración. Sin lluvia ni riego, llega hacia el ⟦d:2026-01-13⟧.",
+    "stage": "drying"
+   }
+  ]
+ },
+ "first": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": 22.0,
+    "entity": "sensor.probe_a",
+    "learned": true,
+    "mm": 4.5,
+    "name": "Probe A",
+    "points": "Empapado: ⟦n:40⟧% (calculado) · Seco: ⟦n:22⟧% (calculado)",
+    "reading": 31.0,
+    "says": "en uso en parte, con una primera calibración",
+    "soaked": 40.0,
+    "stage": "first",
+    "status": "used"
+   }
+  ],
+  "says": "Sondas de suelo: ⟦n:4.5⟧ mm según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: primera calibración, ⟦n:50⟧% de su confianza",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 40.0,
+  "until": null,
+  "waits": [
+   {
+    "names": [],
+    "says": "Primera calibración, con ⟦n:3.4⟧ mm de secado. Cuenta con el ⟦n:50⟧% de la confianza puesta en las sondas, y con toda a los ⟦n:6.8⟧ mm, en un secado o en varios.",
+    "stage": "first"
+   }
+  ]
+ },
+ "flat": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "no cuenta, su lectura casi no cambia cuando el suelo se seca",
+    "soaked": null,
+    "stage": "flat",
+    "status": "flat"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: hay una que no distingue si el suelo está seco",
+  "skip_wait": null,
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "Cada paso de su lectura vale ⟦n:2.5⟧ mm de déficit, demasiado para saber qué tan seco está el suelo. No se detiene nada por esto. Fijate que esté bien metida en la tierra, o cambiala de lugar.",
+    "stage": "flat"
+   }
+  ]
+ },
+ "mixed": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": 22.0,
+    "entity": "sensor.probe_a",
+    "learned": true,
+    "mm": 4.5,
+    "name": "Probe A",
+    "points": "Empapado: ⟦n:40⟧% (calculado) · Seco: ⟦n:22⟧% (calculado)",
+    "reading": 31.0,
+    "says": "en uso",
+    "soaked": 40.0,
+    "stage": null,
+    "status": "used"
+   },
+   {
+    "age_min": 4.0,
+    "dry": 22.0,
+    "entity": "sensor.probe_b",
+    "learned": true,
+    "mm": 4.5,
+    "name": "Probe B",
+    "points": "Empapado: ⟦n:40⟧% (calculado) · Seco: ⟦n:22⟧% (calculado)",
+    "reading": 31.0,
+    "says": "en uso en parte, con una primera calibración",
+    "soaked": 40.0,
+    "stage": "first",
+    "status": "used"
+   },
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_c",
+    "learned": false,
+    "mm": null,
+    "name": "Probe C",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "no cuenta, su lectura casi no cambia cuando el suelo se seca",
+    "soaked": null,
+    "stage": "flat",
+    "status": "flat"
+   }
+  ],
+  "says": "Sondas de suelo: ⟦n:4.5⟧ mm según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: hay una que no distingue si el suelo está seco",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 60.0,
+  "until": "Mientras tanto la zona se guía por sus otras sondas y el balance.",
+  "waits": [
+   {
+    "names": [
+     "Probe B"
+    ],
+    "says": "Primera calibración, con ⟦n:3.4⟧ mm de secado. Cuenta con el ⟦n:50⟧% de la confianza puesta en las sondas, y con toda a los ⟦n:6.8⟧ mm, en un secado o en varios.",
+    "stage": "first"
+   },
+   {
+    "names": [
+     "Probe C"
+    ],
+    "says": "Cada paso de su lectura vale ⟦n:2.5⟧ mm de déficit, demasiado para saber qué tan seco está el suelo. No se detiene nada por esto. Fijate que esté bien metida en la tierra, o cambiala de lugar.",
+    "stage": "flat"
+   }
+  ]
+ },
+ "order": {
+  "how": null,
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": 30.0,
+    "entity": "sensor.probe_a",
+    "learned": true,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: ⟦n:20⟧% (escrito) · Seco: ⟦n:30⟧% (escrito)",
+    "reading": 31.0,
+    "says": "no cuenta, sus lecturas de empapado y seco no cierran entre sí",
+    "soaked": 20.0,
+    "stage": "order",
+    "status": "learning"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: hay lecturas para corregir",
+  "skip_wait": null,
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "La lectura de empapado tiene que ser mayor que la de seco, y no lo es. Esperar no lo arregla: fijate que la sonda esté bien metida en la tierra y escribí las dos lecturas en los ajustes de la zona.",
+    "stage": "order"
+   }
+  ]
+ },
+ "settled": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": 22.0,
+    "entity": "sensor.probe_a",
+    "learned": true,
+    "mm": 4.5,
+    "name": "Probe A",
+    "points": "Empapado: ⟦n:40⟧% (calculado) · Seco: ⟦n:22⟧% (calculado)",
+    "reading": 31.0,
+    "says": "en uso",
+    "soaked": 40.0,
+    "stage": null,
+    "status": "used"
+   }
+  ],
+  "says": "Sondas de suelo: ⟦n:4.5⟧ mm según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": null,
+  "short": null,
+  "skip_wait": null,
+  "trust": 80,
+  "trust_used": 80.0,
+  "until": null,
+  "waits": []
+ },
+ "soaking": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "soaking",
+    "status": "learning"
+   },
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_b",
+    "learned": false,
+    "mm": null,
+    "name": "Probe B",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "soaking",
+    "status": "learning"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: esperan que el suelo se empape",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "Faltaron datos de lluvia, y el balance puede estar corrido. La calibración sigue cuando el suelo se empape: al menos ⟦n:20⟧ mm de lluvia en 24 horas, o un riego de verdad, que no dejen déficit. Si no, hacia el ⟦d:2026-01-17⟧. Los riegos de un simulacro no cuentan.",
+    "stage": "soaking"
+   }
+  ]
+ },
+ "still": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "no cuenta, su lectura casi no cambia cuando el suelo se seca",
+    "soaked": null,
+    "stage": "flat",
+    "status": "flat"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: hay una que no distingue si el suelo está seco",
+  "skip_wait": null,
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "Su lectura no baja cuando el suelo se seca, así que no puede decir qué tan seco está. No se detiene nada por esto. Fijate que esté bien metida en la tierra, o cambiala de lugar.",
+    "stage": "flat"
+   }
+  ]
+ },
+ "typed": {
+  "how": null,
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": 22.0,
+    "entity": "sensor.probe_a",
+    "learned": true,
+    "mm": 4.5,
+    "name": "Probe A",
+    "points": "Empapado: ⟦n:40⟧% (escrito) · Seco: ⟦n:22⟧% (escrito)",
+    "reading": 31.0,
+    "says": "en uso",
+    "soaked": 40.0,
+    "stage": null,
+    "status": "used"
+   }
+  ],
+  "says": "Sondas de suelo: ⟦n:4.5⟧ mm según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": null,
+  "short": null,
+  "skip_wait": null,
+  "trust": 80,
+  "trust_used": 80.0,
+  "until": null,
+  "waits": []
+ },
+ "unclear": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "unclear",
+    "status": "learning"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: calibrándose, ⟦n:4.5⟧ de ⟦n:6.8⟧ mm",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "El suelo se secó ⟦n:4.5⟧ mm y la lectura no bajó con claridad. A los ⟦n:6.8⟧ mm se sabrá si la sonda puede distinguirlo.",
+    "stage": "unclear"
+   }
+  ]
+ },
+ "unsteady": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "no cuenta, sus lecturas no siguen al balance",
+    "soaked": null,
+    "stage": "unsteady",
+    "status": "unsteady"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": "zones/lawn?show=soaked_pct",
+  "short": "Sondas de suelo: hay una que no sigue al balance",
+  "skip_wait": "Para no esperar, escribí las dos lecturas en los ajustes de la zona.",
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "Sus lecturas están en promedio a ⟦n:6⟧ mm del balance, demasiado lejos para usarlas. Si moviste la sonda, se vuelve a calibrar sola a medida que el suelo se seca.",
+    "stage": "unsteady"
+   }
+  ]
+ },
+ "user": {
+  "how": "Desde ⟦n:24⟧ horas después de la última lluvia o riego, la lectura de cada hora se compara con el balance, que es la cuenta que lleva esta integración de qué tan seco está el suelo. Así se sabe cuánto vale cada punto de la lectura. Con más secado es más segura, y lo más nuevo pesa más: una sonda que moviste se corrige sola. La sonda se calibra contra el balance: si el balance está mal, la sonda también. Si las plantas pasan sed o el suelo queda mojado, corregí el coeficiente de cultivo de la zona en sus ajustes.",
+  "probes": [
+   {
+    "age_min": 4.0,
+    "dry": null,
+    "entity": "sensor.probe_a",
+    "learned": false,
+    "mm": null,
+    "name": "Probe A",
+    "points": "Empapado: todavía no · Seco: todavía no",
+    "reading": 31.0,
+    "says": "todavía no cuenta, se está calibrando",
+    "soaked": null,
+    "stage": "drying",
+    "status": "learning"
+   }
+  ],
+  "says": "Sondas de suelo: — según las sondas, ⟦n:5⟧ mm según el balance",
+  "settings": null,
+  "short": "Sondas de suelo: calibrándose, ⟦n:0⟧ de ⟦n:2.2⟧ mm",
+  "skip_wait": null,
+  "trust": 80,
+  "trust_used": 0.0,
+  "until": "Mientras tanto la zona se guía solo por el balance.",
+  "waits": [
+   {
+    "names": [],
+    "says": "Calibrándose mientras el suelo se seca: ⟦n:0⟧ de ⟦n:2.2⟧ mm para la primera calibración. Sin lluvia ni riego, llega hacia el ⟦d:2026-01-13⟧.",
+    "stage": "drying"
+   }
+  ]
+ }
+}

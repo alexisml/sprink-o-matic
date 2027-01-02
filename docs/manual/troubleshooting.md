@@ -38,6 +38,7 @@ The balance reads the recorder's **hourly statistics**. Open **Developer tools â
 - a **Rain today** or **Rain rate** sensor is set in the Inputs step (or, without one, a **Weather forecast** whose service answers; see [Rain from the forecast](setup.md#rain-from-the-forecast));
 - it has statistics (a daily total needs state class `total_increasing` or `total`, a rate needs `measurement`);
 - it reports in mm, or a unit Home Assistant can convert to mm.
+- your clocks are whole hours off UTC's, or you have a release after 2026.12.11: up to that one no figure is read where they are a half or a quarter of an hour off ([Update](install.md#update)).
 
 It clears by itself once 22 of the last 24 hours have a rain figure.
 
