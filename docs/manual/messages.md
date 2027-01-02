@@ -65,7 +65,7 @@ The same sentence goes to the logbook when the night ends ([F-091](../features/m
 | *Zone*: no flow known, not watered | The zone was due but has no flow: it is dropped for tonight. |
 | *Zone*: *L* L left, less than the shortest pass | What the zone still owes is shorter than `waits.run_min`: it is done for tonight ([F-032](../features/passes-and-safety.md#f-032-no-tiny-leftovers)). |
 | night stopped: *reason* | The night stopped early (below). |
-| Soil probe *name* in *Zone*: first calibration … / calibrated, *N*% with the soil soaked and *M*% when it is time to water. | The probe has worked out what its reading means: for a part of the trust, or in full ([Soil probes](setup.md#soil-probes)). Any hour, not only at night. Not in 2026.12.11 yet: before, a line for each point learned. |
+| Soil probe *name* in *Zone*: first calibration … / calibrated, *N*% with the soil soaked and *M*% when it is time to water. | The probe has worked out what its reading means: for a part of the trust, or in full ([Soil probes](setup.md#soil-probes)). Any hour, not only at night. Since 2027.1.0; before, a line for each point learned. |
 | Soil probe *name* in *Zone*: its reading hardly changes as the soil dries / its readings don't follow the balance, so it doesn't count. | The probe can't tell how dry the soil is, or is too far from the balance. Nothing stops. Check that it is well in the soil, or move it. |
 | *the last-night sentence* | The night ended. |
 

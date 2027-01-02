@@ -1326,7 +1326,7 @@ Contents:
   - **Each probe's points are in view there always,** typed or learned, also once it counts.
   - **The button to type them is for administrators,** as every way to the settings.
 - **Changed by D-98:** the stages, as a probe learns a line now and no longer two points. What ended a dry-down isn't kept or told any more, as nothing is lost when one ends.
-- **Status:** Built, not released.
+- **Status:** Shipped 2027.1.0.
 - **Features:** F-221, F-232.
 
 ### D-98 A soil probe learns a line as the soil dries, and no longer two points
@@ -1352,7 +1352,7 @@ Contents:
   - The old points as a first guess: both are wrong to the same side, and a first line takes days.
   - The past from before the install: waterings then aren't known.
 - **The confidence that D-41 found cumbersome** is back inside, as a part of the trust that grows by itself: there is nothing to set.
-- **Status:** Built, not released.
+- **Status:** Shipped 2027.1.0.
 - **Features:** F-221, F-232.
 
 ## Open questions
@@ -1526,3 +1526,4 @@ Statuses: features marked "decided in part" have the owner's core and proposed d
 | 2027-01-01 | D-97, asked by the owner, built, not released: the panel says what a soil probe that is still learning waits for, how far it is and about when it gets there, and shows its readings when soaked and when dry (F-221, F-232). |
 | 2027-01-01 | D-98, asked by the owner, built, not released: a soil probe learns a line from every hour the soil dries, and from the recorder's past, instead of a soaked and a dry point; a first line has a part of the trust, and a flat probe is left out (F-221, F-232). |
 | 2027-01-01 | Fixed, not released: where the clocks are a half or a quarter of an hour off UTC's (India, Nepal, South Australia, Newfoundland and others), no station figure was ever read, as every hour was asked for from a local hour and the recorder keeps UTC's. The balance ran on the month's normal with the rain unknown, and so did the simulator; budget against need gave nothing. An hour is the recorder's now everywhere (`clock.hour`), and a balance left between two is put on one at its next hour. The test harness gave its figures at whatever hour was asked for, which hid it; it keeps UTC's hours now (F-003, F-217, F-228). |
+| 2027-01-02 | Release 2027.1.0: everything merged since 2026.12.11 (#102, #103, #104), which the rows above call not released: soil probes calibrate themselves from every hour the soil dries, and from the past (D-98), the panel says what each waits for (D-97), the station's figures are read where the clocks are part of an hour off UTC's (F-003), a watering keeps its own minutes on the night the clocks change (F-001), and the bar with Save is above a phone's own bar on a wide screen (F-232). |
